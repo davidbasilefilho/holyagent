@@ -9,9 +9,9 @@
  *   captured (`types/captures.ts`), so a browser or a terminal renderer never loads elsewhere.
  *
  * Beside the folder, the type adds its own files under the shared folders: the starter
- * (`starters/<id>/`), the task prompt and the judge prompt (`prompts/`) and the rubric
- * (`rubrics/<id>-v1.ts`). None of them is shared with another type, so types can be added in
- * parallel.
+ * (`starters/<id>/`), the task prompt and the judge prompt (`prompts/`) and the rubrics
+ * (`rubrics/<id>-v1.ts`, scored by criterion, and `rubrics/<id>-v2.ts`, scored by group). None of
+ * them is shared with another type, so types can be added in parallel.
  */
 import type { Effect } from "effect"
 
@@ -27,15 +27,26 @@ export interface TypeCriterion extends Criterion {
   readonly id: CriterionId
 }
 
+/** A group of criteria, as `GROUPS` of `scores.ts` lists it: the five a person and a judge score. */
+export interface RubricGroup {
+  readonly id: string
+  readonly label: string
+  readonly criteria: ReadonlyArray<string>
+}
+
 /**
- * A versioned rubric. Every type scores the same 15 criterion ids (`CRITERION_IDS` of
+ * A versioned rubric. Every type has the same 15 criterion ids (`CRITERION_IDS` of
  * `rubrics/web-v1.ts`), in the same order, so scores line up across types; the label and the three
- * anchors say what each means for the type. `render` gives the text the judge prompt embeds.
+ * anchors say what each means for the type. A `*-v1` rubric is scored on each criterion (`scoredBy:
+ * "criterion"`); a `*-v2` rubric on each of the five groups (`scoredBy: "group"`), with the
+ * criteria as what each group weighs. `render` gives the text the judge prompt embeds; it takes the
+ * groups so a rubric file does not import `scores.ts`, which imports the types.
  */
 export interface Rubric {
   readonly version: string
+  readonly scoredBy: "criterion" | "group"
   readonly criteria: ReadonlyArray<TypeCriterion>
-  readonly render: () => string
+  readonly render: (groups: ReadonlyArray<RubricGroup>) => string
 }
 
 /** One automatic gate of a type's capture, in the order the gates are shown. */
@@ -74,7 +85,13 @@ export interface TypeSpec {
   readonly starterVersion: string
   /** The blind judge's prompt, `prompts/<version>.md`; it embeds the rubric's text. */
   readonly judgePromptVersion: string
+  /** The rubric a new round is judged on. */
   readonly rubric: Rubric
+  /**
+   * The rubrics earlier rounds were judged on, which their score files name and keep decoding: a
+   * rubric is never edited, a new one is a new version.
+   */
+  readonly earlierRubrics: ReadonlyArray<Rubric>
   /**
    * What the prompt, the starter and the judge prompt hashed to when their versions were set, by
    * version. A change without a new version fails the assets test.

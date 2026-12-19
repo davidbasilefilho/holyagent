@@ -111,10 +111,22 @@ export interface RunRow {
   readonly judgeMean: number | null
   /** The mean of each vision's 15 criteria, vision 1 first, when the run was scored. */
   readonly visionMeans: ReadonlyArray<number> | null
+  /**
+   * The mean of each criterion over the five visions; `null` when the run was not judged or its
+   * judge scored by group, which gives no score of its own on a criterion.
+   */
   readonly criterionMeans: Readonly<Record<CriterionId, number>> | null
+  /**
+   * The mean of each group over the five visions, for every judged run: the judge's own score of
+   * the group, or for a judge that scored by criterion the mean of the group's criteria.
+   */
+  readonly groupMeans: Readonly<Record<GroupId, number>> | null
 }
 
-/** One criterion's score for one vision of a run, by the round's judge, with its line of evidence. */
+/**
+ * One score for one vision of a run, by the round's judge, with its line of evidence: on a group
+ * (`criterion` is a group id) when the judge scored by group, on a criterion before that.
+ */
 export interface JudgeScoreRow {
   readonly id: string
   readonly round: string
@@ -122,7 +134,7 @@ export interface JudgeScoreRow {
   readonly runId: string
   readonly evaluator: string
   readonly vision: number
-  readonly criterion: CriterionId
+  readonly criterion: CriterionId | GroupId
   readonly score: number
   readonly note: string
 }

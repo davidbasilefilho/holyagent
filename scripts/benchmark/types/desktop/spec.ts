@@ -1,4 +1,5 @@
 import { DESKTOP_CRITERIA, DESKTOP_RUBRIC, renderDesktopRubric } from "../../rubrics/desktop-v1.ts"
+import { DESKTOP_RUBRIC_V2, renderDesktopGroupRubric } from "../../rubrics/desktop-v2.ts"
 import type { TypeSpec } from "../contract.ts"
 
 /** The desktop capture's gates, in the order they are shown. */
@@ -44,14 +45,28 @@ export const desktop = {
   promptVersion: "tide-desktop-v2",
   briefsVersion: "visions-v1",
   starterVersion: "desktop-v1",
-  judgePromptVersion: "judge-desktop-v2",
-  rubric: { version: DESKTOP_RUBRIC, criteria: DESKTOP_CRITERIA, render: renderDesktopRubric },
+  judgePromptVersion: "judge-desktop-v3",
+  rubric: {
+    version: DESKTOP_RUBRIC_V2,
+    scoredBy: "group",
+    criteria: DESKTOP_CRITERIA,
+    render: renderDesktopGroupRubric,
+  },
+  earlierRubrics: [
+    {
+      version: DESKTOP_RUBRIC,
+      scoredBy: "criterion",
+      criteria: DESKTOP_CRITERIA,
+      render: renderDesktopRubric,
+    },
+  ],
   pinnedHashes: {
     "tide-desktop-v1": "a897c9b658dd282ae03dbe1aa2417aedeb9775a6d5764ec3fd5a38612c2617a2",
     "desktop-v1": "3bbc573c75600ed6826e1385569c80c845f448bbfce9ddaedc7aed3b2144bda2",
     "judge-desktop-v1": "ee7666f9795b2b4cf9f8fd78ba8f1fd34d32e0600caa7d769c40e5ebe0e3100e",
     "tide-desktop-v2": "c52a502bb12759e3880ff5ca710d3a8ef192dff027fcd00b62f7cb33dd1acb58",
     "judge-desktop-v2": "c0310f91df1005685e8176b8e1c5b9e922485a7836545b442d742da116ba4d85",
+    "judge-desktop-v3": "0d84e911cd3863c6a8adac33535060b7970168efb4afdb2fb410d8f31753cbd2",
   },
   holyagentSkill: "holyagent:desktop-design",
   baselineSkill: "frontend-design:frontend-design",

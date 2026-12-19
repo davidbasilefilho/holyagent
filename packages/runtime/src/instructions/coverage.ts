@@ -2405,6 +2405,26 @@ const SKILL_MOVES_SHARED = {
     section: "skills/orchestration/SKILL.md",
     phrase: "Review incrementally, with no cap on rounds",
   },
+  "R-REVIEW-DEPTH": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "Set each review's depth by the risk of the work",
+  },
+  "R-S-REVIEW-FILE": {
+    section: "specialist/working.md",
+    phrase: "reads the target repository's `REVIEW.md` when it has one",
+  },
+  "R-TEST-CHECK": {
+    section: "specialist/merge-ready.md",
+    phrase: "A useful check runs in one step",
+  },
+  "R-TEST-KIND": {
+    section: "specialist/merge-ready.md",
+    phrase: "end-to-end, property-based and differential tests",
+  },
+  "R-TEST-CHANGE": {
+    section: "specialist/merge-ready.md",
+    phrase: "Say why an existing test changed",
+  },
   "R-STACK": {
     section: "skills/version-control/SKILL.md",
     phrase: "Stack only when the upper PR needs the lower one unmerged",

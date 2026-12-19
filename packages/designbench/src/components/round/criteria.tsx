@@ -1,17 +1,17 @@
 /** @jsxImportSource react */
-import { criterionLabel } from "../../lib/rubric.ts"
+import { meanLines } from "../../lib/rubric.ts"
 import { CONDITION_LABELS } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import type { RunRow } from "../../shared/data.ts"
-import { CRITERION_IDS } from "../../shared/rubric.ts"
 import type { TypeId } from "../../shared/types.ts"
 import { Delta, differenceOf } from "../delta.tsx"
 import { ConditionName, SHOWN_CONDITIONS, ScoreBar } from "../outcome.tsx"
 import { Table, TableHead, Td, Th, Tr } from "../ui/table.tsx"
 
 /**
- * The 15 criterion means of both conditions side by side on the 0 to 1000 scale, with how far
- * HolyAgent is from the baseline on each. The labels are those of the round type's own rubric.
+ * The criterion means of both conditions side by side on the 0 to 1000 scale, with how far
+ * HolyAgent is from the baseline on each: the 15 criteria, or the five groups of a round whose
+ * judge scored by group. The labels are those of the round type's own rubric.
  */
 export function CriteriaTable({
   type,
@@ -20,15 +20,17 @@ export function CriteriaTable({
   readonly type: TypeId
   readonly runs: Readonly<Record<Condition, RunRow | undefined>>
 }) {
-  const rows = CRITERION_IDS.map((id) => ({
-    id: id as string,
-    label: criterionLabel(id, type),
-    value: (condition: Condition) => runs[condition]?.criterionMeans?.[id] ?? null,
+  const { by, lines } = meanLines(type, [runs.baseline, runs.holyagent])
+  const rows = lines.map((line) => ({
+    id: line.id,
+    label: line.label,
+    value: (condition: Condition) => line.of(runs[condition]),
   }))
+  const noun = by === "group" ? "Group" : "Criterion"
   return (
-    <Table label="Criterion means of both conditions">
+    <Table label={`${noun} means of both conditions`}>
       <TableHead>
-        <Th>Criterion</Th>
+        <Th>{noun}</Th>
         {SHOWN_CONDITIONS.map((condition) => (
           <Th key={condition} className="w-[30%]">
             <ConditionName condition={condition} className="text-ink" />

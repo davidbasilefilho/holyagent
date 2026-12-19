@@ -8,10 +8,13 @@ import { REPOSITORY_ROOT } from "./assets.ts"
 import { CRITERIA, CRITERION_IDS, MAX_SCORE, renderRubric, WEB_RUBRIC } from "./rubrics/web-v1.ts"
 import {
   criterionMean,
+  criterionScore,
   decodeEvaluation,
+  groupMean,
   decodeReference,
   REFERENCE_RULE,
   runMean,
+  visionGroupScore,
   visionMean,
   type Evaluation,
   patternCounts,
@@ -251,10 +254,10 @@ describe("decoding a score file", () => {
   test("refuses another rubric, another category and an unknown evaluator kind", async () => {
     const refused = async (change: Record<string, unknown>) =>
       (await failure(decode(anEvaluation(change)))).message
-    expect(await refused({ rubric: "web-v2" })).toContain('["rubric"]')
+    expect(await refused({ rubric: "web-v3" })).toContain('["rubric"]')
     expect(await refused({ category: "print" })).toContain('["category"]')
-    expect(await refused({ category: "tui" })).toContain("tui-v1 rubric")
-    expect(await refused({ rubric: "tui-v1" })).toContain("web-v1 rubric")
+    expect(await refused({ category: "tui" })).toContain("tui-v2 or tui-v1 rubric")
+    expect(await refused({ rubric: "tui-v1" })).toContain("web-v2 or web-v1 rubric")
     expect(await refused({ evaluator: { kind: "model", id: "j" } })).toContain('["kind"]')
   })
 
@@ -409,7 +412,7 @@ describe("the criterion groups a person scores", () => {
     expect(error.message).toContain("score of its group")
   })
 
-  test("belong to a human: a judge scores criteria only", async () => {
+  test("sit beside a person's criteria: a judge's groups do not, and a judge or a rule never marks one against the baseline", async () => {
     const judge = anEvaluation({
       runs: [
         {
@@ -418,7 +421,7 @@ describe("the criterion groups a person scores", () => {
         },
       ],
     })
-    expect((await failure(decode(judge))).message).toContain("only a person scores by group")
+    expect((await failure(decode(judge))).message).toContain("only a person marks groups")
   })
 
   test("take notes on a group as well as on a criterion", async () => {
@@ -450,6 +453,192 @@ describe("the criterion groups a person scores", () => {
   })
 })
 
+describe("a judge that scores by group", () => {
+  const groupScores = (score: number | ((id: string) => number) = 600, note = "evidence") =>
+    Object.fromEntries(
+      GROUP_IDS.map((id) => [id, { score: typeof score === "number" ? score : score(id), note }]),
+    )
+  const aGroupVision = (vision: number, score: number | ((id: string) => number) = 600) => ({
+    vision,
+    groups: groupScores(score),
+    elementNotes: [],
+  })
+  const aGroupRun = (runId: string, score: number | ((id: string) => number) = 600) => ({
+    runId,
+    visions: [1, 2, 3, 4, 5].map((vision) => aGroupVision(vision, score)),
+  })
+  const aGroupEvaluation = (overrides: Record<string, unknown> = {}) =>
+    anEvaluation({ rubric: "web-v2", runs: [aGroupRun("A"), aGroupRun("B", 800)], ...overrides })
+  const refused = async (value: unknown) => (await failure(decode(value))).message
+
+  test("is decoded on the v2 rubric of every type: five groups, each with a score and one line of evidence", async () => {
+    const evaluation = await decoded(aGroupEvaluation())
+    expect(evaluation.rubric).toBe("web-v2")
+    expect(evaluation.runs[0]?.visions[0]).toMatchObject({
+      groups: { arrangement: { score: 600, note: "evidence" } },
+    })
+    for (const [category, rubric] of [
+      ["tui", "tui-v2"],
+      ["desktop", "desktop-v2"],
+    ] as const)
+      expect((await decoded(aGroupEvaluation({ category, rubric }))).category).toBe(category)
+  })
+
+  test("still decodes a file of fifteen criteria on the v1 rubric of every type", async () => {
+    for (const [category, rubric] of [
+      ["web", "web-v1"],
+      ["tui", "tui-v1"],
+      ["desktop", "desktop-v1"],
+    ] as const) {
+      const evaluation = await decoded(anEvaluation({ category, rubric }))
+      expect(evaluation.runs[0]?.visions[0]).toMatchObject({ criteria: { motion: { score: 500 } } })
+    }
+  })
+
+  test("is refused a criteria file on the v2 rubric, or a group file on the v1 rubric", async () => {
+    expect(await refused(anEvaluation({ rubric: "web-v2" }))).toContain(
+      "a judge scores the web-v2 rubric by group",
+    )
+    expect(await refused(aGroupEvaluation({ rubric: "web-v1" }))).toContain(
+      "a judge scores the web-v1 rubric by criterion",
+    )
+  })
+
+  test("is refused a run that mixes the two forms, a group left out, an extra key or a mark against the baseline", async () => {
+    const mixed = aGroupRun("A")
+    mixed.visions[2] = aVision(3) as never
+    expect(await refused(aGroupEvaluation({ runs: [mixed] }))).toContain(
+      "a judge scores the web-v2 rubric by group",
+    )
+
+    const fewer = aGroupRun("A")
+    delete (fewer.visions[0]!.groups as Record<string, unknown>)["feel"]
+    expect(await refused(aGroupEvaluation({ runs: [fewer] }))).toContain("feel")
+
+    const marked = aGroupRun("A")
+    ;(marked.visions[0]!.groups["look"] as Record<string, unknown>)["versus"] = "better"
+    expect(await refused(aGroupEvaluation({ runs: [marked] }))).toContain("versus")
+
+    const criterion = aGroupRun("A")
+    ;(criterion.visions[0] as Record<string, unknown>)["criteria"] = criteria(500)
+    expect(await refused(aGroupEvaluation({ runs: [criterion] }))).toContain("criteria")
+  })
+
+  test("is held to one line of evidence for each group, and a score from 0 to 1000", async () => {
+    for (const note of ["", "  "]) {
+      const bare = aGroupRun("A")
+      bare.visions[0]!.groups = groupScores(500, note)
+      expect(await refused(aGroupEvaluation({ runs: [bare] }))).toContain("evidence")
+    }
+    const twoLines = aGroupRun("A")
+    twoLines.visions[0]!.groups = groupScores(500, "one\ntwo")
+    expect(await refused(aGroupEvaluation({ runs: [twoLines] }))).toContain("one line")
+    const high = aGroupRun("A")
+    ;(high.visions[0]!.groups["look"] as Record<string, unknown>)["score"] = 1001
+    expect(await refused(aGroupEvaluation({ runs: [high] }))).toContain('["look"]')
+  })
+
+  test("is the only evaluator that scores by group alone", async () => {
+    for (const kind of ["human", "rule"])
+      expect(await refused(aGroupEvaluation({ evaluator: { kind, id: "someone" } }))).toContain(
+        "only a judge scores by group alone",
+      )
+  })
+
+  test("takes notes and replies on a group's id as on a criterion's", async () => {
+    const run = aGroupRun("A")
+    run.visions[0]!.elementNotes = [
+      {
+        element: "Task list",
+        criterion: "arrangement",
+        note: "Steps: open at 375. Expected: no clip. Actual: a clip.",
+        widths: [375],
+        rank: 1,
+        about: { evaluator: "ana", criterion: "feel" },
+      },
+    ] as never
+    const note = (await decoded(aGroupEvaluation({ runs: [run] }))).runs[0]?.visions[0]
+      ?.elementNotes[0]
+    expect(note).toMatchObject({ criterion: "arrangement", about: { criterion: "feel" } })
+  })
+
+  test("reads as 15 criteria for every mean: a criterion has its group's score, and a group counts once for each criterion in it", async () => {
+    const byGroup = { look: 100, arrangement: 700, adapts: 300, feel: 500, brief: 900 }
+    const run = aGroupRun("A", (id) => byGroup[id as keyof typeof byGroup])
+    const scored = (await decoded(aGroupEvaluation({ runs: [run] }))).runs[0]!
+    const vision = scored.visions[0]!
+    expect(criterionScore(vision, "contrast")).toBe(100)
+    expect(criterionScore(vision, "density")).toBe(700)
+    expect(criterionScore(vision, "motion")).toBe(500)
+    expect(criterionMean(scored, "brief-fit")).toBe(900)
+    // 2 criteria in Look and in Adapts and in Brief, 6 in Layout and 3 in Feel.
+    const expected = (2 * 100 + 6 * 700 + 2 * 300 + 3 * 500 + 2 * 900) / 15
+    expect(visionMean(vision)).toBeCloseTo(expected, 9)
+    expect(runMean(scored)).toBeCloseTo(expected, 9)
+    expect(groupMean(scored, "arrangement")).toBe(700)
+  })
+
+  test("an unbuilt vision scores 0 on every group", async () => {
+    const run = aGroupRun("A", 800)
+    run.visions[4]!.groups = groupScores(0, "starter placeholder")
+    const scored = (await decoded(aGroupEvaluation({ runs: [run] }))).runs[0]!
+    expect(visionMean(scored.visions[4]!)).toBe(0)
+    expect(runMean(scored)).toBe(640)
+  })
+})
+
+describe("the group view of a file of fifteen criteria", () => {
+  test("is the mean of the group's criteria, for a vision and for a run", async () => {
+    const scoreOf = (id: string) => 50 * ((CRITERION_IDS.indexOf(id as never) * 7) % 21)
+    const run = aRun("A", scoreOf)
+    run.visions[0]!.criteria = criteria(0)
+    const scored = (await decoded(anEvaluation({ runs: [run] }))).runs[0]!
+    const meanOf = (ids: ReadonlyArray<string>) =>
+      ids.reduce((sum, id) => sum + scoreOf(id), 0) / ids.length
+    for (const group of GROUPS) {
+      expect(visionGroupScore(scored.visions[1]!, group.id)).toBeCloseTo(meanOf(group.criteria), 9)
+      expect(visionGroupScore(scored.visions[0]!, group.id)).toBe(0)
+      expect(groupMean(scored, group.id)).toBeCloseTo((4 * meanOf(group.criteria)) / 5, 9)
+    }
+  })
+
+  test("of a person's file by group is the group's own score", async () => {
+    const vision = (n: number) => ({
+      vision: n,
+      criteria: criteria(640, ""),
+      groups: Object.fromEntries(GROUP_IDS.map((id) => [id, { score: 640, versus: "equal" }])),
+      elementNotes: [],
+    })
+    const human = anEvaluation({
+      evaluator: { kind: "human", id: "ana" },
+      runs: [{ runId: "A", visions: [1, 2, 3, 4, 5].map(vision) }],
+    })
+    const run = (await decoded(human)).runs[0]!
+    for (const group of GROUPS) expect(groupMean(run, group.id)).toBe(640)
+  })
+
+  test("reads the recorded round 2026-12-web-2 by group, as the mean of each group's criterion means", async () => {
+    const path = join(
+      REPOSITORY_ROOT,
+      "benchmark",
+      "rounds",
+      "2026-12-web-2",
+      "judge",
+      "scores.json",
+    )
+    const evaluation = await Effect.runPromise(decodeEvaluation(path, await readFile(path, "utf8")))
+    expect(evaluation.rubric).toBe("web-v1")
+    const baseline = evaluation.runs.find((run) => run.runId === "baseline-web-r1")!
+    for (const group of GROUPS) {
+      const ofCriteria =
+        group.criteria.reduce((sum, id) => sum + criterionMean(baseline, id), 0) /
+        group.criteria.length
+      expect(groupMean(baseline, group.id), group.id).toBeCloseTo(ofCriteria, 9)
+    }
+    expect(groupMean(baseline, "look")).toBe(840)
+  })
+})
+
 describe("the means", () => {
   const evaluation = async (run: ReturnType<typeof aRun>) =>
     (await decoded(anEvaluation({ runs: [run] }))).runs[0]!
@@ -478,7 +667,7 @@ describe("the means", () => {
     )
     const scored = await evaluation(run)
     const values = scored.visions.flatMap((vision) =>
-      CRITERION_IDS.map((id) => vision.criteria[id].score),
+      CRITERION_IDS.map((id) => criterionScore(vision, id)),
     )
     expect(values).toHaveLength(75)
     const ofValues = values.reduce((sum, value) => sum + value, 0) / 75

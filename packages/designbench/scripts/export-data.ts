@@ -13,6 +13,8 @@ import type { CaptureReport, Manifest } from "../../../scripts/benchmark/schema.
 import {
   criterionMean,
   decodeEvaluation,
+  groupMean,
+  isByGroup,
   runMean,
   visionMean,
 } from "../../../scripts/benchmark/scores.ts"
@@ -30,6 +32,7 @@ import type {
   RunRow,
   Verdict,
 } from "../src/shared/data.ts"
+import { GROUP_IDS } from "../src/shared/groups.ts"
 import { CRITERION_IDS } from "../src/shared/rubric.ts"
 import { typeInfo } from "../src/shared/types.ts"
 import { DEFAULT_MARGIN, readJudgeVerdict, verdictByMargin } from "../src/shared/verdict.ts"
@@ -255,12 +258,19 @@ const exportRound = (rounds: string, round: string) =>
               : scored.visions
                   .toSorted((a, b) => a.vision - b.vision)
                   .map((v) => Math.round(visionMean(v))),
+          // A judge that scored by group has no score of its own on a criterion.
           criterionMeans:
-            scored === undefined
+            scored === undefined || scored.visions.some(isByGroup)
               ? null
               : (Object.fromEntries(
                   CRITERION_IDS.map((id) => [id, Math.round(criterionMean(scored, id))]),
                 ) as RunRow["criterionMeans"]),
+          groupMeans:
+            scored === undefined
+              ? null
+              : (Object.fromEntries(
+                  GROUP_IDS.map((id) => [id, Math.round(groupMean(scored, id))]),
+                ) as RunRow["groupMeans"]),
         } satisfies RunRow
       }),
     )
@@ -271,8 +281,11 @@ const exportRound = (rounds: string, round: string) =>
       const scored = meanOf(judge, manifest.runId)
       if (judge === undefined || scored === undefined) continue
       for (const vision of scored.visions.toSorted((a, b) => a.vision - b.vision)) {
-        for (const criterion of CRITERION_IDS) {
-          const entry = vision.criteria[criterion]
+        // A row for each group a judge scored by group, else for each criterion.
+        const entries = isByGroup(vision)
+          ? GROUP_IDS.map((id) => [id, vision.groups[id]] as const)
+          : CRITERION_IDS.map((id) => [id, vision.criteria[id]] as const)
+        for (const [criterion, entry] of entries) {
           judgeScores.push({
             id: `${round}/${condition}/${vision.vision}/${criterion}`,
             round,

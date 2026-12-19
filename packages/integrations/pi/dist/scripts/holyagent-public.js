@@ -35664,6 +35664,10 @@ Pick a specialist whose agent description fits and whose result you can verify, 
 
 - Pick the reviewer by what changed: Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior.
 - A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Every review brief names the path of the diff file a writer lists as \`diff-file\` evidence and the range under review; the brief the CLI writes already names the work tree. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
+- Set each review's depth by the risk of the work, not the size of the diff (by what a miss would cost), and name it in the review brief with what it asks, since the reviewer sees no more than the brief. The depth of the read and the proof asked for grow with the risk:
+  - Exploration, a spike or prototype whose direction is being judged: one read of the change for what would mislead or break it; findings by reading are enough.
+  - Routine, ordinary work meant to ship: the whole range with its callers and error paths; each blocker backed by a reproduction or a source trace.
+  - Critical, security or trust boundaries, data loss, money, persistent contracts or anything hard to undo: the final head read in full with its surrounding code; each blocker reproduced; an independent reviewer; review rounds until nothing is open.
 - Review incrementally, with no cap on rounds. Each round after the first examines the diff since the last reviewed revision plus the open findings. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason), and repeat repair and review until no supported blocker is open.
 
 ## Evidence arbitration
@@ -35996,7 +36000,7 @@ The target repository's conventions come first: its language, headline format (f
 
 ## PR text
 
-Say what changed and why, how it was checked and what remains (only what is left for the account owner), concisely, for a reviewer who has not seen the conversation. Write it from \`git diff <target>...HEAD\` (the PR's actual target: the base, or the lower PR in a stack) and the full commit list, not the last commit, since the PR carries every commit on the branch. Follow the repository's PR template when one exists (\`.github/pull_request_template.md\` or \`PULL_REQUEST_TEMPLATE/\`), because reviewers expect its sections.
+Say what changed and why, how it was checked and what remains (only what is left for the account owner) and why any existing test changed, concisely, for a reviewer who has not seen the conversation. Write it from \`git diff <target>...HEAD\` (the PR's actual target: the base, or the lower PR in a stack) and the full commit list, not the last commit, since the PR carries every commit on the branch. Follow the repository's PR template when one exists (\`.github/pull_request_template.md\` or \`PULL_REQUEST_TEMPLATE/\`), because reviewers expect its sections.
 
 ## Merging
 
@@ -36279,6 +36283,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -36397,6 +36402,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -36515,6 +36521,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -36633,6 +36640,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -36751,6 +36759,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -36869,6 +36878,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -36933,6 +36943,9 @@ Tests in proportion:
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
+- A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
+- For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
+- Say why an existing test changed, in your report and in the PR text; an unexplained change to an existing test reads as a weakened one.
 - A reviewer flags these anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
   - tests coupled to implementation details, which break on a refactor that changes nothing observable;
   - tautological expected values, where the code under test computes the expected value, so the test cannot fail;
@@ -37038,6 +37051,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -37156,6 +37170,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -37220,6 +37235,9 @@ Tests in proportion:
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
+- A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
+- For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
+- Say why an existing test changed, in your report and in the PR text; an unexplained change to an existing test reads as a weakened one.
 - A reviewer flags these anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
   - tests coupled to implementation details, which break on a refactor that changes nothing observable;
   - tautological expected values, where the code under test computes the expected value, so the test cannot fail;
@@ -37324,6 +37342,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -37442,6 +37461,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -37506,6 +37526,9 @@ Tests in proportion:
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
+- A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
+- For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
+- Say why an existing test changed, in your report and in the PR text; an unexplained change to an existing test reads as a weakened one.
 - A reviewer flags these anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
   - tests coupled to implementation details, which break on a refactor that changes nothing observable;
   - tautological expected values, where the code under test computes the expected value, so the test cannot fail;
@@ -37610,6 +37633,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -38004,6 +38028,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -38047,7 +38072,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 ## Writing changes
 
-- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, turn the reproduction into the regression test, then fix the cause.
+- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, start with the regression test that reproduces it and see it fail, then fix the cause.
 - Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
 - Edit with the host's patch or edit tool, not python, sed or shell redirection, so each change stays reviewable. To undo your own edit, edit the file back.
 - A bug you meet while working is not an extra: fix it inside your ownership paths with a test where code changes, unless the fix needs a decision that goes to the root.
@@ -38076,6 +38101,9 @@ Tests in proportion:
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
+- A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
+- For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
+- Say why an existing test changed, in your report and in the PR text; an unexplained change to an existing test reads as a weakened one.
 - A reviewer flags these anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
   - tests coupled to implementation details, which break on a refactor that changes nothing observable;
   - tautological expected values, where the code under test computes the expected value, so the test cannot fail;
@@ -38185,6 +38213,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -38228,7 +38257,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 ## Writing changes
 
-- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, turn the reproduction into the regression test, then fix the cause.
+- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, start with the regression test that reproduces it and see it fail, then fix the cause.
 - Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
 - Edit with the host's patch or edit tool, not python, sed or shell redirection, so each change stays reviewable. To undo your own edit, edit the file back.
 - A bug you meet while working is not an extra: fix it inside your ownership paths with a test where code changes, unless the fix needs a decision that goes to the root.
@@ -38257,6 +38286,9 @@ Tests in proportion:
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
+- A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
+- For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
+- Say why an existing test changed, in your report and in the PR text; an unexplained change to an existing test reads as a weakened one.
 - A reviewer flags these anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
   - tests coupled to implementation details, which break on a refactor that changes nothing observable;
   - tautological expected values, where the code under test computes the expected value, so the test cannot fail;
@@ -38367,6 +38399,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -38410,7 +38443,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 ## Writing changes
 
-- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, turn the reproduction into the regression test, then fix the cause.
+- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, start with the regression test that reproduces it and see it fail, then fix the cause.
 - Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
 - Edit with the host's patch or edit tool, not python, sed or shell redirection, so each change stays reviewable. To undo your own edit, edit the file back.
 - A bug you meet while working is not an extra: fix it inside your ownership paths with a test where code changes, unless the fix needs a decision that goes to the root.
@@ -38439,6 +38472,9 @@ Tests in proportion:
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
+- A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
+- For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
+- Say why an existing test changed, in your report and in the PR text; an unexplained change to an existing test reads as a weakened one.
 - A reviewer flags these anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
   - tests coupled to implementation details, which break on a refactor that changes nothing observable;
   - tautological expected values, where the code under test computes the expected value, so the test cannot fail;
@@ -38544,6 +38580,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -38587,7 +38624,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 ## Writing changes
 
-- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, turn the reproduction into the regression test, then fix the cause.
+- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, start with the regression test that reproduces it and see it fail, then fix the cause.
 - Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
 - Edit with the host's patch or edit tool, not python, sed or shell redirection, so each change stays reviewable. To undo your own edit, edit the file back.
 - A bug you meet while working is not an extra: fix it inside your ownership paths with a test where code changes, unless the fix needs a decision that goes to the root.
@@ -38616,6 +38653,9 @@ Tests in proportion:
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
+- A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
+- For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
+- Say why an existing test changed, in your report and in the PR text; an unexplained change to an existing test reads as a weakened one.
 - A reviewer flags these anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
   - tests coupled to implementation details, which break on a refactor that changes nothing observable;
   - tautological expected values, where the code under test computes the expected value, so the test cannot fail;
@@ -38720,6 +38760,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -38763,7 +38804,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 ## Writing changes
 
-- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, turn the reproduction into the regression test, then fix the cause.
+- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, start with the regression test that reproduces it and see it fail, then fix the cause.
 - Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
 - Edit with the host's patch or edit tool, not python, sed or shell redirection, so each change stays reviewable. To undo your own edit, edit the file back.
 - A bug you meet while working is not an extra: fix it inside your ownership paths with a test where code changes, unless the fix needs a decision that goes to the root.
@@ -38848,6 +38889,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -38967,6 +39009,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's \`REVIEW.md\` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read \`REVIEW.md\` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under \`blockers:\` when it stops a criterion, under \`notes:\` when you worked around it. Never work around it silently.
 
@@ -39010,7 +39053,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 ## Writing changes
 
-- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, turn the reproduction into the regression test, then fix the cause.
+- Read the adjacent code for naming, error handling and APIs to reuse. Make the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, preserving behavior that existing callers rely on outside the Assignment, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. Run the checks the change needs, and broaden them only when a failure or an open concern asks for it. Fix failures within scope and check each criterion before reporting. For a bug with a known reproduction, start with the regression test that reproduces it and see it fail, then fix the cause.
 - Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
 - Edit with the host's patch or edit tool, not python, sed or shell redirection, so each change stays reviewable. To undo your own edit, edit the file back.
 - A bug you meet while working is not an extra: fix it inside your ownership paths with a test where code changes, unless the fix needs a decision that goes to the root.
@@ -39039,6 +39082,9 @@ Tests in proportion:
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
+- A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
+- For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
+- Say why an existing test changed, in your report and in the PR text; an unexplained change to an existing test reads as a weakened one.
 - A reviewer flags these anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
   - tests coupled to implementation details, which break on a refactor that changes nothing observable;
   - tautological expected values, where the code under test computes the expected value, so the test cannot fail;

@@ -20,7 +20,9 @@ import {
   starterDirectory,
   STARTER_VERSION,
 } from "./assets.ts"
-import { REFERENCE_ANCHOR, renderRubric } from "./rubrics/web-v1.ts"
+import { REFERENCE_ANCHOR } from "./rubrics/web-v1.ts"
+import { GROUPS } from "./scores.ts"
+import { web } from "./types/web/spec.ts"
 import { prepareWorkspace } from "./workspace.ts"
 
 const scratch = async (use: (dir: string) => Promise<void>) => {
@@ -41,18 +43,20 @@ describe("the versioned inputs", () => {
   })
 
   test("the judge prompt still hashes to what its version pinned and embeds the rubric it names", async () => {
+    expect(JUDGE_PROMPT_VERSION).toBe("judge-web-v3")
     const prompt = await Effect.runPromise(loadPrompt(JUDGE_PROMPT_VERSION))
     expect(prompt.hash).toBe(PINNED_HASHES[JUDGE_PROMPT_VERSION] ?? "")
-    expect(prompt.text).toContain(renderRubric())
+    expect(prompt.hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(prompt.text).toContain(web.rubric.render(GROUPS))
   })
 
-  test("the judge prompt asks for 0 to 1000 per vision and criterion, with one evidence line, in judge/scores.json", async () => {
+  test("the judge prompt asks for 0 to 1000 per vision and group, with one evidence line, in judge/scores.json", async () => {
     const { text } = await Effect.runPromise(loadPrompt(JUDGE_PROMPT_VERSION))
     expect(text).toMatch(/each from 0 to 1000/)
     expect(text).toMatch(/one line of evidence/i)
     expect(text).toContain("judge/scores.json")
     expect(text).toMatch(/not told|blind/i)
-    expect(text).toMatch(/placeholder.*scores 0 on every criterion/s)
+    expect(text).toMatch(/placeholder.*scores 0 on every group/s)
     expect(text).toContain(`about ${REFERENCE_ANCHOR}`)
   })
 
