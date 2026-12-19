@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
-import { decodeEvaluation } from "../../../scripts/benchmark/scores.ts"
+import { criterionScore, decodeEvaluation } from "../../../scripts/benchmark/scores.ts"
 import { recordCollaborator, resolveAccess, RECHECK_MS } from "../src/server/access.ts"
 import { createApp } from "../src/server/app.ts"
 import type { RequestContext } from "../src/server/context.ts"
@@ -592,7 +592,7 @@ describe("a terminal round's evaluation", () => {
     })
     expect(decoded.runs.map((run) => run.runId)).toEqual([RUN])
     expect(decoded.runs[0]?.visions[0]?.groups?.feel).toEqual({ score: 700, versus: "better" })
-    expect(decoded.runs[0]?.visions[0]?.criteria.motion.score).toBe(700)
+    expect(criterionScore(decoded.runs[0]!.visions[0]!, "motion")).toBe(700)
     expect(decoded.runs[0]?.visions[0]?.elementNotes).toEqual([
       expect.objectContaining({
         id: NOTE.id,
@@ -680,7 +680,7 @@ describe("the groups a person scores, stored and exported", () => {
       feel: { score: 800, versus: "worse" },
       brief: { score: 800, versus: "better" },
     })
-    expect(Object.values(vision?.criteria ?? {}).map((criterion) => criterion.score)).toEqual(
+    expect(CRITERION_IDS.map((id) => criterionScore(vision!, id))).toEqual(
       Array.from({ length: CRITERION_IDS.length }, () => 800),
     )
   }, 30_000)
@@ -730,7 +730,7 @@ describe("the groups a person scores, stored and exported", () => {
     )
     const byRun = Object.fromEntries(decoded.runs.map((run) => [run.runId, run]))
     expect(byRun["baseline-web-r1"]?.visions[0]?.groups).toBeUndefined()
-    expect(byRun["baseline-web-r1"]?.visions[0]?.criteria["motion"]?.score).toBe(600)
+    expect(criterionScore(byRun["baseline-web-r1"]!.visions[0]!, "motion")).toBe(600)
     expect(byRun["holyagent-web-r1"]?.visions[0]?.groups?.feel?.score).toBe(800)
   }, 30_000)
 

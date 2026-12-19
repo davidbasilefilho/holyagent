@@ -28,13 +28,11 @@ import { frameOf, pictureOf } from "../lib/captures.ts"
 import { cn } from "../lib/cn.ts"
 import { useHideInvalid } from "../lib/preferences.ts"
 import { comparisonOf, latestOf, parseRounds, visibleRounds } from "../lib/rounds.ts"
-import { criterionLabel } from "../lib/rubric.ts"
+import { meanLines } from "../lib/rubric.ts"
 import { oneOfNumber } from "../lib/search.ts"
 import { CONDITION_LABELS, VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
 import type { RoundRow, RunRow } from "../shared/data.ts"
-import { CRITERION_IDS } from "../shared/rubric.ts"
-import type { CriterionId } from "../shared/rubric.ts"
 import { ALL_WIDTHS, isTerminal, sizeOf, typeInfo } from "../shared/types.ts"
 
 /**
@@ -98,8 +96,15 @@ function ComparePage() {
   const [split, setSplit] = useState(50)
   const set = (patch: Partial<typeof search>) =>
     void navigate({ search: (current) => ({ ...current, ...patch }), replace: true })
-  const value = (round: RoundRow, condition: Condition, criterion: CriterionId) =>
-    runIn(runs, round.id, condition)?.criterionMeans?.[criterion] ?? null
+  // The five groups line up rounds judged by criterion with rounds judged by group; the 15
+  // criteria are shown only when every compared run has them.
+  const { by, lines } = meanLines(
+    type,
+    compared.flatMap((round) =>
+      SHOWN_CONDITIONS.map((condition) => runIn(runs, round.id, condition)),
+    ),
+  )
+  const [noun, nouns] = by === "group" ? ["Group", "Groups"] : ["Criterion", "Criteria"]
   const key = compared.map((round) => round.id).join(",")
 
   return (
@@ -206,10 +211,10 @@ function ComparePage() {
             </Table>
           </Section>
 
-          <Section id="criteria" title="Criteria, mean of the five visions">
-            <Table label="Criterion means across the compared rounds">
+          <Section id="criteria" title={`${nouns}, mean of the five visions`}>
+            <Table label={`${noun} means across the compared rounds`}>
               <TableHead>
-                <Th>Criterion</Th>
+                <Th>{noun}</Th>
                 {SHOWN_CONDITIONS.map((condition) => (
                   <Th key={condition} className="w-[34%]">
                     <ConditionName condition={condition} className="text-ink" />
@@ -217,13 +222,15 @@ function ComparePage() {
                 ))}
               </TableHead>
               <tbody>
-                {CRITERION_IDS.map((criterion) => (
-                  <Tr key={criterion}>
+                {lines.map((line) => (
+                  <Tr key={line.id}>
                     <Td lead className="font-semibold">
-                      {criterionLabel(criterion, type)}
+                      {line.label}
                     </Td>
                     {SHOWN_CONDITIONS.map((condition) => {
-                      const values = compared.map((round) => value(round, condition, criterion))
+                      const values = compared.map((round) =>
+                        line.of(runIn(runs, round.id, condition)),
+                      )
                       return (
                         <Td
                           key={condition}

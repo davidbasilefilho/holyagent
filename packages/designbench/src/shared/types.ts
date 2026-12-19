@@ -4,7 +4,12 @@
 import { DESKTOP_SCALE_ANCHORS } from "../../../../scripts/benchmark/rubrics/desktop-v1.ts"
 import { TUI_SCALE_ANCHORS } from "../../../../scripts/benchmark/rubrics/tui-v1.ts"
 import { SCALE_ANCHORS } from "../../../../scripts/benchmark/rubrics/web-v1.ts"
-import { isTypeId, typeSpec, TYPES } from "../../../../scripts/benchmark/types/registry.ts"
+import {
+  isTypeId,
+  rubricsOf,
+  typeSpec,
+  TYPES,
+} from "../../../../scripts/benchmark/types/registry.ts"
 import type { TypeId } from "../../../../scripts/benchmark/types/registry.ts"
 
 export type { TypeId }
@@ -104,8 +109,18 @@ const SCALES: Readonly<Record<TypeId, Readonly<Record<0 | 500 | 1000, string>>>>
 export const scaleAnchorsOf = (type: TypeId): Readonly<Record<0 | 500 | 1000, string>> =>
   SCALES[type]
 
-/** The version of a type's own rubric, such as `tui-v1`. */
-export const rubricVersion = (type: TypeId): string => typeSpec(type).rubric.version
+/**
+ * The version of the rubric a person's file names, such as `tui-v1`: the type's rubric scored by
+ * criterion, since a person's file lists all 15 criteria, each with the score of its group. The
+ * type's current rubric is scored by group, for the judge.
+ */
+export const rubricVersion = (type: TypeId): string => {
+  const spec = typeSpec(type)
+  return (
+    rubricsOf(spec).find((rubric) => rubric.scoredBy === "criterion")?.version ??
+    spec.rubric.version
+  )
+}
 
 /** The criteria of a type's own rubric, with its labels and anchors, in the shared order. */
 export const rubricCriteria = (type: TypeId) => typeSpec(type).rubric.criteria

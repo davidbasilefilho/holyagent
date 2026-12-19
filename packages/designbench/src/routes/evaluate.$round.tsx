@@ -18,9 +18,9 @@ import { createFileRoute, useNavigate, stripSearchParams } from "@tanstack/react
 import { Activity, useRef, useState, ViewTransition } from "react"
 
 import { Critique } from "../components/evaluate/critique.tsx"
-import type { JudgedLine, JudgedPoint, Passage } from "../components/evaluate/critique.tsx"
+import type { Passage } from "../components/evaluate/critique.tsx"
 import { evaluationHints } from "../components/evaluate/hints.ts"
-import { nextOpen, visionEntries } from "../components/evaluate/model.ts"
+import { judgedLines, judgedPoints, nextOpen, visionEntries } from "../components/evaluate/model.ts"
 import { KIND_ICONS, NotePopover } from "../components/evaluate/note-popover.tsx"
 import type { NoteDraft } from "../components/evaluate/note-popover.tsx"
 import { ProgressSheet } from "../components/evaluate/progress.tsx"
@@ -46,7 +46,6 @@ import type { Mark, Pick } from "../frame/protocol.ts"
 import { frameOf } from "../lib/captures.ts"
 import { cn } from "../lib/cn.ts"
 import { useMedia } from "../lib/media.ts"
-import { criterionLabel } from "../lib/rubric.ts"
 import { oneOfNumber } from "../lib/search.ts"
 import { CONDITION_LABELS, VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
@@ -185,20 +184,9 @@ function EvaluatePage() {
   )
   const stars = given === undefined ? null : scoreToStars(given.score)
   const versus = given?.versus
-  const judged = (row: {
-    readonly round: string
-    readonly condition: string
-    readonly vision: number
-  }) => row.round === id && row.condition === EVALUATED && row.vision === search.vision
-  const lines: ReadonlyArray<JudgedLine> = group.criteria.flatMap((criterion) =>
-    data.judgeScores
-      .filter((row) => judged(row) && row.criterion === criterion)
-      .map((line) => ({ line, label: criterionLabel(line.criterion, type) })),
-  )
-  const points: ReadonlyArray<JudgedPoint> = data.judgeNotes
-    .filter((row) => judged(row) && group.criteria.some((criterion) => criterion === row.criterion))
-    .toSorted((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
-    .map((point) => ({ point, label: criterionLabel(point.criterion, type) }))
+  const judged = { round: id, condition: EVALUATED, vision: search.vision }
+  const lines = judgedLines(data.judgeScores, judged, group, type)
+  const points = judgedPoints(data.judgeNotes, judged, group, type)
   const mine = human.notes.filter(
     (row) =>
       row.evaluator === who &&

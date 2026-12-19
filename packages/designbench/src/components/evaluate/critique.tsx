@@ -60,23 +60,27 @@ function Selectable({
   )
 }
 
-/** The judge's line on one criterion of a group, with the criterion's heading. */
+/**
+ * The judge's line on a group, or on one criterion of it for a round judged before groups, with its
+ * heading.
+ */
 export interface JudgedLine {
   readonly line: JudgeScoreRow
   readonly label: string
 }
 
-/** One ranked point of the judge's, with the heading of the criterion it is about. */
+/** One ranked point of the judge's, with the heading of the group or criterion it is about. */
 export interface JudgedPoint {
   readonly point: JudgeNoteRow
   readonly label: string
 }
 
 /**
- * What the round's judge said about the criteria of this group in this vision: each criterion's
- * score, in stars like the evaluator's, its line of evidence and the ranked points. All of it stays
- * hidden until the evaluator has scored the group (`revealed`), so the judge cannot anchor the
- * score. Selecting any of its words opens a menu to answer that passage with a note or to copy it.
+ * What the round's judge said about this group in this vision: its score, or each criterion's for a
+ * round judged before groups, in stars like the evaluator's, its line of evidence and the ranked
+ * points. All of it stays hidden until the evaluator has scored the group (`revealed`), so the
+ * judge cannot anchor the score. Selecting any of its words opens a menu to answer that passage
+ * with a note or to copy it.
  */
 export function Critique({
   lines,

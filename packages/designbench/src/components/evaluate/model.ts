@@ -1,9 +1,15 @@
 import { IconCircleCheck, IconCircleDashed, IconFlag, IconProgress } from "@tabler/icons-react"
 
+import { scoreLabel } from "../../lib/rubric.ts"
 import { CONDITIONS, VISIONS } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
+import type { JudgeNoteRow, JudgeScoreRow } from "../../shared/data.ts"
 import { progressOf, scoredGroups, statusKey, statusOf } from "../../shared/evaluation.ts"
 import type { Progress, ScoreRow, StatusRow, VisionStatus } from "../../shared/evaluation.ts"
+import { groupOf } from "../../shared/groups.ts"
+import type { Group } from "../../shared/groups.ts"
+import type { TypeId } from "../../shared/types.ts"
+import type { JudgedLine, JudgedPoint } from "./critique.tsx"
 
 /** One vision of one condition as the evaluator sees it: how far along and its status. */
 export interface VisionEntry {
@@ -105,3 +111,54 @@ export const nextOpen = (
     )
   )
 }
+
+/** The vision of a round that the judge's words are about. */
+export interface JudgedVision {
+  readonly round: string
+  readonly condition: string
+  readonly vision: number
+}
+
+/**
+ * What the judge scored in a group of one vision: its one line on the group when it scored by group
+ * (the `*-v2` rubrics), else its line on each criterion of the group, as a round judged before
+ * groups holds them. Either way the evaluator's group is set against the judge's words on it.
+ */
+export const judgedLines = (
+  scores: ReadonlyArray<JudgeScoreRow>,
+  at: JudgedVision,
+  group: Group,
+  type: TypeId,
+): ReadonlyArray<JudgedLine> =>
+  [group.id, ...group.criteria].flatMap((scored) =>
+    scores
+      .filter(
+        (row) =>
+          row.round === at.round &&
+          row.condition === at.condition &&
+          row.vision === at.vision &&
+          row.criterion === scored,
+      )
+      .map((line) => ({ line, label: scoreLabel(line.criterion, type) })),
+  )
+
+/**
+ * The judge's ranked points that belong to a group of one vision: those it made on the group itself
+ * or on one of its criteria, most costly first.
+ */
+export const judgedPoints = (
+  notes: ReadonlyArray<JudgeNoteRow>,
+  at: JudgedVision,
+  group: Group,
+  type: TypeId,
+): ReadonlyArray<JudgedPoint> =>
+  notes
+    .filter(
+      (row) =>
+        row.round === at.round &&
+        row.condition === at.condition &&
+        row.vision === at.vision &&
+        groupOf(row.criterion) === group.id,
+    )
+    .toSorted((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
+    .map((point) => ({ point, label: scoreLabel(point.criterion, type) }))

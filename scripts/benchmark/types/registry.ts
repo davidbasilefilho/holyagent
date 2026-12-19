@@ -4,7 +4,7 @@
  * {@link SPECS}. This module holds data only, so the schemas and the results site read it without
  * loading capture code; `types/captures.ts` loads a type's capture when a run is captured.
  */
-import type { TypeSpec } from "./contract.ts"
+import type { Rubric, TypeSpec } from "./contract.ts"
 import { desktop } from "./desktop/spec.ts"
 import { tui } from "./tui/spec.ts"
 import { web } from "./web/spec.ts"
@@ -40,5 +40,16 @@ export const typeSpec = (id: TypeId): TypeSpec => {
 /** Every registered spec, in registry order. */
 export const typeSpecs = (): ReadonlyArray<TypeSpec> => SPECS
 
-/** The rubric versions of the registered types. */
-export const RUBRICS: ReadonlyArray<string> = SPECS.map((spec) => spec.rubric.version)
+/** Every rubric of a type, its current one first and the earlier ones after it. */
+export const rubricsOf = (spec: TypeSpec): ReadonlyArray<Rubric> => [
+  spec.rubric,
+  ...spec.earlierRubrics,
+]
+
+/**
+ * The rubric versions of the registered types, current ones and earlier ones: a score file names
+ * the version it was judged on, and a recorded round keeps its own.
+ */
+export const RUBRICS: ReadonlyArray<string> = SPECS.flatMap((spec) =>
+  rubricsOf(spec).map((rubric) => rubric.version),
+)

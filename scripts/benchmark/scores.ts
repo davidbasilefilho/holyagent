@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect"
 import { RecordInvalid } from "./errors.ts"
 import { CRITERION_IDS, MAX_SCORE, WEB_RUBRIC } from "./rubrics/web-v1.ts"
 import { VISION_COUNT, WIDTHS } from "./schema.ts"
-import { RUBRICS, TYPES, typeSpec } from "./types/registry.ts"
+import { RUBRICS, rubricsOf, TYPES, typeSpec } from "./types/registry.ts"
 
 const Name = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/))
 const Text = Schema.String.check(Schema.isNonEmpty())
@@ -26,8 +26,9 @@ export const CriterionId = Schema.Literals(CRITERION_IDS)
 export type CriterionId = typeof CriterionId.Type
 
 /**
- * The five groups a person scores, each spanning some of the judge's 15 criteria: a person judges a
- * vision's look, layout, adaptation, feel and fit to the brief, not fifteen separate lines. The ids
+ * The five groups a person scores and, on the `*-v2` rubrics, the judge too, each spanning some of
+ * the 15 criteria: a vision is judged on its look, layout, adaptation, feel and fit to the brief,
+ * not on fifteen separate lines. A judge's `*-v1` rubric scored the criteria themselves. The ids
  * differ from the labels where a criterion shares the name (`arrangement` is the Layout group,
  * `layout` the criterion), so a stored score names one or the other. `packages/designbench/src/
  * shared/groups.ts` words each group's description, and a test keeps the two lists equal.
@@ -68,20 +69,32 @@ export const groupOf = (id: string): GroupId | undefined =>
   GROUPS.find((group) => group.id === id || (group.criteria as ReadonlyArray<string>).includes(id))
     ?.id
 
+/** The group each criterion is in. */
+const GROUP_OF = Object.fromEntries(
+  GROUPS.flatMap((group) => group.criteria.map((id) => [id, group.id] as const)),
+) as Readonly<Record<CriterionId, GroupId>>
+
 /** One group's score for one vision and how it compares with the baseline's vision. */
 export const GroupScore = Schema.Struct({ score: Score, versus: Versus })
 /** One group's score for one vision. */
 export type GroupScore = typeof GroupScore.Type
 
+const Evidence = Schema.String.check(
+  Schema.makeFilter((note) => (/[\r\n]/.test(note) ? "evidence is one line" : undefined)),
+)
+
 /** One criterion's score for one vision, with the line of evidence behind it. */
-export const CriterionScore = Schema.Struct({
-  score: Score,
-  note: Schema.String.check(
-    Schema.makeFilter((note) => (/[\r\n]/.test(note) ? "evidence is one line" : undefined)),
-  ),
-})
+export const CriterionScore = Schema.Struct({ score: Score, note: Evidence })
 /** One criterion's score for one vision. */
 export type CriterionScore = typeof CriterionScore.Type
+
+/**
+ * One group's score for one vision by a judge that scores by group (the `*-v2` rubrics), with the
+ * line of evidence behind it.
+ */
+export const JudgedGroup = Schema.Struct({ score: Score, note: Evidence })
+/** One group's score for one vision by a judge. */
+export type JudgedGroup = typeof JudgedGroup.Type
 
 /** A box on a capture, in pixels of the capture at the one width or size the note names. */
 export const Region = Schema.Struct({
@@ -95,17 +108,18 @@ export type Region = typeof Region.Type
 
 /**
  * What a note answers in another evaluator's critique of the same vision: one of its points by id,
- * or its line on one criterion, and optionally the exact passage the evaluator selected in it.
+ * or its line on one criterion (on one group, for a judge that scored by group), and optionally the
+ * exact passage the evaluator selected in it.
  */
 export const Reply = Schema.Struct({
   evaluator: Name,
   noteId: Schema.optionalKey(Name),
-  criterion: Schema.optionalKey(CriterionId),
+  criterion: Schema.optionalKey(Schema.Literals([...CRITERION_IDS, ...GROUP_IDS])),
   quote: Schema.optionalKey(Text),
 }).check(
   Schema.makeFilter((reply) =>
     reply.noteId === undefined && reply.criterion === undefined
-      ? "a reply names the point it answers (noteId) or the criterion line (criterion)"
+      ? "a reply names the point it answers (noteId) or the criterion or group line (criterion)"
       : undefined,
   ),
 )
@@ -150,22 +164,29 @@ export const ElementNote = Schema.Struct({
 /** A remark about one element of one vision. */
 export type ElementNote = typeof ElementNote.Type
 
-/** One vision of a run: a score on each of the 15 criteria and the notes about its elements. */
-export const VisionScore = Schema.Struct({
-  vision: Schema.Number.check(
-    Schema.isInt(),
-    Schema.isBetween({ minimum: 1, maximum: VISION_COUNT }),
-  ),
+const VisionNumber = Schema.Number.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: VISION_COUNT }),
+)
+
+const ElementNotes = Schema.Array(ElementNote).check(
+  Schema.makeFilter((notes) => {
+    const ids = notes.flatMap((note) => (note.id === undefined ? [] : [note.id]))
+    return new Set(ids).size === ids.length ? undefined : "a note id is used once in its vision"
+  }),
+)
+
+/**
+ * One vision scored on each of the 15 criteria, with the notes about its elements: what every
+ * `*-v1` rubric asks of a judge, and the form of a person's file.
+ */
+export const VisionByCriteria = Schema.Struct({
+  vision: VisionNumber,
   criteria: Schema.Record(CriterionId, CriterionScore),
   // What a person scored, when they scored by group: each criterion above then carries the score
   // of its group, so every mean over the 15 criteria still reads the same file.
   groups: Schema.optionalKey(Schema.Record(GroupId, GroupScore)),
-  elementNotes: Schema.Array(ElementNote).check(
-    Schema.makeFilter((notes) => {
-      const ids = notes.flatMap((note) => (note.id === undefined ? [] : [note.id]))
-      return new Set(ids).size === ids.length ? undefined : "a note id is used once in its vision"
-    }),
-  ),
+  elementNotes: ElementNotes,
 }).check(
   Schema.makeFilter((vision) => {
     const { groups } = vision
@@ -177,13 +198,31 @@ export const VisionScore = Schema.Struct({
       : "each criterion carries the score of its group"
   }),
 )
+/** One vision scored on each of the 15 criteria. */
+export type VisionByCriteria = typeof VisionByCriteria.Type
+
+/**
+ * One vision a judge scored on each of the five groups, with a line of evidence for each and the
+ * notes about its elements: what every `*-v2` rubric asks of a judge. It holds no criteria; read
+ * its score on one through {@link criterionScore}.
+ */
+export const VisionByGroups = Schema.Struct({
+  vision: VisionNumber,
+  groups: Schema.Record(GroupId, JudgedGroup),
+  elementNotes: ElementNotes,
+})
+/** One vision a judge scored on each of the five groups. */
+export type VisionByGroups = typeof VisionByGroups.Type
+
+/** One vision of a run, scored by criterion or, by a judge on a `*-v2` rubric, by group. */
+export const VisionScore = Schema.Union([VisionByCriteria, VisionByGroups])
 /** One vision of a run. */
 export type VisionScore = typeof VisionScore.Type
 
 /**
- * What one evaluator scored for one run: exactly five visions, numbered 1 to 5 once each, each with
- * all 15 criteria. A vision that did not render is listed and scores 0, so the denominator of every
- * mean is always five.
+ * What one evaluator scored for one run: exactly five visions, numbered 1 to 5 once each, each
+ * scored on all 15 criteria or on all five groups. A vision that did not render is listed and
+ * scores 0, so the denominator of every mean is always five.
  */
 export const RunScores = Schema.Struct({
   runId: Name,
@@ -218,7 +257,10 @@ export const Evaluation = Schema.Struct({
   schemaVersion: Schema.Literal(1),
   /** The type of the runs scored; every run of a round is of one type. */
   category: Schema.Literals(TYPES),
-  /** The rubric of that type (`web-v1` for web, `tui-v1` for the terminal). */
+  /**
+   * The rubric of that type: its current one (`web-v2` for web, `tui-v2` for the terminal), or one
+   * of the earlier versions a recorded round was judged on (`web-v1`, `tui-v1`).
+   */
   rubric: Schema.Literals(RUBRICS),
   evaluator: Schema.Struct({
     kind: Schema.Literals(EVALUATOR_KINDS),
@@ -230,9 +272,10 @@ export const Evaluation = Schema.Struct({
   runs: Schema.Array(RunScores).check(Schema.isMinLength(1)),
 }).check(
   Schema.makeFilter((evaluation) => {
-    const rubric = typeSpec(evaluation.category).rubric.version
-    if (evaluation.rubric !== rubric)
-      return `a ${evaluation.category} evaluation is scored on the ${rubric} rubric`
+    const rubrics = rubricsOf(typeSpec(evaluation.category))
+    const rubric = rubrics.find((candidate) => candidate.version === evaluation.rubric)
+    if (rubric === undefined)
+      return `a ${evaluation.category} evaluation is scored on the ${rubrics.map(({ version }) => version).join(" or ")} rubric`
     const runIds = evaluation.runs.map((run) => run.runId)
     if (new Set(runIds).size !== runIds.length) return "a run is listed once"
     if (evaluation.blinding !== undefined) {
@@ -240,17 +283,21 @@ export const Evaluation = Schema.Struct({
       if (behind.join() !== runIds.toSorted().join())
         return "blinding names each listed run once and no other"
     }
+    const { kind } = evaluation.evaluator
+    const visions = evaluation.runs.flatMap((run) => run.visions)
+    // A person's groups sit beside their criteria and carry a mark against the baseline.
+    if (kind !== "human" && visions.some((vision) => !isByGroup(vision) && vision.groups))
+      return "only a person marks groups against a baseline: a judge and a rule give criteria or groups alone"
+    const byGroup = visions.filter(isByGroup).length
+    if (byGroup > 0 && kind !== "judge") return "only a judge scores by group alone"
+    if (kind === "judge" && byGroup !== (rubric.scoredBy === "group" ? visions.length : 0))
+      return `a judge scores the ${rubric.version} rubric by ${rubric.scoredBy}`
     if (
-      evaluation.evaluator.kind !== "human" &&
-      evaluation.runs.some((run) => run.visions.some((vision) => vision.groups !== undefined))
-    )
-      return "only a person scores by group: a judge and a rule give criteria only"
-    if (
-      evaluation.evaluator.kind !== "human" &&
-      evaluation.runs.some((run) =>
-        run.visions.some((vision) =>
-          CRITERION_IDS.some((id) => vision.criteria[id].note.trim() === ""),
-        ),
+      kind !== "human" &&
+      visions.some((vision) =>
+        isByGroup(vision)
+          ? GROUP_IDS.some((id) => vision.groups[id].note.trim() === "")
+          : CRITERION_IDS.some((id) => vision.criteria[id].note.trim() === ""),
       )
     )
       return "a judge and a rule give one line of evidence for each score"
@@ -289,21 +336,51 @@ export const Reference = Schema.Struct({
 /** A reference site, scored on the web rubric. */
 export type Reference = typeof Reference.Type
 
+/** Whether a vision was scored by group alone, with no score of its own on a criterion. */
+export const isByGroup = (vision: VisionScore): vision is VisionByGroups => !("criteria" in vision)
+
+/**
+ * A vision's score on one criterion. A vision scored by group has none of its own: the score of the
+ * group the criterion is in stands for it, as a person's file does, so every mean over the 15
+ * criteria reads both forms.
+ */
+export const criterionScore = (vision: VisionScore, id: CriterionId): number =>
+  isByGroup(vision) ? vision.groups[GROUP_OF[id]].score : vision.criteria[id].score
+
+/**
+ * A vision's score on one group: the group's own when it was scored by group, else the mean of the
+ * scores of the criteria in it, which is how a file of fifteen criteria reads by group.
+ */
+export const visionGroupScore = (vision: VisionScore, id: GroupId): number => {
+  if (isByGroup(vision)) return vision.groups[id].score
+  const { criteria } = vision
+  return mean(
+    CRITERION_IDS.filter((criterion) => GROUP_OF[criterion] === id).map(
+      (criterion) => criteria[criterion].score,
+    ),
+  )
+}
+
 /** A vision's score: the mean of its 15 criterion scores. */
 export const visionMean = (vision: VisionScore) =>
-  mean(CRITERION_IDS.map((id) => vision.criteria[id].score))
+  mean(CRITERION_IDS.map((id) => criterionScore(vision, id)))
 
 /** A run's score on one criterion: the mean over its five visions (an unrendered one counts 0). */
 export const criterionMean = (run: RunScores, id: CriterionId) =>
-  mean(run.visions.map((vision) => vision.criteria[id].score))
+  mean(run.visions.map((vision) => criterionScore(vision, id)))
+
+/** A run's score on one group: the mean over its five visions of {@link visionGroupScore}. */
+export const groupMean = (run: RunScores, id: GroupId) =>
+  mean(run.visions.map((vision) => visionGroupScore(vision, id)))
 
 /**
  * A run's score: the mean of its 15 criterion means, which is the mean of all 75 values. It is
- * computed from the values, so the order of averaging cannot change it. Nothing is rounded here;
- * round when displaying.
+ * computed from the values, so the order of averaging cannot change it, and a run scored by group
+ * counts each group once for each criterion in it, so the same formula serves every rubric version.
+ * Nothing is rounded here; round when displaying.
  */
 export const runMean = (run: RunScores) =>
-  mean(run.visions.flatMap((vision) => CRITERION_IDS.map((id) => vision.criteria[id].score)))
+  mean(run.visions.flatMap((vision) => CRITERION_IDS.map((id) => criterionScore(vision, id))))
 
 const options = { onExcessProperty: "error" } as const
 

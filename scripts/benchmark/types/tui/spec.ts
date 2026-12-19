@@ -1,4 +1,5 @@
 import { renderTuiRubric, TUI_CRITERIA, TUI_RUBRIC } from "../../rubrics/tui-v1.ts"
+import { renderTuiGroupRubric, TUI_RUBRIC_V2 } from "../../rubrics/tui-v2.ts"
 import type { TypeSpec } from "../contract.ts"
 
 /** The terminal capture's gates, in the order they are shown. */
@@ -43,14 +44,23 @@ export const tui = {
   promptVersion: "tide-tui-v2",
   briefsVersion: "visions-v1",
   starterVersion: "tui-v1",
-  judgePromptVersion: "judge-tui-v2",
-  rubric: { version: TUI_RUBRIC, criteria: TUI_CRITERIA, render: renderTuiRubric },
+  judgePromptVersion: "judge-tui-v3",
+  rubric: {
+    version: TUI_RUBRIC_V2,
+    scoredBy: "group",
+    criteria: TUI_CRITERIA,
+    render: renderTuiGroupRubric,
+  },
+  earlierRubrics: [
+    { version: TUI_RUBRIC, scoredBy: "criterion", criteria: TUI_CRITERIA, render: renderTuiRubric },
+  ],
   pinnedHashes: {
     "tide-tui-v1": "2e6d2036aef6813f288313f4391bdf453de464eaaea29ce1ef96b3b32812d0af",
     "tui-v1": "bbb4283d9d96566732e80afb633400219ea0d4bf56a4163d7cf8b06069dc83dc",
     "judge-tui-v1": "83c23945ab73f3b266de762c67965a2a61bc2a8d833ded516dab9e8714e24433",
     "tide-tui-v2": "2d0467ad27ffb384953b83f3b5c4b16c771e3dc2f6321af8f61f89398d47a76d",
     "judge-tui-v2": "530a6501c000c4c682c026f92c6b642ab33318258b76703128f483dea6e23cb5",
+    "judge-tui-v3": "5704c8d079368124f83790b55e5757b55561091f37a231329882df2fa9edbeed",
   },
   holyagentSkill: "holyagent:tui-design",
   baselineSkill: "frontend-design:frontend-design",

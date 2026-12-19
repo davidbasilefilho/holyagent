@@ -8,10 +8,10 @@ import { REPOSITORY_ROOT } from "./assets.ts"
 import { BenchmarkFile, BenchmarkUsage } from "./errors.ts"
 import { decodeMetrics } from "./metrics.ts"
 import type { Metrics } from "./metrics.ts"
-import { CRITERION_IDS, MAX_SCORE } from "./rubrics/web-v1.ts"
+import { MAX_SCORE } from "./rubrics/web-v1.ts"
 import type { CaptureReport, Condition, Manifest, RunTelemetry, Tokens } from "./schema.ts"
 import { CONDITIONS, gateResults, VISION_COUNT } from "./schema.ts"
-import { decodeEvaluation, runMean } from "./scores.ts"
+import { decodeEvaluation, runMean, visionMean } from "./scores.ts"
 import type { Evaluation, RunScores } from "./scores.ts"
 import {
   fileExists,
@@ -239,10 +239,13 @@ export const describeOutcome = (outcome: Outcome) => {
   }
 }
 
-/** The visions of a judged run that scored 0 on every criterion: unbuilt or not rendering. */
+/**
+ * The visions of a judged run that scored 0 on every criterion (or every group): unbuilt or not
+ * rendering.
+ */
 const unbuiltVisions = (run: RunRecord) =>
   (run.scores?.visions ?? [])
-    .filter((vision) => CRITERION_IDS.every((id) => vision.criteria[id].score === 0))
+    .filter((vision) => visionMean(vision) === 0)
     .map((vision) => vision.vision)
     .toSorted((a, b) => a - b)
 
@@ -407,10 +410,7 @@ const visionMeans = (run: RunRecord) =>
     ? NOT_RECORDED
     : run.scores.visions
         .toSorted((a, b) => a.vision - b.vision)
-        .map(
-          (vision) =>
-            `${vision.vision}: ${Math.round(mean(CRITERION_IDS.map((id) => vision.criteria[id].score)))}`,
-        )
+        .map((vision) => `${vision.vision}: ${Math.round(visionMean(vision))}`)
         .join(", ")
 
 const buildText = (run: RunRecord) => {

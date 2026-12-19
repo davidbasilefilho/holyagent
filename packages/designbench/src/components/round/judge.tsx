@@ -2,10 +2,10 @@
 import { IconPencil } from "@tabler/icons-react"
 
 import { cn } from "../../lib/cn.ts"
-import { criterionLabel } from "../../lib/rubric.ts"
+import { scoreLabel } from "../../lib/rubric.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import type { JudgeNoteRow, JudgeScoreRow } from "../../shared/data.ts"
-import { groupOf } from "../../shared/groups.ts"
+import { GROUP_IDS, groupOf } from "../../shared/groups.ts"
 import { CRITERION_IDS } from "../../shared/rubric.ts"
 import type { TypeId } from "../../shared/types.ts"
 import { OriginLink } from "../origin-link.tsx"
@@ -20,9 +20,9 @@ const answerGroup = (criterion: string): { readonly group?: string } => {
 }
 
 /**
- * The judge's report on one vision of both builds: the score and line of evidence on every
- * criterion side by side, then each build's defects in the order the judge ranked them. The
- * criteria are named as the round type's own rubric names them.
+ * The judge's report on one vision of both builds: the score and line of evidence on every group
+ * (or criterion, for a round judged before groups) side by side, then each build's defects in the
+ * order the judge ranked them. The criteria are named as the round type's own rubric names them.
  */
 export function JudgeReport({
   type,
@@ -46,6 +46,8 @@ export function JudgeReport({
       .filter((row) => row.condition === condition && row.vision === vision)
       .toSorted((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
   const scored = scores.some((row) => row.vision === vision)
+  const byGroup = scores.some((row) => GROUP_IDS.some((id) => id === row.criterion))
+  const rows: ReadonlyArray<string> = byGroup ? GROUP_IDS : CRITERION_IDS
   return (
     <div className="flex flex-col gap-12">
       <p className={cn("t-body text-ink-2", scored && "hidden")}>
@@ -53,7 +55,7 @@ export function JudgeReport({
       </p>
       <Table label={`Judge scores of vision ${vision}`} className={cn(!scored && "hidden")}>
         <TableHead>
-          <Th className="w-44">Criterion</Th>
+          <Th className="w-44">{byGroup ? "Group" : "Criterion"}</Th>
           {SHOWN_CONDITIONS.map((condition) => (
             <Th key={condition}>
               <ConditionName condition={condition} className="text-ink" />
@@ -61,9 +63,9 @@ export function JudgeReport({
           ))}
         </TableHead>
         <tbody>
-          {CRITERION_IDS.map((criterion) => (
+          {rows.map((criterion) => (
             <Tr key={criterion}>
-              <Td className="align-top font-semibold">{criterionLabel(criterion, type)}</Td>
+              <Td className="align-top font-semibold">{scoreLabel(criterion, type)}</Td>
               {SHOWN_CONDITIONS.map((condition) => {
                 const row = scoreOf(condition, criterion)
                 return (
@@ -102,7 +104,7 @@ export function JudgeReport({
                           {note.element}
                         </h3>
                         <span className="shrink-0 t-label font-normal">
-                          {criterionLabel(note.criterion, type)}
+                          {scoreLabel(note.criterion, type)}
                         </span>
                       </div>
                       <p className="t-body text-ink-2">{note.note}</p>
