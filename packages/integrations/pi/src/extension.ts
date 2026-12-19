@@ -93,6 +93,7 @@ import {
 } from "./auto-review.ts"
 import { createBash, type ShellLaunch } from "./bash.ts"
 import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
+import { registerDestructiveGit } from "./destructive-git.ts"
 import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
 import { registerSkillReload } from "./hillclimb-reload.ts"
 import { subagentEventsKnown } from "./host-features.ts"
@@ -2354,6 +2355,9 @@ export const createExtension =
 
     // A hillclimb that wrote a skill file is listed by Pi only after a reload, which this starts once the turn ends.
     registerSkillReload(pi, { isChild, off: () => held?.gatesOff === true })
+
+    // Destructive Git asks the user to confirm, as the Claude hook does.
+    registerDestructiveGit(pi, { env, off: () => held?.gatesOff === true })
 
     // The launcher records a dispatched Assignment's specialist, as the Claude hook does.
     registerLaunchRecord(pi, {

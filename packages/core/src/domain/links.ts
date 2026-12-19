@@ -86,3 +86,16 @@ export const pullsOf = (links: Links, intentId: string): ReadonlyArray<PullRecor
   }
   return [...latest.values()].toSorted((a, b) => a.number - b.number)
 }
+
+/**
+ * The branches of an Intent that a catch-up which drops it may delete: the ones its commits and
+ * pull requests recorded, less any a pull request of the Intent names as its base, since the base
+ * is the branch the work went into, not one the task made.
+ */
+export const droppableBranches = (links: Links, intentId: string): ReadonlyArray<string> => {
+  const pulls = pullsOf(links, intentId)
+  const bases = new Set(pulls.flatMap(({ base }) => (base === undefined ? [] : [base])))
+  return [
+    ...new Set([...branchesOf(links, intentId), ...pulls.map(({ branch }) => branch)]),
+  ].filter((branch) => !bases.has(branch))
+}

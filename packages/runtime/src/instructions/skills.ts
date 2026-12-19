@@ -379,6 +379,11 @@ export const OWNED_SKILLS: ReadonlyArray<{
     roles: [],
   },
   {
+    name: "catch-up",
+    when: "the user asks to catch up on, resume or check in on earlier work, a task or a pull request",
+    roles: [],
+  },
+  {
     name: "dev-server",
     standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",

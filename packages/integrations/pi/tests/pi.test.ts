@@ -760,6 +760,7 @@ describe("the extension", () => {
         "on tool_call",
         "on tool_call",
         "on tool_call",
+        "on tool_call",
         "on tool_result",
         "on tool_result",
         "on tool_result",

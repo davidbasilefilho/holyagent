@@ -45,7 +45,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 

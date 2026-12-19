@@ -1,3 +1,4 @@
+import { droppableBranches, pullsOf } from "@holyagent/core/domain/links.ts"
 import {
   MAX_SNOOZE_STOPS,
   parkIntent,
@@ -5,16 +6,17 @@ import {
   snoozeAssignment,
   snoozeIntent,
 } from "@holyagent/core/domain/reminder.ts"
+import { DROP_WINDOW_MS, markDrop } from "@holyagent/core/state/drops.ts"
 import { Clock, Effect } from "effect"
 
 import type { Intent } from "../domain/intent.ts"
 import { findIntent } from "../domain/project.ts"
-import type { Snapshot } from "../state/store.ts"
+import { readOpenState, type Snapshot } from "../state/store.ts"
 import { type Parsed, requiredFlag, stringFlag } from "./args.ts"
 import { coreCommand } from "./core.ts"
 import { NoActiveIntent, Usage } from "./errors.ts"
 import type { Command } from "./types.ts"
-import { assignmentView, byId, intentView, oneLine } from "./views.ts"
+import { assignmentView, byId, intentView, oneLine, present } from "./views.ts"
 
 const SHIP_VALUES = "<version>|future|whenever"
 
@@ -61,6 +63,7 @@ const SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's w
 const ASSIGNMENT_SNOOZE_USAGE =
   "assignment snooze <id> --stops <n> --user-answer <the user's words>"
 const PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>"
+const DROP_USAGE = "intent drop --user-request <the user's words>"
 
 /**
  * The user's own words that approved a snooze or a park. The command refuses without them, so the
@@ -294,6 +297,39 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
           }),
         )
         return intentView(intent)
+      }),
+  },
+  {
+    path: ["intent", "drop"],
+    usage: DROP_USAGE,
+    summary:
+      "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent recorded for the next hour",
+    notes: [
+      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-request; the output lists the branches and pull requests that clean-up may touch, and nothing else is covered",
+      "the prompt is skipped only for a step whose every target is a listed branch, in this repository (git branch -D, a forced push of that branch); any other destructive Git still asks",
+      "the mark ends after an hour, when the Intent closes, reopens or changes materially, and it is per clone",
+      "deleting a branch still needs the user to have asked for it",
+    ],
+    flags: { "user-request": "string" },
+    positionals: 0,
+    run: (call) =>
+      Effect.gen(function* () {
+        const request = (yield* requiredFlag(call.args, "user-request", DROP_USAGE)).trim()
+        if (request === "")
+          return yield* new Usage({
+            message: "Missing --user-request: the drop is marked only for what the user asked for",
+            hint: `Quote the user's catch-up request. Usage: holyagent-cli ${DROP_USAGE}`,
+          })
+        const snapshot = yield* readOpenState(call.directory)
+        const intent = yield* resolveIntent(snapshot)
+        yield* markDrop(call.directory, intent, request)
+        return present({
+          intent: intent.id,
+          revision: intent.revision,
+          branches: droppableBranches(snapshot.links, intent.id),
+          pulls: pullsOf(snapshot.links, intent.id).map(({ number, url }) => ({ number, url })),
+          minutes: DROP_WINDOW_MS / 60_000,
+        })
       }),
   },
   {

@@ -2493,6 +2493,7 @@ describe("the hooks as the host runs them", () => {
         "cloud-gate.js",
         "root-rules.js",
         "workflow-hook.js",
+        "destructive-git-hook.js",
         "empty-bunfig.toml",
       ])
         await Bun.write(
@@ -2546,6 +2547,60 @@ describe("the hooks as the host runs them", () => {
     const broken = await spawnLikeHost(entry, await freshPlugin, "not json")
     expect(broken.code).toBe(1)
     expect(broken.stderr).toStartWith("holyagent hook workflow: ")
+  })
+
+  test("the destructive-git hook entry asks about destructive Git as the CLI's hook destructive-git does, for every payload", async () => {
+    const listed = (await entries()).filter((candidate) =>
+      candidate.args.some((arg) => arg.endsWith("destructive-git-hook.js")),
+    )
+    // One entry for each shell tool, both the same hook from the same bundle of its own.
+    expect(listed.map((entry) => entry.name)).toEqual(["destructive-git", "destructive-git"])
+    const [entry] = listed
+    if (entry === undefined) throw new Error("no small destructive-git entry")
+    const call = (tool: string, command: unknown) => ({
+      hook_event_name: "PreToolUse",
+      tool_name: tool,
+      tool_input: { command },
+      cwd: project,
+    })
+    const payloads: ReadonlyArray<unknown> = [
+      call("Bash", "git reset --hard HEAD~1"),
+      call("Bash", "cd app && git -C ../app clean -fd"),
+      call("Bash", "git push --force-with-lease origin main"),
+      call("PowerShell", "git branch -D feat/x"),
+      call("Bash", "git status"),
+      call("Bash", "git push origin feat/x"),
+      call("Bash", "echo 'git reset --hard'"),
+      call("Edit", "git reset --hard"),
+      call("Bash", 7),
+      { tool_name: "Bash" },
+      { tool_name: 7 },
+      "not json",
+      "[]",
+      "",
+    ]
+    for (const payload of payloads) {
+      const small = await spawnLikeHost(entry, await freshPlugin, payload)
+      const full = await cli(
+        ["hook", "destructive-git"],
+        typeof payload === "string" ? payload : JSON.stringify(payload),
+        project,
+      )
+      expect({ payload, ...small }).toEqual({ payload, ...full })
+    }
+    // It asks, with the reason, and never denies; ordinary Git gets no word.
+    expect((await spawnLikeHost(entry, await freshPlugin, payloads[0])).stdout).toBe(
+      preToolUse(
+        "ask",
+        "Destructive Git: git reset --hard discards uncommitted changes in tracked files. Allow it only if you asked for it.",
+      ),
+    )
+    expect(await spawnLikeHost(entry, await freshPlugin, payloads[4])).toEqual(nothing)
+    // A payload that cannot be read is the host's failure to let through, not a decision.
+    const broken = await spawnLikeHost(entry, await freshPlugin, "not json")
+    expect(broken.code).toBe(1)
+    expect(broken.stdout).toBe("")
+    expect(broken.stderr).toStartWith("holyagent hook destructive-git: ")
   })
 
   /** The hooks that run from a bundle of their own: every one that reads the project or the rules. */

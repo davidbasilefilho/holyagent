@@ -460,8 +460,13 @@ describe("the report, usage and context commands in the built entries", () => {
     ].join("\n")
   }
 
-  test("the gate, root-rules and workflow entries load none of the report, usage or meter modules", async () => {
-    for (const script of ["cloud-gate.js", "root-rules.js", "workflow-hook.js"]) {
+  test("the gate, root-rules, workflow and destructive-git entries load none of the report, usage or meter modules", async () => {
+    for (const script of [
+      "cloud-gate.js",
+      "root-rules.js",
+      "workflow-hook.js",
+      "destructive-git-hook.js",
+    ]) {
       const text = await loadedAtStart(script)
       for (const marker of [REPORT, USAGE, METER]) expect(text, script).not.toContain(marker)
     }
