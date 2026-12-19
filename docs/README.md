@@ -24,6 +24,7 @@ HolyAgent maintains official support for [Claude Code](install/claude-code.md), 
 | [routing-evidence.md](routing-evidence.md)             | Evidence behind each role's model and effort: sources, AA's method, data, records                     |
 | [routing-data-refresh.md](routing-data-refresh.md)     | The only way the routing data is refreshed: primary sources, no proxies, scripts                      |
 | [benchmark.md](benchmark.md)                           | The frontend benchmark: a round, its conditions, the manifest, capture gates, running and viewing it  |
+| [ablation.md](ablation.md)                             | The ablation: arms by git ref and filter, the registration, blinding, the report and the prune rule   |
 | [development.md](development.md)                       | Repository layout, gates, the generated plugin, versioning                                            |
 | [decisions.md](decisions.md)                           | Standing decisions and their reasons                                                                  |
 | [attributions.md](attributions.md)                     | Third-party software HolyAgent uses and the attribution it owes                                       |
