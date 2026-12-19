@@ -10,7 +10,7 @@
   },
   "slug": "make-the-benchmark-s-blind-judge-score",
   "objective": "Make the benchmark's blind judge score the same five criterion groups a person scores (Look, Layout, Adapts, Feel, Brief), instead of the fifteen criteria, for every benchmark type, as new versioned rubrics and judge prompts, while rounds judged under the old fifteen-criterion rubrics stay readable and comparable.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Maintainer's decision (verbatim): 'o juiz usa menos' (the judge uses fewer), answering the proposal that the judge scores the same five criterion groups as the human eval. Before this, the 0.5.1 record said the judge rubric stayed unchanged so old rounds stayed comparable, with calibration comparing each human group against the mean of the judge's criteria in it; that is now superseded for new rounds.",
     "The five groups and the criteria each spans are already defined once in scripts/benchmark/scores.ts (GROUPS, GROUP_IDS, groupOf) and mirrored without Effect in packages/designbench/src/shared/groups.ts (with each group's wording in `counts`), kept equal by a test. Reuse them; do not define the groups a third time.",
@@ -75,7 +75,61 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-19T17:34:17.921Z"
+    "startedAt": "2026-12-19T17:34:17.921Z",
+    "finishedAt": "2026-12-19T17:51:28.306Z"
+  },
+  "result": "result: The judge now scores the five groups (Look, Layout, Adapts, Feel, Brief) for web, tui and desktop, under new *-v2 rubrics and judge-*-v3 prompts; rounds judged on the fifteen criteria still decode, compare and export.\nevidence:\n1: The judge-web-v3, judge-tui-v3 and judge-desktop-v3 prompts ask for five groups with score and note, under web-v2, tui-v2 and desktop-v2, with judgePromptVersion bumped and hashes pinned in each types/*/spec.ts; the v1 and v2 prompts and rubrics are untouched and their hashes still pass (registry.test.ts; bun test exit 0, 177 pass).\n2: scores.test.ts \"still decodes a file of fifteen criteria on the v1 rubric of every type\" and \"reads the recorded round 2026-12-web-2 by group, as the mean of each group's criterion means\" pass; compare.test.ts (committed comparison.md equals the generated file) and export.test.ts pass.\n3: Tests cover decoding both formats (scores.test.ts), the group mapping (scores.test.ts, judged.test.ts), the new prompt hash (registry.test.ts, assets.test.ts) and the site with group scores (judged.test.ts, export.test.ts); none of the v2 rubric, group form or judge-*-v3 prompt existed on the base.\n4: GROUPS is defined only in scripts/benchmark/scores.ts and packages/designbench/src/shared/groups.ts; rubrics receive the groups as an argument and groups.test.ts passes.\n5: docs/benchmark.md has a new \"What the judge scores\" section covering the file shape, the criterion-to-group rule and how old rounds read.\n6: Changes are limited to the judge's scoring, its readers and their docs; the human export still names *-v1 (api.test.ts unchanged and passing).\nchecks-run: bun test scripts/benchmark targeted files 177 pass 0 fail; packages/designbench tests 163 pass 0 fail; root reran with Bun 1.5.0: bun check no type errors in 982 files, bun lint exit 0 on scripts/benchmark and packages/designbench; bun fmt --check clean on 34 files; full suite left to CI.\nchanged-paths: 34 paths under scripts/benchmark, packages/designbench and docs/benchmark.md.\ndiff-file: /tmp/claude-0/s/524566509227/scratchpad/judge-groups.diff\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "v3 prompts and v2 rubrics score five groups, old rounds still read, tests cover both forms; root reran check and lint on Bun 1.5 and read the prompt diff",
+    "criteria": [
+      {
+        "criterion": "New rounds' judge prompt for every type asks for one score per group (Look, Layout, Adapts, Feel, Brief) with evidence, under a new rubric version and a bumped judgePromptVersion, and the old versions stay unchanged",
+        "support": "The judge-web-v3, judge-tui-v3 and judge-desktop-v3 prompts ask for five groups with score and note, under web-v2, tui-v2 and desktop-v2, with judgePromptVersion bumped and hashes pinned in each types/*/spec.ts; the v1 and v2 prompts and rubrics are untouched and their hashes still pass (registry.test.ts; bun test exit 0, 177 pass)."
+      },
+      {
+        "criterion": "Judge score files of old rounds (fifteen criteria) still decode, compare and export, and a group view of them is the mean of the group's criteria",
+        "support": "scores.test.ts \"still decodes a file of fifteen criteria on the v1 rubric of every type\" and \"reads the recorded round 2026-12-web-2 by group, as the mean of each group's criterion means\" pass; compare.test.ts (committed comparison.md equals the generated file) and export.test.ts pass."
+      },
+      {
+        "criterion": "Tests cover decoding both formats, the group mapping, the new prompt version's hash, and the site's calibration with group scores, each failing without the change",
+        "support": "Tests cover decoding both formats (scores.test.ts), the group mapping (scores.test.ts, judged.test.ts), the new prompt hash (registry.test.ts, assets.test.ts) and the site with group scores (judged.test.ts, export.test.ts); none of the v2 rubric, group form or judge-*-v3 prompt existed on the base."
+      },
+      {
+        "criterion": "The groups are defined only where they already are (scores.ts and its mirror), with no third copy",
+        "support": "GROUPS is defined only in scripts/benchmark/scores.ts and packages/designbench/src/shared/groups.ts; rubrics receive the groups as an argument and groups.test.ts passes."
+      },
+      {
+        "criterion": "docs/benchmark.md describes what the judge scores now and how old rounds read",
+        "support": "docs/benchmark.md has a new \"What the judge scores\" section covering the file shape, the criterion-to-group rule and how old rounds read."
+      },
+      {
+        "criterion": "Nothing outside the judge's scoring, its readers and their docs changes",
+        "support": "Changes are limited to the judge's scoring, its readers and their docs; the human export still names *-v1 (api.test.ts unchanged and passing)."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "bun test scripts/benchmark targeted files 177 pass 0 fail; packages/designbench tests 163 pass 0 fail; root reran with Bun 1.5.0: bun check no type errors in 982 files, bun lint exit 0 on scripts/benchmark and packages/designbench; bun fmt --check clean on 34 files; full suite left to CI."
+      },
+      {
+        "label": "changed-paths",
+        "support": "34 paths under scripts/benchmark, packages/designbench and docs/benchmark.md."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/524566509227/scratchpad/judge-groups.diff"
+      }
+    ]
+  },
+  "usage": {
+    "input": 216,
+    "cacheRead": 23083883,
+    "cacheWrite": 299648,
+    "output": 116842,
+    "calls": 108,
+    "apiEquivalentUsd": 4.675832
   },
   "createdAt": "2026-12-19T17:34:17.921Z"
 }
