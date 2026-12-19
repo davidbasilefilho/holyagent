@@ -10,7 +10,7 @@
   },
   "slug": "repair-the-security-review-s-blocking",
   "objective": "Repair the security review's blocking findings on the destructive-git hook and the drop exemption (branch feat/destructive-git-catch-up), and close the cheap non-blocking gaps, each with a regression test that fails on the current head. The full review is in the scratch file named in scope; read it first.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Full review: /tmp/claude-0/s/524566509227/scratchpad/security-review.txt (findings F1 to F12 with file, line, input and suggested fix)",
     "F1/F2: droppableBranches (packages/core/src/domain/links.ts) takes branches only from vcs commit records and from PR records with created:true, and never a branch that is the base of any recorded PR in any Intent, nor the repository default branch where Git knows it (origin/HEAD, init.defaultBranch) nor main, master or dev; test with a release-PR record (head dev, base main), a commit recorded on main, and a vcs pr --update record of someone else's PR",
@@ -70,7 +70,49 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-19T18:45:32.055Z"
+    "startedAt": "2026-12-19T18:45:32.055Z",
+    "finishedAt": "2026-12-19T19:00:04.114Z"
+  },
+  "result": "result: F1-F3 and F5-F11 fixed; F4 in the catch-up skill and requirement; F12 and Monitor listed as limits.\nevidence:\n1: destructive-git-hook.test.ts tests for shared/default/base branches, another author's PR and a branch recorded after the mark fail on the old sources and pass now (196 pass, 0 fail on the three files, rerun by the root).\n2: every F6, F7 and F8 input asks through the real hook entry and the Pi PowerShell path; 24 tests fail on the old sources and pass now; root probes confirm the heredoc apostrophe, backtick continuation, $out = git and quoted $(...) cases ask.\n3: F5, F9, F10 and F11 in place with tests; limits in the destructiveGit doc comment and docs/hooks.md.\n4: wider targeted runs 904 and 585 pass, 0 fail; mise run build exit 0 after the last source change.\nchecks-run: before 156 pass / 40 fail; after 196 pass / 0 fail; build exit 0; type-check, lint, format check exit 0.\nchanged-paths: links.ts, drops.ts, intent.ts, destructive-git-hook.ts, destructive.ts, pi destructive-git.ts, three test files, catch-up SKILL.md in requirements and six families, docs/hooks.md, docs/decisions.md, regenerated build output.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Blockers fixed with regression tests verified failing before and passing after; root reran the targeted tests and probed the review's inputs",
+    "criteria": [
+      {
+        "criterion": "No branch that is the base of any recorded PR, the default branch, main, master, dev, another author's PR head, or a branch recorded after the mark is exempt; regression tests cover each",
+        "support": "destructive-git-hook.test.ts tests for shared/default/base branches, another author's PR and a branch recorded after the mark fail on the old sources and pass now (196 pass, 0 fail on the three files, rerun by the root)."
+      },
+      {
+        "criterion": "Every F6, F7 and F8 input from the review asks, through the real hook entry, with regression tests that fail on the current head",
+        "support": "every F6, F7 and F8 input asks through the real hook entry and the Pi PowerShell path; 24 tests fail on the old sources and pass now; root probes confirm the heredoc apostrophe, backtick continuation, $out = git and quoted $(...) cases ask."
+      },
+      {
+        "criterion": "F5, F9, F10 and F11 fixes listed in scope are in place with tests, and the remaining gaps are stated as limits in the doc comment and docs/hooks.md",
+        "support": "F5, F9, F10 and F11 in place with tests; limits in the destructiveGit doc comment and docs/hooks.md."
+      },
+      {
+        "criterion": "The existing targeted destructive-git, hook, Pi, requirements and instructions tests still pass, and the build output is regenerated",
+        "support": "wider targeted runs 904 and 585 pass, 0 fail; mise run build exit 0 after the last source change."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "before 156 pass / 40 fail; after 196 pass / 0 fail; build exit 0; type-check, lint, format check exit 0."
+      },
+      {
+        "label": "changed-paths",
+        "support": "links.ts, drops.ts, intent.ts, destructive-git-hook.ts, destructive.ts, pi destructive-git.ts, three test files, catch-up SKILL.md in requirements and six families, docs/hooks.md, docs/decisions.md, regenerated build output."
+      }
+    ]
+  },
+  "usage": {
+    "input": 156,
+    "cacheRead": 10280355,
+    "cacheWrite": 174065,
+    "output": 68344,
+    "calls": 75,
+    "apiEquivalentUsd": 2.408048
   },
   "createdAt": "2026-12-19T18:45:32.055Z"
 }
