@@ -1,0 +1,72 @@
+{
+  "id": "assignment-0mxuosc59-w607",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "writer",
+    "kind": "writer",
+    "focus": "the PR stack rule"
+  },
+  "slug": "replace-holyagent-s-pr-stacking-rule",
+  "objective": "Replace HolyAgent's PR-stacking rule with the maintainer's approved rule, both in this repository's AGENTS.md and in the instructions HolyAgent distributes (requirement R-STACK and its translation in every model family), and align the repository's branch-model docs to current practice.",
+  "state": "Running",
+  "scope": [
+    "The approved rule (maintainer, verbatim): 'o repo deve usar o padrão de pr stack mas não com muitos prs. tem que agregar prs de forma sensata pra não ter muito pr. isso deve ser distribuído pelo holyagent pra fazer pr stacks melhores. mergeability is king still'. The approved proposal it answers: one PR per reason to merge, not per change, so small related gains that serve the same goal go together (this refines the old 'one gain per PR'); split only when a piece can merge on its own and gains from it (a different risk, a review that needs its own attention, or it unblocks other work); stack only when the upper PR needs the lower one unmerged, and send independent changes as sibling PRs on the base, outside the stack; mechanical changes (renames, formatting, dependency bumps) ride with the PR that needs them; use GitHub's native stacked pull requests where the host offers them so the upper PR retargets itself when its base merges (verify the feature exists and how it works from GitHub's own docs before naming it; if it does not exist, describe retargeting the upper PR after the lower one merges instead); no numeric limit on PR count or stack depth: describe the behavior (group by reason, stack by dependency) and let the agent decide from context, with no conflict ceremony; mergeability stays the first concern.",
+    "Distributed: rewrite R-STACK in packages/runtime/src/instructions/requirements/skills/version-control/SKILL.md and translate it into every family listed in FAMILIES (packages/runtime/src/instructions/families.ts), following .claude/skills/requirements/SKILL.md (read it first) and each family's guide.md; update REQUIREMENT_COVERAGE phrases in packages/runtime/src/instructions/coverage.ts where the wording changes; update R-VCS-SKILL-TRIGGER or other requirements only where they contradict the new rule (for example text that says to stack only when explicitly required), and docs/usage.md where it describes the old default. Rebuild the generated plugin with `bunx --no-install mise run build` and include its output.",
+    "Repository: rewrite the stacking sentences in AGENTS.md ('The release-branch model' first bullet and the 'Commits and pull requests' bullet about reviewing against the base) to the same rule, keeping the rest of each bullet. Decision 2 (approved): align the branch-model wording to current practice: ordinary work branches are named `<type>/<change>` (feat/, fix/, docs/, chore/ ...) and start from dev; say nothing about deleting the old release/*/integration branches.",
+    "Measurement is a later goal of the reusable hillclimb; do not build it here."
+  ],
+  "constraints": [
+    "Questions for the maintainer go through the root; do not stop to ask.",
+    "Make no version-control writes (no commit, branch, push, stash, reset or checkout) and no edits under .git/ or .holyagent/; report your changed paths for the root to commit.",
+    "This repository has CI: run locally only the targeted tests of what you changed (the instruction mirror, coverage and generated-plugin tests, e.g. the tests under packages/runtime/tests that cover instructions, coverage and the build output, plus bun fmt --no-script --check and bun lint --no-script on changed files); leave the full suite and repo-wide gates to CI.",
+    "Write as the repository owner: no mention of agents, Claude, sessions or 'the user' in AGENTS.md or commit-facing text beyond what the existing text already does; follow AGENTS.md's code and writing rules."
+  ],
+  "criteria": [
+    {
+      "text": "R-STACK states the approved rule (group by reason to merge, split only for independent merge value, stack only on real dependency with siblings otherwise, mechanical changes ride along, native stacks or retargeting, no numeric limit, mergeability first) and every family's version-control skill translates it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No requirement, family file, AGENTS.md or docs/usage.md sentence still says to stack only when the project or user explicitly requires it",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "AGENTS.md carries the same rule and names work branches as <type>/<change> from dev",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "The generated plugin is rebuilt and the instruction mirror, coverage and build tests pass",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Nothing outside the stacking rule, branch naming and their coverage changes",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "AGENTS.md",
+    "docs/usage.md",
+    "packages/runtime/src/instructions",
+    "packages/integrations"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T17:24:05.374Z"
+  },
+  "createdAt": "2026-12-19T17:24:05.374Z"
+}
