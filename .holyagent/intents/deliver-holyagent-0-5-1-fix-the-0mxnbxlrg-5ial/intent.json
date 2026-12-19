@@ -101,7 +101,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #372 to #382 (step 7 done). Step 8 prompt audit: #383 part A (drop text code enforces; AGENTS.md trims) open into dev, CI running; merge when green. Next: part C (move procedures into skills), then D (shorten and merge duplicates); part B waits on the maintainer calls. Waiting on David: web-4 rerun, web-3 proposal, model budget, requireShip setting, four audit calls. Then step 9 CI test impact analysis. Scheduled 2026-12-20 00:15 UTC: Bun 1.5 follow-up.",
+  "status": "Merged into dev: #372 to #383 (step 7 done; #383 prompt audit part A). Step 8: part C (move procedures into skills) being built on feat/prompt-audit-procedures; then part D (shorten and merge duplicates); part B waits on the maintainer calls. Waiting on David: web-4 rerun, web-3 proposal, model budget, requireShip setting, four audit calls. Then step 9 CI test impact analysis. Scheduled 2026-12-20 00:15 UTC: Bun 1.5 follow-up.",
   "goal": {
     "criteria": [],
     "issued": 0,
