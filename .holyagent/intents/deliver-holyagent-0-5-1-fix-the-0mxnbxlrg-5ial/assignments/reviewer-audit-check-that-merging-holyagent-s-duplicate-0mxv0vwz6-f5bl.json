@@ -48,8 +48,11 @@
     "assignment-0mxuzcnht-of9z"
   ],
   "specialist": {
-    "model": "haiku",
-    "effort": "xhigh",
+    "agentId": "ad183b5377fda2b80",
+    "model": "sonnet",
+    "effort": "high",
+    "tier": "default",
+    "kind": "reader",
     "startedAt": "2026-12-19T23:02:47.730Z"
   },
   "createdAt": "2026-12-19T23:02:47.730Z"

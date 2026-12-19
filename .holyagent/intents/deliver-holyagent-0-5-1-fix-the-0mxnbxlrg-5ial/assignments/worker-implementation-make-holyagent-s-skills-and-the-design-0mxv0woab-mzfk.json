@@ -1,0 +1,93 @@
+{
+  "id": "assignment-0mxv0woab-mzfk",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "instruction writer",
+    "kind": "writer",
+    "focus": "merging duplicate skill rules"
+  },
+  "slug": "make-holyagent-s-skills-and-the-design",
+  "objective": "Make HolyAgent's skills and the design core say each rule once and shorter: merge the duplicate skill clusters below into the rule that owns each and shorten the rules marked for it, in requirements/ and in every listed family, with no behavior lost.",
+  "state": "Running",
+  "scope": [
+    "Leftovers from the root and specialist merge (commit 065503e on this branch moved the owners): R-BUSY-PARK (user-busy) points to R-OUTWARD's park-when-away rule; R-BUSY-SETTLE keeps only what user-busy adds; R-BUSY-DENIAL points to R-NOBYPASS; R-HILLCLIMB-FRICTION points to R-TURN where it restates it; R-HILLCLIMB-ORCHESTRATE folds into R-PERFORMANCE-TRIGGER where it restates the trigger (keep the skill's own coordination detail in R-HILLCLIMB-COORDINATE); R-STATE-DURABILITY and the tail of R-RECORDS-LIFECYCLE fold into R-RECORDS (keep R-RECORDS-LIFECYCLE's 'no Assignment Running without a live agent before the final message').",
+    "Brief content: R-BRIEF, R-BRIEF-WRITING and the brief half of R-GUIDE become one statement where they repeat each other.",
+    "Whole-codebase review range: R-RC-WHOLE, R-RAU-WHOLE, R-RS-WHOLE and the range sentence of R-REVIEW-BRIEF say the same thing; the code-review reference (R-RC-WHOLE) owns it and the others point to it.",
+    "Context files: R-CONTEXT owns; R-WI-CONTEXT and R-RA-CONTEXT fold into it. Cut R-CONTEXT's citation sentence (docs/instruction-audit.md holds it).",
+    "Relayed facts: R-RELAYED owns; R-BRIEF-RELAYED points to it.",
+    "Test-change reason: R-TEST-CHANGE and the matching part of R-COMMIT-PR say it once; keep R-COMMIT-PR to one line of PR-text content.",
+    "instruction-writing: merge R-UNHOBBLE, R-NO-FRICTION and R-EFFORT-TEXT where they overlap; keep the judgement half of R-UNHOBBLE (leave out steps a capable model takes); shorten R-INSTRUCTION-AUDIT.",
+    "Design core: R-VISUAL-AVOID folds into R-DESIGN-AVOID; R-DESIGN-COLUMNS into R-DESIGN-COMPOSITION; R-DESIGN-REACH into R-DESIGN-WORK-OBJECT; R-DESIGN-TYPE-ROLES and R-DESIGN-AFFORDANCE keep only their symptoms (the axes live in R-DESIGN-QUALITY); R-DESIGN-CRITIQUE drops the delivery restatement and keeps the per-axis entry; shorten R-DESIGN-BRIEF, R-DESIGN-DEPENDENCIES and R-DESIGN-SIGNATURE (shorten, do not delete: it records a creative choice).",
+    "Visual iteration: R-VISUAL-ITERATION, R-HILLCLIMB-VISUAL and R-HILLCLIMB-REUSE become one rule. The design-skill path rule stated in R-VISUAL, R-WVI-DESIGN and R-RV-DESIGN is stated once (R-VISUAL owns it); shorten R-RV where it overlaps R-INSPECT; R-WEB-CAPTURE-FRAMES drops the axe item that repeats R-DESIGN-LABEL-IN-NAME.",
+    "Hillclimb: R-HILLCLIMB-QUALITIES, R-HILLCLIMB-EXPAND and R-HILLCLIMB-QUALITY-LISTS become one rule; shorten R-HILLCLIMB-OBJECTIVE (about 210 words) and R-HILLCLIMB-INTENT (keep 'settle ambiguity as the root'); R-HILLCLIMB-ADAPT drops what R-HILLCLIMB-REFERENCES says; R-PERFORMANCE-ORDER drops the repeated keep-the-baseline rule.",
+    "asking-questions: R-REASK drops the away default that user-busy holds; R-ASK's closing goal-criterion sentence moves to or points at R-HILLCLIMB-OBJECTIVE.",
+    "methods: R-WO (a one-line restatement of the role name) and R-WO-DEV (target records are the dev-server skill's: point to it) shrink; R-DOCLOOKUP about 40% shorter, dropping detail that CLI help gives.",
+    "orchestration: R-PARALLEL and R-ADAPT-SIZE drop what the CLI's plan and OverBudget already enforce and keep the worktree-per-writer judgement; R-TIERS keeps 'start on default, raise on evidence' and drops tool-grant narration; R-ROUTE drops 'a brief names neither model nor effort' (the prompt renderer has no such field); R-EVIDENCE absorbs the overlap of R-ACCEPT and R-HILLCLIMB-EVIDENCE; R-REVIEW-DEPTH and R-BATCH-MECHANICAL shorter.",
+    "version-control: R-STACK about half its length, dropping the closing mergeability sentence that R-PRECEDENCE holds; R-MERGE-READY shorter where babysit and the root repeat it; R-CLOUD-CHECKOUT shorter (SessionStart reports a moved primary checkout)."
+  ],
+  "constraints": [
+    "David: merge my PRs into dev when merge-ready; merging to main, publishing and pushes to the base branch wait for his yes. (Context only: you make no version-control writes.)",
+    "Validation runs in CI. Locally, run only the targeted tests of what you change: packages/runtime/tests/requirements.test.ts, instructions.test.ts, instruction-behavior.test.ts, scripts/root-question-policy.test.ts and the skill or design tests that name a phrase you change. Do not run mise run verify or the full suite.",
+    "Do not run mise run build and do not edit packages/integrations/*/dist; the root rebuilds. Tests that read dist (packages/integrations/claude/tests/plugin.test.ts) may fail until then: list each failing assertion with the phrase it now needs, or update it when the fix is plain.",
+    "Follow .claude/skills/requirements/SKILL.md for every requirement change (requirements/ first, then every family in FAMILIES in packages/runtime/src/instructions/families.ts per its guide.md, REQUIREMENT_COVERAGE in coverage.ts in step) and .claude/skills/write-skills/SKILL.md for skill text and descriptions.",
+    "Keep these exactly as they are, because they wait on a maintainer decision or are locked by tests: R-LEASE-DIRECT, R-BRANCH-NAMING, R-SCRATCH-OUTSIDE, R-OVERFLOW-DIRECT, R-SETUP-STATE, R-OPEN-INTENTS, R-RESUME, R-SETTINGS-PERMISSION, R-BRANCH-KEEP, R-NORESOLVE, R-GATE-ORDER, R-PERFORMANCE-TRIGGER's locked phrase.",
+    "Leave root, shared and specialist text alone (requirements/root, requirements/shared, requirements/specialist and each family's root/, shared/, specialist/), except a pointer id's coverage entry that must follow a skill change.",
+    "Merging and shortening may change wording and placement only; no behavior, boundary or reason may be dropped. When two rules differ in substance, keep both substances in the owner.",
+    "Write plain prose with the reason beside each rule, as the family guides ask.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Each listed cluster is stated once, in its owner, in requirements/ and in every listed family's skills and design core",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No behavior, boundary or reason present before the change is missing after it; each folded or shortened rule's substance is traceable to its owner",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The requirements, coverage, instructions and phrase tests pass locally, with phrase tests updated rather than deleted, and any dist-reading assertion that needs a new phrase listed",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Each touched skill's body is shorter, with before and after word counts measured on the claude-5.5 family source",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Only skill and design-core requirement and family files, coverage.ts and the instruction and skill phrase tests change; root, shared and specialist text, dist and the kept ids are untouched",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The text follows each family guide.md and the write-skills rules",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file",
+    "word-counts"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests",
+    "scripts/root-question-policy.test.ts",
+    "packages/integrations/claude/tests/plugin.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T23:03:23.123Z"
+  },
+  "createdAt": "2026-12-19T23:03:23.123Z"
+}
