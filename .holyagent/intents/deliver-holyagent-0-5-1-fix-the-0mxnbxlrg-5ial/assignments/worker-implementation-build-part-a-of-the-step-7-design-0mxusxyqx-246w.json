@@ -1,0 +1,67 @@
+{
+  "id": "assignment-0mxusxyqx-246w",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer",
+    "kind": "writer",
+    "focus": "the repository history metrics baseline"
+  },
+  "slug": "build-part-a-of-the-step-7-design",
+  "objective": "Build Part A of the step 7 design (history metrics baseline) and the read-only candidates command that Part B will use, then collect and commit the first baseline. Design: /tmp/claude-0/s/524566509227/scratchpad/hillclimb-design.md, section 2 Part A, and the Part B candidates command.",
+  "state": "Running",
+  "scope": [
+    "scripts/history/ (main, collect, schema, aggregate, render, candidates) with tests on tiny fixtures (fake gh responses, a temp git repo with a fixture state-branch tree)",
+    "mise.toml tasks history:collect (network, not in verify) and history:render",
+    "docs/history-metrics.md, linked from docs where history or benchmarks are listed (not README beyond its fixed sections)",
+    "benchmark/history/baseline-2026-12-19.json collected with gh api REST and git from origin/holyagent/state and origin/dev (both already fetched), cut at 2026-12-19T17:52:00Z, base dev, since 2026-11-26, old release/*/integration rows excluded by a registered filter",
+    "generated benchmark/history/README.md, byte-identical on rerun, and a CI test that recomputes the committed aggregates from the committed rows"
+  ],
+  "constraints": [
+    "Merge to main, publishing and pushes to the base branch wait for the maintainer's yes",
+    "Validation runs in CI: run locally only the targeted tests of what you change (show a new test fails before the code and passes after where it guards behavior) and bunx --no-install mise run build if plugin sources change; the full suite, lint, type-check and format check are left to CI",
+    "Use Bun 1.5.0 by putting /tmp/claude-0/s/524566509227/scratchpad/bin first on PATH; the default bun is 1.4.4",
+    "Make no version-control writes (git fetch included) and no edits under .git/ or .holyagent/; report changed paths",
+    "Run no paid model or agent session (no claude plugin eval run, no benchmark run); read-only gh api REST calls are allowed",
+    "Follow AGENTS.md: Effect and tagged errors, Effect Schema with onExcessProperty error at every boundary, Bun APIs and Bun Shell, JSDoc on exports, behavior-phrase test names, mise.toml as the source of commands, repository-relative paths in committed records",
+    "Defaults to apply (changeable at registration): speed metric = median hours first commit to merge; quality metric = revert rate within 14 days with fix-follow-up rate (fix PR within 14 days touching the same files) as registered companion; companions PRs per Intent, Reviewer Assignments per Intent, merge commits per PR; PR-stacks after-window starts at the #376 merge 2026-12-19T17:52Z and is read at 30 or more PRs; domain-only arm = standalone category skills only; minimal arm = no plugin; prune unit = requirement id; delta 10 percentage points; 3 repeats; tie keeps the rule"
+  ],
+  "criteria": [
+    {
+      "text": "history:collect and history:render produce the baseline JSON and README with the registered metric definitions, null for anything the sources cannot give, and Intents without PRs counted apart",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover aggregation arithmetic, revert and fix-follow-up detection, refusal of unknown fields, render stability and the recompute of the committed baseline, without network",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The committed baseline is collected from real sources and the candidates command lists revert and missed-bug candidates from it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Changes stay within the scope listed; no generated plugin file is hand-edited",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths"
+  ],
+  "ownershipPaths": [
+    "."
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T19:20:26.409Z"
+  },
+  "createdAt": "2026-12-19T19:20:26.409Z"
+}
