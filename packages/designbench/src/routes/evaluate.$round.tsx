@@ -5,27 +5,29 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconEye,
-  IconFile,
+  IconFilePlus,
   IconFlag,
   IconFlagFilled,
+  IconLayoutColumns,
   IconLayoutSidebarRightCollapse,
   IconLayoutSidebarRightExpand,
   IconTrash,
 } from "@tabler/icons-react"
 import { useHotkeys } from "@tanstack/react-hotkeys"
 import { createFileRoute, useNavigate, stripSearchParams } from "@tanstack/react-router"
-import { Activity, useState, ViewTransition } from "react"
+import { Activity, useRef, useState, ViewTransition } from "react"
 
 import { Critique } from "../components/evaluate/critique.tsx"
-import type { Passage } from "../components/evaluate/critique.tsx"
+import type { JudgedLine, JudgedPoint, Passage } from "../components/evaluate/critique.tsx"
 import { evaluationHints } from "../components/evaluate/hints.ts"
 import { nextOpen, visionEntries } from "../components/evaluate/model.ts"
 import { KIND_ICONS, NotePopover } from "../components/evaluate/note-popover.tsx"
 import type { NoteDraft } from "../components/evaluate/note-popover.tsx"
 import { ProgressSheet } from "../components/evaluate/progress.tsx"
 import { Stage, useFrame } from "../components/evaluate/stage.tsx"
-import { StarRating, scaleWords, starWords } from "../components/evaluate/stars.tsx"
-import { TerminalStage } from "../components/evaluate/terminal-stage.tsx"
+import type { Pane } from "../components/evaluate/stage.tsx"
+import { StarRating, starWords } from "../components/evaluate/stars.tsx"
+import { TerminalStages } from "../components/evaluate/terminal-stage.tsx"
 import type { Area } from "../components/evaluate/terminal-stage.tsx"
 import { StatusLabel, VisionPicker } from "../components/evaluate/visions.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
@@ -34,6 +36,7 @@ import { Block } from "../components/skeleton.tsx"
 import { Button } from "../components/ui/button.tsx"
 import { Popover, pointAnchor } from "../components/ui/popover.tsx"
 import type { Anchor } from "../components/ui/popover.tsx"
+import { Segmented } from "../components/ui/segmented.tsx"
 import { useToasts } from "../components/ui/toast.tsx"
 import { Hint } from "../components/ui/tooltip.tsx"
 import { useEvaluator } from "../db/evaluate.ts"
@@ -43,59 +46,70 @@ import type { Mark, Pick } from "../frame/protocol.ts"
 import { frameOf } from "../lib/captures.ts"
 import { cn } from "../lib/cn.ts"
 import { useMedia } from "../lib/media.ts"
-import { criterionLabel, criterionOf, scaleAnchorsOf } from "../lib/rubric.ts"
-import { oneOf, oneOfNumber } from "../lib/search.ts"
-import { CONDITION_LABELS, CONDITIONS, VISIONS } from "../shared/benchmark.ts"
+import { criterionLabel } from "../lib/rubric.ts"
+import { oneOfNumber } from "../lib/search.ts"
+import { CONDITION_LABELS, VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
 import { scoreKey, scoreToStars } from "../shared/evaluation.ts"
 import type { NoteRow, Reply } from "../shared/evaluation.ts"
-import { CRITERION_IDS } from "../shared/rubric.ts"
+import { GROUPS, GROUP_IDS, VERSUS, VERSUS_LABELS, groupOf } from "../shared/groups.ts"
+import type { Versus } from "../shared/groups.ts"
 import { ALL_WIDTHS, isTerminal, sizeOf } from "../shared/types.ts"
 
 /**
- * Evaluating one round: the built design of one vision, live, full width at its real scale under
- * the toolbar, with the scoring panel a floating layer over it that folds away. The search names
- * the build, the vision, the width and the criterion; without a width the build fits the screen
- * (the phone build on a phone). A criterion past the first unscored one is never shown, so none is
+ * Evaluating one round: the built design of one HolyAgent vision, live, under the toolbar, with the
+ * scoring panel docked beside it (a sheet below it on a narrow screen) and the design centred in
+ * the room the panel leaves. The baseline's vision opens beside it on demand, at the same size and
+ * scroll, to compare against. The search names the vision, the width, the group scored and, while
+ * the baseline is open, which of its visions (`against`). Without a width the build fits the screen
+ * (the phone build on a phone). A group past the first unscored one is never shown, so none is
  * skipped.
  */
 export const Route = createFileRoute("/evaluate/$round")({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    condition: Condition
     vision: number
     width?: number
-    criterion?: string
+    group?: string
+    against?: number
   } => ({
-    condition: oneOf(search.condition, CONDITIONS, "holyagent"),
     vision: oneOfNumber(search.vision, VISIONS, 1),
     ...(ALL_WIDTHS.some((width) => width === Number(search.width))
       ? { width: Number(search.width) }
       : {}),
-    ...(typeof search.criterion === "string" && CRITERION_IDS.some((id) => id === search.criterion)
-      ? { criterion: search.criterion }
+    ...(typeof search.group === "string" && GROUP_IDS.some((id) => id === search.group)
+      ? { group: search.group }
+      : {}),
+    ...(VISIONS.some((vision) => vision === Number(search.against))
+      ? { against: Number(search.against) }
       : {}),
   }),
   // Defaults stay out of the address, so a plain link is already the canonical one.
-  search: { middlewares: [stripSearchParams({ condition: "holyagent", vision: 1 })] },
+  search: { middlewares: [stripSearchParams({ vision: 1 })] },
   component: EvaluatePage,
 })
 
-/** How long a first score stays in view before the next criterion slides in. */
+/** How long a group stays in view once it is scored before the next one slides in. */
 const ADVANCE_MS = 480
 /** The gap around the floating tools, and the room the toolbar takes above the design. */
 const GAP = 12
 const TOOLBAR = 64
-/** How much of the panel shows on a phone while it is folded down: the criterion and its stars. */
-const PEEK = 176
+/**
+ * How much of the panel shows on a phone while it is folded down: the group, its stars and its
+ * comparison.
+ */
+const PEEK = 268
 /** The width of the floating scoring panel on a wide screen: 24 rem. */
 const PANEL = 384
 
-/** Sets the direction the next criterion arrives from, for the step transition's CSS. */
+/** Sets the direction the next group arrives from, for the step transition's CSS. */
 const stepping = (direction: "forward" | "back") => {
   document.documentElement.dataset.step = direction
 }
+
+/** The condition a person evaluates; the baseline is only opened beside it. */
+const EVALUATED: Condition = "holyagent"
 
 const TOOL =
   "press inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.875rem] font-semibold text-ink hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-ink/10 disabled:cursor-not-allowed disabled:opacity-45"
@@ -119,9 +133,12 @@ function EvaluatePage() {
   const [about, setAbout] = useState<Reply | undefined>(undefined)
   const [anchor, setAnchor] = useState<Anchor | undefined>(undefined)
   const [awaiting, setAwaiting] = useState<Passage | undefined>(undefined)
+  // Where the design in view is scrolled to, so a baseline opened later starts at the same place.
+  const scrolled = useRef({ x: 0, y: 0 })
 
   const round = data.rounds.find((row) => row.id === id)
-  const run = data.runs.find((row) => row.round === id && row.condition === search.condition)
+  const run = data.runs.find((row) => row.round === id && row.condition === EVALUATED)
+  const baselineRun = data.runs.find((row) => row.round === id && row.condition === "baseline")
   // Rows are keyed by the GitHub account id: an evaluator sees their own, anyone else the
   // maintainer's.
   const who = (session.canEvaluate ? session.user?.githubId : null) ?? session.allowedGithubId
@@ -136,19 +153,21 @@ function EvaluatePage() {
     : (search.width ?? (wide ? 1280 : tablet ? 768 : 375))
   const terminalSize = sizeOf(type, search.width)
   const hints = evaluationHints(type)
+  // The baseline opens beside the design on demand, at its vision of the same number unless another
+  // is picked.
+  const against = search.against
+  const comparing = against !== undefined
 
   const entries = visionEntries(human.scores, human.statuses, who, id)
-  const entry = entries.find(
-    (row) => row.condition === search.condition && row.vision === search.vision,
-  )
+  const entry = entries.find((row) => row.condition === EVALUATED && row.vision === search.vision)
   const scored = entry?.progress.scored ?? new Set<string>()
   const complete = entry?.progress.complete ?? false
-  // The furthest criterion that may be shown: the first unscored one, or the last when all are.
-  const limit = Math.min(entry?.progress.next ?? 0, CRITERION_IDS.length - 1)
-  const asked = CRITERION_IDS.findIndex((criterion) => criterion === search.criterion)
+  // The furthest group that may be shown: the first unscored one, or the last when all are.
+  const limit = Math.min(entry?.progress.next ?? 0, GROUP_IDS.length - 1)
+  const asked = GROUP_IDS.findIndex((candidate) => candidate === search.group)
   const index = asked === -1 ? limit : Math.min(asked, limit)
-  const criterion: string = CRITERION_IDS[index] ?? "design-system"
-  const next = nextOpen(entries, search.condition, search.vision)
+  const group = GROUPS[index] ?? GROUPS[0]
+  const next = nextOpen(entries, EVALUATED, search.vision)
 
   const target: Target | undefined =
     run === undefined
@@ -156,39 +175,40 @@ function EvaluatePage() {
       : {
           evaluator: who,
           round: id,
-          condition: search.condition,
+          condition: EVALUATED,
           runId: run.runId,
           vision: search.vision,
-          criterion,
+          criterion: group.id,
         }
   const given = human.scores.find(
-    (row) => row.id === scoreKey(who, id, search.condition, search.vision, criterion),
+    (row) => row.id === scoreKey(who, id, EVALUATED, search.vision, group.id),
   )
   const stars = given === undefined ? null : scoreToStars(given.score)
-  const line = data.judgeScores.find(
-    (row) =>
-      row.round === id &&
-      row.condition === search.condition &&
-      row.vision === search.vision &&
-      row.criterion === criterion,
+  const versus = given?.versus
+  const judged = (row: {
+    readonly round: string
+    readonly condition: string
+    readonly vision: number
+  }) => row.round === id && row.condition === EVALUATED && row.vision === search.vision
+  const lines: ReadonlyArray<JudgedLine> = group.criteria.flatMap((criterion) =>
+    data.judgeScores
+      .filter((row) => judged(row) && row.criterion === criterion)
+      .map((line) => ({ line, label: criterionLabel(line.criterion, type) })),
   )
-  const points = data.judgeNotes
-    .filter(
-      (row) =>
-        row.round === id &&
-        row.condition === search.condition &&
-        row.vision === search.vision &&
-        row.criterion === criterion,
-    )
+  const points: ReadonlyArray<JudgedPoint> = data.judgeNotes
+    .filter((row) => judged(row) && group.criteria.some((criterion) => criterion === row.criterion))
     .toSorted((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
+    .map((point) => ({ point, label: criterionLabel(point.criterion, type) }))
   const mine = human.notes.filter(
     (row) =>
       row.evaluator === who &&
       row.round === id &&
-      row.condition === search.condition &&
+      row.condition === EVALUATED &&
       row.vision === search.vision,
   )
-  const here = mine.filter((row) => row.criterion === criterion)
+  // A note belongs to the group it was made under, or to the group of the criterion an older one
+  // names.
+  const here = mine.filter((row) => groupOf(row.criterion) === group.id)
   const marks: ReadonlyArray<Mark> = mine.flatMap((row, position) =>
     row.widths === undefined || row.widths.includes(frameWidth)
       ? [
@@ -214,44 +234,61 @@ function EvaluatePage() {
   const go = (patch: Partial<typeof search>) =>
     void navigate({ search: (current) => ({ ...current, ...patch }), replace: true })
 
-  const goVision = (condition: Condition, vision: number) => {
+  const goVision = (_condition: Condition, vision: number) => {
     stepping("forward")
     void navigate({
       search: (current) => ({
-        condition,
         vision,
         ...(current.width === undefined ? {} : { width: current.width }),
+        // The baseline follows to its vision of the same number.
+        ...(current.against === undefined ? {} : { against: vision }),
       }),
       replace: true,
     })
   }
 
+  const toggleCompare = () =>
+    void navigate({
+      search: ({ against: current, ...rest }) =>
+        current === undefined ? { ...rest, against: search.vision } : rest,
+      replace: true,
+    })
+
   const step = (to: number) => {
     const bounded = Math.max(0, Math.min(to, limit))
     if (bounded === index) return
     stepping(bounded > index ? "forward" : "back")
-    go({ criterion: CRITERION_IDS[bounded] ?? criterion })
+    go({ group: GROUP_IDS[bounded] ?? group.id })
   }
 
-  const rate = (value: number) => {
-    if (target === undefined || !canWrite) return
-    const fresh = !scored.has(criterion)
-    evaluator.setStars(target, value, writer)
-    if (!fresh || index >= CRITERION_IDS.length - 1) return
-    const from = criterion
-    const to = CRITERION_IDS[index + 1] ?? from
-    // A first score stays in view for a moment, then the next criterion slides in, unless the
-    // evaluator has moved on by then.
+  /** Moves on to the next group after a short pause, unless the evaluator has moved on by then. */
+  const advance = () => {
+    if (index >= GROUP_IDS.length - 1) return
+    const from = group.id
+    const to = GROUP_IDS[index + 1] ?? from
     window.setTimeout(() => {
       stepping("forward")
       void navigate({
         search: (current) =>
-          current.criterion === undefined || current.criterion === from
-            ? { ...current, criterion: to }
+          current.group === undefined || current.group === from
+            ? { ...current, group: to }
             : current,
         replace: true,
       })
     }, ADVANCE_MS)
+  }
+
+  const rate = (value: number) => {
+    if (target === undefined || !canWrite) return
+    evaluator.setStars(target, value, writer)
+  }
+
+  const compare = (value: Versus) => {
+    if (target === undefined || !canWrite || stars === null) return
+    const fresh = versus === undefined
+    evaluator.setVersus(target, value, writer)
+    // A first mark completes the group: it stays in view for a moment, then the next one slides in.
+    if (fresh) advance()
   }
 
   useHotkeys(
@@ -295,6 +332,22 @@ function EvaluatePage() {
       setNoteOpen(false)
       setAwaiting(undefined)
     },
+    // The two designs keep one scroll: whichever the person scrolls, the other follows.
+    onScroll: (x: number, y: number) => {
+      scrolled.current = { x, y }
+      other.post({ type: "scroll", x, y })
+    },
+  })
+  const other = useFrame({
+    marks: [],
+    passive: true,
+    onPick: () => undefined,
+    onEscape: () => undefined,
+    onScroll: (x: number, y: number) => {
+      scrolled.current = { x, y }
+      frame.post({ type: "scroll", x, y })
+    },
+    onReady: () => other.post({ type: "scroll", ...scrolled.current }),
   })
 
   const closeNote = () => {
@@ -348,37 +401,86 @@ function EvaluatePage() {
       passage.about,
     )
 
-  // The panel floats over the design, so it takes no room from it: the design keeps its full width
-  // and real scale whether the panel is open or folded away.
+  // On a wide screen the panel is docked at the right and the design is centred in the room left
+  // beside it (scaled down when that is narrower than the design); below that the panel is a sheet
+  // under the design, whose room ends above the part of the sheet that shows.
   const insets = wide
-    ? { top: TOOLBAR, right: GAP, bottom: 0, left: GAP }
+    ? { top: TOOLBAR, right: panelOpen ? PANEL + GAP * 2 : GAP, bottom: GAP, left: GAP }
     : { top: TOOLBAR - 6, right: 8, bottom: PEEK + 8, left: 8 }
   const site =
     run === undefined || run.site === null ? undefined : `${run.site}vision/${search.vision}/`
-  // On a wide screen the open panel covers the right edge, so a terminal, which is text that must
-  // not be hidden, is drawn in the room beside it.
-  const terminalInsets = wide && panelOpen ? { ...insets, right: PANEL + GAP * 2 } : insets
+  const baselineVision = against ?? search.vision
+  const baselineSite =
+    !comparing || baselineRun === undefined || baselineRun.site === null
+      ? undefined
+      : `${baselineRun.site}vision/${baselineVision}/`
+  const baselinePick = (
+    <>
+      <span className="t-label">{CONDITION_LABELS.baseline}</span>
+      <Segmented
+        label="Baseline vision"
+        value={String(baselineVision)}
+        onValueChange={(value) => go({ against: Number(value) })}
+        choices={VISIONS.map((vision) => ({ value: String(vision), label: String(vision) }))}
+      />
+    </>
+  )
+  const panes: ReadonlyArray<Pane> = [
+    {
+      id: EVALUATED,
+      src: site,
+      title: `Vision ${search.vision} of the ${CONDITION_LABELS[EVALUATED]} build at ${frameWidth} px`,
+      frameRef: frame.ref,
+      ...(comparing
+        ? {
+            label: (
+              <span className="truncate t-label">
+                {CONDITION_LABELS[EVALUATED]}, vision {search.vision}
+              </span>
+            ),
+          }
+        : {}),
+    },
+    {
+      id: "baseline",
+      src: baselineSite,
+      title: `Vision ${baselineVision} of the ${CONDITION_LABELS.baseline} build at ${frameWidth} px`,
+      frameRef: other.ref,
+      hidden: !comparing,
+      label: baselinePick,
+    },
+  ]
+  const baselineFrame = frameOf(baselineRun, baselineVision, terminalSize.width)?.url
 
   return (
     <div
       aria-busy={!data.ready}
       className="relative h-[calc(100dvh-3.5rem)] overflow-hidden bg-bg bg-[radial-gradient(var(--line-strong)_1px,transparent_1px)] [background-size:22px_22px]">
       <h1 className="sr-only">
-        Evaluate {id}: {CONDITION_LABELS[search.condition]}, vision {search.vision}
+        Evaluate {id}: {CONDITION_LABELS[EVALUATED]}, vision {search.vision}
       </h1>
 
       <ViewTransition
-        key={`${search.condition}-${search.vision}`}
+        key={`${EVALUATED}-${search.vision}`}
         enter="vt-swap"
         exit="vt-swap"
         default="none">
         {terminal ? (
-          <TerminalStage
+          <TerminalStages
+            comparing={comparing}
+            insets={insets}
             url={frameOf(run, search.vision, terminalSize.width)?.url}
+            baselineUrl={baselineFrame}
             cols={terminalSize.width}
             rows={terminalSize.height ?? 0}
-            title={`Vision ${search.vision} of the ${CONDITION_LABELS[search.condition]} build at ${terminalSize.label}, replayed`}
-            insets={terminalInsets}
+            title={`Vision ${search.vision} of the ${CONDITION_LABELS[EVALUATED]} build at ${terminalSize.label}, replayed`}
+            baselineTitle={`Vision ${baselineVision} of the ${CONDITION_LABELS.baseline} build at ${terminalSize.label}, replayed`}
+            heading={
+              <span className="t-label">
+                {CONDITION_LABELS[EVALUATED]}, vision {search.vision}
+              </span>
+            }
+            baselineHeading={baselinePick}
             marks={areaMarks}
             draft={noteOpen ? draft?.pick.region : undefined}
             onArea={(area: Area, at) =>
@@ -394,14 +496,7 @@ function EvaluatePage() {
             }
           />
         ) : (
-          <Stage
-            src={site}
-            width={frameWidth}
-            title={`Vision ${search.vision} of the ${CONDITION_LABELS[search.condition]} build at ${frameWidth} px`}
-            frameRef={frame.ref}
-            insets={insets}
-            align={wide && panelOpen ? "start" : "center"}
-          />
+          <Stage panes={panes} width={frameWidth} insets={insets} stacked={!tablet} />
         )}
       </ViewTransition>
 
@@ -421,7 +516,7 @@ function EvaluatePage() {
         <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />
         <VisionPicker
           entries={entries}
-          condition={search.condition}
+          condition={EVALUATED}
           vision={search.vision}
           onGo={goVision}
         />
@@ -434,15 +529,16 @@ function EvaluatePage() {
           className="shrink-0"
         />
         <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />
-        <Hint label={`Note on the ${hints.whole.toLowerCase()}`}>
+        <Hint label={comparing ? "Close the baseline" : "Open the baseline beside this vision"}>
           <button
             type="button"
-            aria-label={`Note on the ${hints.whole.toLowerCase()}`}
-            disabled={!canWrite}
-            onClick={(event) => wholePage(event.currentTarget)}
-            className={TOOL}>
-            <IconFile aria-hidden size={18} className="text-ink-2" />
-            <span className="max-xl:hidden">{hints.whole}</span>
+            aria-pressed={comparing}
+            aria-label="Baseline"
+            disabled={baselineRun === undefined}
+            onClick={toggleCompare}
+            className={cn(TOOL, comparing && "bg-ink/8")}>
+            <IconLayoutColumns aria-hidden size={18} className="text-ink-2" />
+            <span className="max-xl:hidden">Baseline</span>
           </button>
         </Hint>
         <ProgressSheet round={id} entries={entries} next={next} onGo={goVision} />
@@ -466,7 +562,7 @@ function EvaluatePage() {
 
       <button
         type="button"
-        aria-label={`Show the scoring panel: ${criterionLabel(criterion, type)}`}
+        aria-label={`Show the scoring panel: ${group.label}`}
         inert={!wide || panelOpen}
         onClick={() => setPanelOpen(true)}
         className={cn(
@@ -474,7 +570,7 @@ function EvaluatePage() {
           panelOpen && "pointer-events-none translate-x-2 scale-95 opacity-0",
         )}>
         <IconLayoutSidebarRightExpand aria-hidden size={18} className="shrink-0 text-ink-2" />
-        <span className="truncate">{criterionLabel(criterion, type)}</span>
+        <span className="truncate">{group.label}</span>
         <span className="shrink-0 t-label font-normal t-num text-ink-3">
           {stars === null ? "Not scored" : starWords(stars)}
         </span>
@@ -511,25 +607,25 @@ function EvaluatePage() {
             <div className="sticky top-0 z-10 flex flex-col gap-1.5 bg-surface/96 px-5 pt-1 pb-2 backdrop-blur-md lg:pt-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="t-label t-num">
-                  Criterion {index + 1}{" "}
-                  <span className="font-normal text-ink-3">of {CRITERION_IDS.length}</span>
+                  Group {index + 1}{" "}
+                  <span className="font-normal text-ink-3">of {GROUP_IDS.length}</span>
                 </p>
                 <div className="-mr-2 flex items-center">
-                  <Hint label="Previous criterion">
+                  <Hint label="Previous group">
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="Previous criterion"
+                      aria-label="Previous group"
                       disabled={index === 0}
                       onClick={() => step(index - 1)}>
                       <IconChevronLeft aria-hidden size={18} />
                     </Button>
                   </Hint>
-                  <Hint label={index < limit ? "Next criterion" : "Score this criterion first"}>
+                  <Hint label={index < limit ? "Next group" : "Score this group first"}>
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="Next criterion"
+                      aria-label="Next group"
                       disabled={index >= limit}
                       onClick={() => step(index + 1)}>
                       <IconChevronRight aria-hidden size={18} />
@@ -574,17 +670,17 @@ function EvaluatePage() {
                   </Hint>
                 </div>
               </div>
-              <ol className="flex gap-1" aria-label="Criteria">
-                {CRITERION_IDS.map((criterionId, at) => {
-                  const done = scored.has(criterionId)
+              <ol className="flex gap-1" aria-label="Groups">
+                {GROUPS.map((entryGroup, at) => {
+                  const done = scored.has(entryGroup.id)
                   const reachable = at <= limit
                   return (
-                    <li key={criterionId} className="flex-1">
+                    <li key={entryGroup.id} className="flex-1">
                       <button
                         type="button"
                         disabled={!reachable}
                         aria-current={at === index ? "step" : undefined}
-                        aria-label={`${at + 1}. ${criterionLabel(criterionId, type)}, ${done ? "scored" : "not scored"}`}
+                        aria-label={`${at + 1}. ${entryGroup.label}, ${done ? "scored" : "not scored"}`}
                         onClick={() => step(at)}
                         className="group block w-full cursor-pointer py-1.5 outline-none disabled:cursor-not-allowed">
                         <span
@@ -608,15 +704,17 @@ function EvaluatePage() {
 
             <div className="flex flex-col gap-7 px-5 pt-2 pb-6">
               <ViewTransition
-                key={`${search.condition}-${search.vision}-${criterion}`}
+                key={`${search.vision}-${group.id}`}
                 enter="vt-step"
                 exit="vt-step"
                 default="none">
                 <div className="flex flex-col gap-3">
-                  <h2 className="t-section">{criterionLabel(criterion, type)}</h2>
+                  <h2 className="t-section">{group.label}</h2>
+                  {/* On a narrow screen only the top of the sheet shows, so the controls come before the words. */}
+                  <p className="t-body text-ink-2 max-lg:order-last">{group.counts}</p>
                   <div className="flex flex-wrap items-center justify-between gap-x-4">
                     <StarRating
-                      label={`Stars for ${criterionLabel(criterion, type)}`}
+                      label={`Stars for ${group.label}`}
                       value={stars}
                       disabled={!canWrite}
                       onValueChange={rate}
@@ -629,25 +727,22 @@ function EvaluatePage() {
                           : starWords(stars)}
                     </p>
                   </div>
-                  {/* The scale is a legend, not a score: its marks are plain numbers in the quiet ink, so
-                      they never read as stars someone gave. */}
-                  <dl
-                    aria-label="What the stars mean"
-                    className="mt-1 flex flex-col gap-2.5 border-l-2 border-line pl-3">
-                    {([1000, 500, 0] as const).map((score) => (
-                      <div
-                        key={score}
-                        className="grid grid-cols-[4.25rem_1fr] items-baseline gap-3">
-                        <dt className="t-label font-normal t-num whitespace-nowrap text-ink-3">
-                          {scaleWords(scoreToStars(score))}
-                        </dt>
-                        <dd className="t-body text-ink-2">
-                          {criterionOf(criterion, type)?.anchors[score] ??
-                            scaleAnchorsOf(type)[score]}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
+                  <div className="flex flex-col gap-2 pt-1">
+                    <p className="t-label">
+                      Compared with {CONDITION_LABELS.baseline}, vision {search.vision}
+                    </p>
+                    <Segmented
+                      label={`${group.label} compared with the baseline`}
+                      stretch
+                      disabled={!canWrite || stars === null}
+                      value={versus ?? ""}
+                      onValueChange={(value) => {
+                        const chosen = VERSUS.find((candidate) => candidate === value)
+                        if (chosen !== undefined) compare(chosen)
+                      }}
+                      choices={VERSUS.map((value) => ({ value, label: VERSUS_LABELS[value] }))}
+                    />
+                  </div>
                 </div>
               </ViewTransition>
 
@@ -685,9 +780,9 @@ function EvaluatePage() {
               </p>
 
               <Critique
-                line={line}
+                lines={lines}
                 points={points}
-                revealed={stars !== null}
+                revealed={versus !== undefined}
                 canWrite={canWrite}
                 answerAt={hints.answerAt}
                 onReply={reply}
@@ -698,11 +793,22 @@ function EvaluatePage() {
               />
 
               <section aria-labelledby="notes-title" className="flex flex-col gap-2">
-                <div className="flex items-baseline justify-between gap-3">
+                <div className="flex items-center justify-between gap-3">
                   <h3 id="notes-title" className="t-label">
                     Notes
+                    <span className="ml-2 font-normal t-num text-ink-3">{here.length}</span>
                   </h3>
-                  <span className="t-label font-normal t-num text-ink-3">{here.length}</span>
+                  <Hint label={`Add a note on the ${hints.whole.toLowerCase()}`}>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Add a note on the ${hints.whole.toLowerCase()}`}
+                      disabled={!canWrite}
+                      onClick={(event) => wholePage(event.currentTarget)}
+                      className="-mr-1.5">
+                      <IconFilePlus aria-hidden size={18} />
+                    </Button>
+                  </Hint>
                 </div>
                 <p className={cn("t-body text-ink-2", here.length > 0 && "hidden")}>
                   {hints.notes}
@@ -741,7 +847,7 @@ function EvaluatePage() {
         open={noteOpen}
         draft={draft}
         anchor={anchor}
-        criterion={criterionLabel(criterion, type)}
+        criterion={group.label}
         onSave={saveNote}
         onClose={closeNote}
       />

@@ -77,7 +77,7 @@ const SCORE = {
   condition: "baseline",
   runId: "baseline-web-r1",
   vision: 1,
-  criterion: "design-system",
+  criterion: "look",
   stars: 3,
 }
 const GITHUB_TOKEN = "gho_a_real_looking_token"
@@ -234,20 +234,20 @@ describe("Better Auth on D1 through Drizzle", () => {
       canEvaluate: true,
       user: { login: "DavidBasileFilho" },
     })
-    const id = scoreKey(String(MAINTAINER_ID), "2026-12-web-2", "baseline", 1, "design-system")
+    const id = scoreKey(String(MAINTAINER_ID), "2026-12-web-2", "baseline", 1, "look")
     const body = {
       round: "2026-12-web-2",
       condition: "baseline",
       runId: "baseline-web-r1",
       vision: 1,
-      criterion: "design-system",
+      criterion: "look",
       stars: 5,
     }
     expect((await call("PUT", `/api/scores/${id}`, { body })).status).toBe(401)
     const accepted = await call("PUT", `/api/scores/${id}`, { body, cookie })
     expect(accepted.status).toBe(200)
     expect(await (await call("GET", "/api/scores")).json()).toMatchObject([
-      { score: 1000, criterion: "design-system", writer: "davidbasilefilho" },
+      { score: 1000, criterion: "look", writer: "davidbasilefilho" },
     ])
     // The same account signs in again without a second user, account or verification row.
     await signInThroughGithub(call)
@@ -269,12 +269,12 @@ describe("Better Auth on D1 through Drizzle", () => {
       role: "collaborator",
       canEvaluate: true,
     })
-    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "design-system")
+    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "look")
     expect((await call("PUT", `/api/scores/${own}`, { body: SCORE, cookie })).status).toBe(200)
     expect(await (await call("GET", "/api/scores")).json()).toMatchObject([
       { evaluator: "4242", writer: "ana-dev" },
     ])
-    const theirs = scoreKey(String(MAINTAINER_ID), "2026-12-web-2", "baseline", 1, "design-system")
+    const theirs = scoreKey(String(MAINTAINER_ID), "2026-12-web-2", "baseline", 1, "look")
     expect((await call("PUT", `/api/scores/${theirs}`, { body: SCORE, cookie })).status).toBe(400)
   })
 
@@ -290,7 +290,7 @@ describe("Better Auth on D1 through Drizzle", () => {
     expect(callback.headers.get("location")).toBe("/")
     expect(collaboratorRows(binding)).toEqual([{ permission: "push" }])
     const cookie = cookiesOf(callback)
-    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "design-system")
+    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "look")
     expect((await call("PUT", `/api/scores/${own}`, { body: SCORE, cookie })).status).toBe(200)
   })
 
@@ -360,7 +360,7 @@ describe("Better Auth on D1 through Drizzle", () => {
     expect(await session.json()).toMatchObject({ role: "collaborator", canEvaluate: true })
     // GitHub was asked again with the account's own decrypted token.
     expect(repositoryCalls).toEqual([`Bearer ${GITHUB_TOKEN}`])
-    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "design-system")
+    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "look")
     expect((await call("PUT", `/api/scores/${own}`, { body: SCORE, cookie })).status).toBe(200)
   })
 
@@ -382,7 +382,7 @@ describe("Better Auth on D1 through Drizzle", () => {
 
     mockGithub({ ...ANA, ...after })
     binding.sqlite.exec(`UPDATE collaborators SET checked_at = ${Date.now() - RECHECK_MS - 1}`)
-    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "design-system")
+    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "look")
     const refused = await call("PUT", `/api/scores/${own}`, { body: SCORE, cookie: first })
     expect(refused.status).toBe(403)
     expect(rowCounts(binding)).toEqual(NO_ROWS)
@@ -461,10 +461,10 @@ describe("Better Auth on D1 through Drizzle", () => {
       condition: "baseline",
       runId: "baseline-web-r1",
       vision: 1,
-      criterion: "design-system",
+      criterion: "look",
       stars: 5,
     }
-    const path = `/api/scores/${scoreKey(String(MAINTAINER_ID), "2026-12-web-2", "baseline", 1, "design-system")}`
+    const path = `/api/scores/${scoreKey(String(MAINTAINER_ID), "2026-12-web-2", "baseline", 1, "look")}`
     expect((await call("PUT", path, { body })).status).toBe(401)
 
     // Store users the way a sign-in would, and sign their session cookies.

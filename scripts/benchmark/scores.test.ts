@@ -15,8 +15,12 @@ import {
   visionMean,
   type Evaluation,
   patternCounts,
+  GROUP_IDS,
+  GROUPS,
+  groupOf,
   scoreToStars,
   starsToScore,
+  VERSUS,
 } from "./scores.ts"
 
 const failure = (
@@ -330,6 +334,119 @@ describe("decoding a score file", () => {
         )
       ).message,
     ).toContain("one line")
+  })
+})
+
+describe("the criterion groups a person scores", () => {
+  const groupScores = (score = 600, versus = "equal") =>
+    Object.fromEntries(GROUP_IDS.map((id) => [id, { score, versus }]))
+  /** A human vision whose criteria carry each group's score, as the site's export writes it. */
+  const groupedVision = (vision: number, score = 600) => ({
+    vision,
+    criteria: criteria(score, ""),
+    groups: groupScores(score),
+    elementNotes: [],
+  })
+  const groupedEvaluation = (visions = [1, 2, 3, 4, 5].map((n) => groupedVision(n))) =>
+    anEvaluation({
+      evaluator: { kind: "human", id: "ana" },
+      runs: [{ runId: "A", visions }],
+    })
+
+  test("are five, and every criterion of the judge's rubric is in exactly one of them", () => {
+    expect(GROUPS.map((group) => group.id)).toEqual([
+      "look",
+      "arrangement",
+      "adapts",
+      "feel",
+      "brief",
+    ])
+    expect(GROUPS.flatMap((group) => group.criteria).toSorted()).toEqual(
+      [...CRITERION_IDS].toSorted(),
+    )
+    expect(groupOf("contrast")).toBe("look")
+    expect(groupOf("density")).toBe("arrangement")
+    expect(groupOf("layout")).toBe("arrangement")
+    expect(groupOf("data-feedback")).toBe("feel")
+    expect(groupOf("arrangement")).toBe("arrangement")
+    expect(groupOf("taste")).toBeUndefined()
+  })
+
+  test("are carried by a human evaluation with a score and a worse, equal or better mark each", async () => {
+    expect(VERSUS).toEqual(["worse", "equal", "better"])
+    const evaluation = await decoded(groupedEvaluation())
+    expect(evaluation.runs[0]?.visions[0]?.groups?.arrangement).toEqual({
+      score: 600,
+      versus: "equal",
+    })
+  })
+
+  test("refuse a group that is missing, has no mark or marks something else than worse, equal or better", async () => {
+    const withGroups = (groups: Record<string, unknown>) => {
+      const visions = [1, 2, 3, 4, 5].map((n) => ({ ...groupedVision(n), groups }))
+      return groupedEvaluation(visions as never)
+    }
+    const { feel: _feel, ...fewer } = groupScores()
+    expect((await failure(decode(withGroups(fewer)))).message).toContain('["feel"]')
+    expect(
+      (await failure(decode(withGroups({ ...groupScores(), feel: { score: 600 } })))).message,
+    ).toContain('["versus"]')
+    expect(
+      (
+        await failure(
+          decode(withGroups({ ...groupScores(), feel: { score: 600, versus: "same" } })),
+        )
+      ).message,
+    ).toContain('["versus"]')
+  })
+
+  test("must agree with the criteria: each criterion carries the score of its group", async () => {
+    const vision = groupedVision(1)
+    vision.criteria["motion"] = { score: 100, note: "" }
+    const error = await failure(
+      decode(groupedEvaluation([vision, ...[2, 3, 4, 5].map((n) => groupedVision(n))])),
+    )
+    expect(error.message).toContain("score of its group")
+  })
+
+  test("belong to a human: a judge scores criteria only", async () => {
+    const judge = anEvaluation({
+      runs: [
+        {
+          runId: "A",
+          visions: [1, 2, 3, 4, 5].map((n) => ({ ...aVision(n, 600), groups: groupScores() })),
+        },
+      ],
+    })
+    expect((await failure(decode(judge))).message).toContain("only a person scores by group")
+  })
+
+  test("take notes on a group as well as on a criterion", async () => {
+    const run = {
+      runId: "A",
+      visions: [1, 2, 3, 4, 5].map((n) => ({
+        ...groupedVision(n),
+        elementNotes: n === 1 ? [{ element: "e", note: "n", criterion: "feel" }] : [],
+      })),
+    }
+    const evaluation = await decoded(
+      anEvaluation({ evaluator: { kind: "human", id: "ana" }, runs: [run] }),
+    )
+    expect(evaluation.runs[0]?.visions[0]?.elementNotes[0]?.criterion).toBe("feel")
+    run.visions[0]!.elementNotes = [{ element: "e", note: "n", criterion: "delight" }]
+    expect(
+      (
+        await failure(
+          decode(anEvaluation({ evaluator: { kind: "human", id: "ana" }, runs: [run] })),
+        )
+      ).message,
+    ).toContain('["criterion"]')
+  })
+
+  test("keep the means of the criteria they were spread over", async () => {
+    const evaluation = await decoded(groupedEvaluation())
+    const run = evaluation.runs[0]
+    expect(run === undefined ? 0 : runMean(run)).toBe(600)
   })
 })
 

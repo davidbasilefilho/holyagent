@@ -1,4 +1,5 @@
 import type { Condition } from "./benchmark.ts"
+import type { GroupId } from "./groups.ts"
 import type { CriterionId } from "./rubric.ts"
 import type { TypeId } from "./types.ts"
 import type { VerdictSource } from "./verdict.ts"
@@ -136,7 +137,8 @@ export interface JudgeNoteRow {
   readonly vision: number
   readonly noteId: string
   readonly element: string
-  readonly criterion: CriterionId
+  /** The criterion the point is on; a group's id for a note made under a group. */
+  readonly criterion: CriterionId | GroupId
   readonly note: string
   readonly widths: ReadonlyArray<number> | null
   readonly rank: number | null
