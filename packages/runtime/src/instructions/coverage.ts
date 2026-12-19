@@ -2239,9 +2239,10 @@ const WRITING_COVERAGE = {
 const ROLE_COVERAGE = {} as const satisfies Record<string, Coverage>
 
 /**
- * Where the requirements of the root-internal version-control, orchestration and asking-questions
- * skills are carried, with the root rules that name those skills. The skills hold detail the root
- * needs only at the moment each names, so it stays out of the root text every turn reads.
+ * Where the requirements of the root-internal version-control, orchestration, asking-questions and
+ * catch-up skills are carried, with the root rules that name those skills. The skills hold detail
+ * the root needs only at the moment each names, so it stays out of the root text every turn reads.
+ * The destructive-Git rule rides here too: its root text names the catch-up drop.
  */
 const SKILL_MOVES_SHARED = {
   "R-CRITERIA": {
@@ -2296,6 +2297,22 @@ const SKILL_MOVES_SHARED = {
     section: "skills/orchestration/SKILL.md",
     phrase: "could a colleague with no context act on it",
   },
+  "R-CATCHUP-TRIGGER": {
+    carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
+    phrase: "Use when the user asks to catch up on, resume or check in on earlier work",
+  },
+  "R-CATCHUP-MATTERS": {
+    section: "skills/catch-up/SKILL.md",
+    phrase: "from the repository and the host, not from memory of the task",
+  },
+  "R-CATCHUP-DROP": {
+    section: "skills/catch-up/SKILL.md",
+    phrase: "holyagent-cli intent drop --user-request",
+  },
+  "R-CATCHUP-CONTINUE": {
+    section: "skills/catch-up/SKILL.md",
+    phrase: "takes in within 15 seconds",
+  },
   "R-CLOUD-CHECKOUT": {
     section: "skills/version-control/SKILL.md",
     phrase: "leave the primary checkout on the assigned branch at its start commit",
@@ -2307,6 +2324,10 @@ const SKILL_MOVES_SHARED = {
   "R-COMMIT-OWNER": {
     section: "skills/version-control/SKILL.md",
     phrase: "Commits and PR text read as the account owner wrote them",
+  },
+  "R-DESTRUCTIVE-GIT": {
+    section: "root/version-control.md",
+    phrase: "Destructive Git (a hard reset, a forced clean",
   },
   "R-EVIDENCE": {
     section: "skills/orchestration/SKILL.md",

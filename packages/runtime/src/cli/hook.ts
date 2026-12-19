@@ -30,6 +30,7 @@ import { cleanMessage, forbiddenPhrases } from "../vcs/message.ts"
 import { readSettings } from "../vcs/settings.ts"
 import { recordedLaunch, safeAgentId } from "./agent-launch.ts"
 import { createdChild, endedChildren, isCreateSession, UNIDENTIFIED } from "./cloud-children.ts"
+import { destructiveGitReply } from "./destructive-git-hook.ts"
 import { describeFailure } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
 import { intentInUse, resolveIntent } from "./intent.ts"
@@ -436,6 +437,15 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
     "PreToolUse for Workflow: allow an inline script whose every agent() call names one of this plugin's specialists by a string-literal agentType, with no script path, name or resume; say nothing otherwise",
     (payload) =>
       workflowReply(payload).pipe(
+        Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),
+      ),
+    true,
+  ),
+  hook(
+    "destructive-git",
+    "PreToolUse for Bash and PowerShell: ask for confirmation, with a one-line reason, before destructive Git (reset --hard, clean -f, checkout of files, restore of working tree files, stash drop or clear, branch -D, a forced push), except a step whose every target is a branch the Intent in use recorded while a catch-up drop of it is in progress (intent drop); never deny or allow, and say nothing for any other command",
+    (payload) =>
+      destructiveGitReply(payload).pipe(
         Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),
       ),
     true,

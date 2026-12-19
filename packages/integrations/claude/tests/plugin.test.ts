@@ -437,7 +437,7 @@ describe("hooks", () => {
     ...extra,
   })
 
-  test("are exactly the session, rules, workflow, launch, cloud-child and stop-reminder hooks, in exec form that runs bun on the bundle, with no shell", () => {
+  test("are exactly the session, rules, workflow, destructive-git, launch, cloud-child and stop-reminder hooks, in exec form that runs bun on the bundle, with no shell", () => {
     expect(hooks).toEqual({
       SessionStart: [
         { matcher: "startup|resume|clear|compact", hooks: [command("session-start")] },
@@ -452,6 +452,16 @@ describe("hooks", () => {
           matcher:
             "^(?!(?:Read|Grep|Glob|LSP|ToolSearch|WebFetch|WebSearch|TodoWrite|TaskCreate|TaskGet|TaskList|TaskUpdate)$)",
           hooks: [command("root-rules", {}, "cloud-gate.js")],
+        },
+        {
+          matcher: "Bash",
+          hooks: [command("destructive-git", { if: "Bash(*git*)" }, "destructive-git-hook.js")],
+        },
+        {
+          matcher: "PowerShell",
+          hooks: [
+            command("destructive-git", { if: "PowerShell(*git*)" }, "destructive-git-hook.js"),
+          ],
         },
       ],
       PostToolUse: [
@@ -564,10 +574,27 @@ describe("hooks", () => {
     })
   })
 
-  test("no hook is a Bash guard or a version-control reminder: the rules are instruction text", () => {
+  test("the one hook on shell calls asks about destructive Git and nothing else: the other rules are instruction text", () => {
     expect(JSON.stringify(hooks)).not.toContain("redirect")
     expect(JSON.stringify(hooks)).not.toContain("vcs-reminder")
-    expect(JSON.stringify(hooks)).not.toContain('"Bash"')
+    const shell = (hooks.PreToolUse ?? []).filter(
+      (group) => group.matcher === "Bash" || group.matcher === "PowerShell",
+    )
+    expect(shell.map((group) => group.matcher)).toEqual(["Bash", "PowerShell"])
+    for (const group of shell) {
+      expect(group.hooks.map((hook) => (hook.args as Array<string>).at(-1))).toEqual([
+        "destructive-git",
+      ])
+      // The host starts it only for a call whose command mentions git, and a failure in it lets
+      // the call go on to the normal permission flow.
+      expect(group.hooks[0]?.["if"]).toBe(`${group.matcher}(*git*)`)
+      expect(group.hooks[0]).not.toHaveProperty("onFailure")
+    }
+    // No other hook names the shell, in a matcher or an `if` rule.
+    const others = Object.values(hooks)
+      .flat()
+      .filter((group) => !shell.includes(group))
+    expect(JSON.stringify(others)).not.toMatch(/Bash|PowerShell/)
     // Only the workflow hook can block.
     const blocking = Object.values(hooks)
       .flat()

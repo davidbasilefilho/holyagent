@@ -36,6 +36,7 @@ const pluginFiles = (name: string) =>
 /** The skills that need HolyAgent state or serve only the root, which stay in the root plugin. */
 const ROOT_INTERNAL = [
   "asking-questions",
+  "catch-up",
   "methods",
   "orchestration",
   "state-mode",
