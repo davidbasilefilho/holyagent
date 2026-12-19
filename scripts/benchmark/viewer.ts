@@ -59,6 +59,7 @@ export const cellLabel = (cell: Cell) =>
     `${cell.harness.name} ${cell.harness.version}`,
     `${cell.model}, ${cell.effort}`,
     `prompt ${cell.promptVersion}`,
+    ...(cell.briefsVersion === undefined ? [] : [`briefs ${cell.briefsVersion}`]),
     `starter ${cell.starterVersion}`,
   ].join(" | ")
 
@@ -145,6 +146,9 @@ const facts = (manifest: Manifest) => {
     ["Harness", `${manifest.cell.harness.name} ${manifest.cell.harness.version}`],
     ["Model, effort", `${manifest.cell.model}, ${manifest.cell.effort}`],
     ["Prompt, starter", `${manifest.cell.promptVersion}, ${manifest.cell.starterVersion}`],
+    ...(manifest.cell.briefsVersion === undefined
+      ? []
+      : [["Vision briefs", manifest.cell.briefsVersion] as const]),
     ["Repeat", String(manifest.cell.repeat)],
     [
       "Exit",

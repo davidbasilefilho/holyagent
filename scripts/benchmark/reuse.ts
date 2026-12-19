@@ -23,8 +23,9 @@ export type ReuseDecision =
 
 /**
  * What differs between a stored run and the run a round wants, as short sentences; empty when the
- * cell is unchanged: the same model, effort, harness and its version, prompt, starter, repeat and
- * the same hash of the prompt, the starter and the skill the baseline loads.
+ * cell is unchanged: the same model, effort, harness and its version, prompt, brief set, starter,
+ * repeat and the same hash of the prompt, the brief set, the starter and the skill the baseline
+ * loads.
  */
 export const cellDifferences = (stored: Manifest, wanted: Wanted): Array<string> => {
   const found: Array<string> = []
@@ -41,8 +42,14 @@ export const cellDifferences = (stored: Manifest, wanted: Wanted): Array<string>
   compare("effort", stored.cell.effort, wanted.cell.effort)
   compare("type", stored.cell.type, wanted.cell.type)
   compare("prompt version", stored.cell.promptVersion, wanted.cell.promptVersion)
+  compare(
+    "briefs version",
+    stored.cell.briefsVersion ?? "none",
+    wanted.cell.briefsVersion ?? "none",
+  )
   compare("starter version", stored.cell.starterVersion, wanted.cell.starterVersion)
   compare("prompt hash", stored.hashes.prompt, wanted.hashes.prompt)
+  compare("briefs hash", stored.hashes.briefs, wanted.hashes.briefs)
   compare("starter hash", stored.hashes.starter, wanted.hashes.starter)
   compare("skill hash", stored.hashes.frontendDesign, wanted.hashes.frontendDesign)
   return found

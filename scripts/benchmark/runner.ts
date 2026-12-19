@@ -90,7 +90,17 @@ export interface RoundConfig {
   readonly out: string
   /** The conditions of the round; a repeat runs each of them once, in this order. */
   readonly plans: ReadonlyArray<ConditionPlan>
-  readonly prompt: { readonly version: string; readonly text: string; readonly hash: string }
+  /**
+   * The prompt every session of the round reads, byte for byte, the vision briefs composed in; the
+   * hash is that of this text. `briefs` names the set it carries, absent for a prompt of the rounds
+   * before the briefs.
+   */
+  readonly prompt: {
+    readonly version: string
+    readonly text: string
+    readonly hash: string
+    readonly briefs?: { readonly version: string; readonly hash: string }
+  }
   readonly starter: { readonly version: string; readonly dir: string; readonly hash: string }
   readonly harnessVersion: string
   /** How long one session may run before it is stopped. */
@@ -200,12 +210,14 @@ const wantedRun = (
     effort: config.effort,
     type: config.type,
     promptVersion: config.prompt.version,
+    ...(config.prompt.briefs === undefined ? {} : { briefsVersion: config.prompt.briefs.version }),
     starterVersion: config.starter.version,
     repeat,
   },
   hashes: {
     prompt: config.prompt.hash,
     starter: config.starter.hash,
+    ...(config.prompt.briefs === undefined ? {} : { briefs: config.prompt.briefs.hash }),
     ...(plan.frontendDesignHash === undefined ? {} : { frontendDesign: plan.frontendDesignHash }),
   },
   timeoutMs: config.timeoutMs,

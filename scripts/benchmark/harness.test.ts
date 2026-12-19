@@ -53,6 +53,28 @@ describe("reading a session", () => {
     })
   })
 
+  test("plugins that ship inside the harness are recorded apart from the ones a setup chose", () => {
+    const summary = parseSession(
+      line({
+        type: "system",
+        subtype: "init",
+        skills: ["simplify"],
+        plugins: [
+          { name: "cc-plugin-verbs", path: "builtin", source: "cc-plugin-verbs@builtin" },
+          { name: "lookalike", path: "/home/x/lookalike", source: "lookalike@builtin" },
+          { name: "frontend-design", path: "/p" },
+        ],
+        agents: [],
+      }),
+    )
+    expect(summary.loaded).toEqual({
+      skills: ["simplify"],
+      plugins: ["lookalike", "frontend-design"],
+      agents: [],
+      builtin: ["cc-plugin-verbs"],
+    })
+  })
+
   test("a session with no result is a failure, and a timeout is a timeout", () => {
     expect(classifySession(parseSession(init), { exitCode: 1, timedOut: false })).toMatchObject({
       _tag: "Finished",

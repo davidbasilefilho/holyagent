@@ -41,20 +41,24 @@ export const WEB_GATES = [
 ] as const
 
 /**
- * The web type: a Next.js app with five routes, captured in Chromium at three widths. Its versions
- * are the ones rounds 1 to 3 ran, so their records keep reading as web runs.
+ * The web type: a Next.js app with five routes, captured in Chromium at three widths. The prompts
+ * of rounds 1 to 3 (`tide-v1`, `judge-web-v1`) stay pinned and loadable, so their records keep
+ * reading as web runs; new rounds run `tide-v2`, which carries the vision briefs.
  */
 export const web = {
   id: "web",
   label: "Web app",
-  promptVersion: "tide-v1",
+  promptVersion: "tide-v2",
+  briefsVersion: "visions-v1",
   starterVersion: "web-v1",
-  judgePromptVersion: "judge-web-v1",
+  judgePromptVersion: "judge-web-v2",
   rubric: { version: WEB_RUBRIC, criteria: CRITERIA, render: renderRubric },
   pinnedHashes: {
     "tide-v1": "89b7be16c5b82e325fdf414307a7dff20ab19fdd0a6fd6bc2856d81fade52674",
     "web-v1": "d9f3d3688bd6e9914154574a2c98270813787c9ca5520292f957d2f6765a609e",
     "judge-web-v1": "93db971a532a2e4c987571f713a0fab8b378589e56704bbd5b86b06d20101625",
+    "tide-v2": "6c23f06cee7a42f24fc7b6bc55d1b0cf5c4ca3a5afe15b9d4a411197b9f51995",
+    "judge-web-v2": "970a2a1a57ecc90f1ada5ec6d3a8c5f7c3d63d47129fc7b3f1bbc05fc9d76a0f",
   },
   holyagentSkill: "holyagent:web-design",
   baselineSkill: "frontend-design:frontend-design",
