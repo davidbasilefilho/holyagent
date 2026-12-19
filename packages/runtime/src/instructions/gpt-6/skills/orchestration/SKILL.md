@@ -9,7 +9,7 @@ This skill holds how to plan, dispatch, route, review and judge delegated work, 
 
 ## Writing an Assignment
 
-Besides the user's constraints, which your root rules put into every Assignment, give it criteria on the mergeability dimensions, each marked blocking or non-blocking. An Assignment names the objective, scope, constraints, ownership paths for writers, and criteria and evidence labels, with detail in criteria where it can be checked. Every brief states the goal, what done means (the criteria and their evidence) and when to stop (criteria met, no supported gain left, or a blocker only the user can clear). State the result, who it is for, the context and what counts as done, and leave the method to the specialist. <!-- O1, O2 -->
+Put the detail in criteria where it can be checked. Every brief states the goal, what done means (the criteria and their evidence) and when to stop (criteria met, no supported gain left, or a blocker only the user can clear). State the result, who it is for, the context and what counts as done, and leave the method to the specialist. <!-- O1, O2 -->
 
 Criteria cover the mergeability dimensions that apply (behavior, regressions, tests, scope, style, repo-standards), each marked blocking or non-blocking. A criterion blocks when:
 

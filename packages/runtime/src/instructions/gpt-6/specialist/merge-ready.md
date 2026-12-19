@@ -1,6 +1,6 @@
 ## Merge-ready
 
-A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change, and acceptance needs support for every blocking criterion. List non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
+A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 

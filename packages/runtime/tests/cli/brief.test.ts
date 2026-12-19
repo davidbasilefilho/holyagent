@@ -90,7 +90,14 @@ describe("briefText", () => {
       expect(text).toBe(renderPrompt(task, "worker-implementation", goal))
       expect(text).toContain("(the goal's definition of better)")
       expect(text).toContain("c1 [metric, p95 -10%] p95 drops")
+      // The brief asks for the evidence line itself, so the specialist text does not repeat it.
+      expect(text).toContain(
+        "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above.",
+      )
     }
+    expect(briefText(assignment({}), "worker-implementation", "claude")).not.toContain(
+      "each goal criterion above",
+    )
   })
 })
 
