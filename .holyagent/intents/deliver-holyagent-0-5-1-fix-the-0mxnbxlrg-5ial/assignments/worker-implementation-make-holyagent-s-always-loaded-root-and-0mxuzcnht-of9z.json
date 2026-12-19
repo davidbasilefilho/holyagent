@@ -1,0 +1,88 @@
+{
+  "id": "assignment-0mxuzcnht-of9z",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "instruction writer",
+    "kind": "writer",
+    "focus": "merging duplicate root and specialist rules"
+  },
+  "slug": "make-holyagent-s-always-loaded-root-and",
+  "objective": "Make HolyAgent's always-loaded root and specialist instructions say each rule once: merge the duplicate requirement clusters below into the rule that owns each, in requirements/ and in every listed family, so the root and every specialist agent get shorter with no behavior lost.",
+  "state": "Running",
+  "scope": [
+    "Approval gates: owner R-OUTWARD. Fold into it R-NOASK-RESERVED, R-SETTINGS-APPROVAL, the approval-gate sentence of R-NAMED, R-BUSY-PARK, the push clause of R-GIT and the first clause of R-MERGEWAIT. The Claude root states hosting-platform settings approval twice and merge authorization three times; after the change each is stated once. Every gate that exists today (merging, publishing, deploying, credentials, third-party messages, destructive steps, hosting-platform settings, HolyAgent settings, force-push and pushes to the base, default or protected branch) must still be stated, because these are safety boundaries.",
+    "Answer in the final message: owner R-FINAL. Fold R-ANSWER, R-DIRECT-EVIDENCE, R-VERIFY-REQUEST and R-INTERPRET-REQUEST, which are four overlapping bullets across the User messages and Evidence and steering sections.",
+    "Finish what the delivery creates: owner R-TURN. Fold R-FINISH, R-TURN-BLOCKED with R-RECOVER, R-HILLCLIMB-FRICTION and R-S-BUGFIX where they restate it (a specialist-only part stays in the specialist text).",
+    "Steering: owner R-REQUEST-STEERING. Fold R-CORRECTION-TARGET (already merged in the Claude text) and fold R-BLOCKED-PREMISE into R-FLAG.",
+    "Shared root and specialist rules: R-CTX-CHAIN and R-S-CHAIN (about 100 words each) become one shared source, the way shared/precedence.md and shared/writing.md already serve both root and specialists. Do the same for R-SEARCH with R-S-SEARCH, R-ENV-PROBLEM with R-S-ENV, R-LANG with R-S-LANG, R-FLAG with R-S-FLAG and R-AUTHORITY with R-S-DATA. Each merge saves its words in every specialist agent.",
+    "Skill loading: owner R-OWNEDROUTES. Fold R-SPECIALIST-SKILLS and R-BRIEF-SKILLS.",
+    "Hillclimb trigger: owner R-PERFORMANCE-TRIGGER, whose phrase is locked by tests/instructions.test.ts. Fold R-PERFORMANCE-ROUTE and R-HILLCLIMB-ORCHESTRATE into it. The Claude root currently states the hillclimb load trigger twice; state it once.",
+    "Records and status: owner R-RECORDS. Fold R-INTENT-STATUS, R-STATE-DURABILITY and the tail of R-RECORDS-LIFECYCLE.",
+    "Brief content: R-BRIEF, R-BRIEF-WRITING and the brief half of R-GUIDE become one where they repeat each other.",
+    "Shorten in place any other root or specialist rule you touch when it says the same thing twice, keeping its boundary and reason."
+  ],
+  "constraints": [
+    "David: merge my PRs into dev when merge-ready; merging to main, publishing and pushes to the base branch wait for his yes. (Context only: you make no version-control writes.)",
+    "Validation runs in CI. Locally, run only the targeted tests of what you change: the requirements, instructions and coverage tests (for example `bun test packages/runtime/tests/requirements.test.ts packages/runtime/tests/instructions.test.ts packages/runtime/tests/instruction-behavior.test.ts scripts/root-question-policy.test.ts`, adjusted to where those files really are). Do not run `mise run verify` or the full suite.",
+    "Do not run `mise run build`; the root rebuilds the generated plugin after your work. Do not edit packages/integrations/*/dist.",
+    "Follow the repository skill `.claude/skills/requirements/SKILL.md` for every requirement change: edit requirements/ first, then each family listed in FAMILIES in packages/runtime/src/instructions/families.ts, per that family's guide.md, and keep REQUIREMENT_COVERAGE in coverage.ts in step (a folded id is removed from requirements, every family's text and coverage, and from any phrase test, or kept as an id whose text points to its owner).",
+    "Keep these rules exactly as they are, because they wait on a maintainer decision or are locked: R-LEASE-DIRECT, R-BRANCH-NAMING (stays in the root), R-SCRATCH-OUTSIDE, R-OVERFLOW-DIRECT, R-SETUP-STATE, R-OPEN-INTENTS, R-RESUME, R-SETTINGS-PERMISSION, R-BRANCH-KEEP, R-NORESOLVE.",
+    "Merging may change wording and placement only; no behavior, boundary or reason may be dropped. When two rules differ in substance, keep both substances in the owner.",
+    "Leave skills (requirements/skills/** and each family's skills/**) and design-core alone; a second Assignment covers them. Where an owner or folded id lives in a skill, leave that pair alone and say so in the report.",
+    "Write as HolyAgent's instruction text is written: plain prose, the reason beside each rule, no process words about the tool that made the change.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Each listed cluster is stated once, in its owner, in requirements/ and in every listed family; a folded id leaves no duplicate sentence in any root or specialist text",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No behavior, boundary or approval gate present before the change is missing after it; each folded rule's substance is traceable to its owner",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The requirements, coverage, instructions and phrase tests pass locally on the changed files, with every phrase test updated rather than deleted",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The Claude root body and a Claude specialist agent body are shorter than before, with before and after word counts measured on the family source files",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Only root, shared and specialist requirement and family files, coverage.ts and the instruction phrase tests change; skills, design-core, dist and the kept ids are untouched",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The text follows each family guide.md and the repository's instruction-writing rules",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file",
+    "word-counts"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests",
+    "scripts/root-question-policy.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T22:19:49.362Z"
+  },
+  "createdAt": "2026-12-19T22:19:49.362Z"
+}
