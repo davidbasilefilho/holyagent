@@ -1,0 +1,54 @@
+{
+  "id": "assignment-0mxusr21j-2nkp",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Explorer.trace",
+  "role": {
+    "name": "design tracer",
+    "kind": "reader",
+    "focus": "the reusable hillclimb"
+  },
+  "slug": "map-what-this-repository-already-has-for",
+  "objective": "Map what this repository already has for measuring and hillclimbing HolyAgent's own instructions and delivery (benchmark/, packages/designbench, the hillclimb skill and its references, routing evidence, any repo-history metrics), and propose a concrete design for step 7, the reusable hillclimb, that reuses it. Step 7, as approved by the maintainer: the umbrella for measurements; a blinded ablation eval of the instructions in three arms (full, domain-only, minimal) with a prune rule registered before the run, as Lauren (@poteto) proposes; reverts and missed bugs become eval cases; one speed metric and one quality metric (revert rate) to measure changes such as the PR stacks rule; PRs per task, review rounds and conflicts per PR before and after, from a baseline taken from the repository's own history. Step 8, the prompt audit, will use this harness as its goal, so the design must let an audit change be measured.",
+  "state": "Running",
+  "scope": [
+    "Source text of the approved batches: /tmp/claude-0/s/524566509227/scratchpad/step7-batches.txt",
+    "benchmark/hillclimb.md, benchmark/comparison.md, benchmark/rounds, packages/designbench, packages/runtime/src/instructions/claude-5.5/skills/hillclimb, docs/benchmark.md, mise.toml tasks, scripts/",
+    "What GitHub data is reachable with gh api REST from this environment for repository-history metrics (PRs, reviews, reverts, merge times); read only"
+  ],
+  "constraints": [
+    "Read only: no edits, no version-control writes",
+    "Validation runs in CI; run nothing heavy locally",
+    "Merge to main, publishing and pushes to the base branch wait for the maintainer's yes"
+  ],
+  "criteria": [
+    {
+      "text": "The existing pieces that the design reuses are named with file paths, and what is missing is stated",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The design gives, for each part (history metrics baseline, revert and missed-bug eval cases, blinded three-arm ablation with pre-registered prune rule), the files and commands to add, the data format, how blinding works, and what can run in CI versus needs a person's plan or model budget",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The design is split into the smallest set of PRs by reason to merge, with what each PR checks, and names any decision only the maintainer can make",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "files-read",
+    "design"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T19:15:04.087Z"
+  },
+  "createdAt": "2026-12-19T19:15:04.087Z"
+}
