@@ -16,6 +16,7 @@ import {
 import { BRIEFS_MARKER, loadBriefSet } from "../briefs.ts"
 import { CRITERION_IDS } from "../rubrics/web-v1.ts"
 import { GATE_LABELS, GATES, VISION_COUNT } from "../schema.ts"
+import { GROUPS } from "../scores.ts"
 import { captureFor } from "./captures.ts"
 import {
   DEFAULT_TYPE,
@@ -37,7 +38,7 @@ describe("the type registry", () => {
     expect(isTypeId("tui")).toBe(true)
     expect(isTypeId("desktop")).toBe(true)
     expect(isTypeId("mobile")).toBe(false)
-    expect(RUBRICS).toEqual(["web-v1", "tui-v1", "desktop-v1"])
+    expect(RUBRICS).toEqual(["web-v2", "web-v1", "tui-v2", "tui-v1", "desktop-v2", "desktop-v1"])
   })
 
   test("the web spec runs the briefed prompts on the starter and gates rounds 1 to 3 ran with", () => {
@@ -45,7 +46,7 @@ describe("the type registry", () => {
     expect([web.promptVersion, web.starterVersion, web.judgePromptVersion]).toEqual([
       "tide-v2",
       "web-v1",
-      "judge-web-v2",
+      "judge-web-v3",
     ])
     expect(web.briefsVersion).toBe("visions-v1")
     expect(web.gates.map((gate) => gate.id)).toEqual([...GATES])
@@ -59,7 +60,8 @@ describe("the type registry", () => {
     expect(tui.promptVersion).toBe("tide-tui-v2")
     expect(tui.briefsVersion).toBe("visions-v1")
     expect(tui.starterVersion).toBe("tui-v1")
-    expect(tui.rubric.version).toBe("tui-v1")
+    expect(tui.judgePromptVersion).toBe("judge-tui-v3")
+    expect(tui.rubric.version).toBe("tui-v2")
     expect(tui.holyagentSkill).toBe("holyagent:tui-design")
     expect(tui.baselineSkill).toBe("frontend-design:frontend-design")
     expect(tui.sandboxHosts).toEqual([])
@@ -83,7 +85,8 @@ describe("the type registry", () => {
     expect(desktop.promptVersion).toBe("tide-desktop-v2")
     expect(desktop.briefsVersion).toBe("visions-v1")
     expect(desktop.starterVersion).toBe("desktop-v1")
-    expect(desktop.rubric.version).toBe("desktop-v1")
+    expect(desktop.judgePromptVersion).toBe("judge-desktop-v3")
+    expect(desktop.rubric.version).toBe("desktop-v2")
     expect(desktop.holyagentSkill).toBe("holyagent:desktop-design")
     expect(desktop.baselineSkill).toBe("frontend-design:frontend-design")
     expect(desktop.sandboxHosts).toEqual([])
@@ -114,7 +117,7 @@ describe("the type registry", () => {
         expect(starter).toBe(spec.pinnedHashes[spec.starterVersion] ?? "")
         const judge = await Effect.runPromise(loadPrompt(spec.judgePromptVersion))
         expect(judge.hash).toBe(spec.pinnedHashes[spec.judgePromptVersion] ?? "")
-        expect(judge.text).toContain(spec.rubric.render())
+        expect(judge.text).toContain(spec.rubric.render(GROUPS))
         expect(judge.text).toContain(`"category": "${spec.id}"`)
         expect(judge.text).toContain(`"rubric": "${spec.rubric.version}"`)
         for (const [version, hash] of Object.entries(spec.pinnedHashes))
@@ -139,7 +142,7 @@ describe("the type registry", () => {
       })
 
       test("the versions earlier rounds ran stay pinned, load and carry no briefs", async () => {
-        const earlier = [spec.promptVersion, spec.judgePromptVersion].map((version) =>
+        const earlier = [spec.promptVersion, `judge-${spec.id}-v1`].map((version) =>
           version.replace(/-v2$/, "-v1"),
         )
         for (const version of earlier) {
@@ -147,6 +150,42 @@ describe("the type registry", () => {
           expect(prompt.hash).toBe(spec.pinnedHashes[version] ?? "")
           expect(prompt.text).not.toContain(BRIEFS_MARKER)
         }
+      })
+
+      test("the judge prompts of earlier rounds stay pinned, and judge-v2 still embeds the rubric that scores each criterion", async () => {
+        for (const version of [`judge-${spec.id}-v1`, `judge-${spec.id}-v2`]) {
+          const prompt = await Effect.runPromise(loadPrompt(version))
+          expect(prompt.hash).toBe(spec.pinnedHashes[version] ?? "")
+        }
+        expect(spec.earlierRubrics.map((rubric) => rubric.version)).toEqual([`${spec.id}-v1`])
+        const earlier = await Effect.runPromise(loadPrompt(`judge-${spec.id}-v2`))
+        for (const rubric of spec.earlierRubrics) {
+          expect(rubric.scoredBy).toBe("criterion")
+          expect(earlier.text).toContain(rubric.render(GROUPS))
+        }
+      })
+
+      test("its judge prompt asks for one score and one line of evidence for each of the five groups, not for each criterion", async () => {
+        expect(spec.rubric.scoredBy).toBe("group")
+        const { text } = await Effect.runPromise(loadPrompt(spec.judgePromptVersion))
+        expect(text).toContain("on the five groups of the rubric")
+        expect(text).toMatch(/Give each group one integer in steps of 50/)
+        expect(text).toMatch(/one line of evidence/i)
+        expect(text).not.toContain("15 criteria per vision")
+        for (const group of GROUPS)
+          expect(text, group.id).toContain(
+            `### ${group.id} (${group.label}): ${group.criteria.length} criteria`,
+          )
+        const example = JSON.parse(/```json\n([\s\S]*?)\n```/.exec(text)?.[1] ?? "null") as {
+          rubric: string
+          runs: [{ visions: [Record<string, unknown>] }]
+        }
+        expect(example.rubric).toBe(spec.rubric.version)
+        expect(Object.keys(example.runs[0].visions[0] ?? {})).toEqual([
+          "vision",
+          "groups",
+          "elementNotes",
+        ])
       })
 
       test("its brief set is committed, pinned by hash and decodes to five briefs", async () => {

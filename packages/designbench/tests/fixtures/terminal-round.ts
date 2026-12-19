@@ -20,6 +20,7 @@ import type {
   Manifest,
   Screenshot,
 } from "../../../../scripts/benchmark/schema.ts"
+import { GROUP_IDS } from "../../../../scripts/benchmark/scores.ts"
 import type { Frame, Span } from "../../../../scripts/benchmark/types/tui/frames.ts"
 import { TUI_GATES, TUI_SIZES } from "../../../../scripts/benchmark/types/tui/spec.ts"
 
@@ -396,47 +397,64 @@ const writeRun = async (
   await write(join(dir, "capture.json"), await Effect.runPromise(encodeCapture(report)))
 }
 
-const judgeScores = (runId: string, base: number) => ({
+/** How the fixture's judge scored: each criterion (`tui-v1`) or each group (`tui-v2`). */
+export type Judged = "criterion" | "group"
+
+const judgeScores = (runId: string, base: number, judged: Judged) => ({
   runId,
-  visions: [1, 2, 3, 4, 5].map((vision) => ({
-    vision,
-    criteria: Object.fromEntries(
-      CRITERION_IDS.map((id, index) => [
-        id,
-        {
-          score: vision > FIXTURE_VISIONS.length ? 0 : base + ((index * 50) % 250),
-          note: `${id} read at 80x24, 120x40 and 160x50`,
-        },
-      ]),
-    ),
-    elementNotes:
-      vision === 1
-        ? [
-            {
-              id: "point-1",
-              element: "Timeline hours",
-              criterion: "layout",
-              note: "At 80x24 the timeline loses its last hours behind the footer.",
-              sizes: ["80x24"],
-              rank: 1,
-            },
-          ]
-        : [],
-  })),
+  visions: [1, 2, 3, 4, 5].map((vision) => {
+    const score = (index: number) =>
+      vision > FIXTURE_VISIONS.length ? 0 : base + ((index * 50) % 250)
+    return {
+      vision,
+      ...(judged === "group"
+        ? {
+            groups: Object.fromEntries(
+              GROUP_IDS.map((id, index) => [
+                id,
+                { score: score(index), note: `${id} read at 80x24, 120x40 and 160x50` },
+              ]),
+            ),
+          }
+        : {
+            criteria: Object.fromEntries(
+              CRITERION_IDS.map((id, index) => [
+                id,
+                { score: score(index), note: `${id} read at 80x24, 120x40 and 160x50` },
+              ]),
+            ),
+          }),
+      elementNotes:
+        vision === 1
+          ? [
+              {
+                id: "point-1",
+                element: "Timeline hours",
+                criterion: judged === "group" ? "arrangement" : "layout",
+                note: "At 80x24 the timeline loses its last hours behind the footer.",
+                sizes: ["80x24"],
+                rank: 1,
+              },
+            ]
+          : [],
+    }
+  }),
 })
 
 /**
  * Writes the fixture round under `rounds`: `<rounds>/<round>/{baseline,holyagent}` and its judge's
  * scores. The baseline's `frames` gate fails, so a viewer shows a failing finding, and it draws the
  * other palette than HolyAgent does. `flip` makes a later round with the palettes swapped, so two
- * rounds differ when they are compared.
+ * rounds differ when they are compared. `judged` makes the judge score each group on `tui-v2`
+ * instead of each criterion on `tui-v1`.
  */
 export const writeTerminalRound = async (
   rounds: string,
-  options: { readonly round?: string; readonly flip?: boolean } = {},
+  options: { readonly round?: string; readonly flip?: boolean; readonly judged?: Judged } = {},
 ) => {
   const round = options.round ?? FIXTURE_ROUND
   const flip = options.flip ?? false
+  const judged = options.judged ?? "criterion"
   await writeRun(rounds, "baseline", round, !flip, flip)
   await writeRun(rounds, "holyagent", round, flip, flip)
   await write(
@@ -444,9 +462,12 @@ export const writeTerminalRound = async (
     JSON.stringify({
       schemaVersion: 1,
       category: "tui",
-      rubric: "tui-v1",
+      rubric: judged === "group" ? "tui-v2" : "tui-v1",
       evaluator: { kind: "judge", id: "blinded-judge-fixture", blind: true },
-      runs: [judgeScores("baseline-tui-r1", 500), judgeScores("holyagent-tui-r1", 650)],
+      runs: [
+        judgeScores("baseline-tui-r1", 500, judged),
+        judgeScores("holyagent-tui-r1", 650, judged),
+      ],
     }),
   )
 }

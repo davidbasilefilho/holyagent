@@ -22,6 +22,7 @@ import { claudeArguments, neutralSetup, neutralViolations } from "./conditions.t
 import type { BriefsFailed, BriefsPublished } from "./errors.ts"
 import type { Finished, Harness, HarnessInput, HarnessOutcome } from "./harness.ts"
 import { decodeManifest } from "./schema.ts"
+import { GROUPS } from "./scores.ts"
 import { aMetrics } from "./testing.ts"
 import { TYPES, typeSpec } from "./types/registry.ts"
 
@@ -271,7 +272,7 @@ describe("composing a prompt with the briefs", () => {
         loadComposedPrompt(spec.judgePromptVersion, spec.briefsVersion),
       )
       expect(judge.text).toContain(renderBriefs(set.set))
-      expect(judge.text).toContain(spec.rubric.render())
+      expect(judge.text).toContain(spec.rubric.render(GROUPS))
     }
   })
 

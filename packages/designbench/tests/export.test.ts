@@ -6,8 +6,11 @@ import { join, resolve } from "node:path"
 import { Effect } from "effect"
 
 import { buildBundle, writeBundle } from "../scripts/export-data.ts"
+import { GROUP_IDS } from "../src/shared/groups.ts"
+import { CRITERION_IDS } from "../src/shared/rubric.ts"
 import { DEFAULT_MARGIN, readJudgeVerdict, verdictByMargin } from "../src/shared/verdict.ts"
 import { FIXTURE_ROUND, writeTerminalRound } from "./fixtures/terminal-round.ts"
+import type { Judged } from "./fixtures/terminal-round.ts"
 
 const rounds = resolve(import.meta.dir, "../../../benchmark/rounds")
 
@@ -213,6 +216,57 @@ describe("a terminal round", () => {
       expect(error._tag).toBe("ExportFailed")
       expect(error.path).toContain("vision-1-80x24.json")
     }))
+})
+
+describe("the judge's scores of a round", () => {
+  const holyagentOf = async (judged: Judged) => {
+    const folder = await mkdtemp(join(tmpdir(), "designbench-judged-"))
+    try {
+      await writeTerminalRound(folder, { judged })
+      const bundle = await Effect.runPromise(buildBundle(folder))
+      const run = bundle.runs.find((candidate) => candidate.id === `${FIXTURE_ROUND}/holyagent`)
+      const rows = bundle.judgeScores.filter(
+        (row) => row.runId === "holyagent-tui-r1" && row.vision === 1,
+      )
+      return { run, rows, notes: bundle.judgeNotes }
+    } finally {
+      await rm(folder, { recursive: true, force: true })
+    }
+  }
+
+  test("judged by criterion keep a row for each of the 15 criteria and add the mean of each group's criteria", async () => {
+    const { run, rows } = await holyagentOf("criterion")
+    expect(rows.map((row) => row.criterion)).toEqual([...CRITERION_IDS])
+    expect(run?.judgeMean).toBe(300)
+    expect(Object.keys(run?.criterionMeans ?? {})).toEqual([...CRITERION_IDS])
+    // Two of the five visions are scored: a group's mean is two fifths of the mean of its criteria.
+    expect(run?.groupMeans).toEqual({
+      look: 280,
+      arrangement: 297,
+      adapts: 300,
+      feel: 300,
+      brief: 330,
+    })
+  })
+
+  test("judged by group have a row for each of the five groups, no criterion means and the group's own mean", async () => {
+    const { run, rows, notes } = await holyagentOf("group")
+    expect(rows.map((row) => row.criterion)).toEqual([...GROUP_IDS])
+    expect(rows[1]).toMatchObject({ criterion: "arrangement", score: 700 })
+    expect(rows[1]?.note).toContain("arrangement read at 80x24")
+    expect(run?.criterionMeans).toBeNull()
+    expect(run?.groupMeans).toEqual({
+      look: 260,
+      arrangement: 280,
+      adapts: 300,
+      feel: 320,
+      brief: 340,
+    })
+    // Each criterion takes the score of its group, so the run mean weighs a group by its criteria.
+    expect(run?.judgeMean).toBe(296)
+    expect(run?.visionMeans).toEqual([740, 740, 0, 0, 0])
+    expect(notes.find((note) => note.round === FIXTURE_ROUND)?.criterion).toBe("arrangement")
+  })
 })
 
 describe("a round the benchmark could not read", () => {
