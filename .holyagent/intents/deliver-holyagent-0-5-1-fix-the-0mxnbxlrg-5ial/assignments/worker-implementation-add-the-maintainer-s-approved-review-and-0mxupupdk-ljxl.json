@@ -10,7 +10,7 @@
   },
   "slug": "add-the-maintainer-s-approved-review-and",
   "objective": "Add the maintainer's approved review and testing rules to the instructions HolyAgent distributes, for the root, the reviewer roles and the writers, in every model family.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Approved (maintainer, 2026-12-17 and 2026-12-19, relayed): (a) the reviewer reads the target repository's REVIEW.md when it has one and follows it, with no fixed nit cap from HolyAgent; (b) reviewer depth follows risk: exploration, routine or critical work, with the depth of read and the evidence asked for growing with the risk; (c) prefer end-to-end, property-based and differential tests for user-visible behavior; (d) from Addy Osmani's 'Testing for coding agents': a useful check runs in one step, clearly passes or fails, explains its failure, and is deterministic and fast; a new test fails before it passes; a bug fix starts with a reproduction test; a flaky test is a bug to fix, not to retry or skip; a PR says why an existing test changed; no hook protects tests (that adds friction). TLA+ is out of scope.",
     "Find where the reviewer roles' instructions and the review methods live (the methods skill references, the specialist agent texts, the orchestration skill's Review section, the root's Assignments and acceptance section) and where testing rules already exist; strengthen or adjust those requirements in place, and add new ids only where nothing covers the point.",
@@ -70,7 +70,57 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-19T17:53:55.449Z"
+    "startedAt": "2026-12-19T17:53:55.449Z",
+    "finishedAt": "2026-12-19T18:05:07.248Z"
+  },
+  "result": "result: The review and testing rules are in the requirements and in all six families; R-S-REVIEW-FILE reads REVIEW.md as it stands on the base of the change.\nevidence:\n1: R-S-REVIEW-FILE in requirements/specialist/working.md and specialist/working.md of all six families: the reviewer follows the target repository's REVIEW.md from the base of the change, with no fixed nit cap from HolyAgent; requirements mirror and coverage tests pass.\n2: R-REVIEW-DEPTH is stated once in requirements/skills/orchestration/SKILL.md and translated in skills/orchestration/SKILL.md of all six families, with coverage.\n3: R-TEST-CHECK, R-TEST-KIND and R-TEST-CHANGE are in requirements/specialist/merge-ready.md and all six families; R-MERGE, R-WI and R-COMMIT-PR were adjusted in place rather than duplicated.\n4: mise run build exit 0; targeted bun test 1425 pass, 0 fail across 38 files; bun check and bun lint clean; bun fmt --check clean.\n5: No hook or tool was added; the edits are instruction text, its coverage table and build output.\nchecks-run: build, targeted bun test (38 files), bun check --no-script, bun lint --no-script on coverage.ts, bun fmt --no-script --check on changed instruction files; full suite left to CI.\nchanged-paths: packages/runtime/src/instructions (requirements, six families, coverage.ts), generated packages/integrations/{claude,pi}/dist, packages/runtime/src/setup/codex/catalog.generated.json and packages/runtime/src/setup/codex/instructions/*.md.\ndiff-file: /tmp/claude-0/s/524566509227/scratchpad/out/review-testing-source.diff\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Rules present once in requirements and in every family; root read the requirement diff; build and targeted tests pass",
+    "criteria": [
+      {
+        "criterion": "Every family's reviewer instructions read and follow the target repository's REVIEW.md when present, with no fixed nit cap from HolyAgent",
+        "support": "R-S-REVIEW-FILE in requirements/specialist/working.md and specialist/working.md of all six families: the reviewer follows the target repository's REVIEW.md from the base of the change, with no fixed nit cap from HolyAgent; requirements mirror and coverage tests pass."
+      },
+      {
+        "criterion": "Review depth by risk (exploration, routine, critical) is stated once in the requirements and translated in every family",
+        "support": "R-REVIEW-DEPTH is stated once in requirements/skills/orchestration/SKILL.md and translated in skills/orchestration/SKILL.md of all six families, with coverage."
+      },
+      {
+        "criterion": "The testing rules (one-step clear deterministic fast checks that explain failure; a new test fails before it passes; bug fixes start with a reproduction test; a flaky test is a bug; the PR says why an existing test changed; prefer e2e, property and differential tests for user-visible behavior) are in the requirements and every family, without duplicating an existing rule",
+        "support": "R-TEST-CHECK, R-TEST-KIND and R-TEST-CHANGE are in requirements/specialist/merge-ready.md and all six families; R-MERGE, R-WI and R-COMMIT-PR were adjusted in place rather than duplicated."
+      },
+      {
+        "criterion": "The requirements mirror, id coverage and generated-plugin tests pass after a rebuild",
+        "support": "mise run build exit 0; targeted bun test 1425 pass, 0 fail across 38 files; bun check and bun lint clean; bun fmt --check clean."
+      },
+      {
+        "criterion": "No hook or tool is added to protect tests, and nothing outside review and testing guidance changes",
+        "support": "No hook or tool was added; the edits are instruction text, its coverage table and build output."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "build, targeted bun test (38 files), bun check --no-script, bun lint --no-script on coverage.ts, bun fmt --no-script --check on changed instruction files; full suite left to CI."
+      },
+      {
+        "label": "changed-paths",
+        "support": "packages/runtime/src/instructions (requirements, six families, coverage.ts), generated packages/integrations/{claude,pi}/dist, packages/runtime/src/setup/codex/catalog.generated.json and packages/runtime/src/setup/codex/instructions/*.md."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/524566509227/scratchpad/out/review-testing-source.diff"
+      }
+    ]
+  },
+  "usage": {
+    "input": 72,
+    "cacheRead": 3273731,
+    "cacheWrite": 118293,
+    "output": 29779,
+    "calls": 35,
+    "apiEquivalentUsd": 1.098479
   },
   "createdAt": "2026-12-19T17:53:55.449Z"
 }
