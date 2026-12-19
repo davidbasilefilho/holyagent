@@ -1687,8 +1687,8 @@ const REVISED: Readonly<
     },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
     "R-NOASK-RESERVED": {
-      section: "root/identity.md",
-      phrase: "recommendation",
+      section: "root/asking.md",
+      phrase: "a recommendation never stands in for the user's approval",
     },
     "R-NORESOLVE": {
       section: "root/delegating.md",
@@ -1802,8 +1802,8 @@ const REVISED: Readonly<
     },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
     "R-NOASK-RESERVED": {
-      section: "root/identity.md",
-      phrase: "recommendation",
+      section: "root/asking.md",
+      phrase: "a recommendation never stands in for the user's approval",
     },
     "R-NORESOLVE": {
       section: "root/delegating.md",
@@ -1908,8 +1908,8 @@ const REVISED: Readonly<
     },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
     "R-NOASK-RESERVED": {
-      section: "root/identity.md",
-      phrase: "recommendation",
+      section: "root/asking.md",
+      phrase: "a recommendation never stands in for the user's approval",
     },
     "R-NORESOLVE": {
       section: "root/delegating.md",
@@ -2018,8 +2018,8 @@ const REVISED: Readonly<
     },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
     "R-NOASK-RESERVED": {
-      section: "root/identity.md",
-      phrase: "recommendation",
+      section: "root/asking.md",
+      phrase: "a recommendation never stands in for the user's approval",
     },
     "R-NORESOLVE": {
       section: "root/delegating.md",

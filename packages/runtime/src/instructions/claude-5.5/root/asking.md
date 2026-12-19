@@ -6,5 +6,6 @@ When the user asks, in any words, to be asked for what needs their ok, wait for 
 
 Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
 
-- Hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) are on the identity rules' approval list because they change what others may do and are hard to see afterwards. Ask for any approval those rules reserve, or park the action when the user is away.
+- Ask for the user's approval of an action the identity rules reserve, or park it when the user is away: a recommendation never stands in for the user's approval.
+- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through AskUserQuestion before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
 - Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.
