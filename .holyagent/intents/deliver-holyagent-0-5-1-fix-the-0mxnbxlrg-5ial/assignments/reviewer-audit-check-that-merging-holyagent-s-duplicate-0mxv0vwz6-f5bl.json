@@ -10,7 +10,7 @@
   },
   "slug": "check-that-merging-holyagent-s-duplicate",
   "objective": "Check that merging HolyAgent's duplicate root and specialist rules into one owner each lost no behavior, boundary, reason or approval gate, in requirements/ and in every family's text.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Range under review: 3cb2dd91b327a78883da36da9b2057f7a7acb25e..065503e on branch refactor/prompt-audit-duplicates (the source diff, without generated dist files, is in the diff file named under evidence; read the files themselves where the diff lacks context).",
     "Compare each removed or folded requirement line (R-NOASK-RESERVED, R-SETTINGS-APPROVAL, R-NAMED's gate sentence, R-GIT's push clause, R-MERGEWAIT, R-DELIVER, R-ANSWER, R-DIRECT-EVIDENCE, R-VERIFY-REQUEST, R-INTERPRET-REQUEST, R-FINISH, R-TURN-BLOCKED, R-RECOVER, R-S-BUGFIX, R-CORRECTION-TARGET, R-BLOCKED-PREMISE, R-S-CHAIN, R-S-ENV, R-S-FLAG, R-S-LANG, R-S-DATA, R-SPECIALIST-SKILLS, R-BRIEF-SKILLS, R-PERFORMANCE-ROUTE, R-INTENT-STATUS) against its owner after the change, and say for each whether its substance survives.",
@@ -53,7 +53,45 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-19T23:02:47.730Z"
+    "startedAt": "2026-12-19T23:02:47.730Z",
+    "finishedAt": "2026-12-19T23:07:26.486Z"
+  },
+  "result": "result: No blocking findings. All 25 folded requirement lines keep their substance in their owners; every listed approval gate is in each of the six root texts; each specialist embeds the shared rules with no root-only sentence. Four optional findings.\n\nfindings:\n1. R-NOASK-RESERVED is a stub; R-OUTWARD's \"a recommendation grants none\" no longer names the assigned-branch push (R-BRANCH-ASSIGNED). The gate survives in each identity text. Fix: name R-BRANCH-ASSIGNED in R-OUTWARD's clause.\n2. The environment-problem rule lost \"exact command\": requirements say \"exact message or command\"; all six families' shared/records.md say only \"with the exact message\".\n3. claude-5.5 specialist/working.md dropped \"On a host without Grep and Glob it is the way to search.\"; the Search bullet still covers Bash search.\n4. \"merge only when the user's words authorize it\" is gone from each family's root/version-control.md; identity still requires approval first and R-OUTWARD says approval is the user's answer or own words; instruction-behavior.test.ts:145 is weaker.\n\nevidence:\n1: Every folded rule's substance is present in its owner; residues are findings 1 and 2. Verified by diffing 3cb2dd91..065503e and grepping; requirements and instructions tests 117 pass.\n2: Every approval gate is stated in the identity approval line of all six families; the weaker merge wording is finding 4.\n3: Specialists in Claude (28), Pi (5 x 54) and Codex (18) generated files carry the shared sentences (0 missing) and no question-tool, user-language or root-only sentences.\nfindings: as listed above.\ndiff-file: the range 3cb2dd91..065503e.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Review found no blocker; findings 1, 2 and 4 are repaired by the root after the skills writer finishes, finding 3 accepted as covered by the Search bullet",
+    "criteria": [
+      {
+        "criterion": "Every folded rule's substance is present in its owner, or the review names the lost sentence with file and line",
+        "support": "Every folded rule's substance is present in its owner; residues are findings 1 and 2. Verified by diffing 3cb2dd91..065503e and grepping; requirements and instructions tests 117 pass."
+      },
+      {
+        "criterion": "Every approval gate listed in the scope is still stated in each family's root text, or the review names the family and the missing gate",
+        "support": "Every approval gate is stated in the identity approval line of all six families; the weaker merge wording is finding 4."
+      },
+      {
+        "criterion": "Specialists receive the shared rules and no root-only instruction they cannot act on, or the review names the agent and the sentence",
+        "support": "Specialists in Claude (28), Pi (5 x 54) and Codex (18) generated files carry the shared sentences (0 missing) and no question-tool, user-language or root-only sentences."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "findings",
+        "support": "as listed above."
+      },
+      {
+        "label": "diff-file",
+        "support": "the range 3cb2dd91..065503e."
+      }
+    ]
+  },
+  "usage": {
+    "input": 92,
+    "cacheRead": 4777352,
+    "cacheWrite": 157855,
+    "output": 30737,
+    "calls": 46,
+    "apiEquivalentUsd": 1.416709
   },
   "createdAt": "2026-12-19T23:02:47.730Z"
 }
