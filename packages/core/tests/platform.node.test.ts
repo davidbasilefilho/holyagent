@@ -11,6 +11,7 @@ import { after, before, describe, test } from "node:test"
 import { pathToFileURL } from "node:url"
 
 import {
+  bunRuntime,
   cronScheduler,
   crc32,
   fileExists,
@@ -61,6 +62,11 @@ describe("the runtime", () => {
   test("is the one running the test", () => {
     assert.equal(runtimeName(), "Bun" in globalThis ? "bun" : "node")
     assert.equal(bun, runtimeName() === "bun")
+  })
+
+  test("hands out the Bun global on Bun and nothing on Node", () => {
+    assert.equal(bunRuntime(), (globalThis as { readonly Bun?: unknown }).Bun)
+    assert.equal(bunRuntime() === undefined, !bun)
   })
 })
 

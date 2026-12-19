@@ -7,6 +7,7 @@ import {
   bunUses,
   checkedModules,
   NODE_ENTRIES,
+  nodeFloorUses,
   nodeModules,
   RUNTIME_LAYER,
   withoutComments,
@@ -96,7 +97,7 @@ describe("a use of Bun that is not on one plain line", () => {
       async (root) => {
         const uses = await bunUses(root, ["entry.ts"])
         const lines = uses.map((use) => Number(use.split(":")[1]))
-        // Oxlint names the line of line 9 (the string index) too, and nothing is reported twice.
+        // The linter names the line of line 9 (the string index) too, and nothing is reported twice.
         expect(lines).toEqual([1, 2, 3, 4, 5, 6, 8, 9, 12])
         expect(uses.find((use) => use.startsWith("entry.ts:7:"))).toBeUndefined()
         expect(uses.find((use) => use.startsWith("entry.ts:6:"))).toContain("import.meta.main")
@@ -134,6 +135,43 @@ describe("a use of Bun that is not on one plain line", () => {
   })
 })
 
+describe("the ES2026 library Node lacks", () => {
+  test("is found with its file, line and column, and not in a comment or a lookalike name", async () => {
+    await withFixture(
+      {
+        "uses.ts": [
+          "export const sum = Math.sumPrecise([0.1, 0.2])",
+          "export const isError = (cause: unknown) => Error.isError(cause)",
+          "export const hex = new Uint8Array([1]).toHex()",
+          'export const bytes = Uint8Array.fromBase64("AQ==")',
+          "export const seen = new Map<string, number>().getOrInsertComputed(",
+          '  "a",',
+          "  () => 1,",
+          ")",
+          "export const both = Iterator.concat([1], [2])",
+          "// new Map().getOrInsert(1, 2) in a comment is not a use",
+          "export const toHexString = (n: number) => n.toString(16)",
+          "",
+        ].join("\n"),
+      },
+      async (root) => {
+        const uses = await nodeFloorUses(root, ["uses.ts"])
+        expect(uses.map((use) => use.slice(0, use.indexOf(": ")))).toEqual([
+          "uses.ts:1:20",
+          "uses.ts:2:44",
+          "uses.ts:3:39",
+          "uses.ts:4:22",
+          "uses.ts:5:46",
+          "uses.ts:9:21",
+        ])
+        expect(uses[0]).toBe(
+          "uses.ts:1:20: Math.sumPrecise is not on Node 22.13, which runs this code when Bun is missing",
+        )
+      },
+    )
+  })
+})
+
 describe("this repository", () => {
   test("the Node entries include the extension, the launchers and the bundles they start", async () => {
     const modules = await nodeModules(repoRoot)
@@ -146,5 +184,9 @@ describe("this repository", () => {
 
   test("code that must run on Node reaches Bun only through the runtime layer", async () => {
     expect(await bunUses(repoRoot, await checkedModules(repoRoot))).toEqual([])
+  })
+
+  test("code that must run on Node, the runtime layer included, uses no ES2026 API that Node lacks", async () => {
+    expect(await nodeFloorUses(repoRoot, await nodeModules(repoRoot))).toEqual([])
   })
 })

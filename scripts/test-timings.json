@@ -75,7 +75,7 @@
     "packages/runtime/tests/setup-tui-load.test.ts": 1072,
     "packages/runtime/tests/setup-codex-managed-conflicts.test.ts": 1063,
     "packages/runtime/tests/routing-quality.test.ts": 984,
-    "scripts/oxlint.test.ts": 976,
+    "scripts/lint.test.ts": 976,
     "scripts/pr-checks.test.ts": 966,
     "packages/runtime/tests/setup-check.test.ts": 964,
     "packages/integrations/pi/tests/tool-aliases.test.ts": 882,

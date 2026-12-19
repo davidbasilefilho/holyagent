@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "target": "ESNext",
+    "target": "ES2026",
     "module": "Preserve",
     "moduleResolution": "bundler",
     "strict": true,

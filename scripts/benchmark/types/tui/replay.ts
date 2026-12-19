@@ -57,7 +57,7 @@ export const geistMonoFaces = Effect.gen(function* () {
       const file = join(folder, "files", `geist-mono-${subset}-wght-${style}.woff2`)
       const bytes = yield* read(file, () => Bun.file(file).bytes())
       rules.push(
-        `@font-face{font-family:"Geist Mono";font-style:${style};font-weight:100 900;font-display:block;src:url(data:font/woff2;base64,${Buffer.from(bytes).toString("base64")}) format("woff2");unicode-range:${range}}`,
+        `@font-face{font-family:"Geist Mono";font-style:${style};font-weight:100 900;font-display:block;src:url(data:font/woff2;base64,${bytes.toBase64()}) format("woff2");unicode-range:${range}}`,
       )
     }
   return rules.join("\n")
