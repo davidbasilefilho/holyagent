@@ -10,7 +10,7 @@
   },
   "slug": "review-at-critical-depth-the-new",
   "objective": "Review, at critical depth, the new destructive-Git ask hook (Claude plugin PreToolUse and Pi tool_call handler) and the `intent drop` mark that exempts recorded branches during a catch-up drop, for ways the protection can be bypassed or the exemption abused.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Range: origin/dev...HEAD on branch feat/destructive-git-catch-up (HEAD is a merge of dev into the feature commit). The source diff without generated output is in /tmp/claude-0/s/524566509227/scratchpad/hook-review.diff; read the files at HEAD for context.",
     "Main files: packages/runtime/src/vcs/destructive.ts (detector), packages/runtime/src/cli/destructive-git-hook.ts and destructive-git-main.ts, packages/runtime/src/cli/hook.ts, packages/core/src/state/drops.ts (drop mark), packages/core/src/domain/links.ts (droppableBranches), packages/runtime/src/cli/intent.ts (intent drop --user-request), packages/integrations/claude/src/generate.ts (hook registration with if: Bash(*git*) / PowerShell(*git*)), packages/integrations/pi/src/destructive-git.ts and extension.ts, and the tests destructive-git.test.ts, destructive-git-hook.test.ts and the Pi destructive-git.test.ts.",
@@ -54,7 +54,45 @@
     "effort": "xhigh",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-19T18:33:52.217Z"
+    "startedAt": "2026-12-19T18:33:52.217Z",
+    "finishedAt": "2026-12-19T18:45:03.164Z"
+  },
+  "result": "result: NOT merge-ready on security grounds; criteria 1 and 2 fail, criterion 3 is safe.\nchanged: none (read-only)\nevidence:\n1: FAILS. F1 dev or main droppable (release PR head dev, vcs commit on main); F2 another person's branch droppable through vcs pr --update; F3 droppable set read live at hook time. Probes print NO PROMPT for git push --force origin dev, git branch -D dev, git push --force origin main and git push --force origin alice/their-fix under a mark.\n2: FAILS. F6 an apostrophe or odd quote in a heredoc body swallows later commands; F7 PowerShell backtick continuation and $out = git ... pass. F8 to F12 are non-blocking gaps (quoted $(...), checkout paths without --, remote branch deletion, wrappers, out-of-scope commands).\n3: safe. Claude hook failures fail open as documented; state-side failures ask; Pi without UI blocks.\nfindings: F1 to F12 with file, line, input and fix, in the full report.\nchecks-run: targeted 3-file bun test 151 pass 0 fail; about 170 detector probes; hook probes against a temp project; built-in security-review could not run (no origin/HEAD).\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Review completed with verified, reproducible findings; blockers F1, F2, F6 and F7 go to a repair Assignment",
+    "criteria": [
+      {
+        "criterion": "No plausible input lets the exemption skip the prompt for a branch not recorded on the Intent in use, or outside a user-requested drop window",
+        "support": "FAILS. F1 dev or main droppable (release PR head dev, vcs commit on main); F2 another person's branch droppable through vcs pr --update; F3 droppable set read live at hook time. Probes print NO PROMPT for git push --force origin dev, git branch -D dev, git push --force origin main and git push --force origin alice/their-fix under a mark."
+      },
+      {
+        "criterion": "No plausible agent-written spelling of the covered destructive commands passes without the prompt, beyond the documented limits",
+        "support": "FAILS. F6 an apostrophe or odd quote in a heredoc body swallows later commands; F7 PowerShell backtick continuation and $out = git ... pass. F8 to F12 are non-blocking gaps (quoted $(...), checkout paths without --, remote branch deletion, wrappers, out-of-scope commands)."
+      },
+      {
+        "criterion": "Failure modes and the Pi no-UI behavior are stated and safe",
+        "support": "safe. Claude hook failures fail open as documented; state-side failures ask; Pi without UI blocks."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "findings",
+        "support": "F1 to F12 with file, line, input and fix, in the full report."
+      },
+      {
+        "label": "checks-run",
+        "support": "targeted 3-file bun test 151 pass 0 fail; about 170 detector probes; hook probes against a temp project; built-in security-review could not run (no origin/HEAD)."
+      }
+    ]
+  },
+  "usage": {
+    "input": 104,
+    "cacheRead": 5274269,
+    "cacheWrite": 166047,
+    "output": 67136,
+    "calls": 51,
+    "apiEquivalentUsd": 1.863183
   },
   "createdAt": "2026-12-19T18:33:52.217Z"
 }
