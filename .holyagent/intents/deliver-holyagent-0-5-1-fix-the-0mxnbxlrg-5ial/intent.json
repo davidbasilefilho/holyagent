@@ -101,7 +101,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #372 to #381. Open: #382 eval cases from missed bugs with a CI shape check (last part of step 7), CI running; merge when green. Step 8 prompt audit started: a reader classifies every requirement and AGENTS.md rule (restates code, mechanically enforceable, judgment; procedures to skills) on feat/prompt-audit before any edit. Waiting on David: full web-4 rerun, web-3 improvement proposal, model budget for ablation and case proofs. Then step 9 CI test impact analysis. Scheduled 2026-12-20 00:15 UTC: Bun 1.5 follow-up.",
+  "status": "Merged into dev: #372 to #382. Step 7 reusable hillclimb done (#380 ablation and instructions hillclimb, #381 history baseline, #382 eval cases from missed bugs; case proofs and the first ablation run need model budget). Step 8 prompt audit in progress: a reader classifies every requirement and AGENTS.md rule on feat/prompt-audit before any edit. Waiting on David: full web-4 rerun, web-3 improvement proposal, model budget. Then step 9 CI test impact analysis. Scheduled 2026-12-20 00:15 UTC: Bun 1.5 follow-up.",
   "goal": {
     "criteria": [],
     "issued": 0,
