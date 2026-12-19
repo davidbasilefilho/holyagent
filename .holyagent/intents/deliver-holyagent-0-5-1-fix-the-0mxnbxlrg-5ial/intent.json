@@ -102,7 +102,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Resumed 2026-12-19 per the approved nine-step proposal. Merged into dev: #374 (Bun 1.5), #372 (vision briefs), #373 (Evaluate rework). Open: #375 repo deny rules + REVIEW.md, #376 PR stacks rule (all families + AGENTS.md), CI running. Running: judge scores five groups (assignment on feat/judge-groups). Proposed, waiting for the maintainer: web-3 improvement (control hover/pressed states with a mechanical hover-diff check; desktop layouts that use the width, with a capture check). Decision pending: the web-4 round data was lost with the old container (HolyAgent cell included), so a full rerun costs both cells on the plan. Next instruction PRs (review/testing, hook + catch-up) wait for #376 to avoid coverage/dist conflicts. Release dev->main waits for his yes.",
+  "status": "Resumed 2026-12-19 per the approved nine-step proposal. Merged into dev: #374 Bun 1.5, #372 vision briefs, #373 Evaluate rework, #376 PR stacks rule (all families + AGENTS.md), #375 repo deny rules + REVIEW.md. Open: #377 judge scores five groups (CI running). Running in worktrees: review and testing rules (feat/review-testing), destructive-git ask hook + catch-up skill (feat/destructive-git-catch-up); the root rebuilds generated files after merging the second. Waiting on the maintainer: full web-4 rerun (old container lost the round, HolyAgent cell included), web-3 improvement proposal (control hover/pressed states with hover-diff check; desktop layouts that use the width). Then: reusable hillclimb, prompt audit, CI test impact analysis. Release dev->main waits for his yes.",
   "goal": {
     "criteria": [],
     "issued": 0,
