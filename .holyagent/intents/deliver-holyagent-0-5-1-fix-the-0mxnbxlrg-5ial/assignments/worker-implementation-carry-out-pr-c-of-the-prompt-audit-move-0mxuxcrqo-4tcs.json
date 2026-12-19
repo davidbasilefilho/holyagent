@@ -10,7 +10,7 @@
   },
   "slug": "carry-out-pr-c-of-the-prompt-audit-move",
   "objective": "Carry out PR C of the prompt audit: move situational procedures out of the always-loaded root and specialist text into the skill or hook text that loads in that situation, so each session reads less without losing the procedure. Source: the 'Procedures that belong elsewhere' section of /tmp/claude-0/s/524566509227/scratchpad/audit/classification.md. Part A (#383) is merged on this branch.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Gate steps for repositories without CI and R-LIMIT-RECORD: into the orchestration skill",
     "R-GIT-COEXIST: into the version-control skill (R-BRANCH-NAMING stays in the root: phrase tests lock it and the maintainer has not agreed to move it)",
@@ -69,7 +69,53 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-19T21:23:55.633Z"
+    "startedAt": "2026-12-19T21:23:55.633Z",
+    "finishedAt": "2026-12-19T21:43:37.436Z"
+  },
+  "result": "result: procedures moved into skills in all six families; R-SETUP-STATE kept in the root after a root-requested revert.\nevidence:\n1: orchestration gains the gates-without-CI section and a host-gated workflow-scripts reference; version-control takes the git coexistence text; the CI-wait sentence lives in R-CI and babysit; the root hillclimb sentences sit in the hillclimb skill; R-OPEN-INTENTS and R-RESUME stay because Codex has no session-state hook; R-SETUP-STATE stays in the root.\n2: every moved id defined once and covered in all six families; requirements and mirror tests pass.\n3: build exit 0; 543 pass in requirements, instructions, behavior, plugin and codex; Pi 744 pass; root reran requirements, instructions and plugin green.\n4: claude root 5075 to 4850; Codex root 5520 to 5348; Pi roots about 180 words less each; specialists unchanged.\nchecks-run: build and targeted tests as above.\nchanged-paths: requirements and six families (root, orchestration, version-control), new workflow-scripts reference, coverage, skill catalog, setup skills, codex instructions, tests, generated output.\nword-counts: as above.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Moves verified; setup rule kept in the root on request",
+    "criteria": [
+      {
+        "criterion": "Each listed procedure lives in the skill, reference or hook text that loads in its situation, in all six families, with the root keeping only a trigger line where one is needed",
+        "support": "orchestration gains the gates-without-CI section and a host-gated workflow-scripts reference; version-control takes the git coexistence text; the CI-wait sentence lives in R-CI and babysit; the root hillclimb sentences sit in the hillclimb skill; R-OPEN-INTENTS and R-RESUME stay because Codex has no session-state hook; R-SETUP-STATE stays in the root."
+      },
+      {
+        "criterion": "No procedure is lost: every moved requirement id is still defined once and covered in every family, and the skills that receive text still load in the situations their descriptions name",
+        "support": "every moved id defined once and covered in all six families; requirements and mirror tests pass."
+      },
+      {
+        "criterion": "Requirements, coverage, instructions, instruction-behavior, plugin, standalone-parity and Codex and Pi tests pass, and the build output is regenerated",
+        "support": "build exit 0; 543 pass in requirements, instructions, behavior, plugin and codex; Pi 744 pass; root reran requirements, instructions and plugin green."
+      },
+      {
+        "criterion": "Word counts before and after are reported for the root, each specialist and each skill touched",
+        "support": "claude root 5075 to 4850; Codex root 5520 to 5348; Pi roots about 180 words less each; specialists unchanged."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "build and targeted tests as above."
+      },
+      {
+        "label": "changed-paths",
+        "support": "requirements and six families (root, orchestration, version-control), new workflow-scripts reference, coverage, skill catalog, setup skills, codex instructions, tests, generated output."
+      },
+      {
+        "label": "word-counts",
+        "support": "as above."
+      }
+    ]
+  },
+  "usage": {
+    "input": 290,
+    "cacheRead": 30829540,
+    "cacheWrite": 323005,
+    "output": 106098,
+    "calls": 144,
+    "apiEquivalentUsd": 5.436534
   },
   "createdAt": "2026-12-19T21:23:55.633Z"
 }
