@@ -5,7 +5,7 @@ description: "@catalog"
 
 # Orchestration
 
-This skill holds how to plan, dispatch, route, review and judge delegated work, and how to run a workflow. Your root rules still decide when to delegate, acceptance, the final report and every question to the user.
+This skill holds how to plan, dispatch, route, review and judge delegated work, how to run a workflow, how to run the gates of a repository with no CI and how to record a project limit. Your root rules still decide when to delegate, acceptance, the final report and every question to the user.
 
 ## Writing an Assignment
 
@@ -49,6 +49,12 @@ Start independent Assignments together, each writer in its own git worktree from
 - Size a fan-out over a discovered list to the list and to the CLI's writer budget and heavy-check lease: join list items that share ownership paths into one Assignment (the other overlap rules above govern the rest), dispatch no more writers than the budget accepts, and keep the full suite out of the items.
 - Repeat a round of work until a condition holds, never for a fixed count (discovery until a round finds nothing new). Read each round's reports before deciding the next one, since its Assignments come from them.
 - Give long mechanical work (paging, exporting) to specialists in independent batches. Each such Assignment names the file its results go to, outside `.holyagent/` (specialists must not write there); you read that file.
+
+## Gates without CI and project limits
+
+Where the repository has no CI, the full gates run on this machine. Before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.
+
+When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through `ask_user_question` whether you may, and write it only on a yes; a no records nothing, and you still carry the limit in the Intent's requirements. Do not ask when those instructions already hold it.
 
 ## Routes and agents
 
@@ -94,53 +100,4 @@ Every brief for work that runs without you carries the full task with its intent
 
 ## Workflow scripts
 
-This applies only where the session offers `subagent_workflow`. Write the script inline, in plain JavaScript:
-
-- It opens with a literal `export const meta = { name, description }`: no variables, calls or interpolation.
-- It calls `agent()` once per Assignment with the `prompt` value from `assignment dispatch` and `{ agentType, model, effort, label: "<Assignment id>" }`: the `agentType`, and the model and effort Routes and agents settles, the same within a phase. It passes no `schema`, so the call returns the specialist's own report.
-- It runs the Assignments through `pipeline()`, one item per entry: a writer and its review, as `plan` pairs them, are one item with two stages, `pipeline(entries, writer, (report, entry) => review)`, so the review starts when its writer ends and no other item holds it up. Use `parallel()` only for a stage that needs every earlier agent done.
-- It uses nothing that could hang or exhaust memory.
-- It returns only `{ done: [ids] }`; `assignment reports` reads the completed Pi workflow journal and writes each report to a file.
-
-<!-- H5: one short example of the script shape; the placeholders are filled from the printed dispatch. -->
-
-```js
-export const meta = { name: "ready-work", description: "Run the ready Assignments" }
-const entries = [
-  {
-    writer: { id: "<id>", model: "<model>", effort: "<effort>", prompt: "<dispatch prompt>" },
-    review: { id: "<id>", model: "<model>", effort: "<effort>", prompt: "<dispatch prompt>" },
-  },
-]
-const done = []
-await pipeline(
-  entries,
-  async (e) => {
-    const report = await agent(e.writer.prompt, {
-      agentType: "worker-implementation",
-      model: e.writer.model,
-      effort: e.writer.effort,
-      label: e.writer.id,
-    })
-    if (report) done.push(e.writer.id)
-    return report
-  },
-  async (report, e) => {
-    if (!report || !e.review) return
-    const review = await agent(e.review.prompt, {
-      agentType: "reviewer-code",
-      model: e.review.model,
-      effort: e.review.effort,
-      label: e.review.id,
-    })
-    if (review) done.push(e.review.id)
-  },
-)
-return { done }
-```
-
-The example's literal types are for a worker-implementation writer and a reviewer-code review; put each dispatched specialist's name as a literal in its call. An Assignment with no review keeps the writer stage alone.
-
-Put in the script only the Assignments `assignment dispatch` dispatched; a writer it held `OverBudget`, and the review of its work, wait for a later workflow. A script with a `while`, `do` or uncounted `for` loop is refused, so a loop that repeats until a condition holds runs one round per workflow: read the returned ids, then the report files `assignment reports` writes, before creating the next round's Assignments.
-
-Right after launch, take the run id from the `subagent_workflow` result and record each entry with `assignment record <id> --agent pi-workflow:<run-id>/<id>`. The completion notice identifies the journal; `assignment reports <journal>` writes reports by label. Close each Assignment with `--report-file`. Once the run completes, an Assignment it does not list returned no result and has no running agent; close it errored without further confirmation.
+Where the session offers `subagent_workflow`, read [workflow-scripts](references/workflow-scripts.md) before writing a script: it holds the script shape and how to record and close a run. A session without that tool never needs it.

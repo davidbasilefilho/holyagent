@@ -136,6 +136,9 @@ export const HILLCLIMB_REFERENCES = [
   "visual",
 ]
 
+/** The reference files of `orchestration`, read only on a host that offers a workflow tool. */
+export const ORCHESTRATION_REFERENCES = ["workflow-scripts"]
+
 /** The reference files of `methods`, which hold how each kind of Assignment is done well. */
 export const METHODS_REFERENCES = [
   "changes",

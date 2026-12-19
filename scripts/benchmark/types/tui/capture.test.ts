@@ -199,6 +199,19 @@ const alive = async (pid: number) => {
   return stat === undefined || !/^\d+ \(.*\) [ZX]/.test(stat)
 }
 
+/**
+ * Whether a process is gone within a short while: a SIGKILL is delivered asynchronously, so the
+ * child can still be running for a moment after the renderer's group was killed.
+ */
+const goneSoon = async (pid: number) => {
+  const deadline = performance.now() + 2000
+  while (await alive(pid)) {
+    if (performance.now() > deadline) return false
+    await Bun.sleep(50)
+  }
+  return true
+}
+
 /** The source of a vision that starts a child holding the capture's pipes, then `body`. */
 const withBackgroundChild = (body: string) => `import { spawn } from "node:child_process"
 import { writeFileSync } from "node:fs"
@@ -250,18 +263,22 @@ describe("the terminal renderer's process", () => {
       expect(elapsedMs).toBeLessThan(40_000)
       expect(typeof run.result).toBe("object")
       expect(pid).toBeGreaterThan(0)
-      expect(await alive(pid ?? 0)).toBe(false)
+      expect(await goneSoon(pid ?? 0)).toBe(true)
     } finally {
       await left()
     }
   }, 60_000)
 
   test("a renderer that runs past its limit is stopped with its background child, at once", async () => {
-    const { run, elapsedMs, pid, left } = await renderOne(withBackgroundChild(FOREVER), 3000)
+    // The limit leaves a loaded runner time to reach the vision, which writes the child's pid before
+    // it loops: with no pid the renderer was stopped before the case began, and `alive(0)` would
+    // probe this test's own process group.
+    const { run, elapsedMs, pid, left } = await renderOne(withBackgroundChild(FOREVER), 10_000)
     try {
-      expect(run.result).toMatch(/^the renderer was stopped after 3 s before it wrote its frames/)
-      expect(elapsedMs).toBeLessThan(15_000)
-      expect(await alive(pid ?? 0)).toBe(false)
+      expect(run.result).toMatch(/^the renderer was stopped after 10 s before it wrote its frames/)
+      expect(elapsedMs).toBeLessThan(25_000)
+      expect(pid).toBeGreaterThan(0)
+      expect(await goneSoon(pid ?? 0)).toBe(true)
     } finally {
       await left()
     }

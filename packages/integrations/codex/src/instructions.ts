@@ -165,10 +165,6 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       "(decisions go through the host's question tool)",
       "(a decision is asked as Task list and messages says)",
     ),
-    replace(
-      "ask through the question tool whether you may",
-      "ask whether you may, as Task list and messages says",
-    ),
   ],
   "recover-work.md": [
     replace(

@@ -36,7 +36,11 @@ import {
   OWNED_SKILLS,
   SKILL_CATEGORIES,
 } from "../../../runtime/src/instructions/skills.ts"
-import { HILLCLIMB_REFERENCES, METHODS_REFERENCES } from "../../../runtime/tests/fixtures.ts"
+import {
+  HILLCLIMB_REFERENCES,
+  METHODS_REFERENCES,
+  ORCHESTRATION_REFERENCES,
+} from "../../../runtime/tests/fixtures.ts"
 import { build } from "../build.ts"
 import packageJson from "../package.json" with { type: "json" }
 import {
@@ -148,6 +152,12 @@ const rootWithSkills = (): string =>
   [
     agent("holyagent")?.content ?? "",
     ...ROOT_INTERNAL_SKILLS.map((name) => ownedSkill(name)?.content ?? ""),
+    // The workflow script rules are the orchestration skill's reference, read with a workflow tool.
+    generated.find(
+      (file) =>
+        file.path ===
+        `${ROOT_PLUGIN_DIRECTORY}/skills/orchestration/references/workflow-scripts.md`,
+    )?.content ?? "",
   ].join("\n")
 const frontmatter = (text: string) => text.split("\n---\n")[0] ?? ""
 /** A reference file of the `methods` skill as the plugin ships it. */
@@ -827,7 +837,6 @@ describe("agents", () => {
       "that line is not the answer",
       "TaskCreate/TaskUpdate",
       "The final message ends on the report, with no question mark",
-      "ask through AskUserQuestion whether you may, and write it only on a yes",
       "leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI",
     ])
       expect({ rule, count: content.split(rule).length - 1 }).toEqual({ rule, count: 1 })
@@ -1000,8 +1009,8 @@ describe("agents", () => {
   })
 
   test("the root text says what to do with an Assignment that assignment reports does not list", () => {
-    // The workflow rules moved to the root-internal orchestration skill.
-    const text = read(CLAUDE, "skills", "orchestration", "SKILL.md")
+    // The workflow rules moved to a reference of the root-internal orchestration skill.
+    const text = read(CLAUDE, "skills", "orchestration", "references", "workflow-scripts.md")
     expect(text).toContain("does not list returned no result")
     expect(text).toContain(
       "close it with `--outcome errored` once the run has completed, without further confirmation",
@@ -1152,6 +1161,9 @@ describe("agents", () => {
       ...SKILLS.map((name) => `skills/${name}/SKILL.md`),
       ...HILLCLIMB_REFERENCES.map((reference) => `skills/hillclimb/references/${reference}.md`),
       ...METHODS_REFERENCES.map((reference) => `skills/methods/references/${reference}.md`),
+      ...ORCHESTRATION_REFERENCES.map(
+        (reference) => `skills/orchestration/references/${reference}.md`,
+      ),
       ...ROOT_SECTIONS.map((name) => toPosix(normalize(`root/${name}`))),
       ...SPECIALIST_SECTIONS.map((name) => toPosix(normalize(`specialist/${name}`))),
       ...CONDITIONAL_SECTIONS.map(({ file }) => `specialist/${file}`),
@@ -1256,17 +1268,25 @@ describe("agents", () => {
     expect(skills).toContain("Stack only when the upper PR needs the lower one unmerged")
   })
 
-  test("the root loads hillclimb for a measurable target among its opening rules, and states the pr flags, the gate order and the direct lease run", () => {
+  test("the root loads hillclimb for a measurable target among its opening rules and states the pr flags, and the orchestration skill holds the gate order and the direct lease run", () => {
     const text = (agent("holyagent")?.content ?? "").replace(/\s+/g, " ")
     for (const part of [
       "Load `hillclimb` before the first change for a stated target on a measurable outcome (time, size or count) or a request for something faster or smaller.",
       "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
+      "before the first full gate of a change in a repository with no CI",
+    ])
+      expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
+    const gates = read(CLAUDE, "skills", "orchestration", "SKILL.md").replace(/\s+/g, " ")
+    for (const part of [
       "run the build or generator task and the formatter that the change affects",
       "taking the task names from the project's manifest or task list, never a guess",
       "A gate that already takes the lease itself",
       "runs directly, not wrapped again",
-    ])
-      expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
+      "ask through AskUserQuestion whether you may, and write it only on a yes",
+    ]) {
+      expect({ part, found: gates.includes(part) }).toEqual({ part, found: true })
+      expect({ part, found: text.includes(part) }).toEqual({ part, found: false })
+    }
     // The trigger sits in the opening rules the session-start core carries, before the skill routing.
     expect(text.indexOf("Load `hillclimb` before the first change")).toBeLessThan(
       text.indexOf("Before changing anything, load `hillclimb`"),
@@ -2418,6 +2438,9 @@ test("Claude agents name owned skills for the Skill tool and the host lists them
       ...[...SKILLS, "setup"].map((name) => `skills/${name}/SKILL.md`),
       ...HILLCLIMB_REFERENCES.map((reference) => `skills/hillclimb/references/${reference}.md`),
       ...METHODS_REFERENCES.map((reference) => `skills/methods/references/${reference}.md`),
+      ...ORCHESTRATION_REFERENCES.map(
+        (reference) => `skills/orchestration/references/${reference}.md`,
+      ),
     ]
       .toSorted()
       .map((path) => `${ROOT_PLUGIN_DIRECTORY}/${path}`),

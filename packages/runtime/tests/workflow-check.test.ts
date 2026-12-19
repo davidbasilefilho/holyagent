@@ -16,9 +16,9 @@ const refusalOf = (script: string) => Effect.runPromise(workflowRefusal(script))
 
 test("both Pi workflow instruction examples pass the literal specialist validator", async () => {
   for (const family of ["gpt-6", "gpt-6.2", "kimi-k3.1", "glm-5.4", "minimax-m4"]) {
-    // The workflow example moved with the workflow rules to the root-internal orchestration skill.
+    // The workflow example lives in the orchestration skill's workflow reference.
     const text = await Bun.file(
-      `packages/runtime/src/instructions/${family}/skills/orchestration/SKILL.md`,
+      `packages/runtime/src/instructions/${family}/skills/orchestration/references/workflow-scripts.md`,
     ).text()
     const script = /```js\n([\s\S]*?)\n```/.exec(text)?.[1]
     expect(script).toBeDefined()

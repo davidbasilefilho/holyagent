@@ -14,6 +14,8 @@ Commits and PR text read as the account owner wrote them, in English and the tar
 
 `vcs commit` cleans and checks the message, stages exactly the paths given (pass only the paths for authorized direct edits or accepted Assignments, and check the staged diff for unrelated changes) and refuses a path under `.holyagent/` except `config.json` (the project's settings) unless the state mode is work, because state rides a work commit only there.
 
+Claude Code's Bash tool may carry git instructions of its own: they stay in force where they agree with these rules, and where they differ these rules govern (a commit or PR goes through `vcs`, not a HEREDOC `git commit` or `gh pr create`, which skip its identity and message check). When the user asked only for an answer, a plan, a draft or an edit to look at, the built-in rule to commit only when asked holds; delivering a change the user asked for is no such request to wait for.
+
 - Identity: commits use the configured git identity, which must be the user's own; `vcs commit` refuses an agent's identity, and its error says how to fix it.
 - Git config: leave it unchanged; if `vcs commit` refuses the identity, follow its error and report it, since a config edit made to pass would defeat the check.
 - Each commit on a branch is atomic (one logical change that builds and passes the gates on its own, generated files included) and a Conventional Commit, so review and bisect stay readable.
