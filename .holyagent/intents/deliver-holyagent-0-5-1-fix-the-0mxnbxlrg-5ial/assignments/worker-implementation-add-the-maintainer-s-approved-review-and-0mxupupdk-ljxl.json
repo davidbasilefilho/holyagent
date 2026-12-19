@@ -1,0 +1,73 @@
+{
+  "id": "assignment-0mxupupdk-ljxl",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "writer",
+    "kind": "writer",
+    "focus": "review and testing rules"
+  },
+  "slug": "add-the-maintainer-s-approved-review-and",
+  "objective": "Add the maintainer's approved review and testing rules to the instructions HolyAgent distributes, for the root, the reviewer roles and the writers, in every model family.",
+  "state": "Running",
+  "scope": [
+    "Approved (maintainer, 2026-12-17 and 2026-12-19, relayed): (a) the reviewer reads the target repository's REVIEW.md when it has one and follows it, with no fixed nit cap from HolyAgent; (b) reviewer depth follows risk: exploration, routine or critical work, with the depth of read and the evidence asked for growing with the risk; (c) prefer end-to-end, property-based and differential tests for user-visible behavior; (d) from Addy Osmani's 'Testing for coding agents': a useful check runs in one step, clearly passes or fails, explains its failure, and is deterministic and fast; a new test fails before it passes; a bug fix starts with a reproduction test; a flaky test is a bug to fix, not to retry or skip; a PR says why an existing test changed; no hook protects tests (that adds friction). TLA+ is out of scope.",
+    "Find where the reviewer roles' instructions and the review methods live (the methods skill references, the specialist agent texts, the orchestration skill's Review section, the root's Assignments and acceptance section) and where testing rules already exist; strengthen or adjust those requirements in place, and add new ids only where nothing covers the point.",
+    "The reviewer's REVIEW.md rule reaches the reviewer through its instructions, not through a new tool."
+  ],
+  "constraints": [
+    "Questions for the maintainer go through the root; do not stop to ask.",
+    "Make no version-control writes (no commit, branch, push, stash, reset or checkout) and no edits under .git/ or .holyagent/; report your changed paths for the root to commit.",
+    "This repository has CI: run locally only the targeted tests of what you changed (the instruction mirror, coverage, generated-plugin and integration tests that cover your change, plus bun check --no-script, bun lint --no-script and bun fmt --no-script --check on changed files) and leave the full suite and repo-wide gates to CI. Put the scratchpad bin first on PATH (export PATH=/tmp/claude-0/s/524566509227/scratchpad/bin:$PATH) so bun is 1.5.0 and mise is found; the default bun on PATH is 1.4.4 and lacks bun lint.",
+    "A behavior change to the instructions HolyAgent distributes starts in packages/runtime/src/instructions/requirements/ and reaches every family in FAMILIES with its coverage entry, following .claude/skills/requirements/SKILL.md (read it first) and each family's guide.md; apply the instruction-writing skill (packages/runtime/src/instructions/claude-5.5/skills/instruction-writing/SKILL.md) to text a model reads. Adjust an existing requirement that already covers a point instead of adding a duplicate. Rebuild the generated plugin with `bunx --no-install mise run build` and include its output; another writer is changing other instructions in parallel, and the root rebuilds generated files after merging.",
+    "Write as the repository owner: no mention of agents, Claude, sessions or 'the user' in repository docs beyond what the existing text does; follow AGENTS.md's code and writing rules."
+  ],
+  "criteria": [
+    {
+      "text": "Every family's reviewer instructions read and follow the target repository's REVIEW.md when present, with no fixed nit cap from HolyAgent",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Review depth by risk (exploration, routine, critical) is stated once in the requirements and translated in every family",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The testing rules (one-step clear deterministic fast checks that explain failure; a new test fails before it passes; bug fixes start with a reproduction test; a flaky test is a bug; the PR says why an existing test changed; prefer e2e, property and differential tests for user-visible behavior) are in the requirements and every family, without duplicating an existing rule",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The requirements mirror, id coverage and generated-plugin tests pass after a rebuild",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "No hook or tool is added to protect tests, and nothing outside review and testing guidance changes",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests",
+    "packages/integrations",
+    "packages/runtime/src/setup/codex/catalog.generated.json",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T17:53:55.449Z"
+  },
+  "createdAt": "2026-12-19T17:53:55.449Z"
+}
