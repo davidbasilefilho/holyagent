@@ -35,14 +35,16 @@ test("the read-only library lookup instructions are one reference of the methods
       ),
     ).text()
     const subject = `${family} library-documentation`
-    expect(lookup, subject).toMatch(/`ctx7 library [^`]+`[\s\S]+?`ctx7 docs [^`]+--tag <version>`/)
+    expect(lookup, subject).toMatch(/`ctx7 library`[\s\S]+?`ctx7 docs`/)
     expect(lookup, subject).not.toContain("`ctx7 --version`")
     expect(lookup, subject).toMatch(/primary (?:documentation|docs|sources)/)
     expect(lookup, subject).toMatch(
       /blocked[\s\S]+?(?:missing|unavailable|unverified) Context7 check/,
     )
     expect(lookup, subject).toMatch(/(?:read-only.*unauthenticated|unauthenticated read-only)/)
-    expect(lookup, subject).toContain("private project details out of")
+    expect(lookup, subject).toMatch(
+      /credentials and private project details|private project details in the query/,
+    )
     expect(lookup, subject).not.toMatch(/`ctx7 (?:login|setup)`/)
     expect(lookup, subject).toMatch(
       /`ctx7` is missing[\s\S]+?`holyagent doctor --fix`[\s\S]+?then continue/,

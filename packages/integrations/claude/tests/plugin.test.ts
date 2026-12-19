@@ -1049,6 +1049,7 @@ describe("agents", () => {
     for (const part of [
       "Merging, publishing, deploying, credentials, third-party messages, destructive steps and hosting-platform setting changes",
       "need user approval first",
+      "merge only when the user's words authorize it",
       "Recheck head, approvals, checks and protections before merging",
       "PR that is not merge-ready stays unmerged, with what is missing reported",
       "a PR waiting for authorization or a readiness condition with its exact reason",
@@ -1056,9 +1057,9 @@ describe("agents", () => {
       expect({ part, found: root.includes(part) }).toEqual({ part, found: true })
     const content = rootWithSkills().replace(/\s+/g, " ")
     for (const part of [
-      "A PR is merge-ready when, on its final head, the applicable CI and gates pass, the reviews the user or repository policy require are done, every bot and human review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good",
+      "A PR is merge-ready when, on its final head, the applicable CI and gates pass, the reviews the user or repository policy require are done, every review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good",
       "Judge that with one read of the whole PR diff on that head, in proportion to the risk: yours, or an independent review where Assignments and acceptance warrant one",
-      "a later push costs a read of the delta only; fix blocking findings before calling it ready, and a taste or optional finding never holds it",
+      "a later push costs a read of the delta only; fix blocking findings first, and a taste or optional finding never holds it",
       "Choose the repository method first",
       "retarget the next PR to the base, since its commits are no longer in the base's history: if the base's tree equals the merged PR's head tree, reconcile the next branch with `git merge -s ours <base>`",
       "a PR waiting for authorization or a readiness condition with its exact reason",
@@ -1440,8 +1441,9 @@ describe("agents", () => {
     for (const name of ["code-review", "security-review"])
       expect(reference(name)).toContain("A whole-codebase review names an explicit range")
     expect(reference("code-review")).toContain("A whole-codebase audit names an explicit range")
-    for (const name of ["code-review", "security-review"])
-      expect(reference(name)).toContain("git hash-object -t tree /dev/null")
+    // The security review points to the code-review reference for how to read the range.
+    expect(reference("code-review")).toContain("git hash-object -t tree /dev/null")
+    expect(reference("security-review")).toContain("the code-review reference says how to read one")
     expect(reference("code-review")).toContain("throwaway script under `/tmp`")
     for (const name of SPECIALISTS)
       expect(agent(name)?.content).toContain(
@@ -1552,10 +1554,10 @@ describe("agents", () => {
       "`holyagent:<tier>-<kind>`",
       "which is also the `agentType` of a workflow `agent()`",
       "Choose the tier by the task, not by your own model",
-      "- `reader` reads, searches, runs commands and uses the web, and cannot edit files",
-      "- `writer` also edits files inside its ownership paths",
-      "- `visual` is a writer that also drives a browser or the screen",
-      "- `inspector` drives a browser or the screen and reads files, and neither edits files nor runs commands",
+      "- `reader` cannot edit files",
+      "- `writer` edits files inside its ownership paths",
+      "- `visual` is a writer that also inspects renders",
+      "- `inspector` inspects renders and reads files but neither edits nor runs commands",
       "It has no light tier",
       "- `light` takes bounded work whose result is easy to check",
       "- `default` takes ordinary work that needs judgment",
@@ -1643,9 +1645,7 @@ describe("agents", () => {
     for (const part of [
       "The base is the branch the conventions or the user name as the work's target, else the default branch",
       "supply only the remote and the default branch, so the base comes from the conventions or the user first",
-      "Mergeability stays first: before cutting a branch",
-      "check the intended PR target against the repository’s conventions and branch rules",
-      "If a stack target is barred, use the permitted base instead",
+      "verify real bases rather than inferring them from names; a target the repository's conventions or branch rules bar gives way to the permitted base",
       "which also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it)",
       "cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking (Precedence)",
       "Pushing commits onto an existing base needs the user's approval",
@@ -1800,14 +1800,15 @@ describe("agents", () => {
     }
   })
 
-  test("the visual reference sends the design guidance to the platform skill the criteria name, once for building and once for reviewing, and no agent prompt holds it", () => {
+  test("the visual reference sends the design guidance to the platform skill the criteria name, for building and for reviewing, and no agent prompt holds it", () => {
     for (const name of ["holyagent", ...SPECIALISTS])
       expect({ name, section: agent(name)?.content.includes("## Design guidance") }).toEqual({
         name,
         section: false,
       })
     const visual = reference("visual")
-    expect(visual.split("## Design guidance").length - 1).toBe(2)
+    // One section serves both building and reviewing.
+    expect(visual.split("## Design guidance").length - 1).toBe(1)
     expect(visual).toContain("the platform design skill whose file your criteria name")
     expect(visual).toContain("checklist")
     expect(visual).not.toMatch(/frontend.design/i)
@@ -1821,7 +1822,7 @@ describe("agents", () => {
       "settle the palette (a small named set, each color with a role)",
       "A local change to an existing design needs no plan",
       "Keep expressive elements that already serve the brief",
-      "remove decoration when it competes with the user’s task",
+      "remove decoration that competes with the user’s task",
       "Numbers mark a real sequence",
       "An eyebrow over every heading, all-caps labels and labels that say nothing",
       "invent specific copy from the subject",
@@ -1971,10 +1972,8 @@ describe("agents", () => {
     expect(skill).not.toContain("It cannot call Skill")
     expect(skill).not.toContain("Reviewer.visual has no shell")
     const operations = reference("operations")
-    for (const part of [
-      "the target record",
-      "report it blocked with the reason and what would unblock it",
-    ])
+    // The operations reference points to the dev-server skill, which holds the blocked report.
+    for (const part of ["the target record", "report a blocked target"])
       expect({ part, found: operations.includes(part) }).toEqual({ part, found: true })
     expect(reference("visual")).toContain(
       "the target record in your criteria, never from a bare URL",
@@ -2049,7 +2048,7 @@ describe("agents", () => {
     const render = reference("visual")
     expect(render).toContain("read that file")
     expect(render).toContain("List the paths of the final captures you judged from")
-    expect(render).toContain("final captures that the builder or the operations worker saved")
+    expect(render).toContain("captures that the builder or the operations worker saved")
     const devServer = ownedSkill("dev-server")
     for (const name of ["web-design", "mobile-design", "desktop-design", "tui-design"])
       expect({ name, found: devServer?.content.includes(`\`${name}\``) }).toEqual({
@@ -2306,8 +2305,8 @@ describe("agents", () => {
     expect(skill?.content).toContain("keep existing user files unless an authorized edit")
     expect(skill?.content).toContain("Use `AGENTS.md` as the canonical file")
     const requirements = REQUIREMENTS
-    expect(requirements).toContain("arXiv 2602.11988")
-    expect(requirements).toContain("no general success improvement and a higher inference cost")
+    // The requirement states the rule once; it no longer carries the study citation.
+    expect(requirements).toContain("Keep startup context minimal")
   })
 
   test("the mergeability table names exactly the dimensions the runtime stores", () => {

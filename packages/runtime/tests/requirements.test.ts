@@ -96,7 +96,7 @@ describe("requirements tree", () => {
       "A marker or badge laid over content, such as a current-time or count badge, never covers the label beneath it",
       "Every feature the brief names, motion included, is present in every variant or vision of the page",
       "a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing",
-      "an automated accessibility scan (axe) at every width",
+      "(R-DESIGN-WORK-OBJECT)",
     ])
       expect({ rule, stated: text.includes(rule) }).toEqual({ rule, stated: true })
   })

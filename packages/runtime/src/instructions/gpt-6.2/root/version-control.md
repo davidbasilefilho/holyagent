@@ -8,7 +8,7 @@ Load the HolyAgent `version-control` skill before the first branch or worktree, 
 
 ### Follow delivery
 
-Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, per babysit's takeover rules.
+Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready; merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, per babysit's takeover rules.
 
 After every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and merge outputs. A merge ends its PR's follow-up unless it should produce something (a release, package or deploy) or a later step waits on it.
 

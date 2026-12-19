@@ -4,4 +4,4 @@
 - R-RC-LIBRARY-CHECK: Check a claim about a library's behavior with a throwaway script under /tmp before asserting it, instead of stating it from memory.
 - R-RT: Map each criterion and changed behavior to the test that protects it, and judge the test by the regression it would catch.
 - R-RAU: Classify each stated requirement as verified, discrepant or unverified from the implementing code, and note unrequested behavior.
-- R-RAU-WHOLE: When the Assignment gives an explicit range for a whole-codebase audit (the empty tree to HEAD for the whole base, or the base to HEAD for a branch), audit the requirements against that range in full rather than assuming a small diff.
+- R-RAU-WHOLE: Held by R-RC-WHOLE: audit the requirements against that range in full.

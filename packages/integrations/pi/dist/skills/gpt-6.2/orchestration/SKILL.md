@@ -10,13 +10,13 @@ This skill holds how to plan, dispatch, route, review and judge delegated work, 
 
 ## Writing an Assignment
 
-Put the detail in criteria where it can be checked. Every brief states the goal, what done means (the criteria and their evidence) and when to stop (criteria met, no supported gain left, or a blocker only the user can clear). State the result, who it is for, the context and what counts as done, and leave the method to the specialist.
+Put the detail in criteria where it can be checked.
 
 Criteria cover the mergeability dimensions that apply (behavior, regressions, tests, scope, style, repo-standards), each marked blocking or non-blocking. A criterion blocks when behavior is wrong, incomplete or untested on its error paths; existing behavior breaks; a change has no test that fails without it, or a test is weakened; work goes beyond the Assignment; a gate fails; or a stated repository rule is broken. Duplication and performance findings carry the severity the specialists' code quality rules give them. A failure already on the base is a baseline, not a regression. The target project's conventions, lint, formatter and commands come first (Precedence).
 
 ## Assignment lifecycle
 
-Start an Assignment before its work begins and close it when its report or end is known, as accepted, stopped, interrupted or errored; record direct work as one only as Delegating says (`assignment start <id>`, with no agent, brief or launch to record), and close it with your own report and the evidence. Before each final message, confirm that no Assignment you opened is Running without a live agent and that the Intent status shows the merged and open PRs. Carry a record change in the call of the step that caused it where it needs only that step's result: `assignment create --id-only` prints the new id alone, so `id=$(holyagent-cli assignment create ... --id-only) && holyagent-cli assignment dispatch --id "$id"` creates and dispatches in one call, and a close with `--accept`, the Intent update it implies and `state sync` go in one call that ends where the close's result needs your judgment first (an evidence gap).
+Start an Assignment before its work begins and close it when its report or end is known, as accepted, stopped, interrupted or errored; record direct work as one only as Delegating says (`assignment start <id>`, with no agent, brief or launch to record), and close it with your own report and the evidence. Before each final message, confirm that no Assignment you opened is Running without a live agent. The Intent status and chained record calls follow your records rules.
 
 ## Dispatch
 
@@ -32,13 +32,13 @@ Use `assignment create`, then `plan`, and start from the route it recommends: it
 
 ## Order of work
 
-Start independent Assignments together, each writer in its own git worktree from the intended base, removed by you after its PR merges. Serialize only for a real dependency, shared worktree paths, a shared resource (port, device, account, database) or the machine budget the CLI reports; work over budget stays Ready. Weigh latency, machine load and conflicts together, giving a reason for any trade. When the CLI holds a ready independent item over the writer budget (`OverBudget`) and you would only wait, do that item yourself: record it as direct work where an Assignment is required, and release it to a writer if a slot frees first. The budget limits writers, not you.
+Start independent Assignments together, each writer in its own git worktree from the intended base, removed by you after its PR merges. Serialize only for a real dependency, shared worktree paths or a shared resource (port, device, account, database); the plan and the CLI's budget hold the rest. Weigh latency, machine load and conflicts together, giving a reason for any trade. When the CLI holds a ready independent item over the writer budget (`OverBudget`) and you would only wait, do that item yourself: record it as direct work where an Assignment is required, and release it to a writer if a slot frees first. The budget limits writers, not you.
 
 - Before dispatching parallel writers, list each Assignment's predicted paths and the hot shared files (registries, manifests, lockfiles, barrel files, test indexes, shared types). Give each hand-written hot file one owner per wave and move other writers' changes to it to the next wave. Never merge a generated file; rebuild it with the project's build task after merging. Merge branches in dependency order, then rebuild once and run one full verify.
 - Move each item through its stages on its own, and wait for every earlier agent only where a stage needs all of them; dedup and decide over a whole set at the root between rounds.
-- Size a fan-out over a discovered list to the list and to the CLI's writer budget and heavy-check lease: join list items that share ownership paths into one Assignment (the other overlap rules above govern the rest), dispatch no more writers than the budget accepts, and keep the full suite out of the items.
+- Size a fan-out over a discovered list to the list: join list items that share ownership paths into one Assignment (the other overlap rules above govern the rest).
 - Repeat a round of work until a condition holds, never for a fixed count (discovery until a round finds nothing new). Read each round's reports before deciding the next one, since its Assignments come from them.
-- Give long mechanical work (paging, exporting) to specialists in independent batches. Each such Assignment names the file its results go to, outside `.holyagent/` (specialists must not write there); you read that file.
+- Give long mechanical work (paging, exporting) to specialists in independent batches; each Assignment names the file its results go to, outside `.holyagent/`, and you read that file.
 
 ## Gates without CI and project limits
 
@@ -48,7 +48,7 @@ When the user states a limit that holds for the project and not only this task, 
 
 ## Routes and agents
 
-Pick a specialist whose agent description fits and whose result you can verify, and launch it under the agent type `assignment dispatch` prints. The agent, model and effort it prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. Where an agent type's profile pins its model and effort, choose the agent type whose model and effort fit. An active routing profile accepts only its printed route, and its gate names the route to use. Choose by the task, not by your own model. A brief names neither model nor effort.
+Pick a specialist whose agent description fits and whose result you can verify, and launch it under the agent type `assignment dispatch` prints. The agent, model and effort it prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. Where an agent type's profile pins its model and effort, choose the agent type whose model and effort fit. An active routing profile accepts only its printed route, and its gate names the route to use. Choose by the task, not by your own model.
 
 - Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
@@ -57,8 +57,8 @@ Pick a specialist whose agent description fits and whose result you can verify, 
 ## Review
 
 - Pick the reviewer by what changed: Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Every review brief names the path of the diff file a writer lists as `diff-file` evidence and the range under review; the brief the CLI writes already names the work tree. A whole-codebase review gets an explicit range, the empty tree (`git hash-object -t tree /dev/null`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
-- Set each review's depth by the risk of the work, not the size of the diff (by what a miss would cost), and name it in the review brief with what it asks, since the reviewer sees no more than the brief. The depth of the read and the proof asked for grow with the risk:
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Every review brief names the path of the diff file a writer lists as `diff-file` evidence and the range under review; the brief the CLI writes already names the work tree. A whole-codebase review gets an explicit range, the empty tree up to HEAD for the whole base or the base up to HEAD for a branch (the code-review reference tells the reviewer how to read it), so the reviewer does not assume a small diff.
+- Set each review's depth by what a miss would cost, not the size of the diff, and name it in the review brief with what it asks, since the reviewer sees no more than the brief:
   - Exploration, a spike or prototype whose direction is being judged: one read of the change for what would mislead or break it; findings by reading are enough.
   - Routine, ordinary work meant to ship: the whole range with its callers and error paths; each blocker backed by a reproduction or a source trace.
   - Critical, security or trust boundaries, data loss, money, persistent contracts or anything hard to undo: the final head read in full with its surrounding code; each blocker reproduced; an independent reviewer; review rounds until nothing is open.
@@ -75,7 +75,7 @@ Match proof to the finding. Record scope, severity and the inspected revision or
 
 ## Writing briefs
 
-Every brief for work that runs without you carries the full task: the result wanted, who it is for, the context, the constraints and what counts as done, with the reason beside each rule so the reader can apply it beyond the example. Test it: could a colleague with no context act on it? Say what to do rather than what to avoid, state the outcome and the boundaries and leave the route to the reader, and name steps only where their order decides the result. Ask for the report you need: what changed, what was checked and what still needs attention.
+Every brief for work that runs without you carries the full task: the goal, who it is for, the context, the constraints, what done means (the criteria and their evidence) and when to stop (criteria met, no supported gain left, or a blocker only the user can clear), with the reason beside each rule so the reader can apply it beyond the example. Test it: could a colleague with no context act on it? Say what to do rather than what to avoid, state the outcome and the boundaries and leave the route to the reader, and name steps only where their order decides the result. Ask for the report you need: what changed, what was checked and what still needs attention.
 
 ## Workflow scripts
 

@@ -124,8 +124,8 @@ test("parallel orchestration, briefs, the final report and open Intents reach ev
   for (const [surface, text] of await rootsWithSkills()) {
     expect(text).toContain("each writer in its own git worktree")
     expect(text).toContain("removed by you after its PR merges")
-    expect(text).toContain("the machine budget the CLI reports")
-    expect(text).toContain("work over budget stays Ready")
+    // The plan and the CLI's writer budget enforce the rest of when to serialize.
+    expect(text).toContain("the plan and the CLI's budget hold the rest")
     expect(text).toContain("heavy-check lease")
     expect(text).toContain("one owner per wave")
     expect(text).toContain("Never merge a generated file")
@@ -141,6 +141,7 @@ test("parallel orchestration, briefs, the final report and open Intents reach ev
     for (const section of ["what needs the user", "what changed", "what was found"])
       expect(lower).toContain(section)
     expect(lower).toMatch(/merging, publishing, deploying.*approval first/)
+    expect(text).toContain("merge only when the user's words authorize it")
     expect(text).toContain("with credit to its author")
     // Effort comes from the route: no root text asks a model to think hard or at maximum effort.
     expect(text).not.toMatch(/think (carefully|hard|harder|deeply)|maximum effort|max effort/i)
@@ -275,7 +276,8 @@ test("friction that slows the iteration loop is fixed on the spot, in the hillcl
     const base = join(import.meta.dir, `../src/instructions/${family}`)
     const hillclimb = await Bun.file(join(base, "skills/hillclimb/SKILL.md")).text()
     expect(hillclimb, family).toContain("fix on the spot as part of the loop")
-    expect(hillclimb, family).toContain("do not propose it to the user first")
+    // The root's fix rule holds the no-proposal rule; the standalone copy has no root, so it keeps its own.
+    expect(hillclimb, family).toContain("without proposing it to the user first")
     expect(hillclimb, family).toContain("leaves files that fail its gates")
     const root = await Bun.file(join(base, "root/task-list.md")).text()
     expect(root, family).toContain("Friction that slows the iteration loop itself")

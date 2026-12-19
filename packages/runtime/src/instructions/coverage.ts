@@ -287,11 +287,11 @@ const EXISTING_COVERAGE = {
     },
     "R-RV": {
       section: "skills/methods/references/visual.md",
-      phrase: "Report the inspection as blocked when no captures are supplied",
+      phrase: "Report missing or unviewable evidence as Unknown with the concrete reason",
     },
     "R-RV-DESIGN": {
       section: "skills/methods/references/visual.md",
-      phrase: "read that file and judge against its checklist",
+      phrase: "judge the design quality of a new or reshaped interface against that checklist",
     },
     "R-INSPECT": {
       section: "specialist/interface-inspection.md",
@@ -643,12 +643,11 @@ const EXISTING_COVERAGE = {
     },
     "R-RV": {
       section: "skills/methods/references/visual.md",
-      phrase:
-        "Report the inspection as blocked when no target record is named or no captures are supplied",
+      phrase: "Report missing or unviewable evidence as Unknown with the concrete reason",
     },
     "R-RV-DESIGN": {
       section: "skills/methods/references/visual.md",
-      phrase: "read that file and judge against its checklist",
+      phrase: "judge the design quality of a new or reshaped interface against that checklist",
     },
     "R-WD": {
       section: "skills/methods/references/debugging.md",
@@ -692,7 +691,7 @@ const EXISTING_COVERAGE = {
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",
-      phrase: "Put the full task with its reasons in every brief",
+      phrase: "keep working until the task is done",
     },
     "R-SECTIONS": {
       carriedBy: ".claude/skills/requirements/SKILL.md",
@@ -990,12 +989,11 @@ const EXISTING_COVERAGE = {
     },
     "R-RV": {
       section: "skills/methods/references/visual.md",
-      phrase:
-        "Report the inspection as blocked when no target record is named or no captures are supplied",
+      phrase: "Report missing or unviewable evidence as Unknown with the concrete reason",
     },
     "R-RV-DESIGN": {
       section: "skills/methods/references/visual.md",
-      phrase: "read that file and judge against its checklist",
+      phrase: "judge the design quality of a new or reshaped interface against that checklist",
     },
     "R-WD": {
       section: "skills/methods/references/debugging.md",
@@ -1039,7 +1037,7 @@ const EXISTING_COVERAGE = {
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",
-      phrase: "Put the full task with its reasons in every brief",
+      phrase: "keep working until the task is done",
     },
     "R-SECTIONS": {
       carriedBy: ".claude/skills/requirements/SKILL.md",
@@ -1676,7 +1674,7 @@ const REVISED: Readonly<
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
       section: "skills/methods/references/library-documentation.md",
-      phrase: "(the command form is in the skill file) to install it, then continue",
+      phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condensed to one line" },
     "R-LL-PURPOSE": {
@@ -1954,6 +1952,10 @@ const REVISED: Readonly<
     },
   },
   "gpt-6.2": {
+    "R-GUIDE": {
+      section: "skills/instruction-writing/SKILL.md",
+      phrase: "Put the full task with its reasons in every brief",
+    },
     "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
     "R-BRANCH-ASSIGNED": {
       section: "root/identity.md",
@@ -2154,7 +2156,7 @@ const SKILL_MOVES_SHARED = {
   "R-ADAPT-LOOP": { section: "skills/orchestration/SKILL.md", phrase: "never for a fixed count" },
   "R-ADAPT-SIZE": {
     section: "skills/orchestration/SKILL.md",
-    phrase: "dispatch no more writers than the budget accepts",
+    phrase: "join list items that share ownership paths into one Assignment",
   },
   "R-AMBIGUOUS": {
     section: "skills/asking-questions/SKILL.md",
@@ -2289,7 +2291,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-REVIEW-DEPTH": {
     section: "skills/orchestration/SKILL.md",
-    phrase: "Set each review's depth by the risk of the work",
+    phrase: "Set each review's depth by what a miss would cost",
   },
   "R-S-REVIEW-FILE": {
     section: "specialist/working.md",
