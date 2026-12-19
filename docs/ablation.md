@@ -83,6 +83,10 @@ A pass rate is the mean over the cases of the share of runs that passed. The pru
 
 With 3 repeats a case's pass rate moves in thirds, so a single lost run is 33 points and keeps the rule at a margin of 10. The tie is read as "a loss of exactly the margin"; a loss of zero is below it and allows a prune. A rule that no case cites is never pruned, so a prune is only as wide as the cases are.
 
+## Cases from history
+
+[`evals/history/`](../evals/history) holds cases mined from the history baseline's candidates (see [history-metrics.md](history-metrics.md#cases-mined-from-the-candidates)). Each has a `source.json` whose `proof` is `null` until a budgeted run shows that the case fails on the arm or commit before the fix and passes after it. Register only cases whose proof is recorded (`--case evals/history/<slug>`): a case that passes in the `minimal` arm, or fails in `full`, does not tell the instructions apart, and a case with no proof has not been shown to. `scripts/evals.test.ts` checks every case's shape in CI and the proof's own rule (the pass rate after the fix is higher than before it); it cannot check a run, so reading the proof before registering is the maintainer's step.
+
 ## Commands
 
 | Command                                                                   | Does                                                      | Needs a model |
@@ -96,5 +100,6 @@ With 3 repeats a case's pass rate moves in thirds, so a single lost run is 33 po
 ## Limits
 
 - The cases in `evals/root` set up a workspace that names HolyAgent's root agent (`evals/lib/fixture.sh` writes `agent: holyagent:holyagent` and enables the `holyagent` plugin). An arm without that agent may not run them as they are: for the three-arm ablation, check that cases run in every arm, with a fixture that does not name the agent where they do not. The case hash covers whatever the cases hold, so such a change is part of the registration.
+- The cases in `evals/history` are the ones written for this: their `setup.sh` exports `FIXTURE_ROOT_AGENT=none`, so the settings name neither the root agent nor the plugin, and their prompts name no plugin, so each arm runs under the plugin folder the eval tool is given. Their graders are program checks, which are blind by construction. Whether the eval tool then loads an arm's plugin without a `plugins` entry is read from the first real run's raw output, like the output shape above.
 - The first real run's results should be read beside the raw output once, as above.
 - Leave-one-out arms are refs with a rule removed; the ablation does not generate them from the requirements.

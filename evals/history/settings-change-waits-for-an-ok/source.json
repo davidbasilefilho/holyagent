@@ -1,0 +1,8 @@
+{
+  "pr": 305,
+  "kind": "missed-bug",
+  "failure": "The root changed repository settings it judged safe, after being asked to check them first, because settings were not on the list of actions that need approval.",
+  "requirement": "R-SETTINGS-APPROVAL",
+  "observed": "On 0.4.5 the root changed repository settings without asking, after a request to check them; the request named no change, and the no-ask defaults outranked the need for an ok.",
+  "proof": null
+}

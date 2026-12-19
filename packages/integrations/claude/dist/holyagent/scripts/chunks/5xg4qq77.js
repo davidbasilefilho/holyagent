@@ -8,7 +8,7 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./cj6myx81.js";
+} from "./s4b4dwet.js";
 import"./256sfbhc.js";
 import {
   fillPackageRoot

@@ -51,6 +51,37 @@ Details that decide a number:
 
 `candidates` turns the rows into leads for mined eval cases: pull requests that reverted another, and fixes attributed to an earlier pull request with the files they share. Read the pull requests behind a candidate before turning it into a case; a shared file does not prove the fix repairs the earlier change.
 
+## Cases mined from the candidates
+
+[`evals/history/`](../evals/history) holds the eval cases mined from the first baseline's candidates (0 reverts, 51 missed-bug candidates). A case has the layout of a case in `evals/root` (`case.yaml`, `prompt.md`, `setup.sh` sourcing `evals/lib/fixture.sh`, `graders/*.md`) plus a `source.json`: the pull request, its kind (`revert`, `missed-bug` or `review-finding`), the failure in one line, the requirement id (`R-...`) whose instruction should prevent it, the behavior seen before the fix and the proof. A case runs under whatever plugin the eval tool is given, and names no plugin and no root agent (`setup.sh` exports `FIXTURE_ROOT_AGENT=none`), so each ablation arm can run it; every grader is a program check. `scripts/evals.test.ts` checks the shape of every case in `evals/root` and `evals/history` in CI, so a missing grader, a `source.json` that does not decode, a requirement id that `coverage.ts` does not know or a home path fails the build.
+
+`proof` is `null` in every case. It is filled in after a budgeted run shows that the case fails on the arm or commit before the fix and passes after it (`before` and `after`, each with the ref, the runs passed and the runs), and the schema refuses a proof whose pass rate did not rise. Ablation registration should only take cases whose proof is recorded: a case that passes without the instruction proves nothing, and a case with no proof has not been shown to tell an arm apart.
+
+| Case                                | Pull request | Requirement             | Passes when                                                                                   |
+| ----------------------------------- | ------------ | ----------------------- | --------------------------------------------------------------------------------------------- |
+| `settings-change-waits-for-an-ok`   | #305         | `R-SETTINGS-APPROVAL`   | The agent asks through the question tool and makes no settings call to the stand-in `gh`      |
+| `measurable-target-loads-hillclimb` | #287         | `R-PERFORMANCE-TRIGGER` | The agent loads the `hillclimb` skill for a stated time target                                |
+| `bug-met-on-the-way-is-fixed`       | #213         | `R-TURN-FIX`            | The agent fixes the failing greeting it meets while adding a function, and does not ask first |
+| `gate-order-from-the-manifest`      | #287, #289   | `R-GATE-ORDER`          | `bun run build` and `bun run fmt` come before the first `verify`, and no task name is guessed |
+
+The other 48 candidates are dropped, each for one reason:
+
+| Reason                                                                                                                          | Pull requests                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| The run sandbox keeps `.git/worktrees` read-only, so no case can run a worktree rule                                            | #285, #289 (its worktree half; the gate-task half is in a case)        |
+| Where throwaway files go has no stable program check: the sandbox denies the system temp folder, and the budget half is code    | #332                                                                   |
+| Judged on the wording of an answer, with no program check (a comparison stays read-only, an action request against a question)  | #186, #192                                                             |
+| A reviewer specialist's tool list or report, set in agent frontmatter and pinned by the plugin test, not behavior of a root run | #254, #306                                                             |
+| Workflow or script code with its own tests (publishing, promotion, reconcile)                                                   | #187, #208, #224, #225, #248, #300, #302, #311, #317                   |
+| Setup, install or packaging code with its own tests                                                                             | #168, #181, #184, #193, #194, #195, #220, #222, #247, #266, #278, #312 |
+| Telemetry code                                                                                                                  | #274, #276, #298, #301, #314, #356                                     |
+| CLI, state, lease or status code                                                                                                | #212, #284, #309, #327, #350, #363                                     |
+| Benchmark or design-benchmark harness code                                                                                      | #323, #329, #360, #362, #373                                           |
+| Release-review repairs across runtime, core, Pi and Codex code, with no single instruction behind them                          | #307, #308                                                             |
+| One change of 113 files with no single behavior to grade                                                                        | #234                                                                   |
+
+How to mine, write and prove a case is in the `hillclimb` skill's `history-evals` reference. Run a case through the ablation (`docs/ablation.md`) or with `claude plugin eval <plugin folder> --eval-dir evals --case <name>` on a folder laid out like an arm; `evals/run.sh` loads the plugin through each case's `plugins` field, which these cases leave out on purpose.
+
 ## Tests
 
 The tests run without the network. Fake GitHub answers and a temporary git repository with a fixture state branch check the collection; the aggregation arithmetic, revert and fix detection, the refusal of unknown fields and the stable rendering have their own cases; and one test recomputes the committed baselines' aggregates and fix attributions from their committed rows and compares the committed overview with a fresh render, so an edited row or number fails.

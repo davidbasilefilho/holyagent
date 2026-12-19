@@ -72,7 +72,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./sma5p19s.js";
+} from "./vrgb7pgt.js";
 import"./wvcssewc.js";
 import {
   enabledPiProviders,
@@ -164,7 +164,7 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./cj6myx81.js";
+} from "./s4b4dwet.js";
 import"./dh840t6h.js";
 import"./xap541qw.js";
 import {
