@@ -312,7 +312,9 @@ describe("TypeScript first, JavaScript as the fallback", () => {
   })
 
   test("runs JavaScript that TypeScript's grammar refuses as written", async () => {
-    const code = "function f(a, a) { return a }; console.log(f(1, 2))"
+    // An HTML-like comment is JavaScript's own (Annex B); Bun 1.5 reads repeated parameter names as
+    // TypeScript, so they no longer reach the fallback.
+    const code = "console.log(2) <!-- an HTML-like comment"
     const prepared = await Effect.runPromise(typeScriptFirst(code))
     expect(prepared).toEqual({ code, language: "javascript" })
   })
@@ -509,7 +511,7 @@ describe("the shell runs commands", () => {
   })
 
   test("js-exec falls back to JavaScript for code TypeScript's grammar refuses", async () => {
-    const out = await shell("js-exec -c 'function f(a, a) { return a }; console.log(f(1, 2))'")
+    const out = await shell("js-exec -c 'console.log(2) <!-- an HTML-like comment'")
     expect(out.text).toBe("2\n")
     expect(out.exitCode).toBe(0)
   })

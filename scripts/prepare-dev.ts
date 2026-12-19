@@ -3,12 +3,13 @@ import { delimiter, join } from "node:path"
 import { $ } from "bun"
 
 /**
- * Whether the repository's dev toolchain is installed under `root`: `oxlint` is a dev dependency,
- * so a consumer install (`npm install --omit=dev`, `bun install --production`) does not have it.
- * `Bun.which` applies the platform's executable extensions to the `node_modules/.bin` shim.
+ * Whether the repository's dev toolchain is installed under `root`: `eslint-plugin-jsdoc`, the
+ * plugin `bun lint` loads for `require-jsdoc`, is a dev dependency, so a consumer install (`npm
+ * install --omit=dev`, `bun install --production`) does not have it, and native mise is on the
+ * path. `Bun.which` applies the platform's executable extensions to the mise shim.
  */
-export const hasDevToolchain = (root: string): boolean =>
-  Bun.which("oxlint", { PATH: join(root, "node_modules", ".bin"), cwd: root }) !== null &&
+export const hasDevToolchain = async (root: string): Promise<boolean> =>
+  (await Bun.file(join(root, "node_modules", "eslint-plugin-jsdoc", "package.json")).exists()) &&
   Bun.which("mise", {
     PATH: [join(root, "node_modules", ".bin"), process.env["PATH"] ?? ""].join(delimiter),
     cwd: root,
@@ -21,7 +22,7 @@ export const hasDevToolchain = (root: string): boolean =>
  * exit code.
  */
 export const prepareDev = async (root: string): Promise<number> => {
-  if (!hasDevToolchain(root)) {
+  if (!(await hasDevToolchain(root))) {
     console.log("dev toolchain not installed; skipping git hooks")
     return 0
   }

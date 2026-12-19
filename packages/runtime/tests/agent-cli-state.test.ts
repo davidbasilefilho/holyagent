@@ -380,7 +380,8 @@ test("the packed npm package installs distinct human and structured agent CLIs",
       expect(
         toon(
           {
-            code: redirected.exitCode,
+            // `null` when a signal ended the run, which no expected code matches.
+            code: redirected.exitCode ?? -1,
             stdout: redirected.stdout.toString(),
             stderr: redirected.stderr.toString(),
           },

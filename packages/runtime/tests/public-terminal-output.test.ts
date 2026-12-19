@@ -12,7 +12,7 @@ import { scratch } from "./setup-fixture.ts"
 const scripts = join(import.meta.dir, "../../integrations/pi/dist/scripts")
 const launcher = join(scripts, "holyagent-public-bin.js")
 const node = Bun.which("node") ?? "node"
-// oxlint-disable-next-line no-control-regex -- Match only the tested terminal style sequences.
+// eslint-disable-next-line no-control-regex -- Match only the tested terminal style sequences.
 const terminalCodes = /\x1b\[(?:[0-9]+;)*[0-9]+m/g
 const posix = process.platform !== "win32"
 

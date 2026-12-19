@@ -142,7 +142,7 @@ var mix = (h) => {
 };
 var combine = (self, b) => mix(Math.imul(self, 2654435761) + Math.imul(b, 2246822507));
 
-var hasProperty = (self, property) => (typeof self === "object" && self !== null || typeof self === "function") && (property in self);
+var hasProperty = (self, property) => (typeof self === "object" && self !== null || typeof self === "function") && property in self;
 
 var symbol = "~effect/Hash";
 var hash = (self) => {
@@ -4333,7 +4333,7 @@ function findMessage(issue) {
     return;
   if (issue._tag === "Encoding")
     return findMessage(issue.issue);
-  const annotations = issue._tag === "Filter" ? issue.filter.annotations : ("annotations" in issue) ? issue.annotations : issue.ast.annotations;
+  const annotations = issue._tag === "Filter" ? issue.filter.annotations : "annotations" in issue ? issue.annotations : issue.ast.annotations;
   const message = annotations?.[issue._tag === "MissingKey" ? "messageMissingKey" : issue._tag === "UnexpectedKey" ? "messageUnexpectedKey" : "message"];
   if (typeof message === "string")
     return message;
@@ -4965,7 +4965,7 @@ var Objects = class extends ASTNodeImpl {
         for (let index = 0;index < props.length; index++) {
           const property = props[index];
           const name = property.name;
-          const hasKey = property.ownOnly ? Object.hasOwn(record, name) : (name in record);
+          const hasKey = property.ownOnly ? Object.hasOwn(record, name) : name in record;
           const value = hasKey ? record[name] : missing;
           const exit = property.parser(value, options);
           if (!effectIsExit(exit)) {
@@ -5029,7 +5029,7 @@ function stepProperty(s, p, exit) {
 }
 var parsePropertiesOptions = {
   onItem(s, p) {
-    if (!(p.ownOnly ? Object.hasOwn(s.input, p.name) : (p.name in s.input))) {
+    if (!(p.ownOnly ? Object.hasOwn(s.input, p.name) : p.name in s.input)) {
       return p.parser(missing, s.options);
     }
     const value = s.input[p.name];
@@ -5165,7 +5165,7 @@ var emptyCandidates = /* @__PURE__ */ Object.freeze([]);
 var getRuntimeType = (input) => input === null ? "null" : Array.isArray(input) ? "array" : typeof input;
 var objectPrototypeKeys = /* @__PURE__ */ new Set(Reflect.ownKeys(Object.prototype)).add("__proto__");
 var requiresOwnProperty = (key) => objectPrototypeKeys.has(typeof key === "number" ? globalThis.String(key) : key);
-var hasPropertySignature = (input, key) => Object.hasOwn(input, key) || (key in input) && !requiresOwnProperty(key);
+var hasPropertySignature = (input, key) => Object.hasOwn(input, key) || key in input && !requiresOwnProperty(key);
 function getCandidateIndex(types) {
   let index = candidateIndexCache.get(types);
   if (index)
@@ -8253,7 +8253,7 @@ var HINTS = {
   ConfigInvalid: "Fix the field the message names in that config.json (the keys and values are listed in docs/pi/configuration.md), or delete the file to use the defaults.",
   ...VCS_HINTS
 };
-var hasHint = (error) => typeof error === "object" && error !== null && ("hint" in error) && typeof error.hint === "string";
+var hasHint = (error) => typeof error === "object" && error !== null && "hint" in error && typeof error.hint === "string";
 var plainText = (text) => {
   let result = "";
   for (const character of text) {
@@ -8535,7 +8535,7 @@ var hasOwn = Object.hasOwn || function(obj, propName) {
 var isArray2 = Array.isArray || function(obj) {
   return toString.call(obj) === "[object Array]";
 };
-var regexpCache = Object.create(null);
+var regexpCache = /* @__PURE__ */ Object.create(null);
 function wordsRegexp(words) {
   return regexpCache[words] || (regexpCache[words] = new RegExp("^(?:" + words.replace(/ /g, "|") + ")$"));
 }
@@ -13706,7 +13706,7 @@ Parser.acorn = {
 function parse(input, options) {
   return Parser.parse(input, options);
 }
-var isNode = (value) => typeof value === "object" && value !== null && ("type" in value) && typeof value.type === "string";
+var isNode = (value) => typeof value === "object" && value !== null && "type" in value && typeof value.type === "string";
 var nodeAt = (node, field) => {
   const value = node[field];
   return isNode(value) ? value : undefined;

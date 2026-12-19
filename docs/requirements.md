@@ -12,7 +12,7 @@
 
 ## Development toolchain
 
-Mise installs stable Bun for dependency installation, builds and tests. The frozen Bun lockfile pins the repository's other development tools: Oxlint for linting with the tsrs backend, tsrs for project-wide type checks, and Oxfmt for formatting. See [development.md](development.md#commands) for the tasks.
+Mise installs stable Bun, at the version `mise.lock` records (1.5 or later), for dependency installation, builds, tests, project-wide type checks (`bun check`, which follows TypeScript 7.1), linting (`bun lint`) and formatting (`bun fmt`). The one other lint tool is `eslint-plugin-jsdoc`, which the frozen Bun lockfile pins and `bun lint` loads for `require-jsdoc`. See [development.md](development.md#commands) for the tasks.
 
 ## Harness versions
 
