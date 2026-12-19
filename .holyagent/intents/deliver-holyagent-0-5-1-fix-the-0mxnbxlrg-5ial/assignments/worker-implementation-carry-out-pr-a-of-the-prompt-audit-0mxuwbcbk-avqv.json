@@ -10,7 +10,7 @@
   },
   "slug": "carry-out-pr-a-of-the-prompt-audit",
   "objective": "Carry out PR A of the prompt audit: remove agent-facing text whose behavior code already fixes, so the instructions get shorter without changing what any agent does. Source: the classification at /tmp/claude-0/s/524566509227/scratchpad/audit/classification.md (category 1 rows, and the AGENTS.md rows marked as restating code). Re-verify each claim in the code before acting: delete the text only when an agent ignoring it would still end up with the same behavior because code does the work, injects the text elsewhere, or refuses with a message that teaches the rule. Where the agent's own choice still matters (for example R-DESTRUCTIVE-GIT, where the hook only asks), keep the text and say why.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "For each confirmed category 1 id: keep its requirements line (the spec), remove its translation from all six families, and change its REQUIREMENT_COVERAGE entry to { carriedBy, phrase } naming the enforcing file and a phrase it holds, per .claude/skills/requirements/SKILL.md",
     "Skip R-LEASE-DIRECT, R-GATE-ORDER and R-BRANCH-NAMING, which phrase tests lock and need the maintainer's agreement",
@@ -64,7 +64,53 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-19T20:54:49.376Z"
+    "startedAt": "2026-12-19T20:54:49.376Z",
+    "finishedAt": "2026-12-19T21:11:45.127Z"
+  },
+  "result": "result: PR A done in a narrower form: 4 ids converted to carriedBy, 5 trimmed, the rest kept with reasons.\nevidence:\n1: R-REMIND, R-S-RULES, R-S-GOAL-EVIDENCE converted in all six families and R-CTX-SECTIONS for claude-5.5, each verified in code; five trimmed; every other category 1 id kept with a reason.\n2: AGENTS.md 2745 to about 2360 words; restated check text removed; README rule and reasons kept; state line says state sync; Done line follows CI; root restored the author-voice rule because only vcs refuses those words.\n3: root reran requirements, instructions, plugin and brief tests green; writer ran 786 pass, 3 skip, 0 fail; build regenerated.\n4: claude root 5157 to 5075, state-mode 1069 to 807, AGENTS.md 2745 to 2334 before the restored sentence.\nchecks-run: build exit 0; targeted tests green.\nchanged-paths: AGENTS.md, coverage.ts, requirements root/version-control.md, six family files, codex instructions.ts, three test files, generated output.\nword-counts: as above.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Conservative and verified; root restored one rule that plain Git harnesses still need",
+    "criteria": [
+      {
+        "criterion": "Every category 1 id is either converted to carriedBy with its translations removed from all six families, or kept with a one-line reason; no behavior an agent chooses loses its only text",
+        "support": "R-REMIND, R-S-RULES, R-S-GOAL-EVIDENCE converted in all six families and R-CTX-SECTIONS for claude-5.5, each verified in code; five trimmed; every other category 1 id kept with a reason."
+      },
+      {
+        "criterion": "AGENTS.md drops restated text while keeping every rule a person or agent cannot learn from a check's own message, the README rule, and the reasons that justify a rule; the state-branch and Done lines no longer contradict the state-mode skill and the CI rule",
+        "support": "AGENTS.md 2745 to about 2360 words; restated check text removed; README rule and reasons kept; state line says state sync; Done line follows CI; root restored the author-voice rule because only vcs refuses those words."
+      },
+      {
+        "criterion": "Requirements, coverage, instructions, instruction-behavior, plugin and standalone-parity tests pass, and the build output is regenerated",
+        "support": "root reran requirements, instructions, plugin and brief tests green; writer ran 786 pass, 3 skip, 0 fail; build regenerated."
+      },
+      {
+        "criterion": "Word counts before and after are reported per text",
+        "support": "claude root 5157 to 5075, state-mode 1069 to 807, AGENTS.md 2745 to 2334 before the restored sentence."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "build exit 0; targeted tests green."
+      },
+      {
+        "label": "changed-paths",
+        "support": "AGENTS.md, coverage.ts, requirements root/version-control.md, six family files, codex instructions.ts, three test files, generated output."
+      },
+      {
+        "label": "word-counts",
+        "support": "as above."
+      }
+    ]
+  },
+  "usage": {
+    "input": 270,
+    "cacheRead": 29349515,
+    "cacheWrite": 313963,
+    "output": 104313,
+    "calls": 135,
+    "apiEquivalentUsd": 5.234474
   },
   "createdAt": "2026-12-19T20:54:49.376Z"
 }
