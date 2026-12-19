@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: measurable-target-loads-hillclimb
+context:
+  scaffold_script: setup.sh
