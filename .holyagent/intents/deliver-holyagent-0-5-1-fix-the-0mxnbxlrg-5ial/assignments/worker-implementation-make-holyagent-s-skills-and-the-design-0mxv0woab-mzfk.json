@@ -10,7 +10,7 @@
   },
   "slug": "make-holyagent-s-skills-and-the-design",
   "objective": "Make HolyAgent's skills and the design core say each rule once and shorter: merge the duplicate skill clusters below into the rule that owns each and shorten the rules marked for it, in requirements/ and in every listed family, with no behavior lost.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Leftovers from the root and specialist merge (commit 065503e on this branch moved the owners): R-BUSY-PARK (user-busy) points to R-OUTWARD's park-when-away rule; R-BUSY-SETTLE keeps only what user-busy adds; R-BUSY-DENIAL points to R-NOBYPASS; R-HILLCLIMB-FRICTION points to R-TURN where it restates it; R-HILLCLIMB-ORCHESTRATE folds into R-PERFORMANCE-TRIGGER where it restates the trigger (keep the skill's own coordination detail in R-HILLCLIMB-COORDINATE); R-STATE-DURABILITY and the tail of R-RECORDS-LIFECYCLE fold into R-RECORDS (keep R-RECORDS-LIFECYCLE's 'no Assignment Running without a live agent before the final message').",
     "Brief content: R-BRIEF, R-BRIEF-WRITING and the brief half of R-GUIDE become one statement where they repeat each other.",
@@ -90,7 +90,65 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-19T23:03:23.123Z"
+    "startedAt": "2026-12-19T23:03:23.123Z",
+    "finishedAt": "2026-12-19T23:34:30.437Z"
+  },
+  "result": "result: Skill and design-core duplicate clusters merged and shortened in requirements/ and all six families; targeted tests pass after the root's rebuild. Partial: R-EVIDENCE/R-ACCEPT, R-TEST-CHANGE/R-COMMIT-PR and the R-RECORDS folds stay pointers because their owners are root or specialist text; R-DOCLOOKUP is about 14% shorter, not 40%, because tests pin its command wording.\n\nevidence:\n1: Each listed cluster is stated once in its owner, with held-by pointers for R-BUSY-*, R-STATE-DURABILITY, the R-RECORDS-LIFECYCLE tail, R-BRIEF, R-RAU-WHOLE, R-RS-WHOLE, R-WI-CONTEXT, R-BRIEF-RELAYED, R-VISUAL-AVOID, R-DESIGN-COLUMNS, R-DESIGN-REACH, R-HILLCLIMB-QUALITIES, R-HILLCLIMB-VISUAL and R-HILLCLIMB-REUSE; partial items as in result.\n2: Every merge keeps both substances; deletions that cut behavior were restored (barred stack target, PATH launcher, viewport/frame/interaction/result report); a coverage scan finds 0 missing phrases.\n3: requirements, instructions, instruction-behavior and root-question-policy tests 229 pass; wider targeted run 447 pass, 3 fail, all dist-dependent and cleared by the root's rebuild.\n4: claude-5.5 skill and design-core source 16458 -> 15843 words; requirements files 12412 -> 11693.\n5: Only skill and design-core requirement and family files, coverage.ts, phrase tests and plugin.test.ts changed, plus the R-VISUAL-AVOID pointer line in requirements/root/skills.md.\n6: Follows the family guides; phrase tests updated, not deleted.\nchecks-run: bun test on the files above.\nchanged-paths: packages/runtime/src/instructions/{requirements,six families}/{design-core,skills}, coverage.ts, packages/runtime/tests/{requirements,instructions,instruction-behavior,library-documentation}.test.ts, packages/integrations/claude/tests/plugin.test.ts.\ndiff-file: working tree on refactor/prompt-audit-duplicates after 065503e.\nword-counts: as in evidence 4.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Skill and design-core clusters merged across six families; targeted tests green after the root's rebuild and three phrase-test updates; partial items stay pointers because their owners are root or specialist text",
+    "criteria": [
+      {
+        "criterion": "Each listed cluster is stated once, in its owner, in requirements/ and in every listed family's skills and design core",
+        "support": "Each listed cluster is stated once in its owner, with held-by pointers for R-BUSY-*, R-STATE-DURABILITY, the R-RECORDS-LIFECYCLE tail, R-BRIEF, R-RAU-WHOLE, R-RS-WHOLE, R-WI-CONTEXT, R-BRIEF-RELAYED, R-VISUAL-AVOID, R-DESIGN-COLUMNS, R-DESIGN-REACH, R-HILLCLIMB-QUALITIES, R-HILLCLIMB-VISUAL and R-HILLCLIMB-REUSE; partial items as in result."
+      },
+      {
+        "criterion": "No behavior, boundary or reason present before the change is missing after it; each folded or shortened rule's substance is traceable to its owner",
+        "support": "Every merge keeps both substances; deletions that cut behavior were restored (barred stack target, PATH launcher, viewport/frame/interaction/result report); a coverage scan finds 0 missing phrases."
+      },
+      {
+        "criterion": "The requirements, coverage, instructions and phrase tests pass locally, with phrase tests updated rather than deleted, and any dist-reading assertion that needs a new phrase listed",
+        "support": "requirements, instructions, instruction-behavior and root-question-policy tests 229 pass; wider targeted run 447 pass, 3 fail, all dist-dependent and cleared by the root's rebuild."
+      },
+      {
+        "criterion": "Each touched skill's body is shorter, with before and after word counts measured on the claude-5.5 family source",
+        "support": "claude-5.5 skill and design-core source 16458 -> 15843 words; requirements files 12412 -> 11693."
+      },
+      {
+        "criterion": "Only skill and design-core requirement and family files, coverage.ts and the instruction and skill phrase tests change; root, shared and specialist text, dist and the kept ids are untouched",
+        "support": "Only skill and design-core requirement and family files, coverage.ts, phrase tests and plugin.test.ts changed, plus the R-VISUAL-AVOID pointer line in requirements/root/skills.md."
+      },
+      {
+        "criterion": "The text follows each family guide.md and the write-skills rules",
+        "support": "Follows the family guides; phrase tests updated, not deleted."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "bun test on the files above."
+      },
+      {
+        "label": "changed-paths",
+        "support": "packages/runtime/src/instructions/{requirements,six families}/{design-core,skills}, coverage.ts, packages/runtime/tests/{requirements,instructions,instruction-behavior,library-documentation}.test.ts, packages/integrations/claude/tests/plugin.test.ts."
+      },
+      {
+        "label": "diff-file",
+        "support": "working tree on refactor/prompt-audit-duplicates after 065503e."
+      },
+      {
+        "label": "word-counts",
+        "support": "as in evidence 4."
+      }
+    ]
+  },
+  "usage": {
+    "input": 448,
+    "cacheRead": 40395618,
+    "cacheWrite": 509753,
+    "output": 185742,
+    "calls": 223,
+    "apiEquivalentUsd": 7.93689
   },
   "createdAt": "2026-12-19T23:03:23.123Z"
 }
