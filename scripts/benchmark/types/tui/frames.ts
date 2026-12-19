@@ -138,7 +138,7 @@ const FINDING_LIMIT = 20
 
 // Control characters (escape included) never belong in a cell; a leaked SGR, a private mode or an OSC
 // code means an escape sequence was printed as text; U+FFFD means a byte sequence did not decode.
-// oxlint-disable-next-line no-control-regex -- Finding control characters in a cell is the point.
+// eslint-disable-next-line no-control-regex -- Finding control characters in a cell is the point.
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/
 const LEAKED = /\[(?:\d{1,3};){2,}\d{1,3}m|\[\?\d{1,5}[hl]|\]\d{1,4};/
 const REPLACEMENT = "\uFFFD"

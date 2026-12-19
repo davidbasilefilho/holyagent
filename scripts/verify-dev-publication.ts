@@ -497,7 +497,7 @@ export const verifyDevPublication = (
     const local = yield* readArchive(path)
     const packageJson = yield* readManifest(local, version)
     const sha512 = new Bun.CryptoHasher("sha512").update(local).digest("hex")
-    const integrity = `sha512-${Buffer.from(sha512, "hex").toString("base64")}`
+    const integrity = `sha512-${Uint8Array.fromHex(sha512).toBase64()}`
     const url = `${REGISTRY}/${PACKAGE}/-/${PACKAGE}-${version}.tgz`
     const get = (target: string) =>
       fromPromise("Official npm registry lookup failed", () =>

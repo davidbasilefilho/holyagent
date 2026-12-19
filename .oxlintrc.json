@@ -1,12 +1,10 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "promise"],
   "jsPlugins": [
     {
       "name": "jsdoc-js",
       "specifier": "eslint-plugin-jsdoc"
-    },
-    "./scripts/oxlint-effect-rules.mjs"
+    }
   ],
   "options": {
     "typeAware": true,
@@ -44,7 +42,17 @@
       "rules": {
         "oxc/no-async-await": "error",
         "promise/avoid-new": "error",
-        "holyagent-effect/use-effect": "error"
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": "TryStatement",
+            "message": "Model failures with Effect and tagged errors instead of try/catch."
+          },
+          {
+            "selector": "CallExpression[callee.object.name='Promise']",
+            "message": "Compose effects with Effect instead of Promise statics."
+          }
+        ]
       }
     },
     {

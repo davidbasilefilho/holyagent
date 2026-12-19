@@ -59,7 +59,7 @@ bunx --no-install mise run build    # regenerate the Claude plugin after changin
 bunx --no-install mise run verify   # type-check, lint, format check and tests
 ```
 
-`mise.toml` is the source of commands, and the repository uses stable Bun plus the locked Oxlint, tsrs and Oxfmt development tools. Commits and pull request titles follow Conventional Commits with a leading emoji, as Elysia writes them; the [grammar](docs/development.md#branches-ci-and-releases) is in the development docs.
+`mise.toml` is the source of commands, and the repository uses stable Bun for everything from installs to type checks, lint and formatting (`bun check`, `bun lint`, `bun fmt`). Commits and pull request titles follow Conventional Commits with a leading emoji, as Elysia writes them; the [grammar](docs/development.md#branches-ci-and-releases) is in the development docs.
 
 ## Special thanks
 

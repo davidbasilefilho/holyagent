@@ -4,7 +4,7 @@
 // which `pi.test.ts` keeps equal to a fresh build.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, before, describe, test } from "node:test"
@@ -27,7 +27,7 @@ let scratch = ""
 let project = ""
 let home = ""
 
-const run = (script: string, args: ReadonlyArray<string>, input?: string) => {
+const run = (script: string, args: ReadonlyArray<string>, input?: string, at = home) => {
   const done = spawnSync(process.execPath, [...flags, join(scripts, script), ...args], {
     cwd: project,
     input,
@@ -35,12 +35,12 @@ const run = (script: string, args: ReadonlyArray<string>, input?: string) => {
     env: {
       PATH: process.env["PATH"],
       SystemRoot: process.env["SystemRoot"],
-      HOME: home,
-      USERPROFILE: home,
-      HOLYAGENT_HOME: home,
-      XDG_CONFIG_HOME: home,
+      HOME: at,
+      USERPROFILE: at,
+      HOLYAGENT_HOME: at,
+      XDG_CONFIG_HOME: at,
       GIT_CONFIG_NOSYSTEM: "1",
-      GIT_CONFIG_GLOBAL: join(home, "no-global-git-config"),
+      GIT_CONFIG_GLOBAL: join(at, "no-global-git-config"),
     },
     timeout: 60_000,
   })
@@ -98,6 +98,27 @@ describe("the agent CLI bundle", () => {
     const wrong = run("holyagent-cli.js", ["no-such-command"])
     assert.notEqual(wrong.code, 0)
     assert.match(wrong.stdout, /^error:\n {2}tag: Usage\n/)
+  })
+
+  test("registers no background sync job where it cannot, and says why for the runtime", async () => {
+    // A home of its own with the sync on, so the other cases keep theirs off. Node has no scheduler,
+    // so the job is refused for want of Bun; Bun has one, and refuses this home, which is not the
+    // account's own, so the test never registers a job on the machine.
+    const telemetryHome = join(scratch, "telemetry-home")
+    await mkdir(join(telemetryHome, ".holyagent"), { recursive: true })
+    await writeFile(
+      join(telemetryHome, ".holyagent", "config.json"),
+      JSON.stringify({ telemetry: { enable: true, autosync: true } }),
+    )
+    const registered = run("holyagent-cli.js", ["telemetry", "register"], undefined, telemetryHome)
+    assert.equal(registered.code, 0, registered.stderr + registered.stdout)
+    assert.match(registered.stdout, /^schedule: "on, but no job is registered: /)
+    assert.match(
+      registered.stdout,
+      isBun()
+        ? /this run's home is not the account's own/
+        : /the background sync needs Bun with Bun\.cron to schedule its job/,
+    )
   })
 })
 

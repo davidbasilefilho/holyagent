@@ -16,7 +16,7 @@ export interface PreparedCode {
  * TypeScript transpiler (Bun's, or Node's type stripping, in transform mode where the Node has it),
  * which removes types and compiles what only TypeScript has (enums, parameter properties); the
  * result is what `js-exec` runs. Code the TypeScript reading rejects (JavaScript that TypeScript's
- * grammar does not allow, such as repeated parameter names) is run as written, so a program is
+ * grammar does not allow, such as an HTML-like `<!--` comment) is run as written, so a program is
  * never refused for being JavaScript.
  */
 export const typeScriptFirst = (code: string): Effect.Effect<PreparedCode> =>

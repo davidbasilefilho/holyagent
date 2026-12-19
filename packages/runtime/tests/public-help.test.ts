@@ -86,7 +86,7 @@ test.skipIf(!posix)(
       expect(result.code).toBe(0)
       expect(result.output).toContain("\x1b[1;38;2;125;207;255mholyagent setup")
       // Only append SGR style spans; cursor movement, queries or screen control would remain ESC.
-      // oxlint-disable-next-line no-control-regex -- Match the tested SGR terminal style spans.
+      // eslint-disable-next-line no-control-regex -- Match the tested SGR terminal style spans.
       const visible = result.output.replace(/\x1b\[(?:[0-9]+;)*[0-9]+m/g, "")
       expect(visible).not.toContain("\x1b")
       expect(visible).toStartWith("HolyAgent\nManage your HolyAgent installation.")
