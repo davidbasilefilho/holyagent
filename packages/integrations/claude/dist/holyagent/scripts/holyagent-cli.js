@@ -149,7 +149,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/anb4yzc1.js";
+} from "./chunks/7mwtnmrv.js";
 import {
   pathProblem,
   toPosix
@@ -1828,7 +1828,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/8pkyd0c5.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/yxzrcw84.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1851,7 +1851,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/0ds7qv81.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/8prdkg1r.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2797,18 +2797,34 @@ var HILLCLIMB_COMMANDS = [
   }
 ];
 
-var DropFile = Struct({ revision: Revision, at: Number2, request: Text });
+var DropFile = Struct({
+  revision: Revision,
+  at: Number2,
+  request: Text,
+  branches: ArraySchema(Text)
+});
 var DROP_WINDOW_MS = 60 * 60 * 1000;
 var dropFile = (directory, intentId) => localFile(directory, `drops/${intentId}.json`);
-var markDrop = (directory, intent, request) => gen(function* () {
+var markDrop = (directory, intent, request, branches) => gen(function* () {
   yield* ensureLocalDirectory(directory);
   yield* commitFile(dropFile(directory, intent.id), yield* encodeJson(DropFile, {
     revision: intent.revision,
     at: yield* currentTimeMillis,
-    request
+    request,
+    branches
   }));
 });
 
+var defaultBranches = gen(function* () {
+  const remote = (yield* gitMaybe([
+    "symbolic-ref",
+    "-q",
+    "--short",
+    "refs/remotes/origin/HEAD"
+  ]))?.replace(/^origin\//, "");
+  const initial = yield* gitMaybe(["config", "--get", "init.defaultBranch"]);
+  return [remote, initial].filter((name) => name !== undefined && name !== "");
+});
 var SHIP_VALUES = "<version>|future|whenever";
 var openIntents = (snapshot) => byId2(snapshot.project.intents.filter((intent) => intent.state === "Open"));
 var chosenIntent = (snapshot) => {
@@ -3004,9 +3020,9 @@ var INTENT_COMMANDS = [
   {
     path: ["intent", "drop"],
     usage: DROP_USAGE,
-    summary: "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent recorded for the next hour",
+    summary: "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent made for the next hour",
     notes: [
-      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-request; the output lists the branches and pull requests that clean-up may touch, and nothing else is covered",
+      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-request; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
       "the prompt is skipped only for a step whose every target is a listed branch, in this repository (git branch -D, a forced push of that branch); any other destructive Git still asks",
       "the mark ends after an hour, when the Intent closes, reopens or changes materially, and it is per clone",
       "deleting a branch still needs the user to have asked for it"
@@ -3022,11 +3038,12 @@ var INTENT_COMMANDS = [
         });
       const snapshot = yield* readOpenState(call.directory);
       const intent = yield* resolveIntent(snapshot);
-      yield* markDrop(call.directory, intent, request);
+      const branches = droppableBranches(snapshot.links, intent.id, yield* defaultBranches.pipe(provide(call.vcs)));
+      yield* markDrop(call.directory, intent, request, branches);
       return present2({
         intent: intent.id,
         revision: intent.revision,
-        branches: droppableBranches(snapshot.links, intent.id),
+        branches,
         pulls: pullsOf(snapshot.links, intent.id).map(({ number, url }) => ({ number, url })),
         minutes: DROP_WINDOW_MS / 60000
       });
@@ -3685,7 +3702,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/fk00sqdn.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/gfcft152.js"));
+var meterModule = () => promise(() => import("./chunks/44haet79.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

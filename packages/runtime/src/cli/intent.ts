@@ -12,11 +12,27 @@ import { Clock, Effect } from "effect"
 import type { Intent } from "../domain/intent.ts"
 import { findIntent } from "../domain/project.ts"
 import { readOpenState, type Snapshot } from "../state/store.ts"
+import { gitMaybe } from "../vcs/git.ts"
 import { type Parsed, requiredFlag, stringFlag } from "./args.ts"
 import { coreCommand } from "./core.ts"
 import { NoActiveIntent, Usage } from "./errors.ts"
 import type { Command } from "./types.ts"
 import { assignmentView, byId, intentView, oneLine, present } from "./views.ts"
+
+/**
+ * The repository's default branch where Git knows it: the one `origin/HEAD` names and
+ * `init.defaultBranch`. A catch-up never deletes it as the clean-up of a task.
+ */
+const defaultBranches = Effect.gen(function* () {
+  const remote = (yield* gitMaybe([
+    "symbolic-ref",
+    "-q",
+    "--short",
+    "refs/remotes/origin/HEAD",
+  ]))?.replace(/^origin\//, "")
+  const initial = yield* gitMaybe(["config", "--get", "init.defaultBranch"])
+  return [remote, initial].filter((name): name is string => name !== undefined && name !== "")
+})
 
 const SHIP_VALUES = "<version>|future|whenever"
 
@@ -303,9 +319,9 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     path: ["intent", "drop"],
     usage: DROP_USAGE,
     summary:
-      "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent recorded for the next hour",
+      "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent made for the next hour",
     notes: [
-      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-request; the output lists the branches and pull requests that clean-up may touch, and nothing else is covered",
+      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-request; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
       "the prompt is skipped only for a step whose every target is a listed branch, in this repository (git branch -D, a forced push of that branch); any other destructive Git still asks",
       "the mark ends after an hour, when the Intent closes, reopens or changes materially, and it is per clone",
       "deleting a branch still needs the user to have asked for it",
@@ -322,11 +338,16 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
           })
         const snapshot = yield* readOpenState(call.directory)
         const intent = yield* resolveIntent(snapshot)
-        yield* markDrop(call.directory, intent, request)
+        const branches = droppableBranches(
+          snapshot.links,
+          intent.id,
+          yield* defaultBranches.pipe(Effect.provide(call.vcs)),
+        )
+        yield* markDrop(call.directory, intent, request, branches)
         return present({
           intent: intent.id,
           revision: intent.revision,
-          branches: droppableBranches(snapshot.links, intent.id),
+          branches,
           pulls: pullsOf(snapshot.links, intent.id).map(({ number, url }) => ({ number, url })),
           minutes: DROP_WINDOW_MS / 60_000,
         })

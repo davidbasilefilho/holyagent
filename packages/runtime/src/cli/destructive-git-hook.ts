@@ -1,6 +1,5 @@
 import { resolveIntent } from "@holyagent/core/api/context.ts"
-import { droppableBranches } from "@holyagent/core/domain/links.ts"
-import { dropInProgress } from "@holyagent/core/state/drops.ts"
+import { droppedBranches } from "@holyagent/core/state/drops.ts"
 import { Effect } from "effect"
 
 import { hasStateFolder } from "../hooks/state-folder.ts"
@@ -8,18 +7,18 @@ import { WorkTree } from "../state/local.ts"
 import { deadlineIn, HOOK_WAIT_MS } from "../state/lock.ts"
 import { readOpenState } from "../state/store.ts"
 import { resolveState } from "../state/tree.ts"
-import { type DestructiveGit, destructiveGit } from "../vcs/destructive.ts"
+import { type DestructiveGit, destructiveGit, type Shell } from "../vcs/destructive.ts"
 import type { Payload } from "./hook-payload.ts"
 
 /** The tools whose `command` input is a shell command line. */
 const SHELL_TOOLS: ReadonlySet<string> = new Set(["Bash", "PowerShell"])
 
 /**
- * The branches a catch-up that is dropping the Intent in use may delete (`droppableBranches`).
- * Undefined when no drop of the Intent in use is in progress, and on any failure to read the state,
- * so the caller asks.
+ * The branches a catch-up that is dropping the Intent in use may delete, as frozen when `intent
+ * drop` marked it. Undefined when no drop of the Intent in use is in progress, and on any failure
+ * to read the state, so the caller asks.
  */
-const droppedBranches = (cwd: string, env: Readonly<Record<string, string | undefined>>) =>
+const markedBranches = (cwd: string, env: Readonly<Record<string, string | undefined>>) =>
   Effect.gen(function* () {
     const { root, directory } = yield* resolveState(
       cwd,
@@ -31,9 +30,8 @@ const droppedBranches = (cwd: string, env: Readonly<Record<string, string | unde
     if (!(yield* hasStateFolder(directory))) return undefined
     const snapshot = yield* readOpenState(directory).pipe(Effect.provideService(WorkTree, root))
     const intent = yield* resolveIntent(snapshot)
-    return (yield* dropInProgress(directory, intent))
-      ? new Set(droppableBranches(snapshot.links, intent.id))
-      : undefined
+    const branches = yield* droppedBranches(directory, intent)
+    return branches === undefined ? undefined : new Set(branches)
   }).pipe(Effect.catchCause(() => Effect.succeed(undefined)))
 
 /** Whether a step names branches, and runs in this repository, so a recorded handle can cover it. */
@@ -42,19 +40,23 @@ const nameable = (step: DestructiveGit): boolean => !step.elsewhere && step.bran
 /**
  * What to ask the person before a shell command runs, in one line, or undefined when nothing needs
  * asking. It asks about each destructive Git step (see `destructiveGit`) except one whose every
- * target is a branch that the Intent in use recorded, while a catch-up drop of that Intent is in
- * progress (`holyagent-cli intent drop`): the user's request to catch up counts as the request for
- * the clean-up of what the task itself made. A step that names no branch, a branch the Intent did
- * not record or another repository (`git -C`) is asked about as usual.
+ * target is a branch in the set frozen when a catch-up drop of the Intent in use was marked
+ * (`holyagent-cli intent drop`): the user's request to catch up counts as the request for the
+ * clean-up of what the task itself made. A step that names no branch, a branch outside that set
+ * (one recorded after the mark included) or another repository (`git -C`, `GIT_DIR`, an earlier
+ * `cd`) is asked about as usual. Branch names are matched whatever remote a push goes to.
+ *
+ * @param shell The dialect `command` is written in, `"powershell"` for the PowerShell tool.
  */
 export const destructiveGitReason = (
   command: string,
   cwd: string,
   env: Readonly<Record<string, string | undefined>>,
+  shell: Shell = "bash",
 ): Effect.Effect<string | undefined> =>
   Effect.gen(function* () {
-    const steps = destructiveGit(command)
-    const handles = steps.some(nameable) ? yield* droppedBranches(cwd, env) : undefined
+    const steps = destructiveGit(command, shell)
+    const handles = steps.some(nameable) ? yield* markedBranches(cwd, env) : undefined
     const asked = steps.filter(
       (step) =>
         handles === undefined || !nameable(step) || !step.branches.every((b) => handles.has(b)),
@@ -76,7 +78,8 @@ export const destructiveGitReply = (payload: typeof Payload.Type): Effect.Effect
   const command = payload.tool_input?.command
   if (!SHELL_TOOLS.has(payload.tool_name ?? "") || typeof command !== "string")
     return Effect.succeed("")
-  return destructiveGitReason(command, payload.cwd ?? process.cwd(), process.env).pipe(
+  const shell = payload.tool_name === "PowerShell" ? "powershell" : "bash"
+  return destructiveGitReason(command, payload.cwd ?? process.cwd(), process.env, shell).pipe(
     Effect.map((reason) =>
       reason === undefined
         ? ""

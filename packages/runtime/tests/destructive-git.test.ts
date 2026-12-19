@@ -173,6 +173,86 @@ describe("destructive git: however the command spells git", () => {
   })
 })
 
+describe("destructive git: the text around the command", () => {
+  const found = (command: string, shell?: "bash" | "powershell") =>
+    destructiveGit(command, shell).length
+
+  test("a heredoc body, a stray quote and a quoted substitution hide no later command", () => {
+    expect(found("cat <<EOF\nit's\nEOF\ngit reset --hard")).toBe(1)
+    expect(found("cat <<-EOF\n\tit's\n\tEOF\ngit reset --hard")).toBe(1)
+    expect(found("cat <<'A' <<'B'\nit's\nA\nit's\nB\ngit reset --hard")).toBe(1)
+    expect(found('echo "$(git reset --hard)" "`git clean -fd`"')).toBe(2)
+    expect(found('echo "$(echo "$(git reset --hard)")"')).toBe(1)
+  })
+
+  test("a heredoc that never ends, or arithmetic that looks like one, hides nothing", () => {
+    expect(found("cat <<EOF\ngit reset --hard")).toBe(1)
+    expect(found("echo $((1<<2))\ngit reset --hard")).toBe(1)
+  })
+
+  test("what a heredoc body holds is not a command by itself", () => {
+    expect(found("cat <<'EOF'\nuse git reset --hard with care\nEOF")).toBe(0)
+    expect(found("git commit -F - <<'MSG'\nfix: don't drop the retry\nMSG")).toBe(0)
+  })
+
+  test("PowerShell reads the backtick as the escape and a line joiner", () => {
+    expect(found("git reset `\n --hard", "powershell")).toBe(1)
+    expect(found("git push `\r\n --force origin feat/x", "powershell")).toBe(1)
+    expect(found("$out = git clean -fd", "powershell")).toBe(1)
+    expect(found("$out += git clean -fd", "powershell")).toBe(1)
+    expect(found("$out=git clean -fd", "powershell")).toBe(1)
+    expect(found("echo `git reset --hard`", "powershell")).toBe(0)
+    expect(found("echo `git reset --hard`")).toBe(1)
+  })
+
+  test("a path checkout with two or more operands asks, one operand is left alone", () => {
+    expect(found("git checkout HEAD~1 src/a.ts")).toBe(1)
+    expect(found("git checkout src/a.ts src/b.ts")).toBe(1)
+    expect(found("git checkout main")).toBe(0)
+    expect(found("git checkout src/a.ts")).toBe(0)
+    expect(found("git checkout -b feat/x origin/main")).toBe(0)
+    expect(found("git checkout -B feat/x origin/main")).toBe(0)
+    expect(found("git checkout --orphan feat/x main")).toBe(0)
+  })
+
+  test("wrappers are unwrapped with the values their options take", () => {
+    for (const command of [
+      "sudo -u root git reset --hard",
+      "sudo -u root -g wheel git reset --hard",
+      "env -u X git reset --hard",
+      "env -C /tmp git reset --hard",
+      "env -i FOO=1 git reset --hard",
+      "nice -n 10 git reset --hard",
+      "nice git reset --hard",
+      "timeout 30 git reset --hard",
+      "timeout -s KILL -k 5 30 git reset --hard",
+      "/usr/bin/env git reset --hard",
+      "pwsh -Command 'git reset --hard'",
+      'powershell -NoProfile -command "git reset --hard"',
+      "pwsh -c git reset --hard",
+      'cmd /c "git reset --hard"',
+      "cmd /d /c git reset --hard",
+    ])
+      expect(found(command), command).toBe(1)
+  })
+
+  test("a step is elsewhere after GIT_DIR, GIT_WORK_TREE, cd, pushd or a wrapper's chdir", () => {
+    const elsewhere = (command: string, shell?: "bash" | "powershell") =>
+      destructiveGit(command, shell).map((step) => step.elsewhere)
+    expect(elsewhere("GIT_DIR=../a/.git git branch -D x")).toEqual([true])
+    expect(elsewhere("export GIT_WORK_TREE=../a; git branch -D x")).toEqual([true])
+    expect(elsewhere("cd ../a && git branch -D x")).toEqual([true])
+    expect(elsewhere("pushd ../a; git branch -D x")).toEqual([true])
+    expect(elsewhere("env -C ../a git branch -D x")).toEqual([true])
+    expect(elsewhere("sudo -D ../a git branch -D x")).toEqual([true])
+    expect(elsewhere("bash -c 'cd ../a && git branch -D x'")).toEqual([true])
+    expect(elsewhere("$env:GIT_DIR = '../a'; git branch -D x", "powershell")).toEqual([true])
+    expect(elsewhere("Set-Location ../a; git branch -D x", "powershell")).toEqual([true])
+    expect(elsewhere("git branch -D x && cd ../a")).toEqual([false])
+    expect(elsewhere("sudo -u root git branch -D x")).toEqual([false])
+  })
+})
+
 describe("destructive git: the branches a step names", () => {
   const branches = (command: string) => destructiveGit(command).map((step) => step.branches)
 
@@ -192,6 +272,28 @@ describe("destructive git: the branches a step names", () => {
       ["feat/x", "other"],
     ])
     expect(branches("git push -o ci.skip --force origin feat/x")).toEqual([["feat/x"]])
+  })
+
+  test("a push that deletes a remote branch names it", () => {
+    const reasons = (command: string) => destructiveGit(command).map((step) => step.reason)
+    expect(branches("git push origin --delete feat/x")).toEqual([["feat/x"]])
+    expect(branches("git push -d origin feat/x feat/y")).toEqual([["feat/x", "feat/y"]])
+    expect(branches("git push origin :feat/x")).toEqual([["feat/x"]])
+    expect(branches("git push origin :refs/heads/feat/x")).toEqual([["feat/x"]])
+    expect(branches("git push origin --delete")).toEqual([[]])
+    expect(reasons("git push origin --delete feat/x")).toEqual([
+      "git push --delete removes a branch from the remote",
+    ])
+    expect(reasons("git push --force origin :feat/x")).toEqual([
+      "a forced git push overwrites commits on the remote branch",
+    ])
+    expect(destructiveGit("git push origin feat/x")).toEqual([])
+  })
+
+  test("a push that is widened names none", () => {
+    expect(branches("git push --force --tags origin feat/x")).toEqual([[]])
+    expect(branches("git push --force origin feat/x --mirror")).toEqual([[]])
+    expect(branches("git push origin --delete --prune feat/x")).toEqual([[]])
   })
 
   test("a push or delete that names no branch, or one it cannot place, names none", () => {

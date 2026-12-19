@@ -20102,12 +20102,16 @@ var BranchRecord, PullRecord, linkBranch = (project, input) => gen2(function* ()
     latest.set(record.number, base === undefined ? record : { ...record, base });
   }
   return [...latest.values()].toSorted((a, b) => a.number - b.number);
-}, droppableBranches = (links, intentId) => {
-  const pulls = pullsOf(links, intentId);
-  const bases = new Set(pulls.flatMap(({ base }) => base === undefined ? [] : [base]));
-  return [
-    ...new Set([...branchesOf(links, intentId), ...pulls.map(({ branch }) => branch)])
-  ].filter((branch) => !bases.has(branch));
+}, SHARED_BRANCHES, droppableBranches = (links, intentId, known = []) => {
+  const created = new Set(links.pulls.filter(({ created }) => created).map(({ number }) => number));
+  const own = links.pulls.filter((record) => record.intentId === intentId && record.created);
+  const kept = new Set([
+    ...SHARED_BRANCHES,
+    ...known,
+    ...links.pulls.flatMap(({ base }) => base === undefined ? [] : [base]),
+    ...links.pulls.filter(({ number }) => !created.has(number)).map(({ branch }) => branch)
+  ]);
+  return [...new Set([...branchesOf(links, intentId), ...own.map(({ branch }) => branch)])].filter((branch) => !kept.has(branch));
 };
 var init_links = __esm(() => {
   init_dist2();
@@ -20132,6 +20136,7 @@ var init_links = __esm(() => {
     created: Boolean3,
     recordedAt: Timestamp
   });
+  SHARED_BRANCHES = ["main", "master", "dev"];
 });
 
 import { readdir as readdir8, rm as rm10 } from "fs/promises";
@@ -33619,21 +33624,27 @@ var init_cloud_children = __esm(() => {
   ENDED_BUCKETS = new Set(["completed", "failed"]);
 });
 
-var DropFile, DROP_WINDOW_MS, dropFile = (directory, intentId) => localFile(directory, `drops/${intentId}.json`), markDrop = (directory, intent, request) => gen2(function* () {
+var DropFile, DROP_WINDOW_MS, dropFile = (directory, intentId) => localFile(directory, `drops/${intentId}.json`), markDrop = (directory, intent, request, branches) => gen2(function* () {
   yield* ensureLocalDirectory(directory);
   yield* commitFile(dropFile(directory, intent.id), yield* encodeJson(DropFile, {
     revision: intent.revision,
     at: yield* currentTimeMillis2,
-    request
+    request,
+    branches
   }));
-}), dropInProgress = (directory, intent) => readJson2(DropFile, dropFile(directory, intent.id)).pipe(zip2(currentTimeMillis2), map5(([mark, now]) => mark !== undefined && mark.revision === intent.revision && now - mark.at < DROP_WINDOW_MS));
+}), droppedBranches = (directory, intent) => readJson2(DropFile, dropFile(directory, intent.id)).pipe(zip2(currentTimeMillis2), map5(([mark, now]) => mark !== undefined && mark.revision === intent.revision && now - mark.at < DROP_WINDOW_MS ? mark.branches : undefined));
 var init_drops = __esm(() => {
   init_dist2();
   init_primitives();
   init_files2();
   init_layout();
   init_local();
-  DropFile = Struct({ revision: Revision, at: Number6, request: Text });
+  DropFile = Struct({
+    revision: Revision,
+    at: Number6,
+    request: Text,
+    branches: ArraySchema(Text)
+  });
   DROP_WINDOW_MS = 60 * 60 * 1000;
 });
 
@@ -33641,9 +33652,40 @@ var init_local2 = __esm(() => {
   init_local();
 });
 
-var NESTING = 3, SEPARATORS, SPACES, PREFIXES, SHELLS, ASSIGNMENT, GIT_PROGRAM, PROGRAM, commandsOf = (line) => {
+var NESTING = 3, SEPARATORS, SPACES, PREFIXES, WRAPPER_VALUES, WRAPPER_CHDIR, WRAPPER_OPERANDS, SHELLS, POWERSHELLS, ASSIGNMENT, POWERSHELL_ASSIGNMENT, POWERSHELL_ASSIGN_OPERATOR, GIT_PROGRAM, PROGRAM, GIT_PLACE, MOVERS, HEREDOC_DELIMITER, closes = (line, at, shell) => {
+  const escape = shell === "bash" ? "\\" : "`";
+  for (let next = at + 1;next < line.length; next++) {
+    const char = line.charAt(next);
+    if (char === escape)
+      next++;
+    else if (char === '"')
+      return true;
+  }
+  return false;
+}, afterHeredocs = (line, from, heredocs) => {
+  let at = from;
+  for (const { delimiter, strip } of heredocs) {
+    let next = at;
+    for (;; ) {
+      if (next >= line.length)
+        return from;
+      const end = line.indexOf(`
+`, next);
+      const text = line.slice(next, end === -1 ? line.length : end).replace(/\r$/, "");
+      next = end === -1 ? line.length : end + 1;
+      if ((strip ? text.replace(/^\t+/, "") : text) === delimiter)
+        break;
+    }
+    at = next;
+  }
+  return at;
+}, parseList = (line, from, closer, shell) => {
+  const bash = shell === "bash";
   const commands = [[]];
+  const substituted = [];
+  const heredocs = [];
   let word;
+  let depth = 0;
   const endWord = () => {
     if (word === undefined)
       return;
@@ -33655,43 +33697,129 @@ var NESTING = 3, SEPARATORS, SPACES, PREFIXES, SHELLS, ASSIGNMENT, GIT_PROGRAM, 
     if ((commands.at(-1)?.length ?? 0) > 0)
       commands.push([]);
   };
-  for (let at = 0;at < line.length; at++) {
+  const substitute = (start, end) => {
+    const inner = parseList(line, start, end, shell);
+    substituted.push(...inner.commands);
+    return inner.end;
+  };
+  let at = from;
+  for (;at < line.length; at++) {
     const char = line.charAt(at);
+    const next = line.charAt(at + 1);
+    if (closer === "`" && char === "`")
+      break;
+    if (closer === ")" && char === ")" && depth === 0)
+      break;
     if (char === "'") {
       const close = line.indexOf("'", at + 1);
-      const end = close === -1 ? line.length : close;
-      word = (word ?? "") + line.slice(at + 1, end);
-      at = end;
-    } else if (char === '"') {
+      if (close === -1)
+        word = (word ?? "") + char;
+      else {
+        word = (word ?? "") + line.slice(at + 1, close);
+        at = close;
+      }
+    } else if (char === '"' && closes(line, at, shell)) {
       word ??= "";
       for (at++;at < line.length && line.charAt(at) !== '"'; at++) {
         const inside = line.charAt(at);
         const escaped = line.charAt(at + 1);
-        if (inside === "\\" && ['"', "\\", "$", "`"].includes(escaped)) {
+        if (bash && inside === "\\" && ['"', "\\", "$", "`"].includes(escaped)) {
           word += escaped;
           at++;
-        } else
+        } else if (!bash && inside === "`") {
+          word += escaped;
+          at++;
+        } else if (inside === "$" && escaped === "(")
+          at = substitute(at + 2, ")");
+        else if (bash && inside === "`")
+          at = substitute(at + 1, "`");
+        else
           word += inside;
       }
-    } else if (char === "\\") {
+    } else if (bash && char === "$" && next === "'" && line.indexOf("'", at + 2) !== -1) {
+      let end = at + 2;
+      let text = "";
+      for (;end < line.length && line.charAt(end) !== "'"; end++) {
+        if (line.charAt(end) === "\\")
+          end++;
+        text += line.charAt(end);
+      }
+      if (end >= line.length)
+        word = (word ?? "") + char;
+      else {
+        word = (word ?? "") + text;
+        at = end;
+      }
+    } else if (!bash && char === "@" && (next === "'" || next === '"')) {
+      const start = /^\r?\n/.exec(line.slice(at + 2));
+      const close = start === null ? -1 : line.indexOf(`
+${next}@`, at + 2);
+      if (close === -1)
+        word = (word ?? "") + char;
+      else {
+        word ??= "";
+        at = close + 2;
+      }
+    } else if (bash && char === "\\") {
       at++;
       if (line.charAt(at) !== `
+`)
+        word = (word ?? "") + line.charAt(at);
+    } else if (!bash && char === "`") {
+      at++;
+      if (line.charAt(at) === "\r" && line.charAt(at + 1) === `
+`)
+        at++;
+      else if (line.charAt(at) !== `
 `)
         word = (word ?? "") + line.charAt(at);
     } else if (char === "#" && word === undefined) {
       const end = line.indexOf(`
 `, at);
       at = end === -1 ? line.length : end - 1;
-    } else if (SEPARATORS.has(char))
+    } else if (bash && char === "<" && next === "<" && line.charAt(at + 2) !== "<") {
+      let start = at + 2;
+      const strip = line.charAt(start) === "-";
+      if (strip)
+        start++;
+      while (line.charAt(start) === " " || line.charAt(start) === "\t")
+        start++;
+      const quote = line.charAt(start);
+      const close = quote === "'" || quote === '"' ? line.indexOf(quote, start + 1) : -1;
+      const quoted = close === -1 ? undefined : line.slice(start + 1, close);
+      const bare = HEREDOC_DELIMITER.exec(line.slice(start));
+      const delimiter = quoted ?? bare?.[1];
+      if (delimiter === undefined || delimiter === "" || delimiter.includes(`
+`))
+        word = (word ?? "") + char;
+      else {
+        heredocs.push({ delimiter, strip });
+        at = quoted === undefined ? start + (bare?.[0].length ?? 0) - 1 : close;
+      }
+    } else if (char === `
+`) {
       endCommand();
-    else if (SPACES.has(char))
+      if (heredocs.length > 0) {
+        at = afterHeredocs(line, at + 1, heredocs) - 1;
+        heredocs.length = 0;
+      }
+    } else if (SEPARATORS.has(char) || (bash ? char === "`" : char === "{" || char === "}")) {
+      if (char === "(")
+        depth++;
+      else if (char === ")")
+        depth--;
+      endCommand();
+    } else if (SPACES.has(char))
       endWord();
     else
       word = (word ?? "") + char;
   }
   endCommand();
-  return commands.filter((command) => command.length > 0);
-}, hasFlag = (words, long, short) => words.some((word) => word === long || short !== undefined && /^-[^-]/.test(word) && word.slice(1).includes(short)), withPaths = (words) => {
+  return {
+    commands: [...commands, ...substituted].filter((command) => command.length > 0),
+    end: at
+  };
+}, commandsOf = (line, shell) => parseList(line, 0, undefined, shell).commands, hasFlag = (words, long, short) => words.some((word) => word === long || short !== undefined && /^-[^-]/.test(word) && word.slice(1).includes(short)), withPaths = (words) => {
   const at = words.indexOf("--");
   return at === -1 ? { options: words, paths: [] } : { options: words.slice(0, at), paths: words.slice(at + 1) };
 }, PUSH_VALUES, pushedBranch = (refspec) => {
@@ -33700,7 +33828,17 @@ var NESTING = 3, SEPARATORS, SPACES, PREFIXES, SHELLS, ASSIGNMENT, GIT_PROGRAM, 
   const name = colon === -1 ? forced : forced.slice(colon + 1);
   const branch = name.startsWith("refs/heads/") ? name.slice("refs/heads/".length) : name;
   return branch === "" || branch === "HEAD" || branch.startsWith("refs/") ? undefined : branch;
-}, gitStep = (name, rest) => {
+}, CHECKOUT_VALUES, checkoutOperands = (options) => {
+  const operands = [];
+  for (let at = 0;at < options.length; at++) {
+    const word = options.at(at) ?? "";
+    if (CHECKOUT_VALUES.has(word))
+      at++;
+    else if (!word.startsWith("-"))
+      operands.push(word);
+  }
+  return operands;
+}, PUSH_WIDENING, gitStep = (name, rest) => {
   const { options, paths } = withPaths(rest);
   const plain = (reason) => ({ reason, branches: [] });
   switch (name) {
@@ -33709,7 +33847,7 @@ var NESTING = 3, SEPARATORS, SPACES, PREFIXES, SHELLS, ASSIGNMENT, GIT_PROGRAM, 
     case "clean":
       return hasFlag(options, "--force", "f") && !hasFlag(options, "--dry-run", "n") ? plain("git clean -f deletes untracked files for good") : undefined;
     case "checkout":
-      return paths.length > 0 || options.includes(".") || hasFlag(options, "--force", "f") ? plain("git checkout overwrites uncommitted changes in the files it restores") : undefined;
+      return paths.length > 0 || options.includes(".") || hasFlag(options, "--force", "f") || checkoutOperands(options).length > 1 ? plain("git checkout overwrites uncommitted changes in the files it restores") : undefined;
     case "switch":
       return hasFlag(options, "--discard-changes") || hasFlag(options, "--force", "f") ? plain("git switch --discard-changes throws away uncommitted changes") : undefined;
     case "restore":
@@ -33751,19 +33889,20 @@ var NESTING = 3, SEPARATORS, SPACES, PREFIXES, SHELLS, ASSIGNMENT, GIT_PROGRAM, 
       }
       const refspecs = operands.slice(1);
       const forced = hasFlag(flags, "--force", "f") || flags.some((word) => word.startsWith("--force-with-lease")) || refspecs.some((refspec) => refspec.startsWith("+"));
-      if (!forced)
+      const deleting = hasFlag(flags, "--delete", "d") || refspecs.some((refspec) => refspec.startsWith(":") || refspec.startsWith("+:"));
+      if (!forced && !deleting)
         return;
       const branches = refspecs.map(pushedBranch);
       return {
-        reason: "a forced git push overwrites commits on the remote branch",
-        branches: branches.length === 0 || branches.includes(undefined) ? [] : branches.filter((branch) => branch !== undefined)
+        reason: forced ? "a forced git push overwrites commits on the remote branch" : "git push --delete removes a branch from the remote",
+        branches: branches.length === 0 || branches.includes(undefined) || flags.some((word) => PUSH_WIDENING.has(word)) ? [] : branches.filter((branch) => branch !== undefined)
       };
     }
     default:
       return;
   }
-}, GIT_VALUES, REDIRECTS, gitInvocation = (words) => {
-  let elsewhere = false;
+}, GIT_VALUES, REDIRECTS, gitInvocation = (words, moved) => {
+  let elsewhere = moved;
   let at = 0;
   for (;at < words.length; at++) {
     const word = words.at(at) ?? "";
@@ -33777,35 +33916,97 @@ var NESTING = 3, SEPARATORS, SPACES, PREFIXES, SHELLS, ASSIGNMENT, GIT_PROGRAM, 
   return step === undefined ? [] : [{ ...step, elsewhere }];
 }, afterPrefixes = (words) => {
   let at = 0;
-  let prefixed = false;
-  for (;at < words.length; at++) {
+  let moved = false;
+  while (at < words.length) {
     const word = words.at(at) ?? "";
-    if (ASSIGNMENT.test(word))
-      continue;
-    if (PREFIXES.has(word)) {
-      prefixed = true;
+    if (ASSIGNMENT.test(word)) {
+      at++;
       continue;
     }
-    if (prefixed && word.startsWith("-"))
-      continue;
-    break;
+    const name = (PROGRAM.exec(word)?.[1] ?? "").toLowerCase();
+    if (!PREFIXES.has(name))
+      break;
+    at++;
+    for (;at < words.length && (words.at(at) ?? "").startsWith("-"); at++) {
+      const flag = words.at(at) ?? "";
+      if (flag === "--") {
+        at++;
+        break;
+      }
+      if (WRAPPER_VALUES.get(name)?.has(flag)) {
+        moved ||= WRAPPER_CHDIR.get(name)?.has(flag) ?? false;
+        at++;
+      }
+    }
+    at += WRAPPER_OPERANDS.get(name) ?? 0;
   }
-  return words.slice(at);
-}, destructiveGit = (command, depth = NESTING) => commandsOf(command).flatMap((words) => {
-  const [program = "", ...rest] = afterPrefixes(words);
-  if (GIT_PROGRAM.test(program))
-    return gitInvocation(rest);
-  if (depth === 0)
-    return [];
-  const name = PROGRAM.exec(program)?.[1] ?? "";
+  return { words: words.slice(at), moved };
+}, withoutResult = (words) => {
+  const [first = "", second = ""] = words;
+  const joined = POWERSHELL_ASSIGNMENT.exec(first);
+  if (joined !== null) {
+    const rest = joined[1] ?? "";
+    return rest === "" ? words.slice(1) : [rest, ...words.slice(1)];
+  }
+  return /^\$[\w:.{}]+$/.test(first) && POWERSHELL_ASSIGN_OPERATOR.test(second) ? words.slice(2) : words;
+}, nestedCommand = (name, rest) => {
   if (name === "eval")
-    return destructiveGit(rest.join(" "), depth - 1);
-  const flag = rest.findIndex((word) => /^-[A-Za-z]*c$/.test(word));
-  return SHELLS.has(name) && flag !== -1 ? destructiveGit(rest.at(flag + 1) ?? "", depth - 1) : [];
-});
+    return { text: rest.join(" "), shell: "bash" };
+  if (SHELLS.has(name)) {
+    const flag = rest.findIndex((word) => /^-[A-Za-z]*c$/.test(word));
+    return flag === -1 ? undefined : { text: rest.at(flag + 1) ?? "", shell: "bash" };
+  }
+  if (POWERSHELLS.has(name)) {
+    const flag = rest.findIndex((word) => /^-c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$/i.test(word));
+    return flag === -1 ? undefined : { text: rest.slice(flag + 1).join(" "), shell: "powershell" };
+  }
+  if (name === "cmd") {
+    const flag = rest.findIndex((word) => /^\/[ck]$/i.test(word));
+    return flag === -1 ? undefined : { text: rest.slice(flag + 1).join(" "), shell: "bash" };
+  }
+  return;
+}, scanCommands = (commands, shell, depth, start) => {
+  const steps = [];
+  let moved = start;
+  for (const command of commands) {
+    moved ||= command.some((word) => GIT_PLACE.test(word));
+    const words = shell === "powershell" ? withoutResult(command) : command;
+    const prefixed = afterPrefixes(words);
+    moved ||= prefixed.moved;
+    const [program = "", ...rest] = prefixed.words;
+    if (GIT_PROGRAM.test(program)) {
+      steps.push(...gitInvocation(rest, moved));
+      continue;
+    }
+    const name = (PROGRAM.exec(program)?.[1] ?? "").toLowerCase();
+    if (MOVERS.has(name))
+      moved = true;
+    const nested = depth === 0 ? undefined : nestedCommand(name, rest);
+    if (nested === undefined)
+      continue;
+    const inner = scan2(nested.text, nested.shell, depth - 1, moved);
+    steps.push(...inner.steps);
+    moved ||= inner.moved;
+  }
+  return { steps, moved };
+}, stepKey = (step) => JSON.stringify([step.reason, step.branches, step.elsewhere]), scan2 = (source, shell, depth, moved) => {
+  const whole = scanCommands(commandsOf(source, shell), shell, depth, moved);
+  if (!source.includes(`
+`))
+    return whole;
+  const steps = new Map(whole.steps.map((step) => [stepKey(step), step]));
+  let state = moved;
+  for (const line of source.split(`
+`)) {
+    const found = scanCommands(commandsOf(line, shell), shell, depth, state);
+    state = found.moved;
+    for (const step of found.steps)
+      steps.set(stepKey(step), step);
+  }
+  return { steps: [...steps.values()], moved: whole.moved || state };
+}, destructiveGit = (command, shell = "bash") => scan2(command, shell, NESTING, false).steps;
 var init_destructive = __esm(() => {
-  SEPARATORS = new Set([";", "&", "|", `
-`, "(", ")", "`"]);
+  SEPARATORS = new Set([";", "&", "|", "(", ")"]);
   SPACES = new Set([" ", "\t", "\r"]);
   PREFIXES = new Set([
     "!",
@@ -33827,18 +34028,51 @@ var init_destructive = __esm(() => {
     "nice",
     "sudo",
     "doas",
+    "timeout",
     "xargs"
   ]);
+  WRAPPER_VALUES = new Map([
+    ["sudo", new Set(["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "-r", "-t"])],
+    ["env", new Set(["-u", "-C", "--unset", "--chdir"])],
+    ["nice", new Set(["-n", "--adjustment"])],
+    ["timeout", new Set(["-s", "-k", "--signal", "--kill-after"])]
+  ]);
+  WRAPPER_CHDIR = new Map([
+    ["sudo", new Set(["-D", "--chdir"])],
+    ["env", new Set(["-C", "--chdir"])]
+  ]);
+  WRAPPER_OPERANDS = new Map([["timeout", 1]]);
   SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
+  POWERSHELLS = new Set(["pwsh", "powershell"]);
   ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+  POWERSHELL_ASSIGNMENT = /^\$[\w:.{}]+[+\-*/]?=(.*)$/;
+  POWERSHELL_ASSIGN_OPERATOR = /^[+\-*/]?=$/;
   GIT_PROGRAM = /(?:^|[\\/])git(?:\.exe)?$/i;
   PROGRAM = /(?:^|[\\/])([^\\/]+?)(?:\.exe)?$/i;
+  GIT_PLACE = /^(?:\$env:)?GIT_(?:DIR|WORK_TREE)(?:=|$)/i;
+  MOVERS = new Set([
+    "cd",
+    "chdir",
+    "pushd",
+    "set-location",
+    "push-location",
+    "sl"
+  ]);
+  HEREDOC_DELIMITER = /^\\?([A-Za-z_][\w.-]*)/;
   PUSH_VALUES = new Set([
     "-o",
     "--push-option",
     "--receive-pack",
     "--exec",
     "--repo"
+  ]);
+  CHECKOUT_VALUES = new Set(["-b", "-B", "--orphan"]);
+  PUSH_WIDENING = new Set([
+    "--all",
+    "--branches",
+    "--mirror",
+    "--prune",
+    "--tags"
   ]);
   GIT_VALUES = new Set([
     "-C",
@@ -33853,16 +34087,17 @@ var init_destructive = __esm(() => {
   REDIRECTS = ["-C", "--git-dir", "--work-tree"];
 });
 
-var SHELL_TOOLS, droppedBranches = (cwd, env) => gen2(function* () {
+var SHELL_TOOLS, markedBranches = (cwd, env) => gen2(function* () {
   const { root, directory } = yield* resolveState(cwd, env, "peek", false, yield* deadlineIn(HOOK_WAIT_MS));
   if (!(yield* hasStateFolder(directory)))
     return;
   const snapshot = yield* readOpenState(directory).pipe(provideService2(WorkTree, root));
   const intent = yield* resolveIntent(snapshot);
-  return (yield* dropInProgress(directory, intent)) ? new Set(droppableBranches(snapshot.links, intent.id)) : undefined;
-}).pipe(catchCause2(() => succeed6(undefined))), nameable = (step) => !step.elsewhere && step.branches.length > 0, destructiveGitReason = (command, cwd, env) => gen2(function* () {
-  const steps = destructiveGit(command);
-  const handles = steps.some(nameable) ? yield* droppedBranches(cwd, env) : undefined;
+  const branches = yield* droppedBranches(directory, intent);
+  return branches === undefined ? undefined : new Set(branches);
+}).pipe(catchCause2(() => succeed6(undefined))), nameable = (step) => !step.elsewhere && step.branches.length > 0, destructiveGitReason = (command, cwd, env, shell = "bash") => gen2(function* () {
+  const steps = destructiveGit(command, shell);
+  const handles = steps.some(nameable) ? yield* markedBranches(cwd, env) : undefined;
   const asked = steps.filter((step) => handles === undefined || !nameable(step) || !step.branches.every((b) => handles.has(b)));
   if (asked.length === 0)
     return;
@@ -33872,7 +34107,8 @@ var SHELL_TOOLS, droppedBranches = (cwd, env) => gen2(function* () {
   const command = payload.tool_input?.command;
   if (!SHELL_TOOLS.has(payload.tool_name ?? "") || typeof command !== "string")
     return succeed6("");
-  return destructiveGitReason(command, payload.cwd ?? process.cwd(), process.env).pipe(map5((reason) => reason === undefined ? "" : `${JSON.stringify({
+  const shell = payload.tool_name === "PowerShell" ? "powershell" : "bash";
+  return destructiveGitReason(command, payload.cwd ?? process.cwd(), process.env, shell).pipe(map5((reason) => reason === undefined ? "" : `${JSON.stringify({
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
       permissionDecision: "ask",
@@ -33883,7 +34119,6 @@ var SHELL_TOOLS, droppedBranches = (cwd, env) => gen2(function* () {
 };
 var init_destructive_git_hook = __esm(() => {
   init_context();
-  init_links();
   init_drops();
   init_dist2();
   init_state_folder();
@@ -33914,7 +34149,7 @@ var init_hook_payload = __esm(() => {
   });
 });
 
-var SHIP_VALUES = "<version>|future|whenever", openIntents = (snapshot) => byId3(snapshot.project.intents.filter((intent) => intent.state === "Open")), chosenIntent = (snapshot) => {
+var defaultBranches, SHIP_VALUES = "<version>|future|whenever", openIntents = (snapshot) => byId3(snapshot.project.intents.filter((intent) => intent.state === "Open")), chosenIntent = (snapshot) => {
   const open = openIntents(snapshot);
   return open.find((intent) => intent.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
 }, intentInUse = (snapshot) => chosenIntent(snapshot)?.id, resolveIntent2 = (snapshot) => {
@@ -33942,10 +34177,21 @@ var init_intent3 = __esm(() => {
   init_dist2();
   init_project2();
   init_store2();
+  init_git2();
   init_args();
   init_core2();
   init_errors3();
   init_views();
+  defaultBranches = gen2(function* () {
+    const remote = (yield* gitMaybe([
+      "symbolic-ref",
+      "-q",
+      "--short",
+      "refs/remotes/origin/HEAD"
+    ]))?.replace(/^origin\//, "");
+    const initial = yield* gitMaybe(["config", "--get", "init.defaultBranch"]);
+    return [remote, initial].filter((name) => name !== undefined && name !== "");
+  });
   nowIso2 = currentTimeMillis2.pipe(map5((ms) => new Date(ms).toISOString()));
   REMINDER_NOTES = [
     "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer"
@@ -34108,9 +34354,9 @@ var init_intent3 = __esm(() => {
     {
       path: ["intent", "drop"],
       usage: DROP_USAGE,
-      summary: "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent recorded for the next hour",
+      summary: "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent made for the next hour",
       notes: [
-        "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-request; the output lists the branches and pull requests that clean-up may touch, and nothing else is covered",
+        "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-request; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
         "the prompt is skipped only for a step whose every target is a listed branch, in this repository (git branch -D, a forced push of that branch); any other destructive Git still asks",
         "the mark ends after an hour, when the Intent closes, reopens or changes materially, and it is per clone",
         "deleting a branch still needs the user to have asked for it"
@@ -34126,11 +34372,12 @@ var init_intent3 = __esm(() => {
           });
         const snapshot = yield* readOpenState(call.directory);
         const intent = yield* resolveIntent2(snapshot);
-        yield* markDrop(call.directory, intent, request);
+        const branches = droppableBranches(snapshot.links, intent.id, yield* defaultBranches.pipe(provide4(call.vcs)));
+        yield* markDrop(call.directory, intent, request, branches);
         return present4({
           intent: intent.id,
           revision: intent.revision,
-          branches: droppableBranches(snapshot.links, intent.id),
+          branches,
           pulls: pullsOf(snapshot.links, intent.id).map(({ number, url }) => ({ number, url })),
           minutes: DROP_WINDOW_MS / 60000
         });
@@ -45146,7 +45393,7 @@ Report what the check found in a line or two, with its evidence (the pull reques
 
 The work no longer matters. The result is that what the task itself created is gone and the Intent is settled, with nothing else touched. The task's own handles are the branches and pull requests \`intent show\` lists and the worktrees checked out on those branches. A branch, pull request, stash or worktree the Intent did not record stays, and a destructive step on it still asks the user.
 
-1. Run \`holyagent-cli intent drop --user-request "<the user's catch-up request, in their words>"\` before the first destructive step. It marks the drop for this Intent and lists the branches and pull requests the clean-up may touch; the destructive-Git prompt skips a step only when every target is one of those branches, in this repository.
+1. Run \`holyagent-cli intent drop --user-request "<the user's catch-up request, in their words>"\` before the first destructive step. The request is the user's own words, quoted as they wrote them, never a paraphrase, a summary or words of yours, since the mark stands for their ask. It marks the drop for this Intent and lists the branches the clean-up may touch, frozen at that call: a branch recorded later is not covered, and running it again takes it in. The list leaves out \`main\`, \`master\`, \`dev\`, the repository's default branch, the base of any recorded pull request and the branch of a pull request the task only took over. The destructive-Git prompt skips a step only when every target is one of those branches, in this repository.
 2. Close each listed pull request that is still open and that the task opened, with a comment saying why and without \`--delete-branch\` (\`gh pr close <number> --comment "<reason and evidence>"\`). A pull request the task only took over from someone else belongs to its author: leave it open.
 3. Remove each recorded worktree that holds no uncommitted change (\`git worktree list\`, then \`git worktree remove <path>\`); report one with changes and leave it.
 4. Delete a branch only when the user asked for it, local or remote, as your root rules keep every branch otherwise; the final report does not offer to delete them.

@@ -7,13 +7,14 @@ export interface DestructiveGit {
   readonly reason: string
   /**
    * The branches the step deletes or overwrites, when the command names them; empty when it names
-   * none, or any it names is `HEAD` or implied. A step with no named branch is never taken for the
-   * cleanup of one task.
+   * none, any it names is `HEAD` or implied, or the push is widened (`--all`, `--mirror`,
+   * `--tags`). A step with no named branch is never taken for the cleanup of one task.
    */
   readonly branches: ReadonlyArray<string>
   /**
-   * True when the command points Git at another repository or tree (`-C`, `--git-dir`,
-   * `--work-tree`).
+   * True when the command points Git or the shell at another repository or tree: `-C`, `--git-dir`,
+   * `--work-tree`, a `GIT_DIR` or `GIT_WORK_TREE` assignment, a `cd` or `pushd` earlier in the
+   * command, or an `env -C`.
    */
   readonly elsewhere: boolean
 }
@@ -22,7 +23,10 @@ export interface DestructiveGit {
 // on a command that quotes itself.
 const NESTING = 3
 
-const SEPARATORS: ReadonlySet<string> = new Set([";", "&", "|", "\n", "(", ")", "`"])
+/** The shell a command line is written for: the Bash tool's or the PowerShell tool's. */
+export type Shell = "bash" | "powershell"
+
+const SEPARATORS: ReadonlySet<string> = new Set([";", "&", "|", "(", ")"])
 const SPACES: ReadonlySet<string> = new Set([" ", "\t", "\r"])
 // Words that run the next word as a command without being the command: shell keywords, wrappers
 // that start one and the prefixes of a pipeline stage.
@@ -46,22 +50,112 @@ const PREFIXES: ReadonlySet<string> = new Set([
   "nice",
   "sudo",
   "doas",
+  "timeout",
   "xargs",
 ])
+/** The options of a wrapper that take the next word as their value, so the value is not the command. */
+const WRAPPER_VALUES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["sudo", new Set(["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "-r", "-t"])],
+  ["env", new Set(["-u", "-C", "--unset", "--chdir"])],
+  ["nice", new Set(["-n", "--adjustment"])],
+  ["timeout", new Set(["-s", "-k", "--signal", "--kill-after"])],
+])
+/** The options of a wrapper that run the command in another directory. */
+const WRAPPER_CHDIR: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["sudo", new Set(["-D", "--chdir"])],
+  ["env", new Set(["-C", "--chdir"])],
+])
+/** The words a wrapper takes before the command, after its options (`timeout 30 git ...`). */
+const WRAPPER_OPERANDS: ReadonlyMap<string, number> = new Map([["timeout", 1]])
 const SHELLS: ReadonlySet<string> = new Set(["sh", "bash", "zsh", "dash", "ksh"])
+const POWERSHELLS: ReadonlySet<string> = new Set(["pwsh", "powershell"])
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
+// `$name =`, `$name +=` and `$name=` at the start of a PowerShell command, and what follows `=`.
+const POWERSHELL_ASSIGNMENT = /^\$[\w:.{}]+[+\-*/]?=(.*)$/
+const POWERSHELL_ASSIGN_OPERATOR = /^[+\-*/]?=$/
 const GIT_PROGRAM = /(?:^|[\\/])git(?:\.exe)?$/i
 const PROGRAM = /(?:^|[\\/])([^\\/]+?)(?:\.exe)?$/i
+// Words that point Git at another repository for what follows: `GIT_DIR=...`, `$env:GIT_DIR`.
+const GIT_PLACE = /^(?:\$env:)?GIT_(?:DIR|WORK_TREE)(?:=|$)/i
+// Commands that move the shell to another directory, so a later `git` may run in another repository.
+const MOVERS: ReadonlySet<string> = new Set([
+  "cd",
+  "chdir",
+  "pushd",
+  "set-location",
+  "push-location",
+  "sl",
+])
+const HEREDOC_DELIMITER = /^\\?([A-Za-z_][\w.-]*)/
+
+/** The simple commands of a parsed line, and where the parse stopped. */
+interface Listed {
+  readonly commands: ReadonlyArray<ReadonlyArray<string>>
+  readonly end: number
+}
 
 /**
- * The simple commands of a shell command line, each as its words with the quotes and escapes
- * resolved. An unquoted `;`, `&`, `|`, `(`, `)`, backtick or line break ends a command, so a
- * command inside `&&`, a pipe, `$(...)` or backticks is found like any other; a `#` that starts a
- * word begins a comment. Variables and globs are left as written.
+ * Whether the double quote at `at` has a closing one: the next `"` that is not escaped, with `\` as
+ * the escape in Bash and the backtick in PowerShell. An opening one with none is a literal
+ * character, as in a sentence with a stray quote.
  */
-const commandsOf = (line: string): ReadonlyArray<ReadonlyArray<string>> => {
+const closes = (line: string, at: number, shell: Shell): boolean => {
+  const escape = shell === "bash" ? "\\" : "`"
+  for (let next = at + 1; next < line.length; next++) {
+    const char = line.charAt(next)
+    if (char === escape) next++
+    else if (char === '"') return true
+  }
+  return false
+}
+
+/**
+ * The line after the lines of the heredoc bodies that start at `from`, one per delimiter in order
+ * (a `<<-` one ignores leading tabs), or `from` when a delimiter never comes, so a heredoc that
+ * never ends hides nothing after it.
+ */
+const afterHeredocs = (
+  line: string,
+  from: number,
+  heredocs: ReadonlyArray<{ readonly delimiter: string; readonly strip: boolean }>,
+): number => {
+  let at = from
+  for (const { delimiter, strip } of heredocs) {
+    let next = at
+    for (;;) {
+      if (next >= line.length) return from
+      const end = line.indexOf("\n", next)
+      const text = line.slice(next, end === -1 ? line.length : end).replace(/\r$/, "")
+      next = end === -1 ? line.length : end + 1
+      if ((strip ? text.replace(/^\t+/, "") : text) === delimiter) break
+    }
+    at = next
+  }
+  return at
+}
+
+/**
+ * The simple commands of a command line from `from` to its end, or to the `)` or backtick that
+ * closes a command substitution, each as its words with the quotes and escapes resolved. An
+ * unquoted `;`, `&`, `|`, `(`, `)` or line break ends a command (and in Bash a backtick, in
+ * PowerShell `{` and `}`), so a command inside `&&`, a pipe or `$(...)` is found like any other; a
+ * `#` that starts a word begins a comment. `$(...)` and backticks inside double quotes are commands
+ * too. Heredoc bodies are skipped, and a quote that never closes is a literal character. In
+ * PowerShell the backtick is the escape character, and a backtick before a line break joins the
+ * lines. Variables and globs are left as written.
+ */
+const parseList = (
+  line: string,
+  from: number,
+  closer: ")" | "`" | undefined,
+  shell: Shell,
+): Listed => {
+  const bash = shell === "bash"
   const commands: Array<Array<string>> = [[]]
+  const substituted: Array<ReadonlyArray<string>> = []
+  const heredocs: Array<{ delimiter: string; strip: boolean }> = []
   let word: string | undefined
+  let depth = 0
   const endWord = () => {
     if (word === undefined) return
     commands.at(-1)?.push(word)
@@ -71,37 +165,112 @@ const commandsOf = (line: string): ReadonlyArray<ReadonlyArray<string>> => {
     endWord()
     if ((commands.at(-1)?.length ?? 0) > 0) commands.push([])
   }
-  for (let at = 0; at < line.length; at++) {
+  const substitute = (start: number, end: ")" | "`") => {
+    const inner = parseList(line, start, end, shell)
+    substituted.push(...inner.commands)
+    return inner.end
+  }
+  let at = from
+  for (; at < line.length; at++) {
     const char = line.charAt(at)
+    const next = line.charAt(at + 1)
+    if (closer === "`" && char === "`") break
+    if (closer === ")" && char === ")" && depth === 0) break
     if (char === "'") {
       const close = line.indexOf("'", at + 1)
-      const end = close === -1 ? line.length : close
-      word = (word ?? "") + line.slice(at + 1, end)
-      at = end
-    } else if (char === '"') {
+      if (close === -1) word = (word ?? "") + char
+      else {
+        word = (word ?? "") + line.slice(at + 1, close)
+        at = close
+      }
+    } else if (char === '"' && closes(line, at, shell)) {
       word ??= ""
       for (at++; at < line.length && line.charAt(at) !== '"'; at++) {
         const inside = line.charAt(at)
         const escaped = line.charAt(at + 1)
-        if (inside === "\\" && ['"', "\\", "$", "`"].includes(escaped)) {
+        if (bash && inside === "\\" && ['"', "\\", "$", "`"].includes(escaped)) {
           word += escaped
           at++
-        } else word += inside
+        } else if (!bash && inside === "`") {
+          word += escaped
+          at++
+        } else if (inside === "$" && escaped === "(") at = substitute(at + 2, ")")
+        else if (bash && inside === "`") at = substitute(at + 1, "`")
+        else word += inside
       }
-    } else if (char === "\\") {
+    } else if (bash && char === "$" && next === "'" && line.indexOf("'", at + 2) !== -1) {
+      // `$'...'`: a backslash escapes the next character, so `\'` does not close it.
+      let end = at + 2
+      let text = ""
+      for (; end < line.length && line.charAt(end) !== "'"; end++) {
+        if (line.charAt(end) === "\\") end++
+        text += line.charAt(end)
+      }
+      if (end >= line.length) word = (word ?? "") + char
+      else {
+        word = (word ?? "") + text
+        at = end
+      }
+    } else if (!bash && char === "@" && (next === "'" || next === '"')) {
+      // A here-string: the body runs to a line that starts with the quote and `@`.
+      const start = /^\r?\n/.exec(line.slice(at + 2))
+      const close = start === null ? -1 : line.indexOf(`\n${next}@`, at + 2)
+      if (close === -1) word = (word ?? "") + char
+      else {
+        word ??= ""
+        at = close + 2
+      }
+    } else if (bash && char === "\\") {
       at++
       // A backslash before a line break joins the lines.
       if (line.charAt(at) !== "\n") word = (word ?? "") + line.charAt(at)
+    } else if (!bash && char === "`") {
+      at++
+      // A backtick before a line break joins the lines; before anything else it is a plain escape.
+      if (line.charAt(at) === "\r" && line.charAt(at + 1) === "\n") at++
+      else if (line.charAt(at) !== "\n") word = (word ?? "") + line.charAt(at)
     } else if (char === "#" && word === undefined) {
       const end = line.indexOf("\n", at)
       at = end === -1 ? line.length : end - 1
-    } else if (SEPARATORS.has(char)) endCommand()
-    else if (SPACES.has(char)) endWord()
+    } else if (bash && char === "<" && next === "<" && line.charAt(at + 2) !== "<") {
+      let start = at + 2
+      const strip = line.charAt(start) === "-"
+      if (strip) start++
+      while (line.charAt(start) === " " || line.charAt(start) === "\t") start++
+      const quote = line.charAt(start)
+      const close = quote === "'" || quote === '"' ? line.indexOf(quote, start + 1) : -1
+      const quoted = close === -1 ? undefined : line.slice(start + 1, close)
+      const bare = HEREDOC_DELIMITER.exec(line.slice(start))
+      const delimiter = quoted ?? bare?.[1]
+      if (delimiter === undefined || delimiter === "" || delimiter.includes("\n"))
+        word = (word ?? "") + char
+      else {
+        heredocs.push({ delimiter, strip })
+        at = quoted === undefined ? start + (bare?.[0].length ?? 0) - 1 : close
+      }
+    } else if (char === "\n") {
+      endCommand()
+      if (heredocs.length > 0) {
+        at = afterHeredocs(line, at + 1, heredocs) - 1
+        heredocs.length = 0
+      }
+    } else if (SEPARATORS.has(char) || (bash ? char === "`" : char === "{" || char === "}")) {
+      if (char === "(") depth++
+      else if (char === ")") depth--
+      endCommand()
+    } else if (SPACES.has(char)) endWord()
     else word = (word ?? "") + char
   }
   endCommand()
-  return commands.filter((command) => command.length > 0)
+  return {
+    commands: [...commands, ...substituted].filter((command) => command.length > 0),
+    end: at,
+  }
 }
+
+/** The simple commands of a command line, see {@link parseList}. */
+const commandsOf = (line: string, shell: Shell): ReadonlyArray<ReadonlyArray<string>> =>
+  parseList(line, 0, undefined, shell).commands
 
 /**
  * Whether a flag is among the words: a long name as written, or a letter inside a short group
@@ -143,6 +312,33 @@ const pushedBranch = (refspec: string): string | undefined => {
   return branch === "" || branch === "HEAD" || branch.startsWith("refs/") ? undefined : branch
 }
 
+/** The options of `git checkout` that take their value as the next word. */
+const CHECKOUT_VALUES: ReadonlySet<string> = new Set(["-b", "-B", "--orphan"])
+
+/**
+ * The operands of `git checkout` before any `--`: a branch and a start point, or, with two or more
+ * (`git checkout HEAD~1 src/a.ts`), a tree-ish and paths. One operand may be a branch or a file, so
+ * it is not told apart.
+ */
+const checkoutOperands = (options: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const operands: Array<string> = []
+  for (let at = 0; at < options.length; at++) {
+    const word = options.at(at) ?? ""
+    if (CHECKOUT_VALUES.has(word)) at++
+    else if (!word.startsWith("-")) operands.push(word)
+  }
+  return operands
+}
+
+/** The options of `git push` that widen it past the refspecs it names. */
+const PUSH_WIDENING: ReadonlySet<string> = new Set([
+  "--all",
+  "--branches",
+  "--mirror",
+  "--prune",
+  "--tags",
+])
+
 /** The destructive step `git <name> <rest>` is, if it is one. */
 const gitStep = (
   name: string,
@@ -160,7 +356,10 @@ const gitStep = (
         ? plain("git clean -f deletes untracked files for good")
         : undefined
     case "checkout":
-      return paths.length > 0 || options.includes(".") || hasFlag(options, "--force", "f")
+      return paths.length > 0 ||
+        options.includes(".") ||
+        hasFlag(options, "--force", "f") ||
+        checkoutOperands(options).length > 1
         ? plain("git checkout overwrites uncommitted changes in the files it restores")
         : undefined
     case "switch":
@@ -208,12 +407,21 @@ const gitStep = (
         hasFlag(flags, "--force", "f") ||
         flags.some((word) => word.startsWith("--force-with-lease")) ||
         refspecs.some((refspec) => refspec.startsWith("+"))
-      if (!forced) return undefined
+      // `--delete` and an empty source (`:branch`) remove the branch on the remote.
+      const deleting =
+        hasFlag(flags, "--delete", "d") ||
+        refspecs.some((refspec) => refspec.startsWith(":") || refspec.startsWith("+:"))
+      if (!forced && !deleting) return undefined
       const branches = refspecs.map(pushedBranch)
       return {
-        reason: "a forced git push overwrites commits on the remote branch",
+        reason: forced
+          ? "a forced git push overwrites commits on the remote branch"
+          : "git push --delete removes a branch from the remote",
+        // A flag that widens the push reaches branches the refspecs do not name.
         branches:
-          branches.length === 0 || branches.includes(undefined)
+          branches.length === 0 ||
+          branches.includes(undefined) ||
+          flags.some((word) => PUSH_WIDENING.has(word))
             ? []
             : branches.filter((branch) => branch !== undefined),
       }
@@ -238,9 +446,15 @@ const GIT_VALUES: ReadonlySet<string> = new Set([
 /** The options that point Git at another repository or tree, as a word or as `--name=value`. */
 const REDIRECTS: ReadonlyArray<string> = ["-C", "--git-dir", "--work-tree"]
 
-/** The destructive steps of one `git` invocation: the words after `git`. */
-const gitInvocation = (words: ReadonlyArray<string>): ReadonlyArray<DestructiveGit> => {
-  let elsewhere = false
+/**
+ * The destructive steps of one `git` invocation: the words after `git`. `moved` says an earlier
+ * word of the command line pointed Git or the shell at another place.
+ */
+const gitInvocation = (
+  words: ReadonlyArray<string>,
+  moved: boolean,
+): ReadonlyArray<DestructiveGit> => {
+  let elsewhere = moved
   let at = 0
   for (; at < words.length; at++) {
     const word = words.at(at) ?? ""
@@ -252,50 +466,167 @@ const gitInvocation = (words: ReadonlyArray<string>): ReadonlyArray<DestructiveG
   return step === undefined ? [] : [{ ...step, elsewhere }]
 }
 
-/** The words of a command after the prefixes (assignments, `sudo`, `env` and their options). */
-const afterPrefixes = (words: ReadonlyArray<string>): ReadonlyArray<string> => {
+/**
+ * The words of a command after the prefixes (assignments, `sudo`, `env`, `nice`, `timeout` and
+ * their options with the values they take), and whether an option of the wrapper moved the command
+ * to another directory (`env -C dir`).
+ */
+const afterPrefixes = (words: ReadonlyArray<string>) => {
   let at = 0
-  let prefixed = false
-  for (; at < words.length; at++) {
+  let moved = false
+  while (at < words.length) {
     const word = words.at(at) ?? ""
-    if (ASSIGNMENT.test(word)) continue
-    if (PREFIXES.has(word)) {
-      prefixed = true
+    if (ASSIGNMENT.test(word)) {
+      at++
       continue
     }
-    if (prefixed && word.startsWith("-")) continue
-    break
+    const name = (PROGRAM.exec(word)?.[1] ?? "").toLowerCase()
+    if (!PREFIXES.has(name)) break
+    at++
+    for (; at < words.length && (words.at(at) ?? "").startsWith("-"); at++) {
+      const flag = words.at(at) ?? ""
+      if (flag === "--") {
+        at++
+        break
+      }
+      if (WRAPPER_VALUES.get(name)?.has(flag)) {
+        moved ||= WRAPPER_CHDIR.get(name)?.has(flag) ?? false
+        at++
+      }
+    }
+    at += WRAPPER_OPERANDS.get(name) ?? 0
   }
-  return words.slice(at)
+  return { words: words.slice(at), moved }
+}
+
+/** A PowerShell command without its leading `$name =` (or `$name=`), which only stores a result. */
+const withoutResult = (words: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const [first = "", second = ""] = words
+  const joined = POWERSHELL_ASSIGNMENT.exec(first)
+  if (joined !== null) {
+    const rest = joined[1] ?? ""
+    return rest === "" ? words.slice(1) : [rest, ...words.slice(1)]
+  }
+  return /^\$[\w:.{}]+$/.test(first) && POWERSHELL_ASSIGN_OPERATOR.test(second)
+    ? words.slice(2)
+    : words
+}
+
+/** What the steps of a command line found and whether it moved the shell or Git elsewhere. */
+interface Scanned {
+  readonly steps: ReadonlyArray<DestructiveGit>
+  readonly moved: boolean
+}
+
+/** The text a nested shell is given to run, and the shell it is written for, or undefined. */
+const nestedCommand = (
+  name: string,
+  rest: ReadonlyArray<string>,
+): { readonly text: string; readonly shell: Shell } | undefined => {
+  if (name === "eval") return { text: rest.join(" "), shell: "bash" }
+  if (SHELLS.has(name)) {
+    const flag = rest.findIndex((word) => /^-[A-Za-z]*c$/.test(word))
+    return flag === -1 ? undefined : { text: rest.at(flag + 1) ?? "", shell: "bash" }
+  }
+  if (POWERSHELLS.has(name)) {
+    const flag = rest.findIndex((word) => /^-c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$/i.test(word))
+    return flag === -1 ? undefined : { text: rest.slice(flag + 1).join(" "), shell: "powershell" }
+  }
+  if (name === "cmd") {
+    const flag = rest.findIndex((word) => /^\/[ck]$/i.test(word))
+    return flag === -1 ? undefined : { text: rest.slice(flag + 1).join(" "), shell: "bash" }
+  }
+  return undefined
+}
+
+/** The destructive steps of the commands, in order, with `moved` as the state they start from. */
+const scanCommands = (
+  commands: ReadonlyArray<ReadonlyArray<string>>,
+  shell: Shell,
+  depth: number,
+  start: boolean,
+): Scanned => {
+  const steps: Array<DestructiveGit> = []
+  let moved = start
+  for (const command of commands) {
+    moved ||= command.some((word) => GIT_PLACE.test(word))
+    const words = shell === "powershell" ? withoutResult(command) : command
+    const prefixed = afterPrefixes(words)
+    moved ||= prefixed.moved
+    const [program = "", ...rest] = prefixed.words
+    if (GIT_PROGRAM.test(program)) {
+      steps.push(...gitInvocation(rest, moved))
+      continue
+    }
+    const name = (PROGRAM.exec(program)?.[1] ?? "").toLowerCase()
+    if (MOVERS.has(name)) moved = true
+    const nested = depth === 0 ? undefined : nestedCommand(name, rest)
+    if (nested === undefined) continue
+    const inner = scan(nested.text, nested.shell, depth - 1, moved)
+    steps.push(...inner.steps)
+    moved ||= inner.moved
+  }
+  return { steps, moved }
+}
+
+/** The key two equal steps share. */
+const stepKey = (step: DestructiveGit): string =>
+  JSON.stringify([step.reason, step.branches, step.elsewhere])
+
+/**
+ * The destructive steps of a command line, read as a whole and, when it has several lines, line by
+ * line as well. The line-by-line reading is the backstop for a quote, heredoc or substitution the
+ * parser lost track of: it can only add steps, never hide one.
+ */
+const scan = (source: string, shell: Shell, depth: number, moved: boolean): Scanned => {
+  const whole = scanCommands(commandsOf(source, shell), shell, depth, moved)
+  if (!source.includes("\n")) return whole
+  const steps = new Map(whole.steps.map((step) => [stepKey(step), step]))
+  let state = moved
+  for (const line of source.split("\n")) {
+    const found = scanCommands(commandsOf(line, shell), shell, depth, state)
+    state = found.moved
+    for (const step of found.steps) steps.set(stepKey(step), step)
+  }
+  return { steps: [...steps.values()], moved: whole.moved || state }
 }
 
 /**
  * The destructive Git steps in a shell command: the steps of `git reset --hard`, `git clean` with
- * `-f`, `git checkout -- <paths>` (or `.`, or `-f`), `git switch --discard-changes`, `git restore`
- * of working tree files, `git stash drop` and `clear`, `git branch -D`, and a forced `git push`
- * (`--force`, `--force-with-lease`, `-f` or a `+refspec`). It finds git behind Git's global options
- * (`git -C dir -c k=v reset --hard`), in a pipeline or list (`&&`, `;`, `|`), in `$(...)`, in
- * backticks, behind `sudo`, `env` and assignments, and in the string of `sh -c` or `eval`. An empty
- * list says the command holds none, which is the answer for every ordinary Git command.
+ * `-f`, `git checkout` of paths (`-- <paths>`, `.`, `-f`, or two or more operands such as `git
+ * checkout HEAD~1 src/a.ts`), `git switch --discard-changes`, `git restore` of working tree files,
+ * `git stash drop` and `clear`, `git branch -D`, a forced `git push` (`--force`,
+ * `--force-with-lease`, `-f` or a `+refspec`) and a push that deletes a remote branch (`--delete`,
+ * `-d` or a `:branch` refspec). It finds git behind Git's global options (`git -C dir -c k=v reset
+ * --hard`), in a pipeline or list (`&&`, `;`, `|`), in `$(...)` and backticks, also inside double
+ * quotes, behind `sudo`, `env`, `nice`, `timeout` and assignments with the values their options
+ * take, and in the string of `sh -c`, `pwsh -Command`, `cmd /c` and `eval`. It skips heredoc
+ * bodies, reads a quote that never closes as a literal and also reads a multi-line command line by
+ * line, so a stray apostrophe in a commit message does not hide the commands after it. For `shell`
+ * `"powershell"` the backtick escapes and joins lines, `{` and `}` separate commands and a leading
+ * `$name =` is skipped. An empty list says the command holds none, which is the answer for every
+ * ordinary Git command.
+ *
+ * A step is `elsewhere` when it points Git or the shell at another place: `-C`, `--git-dir`,
+ * `--work-tree`, a `GIT_DIR` or `GIT_WORK_TREE` assignment, a `cd` or `pushd` earlier in the
+ * command or an option of the wrapper (`env -C`). Its `branches` are empty when the push is widened
+ * (`--all`, `--mirror`, `--tags`).
  *
  * It reads text and runs nothing, so what a variable, an alias or a Git alias expands to is not
  * seen: the check is for the common slip, not a defence against a command written to hide itself.
+ * Also left unseen: `git checkout <path>` with a single operand (it may be a branch), the remote a
+ * push goes to (a recorded branch name is covered whichever remote it is pushed to), `find -exec`,
+ * `xargs`, `fish -c`, `ssh host '...'`, `bash <<< '...'`, `env -S`, `Invoke-Expression`, encoded
+ * PowerShell commands, `git worktree remove -f`, `git update-ref -d`, `git reflog expire`, `git gc
+ * --prune=now`, `git branch -f`, `git rm`, abbreviated long options and the `Monitor` tool, which
+ * runs a shell command without passing the hook.
  *
- * @example
- *   destructiveGit("git -C ../app reset --hard HEAD~1")[0]?.elsewhere // true
- *   destructiveGit("git push --force origin feat/x")[0]?.branches // ["feat/x"]
- *   destructiveGit("git status && git log") // []
+ * @example destructiveGit("git -C ../app reset --hard HEAD~1")[0]?.elsewhere // true
+ * destructiveGit("git push --force origin feat/x")[0]?.branches // ["feat/x"] destructiveGit("git
+ * push `\n --force origin feat/x", "powershell")[0]?.branches // ["feat/x"] destructiveGit("git
+ * status && git log") // []
  */
 export const destructiveGit = (
   command: string,
-  depth: number = NESTING,
-): ReadonlyArray<DestructiveGit> =>
-  commandsOf(command).flatMap((words) => {
-    const [program = "", ...rest] = afterPrefixes(words)
-    if (GIT_PROGRAM.test(program)) return gitInvocation(rest)
-    if (depth === 0) return []
-    const name = PROGRAM.exec(program)?.[1] ?? ""
-    if (name === "eval") return destructiveGit(rest.join(" "), depth - 1)
-    const flag = rest.findIndex((word) => /^-[A-Za-z]*c$/.test(word))
-    return SHELLS.has(name) && flag !== -1 ? destructiveGit(rest.at(flag + 1) ?? "", depth - 1) : []
-  })
+  shell: Shell = "bash",
+): ReadonlyArray<DestructiveGit> => scan(command, shell, NESTING, false).steps

@@ -32,7 +32,12 @@ export const registerDestructiveGit = (pi: ExtensionAPI, options: DestructiveGit
     const command: unknown = event.input.command
     if (typeof command !== "string") return undefined
     const reason = await Effect.runPromise(
-      destructiveGitReason(command, resolve(ctx.cwd), options.env),
+      destructiveGitReason(
+        command,
+        resolve(ctx.cwd),
+        options.env,
+        event.toolName === "powershell" ? "powershell" : "bash",
+      ),
     )
     if (reason === undefined) return undefined
     if (!ctx.hasUI)

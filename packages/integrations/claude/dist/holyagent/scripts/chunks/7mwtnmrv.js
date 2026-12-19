@@ -5074,12 +5074,17 @@ var pullsOf = (links, intentId) => {
   }
   return [...latest.values()].toSorted((a, b) => a.number - b.number);
 };
-var droppableBranches = (links, intentId) => {
-  const pulls = pullsOf(links, intentId);
-  const bases = new Set(pulls.flatMap(({ base }) => base === undefined ? [] : [base]));
-  return [
-    ...new Set([...branchesOf(links, intentId), ...pulls.map(({ branch }) => branch)])
-  ].filter((branch) => !bases.has(branch));
+var SHARED_BRANCHES = ["main", "master", "dev"];
+var droppableBranches = (links, intentId, known = []) => {
+  const created = new Set(links.pulls.filter(({ created }) => created).map(({ number }) => number));
+  const own = links.pulls.filter((record) => record.intentId === intentId && record.created);
+  const kept = new Set([
+    ...SHARED_BRANCHES,
+    ...known,
+    ...links.pulls.flatMap(({ base }) => base === undefined ? [] : [base]),
+    ...links.pulls.filter(({ number }) => !created.has(number)).map(({ branch }) => branch)
+  ]);
+  return [...new Set([...branchesOf(links, intentId), ...own.map(({ branch }) => branch)])].filter((branch) => !kept.has(branch));
 };
 
 import { readdir as readdir8, rm as rm8 } from "fs/promises";
@@ -10263,7 +10268,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./0ds7qv81.js"));
+var setupCommands = () => promise(() => import("./8prdkg1r.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

@@ -83,6 +83,21 @@ describe("destructive Git on Pi asks in the confirmation dialog", () => {
     expect(pi.dialogs).toEqual([{ title: "Destructive Git", message: REASON }])
   })
 
+  test("a powershell call is read as PowerShell, where the backtick joins lines", async () => {
+    const pi = register()
+    const command = "git push `\n  --force-with-lease origin feat/x"
+    expect(await pi.call(command, { tool: "powershell", answer: false })).toMatchObject({
+      block: true,
+    })
+    expect(pi.dialogs).toHaveLength(1)
+    expect(
+      await pi.call("$out = git clean -fd", { tool: "powershell", answer: false }),
+    ).toMatchObject({
+      block: true,
+    })
+    expect(pi.dialogs).toHaveLength(2)
+  })
+
   test("a step that is not confirmed does not run, and says so", async () => {
     const pi = register()
     expect(await pi.call("git reset --hard", { answer: false })).toEqual({
