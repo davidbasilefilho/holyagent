@@ -1,0 +1,57 @@
+{
+  "id": "assignment-0mxura2qh-4lg3",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security reviewer",
+    "kind": "reader",
+    "focus": "the destructive-git hook and the drop mark"
+  },
+  "slug": "review-at-critical-depth-the-new",
+  "objective": "Review, at critical depth, the new destructive-Git ask hook (Claude plugin PreToolUse and Pi tool_call handler) and the `intent drop` mark that exempts recorded branches during a catch-up drop, for ways the protection can be bypassed or the exemption abused.",
+  "state": "Running",
+  "scope": [
+    "Range: origin/dev...HEAD on branch feat/destructive-git-catch-up (HEAD is a merge of dev into the feature commit). The source diff without generated output is in /tmp/claude-0/s/524566509227/scratchpad/hook-review.diff; read the files at HEAD for context.",
+    "Main files: packages/runtime/src/vcs/destructive.ts (detector), packages/runtime/src/cli/destructive-git-hook.ts and destructive-git-main.ts, packages/runtime/src/cli/hook.ts, packages/core/src/state/drops.ts (drop mark), packages/core/src/domain/links.ts (droppableBranches), packages/runtime/src/cli/intent.ts (intent drop --user-request), packages/integrations/claude/src/generate.ts (hook registration with if: Bash(*git*) / PowerShell(*git*)), packages/integrations/pi/src/destructive-git.ts and extension.ts, and the tests destructive-git.test.ts, destructive-git-hook.test.ts and the Pi destructive-git.test.ts.",
+    "Design intent (approved by the maintainer): the hook asks for confirmation and never denies; it is a guard against an agent's unrequested destructive step, not a sandbox, so a command that hides git entirely (an alias, a script) is a documented limit, not a blocker. The exemption must only ever skip the prompt for steps whose every target is a branch recorded on the Intent in use while a drop the user asked for is marked; anything else must still ask.",
+    "Look for: an exemption that covers more than recorded branches (a base branch, main/dev, a branch another person owns, a PR base, a crafted refspec like +src:dst or :dst deletes, names with globs or option-like text); a mark that can be set without the user's request or outlive its window or Intent; parsing that lets a destructive step through without asking in plausible agent-written spellings (git -C, -c, env, sudo, sh -c, subshells, chained commands, quoting, uppercase, PowerShell); hook failure modes that silently pass; a write outside .holyagent state; and the Pi no-UI case (blocks instead of asking)."
+  ],
+  "constraints": [
+    "Read-only: change no files and make no version-control writes.",
+    "Back each finding with file and line and a concrete command or input that shows it, and mark it blocking or not; a theoretical concern without a plausible input is non-blocking.",
+    "This repository has CI; you may run the targeted tests of these files with the scratchpad bin first on PATH (export PATH=/tmp/claude-0/s/524566509227/scratchpad/bin:$PATH), but not the full suite."
+  ],
+  "criteria": [
+    {
+      "text": "No plausible input lets the exemption skip the prompt for a branch not recorded on the Intent in use, or outside a user-requested drop window",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No plausible agent-written spelling of the covered destructive commands passes without the prompt, beyond the documented limits",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Failure modes and the Pi no-UI behavior are stated and safe",
+      "blocking": false,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings",
+    "checks-run"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxupuqlu-8jic"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T18:33:52.217Z"
+  },
+  "createdAt": "2026-12-19T18:33:52.217Z"
+}
