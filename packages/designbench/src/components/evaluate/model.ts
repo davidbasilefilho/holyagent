@@ -2,7 +2,7 @@ import { IconCircleCheck, IconCircleDashed, IconFlag, IconProgress } from "@tabl
 
 import { CONDITIONS, VISIONS } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
-import { progressOf, statusKey, statusOf } from "../../shared/evaluation.ts"
+import { progressOf, scoredGroups, statusKey, statusOf } from "../../shared/evaluation.ts"
 import type { Progress, ScoreRow, StatusRow, VisionStatus } from "../../shared/evaluation.ts"
 
 /** One vision of one condition as the evaluator sees it: how far along and its status. */
@@ -13,12 +13,15 @@ export interface VisionEntry {
   readonly status: VisionStatus
 }
 
-/** The order the conditions are listed in on the evaluate page: HolyAgent first. */
-export const EVALUATE_ORDER: ReadonlyArray<Condition> = CONDITIONS.toSorted((a) =>
-  a === "holyagent" ? -1 : 1,
+/**
+ * The conditions a person evaluates: HolyAgent's. The baseline of the same vision opens beside it
+ * to compare against, but it is never scored here, so it is not in the queue.
+ */
+export const EVALUATE_ORDER: ReadonlyArray<Condition> = CONDITIONS.filter(
+  (condition) => condition === "holyagent",
 )
 
-/** Every vision of a round for one evaluator, HolyAgent's first, with progress and status. */
+/** Every vision of a round that is evaluated, for one evaluator, with progress and status. */
 export const visionEntries = (
   scores: ReadonlyArray<ScoreRow>,
   statuses: ReadonlyArray<StatusRow>,
@@ -28,15 +31,15 @@ export const visionEntries = (
   EVALUATE_ORDER.flatMap((condition) =>
     VISIONS.map((vision) => {
       const progress = progressOf(
-        scores
-          .filter(
+        scoredGroups(
+          scores.filter(
             (row) =>
               row.evaluator === evaluator &&
               row.round === round &&
               row.condition === condition &&
               row.vision === vision,
-          )
-          .map((row) => row.criterion),
+          ),
+        ),
       )
       const stored = statuses.find(
         (row) => row.id === statusKey(evaluator, round, condition, vision),

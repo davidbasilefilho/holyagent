@@ -91,3 +91,32 @@ describe("the evaluator-id migration", () => {
     expect(rows).toHaveLength(3)
   })
 })
+
+describe("the group-versus migration", () => {
+  test("keeps every stored score as it was and adds the comparison column, empty", async () => {
+    const binding = memoryD1()
+    const migrations = await Effect.runPromise(readMigrations(join(import.meta.dir, "../drizzle")))
+    const last = migrations.at(-1)
+    expect(last?.name.endsWith("_group_versus")).toBe(true)
+    for (const migration of migrations.slice(0, -1))
+      for (const sql of statementsOf(migration.sql)) binding.sqlite.exec(sql)
+    const now = Date.now()
+    binding.sqlite.exec(
+      `INSERT INTO human_scores (id, evaluator, round, run_id, condition, vision, criterion, score, writer, updated_at)
+       VALUES ('39467981:r:baseline:1:motion', '39467981', 'r', 'run', 'baseline', 1, 'motion', 650, 'davidbasilefilho', ${now})`,
+    )
+    for (const sql of statementsOf(last?.sql ?? "")) binding.sqlite.exec(sql)
+    expect(
+      binding.sqlite.query("SELECT id, criterion, score, versus FROM human_scores").all(),
+    ).toEqual([
+      { id: "39467981:r:baseline:1:motion", criterion: "motion", score: 650, versus: null },
+    ])
+    binding.sqlite.exec(
+      `INSERT INTO human_scores (id, evaluator, round, run_id, condition, vision, criterion, score, versus, writer, updated_at)
+       VALUES ('39467981:r:holyagent:1:look', '39467981', 'r', 'run', 'holyagent', 1, 'look', 800, 'better', 'davidbasilefilho', ${now})`,
+    )
+    expect(
+      binding.sqlite.query("SELECT versus FROM human_scores WHERE criterion = 'look'").get(),
+    ).toEqual({ versus: "better" })
+  })
+})

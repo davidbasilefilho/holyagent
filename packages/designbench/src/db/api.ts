@@ -73,6 +73,7 @@ export const createApiClient = (
         vision: row.vision,
         criterion: row.criterion,
         stars: scoreToStars(row.score),
+        ...(row.versus === undefined ? {} : { versus: row.versus }),
       })
     },
     deleteScore: async (id) => {

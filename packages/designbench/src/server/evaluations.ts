@@ -2,23 +2,25 @@ import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import {
-  CriterionId,
   Evaluation,
   ElementNote,
+  GroupId,
   Region,
   Reply,
+  Versus,
 } from "../../../../scripts/benchmark/scores.ts"
-import { criterionLabel } from "../lib/rubric.ts"
 import {
   mayScore,
   noteKey,
   progressOf,
+  scoredGroups,
   scoreKey,
   starsToScore,
   statusKey,
   STORED_STATUSES,
 } from "../shared/evaluation.ts"
 import type { NoteRow, ScoreRow, StatusRow, StoredStatus } from "../shared/evaluation.ts"
+import { GROUP_IDS, GROUPS, groupById } from "../shared/groups.ts"
 import { CRITERION_IDS } from "../shared/rubric.ts"
 import { rubricVersion, typeOfRun } from "../shared/types.ts"
 import type { TypeId } from "../shared/types.ts"
@@ -30,14 +32,19 @@ const Name = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,
 const Condition = Schema.Literals(["baseline", "holyagent"])
 const Vision = Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 5 }))
 
-/** The body of `PUT /api/scores/:id`: one criterion of one vision of one run, in stars. */
+/**
+ * The body of `PUT /api/scores/:id`: one criterion group of one vision of one run, in stars, and
+ * how the vision compares with the baseline's in that group. Without `versus` the stored mark is
+ * kept, so changing the stars leaves the comparison as it was.
+ */
 export const ScoreWrite = Schema.Struct({
   round: Name,
   condition: Condition,
   runId: Name,
   vision: Vision,
-  criterion: CriterionId,
+  criterion: GroupId,
   stars: Schema.Number,
+  versus: Schema.optionalKey(Versus),
 })
 
 /** The body of `PUT /api/notes/:id`: the dev schema's element note, and where it belongs. */
@@ -72,10 +79,14 @@ export const decode = <S extends Schema.Decoder<unknown>>(
 
 const failure = (detail: string) => (cause: unknown) => new ServerFailure({ detail, cause })
 
-const toScoreRow = (row: typeof humanScores.$inferSelect): ScoreRow => ({
-  ...row,
-  updatedAt: row.updatedAt.getTime(),
-})
+const toScoreRow = (row: typeof humanScores.$inferSelect): ScoreRow => {
+  const { versus, ...rest } = row
+  return {
+    ...rest,
+    ...(versus === "worse" || versus === "equal" || versus === "better" ? { versus } : {}),
+    updatedAt: row.updatedAt.getTime(),
+  }
+}
 
 const parseJson = <A, I>(schema: Schema.Codec<A, I>, text: string | null) =>
   text === null
@@ -126,18 +137,18 @@ export const listNotes = (db: Db): Effect.Effect<ReadonlyArray<NoteRow>, ServerF
     catch: failure("could not read the notes"),
   }).pipe(Effect.flatMap((rows) => Effect.forEach(rows, toNoteRow)))
 
-/** The criteria an evaluator has scored in one vision of one run. */
-const scoredCriteria = (
+/** Every score row an evaluator has in one vision of one run, groups and older criteria alike. */
+const rowsIn = (
   db: Db,
   evaluator: string,
   round: string,
   condition: string,
   vision: number,
-): Effect.Effect<ReadonlySet<string>, ServerFailure> =>
+): Effect.Effect<ReadonlyArray<ScoreRow>, ServerFailure> =>
   Effect.tryPromise({
     try: () =>
       db
-        .select({ criterion: humanScores.criterion })
+        .select()
         .from(humanScores)
         .where(
           and(
@@ -148,14 +159,26 @@ const scoredCriteria = (
           ),
         ),
     catch: failure("could not read the scores of the vision"),
-  }).pipe(Effect.map((rows) => progressOf(rows.map((row) => row.criterion)).scored))
+  }).pipe(Effect.map((rows) => rows.map(toScoreRow)))
+
+/** The groups an evaluator has scored, stars and comparison both, in one vision of one run. */
+const scoredIn = (
+  db: Db,
+  evaluator: string,
+  round: string,
+  condition: string,
+  vision: number,
+): Effect.Effect<ReadonlySet<string>, ServerFailure> =>
+  rowsIn(db, evaluator, round, condition, vision).pipe(
+    Effect.map((rows) => progressOf(scoredGroups(rows)).scored),
+  )
 
 /**
- * Stores one star rating as its 0 to 1000 score, replacing the earlier rating of the same
- * criterion. The path's id must be the key the body derives, so a client cannot write a row under
- * another row's key. Criteria are scored in the rubric's order: a criterion whose predecessors are
- * not all scored is refused, so no criterion is skipped. `evaluator` is the GitHub account id the
- * row is keyed by and `writer` the login it is recorded under.
+ * Stores one star rating as its 0 to 1000 score, replacing the earlier rating of the same group.
+ * The path's id must be the key the body derives, so a client cannot write a row under another
+ * row's key. Groups are scored in order: a group whose predecessors are not all scored (stars and
+ * comparison) is refused, so no group is skipped. `evaluator` is the GitHub account id the row is
+ * keyed by and `writer` the login it is recorded under.
  */
 export const putScore = (
   db: Db,
@@ -178,12 +201,12 @@ export const putScore = (
     )
     if (id !== expected)
       return yield* new BadRequest({ detail: `the id of this score is ${expected}` })
-    const scored = yield* scoredCriteria(db, evaluator, write.round, write.condition, write.vision)
+    const scored = yield* scoredIn(db, evaluator, write.round, write.condition, write.vision)
     if (!mayScore(write.criterion, scored)) {
-      const first = CRITERION_IDS.find((criterion) => !scored.has(criterion)) ?? write.criterion
+      const first = GROUP_IDS.find((group) => !scored.has(group)) ?? write.criterion
       return yield* new Conflict({
         reason: "out-of-order",
-        detail: `score ${criterionLabel(first, typeOfRun(write.runId) ?? "web")} first: criteria are scored in order`,
+        detail: `score ${groupById(first)?.label ?? first} first: groups are scored in order`,
       })
     }
     const updatedAt = new Date()
@@ -196,6 +219,7 @@ export const putScore = (
       vision: write.vision,
       criterion: write.criterion,
       score,
+      versus: write.versus ?? null,
       writer,
       updatedAt,
     }
@@ -206,16 +230,30 @@ export const putScore = (
           .values(values)
           .onConflictDoUpdate({
             target: humanScores.id,
-            set: { runId: write.runId, score, writer, updatedAt },
+            set: {
+              runId: write.runId,
+              score,
+              ...(write.versus === undefined ? {} : { versus: write.versus }),
+              writer,
+              updatedAt,
+            },
           }),
       catch: failure("could not write the score"),
     })
-    return toScoreRow(values)
+    const stored = yield* Effect.tryPromise({
+      try: () => db.select().from(humanScores).where(eq(humanScores.id, id)),
+      catch: failure("could not read the score back"),
+    })
+    const row = stored[0]
+    if (row === undefined)
+      return yield* new ServerFailure({ detail: "the score is missing after the write" })
+    return toScoreRow(row)
   })
 
 /**
- * Removes one star rating of the evaluator. Only the last scored criterion of a vision can go, so
- * removing never opens a gap, and a vision that was marked evaluated is no longer.
+ * Removes one star rating of the evaluator. Only the last scored group of a vision can go, so
+ * removing never opens a gap (a criterion score saved before groups follows the old order), and a
+ * vision that was marked evaluated is no longer.
  */
 export const deleteScore = (
   db: Db,
@@ -233,12 +271,18 @@ export const deleteScore = (
     })
     const row = found[0]
     if (row === undefined) return yield* new NotFound({ detail: "no such score" })
-    const scored = yield* scoredCriteria(db, evaluator, row.round, row.condition, row.vision)
-    const index = CRITERION_IDS.indexOf(row.criterion as (typeof CRITERION_IDS)[number])
-    if (CRITERION_IDS.slice(index + 1).some((criterion) => scored.has(criterion)))
+    const present = new Set(
+      (yield* rowsIn(db, evaluator, row.round, row.condition, row.vision)).map(
+        (stored) => stored.criterion,
+      ),
+    )
+    const order: ReadonlyArray<string> = GROUP_IDS.some((group) => group === row.criterion)
+      ? GROUP_IDS
+      : CRITERION_IDS
+    if (order.slice(order.indexOf(row.criterion) + 1).some((criterion) => present.has(criterion)))
       return yield* new Conflict({
         reason: "out-of-order",
-        detail: "only the last scored criterion can be cleared, or the vision would have a gap",
+        detail: "only the last scored group can be cleared, or the vision would have a gap",
       })
     yield* Effect.tryPromise({
       try: () =>
@@ -361,18 +405,12 @@ export const putStatus = (
     if (id !== expected)
       return yield* new BadRequest({ detail: `the id of this status is ${expected}` })
     if (write.status === "done") {
-      const scored = yield* scoredCriteria(
-        db,
-        evaluator,
-        write.round,
-        write.condition,
-        write.vision,
-      )
-      const missing = CRITERION_IDS.length - scored.size
+      const scored = yield* scoredIn(db, evaluator, write.round, write.condition, write.vision)
+      const missing = GROUP_IDS.length - scored.size
       if (missing > 0)
         return yield* new Conflict({
           reason: "incomplete",
-          detail: `${missing} of ${CRITERION_IDS.length} criteria are still unscored`,
+          detail: `${missing} of ${GROUP_IDS.length} groups are still unscored`,
         })
     }
     const values = {
@@ -429,11 +467,21 @@ export interface RoundExport {
 
 const VISION_TOTAL = 5
 
+/** How many scores a run needs to export: a score and a comparison per group, in every vision. */
+const GROUP_TOTAL = VISION_TOTAL * GROUP_IDS.length
+/** How many criterion scores a run saved before groups needs to export. */
+const CRITERION_TOTAL = VISION_TOTAL * CRITERION_IDS.length
+
+/** The score of one vision and criterion, or of one vision and group, among a run's rows. */
+const scoreAt = (rows: ReadonlyArray<ScoreRow>, vision: number, id: string): ScoreRow | undefined =>
+  rows.find((row) => row.vision === vision && row.criterion === id)
+
 /**
  * Builds the evaluator's `human/<id>.json` for a round from stored rows; `evaluator` is the GitHub
- * account id the rows are keyed by. The dev schema needs every criterion of every vision, so an
- * export with any gap is refused, naming how many scores each run still lacks, instead of written
- * partly.
+ * account id the rows are keyed by. A run is exported by group when every group of every vision has
+ * its stars and its comparison, and by criterion when it holds the fifteen criterion scores of
+ * every vision saved before groups. The dev schema needs every score of every vision, so an export
+ * with any gap is refused, naming how many scores each run still lacks, instead of written partly.
  */
 export const buildExport = (
   evaluator: string,
@@ -444,25 +492,47 @@ export const buildExport = (
   Effect.gen(function* () {
     const mine = scores.filter((row) => row.evaluator === evaluator && row.round === round)
     const byRun = Map.groupBy(mine, (row) => row.runId)
-    const total = VISION_TOTAL * CRITERION_IDS.length
     if (byRun.size === 0)
       return yield* new Conflict({
         reason: "incomplete",
         detail: `${evaluator} has scored nothing in ${round}`,
       })
-    const gaps = [...byRun]
-      .map(
-        ([runId, rows]) =>
-          [
-            runId,
-            total - new Set(rows.map((row) => `${row.vision}/${row.criterion}`)).size,
-          ] as const,
+    /** The cells of a run that are scored, by group when it is scored that way. */
+    const cellsOf = (rows: ReadonlyArray<ScoreRow>) => {
+      const groups = new Set(
+        rows
+          .filter((row) => row.versus !== undefined && GROUP_IDS.some((id) => id === row.criterion))
+          .map((row) => `${row.vision}/${row.criterion}`),
       )
-      .filter(([, lacking]) => lacking > 0)
+      const criteria = new Set(
+        rows
+          .filter((row) => CRITERION_IDS.some((id) => id === row.criterion))
+          .map((row) => `${row.vision}/${row.criterion}`),
+      )
+      return { groups, criteria }
+    }
+    const gaps = [...byRun]
+      .map(([runId, rows]) => {
+        const cells = cellsOf(rows)
+        const byGroup = cells.groups.size === GROUP_TOTAL
+        const legacy = cells.criteria.size === CRITERION_TOTAL
+        const useGroups = cells.groups.size > 0 || cells.criteria.size === 0
+        return {
+          runId,
+          lacking:
+            byGroup || legacy
+              ? 0
+              : useGroups
+                ? GROUP_TOTAL - cells.groups.size
+                : CRITERION_TOTAL - cells.criteria.size,
+          total: useGroups ? GROUP_TOTAL : CRITERION_TOTAL,
+        }
+      })
+      .filter(({ lacking }) => lacking > 0)
     if (gaps.length > 0)
       return yield* new Conflict({
         reason: "incomplete",
-        detail: `the evaluation has gaps: ${gaps.map(([runId, lacking]) => `${runId} lacks ${lacking} of ${total} scores`).join(", ")}`,
+        detail: `the evaluation has gaps: ${gaps.map(({ runId, lacking, total }) => `${runId} lacks ${lacking} of ${total} scores`).join(", ")}`,
       })
     // The file names its evaluator by login, as the committed `human/<id>.json` files do; the rows
     // are keyed by the immutable GitHub id, and each score records the login it was written under.
@@ -470,19 +540,30 @@ export const buildExport = (
     const name = (latest?.writer || evaluator).toLowerCase()
     const runs = []
     for (const [runId, rows] of byRun) {
+      const byGroup = cellsOf(rows).groups.size === GROUP_TOTAL
       runs.push({
         runId,
         visions: Array.from({ length: VISION_TOTAL }, (_, index) => {
           const vision = index + 1
+          const groups = Object.fromEntries(
+            GROUPS.map((group) => {
+              const row = scoreAt(rows, vision, group.id)
+              return [group.id, { score: row?.score ?? 0, versus: row?.versus ?? "equal" }]
+            }),
+          )
           const criteria = Object.fromEntries(
-            CRITERION_IDS.map((id) => [
-              id,
-              {
-                score:
-                  rows.find((row) => row.vision === vision && row.criterion === id)?.score ?? 0,
-                note: "",
-              },
-            ]),
+            GROUPS.flatMap((group) =>
+              group.criteria.map((id) => [
+                id,
+                {
+                  // A criterion carries the score of its group, or its own when it was saved alone.
+                  score: byGroup
+                    ? (groups[group.id]?.score ?? 0)
+                    : (scoreAt(rows, vision, id)?.score ?? 0),
+                  note: "",
+                },
+              ]),
+            ),
           )
           const elementNotes = notes
             .filter(
@@ -504,7 +585,7 @@ export const buildExport = (
               ...(row.pattern === undefined ? {} : { pattern: row.pattern }),
               ...(row.about === undefined ? {} : { about: row.about }),
             }))
-          return { vision, criteria, elementNotes }
+          return { vision, criteria, ...(byGroup ? { groups } : {}), elementNotes }
         }),
       })
     }

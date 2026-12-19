@@ -206,4 +206,29 @@ describe("the evaluator's writes are optimistic", () => {
     expect(visit.collections.humanScores.get(row(400).id)?.score).toBe(400)
     visit.restore()
   })
+
+  test("a comparison with the baseline shows at once, travels with the stars and rolls back when refused", async () => {
+    const group = { ...row(600), criterion: "look" }
+    group.id = scoreKey("39467981", "2026-12-web-2", "holyagent", 1, "look")
+    const state = { rounds: [], scores: [group] as Array<ScoreRow> }
+    const network = site(state)
+    const visit = collectionsOver(memoryDatabase(), network.respond)
+    await readyOrTimeout(visit.collections.humanScores, 3000)
+    const marked = visit.collections.humanScores.update(group.id, (draft) => {
+      draft.versus = "better"
+    })
+    expect(visit.collections.humanScores.get(group.id)?.versus).toBe("better")
+    await marked.when("settled")
+    expect(visit.collections.humanScores.get(group.id)?.versus).toBe("better")
+    expect(state.scores[0]).toMatchObject({ criterion: "look", score: 600, versus: "better" })
+
+    Object.assign(state, { refuse: { status: 401, error: "signed-out" } })
+    const refused = visit.collections.humanScores.update(group.id, (draft) => {
+      draft.versus = "worse"
+    })
+    expect(visit.collections.humanScores.get(group.id)?.versus).toBe("worse")
+    await refused.when("settled").catch(() => undefined)
+    expect(visit.collections.humanScores.get(group.id)?.versus).toBe("better")
+    visit.restore()
+  })
 })

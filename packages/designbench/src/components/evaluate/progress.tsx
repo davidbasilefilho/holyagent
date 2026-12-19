@@ -4,16 +4,16 @@ import { IconArrowRight, IconDownload } from "@tabler/icons-react"
 import { cn } from "../../lib/cn.ts"
 import { CONDITION_LABELS, VISION_COUNT } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
-import { CRITERION_IDS } from "../../shared/rubric.ts"
+import { GROUP_IDS } from "../../shared/groups.ts"
 import { ConditionMark } from "../outcome.tsx"
 import { buttonClass } from "../ui/button.tsx"
 import { LayerClose, Sheet } from "../ui/modal.tsx"
 import { EVALUATE_ORDER } from "./model.ts"
 import type { VisionEntry } from "./model.ts"
 
-const PER_CONDITION = VISION_COUNT * CRITERION_IDS.length
+const PER_CONDITION = VISION_COUNT * GROUP_IDS.length
 
-/** A ring that fills with the share of criteria scored, for the toolbar's progress button. */
+/** A ring that fills with the share of groups scored, for the toolbar's progress button. */
 export function ProgressRing({ share }: { readonly share: number }) {
   const length = 2 * Math.PI * 7
   return (
@@ -35,7 +35,7 @@ export function ProgressRing({ share }: { readonly share: number }) {
 }
 
 /**
- * How far the evaluation of the round is: the criteria scored per condition, the next vision to
+ * How far the evaluation of the round is: the groups scored per condition, the next vision to
  * evaluate, and the evaluation as the benchmark's file once there is one. The toolbar shows only a
  * ring and a fixed label, so the counts live in one place, the sheet, and the toolbar never
  * shifts.
@@ -64,7 +64,7 @@ export function ProgressSheet({
       trigger={
         <button
           type="button"
-          aria-label={`Progress, ${total} of ${all} criteria scored`}
+          aria-label={`Progress, ${total} of ${all} groups scored`}
           className="press inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.875rem] font-semibold text-ink hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-ink/10">
           <ProgressRing share={total / all} />
           <span className="max-lg:sr-only">Progress</span>

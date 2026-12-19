@@ -1,0 +1,1 @@
+ALTER TABLE `human_scores` ADD `versus` text;

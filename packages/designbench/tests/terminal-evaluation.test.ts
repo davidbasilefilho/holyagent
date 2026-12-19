@@ -93,8 +93,9 @@ describe("the run a score belongs to", () => {
 describe("the hints on the evaluate page", () => {
   test("keep the web wording for a web design", () => {
     const hints = evaluationHints("web")
-    expect(hints.notes).toContain("Hold on the design")
-    expect(hints.awaiting).toBe("Hold on the design where the answer belongs")
+    expect(hints.notes).toContain("Drag on the design to note an area")
+    expect(hints.notes).toContain("hold on it")
+    expect(hints.awaiting).toBe("Drag or hold on the design where the answer belongs")
   })
 
   test("name no web-only gesture for a terminal frame, and say how to reach a region", () => {
