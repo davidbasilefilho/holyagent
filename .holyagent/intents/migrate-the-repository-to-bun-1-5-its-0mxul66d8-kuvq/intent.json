@@ -1,0 +1,61 @@
+{
+  "id": "intent-0mxul66d8-kuvq",
+  "slug": "migrate-the-repository-to-bun-1-5-its",
+  "objective": "Migrate the repository to Bun 1.5, its built-in toolchain (bun check, bun lint, bun fmt, bun test) and TypeScript 7.1, keeping the Node fallback covered.",
+  "requirements": [
+    "David: \"ah bun 1.5 lançou então vai ter que trocar o código bun pra isso e no mise também / lembre-se do node fallback. inclusive tem que testar qualquer código específico do bun pra não faltar cobertura do node fallback\"",
+    "David: \"daí bun@1.4 vira bun@1.5\"",
+    "David: \"use bun check no lugar de tsrs / bun lint, bun fmt, etc. troque tsrs e oxc basicamente. se puder usar require-jsdoc perfeito, senão se puder fazer de alguma maneira que possa usar esses benefícios / atualize no repo e adapte o código pra usufruir de tudo bom / não sei se o repo usa vitest, mas se usar tem que migrar pro bun test. e inclusive isso não precisa de node fallback\"",
+    "David: \"então é do mesmo jeito do oxlint perfeito\" (require-jsdoc runs through eslint-plugin-jsdoc as a bun lint JS plugin)",
+    "David: \"lançou o typescript 7.1 btw. tem que usufruir disso\"",
+    "Confirm that bun check keeps up with TypeScript 7.1 before it replaces the checker.",
+    "This session does only this migration; the paused 0.5.1 work stays paused.",
+    "Validation runs in CI; merge the PR into dev when merge ready; merging to main, publishing and pushes to the base branch wait for David's yes; questions for David go through the Claude Duet channel, not by stopping the session."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "0.5.1",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "mise.lock resolves Bun 1.5 and CI runs on it",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "check, lint, fmt and fmt:check run bun check, bun lint and bun fmt; tsrs, oxlint and oxfmt are no longer dependencies",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "require-jsdoc still fails an undocumented export through bun lint",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "Every Bun-specific path of the runtime layer has a node:test case that runs on Node",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "The code adopts what Bun 1.5 and TypeScript 7.1 bring where it helps, and the Bun 1.5 breaking changes are handled",
+        "source": "user",
+        "kind": "rubric"
+      },
+      {
+        "id": "c6",
+        "text": "The PR's CI checks pass on its head",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 6,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-19T15:42:52.604Z"
+}
