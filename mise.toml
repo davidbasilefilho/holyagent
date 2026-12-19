@@ -136,3 +136,12 @@ run = "bun scripts/update-dependencies.ts --check"
 # Starts real Claude Code sessions on the maintainer's login, so it is not part of verify; the guide is docs/benchmark.md.
 description = "Run the frontend benchmark: `run`, `capture` or `view` (arguments go to scripts/benchmark/main.ts; docs/benchmark.md)"
 run = "bun scripts/benchmark/main.ts"
+
+[tasks."history:collect"]
+# Reads GitHub with `gh api` and the fetched origin/dev and origin/holyagent/state refs, so it needs network and a signed-in `gh`; not part of verify. The guide is docs/history-metrics.md.
+description = "Collect a history baseline of merged pull requests into benchmark/history (arguments go to scripts/history/main.ts collect: --since, --cut, --base; docs/history-metrics.md)"
+run = "bun scripts/history/main.ts collect"
+
+[tasks."history:render"]
+description = "Write benchmark/history/README.md from the committed baselines (--check fails when it is out of date; docs/history-metrics.md)"
+run = "bun scripts/history/main.ts render"
