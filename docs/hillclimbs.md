@@ -4,6 +4,8 @@ A saved hillclimb is a hillclimb loop kept for reuse: its objective, its criteri
 
 The first saved hillclimb is the frontend benchmark loop, defined by [`benchmark/hillclimb.md`](../benchmark/hillclimb.md) and described in [benchmark.md](benchmark.md): run a round with the runner, judge it blind, change HolyAgent's instructions to fix what the judge found, run the next round, and stop when the maintainer approves a result.
 
+The second is the instructions loop, defined by [`benchmark/instructions-hillclimb.md`](../benchmark/instructions-hillclimb.md) and described in [ablation.md](ablation.md): change HolyAgent's instructions, measure the change as arms of a registered, blinded ablation against the base commit, prune only by the registered rule, and stop when the maintainer approves a result.
+
 ## The record
 
 A record is `hillclimbs/<name>.json` in the state folder (see [state.md](state.md)), one file per hillclimb, validated with Effect Schema: an unknown field, a bad name or a broken rule is refused when it is saved and again when it is read. `holyagent-cli` is the only way to write one.
