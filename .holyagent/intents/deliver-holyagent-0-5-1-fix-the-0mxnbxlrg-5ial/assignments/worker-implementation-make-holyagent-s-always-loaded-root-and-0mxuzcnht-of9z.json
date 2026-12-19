@@ -10,7 +10,7 @@
   },
   "slug": "make-holyagent-s-always-loaded-root-and",
   "objective": "Make HolyAgent's always-loaded root and specialist instructions say each rule once: merge the duplicate requirement clusters below into the rule that owns each, in requirements/ and in every listed family, so the root and every specialist agent get shorter with no behavior lost.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Approval gates: owner R-OUTWARD. Fold into it R-NOASK-RESERVED, R-SETTINGS-APPROVAL, the approval-gate sentence of R-NAMED, R-BUSY-PARK, the push clause of R-GIT and the first clause of R-MERGEWAIT. The Claude root states hosting-platform settings approval twice and merge authorization three times; after the change each is stated once. Every gate that exists today (merging, publishing, deploying, credentials, third-party messages, destructive steps, hosting-platform settings, HolyAgent settings, force-push and pushes to the base, default or protected branch) must still be stated, because these are safety boundaries.",
     "Answer in the final message: owner R-FINAL. Fold R-ANSWER, R-DIRECT-EVIDENCE, R-VERIFY-REQUEST and R-INTERPRET-REQUEST, which are four overlapping bullets across the User messages and Evidence and steering sections.",
@@ -85,7 +85,65 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-19T22:19:49.362Z"
+    "startedAt": "2026-12-19T22:19:49.362Z",
+    "finishedAt": "2026-12-19T23:02:18.302Z"
+  },
+  "result": "result: Clusters merged in requirements/ and all six families, with coverage.ts and the phrase tests updated. Not done: R-SEARCH with R-S-SEARCH (root/search.md is wired as its own root section in agents.ts, root-prompt.ts and the Codex exact-string edits), the skill-resident folds (left for the skills Assignment), and four plugin.test.ts assertions outside the writer's paths (updated by the root).\n\nevidence:\n1: Each cluster stated once in its owner, in requirements/ and in all six families, except the R-SEARCH/R-S-SEARCH pair, which needs wiring outside the paths. requirements.test.ts passes (26); a per-family script finds no unknown or uncovered ids and no broken phrases.\n2: No behavior, boundary or gate lost: R-OUTWARD lists every gate (merging, publishing, deploying, credentials, third-party messages, destructive steps, hosting-platform settings, force-push, pushes to the base, default or a protected branch) in all six families. Established by reading the diff; an independent review follows.\n3: After the root's rebuild and plugin.test.ts updates: 1636 pass, 0 fail across plugin, requirements, instructions, instruction-behavior, sessioncontext, Pi, Codex, root-question-policy and evals tests.\n4: Claude root 4797 -> 4668 words; Claude specialists -3 words; other families' roots -69 to -142 words, their specialists +6 to +18 words because shared rules now reach both roles from one source. Partly met.\n5: Only requirements, the six families' root/shared/specialist files, coverage.ts and the phrase tests changed; the root added plugin.test.ts, the rebuild and one docs/decisions.md id reference.\n6: Follows each family guide; reviewed by the root on the language rule (fixed to name the specialist's report, keeping the root core under its budget).\nchecks-run: bun test on the files above, 1636 pass; requirements.test.ts 26 pass; hooks.test.ts 395 pass.\nchanged-paths: packages/runtime/src/instructions/{requirements,claude-5.5,kimi-k3.1,gpt-6,gpt-6.2,minimax-m4,glm-5.4}/{root,shared,specialist}, coverage.ts, packages/runtime/tests/{instruction-behavior,instructions,sessioncontext}.test.ts, packages/runtime/tests/pi/root-prompt.test.ts, scripts/root-question-policy.test.ts.\ndiff-file: committed as 065503e on refactor/prompt-audit-duplicates.\nword-counts: as in evidence 4.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Clusters merged across six families; tests green after the root's rebuild and test updates; the search pair needs wiring and goes to a follow-up; gate preservation goes to an independent review",
+    "criteria": [
+      {
+        "criterion": "Each listed cluster is stated once, in its owner, in requirements/ and in every listed family; a folded id leaves no duplicate sentence in any root or specialist text",
+        "support": "Each cluster stated once in its owner, in requirements/ and in all six families, except the R-SEARCH/R-S-SEARCH pair, which needs wiring outside the paths. requirements.test.ts passes (26); a per-family script finds no unknown or uncovered ids and no broken phrases."
+      },
+      {
+        "criterion": "No behavior, boundary or approval gate present before the change is missing after it; each folded rule's substance is traceable to its owner",
+        "support": "No behavior, boundary or gate lost: R-OUTWARD lists every gate (merging, publishing, deploying, credentials, third-party messages, destructive steps, hosting-platform settings, force-push, pushes to the base, default or a protected branch) in all six families. Established by reading the diff; an independent review follows."
+      },
+      {
+        "criterion": "The requirements, coverage, instructions and phrase tests pass locally on the changed files, with every phrase test updated rather than deleted",
+        "support": "After the root's rebuild and plugin.test.ts updates: 1636 pass, 0 fail across plugin, requirements, instructions, instruction-behavior, sessioncontext, Pi, Codex, root-question-policy and evals tests."
+      },
+      {
+        "criterion": "The Claude root body and a Claude specialist agent body are shorter than before, with before and after word counts measured on the family source files",
+        "support": "Claude root 4797 -> 4668 words; Claude specialists -3 words; other families' roots -69 to -142 words, their specialists +6 to +18 words because shared rules now reach both roles from one source. Partly met."
+      },
+      {
+        "criterion": "Only root, shared and specialist requirement and family files, coverage.ts and the instruction phrase tests change; skills, design-core, dist and the kept ids are untouched",
+        "support": "Only requirements, the six families' root/shared/specialist files, coverage.ts and the phrase tests changed; the root added plugin.test.ts, the rebuild and one docs/decisions.md id reference."
+      },
+      {
+        "criterion": "The text follows each family guide.md and the repository's instruction-writing rules",
+        "support": "Follows each family guide; reviewed by the root on the language rule (fixed to name the specialist's report, keeping the root core under its budget)."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "bun test on the files above, 1636 pass; requirements.test.ts 26 pass; hooks.test.ts 395 pass."
+      },
+      {
+        "label": "changed-paths",
+        "support": "packages/runtime/src/instructions/{requirements,claude-5.5,kimi-k3.1,gpt-6,gpt-6.2,minimax-m4,glm-5.4}/{root,shared,specialist}, coverage.ts, packages/runtime/tests/{instruction-behavior,instructions,sessioncontext}.test.ts, packages/runtime/tests/pi/root-prompt.test.ts, scripts/root-question-policy.test.ts."
+      },
+      {
+        "label": "diff-file",
+        "support": "committed as 065503e on refactor/prompt-audit-duplicates."
+      },
+      {
+        "label": "word-counts",
+        "support": "as in evidence 4."
+      }
+    ]
+  },
+  "usage": {
+    "input": 486,
+    "cacheRead": 49077588,
+    "cacheWrite": 596776,
+    "output": 235781,
+    "calls": 240,
+    "apiEquivalentUsd": 9.653645
   },
   "createdAt": "2026-12-19T22:19:49.362Z"
 }
