@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mxv0vwz6-f5bl",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Reviewer.audit",
+  "role": {
+    "name": "requirements reviewer",
+    "kind": "reader",
+    "focus": "the merged root and specialist rules"
+  },
+  "slug": "check-that-merging-holyagent-s-duplicate",
+  "objective": "Check that merging HolyAgent's duplicate root and specialist rules into one owner each lost no behavior, boundary, reason or approval gate, in requirements/ and in every family's text.",
+  "state": "Running",
+  "scope": [
+    "Range under review: 3cb2dd91b327a78883da36da9b2057f7a7acb25e..065503e on branch refactor/prompt-audit-duplicates (the source diff, without generated dist files, is in the diff file named under evidence; read the files themselves where the diff lacks context).",
+    "Compare each removed or folded requirement line (R-NOASK-RESERVED, R-SETTINGS-APPROVAL, R-NAMED's gate sentence, R-GIT's push clause, R-MERGEWAIT, R-DELIVER, R-ANSWER, R-DIRECT-EVIDENCE, R-VERIFY-REQUEST, R-INTERPRET-REQUEST, R-FINISH, R-TURN-BLOCKED, R-RECOVER, R-S-BUGFIX, R-CORRECTION-TARGET, R-BLOCKED-PREMISE, R-S-CHAIN, R-S-ENV, R-S-FLAG, R-S-LANG, R-S-DATA, R-SPECIALIST-SKILLS, R-BRIEF-SKILLS, R-PERFORMANCE-ROUTE, R-INTENT-STATUS) against its owner after the change, and say for each whether its substance survives.",
+    "Check approval gates closely, in requirements and in the Claude, kimi-k3.1, gpt-6, gpt-6.2, minimax-m4 and glm-5.4 root text: merging (and that a merge happens only on the user's words, with a standing authorization covering later PRs of the same delivery), publishing, deploying, credentials, third-party messages, destructive steps, hosting-platform settings, HolyAgent settings, force-push, pushes to the base, default or protected branch, and that a recommendation or broad request grants none.",
+    "Check that specialists still get every rule they had: the shared rules now reach them through shared/precedence.md, shared/writing.md and shared/records.md; confirm each specialist agent embeds those (packages/runtime/src/instructions/agents.ts or the family assembly) and that root-only parts did not leak into specialist text as instructions a specialist cannot follow."
+  ],
+  "constraints": [
+    "Read-only review: change no files and make no version-control writes.",
+    "Validation runs in CI; run at most targeted tests (for example bun test packages/runtime/tests/requirements.test.ts) if a claim needs one."
+  ],
+  "criteria": [
+    {
+      "text": "Every folded rule's substance is present in its owner, or the review names the lost sentence with file and line",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Every approval gate listed in the scope is still stated in each family's root text, or the review names the family and the missing gate",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Specialists receive the shared rules and no root-only instruction they cannot act on, or the review names the agent and the sentence",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "findings",
+    "diff-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxuzcnht-of9z"
+  ],
+  "specialist": {
+    "model": "haiku",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T23:02:47.730Z"
+  },
+  "createdAt": "2026-12-19T23:02:47.730Z"
+}
