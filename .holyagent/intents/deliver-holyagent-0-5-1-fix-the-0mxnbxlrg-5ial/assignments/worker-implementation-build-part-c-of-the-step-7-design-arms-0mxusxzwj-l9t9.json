@@ -1,0 +1,67 @@
+{
+  "id": "assignment-0mxusxzwj-l9t9",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer",
+    "kind": "writer",
+    "focus": "the blinded instruction ablation and umbrella hillclimb"
+  },
+  "slug": "build-part-c-of-the-step-7-design-arms",
+  "objective": "Build Part C of the step 7 design: arms as (git ref, filter) pairs built from generate() into a folder outside the repo, a registration committed before any run, sealed blinding, a run wrapper over the eval tool, a report and the registered prune rule, plus the saved umbrella hillclimb definition benchmark/instructions-hillclimb.md and docs/ablation.md. Design: /tmp/claude-0/s/524566509227/scratchpad/hillclimb-design.md, section 2 Part C.",
+  "state": "Running",
+  "scope": [
+    "scripts/ablation/ (main, arms, register, blind, run, report, prune) with tests that need no model",
+    "mise.toml tasks ablation:arms, ablation:verify, ablation:report (CI-safe) and ablation:run (model budget; never run here)",
+    "benchmark/instructions-hillclimb.md in the saved-hillclimb format of benchmark/hillclimb.md, and docs/ablation.md",
+    "a words-per-arm and per-file size measure",
+    "the eval tool's JSON output shape is unknown: parse it defensively through a Schema that tolerates unknown fields only at that one boundary, say so in docs/ablation.md, and keep the report working from a tested fixture"
+  ],
+  "constraints": [
+    "Merge to main, publishing and pushes to the base branch wait for the maintainer's yes",
+    "Validation runs in CI: run locally only the targeted tests of what you change (show a new test fails before the code and passes after where it guards behavior) and bunx --no-install mise run build if plugin sources change; the full suite, lint, type-check and format check are left to CI",
+    "Use Bun 1.5.0 by putting /tmp/claude-0/s/524566509227/scratchpad/bin first on PATH; the default bun is 1.4.4",
+    "Make no version-control writes (git fetch included) and no edits under .git/ or .holyagent/; report changed paths",
+    "Run no paid model or agent session (no claude plugin eval run, no benchmark run); read-only gh api REST calls are allowed",
+    "Follow AGENTS.md: Effect and tagged errors, Effect Schema with onExcessProperty error at every boundary, Bun APIs and Bun Shell, JSDoc on exports, behavior-phrase test names, mise.toml as the source of commands, repository-relative paths in committed records",
+    "Defaults to apply (changeable at registration): speed metric = median hours first commit to merge; quality metric = revert rate within 14 days with fix-follow-up rate (fix PR within 14 days touching the same files) as registered companion; companions PRs per Intent, Reviewer Assignments per Intent, merge commits per PR; PR-stacks after-window starts at the #376 merge 2026-12-19T17:52Z and is read at 30 or more PRs; domain-only arm = standalone category skills only; minimal arm = no plugin; prune unit = requirement id; delta 10 percentage points; 3 repeats; tie keeps the rule"
+  ],
+  "criteria": [
+    {
+      "text": "ablation:arms builds full (equal to the generated plugin), domain-only (no agents, hooks or CLI, standalone category skills only) and a no-plugin minimal arm from any git ref, outside the repository, with tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Registration records arm and case hashes, metrics, delta, repeats and prune unit; ablation:verify fails on a hash mismatch or when the registration commit is not an ancestor of the results; blinding is seeded, the key is sealed by hash and unsealed only after scores exist; tested without a model",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The prune function keeps a rule on a tie, on a drop beyond delta and when no case cites it, and the report is byte-identical on rerun, with tests",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The umbrella hillclimb definition names the quality, speed and size checks, the levers, what is frozen and the stop, and step 8 can measure an audit as two refs with the full filter",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths"
+  ],
+  "ownershipPaths": [
+    "."
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T19:20:27.907Z"
+  },
+  "createdAt": "2026-12-19T19:20:27.907Z"
+}
