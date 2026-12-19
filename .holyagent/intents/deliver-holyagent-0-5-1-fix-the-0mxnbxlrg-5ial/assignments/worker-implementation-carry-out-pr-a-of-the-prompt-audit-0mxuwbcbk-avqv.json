@@ -1,0 +1,67 @@
+{
+  "id": "assignment-0mxuwbcbk-avqv",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer",
+    "kind": "writer",
+    "focus": "the prompt audit, part A (delete text that restates code)"
+  },
+  "slug": "carry-out-pr-a-of-the-prompt-audit",
+  "objective": "Carry out PR A of the prompt audit: remove agent-facing text whose behavior code already fixes, so the instructions get shorter without changing what any agent does. Source: the classification at /tmp/claude-0/s/524566509227/scratchpad/audit/classification.md (category 1 rows, and the AGENTS.md rows marked as restating code). Re-verify each claim in the code before acting: delete the text only when an agent ignoring it would still end up with the same behavior because code does the work, injects the text elsewhere, or refuses with a message that teaches the rule. Where the agent's own choice still matters (for example R-DESTRUCTIVE-GIT, where the hook only asks), keep the text and say why.",
+  "state": "Running",
+  "scope": [
+    "For each confirmed category 1 id: keep its requirements line (the spec), remove its translation from all six families, and change its REQUIREMENT_COVERAGE entry to { carriedBy, phrase } naming the enforcing file and a phrase it holds, per .claude/skills/requirements/SKILL.md",
+    "Skip R-LEASE-DIRECT, R-GATE-ORDER and R-BRANCH-NAMING, which phrase tests lock and need the maintainer's agreement",
+    "AGENTS.md: remove sentences that restate a check whose failure message gives the rule (commit-title.ts, pr-checks.ts, bump-version.test.ts, workflows.test.ts, reconcile.yml), keeping each rule's reason where a person needs it; keep the README section rule; fix the line about pushing holyagent/state to say the CLI state sync pushes it; make the Done section say the gates run in CI on the pull request and locally only where a project instruction requires it",
+    "Rebuild with bunx --no-install mise run build; report words before and after for the root text, each affected skill and AGENTS.md, measured with wc -w on the generated files"
+  ],
+  "constraints": [
+    "Merge to main, publishing and pushes to the base branch wait for the maintainer's yes",
+    "Validation runs in CI: run locally only the targeted tests of what you change (show a new test fails before the code and passes after where it guards behavior) and bunx --no-install mise run build if plugin sources change; the full suite, lint, type-check and format check are left to CI",
+    "Use Bun 1.5.0 by putting /tmp/claude-0/s/524566509227/scratchpad/bin first on PATH; the default bun is 1.4.4",
+    "Make no version-control writes (git fetch included) and no edits under .git/ or .holyagent/; report changed paths",
+    "Run no paid model or agent session (no claude plugin eval run, no benchmark run); read-only gh api REST calls are allowed",
+    "Follow AGENTS.md: Effect and tagged errors, Effect Schema with onExcessProperty error at every boundary, Bun APIs and Bun Shell, JSDoc on exports, behavior-phrase test names, mise.toml as the source of commands, repository-relative paths in committed records",
+    "Defaults to apply (changeable at registration): speed metric = median hours first commit to merge; quality metric = revert rate within 14 days with fix-follow-up rate (fix PR within 14 days touching the same files) as registered companion; companions PRs per Intent, Reviewer Assignments per Intent, merge commits per PR; PR-stacks after-window starts at the #376 merge 2026-12-19T17:52Z and is read at 30 or more PRs; domain-only arm = standalone category skills only; minimal arm = no plugin; prune unit = requirement id; delta 10 percentage points; 3 repeats; tie keeps the rule"
+  ],
+  "criteria": [
+    {
+      "text": "Every category 1 id is either converted to carriedBy with its translations removed from all six families, or kept with a one-line reason; no behavior an agent chooses loses its only text",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "AGENTS.md drops restated text while keeping every rule a person or agent cannot learn from a check's own message, the README rule, and the reasons that justify a rule; the state-branch and Done lines no longer contradict the state-mode skill and the CI rule",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Requirements, coverage, instructions, instruction-behavior, plugin and standalone-parity tests pass, and the build output is regenerated",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Word counts before and after are reported per text",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "word-counts"
+  ],
+  "ownershipPaths": [
+    "."
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T20:54:49.376Z"
+  },
+  "createdAt": "2026-12-19T20:54:49.376Z"
+}
