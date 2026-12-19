@@ -2386,7 +2386,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-STACK": {
     section: "skills/version-control/SKILL.md",
-    phrase: "Stack PRs only when the project or user explicitly requires it.",
+    phrase: "Stack only when the upper PR needs the lower one unmerged",
   },
   "R-VCS-SKILL": {
     section: "root/version-control.md",

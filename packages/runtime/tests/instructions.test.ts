@@ -680,13 +680,18 @@ describe("instruction sources", () => {
     }
   })
 
-  test("all root families use the integration base unless the project or user requires a stack", () => {
+  test("all root families group PRs by reason to merge and stack only on a real dependency", () => {
     for (const family of FAMILIES) {
       // The stack plan moved to the root-internal version-control skill.
       const plan = read(join(INSTRUCTIONS, family, "skills/version-control/SKILL.md"))
-      expect(plan).toContain("open one ordinary PR back to that base")
-      expect(plan).toContain("Stack PRs only when the project or user explicitly requires it.")
-      expect(plan).toContain("does not opt the project into stacking")
+      expect(plan).toContain("Group work into PRs by reason to merge, not by change.")
+      expect(plan).toContain("Stack only when the upper PR needs the lower one unmerged")
+      expect(plan).toContain(
+        "Send independent changes as sibling PRs on the base, outside the stack.",
+      )
+      expect(plan).toContain("the upper PR retargets itself when its base merges")
+      expect(plan).toContain("Set no limit on PRs or stack depth")
+      expect(plan).not.toContain("explicitly requires it")
       expect(plan).not.toContain("stacks in work order by default")
     }
   })
