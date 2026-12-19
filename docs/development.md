@@ -244,7 +244,7 @@ Every pull request merges by squash, and the squash commit's message is the PR t
 
 The convention is this repository's own. `holyagent-cli vcs`, the instructions HolyAgent distributes and the messages it writes into other repositories (such as `chore(state): ...`) never read or set the type, so they follow the target repository's convention.
 
-Work PRs target `dev` directly and merge by squash. Do not create stacked PRs in this repository; keep dependent changes in one work PR. The first PR of a release carries the version bump as its own commit (`mise run bump:patch` or `bump:minor`). The only source for a release PR into `main` is the same repository's protected `dev` branch, with a strictly newer version. The historical 0.3.4 integration, same-version publication repair and exact 0.4.0 promotion branches are no longer release routes. [AGENTS.md](../AGENTS.md) states the rules.
+Work branches are named `<type>/<change>` and start from `dev`; their PRs target `dev` directly and merge by squash. Group PRs by reason to merge and stack only when the upper PR needs the lower one unmerged; send independent changes as sibling PRs on `dev`. The first PR of a release carries the version bump as its own commit (`mise run bump:patch` or `bump:minor`). The only source for a release PR into `main` is the same repository's protected `dev` branch, with a strictly newer version. The historical 0.3.4 integration, same-version publication repair and exact 0.4.0 promotion branches are no longer release routes. [AGENTS.md](../AGENTS.md) states the rules.
 
 ### Ancestry before promotion
 

@@ -1225,8 +1225,8 @@ describe("agents", () => {
     // version-control skills.
     const skills = rootWithSkills()
     expect(skills).toContain("could a colleague with no context act on it?")
-    expect(skills).toContain("open one ordinary PR back to that base")
-    expect(skills).toContain("Stack PRs only when the project or user explicitly requires it.")
+    expect(skills).toContain("Group work into PRs by reason to merge, not by change.")
+    expect(skills).toContain("Stack only when the upper PR needs the lower one unmerged")
   })
 
   test("the root loads hillclimb for a measurable target among its opening rules, and states the pr flags, the gate order and the direct lease run", () => {
@@ -1595,14 +1595,14 @@ describe("agents", () => {
     for (const part of [
       "The base is the branch the conventions or the user name as the work's target, else the default branch",
       "supply only the remote and the default branch, so the base comes from the conventions or the user first",
-      "start the work branch from the intended integration base",
-      "check the intended PR target against the repository’s branch rules",
-      "If a requested stack target is barred, use the permitted integration base instead",
+      "Mergeability stays first: before cutting a branch",
+      "check the intended PR target against the repository’s conventions and branch rules",
+      "If a stack target is barred, use the permitted base instead",
       "which also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it)",
       "cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking (Precedence)",
       "Pushing commits onto an existing base needs the user's approval",
       "Creating and pushing a convention-named base the remote lacks is no such push.",
-      "`git diff <target>...HEAD` (the PR's actual target: the integration base, or its named predecessor in a required stack)",
+      "`git diff <target>...HEAD` (the PR's actual target: the base, or the lower PR in a stack)",
     ])
       expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
     expect(text).not.toContain("git diff <base>...HEAD")
@@ -2061,7 +2061,7 @@ describe("agents", () => {
       "version-control": [
         "A PR is merge-ready when",
         "Each commit on a branch is atomic",
-        "open one ordinary PR back to that base",
+        "Group work into PRs by reason to merge, not by change.",
       ],
       "asking-questions": [
         "A question is unnecessary when",
