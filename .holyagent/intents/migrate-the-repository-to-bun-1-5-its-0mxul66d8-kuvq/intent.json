@@ -14,7 +14,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Two commits pushed to claude/bold-meitner-8eokr2 (toolchain + ES2026; Node fallback tests); no PR yet, since validation runs only on pull_request and CI would install Bun 1.4.5 from mise.lock, where bun check follows TypeScript 7.0 and rejects the ES2026 target and bun lint falls through to the lint script and recurses through mise. Next: at 22:20 UTC Bun 1.5.0 passes mise minimum_release_age; mise lock --bump bun, commit, push, open the PR to dev. After 00:07 UTC Dec 20 move @types/bun to 1.5.0 in bun.lock and drop the await-thenable test exemption in .oxlintrc.json. Then CI green, merge to dev.",
+  "status": "PR #374 (claude/bold-meitner-8eokr2 -> dev) open with three commits: toolchain + ES2026, Node fallback tests, and Bun 1.5.0 in mise.lock via a temporary minimum_release_age_excludes = [\"bun\"] (David: keep it only until no longer needed). CI running. Next: after ~22:15 UTC 2026-12-19 remove the exclusion; after ~00:07 UTC 2026-12-20 move @types/bun to 1.5.0 in bun.lock and drop the test await-thenable exemption; merge into dev when merge-ready (main waits for David).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
