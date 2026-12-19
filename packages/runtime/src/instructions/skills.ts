@@ -417,7 +417,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   },
   {
     name: "orchestration",
-    when: "you are about to draft or dispatch the first Assignment of a piece of work, plan parallel writers or a fan-out, choose a route, agent or reviewer, judge a contested finding or write a workflow script",
+    when: "you are about to draft or dispatch the first Assignment of a piece of work, plan parallel writers or a fan-out, choose a route, agent or reviewer, judge a contested finding, write a workflow script, run the first full gate of a change in a repository with no CI, or the user states a limit that holds for the project and not only this task",
     roles: [],
   },
   {

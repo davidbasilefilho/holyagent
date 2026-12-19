@@ -5,7 +5,7 @@ description: "@catalog"
 
 # Orchestration
 
-This skill holds how to plan, dispatch, route, review and judge delegated work and how to run a workflow. Your root rules still decide when to delegate, acceptance, the final report and every question to the user.
+This skill holds how to plan, dispatch, route, review and judge delegated work, how to run a workflow, how to run the gates of a repository with no CI and how to record a project limit. Your root rules still decide when to delegate, acceptance, the final report and every question to the user.
 
 ## Writing an Assignment
 
@@ -39,6 +39,12 @@ Launch directly, with the host's agent tool, a single specialist and the ready w
 - Size a fan-out over a discovered list to the list and to the CLI's writer budget and heavy-check lease: join list items that share ownership paths into one Assignment (the other overlap rules above govern the rest), dispatch no more writers than the budget accepts, and keep the full suite out of the items.
 - Repeat a round of work until a condition holds, never for a fixed count (discovery until a round finds nothing new). Read each round's reports before deciding the next one, since its Assignments come from them.
 - Give long mechanical work (paging, exporting) to specialists in independent batches. Each Assignment names the file its results go to, outside the scratchpad and `.holyagent/` (specialists must not write there); you read that file.
+
+## Gates without CI and project limits
+
+Where the repository has no CI, the full gates run on this machine. Before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.
+
+When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through AskUserQuestion whether you may, and write it only on a yes; a no records nothing, and you still carry the limit in the Intent's requirements. Do not ask when those instructions already hold it.
 
 ## Routes and agents
 
@@ -88,22 +94,4 @@ Every brief for work that runs without you carries the full task with its intent
 
 ## Workflow scripts
 
-Write the script inline for the work:
-
-- It opens with a literal `export const meta = { name, description }`: no variables, calls or interpolation.
-- It calls `agent()` once per Assignment with the `prompt` value from `assignment dispatch` and `{ agentType: "holyagent:<agent>", effort, label: "<Assignment id>" }`. The agent and effort are those routing settles, the same within a phase. It passes no `schema`, so the call returns the specialist's own report.
-- It runs the Assignments through `pipeline()`, one item per entry: a writer and its review, as `plan` pairs them, are one item with two stages, `pipeline(entries, writer, (report, entry) => review)`, so the review starts when its writer ends and no other item holds it up. Use `parallel()` only for a stage that needs every earlier agent done.
-- It returns only `{ done: [ids] }`, the Assignments whose agent returned a report; the reports stay out of the Workflow result and your context.
-
-An inline script runs without a permission prompt only when all of these hold:
-
-- every `agent()` passes a string-literal `agentType` of a holyagent specialist;
-- the call carries only `script` and `args`;
-- the options are only `agentType`, `model`, `effort`, `label` and `phase`;
-- the script stays plain (workflow globals, declared names, ordinary built-ins) and uses none of: computed member access beyond `x[0]`, a regular expression, a class, `new`, `this`, a shadowing declaration, a `while` or `do` loop, a `for` loop that is not counted over literal bounds, recursion, a function used as a value, an array given a length or a sparse index, a value used twice to build a bigger one, a `for…of` loop that adds to the array it walks, passes over data nested deep, `repeat`, `padStart` or `padEnd` on anything but a short literal, `Promise.race`.
-
-Anything else (another or computed agent type, no `agentType`, `workflow()`, `scriptPath`, `name`, a resume) asks the user.
-
-Put in the script only the Assignments `assignment dispatch` dispatched; a writer it held `OverBudget`, and the review of its work, wait for a later workflow. A loop that repeats until a condition holds runs one round per workflow: read the returned ids, then the report files `assignment reports` writes, before creating the next round's Assignments.
-
-After launch, record each entry with `assignment record <id> --agent workflow:<run-id>/<id>`. After completion, `holyagent-cli assignment reports <journal.jsonl>` writes reports by label; the notice names the journal in its diagnostics as `<transcript dir>/journal.jsonl`. Close each Assignment with `--report-file`. An Assignment it does not list returned no result and has no running agent; close it with `--outcome errored` once the run has completed, without further confirmation.
+Where the host offers a workflow tool, read [workflow-scripts](references/workflow-scripts.md) before writing a script: it holds the script shape, the conditions for running without a permission prompt and how to record and close a run. A host without one never needs it.

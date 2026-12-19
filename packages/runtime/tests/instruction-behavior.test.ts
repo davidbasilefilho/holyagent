@@ -96,7 +96,8 @@ test("every root ends a wake that brings nothing new with a short status and fol
     expect(text).toContain("A wake that changes nothing you would do")
     expect(text).toContain("a one-line status at most and no reread of state, PR or records")
     expect(text).toContain("each reread costs the whole context")
-    expect(text).toContain("Read CI's checks once, when an event says the suite finished")
+    // How to read CI is the babysit skill's; the root's wake rule does not restate it.
+    expect(text).not.toContain("Read CI's checks once")
     expect(text).toContain("A merge ends its PR's follow-up unless it should produce something")
     expect(text).not.toContain("An authorized merge does not finish expected post-merge")
     expect(text).not.toContain("A wake that changes nothing needs only a status")

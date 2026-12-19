@@ -412,16 +412,19 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       expect(design?.content).toContain(check)
   })
 
-  test("has the root point to the iteration skill for the locked goal and the skill name each served criterion", async () => {
+  test("has the root only trigger the iteration skill and the skill name each served criterion", async () => {
     const root = ["root/delegating.md", "root/skills.md"]
       .map((file) => read(join(FAMILY, file)))
       .join("\n")
-    for (const usage of [
+    expect(root).toContain(
       "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+    )
+    // The loop and the goal fields live in the skill alone, so the root never states them twice.
+    for (const moved of [
       "the skill's paragraph on split work",
       "the Intent's goal fields and `--serves`",
     ])
-      expect(root).toContain(usage)
+      expect(root).not.toContain(moved)
     expect(root).not.toContain("leaves the goal empty")
     expect(root).not.toContain("[kind[(threshold)]:]")
     // The HolyAgent copy of the iteration skill carries the goal fields too; the standalone copy
@@ -644,33 +647,89 @@ describe("instruction sources", () => {
     }
   })
 
-  test("every root spells the vcs pr flags, runs the affected build and formatter before the first full gate, and runs a gate that takes the lease directly", () => {
+  test("every root spells the vcs pr flags and names the orchestration skill for the gates of a repository with no CI, which the skill spells out", () => {
     for (const family of FAMILIES) {
       const control = read(join(INSTRUCTIONS, family, "root/version-control.md"))
       const assignments = read(join(INSTRUCTIONS, family, "root/assignments.md"))
+      const gates = read(join(INSTRUCTIONS, family, "skills/orchestration/SKILL.md"))
       expect({
         family,
         found: control.includes("vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]"),
       }).toEqual({ family, found: true })
+      // The root keeps a trigger for the two moments direct work meets, not the procedure.
       expect({
         family,
         found: assignments.includes(
+          "before the first full gate of a change in a repository with no CI",
+        ),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: assignments.includes("when the user states a limit that holds for the project"),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: assignments.includes("run the build or generator task"),
+      }).toEqual({ family, found: false })
+      expect({
+        family,
+        found: gates.includes(
           "run the build or generator task and the formatter that the change affects",
         ),
       }).toEqual({ family, found: true })
       expect({
         family,
-        found: assignments.includes(
+        found: gates.includes(
           "taking the task names from the project's manifest or task list, never a guess",
         ),
       }).toEqual({ family, found: true })
       expect({
         family,
         found:
-          assignments.includes("`lease run -- <command>`") &&
-          assignments.includes("that already takes the lease itself"),
+          gates.includes("`lease run -- <command>`") &&
+          gates.includes("that already takes the lease itself"),
       }).toEqual({ family, found: true })
+      expect({ family, found: gates.includes("write it only on a yes") }).toEqual({
+        family,
+        found: true,
+      })
     }
+  })
+
+  test("keep the workflow script rules in a reference that the orchestration skill names for a host with a workflow tool", () => {
+    for (const family of FAMILIES) {
+      const skill = read(join(INSTRUCTIONS, family, "skills/orchestration/SKILL.md"))
+      const reference = read(
+        join(INSTRUCTIONS, family, "skills/orchestration/references/workflow-scripts.md"),
+      )
+      expect({ family, named: skill.includes("(references/workflow-scripts.md)") }).toEqual({
+        family,
+        named: true,
+      })
+      // The script shape and the run records are loaded only with the tool, so the body has none.
+      expect({ family, inBody: skill.includes("export const meta") }).toEqual({
+        family,
+        inBody: false,
+      })
+      expect({ family, inReference: reference.includes("export const meta") }).toEqual({
+        family,
+        inReference: true,
+      })
+      expect({ family, inReference: reference.includes("assignment reports") }).toEqual({
+        family,
+        inReference: true,
+      })
+    }
+  })
+
+  test("have the Claude root keep delivery without a request to wait and leave the built-in git coexistence to the version-control skill", () => {
+    const root = read(join(INSTRUCTIONS, "claude-5.5", "root/version-control.md"))
+    const skill = read(join(INSTRUCTIONS, "claude-5.5", "skills/version-control/SKILL.md"))
+    expect(root).toContain("so do them without waiting for a request each time")
+    expect(root).toContain("The `version-control` skill says how that text and these rules coexist")
+    expect(root).not.toContain("they stay in force where they agree")
+    expect(skill).toContain("they stay in force where they agree with these rules")
+    expect(skill).toContain("the built-in rule to commit only when asked holds")
   })
 
   test("all root families group PRs by reason to merge and stack only on a real dependency", () => {

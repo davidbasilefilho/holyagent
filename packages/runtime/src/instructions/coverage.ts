@@ -1504,8 +1504,12 @@ const DELIVERY_COVERAGE = {
     phrase: "Do not ask about Claude Code's built-in git instructions",
   },
   "R-GIT-COEXIST": {
-    carriedBy: "packages/runtime/src/instructions/claude-5.5/root/version-control.md",
+    carriedBy: "packages/runtime/src/instructions/claude-5.5/skills/version-control/SKILL.md",
     phrase: "not a HEREDOC `git commit` or `gh pr create`",
+  },
+  "R-GIT-DELIVER": {
+    carriedBy: "packages/runtime/src/instructions/claude-5.5/root/version-control.md",
+    phrase: "so do them without waiting for a request each time",
   },
   "R-SETUP-SKILL-CODEX": {
     carriedBy: "packages/runtime/src/setup/codex/setup-skill.md",
@@ -1603,7 +1607,7 @@ const ORCHESTRATION_COVERAGE = {
     phrase: "Run steps in one shell call",
   },
   "R-GATE-ORDER": {
-    section: "root/assignments.md",
+    section: "skills/orchestration/SKILL.md",
     phrase: "run the build or generator task and the formatter that the change affects",
   },
   "R-FINAL-REPORT": {
@@ -2263,7 +2267,7 @@ const SKILL_MOVES_SHARED = {
     phrase: "carries them verbatim in its constraints",
   },
   "R-LIMIT-RECORD": {
-    section: "root/assignments.md",
+    section: "skills/orchestration/SKILL.md",
     phrase: "write it only on a yes",
   },
   "R-CI-OVER-LOCAL": {
@@ -2347,7 +2351,7 @@ const SKILL_MOVES_SHARED = {
     phrase: "When human-facing prose needs an independent read",
   },
   "R-LEASE-DIRECT": {
-    section: "root/assignments.md",
+    section: "skills/orchestration/SKILL.md",
     phrase: "that already takes the lease itself",
   },
   "R-MERGE-METHOD": {
@@ -2407,7 +2411,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-REPORT": { section: "skills/orchestration/SKILL.md", phrase: "--report-file <path>" },
   "R-PARALLEL-CHECKS": {
-    section: "root/assignments.md",
+    section: "skills/orchestration/SKILL.md",
     phrase: "The full suite runs once per branch",
   },
   "R-REVIEW-BRIEF": {
@@ -2453,8 +2457,8 @@ const SKILL_MOVES_SHARED = {
       "Use before creating a branch or worktree, committing, pushing, opening or updating a pull request, merging, or planning a stack",
   },
   "R-WORKFLOW": {
-    section: "skills/orchestration/SKILL.md",
-    phrase: "Use `assignment create`, then `plan`",
+    section: "skills/orchestration/references/workflow-scripts.md",
+    phrase: "Write the script inline",
   },
   "R-WORKFLOW-WHEN": {
     section: "skills/orchestration/SKILL.md",
