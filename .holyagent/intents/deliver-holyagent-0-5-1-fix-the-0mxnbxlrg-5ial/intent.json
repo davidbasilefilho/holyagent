@@ -102,7 +102,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #372, #373, #374 (Bun 1.5), #375 (deny rules, REVIEW.md), #376 (PR stacks), #377 (judge scores five groups), #378 (review and test rules). In progress: feat/destructive-git-catch-up (hook asks before destructive git, catch-up skill), unpushed; security review found blockers (dev/main/another author branch exemptible, heredoc apostrophe and PowerShell backtick bypass), repair Assignment running. Waiting on David: full web-4 rerun, web-3 improvement proposal. Next: push and PR the hook branch, then reusable hillclimb, prompt audit, CI test impact analysis.",
+  "status": "Merged into dev: #372, #373, #374 (Bun 1.5), #375 (deny rules, REVIEW.md), #376 (PR stacks), #377 (judge five groups), #378 (review and test rules). Open: #379 destructive-git hook (asks) and catch-up skill, security blockers repaired with regression tests, CI running; merge when green. Waiting on David: full web-4 rerun, web-3 improvement proposal. Next: reusable hillclimb, prompt audit, CI test impact analysis. Scheduled 2026-12-20 00:15 UTC: mise exclusion removal follow-up for the Bun 1.5 Intent.",
   "goal": {
     "criteria": [],
     "issued": 0,
