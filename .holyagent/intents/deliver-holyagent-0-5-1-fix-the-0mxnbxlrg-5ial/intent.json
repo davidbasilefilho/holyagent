@@ -101,7 +101,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #379-#384 (destructive-git hook and catch-up skill, three-arm ablation, history baseline, eval cases, audit parts A and C). Now: audit part D on branch refactor/prompt-audit-duplicates (not pushed yet). Commit 065503e merges the root and specialist duplicate clusters; review assignment-0mxv0vwz6-f5bl checks it; writer assignment-0mxv0woab-mzfk merges the skill clusters. Left for a follow-up: R-SEARCH with R-S-SEARCH (needs a new shared section wired into agents.ts, root-prompt.ts and the Codex edits). Then one PR into dev, part B after David decides, then CI test impact analysis. Waiting on David: web-4 rerun, web-3 proposal, eval budget, intents.requireShip, four audit calls.",
+  "status": "Merged into dev: #379-#384 (destructive-git hook and catch-up skill, three-arm ablation, history baseline, eval cases, audit parts A and C). Open: #385 audit part D (each rule once; root, specialist, skill and design merges, reviewed), CI running; merge into dev when green. Follow-up: merge R-SEARCH with R-S-SEARCH (needs the shared section wired into agents.ts, root-prompt.ts and the Codex edits). Then part B after David decides, then CI test impact analysis. Waiting on David: web-4 rerun, web-3 proposal, eval budget, intents.requireShip, four audit calls.",
   "goal": {
     "criteria": [],
     "issued": 0,
