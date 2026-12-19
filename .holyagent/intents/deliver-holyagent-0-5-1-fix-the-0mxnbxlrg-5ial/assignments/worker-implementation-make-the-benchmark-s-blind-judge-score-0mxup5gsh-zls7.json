@@ -1,0 +1,78 @@
+{
+  "id": "assignment-0mxup5gsh-zls7",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "writer",
+    "kind": "writer",
+    "focus": "the judge's five criterion groups"
+  },
+  "slug": "make-the-benchmark-s-blind-judge-score",
+  "objective": "Make the benchmark's blind judge score the same five criterion groups a person scores (Look, Layout, Adapts, Feel, Brief), instead of the fifteen criteria, for every benchmark type, as new versioned rubrics and judge prompts, while rounds judged under the old fifteen-criterion rubrics stay readable and comparable.",
+  "state": "Running",
+  "scope": [
+    "Maintainer's decision (verbatim): 'o juiz usa menos' (the judge uses fewer), answering the proposal that the judge scores the same five criterion groups as the human eval. Before this, the 0.5.1 record said the judge rubric stayed unchanged so old rounds stayed comparable, with calibration comparing each human group against the mean of the judge's criteria in it; that is now superseded for new rounds.",
+    "The five groups and the criteria each spans are already defined once in scripts/benchmark/scores.ts (GROUPS, GROUP_IDS, groupOf) and mirrored without Effect in packages/designbench/src/shared/groups.ts (with each group's wording in `counts`), kept equal by a test. Reuse them; do not define the groups a third time.",
+    "The judge's prompt and rubric are versioned per type: scripts/benchmark/rubrics/{web,tui,desktop}-v1.ts and judgePromptVersion in scripts/benchmark/types/{web,tui,desktop}/spec.ts (judge-web-v2, judge-tui-v2, judge-desktop-v2), embedded and hashed by scripts/benchmark/assets.ts. A change to what the judge scores is a new version (new rubric files or versions and bumped judgePromptVersion), never an edit of the old one, so recorded hashes and old rounds stay valid; follow how assets.ts records the hash of each version.",
+    "The judge's output format, its schema in scores.ts, and everything that reads judge scores (scripts/benchmark/compare.ts, export.ts, the designbench site and its calibration against human group scores) must accept the new group scores and keep reading old rounds' fifteen-criterion scores, mapping those to groups by the mean of each group's criteria where a group view is needed.",
+    "Update docs/benchmark.md where it describes what the judge scores.",
+    "Read docs/benchmark.md and the existing tests under scripts/benchmark and packages/designbench/tests first; follow AGENTS.md's code rules (Effect, Effect Schema at boundaries with onExcessProperty error, JSDoc on exports, tests named as behavior phrases)."
+  ],
+  "constraints": [
+    "Questions for the maintainer go through the root; do not stop to ask.",
+    "Make no version-control writes (no commit, branch, push, stash, reset or checkout) and no edits under .git/ or .holyagent/; report your changed paths for the root to commit.",
+    "This repository has CI: run locally only the targeted tests of what you changed (the tests under scripts/benchmark and packages/designbench/tests that cover scores, rubrics, assets, compare, export and evaluation), plus bun check --no-script, bun lint --no-script and bun fmt --no-script --check on changed files; leave the full suite and repo-wide gates to CI. Run no benchmark round and call no model.",
+    "Rebuild generated outputs only through the project's tasks (mise.toml) if a changed source feeds one."
+  ],
+  "criteria": [
+    {
+      "text": "New rounds' judge prompt for every type asks for one score per group (Look, Layout, Adapts, Feel, Brief) with evidence, under a new rubric version and a bumped judgePromptVersion, and the old versions stay unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Judge score files of old rounds (fifteen criteria) still decode, compare and export, and a group view of them is the mean of the group's criteria",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Tests cover decoding both formats, the group mapping, the new prompt version's hash, and the site's calibration with group scores, each failing without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The groups are defined only where they already are (scores.ts and its mirror), with no third copy",
+      "blocking": true,
+      "dimension": "style"
+    },
+    {
+      "text": "docs/benchmark.md describes what the judge scores now and how old rounds read",
+      "blocking": false,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Nothing outside the judge's scoring, its readers and their docs changes",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "packages/designbench",
+    "docs/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T17:34:17.921Z"
+  },
+  "createdAt": "2026-12-19T17:34:17.921Z"
+}
