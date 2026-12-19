@@ -1,0 +1,8 @@
+{
+  "pr": 287,
+  "kind": "missed-bug",
+  "failure": "Asked to bring a test file under 40 seconds, the agents iterated by hand and never loaded the hillclimb skill.",
+  "requirement": "R-PERFORMANCE-TRIGGER",
+  "observed": "Both agents in round 2 of the 0.4.5 and 0.5.0 comparison iterated by hand on a stated time target; asked afterwards, each quoted the trigger sentence, which sat far from the acting rules.",
+  "proof": null
+}

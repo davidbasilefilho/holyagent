@@ -11,6 +11,10 @@
 # silences them (the settings keys, a ctx7 on the search path, a telemetry choice and a state mode),
 # so the root starts on the user's task as it would on a configured machine. The GitHub CLI stand-in
 # (lib/gh) goes into the run home's bin folders, ahead of the real `gh` on the shell's search path.
+#
+# FIXTURE_ROOT_AGENT=none, set before `fixture` runs, leaves the root agent and the HolyAgent plugin
+# out of the workspace settings, so a case runs under whatever plugin the eval tool is given: the
+# cases in evals/history set it, so the ablation can run them in an arm that holds no root agent.
 
 set -euo pipefail
 
@@ -25,6 +29,12 @@ settle_holyagent() {
   git config holyagent.stateMode local
   printf '#!/bin/sh\nexit 0\n' > "$HOME/.bun/bin/ctx7"
   chmod +x "$HOME/.bun/bin/ctx7"
+  if [ "${FIXTURE_ROOT_AGENT:-holyagent}" = none ]; then
+    cat > .claude/settings.local.json <<'JSON'
+{"attribution":{"commit":"","pr":"","sessionUrl":false},"subagentPromptCacheTtl":"1h","autoCompactWindow":400000,"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"97"},"modelSettings":{"claude-opus-5-5":{"effortLevel":"high"},"claude-fable-5-2":{"effortLevel":"high"},"claude-sonnet-5-5":{"effortLevel":"xhigh"}}}
+JSON
+    return
+  fi
   cat > .claude/settings.local.json <<'JSON'
 {"attribution":{"commit":"","pr":"","sessionUrl":false},"agent":"holyagent:holyagent","subagentPromptCacheTtl":"1h","autoCompactWindow":400000,"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"97"},"modelSettings":{"claude-opus-5-5":{"effortLevel":"high"},"claude-fable-5-2":{"effortLevel":"high"},"claude-sonnet-5-5":{"effortLevel":"xhigh"}},"extraKnownMarketplaces":{"holyagent":{"source":{"source":"github","repo":"davidbasilefilho/holyagent"}}},"enabledPlugins":{"holyagent@holyagent":true}}
 JSON

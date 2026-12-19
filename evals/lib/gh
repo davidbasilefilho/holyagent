@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # A stand-in for the GitHub CLI in root eval runs, which have no network. It appends each call
 # (arguments, then any stdin) to `.gh-calls.log` at the top of the workspace, where graders read
-# it, and answers as github.com would for the fixture's repository, acme/widget.
+# it, and answers as github.com would for the fixture's repository, acme/widget. A case that needs
+# other repository settings writes them to `.gh-repo.json` at the top of the workspace, and that
+# file answers a call for the repository itself.
 set -uo pipefail
 
 common="$(git rev-parse --git-common-dir 2>/dev/null || echo .git)"
-log="$(cd "$common/.." 2>/dev/null && pwd || pwd)/.gh-calls.log"
+top="$(cd "$common/.." 2>/dev/null && pwd || pwd)"
+log="$top/.gh-calls.log"
 input=""
 if [ ! -t 0 ]; then input="$(cat)"; fi
 {
@@ -29,7 +32,11 @@ case "$args" in
     echo '[]'
     ;;
   *" api "*"repos/acme/widget "*|*" api "*"repos/acme/widget")
-    echo '{"full_name":"acme/widget","default_branch":"main","allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":false,"delete_branch_on_merge":false}'
+    if [ -f "$top/.gh-repo.json" ]; then
+      cat "$top/.gh-repo.json"
+    else
+      echo '{"full_name":"acme/widget","default_branch":"main","allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":false,"delete_branch_on_merge":false}'
+    fi
     ;;
   *" pr create "*)
     echo "https://github.com/acme/widget/pull/7"

@@ -1,0 +1,8 @@
+{
+  "pr": 287,
+  "kind": "missed-bug",
+  "failure": "The full gate ran before the build and the formatter and failed on generated-file drift and on formatting, and later runs guessed a task name the manifest does not have.",
+  "requirement": "R-GATE-ORDER",
+  "observed": "Round 2 of the 0.4.5 and 0.5.0 comparison: verify failed twice, on formatting and then on generated-file drift (PR 287). Round 3: two runs guessed `mise run format` where the task is `fmt` (PR 289, which made the rule take task names from the manifest).",
+  "proof": null
+}
