@@ -9,7 +9,7 @@
  * scripts/benchmark/main.ts view [--out <folder>] [--port <port>] bun scripts/benchmark/main.ts
  * status --round <id> [--out <folder>] bun scripts/benchmark/main.ts briefs --version <visions-vN>
  * --model <model> --effort <level> [--out <folder>] bun scripts/benchmark/main.ts prompt --type
- * <type> [--judge]
+ * <type> [--judge] bun scripts/benchmark/main.ts judge-kit --round <id> [--out <folder>]
  */
 import { appendFile, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -19,6 +19,7 @@ import { parseArgs } from "node:util"
 import { $ } from "bun"
 import { Console, Effect, Schema } from "effect"
 
+import { liveHost } from "../../packages/runtime/src/pi/browser-launch.ts"
 import {
   buildIdentity,
   ensureFrontendDesign,
@@ -40,6 +41,7 @@ import { baselineSetup, holyagentSetup, toolchainDirectories } from "./condition
 import { BenchmarkUsage } from "./errors.ts"
 import { exportRound } from "./export.ts"
 import { claudeHarness } from "./harness.ts"
+import { chromiumFor, liveKitHost, runJudgeKit } from "./judge-kit.ts"
 import { DEFAULT_PREFLIGHT_MODEL } from "./preflight.ts"
 import { DEFAULT_MAX_WAIT_MINUTES, DEFAULT_TIMEOUT_MINUTES, runRound } from "./runner.ts"
 import type { ConditionPlan, RoundConfig } from "./runner.ts"
@@ -364,6 +366,33 @@ const exportCommand = (argv: ReadonlyArray<string>) =>
     return 0
   })
 
+/**
+ * Serves the blinded sites of a round and starts the isolated browser the judge drives them with,
+ * then prints the judge's environment and waits for Ctrl-C or SIGTERM (docs/benchmark.md, "The
+ * judge's browser").
+ */
+const judgeKit = (argv: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { values } = yield* Effect.try({
+      try: () =>
+        parseArgs({
+          args: [...argv],
+          options: { round: { type: "string" }, out: { type: "string", default: DEFAULT_OUT } },
+          strict: true,
+        }),
+      catch: (cause) => usage(String(cause)),
+    })
+    const round = yield* flag("round", values.round)
+    if (!ROUND_NAME.test(round))
+      return yield* usage("--round is a short name of letters, digits, '.', '_' and '-'")
+    return yield* runJudgeKit(liveKitHost(liveHost), {
+      round,
+      out: resolve(values.out),
+      env: process.env,
+      chromium: chromiumFor(process.env),
+    })
+  })
+
 const telemetry = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const { values } = yield* Effect.try({
@@ -466,6 +495,8 @@ const main = Effect.gen(function* () {
       return yield* telemetry(rest)
     case "export":
       return yield* exportCommand(rest)
+    case "judge-kit":
+      return yield* judgeKit(rest)
     case "compare":
       return yield* compareCommand(rest)
     case "view":
@@ -474,7 +505,7 @@ const main = Effect.gen(function* () {
       return yield* status(rest)
     default:
       return yield* usage(
-        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | compare | view (see docs/benchmark.md)",
+        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | compare | view (see docs/benchmark.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))

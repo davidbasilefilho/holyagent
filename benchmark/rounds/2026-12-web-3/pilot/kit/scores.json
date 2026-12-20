@@ -1,0 +1,1135 @@
+{
+  "schemaVersion": 1,
+  "category": "web",
+  "rubric": "web-v1",
+  "evaluator": {
+    "kind": "judge",
+    "id": "blinded-judge-2026-12-20"
+  },
+  "runs": [
+    {
+      "runId": "holyagent-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": "1280 shot: one black/white token set (square corners, 2px rules, one blue action) drives Plan, dialog and week; flat but consistent."
+            },
+            "composition": {
+              "score": 700,
+              "note": "1280 shot: huge date leads, but the focus column is empty below the timer and the timeline starts with 3 empty hours (6-9 AM)."
+            },
+            "layout": {
+              "score": 800,
+              "note": "1280/768/375 shots and DOM audit: no overflow or collision; during the CDP drag the ghost covers the drop-slot label."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280 and 375 shots: regular steps between rows and groups, more space around groups than inside them."
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": "1280 shot: date, then timeline; running timer turns blue and Focus shows Focusing (timer shot), yet the timeline does not change."
+            },
+            "placement": {
+              "score": 650,
+              "note": "375 DOM audit: 32px icon buttons (drag, play, more) and 34 controls under 44px; 1280 menu items 36px, fine for pointer."
+            },
+            "density": {
+              "score": 650,
+              "note": "1280 full shot: 18-hour timeline is mostly empty (6-9 AM, 5 PM-11 PM) and the page is 2052px tall; no truncation of titles at 1280."
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280/768/375 DOM audit: 0 real contrast fails (one false 'Now' reading); done text struck but readable; 2px focus outline."
+            },
+            "responsiveness": {
+              "score": 700,
+              "note": "768 shot: single wide column and Focus is a separate tab, so timer and timeline are never together at 768 or 375; no page scroll at any width."
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "1280 CDP drag: dashed drop slot, ghost, announcement 'scheduled for 3:45 PM'; keyboard Space/arrows announce each 15 min step; add/edit/complete/remove (confirm dialog) all worked."
+            },
+            "motion": {
+              "score": 700,
+              "note": "1280 CDP drag and timer clicks: ghost follows the pointer, no other motion; reduced-motion run at 375 showed 0 running animations."
+            },
+            "accessibility": {
+              "score": 800,
+              "note": "1280 click and keys: live region announces every change, focus returns to the title after an empty submit; no skip link; hidden checkbox inputs unnamed in DOM audit."
+            },
+            "data-feedback": {
+              "score": 850,
+              "note": "1280 clicks: add 4->5 tasks, complete Done 1 of 8->2 of 9, drag moved the count to 4 tasks, stop reported '0 min focused'; counts agreed."
+            },
+            "brief-fit": {
+              "score": 850,
+              "note": "1280 clicks and keys, 375 shots: timeline, pointer and keyboard placement, add/edit/complete/remove, start/pause/stop and a week review with data all present; timer is not drawn on the timeline."
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "1280 shots: black/white Swiss grid with a mono timer differs in layout, type and colour from vision 2 (sea), 3 (dial), 4 (punch card), 5 (pebbles)."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "A1-1",
+              "element": "Focus column below the timer at 1280",
+              "criterion": "composition",
+              "note": "Steps: open /vision/1 at 1280. Expected: the column under the timer holds something or the timeline sits closer. Actual: a 1500px empty column beside the 18 h timeline.",
+              "widths": [
+                1280
+              ],
+              "rank": 1
+            },
+            {
+              "id": "A1-2",
+              "element": "Timeline initial scroll",
+              "criterion": "density",
+              "note": "Steps: open at 1280. Expected: first view shows work. Actual: 6-9 AM empty hours fill the first screen; the first task is at 9 AM.",
+              "widths": [
+                1280,
+                768,
+                375
+              ],
+              "rank": 2
+            },
+            {
+              "id": "A1-3",
+              "element": "Row icon buttons (drag, start, more)",
+              "criterion": "placement",
+              "note": "Steps: inspect at 375. Expected: 44px touch targets. Actual: 32px square controls.",
+              "widths": [
+                375,
+                768
+              ],
+              "rank": 3
+            },
+            {
+              "id": "A1-4",
+              "element": "Focus panel at 768",
+              "criterion": "responsiveness",
+              "note": "Steps: open at 768. Expected: timer visible beside timeline. Actual: Focus is its own tab, so a running timer cannot be watched against the timeline.",
+              "widths": [
+                768,
+                375
+              ],
+              "rank": 4
+            },
+            {
+              "id": "A1-5",
+              "element": "Drag ghost over drop slot",
+              "criterion": "layout",
+              "note": "Steps: drag a task over the timeline at 1280. Expected: slot time label readable. Actual: ghost covers the slot label.",
+              "widths": [
+                1280
+              ],
+              "rank": 5,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "1280/375 shots: teal tide palette, Fraunces serif plus Geist, pill radii and wave motif repeat in timeline, shelf, focus, dialog and review sheet."
+            },
+            "composition": {
+              "score": 850,
+              "note": "1280 shot: date and tide bar lead, timeline band is the focus, shelf and Focus panel sit below with balanced weight."
+            },
+            "layout": {
+              "score": 750,
+              "note": "1280 click: selecting a chip inserts the selection panel above the shelf and the page jumps ~150px; no overlaps otherwise at 375/768/1280."
+            },
+            "spacing": {
+              "score": 850,
+              "note": "1280 and 375 shots: consistent 8/16/24 steps; groups clearly separated."
+            },
+            "hierarchy": {
+              "score": 850,
+              "note": "1280 timer shot: running Focus panel gets a green border and a 14:58 numeral; selection panel names the task and actions."
+            },
+            "placement": {
+              "score": 900,
+              "note": "DOM audit at 1280/768/375: 0 controls under 44px; actions sit beside the selected block."
+            },
+            "density": {
+              "score": 750,
+              "note": "375 shot: timeline shows ~2 hours at a time and needs inner horizontal scroll; 15-minute blocks turn into vertical text; 1280 has no dead region."
+            },
+            "contrast": {
+              "score": 900,
+              "note": "1280/768/375 DOM audit: 0 contrast fails; focus ring 3px; yellow ring on selected chip."
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": "375 shots: single column with Weekly review sheet fitting the screen and no page overflow; timeline needs inner h-scroll and Pause/Stop sit below the fold at 1280x800 while running."
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "1280 CDP drag with preview and clear-of-overlap result, keyboard Place on timeline with Earlier/Later/Place here panel, add/edit/done/remove (confirm) and pause/resume/stop all worked."
+            },
+            "motion": {
+              "score": 850,
+              "note": "1280 timer shot and reduced-motion run at 375: wave fill and drag ghost explain changes; 0 animations running under prefers-reduced-motion."
+            },
+            "accessibility": {
+              "score": 850,
+              "note": "1280 keys and clicks: live region announces pick-up, each step and placement; dialog traps focus and returns it to the title on error; no skip link; main present."
+            },
+            "data-feedback": {
+              "score": 850,
+              "note": "1280 clicks: shelf count 4->5, placement, done 1 of 9, review sheet shows 'Today so far' consistent with the header."
+            },
+            "brief-fit": {
+              "score": 950,
+              "note": "1280/375 clicks: timeline, pointer and keyboard drag, add/edit/done/remove, timer start/pause/stop on the selected task, weekly review with chart and table."
+            },
+            "distinctness": {
+              "score": 950,
+              "note": "1280/375 shots: horizontal tidal timeline with serif type and teal waves differs from the other four in layout, type, colour and motion."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "A2-1",
+              "element": "Selection panel above the shelf",
+              "criterion": "layout",
+              "note": "Steps: click a shelf chip at 1280. Expected: shelf and Focus stay put. Actual: panel inserts and the layout jumps ~150px.",
+              "widths": [
+                1280,
+                768
+              ],
+              "rank": 1
+            },
+            {
+              "id": "A2-2",
+              "element": "Timeline window at 375",
+              "criterion": "density",
+              "note": "Steps: open at 375. Expected: more than two hours visible or a mini-map. Actual: ~2 hours visible, the rest behind inner h-scroll.",
+              "widths": [
+                375
+              ],
+              "rank": 2
+            },
+            {
+              "id": "A2-3",
+              "element": "Pause and Stop while running",
+              "criterion": "placement",
+              "note": "Steps: start focus at 1280x800. Expected: controls visible with the timeline. Actual: they sit below the fold of the Focus card.",
+              "widths": [
+                1280
+              ],
+              "rank": 3
+            },
+            {
+              "id": "A2-4",
+              "element": "15-minute block",
+              "criterion": "density",
+              "note": "Steps: view a 15 min task. Expected: readable title. Actual: title rotated vertically in a 30px column.",
+              "widths": [
+                1280,
+                375
+              ],
+              "rank": 4,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 850,
+              "note": "1280/375 shots: indigo night palette, Space Grotesk, task colours reused on ring, agenda numbers and dialog; consistent."
+            },
+            "composition": {
+              "score": 850,
+              "note": "1280 shot: ring at the centre with timer inside, list left and detail right, reads in task order."
+            },
+            "layout": {
+              "score": 800,
+              "note": "1280/375 shots: no overlap; at 375 the full-page capture shows the fixed tab bar cutting the Focus timer card until scrolled."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280 and 375 shots: even gaps; list and detail card consistent."
+            },
+            "hierarchy": {
+              "score": 900,
+              "note": "1280 timer shot: focus turns the numeral amber and the ring shows the running sweep; the center clock dominates."
+            },
+            "placement": {
+              "score": 800,
+              "note": "DOM audit: 9 controls under 44px (checkboxes, handles); fixed 375 tab bar 48px tall; others fine."
+            },
+            "density": {
+              "score": 800,
+              "note": "1280 shot: ring plus two columns balanced; 375 stacks ring, detail, lists, 1870px tall."
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280/768 DOM audit: no real fails (one 'Today' reading is the active pill, dark text on light, false); dim past-tasks on ring at 375 ok after the draw animation."
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": "375 shot: ring fits and bottom tab bar switches Today and Week; 768 keeps desktop layout; no overflow at any width."
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "1280 CDP drag to the ring shows 'Place at 6:30 PM' preview; keyboard Space/arrows/Enter place with announcements; add, edit, done, remove (confirm), pause and stop all worked."
+            },
+            "motion": {
+              "score": 800,
+              "note": "1280 timer shot: ring sweep and 180 degree dial re-orientation on focus start; reduced motion at 375 swapped the draw animation for a 220ms fade."
+            },
+            "accessibility": {
+              "score": 750,
+              "note": "1280 DOM audit: no main landmark; live region announced every action; focus 2-3px ring; error returned focus to the title."
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": "1280 clicks: unscheduled 4->5, agenda 4->6, done toggled; the review says '1 of 5 scheduled tasks done' while Today shows 1 of 8 elsewhere."
+            },
+            "brief-fit": {
+              "score": 950,
+              "note": "1280/375 clicks and shots: dial timeline, pointer and keyboard placement, add/edit/done/remove, focus timer on the ring, week rings and summary."
+            },
+            "distinctness": {
+              "score": 950,
+              "note": "1280 shots: radial dial with night palette differs from the grid, tide, punch card and pebble visions in layout, type, colour and motion."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "A3-1",
+              "element": "Page landmark",
+              "criterion": "accessibility",
+              "note": "Steps: inspect DOM at 1280. Expected: a main landmark. Actual: no main or role=main on the page.",
+              "widths": [
+                1280,
+                768,
+                375
+              ],
+              "rank": 1
+            },
+            {
+              "id": "A3-2",
+              "element": "Dial re-orientation on focus start",
+              "criterion": "motion",
+              "note": "Steps: start focus at 1280. Expected: ring stays oriented. Actual: the ring rotates ~180 degrees and hour labels move.",
+              "widths": [
+                1280
+              ],
+              "rank": 2
+            },
+            {
+              "id": "A3-3",
+              "element": "Fixed bottom tab bar",
+              "criterion": "layout",
+              "note": "Steps: scroll at 375. Expected: content not hidden. Actual: the Focus timer card is covered by the tab bar until scrolled.",
+              "widths": [
+                375
+              ],
+              "rank": 3
+            },
+            {
+              "id": "A3-4",
+              "element": "Done count in review",
+              "criterion": "data-feedback",
+              "note": "Steps: compare Week view with Today. Expected: same denominator. Actual: '1 of 5 scheduled' versus '1 of 8'.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "1280/375 shots: yellow/black punch-card system with Archivo Black, mono labels and glyph-coded categories, applied to card, dialog and review."
+            },
+            "composition": {
+              "score": 800,
+              "note": "1280 shot: huge date, card in the middle, queue and focus beside; the review swaps in a heat map and table."
+            },
+            "layout": {
+              "score": 750,
+              "note": "1280 shot: 'Write the onboarding guide' text crosses the yellow progress fill and the struck 'Team stand-up' sits on yellow; 375 full capture shows the sticky player over the card."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280 and 375 shots: consistent steps and borders; card cells tight but regular."
+            },
+            "hierarchy": {
+              "score": 850,
+              "note": "1280 timer shot: 14:58 numeral and Running tag dominate Focus; sticky mini-player at 375."
+            },
+            "placement": {
+              "score": 650,
+              "note": "DOM audit: 30 controls under 44px at 375 and 1280 (queue grip, menu dots, cell buttons)."
+            },
+            "density": {
+              "score": 750,
+              "note": "375 full shot: page is 2593px tall; the card shrinks to 4 narrow columns with clipped titles ('Write the onb...')."
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280/768/375 DOM audit: 0 contrast fails; black on yellow and white; 3px focus outline plus some elements with none-0px in the focus probe."
+            },
+            "responsiveness": {
+              "score": 700,
+              "note": "375 shot: sections reflow to one column with a sticky mini-player that overlays the card at the bottom; no page overflow; 1280 fine."
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "1280: command bar 'week' ran the review; pointer drag onto the card placed the task with preview; keyboard arrows moved 15 min steps; add/edit/done/remove (confirm), pause and stop worked."
+            },
+            "motion": {
+              "score": 700,
+              "note": "1280 shot and reduced-motion run at 375: 0 animations; the punched slot fill is the only change cue."
+            },
+            "accessibility": {
+              "score": 750,
+              "note": "1280 DOM audit: no main landmark; live region announced add, drag, place, pause, stop; error returned focus to the title."
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": "1280 clicks: Done 1 of 8->1 of 9->2 of 9, Planned 3h30m->4h15m; the page says Mon 14 while every other vision says Sunday 20."
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "1280 clicks: card, pointer and keyboard placement, add/edit/done/remove, timer start/pause/stop against the card, command bar, weekly review with heat map."
+            },
+            "distinctness": {
+              "score": 950,
+              "note": "1280 shots: monochrome punch-card with command bar differs strongly from the other four visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "A4-1",
+              "element": "Controls under 44px at 375",
+              "criterion": "placement",
+              "note": "Steps: inspect at 375. Expected: 44px targets. Actual: 30 controls smaller (queue grip, dots, tags).",
+              "widths": [
+                375,
+                768
+              ],
+              "rank": 1
+            },
+            {
+              "id": "A4-2",
+              "element": "Sticky mini-player at 375",
+              "criterion": "responsiveness",
+              "note": "Steps: scroll at 375. Expected: no overlap. Actual: player bar overlays the bottom of the card and its controls.",
+              "widths": [
+                375
+              ],
+              "rank": 2
+            },
+            {
+              "id": "A4-3",
+              "element": "Progress fill under title",
+              "criterion": "layout",
+              "note": "Steps: view the in-progress block at 1280. Expected: text readable across the fill. Actual: title crosses the yellow edge.",
+              "widths": [
+                1280,
+                375
+              ],
+              "rank": 3
+            },
+            {
+              "id": "A4-4",
+              "element": "Date label",
+              "criterion": "data-feedback",
+              "note": "Steps: compare with the other visions. Expected: today's date. Actual: 'Mon 14' versus Sunday 20 elsewhere.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 850,
+              "note": "1280/375 shots: lilac palette, Bricolage Grotesque, pebble shapes by category colour used on pile, stream, jar, chart and dialog."
+            },
+            "composition": {
+              "score": 800,
+              "note": "1280 shot: three panels (pile, stream, jar) plus review panel; the jar is the focal point."
+            },
+            "layout": {
+              "score": 700,
+              "note": "1280 shot: first pile card cut off under the pile heading after scroll; three nested scroll panels."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280 and 375 shots: regular gaps; rounded pebble padding consistent."
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": "1280 timer shot: 1:09:58 numeral and Pause/Stop under the jar; focus state clear."
+            },
+            "placement": {
+              "score": 750,
+              "note": "DOM audit: 'Team stand-up' row 23px tall; 21 controls under 44px at 375; others 40px or more."
+            },
+            "density": {
+              "score": 700,
+              "note": "1280 shot: pile, stream and review each scroll inside the page; the running block is not scrolled into view."
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280/768/375 DOM audit: 0 real fails ('Today' 1.00 reading is the active tab, white on navy); done pebble legible."
+            },
+            "responsiveness": {
+              "score": 850,
+              "note": "375 shots: becomes a one-screen app with Today/Focus/Week tabs and a horizontal pile; 768 and 1280 keep three panels; no page overflow."
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "1280 CDP drag with dashed preview and announcement, keyboard Space/arrows with overlap refusal message, add/edit/done, pause and stop worked."
+            },
+            "motion": {
+              "score": 800,
+              "note": "1280 timer shot: wave fill rises in the jar; reduced-motion run at 375 showed 0 animations."
+            },
+            "accessibility": {
+              "score": 800,
+              "note": "1280 keys: announcements for pick-up, each step, refusal and placement; main present; focus 3px ring; no skip link."
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": "1280 clicks: pile 4->5->3, planned 3h30->4h15, jar and review agree (22% used); Today bar in chart updated."
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "1280/375 clicks: timeline stream, pointer and keyboard placement, add/edit/done, timer, week chart; remove only confirmed via dialog button, not completed."
+            },
+            "distinctness": {
+              "score": 950,
+              "note": "1280 shots: playful jar and pebbles with chart differs from the other four in layout, type, colour and motion."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "A5-1",
+              "element": "Pile heading overlap",
+              "criterion": "layout",
+              "note": "Steps: scroll the pile at 1280. Expected: cards clear the heading. Actual: first card clipped under 'The pile' header.",
+              "widths": [
+                1280
+              ],
+              "rank": 1
+            },
+            {
+              "id": "A5-2",
+              "element": "Nested scroll regions",
+              "criterion": "density",
+              "note": "Steps: use at 1280. Expected: one scroll. Actual: pile, stream and review scroll separately.",
+              "widths": [
+                1280,
+                768
+              ],
+              "rank": 2
+            },
+            {
+              "id": "A5-3",
+              "element": "Stream does not follow the running pebble",
+              "criterion": "interactivity",
+              "note": "Steps: start focus at 1280. Expected: stream shows the running block. Actual: stream stays at the old position.",
+              "widths": [
+                1280
+              ],
+              "rank": 3
+            },
+            {
+              "id": "A5-4",
+              "element": "Team stand-up row",
+              "criterion": "placement",
+              "note": "Steps: inspect row at 1280/768/375. Expected: 24px minimum. Actual: 23px tall.",
+              "widths": [
+                1280,
+                768,
+                375
+              ],
+              "rank": 4,
+              "optional": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "runId": "baseline-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 850,
+              "note": "1280/375 shots: graph-paper green, serif body, kind stripes (solid, dotted, dashed) used on notes, blocks and dialog; consistent."
+            },
+            "composition": {
+              "score": 800,
+              "note": "1280 shot: header, clock, grid timeline; clear order, but the timeline opens at 16:00 so the day is hidden."
+            },
+            "layout": {
+              "score": 800,
+              "note": "1280 and 375 shots: no overlap; the Undo toast covers the week table's last rows at 1280."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280 and 375 shots: regular rhythm; list and grid align."
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": "1280 timer shot: 'Focusing on' with a pause button and dotted rule; time at left in a large numeral."
+            },
+            "placement": {
+              "score": 750,
+              "note": "DOM audit: 24 controls under 44px at 1280, 16 at 375; menu dots 28px."
+            },
+            "density": {
+              "score": 700,
+              "note": "1280 shot: timeline opens at 16:00-22:00 which is empty; morning tasks need a scroll up."
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280/768/375 DOM audit: 0 contrast fails; 2px focus outline."
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": "375 shot: header collapses, Unscheduled folds into a drawer, timeline stays usable; no page overflow."
+            },
+            "interactivity": {
+              "score": 800,
+              "note": "1280 CDP drag with hatched preview, keyboard Enter/arrows preview, add/edit/done, start/pause/stop and remove with Undo worked."
+            },
+            "motion": {
+              "score": 700,
+              "note": "1280 drag ghost and hatched drop slot only; reduced-motion at 375 showed 0 animations."
+            },
+            "accessibility": {
+              "score": 600,
+              "note": "1280 DOM audit and MutationObserver: no main landmark; the aria-live region stayed empty through add, drag, keyboard, pause and stop; edit dialog focus starts on Close."
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": "1280 clicks: unscheduled 5->6->5, '7 on the timeline', 1 done; week totals agree."
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "1280/375 clicks and keys: timeline, pointer and keyboard placement, add/edit/done/remove with Undo, timer, week review table."
+            },
+            "distinctness": {
+              "score": 850,
+              "note": "1280 shots: serif graph-paper layout differs from the dial, pixel game, teal app and rail visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "B1-1",
+              "element": "Live announcements",
+              "criterion": "accessibility",
+              "note": "Steps: add a task, drag, keyboard-place, pause at 1280 with an observer on aria-live. Expected: messages. Actual: region stays empty.",
+              "widths": [
+                1280
+              ],
+              "rank": 1
+            },
+            {
+              "id": "B1-2",
+              "element": "Edit dialog focus",
+              "criterion": "accessibility",
+              "note": "Steps: open Edit task. Expected: focus on title. Actual: focus on Close.",
+              "widths": [
+                1280
+              ],
+              "rank": 2
+            },
+            {
+              "id": "B1-3",
+              "element": "Timeline initial scroll",
+              "criterion": "density",
+              "note": "Steps: open at 1280. Expected: day visible. Actual: empty evening hours first.",
+              "widths": [
+                1280,
+                768,
+                375
+              ],
+              "rank": 3
+            },
+            {
+              "id": "B1-4",
+              "element": "Undo toast over week table",
+              "criterion": "layout",
+              "note": "Steps: remove a task then open Week. Expected: toast clear of content. Actual: toast covers the final rows.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 850,
+              "note": "1280/375 shots: navy night with teal, coral, yellow, lilac kinds on dial, list, dialog and week moons."
+            },
+            "composition": {
+              "score": 850,
+              "note": "1280 shot: dial left and lists right; the moon centre is the focal point."
+            },
+            "layout": {
+              "score": 800,
+              "note": "1280/375 shots: no overlap; at 375 the dial hour numerals are very small."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280 and 375 shots: regular steps; section gaps clear."
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": "1280 timer shot: ring centre shows 29:57 left with pause and stop; the list highlights the running row."
+            },
+            "placement": {
+              "score": 600,
+              "note": "DOM audit: 46 controls under 44px at every width including 375."
+            },
+            "density": {
+              "score": 800,
+              "note": "1280/375 shots: dial and list fill the screen; the week view has 7 moon rings, bars and a heat map."
+            },
+            "contrast": {
+              "score": 800,
+              "note": "1280/768/375 DOM audit: 0 computed fails; muted hour labels near the limit."
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": "375 shot: dial on top then lists; no overflow; 768 stacks like 375."
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "1280 CDP drag with live preview and announcement, keyboard 'Place on the dial' with arrow announcements, add/edit/done, pause/stop, 'Remove from dial' all worked."
+            },
+            "motion": {
+              "score": 850,
+              "note": "1280 timer shot: moon fills and sweeping hand; reduced motion at 375 showed 0 animations."
+            },
+            "accessibility": {
+              "score": 750,
+              "note": "1280 MutationObserver: announcements for drag, pick-up, each step, placement, pause, stop; no main landmark; edit dialog focus starts on Close."
+            },
+            "data-feedback": {
+              "score": 850,
+              "note": "1280 clicks: on the dial 6->8 tasks, planned 6 h->6 h 45 min, week totals consistent."
+            },
+            "brief-fit": {
+              "score": 950,
+              "note": "1280/375 clicks: dial timeline, pointer and keyboard placement, add/edit/done/remove from dial, timer, week review."
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "1280 shots: moon dial differs from the paper, pixel game, teal app and rail visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "B2-1",
+              "element": "Controls under 44px",
+              "criterion": "placement",
+              "note": "Steps: inspect at 375. Expected: 44px targets. Actual: 46 smaller controls (handles, dots, play).",
+              "widths": [
+                375,
+                768,
+                1280
+              ],
+              "rank": 1
+            },
+            {
+              "id": "B2-2",
+              "element": "Edit dialog focus",
+              "criterion": "accessibility",
+              "note": "Steps: open Edit. Expected: title focused. Actual: Close focused.",
+              "widths": [
+                1280
+              ],
+              "rank": 2
+            },
+            {
+              "id": "B2-3",
+              "element": "No main landmark",
+              "criterion": "accessibility",
+              "note": "Steps: inspect DOM. Expected: main. Actual: none.",
+              "widths": [
+                1280,
+                375
+              ],
+              "rank": 3
+            },
+            {
+              "id": "B2-4",
+              "element": "Hour numerals on the dial at 375",
+              "criterion": "density",
+              "note": "Steps: open at 375. Expected: legible labels. Actual: ~9px numerals.",
+              "widths": [
+                375
+              ],
+              "rank": 4,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "1280/375 shots: pixel type, thick offset shadows, XP bars, flat purple/yellow/green/pink tokens on every surface."
+            },
+            "composition": {
+              "score": 750,
+              "note": "1280 shot: HUD, track, board read in order but the track opens at 15:00-22:00 and cuts a block mid-title."
+            },
+            "layout": {
+              "score": 650,
+              "note": "1280 shot: block title 'e onboarding flow' clipped at the left edge; 15 min block text clipped ('18/18')."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280 and 375 shots: regular pixel grid steps."
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": "1280 timer shot: HUD turns 'Focusing', 14:57, Pause/Stop/Complete; +30 XP pop on completion."
+            },
+            "placement": {
+              "score": 500,
+              "note": "DOM audit: 'Actions' buttons on four narrow blocks are 4x4px; 14 controls under 44px at 1280, 15 at 375."
+            },
+            "density": {
+              "score": 600,
+              "note": "1280/375 shots: 15 min blocks are ~30px wide and unreadable; 375 track is 250px tall with clipped blocks."
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280/768/375 DOM audit: 0 contrast fails; black text on yellow/green; 3px focus outline with offset shadow."
+            },
+            "responsiveness": {
+              "score": 650,
+              "note": "375 shot: track shrinks to ~1.5 hours of 250px height; blocks and times clipped; page not overflowing."
+            },
+            "interactivity": {
+              "score": 800,
+              "note": "1280 CDP drag with striped preview, keyboard arrows with preview, add/edit/complete/remove with Undo, start/pause/stop worked; no announcements."
+            },
+            "motion": {
+              "score": 800,
+              "note": "1280 clicks: XP pop and striped completed block; reduced-motion at 375 showed 0 animations."
+            },
+            "accessibility": {
+              "score": 650,
+              "note": "1280 DOM audit: no main landmark; toast region empty during all actions; edit dialog starts on Close; 4px controls."
+            },
+            "data-feedback": {
+              "score": 900,
+              "note": "1280 clicks: XP 45->75 on complete, 45/530 after remove; waiting counts consistent."
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "1280/375 clicks: track, pointer and keyboard placement, add/edit/complete/remove, timer, High scores review."
+            },
+            "distinctness": {
+              "score": 950,
+              "note": "1280 shots: pixel RPG look with XP differs from the other four visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "B3-1",
+              "element": "Actions buttons on narrow blocks",
+              "criterion": "placement",
+              "note": "Steps: inspect 15-45 min blocks at 1280. Expected: 24px buttons. Actual: 4x4 px.",
+              "widths": [
+                1280,
+                768,
+                375
+              ],
+              "rank": 1
+            },
+            {
+              "id": "B3-2",
+              "element": "15 minute block",
+              "criterion": "density",
+              "note": "Steps: view a 15 min block. Expected: readable title. Actual: 30px column with clipped text.",
+              "widths": [
+                1280,
+                375
+              ],
+              "rank": 2
+            },
+            {
+              "id": "B3-3",
+              "element": "Block title clip at track edge",
+              "criterion": "layout",
+              "note": "Steps: open at 1280. Expected: title visible. Actual: 'e onboarding flow'.",
+              "widths": [
+                1280
+              ],
+              "rank": 3
+            },
+            {
+              "id": "B3-4",
+              "element": "375 track height",
+              "criterion": "responsiveness",
+              "note": "Steps: open at 375. Expected: usable track. Actual: 250px high, blocks clipped.",
+              "widths": [
+                375
+              ],
+              "rank": 4
+            },
+            {
+              "id": "B3-5",
+              "element": "Announcements",
+              "criterion": "accessibility",
+              "note": "Steps: act at 1280 with observer. Expected: messages. Actual: none.",
+              "widths": [
+                1280
+              ],
+              "rank": 5,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 850,
+              "note": "1280/375 shots: deep teal and cream with rounded cards, wave motifs in the timeline, focus page and week chart."
+            },
+            "composition": {
+              "score": 800,
+              "note": "1280 shot: left nav, timeline, side list, focus card; timeline opens on the empty evening."
+            },
+            "layout": {
+              "score": 850,
+              "note": "1280/375 shots: no overlap; the 375 drawer docks cleanly above the tab bar."
+            },
+            "spacing": {
+              "score": 850,
+              "note": "1280 and 375 shots: regular steps."
+            },
+            "hierarchy": {
+              "score": 850,
+              "note": "1280 focus page shot: 14:56 numeral dominates; Today keeps the Focus card with Start focus."
+            },
+            "placement": {
+              "score": 800,
+              "note": "DOM audit: 14 controls under 44px at every width; FAB and tab bar are 48px."
+            },
+            "density": {
+              "score": 750,
+              "note": "1280/375 shots: timeline opens at 16:00-23:00 which is empty; list fits."
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280/768/375 DOM audit: 0 contrast fails; 3px focus ring with offset."
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": "375 shots: tab bar plus FAB and an unscheduled drawer; the drawer covers most of the timeline while open."
+            },
+            "interactivity": {
+              "score": 950,
+              "note": "1280 CDP drag with ghost and slot, keyboard Enter/arrows, add/edit/done/remove with Undo, start/pause/stop worked, announced."
+            },
+            "motion": {
+              "score": 800,
+              "note": "1280 focus page shot: wave header and sweep; reduced motion at 375 showed 0 animations."
+            },
+            "accessibility": {
+              "score": 900,
+              "note": "1280 MutationObserver: messages for add, drag, place, save, done, start, pause, stop; main landmark; edit focuses the title."
+            },
+            "data-feedback": {
+              "score": 850,
+              "note": "1280 clicks: unscheduled 5->6->5, '2 of 8 done', focus 0 min saved."
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "1280/375 clicks: timeline, pointer and keyboard placement, add/edit/done/remove, timer (separate Focus page), Week with chart and table."
+            },
+            "distinctness": {
+              "score": 750,
+              "note": "1280 shots: timeline plus side-panel app shares structure with the paper vision; colours and type differ."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "B4-1",
+              "element": "Drawer covers timeline at 375",
+              "criterion": "responsiveness",
+              "note": "Steps: open '5 unscheduled' at 375. Expected: drop target visible. Actual: ~150px of timeline remains.",
+              "widths": [
+                375
+              ],
+              "rank": 1
+            },
+            {
+              "id": "B4-2",
+              "element": "Timeline opens on the empty evening",
+              "criterion": "density",
+              "note": "Steps: open at 1280. Expected: the day. Actual: 16:00-23:00.",
+              "widths": [
+                1280,
+                375
+              ],
+              "rank": 2
+            },
+            {
+              "id": "B4-3",
+              "element": "Timer on its own page",
+              "criterion": "brief-fit",
+              "note": "Steps: start focus. Expected: timer against the timeline. Actual: a full page without the timeline.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "1280/375 shots: signal yellow and navy, rail clock, departures board digits and track chips in every surface."
+            },
+            "composition": {
+              "score": 800,
+              "note": "1280 shot: lanes dominate; the board and focus card follow; the lanes open on empty hours."
+            },
+            "layout": {
+              "score": 750,
+              "note": "1280 shot: lane header 'the onboarding f' clipped at the left; 16:30 block labelled 'Reply'."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280 and 375 shots: consistent steps."
+            },
+            "hierarchy": {
+              "score": 850,
+              "note": "1280 timer shot: red-bordered 'Arrives in 14:57' card; header timer persists across Today and Week."
+            },
+            "placement": {
+              "score": 750,
+              "note": "DOM audit: 18 controls under 44px at 1280, 24 at 375; 375 track radio group misaligned."
+            },
+            "density": {
+              "score": 700,
+              "note": "1280/375 shots: lane view opens on an empty evening; 375 shows ~3 hours."
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280/768/375 DOM audit: 'Today' 1.51 reading is the active pill (navy on yellow), false; others pass."
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": "375 shot: stacks lanes, departures and focus; no overflow; dialog radio group ragged."
+            },
+            "interactivity": {
+              "score": 850,
+              "note": "1280 CDP drag with preview, keyboard placement preview, add/edit/mark done/remove with Undo, start/pause/stop in the header worked; no announcements."
+            },
+            "motion": {
+              "score": 750,
+              "note": "1280: reduced-motion at 375 showed 0 animations; little other motion."
+            },
+            "accessibility": {
+              "score": 700,
+              "note": "1280 MutationObserver: live region empty through drag, keyboard, pause, stop; main landmark present; edit dialog starts on Close."
+            },
+            "data-feedback": {
+              "score": 850,
+              "note": "1280 clicks: departures 5->6->4 and 'Next departure' updated; week report agrees."
+            },
+            "brief-fit": {
+              "score": 950,
+              "note": "1280/375 clicks: lanes, pointer and keyboard placement, add/edit/done/remove, timer in the header, punctuality report."
+            },
+            "distinctness": {
+              "score": 950,
+              "note": "1280 shots: rail signal-box look differs from the other four visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "B5-1",
+              "element": "Live announcements",
+              "criterion": "accessibility",
+              "note": "Steps: act at 1280 with observer. Expected: messages. Actual: none.",
+              "widths": [
+                1280
+              ],
+              "rank": 1
+            },
+            {
+              "id": "B5-2",
+              "element": "Edit dialog focus",
+              "criterion": "accessibility",
+              "note": "Steps: open Edit. Expected: title. Actual: Close.",
+              "widths": [
+                1280,
+                375
+              ],
+              "rank": 2
+            },
+            {
+              "id": "B5-3",
+              "element": "Lane opening scroll",
+              "criterion": "density",
+              "note": "Steps: open at 1280. Expected: the day. Actual: empty evening.",
+              "widths": [
+                1280,
+                375
+              ],
+              "rank": 3
+            },
+            {
+              "id": "B5-4",
+              "element": "Track radio group at 375",
+              "criterion": "layout",
+              "note": "Steps: open Add at 375. Expected: aligned options. Actual: 'Deep work' sits right of the rest.",
+              "widths": [
+                375
+              ],
+              "rank": 4,
+              "optional": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
