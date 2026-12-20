@@ -1,0 +1,45 @@
+{
+  "id": "assignment-0mxw3uwz0-qpt8",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "holyagent:default-reader",
+    "kind": "reader"
+  },
+  "slug": "security-review-of-pr-393-branch-feat",
+  "objective": "Security review of PR #393 (branch feat/benchmark-judge-kit against dev): the judge kit that serves blinded sites, starts an isolated headless Chromium and a browser-use daemon, and the withChromium extraction from the Pi browser launcher that ships to users.",
+  "state": "Running",
+  "scope": [
+    "git diff origin/dev...HEAD in /home/user/holyagent-feat-benchmark-judge-kit: scripts/benchmark/judge-kit.ts, export.ts, main.ts, errors.ts, packages/runtime/src/pi/browser-launch.ts, docs/benchmark.md"
+  ],
+  "constraints": [
+    "Trust boundaries to check: binding to 127.0.0.1 only (sites and DevTools); path traversal in the static server; the environment passed to the daemon and Chromium (no provider keys, the allowlist unchanged for holyagent browser-server); the kit never attaching to a person's Chrome; temporary directory creation and removal; export copying only recordings and kit.json with no machine paths; the shell commands the kit runs and any interpolation into them; behavior change of the shipped Pi launcher (cleanup order, failure paths).",
+    "Report each finding with file and line, a concrete failure scenario and severity; separate findings introduced by this PR from pre-existing ones. Validation runs in CI: run only targeted tests locally if you need to confirm a finding. Make no edits and no version-control writes. A judge kit is running on this machine for another Assignment: do not stop it or connect to its browser."
+  ],
+  "criteria": [
+    {
+      "text": "Every trust boundary listed in the constraints is checked with a verdict and its evidence",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each finding has file, line, failure scenario and severity, marked introduced or pre-existing",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "findings list",
+    "boundaries checked"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T17:13:46.092Z"
+  },
+  "createdAt": "2026-12-20T17:13:46.092Z"
+}
