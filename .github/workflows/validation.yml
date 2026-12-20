@@ -4,13 +4,22 @@ name: Validation
 # tagged unvalidated. The job names below (check, windows, installers, branch-model, version) are the
 # status check contexts of pull requests; the rulesets in docs/development.md require them by name.
 #
-# Two rules decide which jobs run (see "Validation" in docs/development.md):
+# Three rules decide which jobs and tests run (see "Validation" in docs/development.md):
 # - The `reuse` job lets check, windows, macos and installers be skipped when a pull request run of
 #   this repository already validated the same tree: on a push to dev or main, on the release pull
 #   request into main, and on an edit that did not change the base. Skipped jobs report as passed, so
 #   the required check names keep reporting. Whenever the lookup finds nothing, or anything but a
 #   green run, those jobs run in full.
 # - An edit that changed the base branch validates in full, with no lookup.
+# - A pull request not into main runs only the tests a change can affect (scripts/test-impact.ts),
+#   and every other run runs the full suite: every push to dev and main, a pull request into main
+#   (the release), and any change the import graph cannot judge. The type check, lint and format
+#   check always run in full. Each of check, windows and macos computes the choice from its own
+#   checkout, which needs the parent commits of the merge commit GitHub checks out for a pull
+#   request, hence fetch-depth 2. The process that runs the tests writes the step output `mode`,
+#   and only a run of the full suite for a plain reason (`full`) records the tree it tested, so the
+#   lookup above never reuses a run that chose tests, or one that fell back to the full suite
+#   because something failed.
 # branch-model and version run on every pull request event.
 on:
   # `edited` also covers a changed base branch, which the branch-model job must see again.
@@ -198,9 +207,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Depth 2 keeps both parents of the merge commit a pull request run checks out, so the change
+      # is `git diff HEAD^1 HEAD` (scripts/test-impact.ts).
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up tools
@@ -212,8 +224,14 @@ jobs:
       - name: Validate the Git hooks configuration
         run: mise x hk -- hk validate
 
+      # `verify` with the tests chosen by impact: the type check, lint, format check and Node tests in
+      # full, and the full suite or only the impacted tests. `test:impact` chooses and runs them, and
+      # once they pass it writes the step output `mode`: `full` (the full suite, for a reason that
+      # needs no judgment), `fallback` (the full suite after a failure to choose) or `impact`. Any
+      # doubt or failure to choose runs the full suite.
       - name: Verify
-        run: mise run verify
+        id: verify
+        run: mise run verify:impact
 
       - name: Check generated integrations and repository skill isolation
         run: |
@@ -260,11 +278,18 @@ jobs:
       # GitHub checked out, which for a pull request is the merge with the base, not the head, so
       # the tree is read from that commit. The other jobs check out the same commit. A later push,
       # or the release pull request, finds this run by the artifact name (scripts/validated-tree.ts).
+      # Only a run of the full suite records, and the mode is the one the process that ran the tests
+      # wrote: a run that chose tests proves less than its tree, and a record would let the lookup
+      # skip the full suite a push to dev or main must run. A `fallback` run records nothing either.
+      # A step condition without a status function also requires every earlier step to have
+      # succeeded, and an unset output (the tests did not finish) is not `full`.
       - name: Record the tested tree
         id: tree
+        if: steps.verify.outputs.mode == 'full'
         run: bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"
 
       - name: Upload the tested tree
+        if: steps.verify.outputs.mode == 'full'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.tree.outputs.name }}
@@ -273,8 +298,9 @@ jobs:
           overwrite: true
 
   # Runs the OS-sensitive tests on native Windows with the same toolchain as `check`, so a
-  # Windows-only break shows up on every pull request. `check` runs the full suite once; the list
-  # is scripts/os-sensitive-tests.txt (see docs/development.md).
+  # Windows-only break shows up on every pull request. `check` runs the full suite or the impacted
+  # tests once; the list is scripts/os-sensitive-tests.txt, which a pull request limits to the files
+  # the change can affect (see docs/development.md).
   windows:
     needs: reuse
     # The same gate as `check`.
@@ -283,9 +309,11 @@ jobs:
     # Real Git worktree fixtures are slower here; leave time for the tests and dependency setup.
     timeout-minutes: 30
     steps:
+      # Depth 2, as in `check`: the script that limits the list reads the merge commit's parents.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up tools
@@ -315,7 +343,7 @@ jobs:
         run: mise run test:os
 
   # The type check, lint, format check and generated files do not depend on the OS and run in
-  # `check`, so macOS runs only the OS-sensitive tests.
+  # `check`, so macOS runs only the OS-sensitive tests, limited as in `windows`.
   macos:
     needs: reuse
     # The same gate as `check`.
@@ -323,9 +351,11 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
+      # Depth 2, as in `check`.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up tools

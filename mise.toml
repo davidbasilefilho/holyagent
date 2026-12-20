@@ -63,6 +63,16 @@ run = "{{vars.lease}} bunx --no-install mise run test:run"
 description = "Run the test suite without taking the lease"
 run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json"
 
+[tasks."test:impact"]
+# What a pull request runs in place of `test` (scripts/test-impact.ts). The script chooses the files:
+# on a pull request run (GITHUB_EVENT_NAME) not into main (GITHUB_BASE_REF), or against a named base,
+# it runs the test files whose import closure reaches a changed module, and the full suite whenever
+# it is unsure; every other run is the full suite. After the tests pass it writes the step output
+# `mode` (full, fallback or impact) for the workflow. Extra arguments go to the script:
+# `mise run test:impact -- --base origin/dev`.
+description = "Run only the tests the change can affect: on a pull request run, or against a base with `-- --base <ref>`; the full suite otherwise"
+run = "{{vars.lease}} bun scripts/test-impact.ts run"
+
 [tasks."test:node"]
 # The `node:test` files (`*.node.test.ts`) check the code that must also run on Node: the runtime
 # layer and the Pi package's bundles. `test` runs them on Bun; this runs the same files on Node,
@@ -75,9 +85,12 @@ description = "Run the test suite and rewrite scripts/test-timings.json with the
 run = "{{vars.lease}} bun test --timeout 30000 --parallel --timings=scripts/test-timings.json --update-timings"
 
 [tasks."test:os"]
-# The macOS and Windows jobs run this instead of `test`; the Linux `check` job runs the full suite.
-# The script passes the listed files to `bun test` as arguments, so no shell globs or quotes them.
-description = "Run only the test files whose result can depend on the host OS (scripts/os-sensitive-tests.txt)"
+# The macOS and Windows jobs run this instead of `test`; the Linux `check` job runs the full suite or
+# the impacted tests. The script passes the listed files to `bun test` as arguments, so no shell
+# globs or quotes them. On a pull request run not into main (or with `-- --base <ref>`) it runs only
+# the listed files the change can affect, as `test:impact` chooses them; every other run covers the
+# whole list.
+description = "Run only the test files whose result can depend on the host OS (scripts/os-sensitive-tests.txt), limited to the impacted ones on a pull request"
 run = "bun scripts/test-os.ts"
 
 [tasks.build]
@@ -105,6 +118,12 @@ run = "bun packages/runtime/scripts/instructions-scaffold.ts"
 [tasks.verify]
 description = "Run every read-only gate: check, lint, fmt:check, test and test:node"
 depends = ["check", "lint", "fmt:check", "test", "test:node"]
+
+[tasks."verify:impact"]
+# The gate of the `check` job. `verify` stays the full gate that Done means; this one swaps `test`
+# for `test:impact`, so the type check, lint, format check and Node tests still run in full.
+description = "Run the pull request gate: check, lint, fmt:check, test:impact and test:node, read-only"
+depends = ["check", "lint", "fmt:check", "test:impact", "test:node"]
 
 # One version for every package and manifest (ZeroVer, 0.X.Y). A bump edits the root package.json
 # only; the build copies it to the workspace package.json files and bun.lock, then generates the

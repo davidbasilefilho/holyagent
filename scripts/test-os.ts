@@ -1,17 +1,13 @@
 import { join } from "node:path"
 
-import { $ } from "bun"
+import { Effect } from "effect"
+
+import { bunTest, plan, planOptions, printable, type Selection } from "./test-impact.ts"
 
 const repoRoot = join(import.meta.dir, "..")
 
 /** The tracked list of test files whose result can depend on the host operating system. */
 export const OS_SENSITIVE_LIST = join(import.meta.dir, "os-sensitive-tests.txt")
-
-/**
- * Per-file durations that let `--parallel` start the slowest files first; `mise run test:timings`
- * refreshes it.
- */
-const TIMINGS = "scripts/test-timings.json"
 
 /** One listed test file; `pattern` limits the run to the tests whose full name matches it. */
 export interface OsSensitiveEntry {
@@ -34,26 +30,48 @@ export const parseOsSensitiveList = (text: string): OsSensitiveEntry[] =>
       return pattern === "" ? { file: file.trim() } : { file: file.trim(), pattern }
     })
 
-/** Run `bun test` with `args` in the repository root and return its exit code. */
-const bunTest = async (args: ReadonlyArray<string>, parallel = false): Promise<number> => {
-  const options = parallel ? ["--parallel", `--timings=${TIMINGS}`] : []
-  const result = await $`${process.execPath} test --timeout 30000 ${options} ${args}`
-    .cwd(repoRoot)
-    .nothrow()
-  return result.exitCode
+/**
+ * The listed entries a run covers: all of them for the full suite, and on a pull request the ones
+ * whose file the change can affect ({@link plan}), so a change to an unrelated module skips them.
+ */
+export const entriesToRun = (
+  entries: ReadonlyArray<OsSensitiveEntry>,
+  selection: Selection,
+): OsSensitiveEntry[] => {
+  if (selection.mode !== "impact") return [...entries]
+  const chosen = new Set(selection.tests)
+  return entries.filter(({ file }) => chosen.has(file))
 }
 
 /**
  * Run the whole files in one `bun test` and each file with a name pattern in its own, so the
- * pattern selects tests in that file only. Bun Shell escapes each path and pattern as one argument,
- * and a `./` prefix on each path makes Bun read it as one file rather than a filter. Every run
- * happens even when an earlier one fails, and the exit code is the first failure.
+ * pattern selects tests in that file only. Every run happens even when an earlier one fails, and
+ * the exit code is the first failure. A pull request run, or `--base <ref>`, runs only the entries
+ * the change can affect (`scripts/test-impact.ts`); every other run covers the whole list.
  */
-const main = async (): Promise<number> => {
-  const entries = parseOsSensitiveList(await Bun.file(OS_SENSITIVE_LIST).text())
-  if (entries.length === 0) {
+const main = async (args: ReadonlyArray<string>): Promise<number> => {
+  const [flag, ref, ...rest] = args
+  if (args.length > 0 && (flag !== "--base" || ref === undefined || rest.length > 0)) {
+    console.error('Expected no argument or "--base <ref>"')
+    return 1
+  }
+  const listed = parseOsSensitiveList(await Bun.file(OS_SENSITIVE_LIST).text())
+  if (listed.length === 0) {
     console.error(`${OS_SENSITIVE_LIST} lists no test files`)
     return 1
+  }
+  const selection = await Effect.runPromise(plan(repoRoot, planOptions(process.env, ref)))
+  const entries = entriesToRun(listed, selection)
+  console.log(
+    printable(
+      selection.mode === "impact"
+        ? `Test impact: ${selection.reason}; ${entries.length} of ${listed.length} OS-sensitive entries are affected`
+        : `Test impact: running every OS-sensitive file, because ${selection.reason}`,
+    ),
+  )
+  if (entries.length === 0) {
+    console.log("No OS-sensitive test file is affected.")
+    return 0
   }
   const whole = entries.filter((entry) => entry.pattern === undefined)
   const codes =
@@ -63,11 +81,13 @@ const main = async (): Promise<number> => {
           await bunTest(
             whole.map(({ file }) => `./${file}`),
             true,
+            repoRoot,
           ),
         ]
   for (const { file, pattern } of entries)
-    if (pattern !== undefined) codes.push(await bunTest([`./${file}`, "-t", pattern]))
+    if (pattern !== undefined)
+      codes.push(await bunTest([`./${file}`, "-t", pattern], false, repoRoot))
   return codes.find((code) => code !== 0) ?? 0
 }
 
-if (import.meta.main) process.exit(await main())
+if (import.meta.main) process.exit(await main(Bun.argv.slice(2)))

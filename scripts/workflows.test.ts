@@ -12,7 +12,7 @@ import { join, relative } from "node:path"
 
 import { publicationAttempts } from "./dev-prerelease-recovery.ts"
 import { previewPackages } from "./npm-preview.ts"
-import { OS_SENSITIVE_LIST, parseOsSensitiveList } from "./test-os.ts"
+import { entriesToRun, OS_SENSITIVE_LIST, parseOsSensitiveList } from "./test-os.ts"
 
 // Refuse fixtures under an existing repository, even when the system temp directory is overridden.
 const mkdtempSync = (prefix: string) => {
@@ -469,8 +469,13 @@ describe("release readiness", () => {
     expect(jobs["windows"]?.["runs-on"]).toBe("windows-latest")
   })
 
-  test("the full suite and the static gates run once, in check, and macOS and Windows run only the OS-sensitive list", () => {
-    expect(runs("check")).toContain("mise run verify")
+  test("the gates run once, in check, with the tests the process that runs them chooses, and macOS and Windows run only the OS-sensitive list", () => {
+    // `verify:impact` is `verify` with `test:impact` in place of `test` (checked against mise.toml
+    // below). `test:impact` chooses and runs in one process, so no earlier step chooses.
+    const checks = runs("check")
+    expect(checks).toContain("mise run verify:impact")
+    expect(checks).not.toContain("mise run verify")
+    expect(checks.filter((run) => run.includes("test-impact.ts"))).toEqual([])
     for (const job of ["macos", "windows"]) {
       expect(runs(job)).toContain("mise run test:os")
       // Nothing that repeats `check`: the full suite, a gate or a build.
@@ -548,6 +553,55 @@ describe("the OS-sensitive test list", () => {
     expect(read("mise.toml")).toMatch(
       /\[tasks\."test:os"\][\s\S]*?run = "bun scripts\/test-os\.ts"/,
     )
+  })
+
+  test("a pull request keeps only the entries the change can affect, and any other run, or a failure to choose, keeps all", () => {
+    const listed = parseOsSensitiveList("a.test.ts\nb.test.ts :: one\nc.test.ts\n")
+    expect(entriesToRun(listed, { mode: "full", reason: "x" })).toEqual(listed)
+    expect(entriesToRun(listed, { mode: "fallback", reason: "x" })).toEqual(listed)
+    expect(
+      entriesToRun(listed, {
+        mode: "impact",
+        reason: "x",
+        tests: ["b.test.ts", "z.test.ts"],
+        total: 9,
+      }),
+    ).toEqual([{ file: "b.test.ts", pattern: "one" }])
+    expect(entriesToRun(listed, { mode: "impact", reason: "x", tests: [], total: 9 })).toEqual([])
+  })
+})
+
+describe("the impacted tests", () => {
+  const tasks = (
+    Bun.TOML.parse(read("mise.toml")) as {
+      tasks: Record<string, { depends?: string[]; run?: string }>
+    }
+  ).tasks
+
+  test("verify stays the full gate, and verify:impact swaps only the tests", () => {
+    expect(tasks["verify"]?.depends).toEqual(["check", "lint", "fmt:check", "test", "test:node"])
+    expect(tasks["verify:impact"]?.depends).toEqual([
+      "check",
+      "lint",
+      "fmt:check",
+      "test:impact",
+      "test:node",
+    ])
+  })
+
+  test("test:impact runs the script that chooses, under the lease, and passes its arguments on", () => {
+    expect(tasks["test:impact"]?.run).toBe("{{vars.lease}} bun scripts/test-impact.ts run")
+  })
+
+  test("check, windows and macos fetch the parents of the merge commit they choose tests from", () => {
+    const jobs = parse(".github/workflows/validation.yml")["jobs"] as Record<
+      string,
+      { steps?: Array<{ uses?: string; with?: Record<string, unknown> }> }
+    >
+    for (const id of ["check", "windows", "macos"]) {
+      const checkout = jobs[id]?.steps?.find((step) => step.uses?.startsWith("actions/checkout@"))
+      expect(checkout?.with, id).toEqual({ "fetch-depth": 2, "persist-credentials": false })
+    }
   })
 })
 
@@ -942,6 +996,30 @@ describe("validation.yml", () => {
       REPOSITORY_ID: "${{ github.repository_id }}",
     })
     expect(lookup?.steps).toHaveLength(4)
+  })
+
+  test("check records the tested tree only when the process that ran the tests wrote the full suite", () => {
+    const steps = validation.jobs["check"]?.steps ?? []
+    // The mode is the output of the Verify step, written by the process that ran the tests, not by
+    // a step that chose beforehand, so it describes the run that tested.
+    const verify = steps.filter((step) => step.id === "verify")
+    expect(verify.map((step) => step.run)).toEqual(["mise run verify:impact"])
+    expect(steps.filter((step) => step.run?.includes("test-impact.ts"))).toEqual([])
+    // The lookup trusts a recorded tree to have run every test, so a run that chose tests, one that
+    // fell back to the full suite after a failure (`fallback`), and one whose tests did not finish
+    // (the output is unset) must record nothing.
+    const writers = steps.filter(
+      (step) =>
+        step.uses?.startsWith("actions/upload-artifact@") ||
+        step.run?.includes("scripts/validated-tree.ts record"),
+    )
+    expect(writers.map((step) => step.id ?? step.uses?.split("@")[0])).toEqual([
+      "tree",
+      "actions/upload-artifact",
+    ])
+    for (const step of writers) expect(step.if).toBe("steps.verify.outputs.mode == 'full'")
+    for (const step of writers)
+      expect(steps.indexOf(step)).toBeGreaterThan(steps.indexOf(verify[0]!))
   })
 
   test("check records the tree it tested, last, under a name the lookup derives from the same code", () => {
