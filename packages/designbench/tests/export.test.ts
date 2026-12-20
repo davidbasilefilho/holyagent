@@ -23,11 +23,26 @@ describe("the recorded rounds", () => {
   test("become a rounds list with each round's verdict, judge scores and gate summary", async () => {
     const bundle = await Effect.runPromise(buildBundle(rounds))
     expect(bundle.rounds.map((round) => round.id)).toEqual([
+      "2026-12-web-4",
       "2026-12-web-3",
       "2026-12-web-2",
       "2026-12-web-1",
     ])
-    const [third, second, first] = bundle.rounds
+    const [fourth, third, second, first] = bundle.rounds
+    expect(fourth).toMatchObject({
+      invalid: null,
+      // The judge recorded the baseline ahead: the 38-point gap is past the 25-point margin.
+      verdict: "baseline",
+      verdictSource: "judge",
+      margin: 25,
+      judge: { kind: "judge", id: "blinded-judge-2026-12-20" },
+      scores: { baseline: 801, holyagent: 763 },
+      gates: {
+        baseline: { passed: 5, total: 6, failed: ["axe"] },
+        holyagent: { passed: 5, total: 6, failed: ["axe"] },
+      },
+      holyagent: { version: "0.5.1", commit: "e05330150809a074e3c84527184578cd8193cf28" },
+    })
     expect(third).toMatchObject({
       invalid: null,
       // The judge recorded a tie: the 9-point gap is under the 25-point margin it names.
@@ -116,6 +131,7 @@ describe("the recorded rounds", () => {
         id: string
       }>
       expect(list.map((round) => round.id)).toEqual([
+        "2026-12-web-4",
         "2026-12-web-3",
         "2026-12-web-2",
         "2026-12-web-1",
