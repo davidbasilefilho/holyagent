@@ -1,0 +1,69 @@
+{
+  "id": "assignment-0mxw3yj81-7hwx",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "holyagent:default-writer",
+    "kind": "writer"
+  },
+  "slug": "repair-the-low-severity-security",
+  "objective": "Repair the low-severity security findings of the PR #393 review in the judge kit, each with a regression test.",
+  "state": "Running",
+  "scope": [
+    "scripts/benchmark/judge-kit.ts, judge-kit.test.ts, export.ts and export.test.ts as needed, docs/benchmark.md, in /home/user/holyagent-feat-benchmark-judge-kit"
+  ],
+  "constraints": [
+    "F1: checkTools runs uv tool list and browser-use --version with the full process.env (judge-kit.ts about 500-508 and 168-181). Build the tool environment from the same allowlist the daemon uses (serverEnvironment or its reachesServer filter) plus JUDGE_SETTINGS, so no provider key, PYTHONPATH, UV_INDEX* or PIP_* reaches them; keep what uv needs to find its tools (PATH, HOME, UV_TOOL_DIR, UV_TOOL_BIN_DIR, XDG_*) and say so in the test.",
+    "F2: serveSite (about 296-318) follows symlinks out of the site root. Resolve the target with realpath and re-check containment against the realpath of the root, returning 404 otherwise; regression test with a symlink to a file outside the root.",
+    "F3: copyTrace/keepInTrace and capFrame keep or write through symlinks. Skip anything that is not a regular file (lstat) in the export filter and in frame capping; regression test with a symlinked NNNN.jpg.",
+    "F4: pass the kit's Chromium only the allowlisted environment (the kit's call to withChromium; do not change holyagent browser-server's own behavior), and note in docs/benchmark.md that as root Chromium runs with --no-sandbox, so the judge machine should not run the kit as root when it can avoid it.",
+    "F5: on the 120 s timeout in liveTools.run, kill the process instead of abandoning it; when browser-use --reload fails during cleanup, report it on stderr rather than ignoring it.",
+    "F6: in docs/benchmark.md, say the root strips absolute machine paths from the judge report before committing it (no code change).",
+    "Do not stop or touch the judge kit currently running on this machine (another Assignment uses it); edits to source do not affect the running process. Validation runs in CI: run only the targeted tests (judge-kit, export, browser-launch) plus bun check, lint and fmt on touched files; show each regression test failing before and passing after.",
+    "Repository rules (AGENTS.md): Effect with tagged errors, no try/catch, new Promise or async functions in source; Bun APIs first; Bun Shell $ for processes; JSDoc on exports. Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "F1: the version checks run with the allowlisted environment, with a test that a provider key does not reach them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "F2: a symlink out of the site root returns 404, with a regression test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "F3: export and frame capping skip non-regular files, with a regression test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "F4 and F5 are fixed as specified without changing holyagent browser-server behavior, and F4 and F6 are documented",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Targeted tests, bun check, lint and fmt pass on touched files, with each new test failing before the fix",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "fail-before and pass-after output per regression test",
+    "changed paths"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T17:16:34.898Z"
+  },
+  "createdAt": "2026-12-20T17:16:34.898Z"
+}
