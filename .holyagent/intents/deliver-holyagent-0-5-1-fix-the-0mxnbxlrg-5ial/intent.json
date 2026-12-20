@@ -109,7 +109,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "PR #393 (judge kit, security repairs, round 3 pilot) and PR #394 (all dependencies updated; wa-sqlite capped at 1 by a peer, @babel/core capped at 7 by the React Compiler) wait for CI, then merge into dev. Next: web-4 with the kit. After web-4: propose ideas 1-4 (3 optional) and audit features that depend on another subscription. The eleven stale branches are deleted (remote has main, dev, holyagent/state and open PR branches). Waiting on the maintainer: the release PR dev to main.",
+  "status": "Merged into dev: #393 (judge kit, security repairs, round 3 pilot with control). PR #394 (all dependencies; wa-sqlite and @babel/core capped, Pi fixtures re-recorded for pi-coding-agent 1.10.0) waits for CI. Running: standalone plugins assessment (assignment-0mxw61fe7-vwaf). Next: web-4 with the kit. After web-4: one proposal with ideas 1, 2 and 4, the optional council (three roles, council.* settings, records in Intents/Assignments), JSON Schemas for config and state, the standalone plugins findings and the other-subscription audit. Waiting on the maintainer: the release PR dev to main.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
