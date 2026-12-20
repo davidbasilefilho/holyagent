@@ -348,7 +348,7 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
   {
     name: "prompting",
     description:
-      "Write, change and review text a model reads: prompts, skills, agent instructions, AGENTS.md files and briefs for other agents, with the prompting guidance of the model family it targets.",
+      "Write, change and review text a model reads: prompts, skills, agent instructions, AGENTS.md files and briefs for other agents, with the prompting guidance of the host's own model family.",
   },
 ]
 
