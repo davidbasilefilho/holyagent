@@ -104,7 +104,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "David answered the eight decisions (recorded verbatim). Done: intents.requireShip on; ship set on open Intents; merged into dev #390 (hover-diff and desktop-width rules, R-LEASE-DIRECT removed, R-BRANCH-NAMING moved into the version-control skill) and #391 (axe scans in the web capture, gate kept comparable). Open: #392 (settings and telemetry --user-answer on the agent CLI, ask before gh pr merge --delete-branch, detector reads unquoted substitutions and wrapper --, spawn lint with a 67-file ratchet; security-reviewed and repaired), CI running; merge when green. browser-use proposal delivered (Option A recommended). Next: web-4 rerun once #392 is in dev and David answers the browser-use decisions. Blocked: deleting eleven approved stale branches (session git proxy refuses deletion with HTTP 403; ruleset 26614707 blocks the seven release branches). Release PR to main waits for his yes.",
+  "status": "Merged into dev: #389, #390, #391, #392 (settings --user-answer, delete-branch ask, spawn lint, intents.requireShip on). Next: web-4 rerun once the maintainer answers the five browser-use decisions (Option A plus a pilot recommended). Waiting on the maintainer: browser-use decisions; deletion of the eleven stale branches (session proxy refuses with 403, ruleset 26614707 blocks the release branches; SHAs in assumptions); the release PR dev to main.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
