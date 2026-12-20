@@ -101,7 +101,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #379-#387 (destructive-git hook and catch-up skill, three-arm ablation, history baseline, eval cases, audit parts A, C and D with the shared search rule, Bun release-age follow-up; the Bun 1.5 migration Intent is closed). Now: audit part B on branch feat/prompt-audit-checks, writer assignment-0mxv4zhup-bn58 adds the checks that need no maintainer call (friction patterns, materiality once-only, skill length and links, doctor effort-env finding, README headings, required job ids, oxlint no-any/ban-ts-comment/no-namespace, fixed-port and onExcessProperty scans) and shortens the rules. Left for David: requireShip, settings --user-answer, Bun Shell rule, axe and mobile scans, destructive-git ask entries. Then CI test impact analysis in its own PR. Waiting on David: web-4 rerun, web-3 proposal, eval budget, intents.requireShip, four audit calls.",
+  "status": "Merged into dev: #379-#387 (destructive-git hook and catch-up skill, three-arm ablation, history baseline, eval cases, audit parts A, C and D with the shared search rule, Bun release-age follow-up; the Bun 1.5 migration Intent is closed). Open: #388 audit part B (lint rules, README/job-id/effort/materiality/skill-layout tests, decode and port scans with an 85-entry open-decode ratchet, doctor effort-override finding), CI running; merge when green. Next: CI test impact analysis in its own PR. Left for David: requireShip, settings --user-answer, Bun Shell rule, axe and mobile scans, destructive-git ask entries, web-4 rerun, web-3 proposal, eval budget.",
   "goal": {
     "criteria": [],
     "issued": 0,
