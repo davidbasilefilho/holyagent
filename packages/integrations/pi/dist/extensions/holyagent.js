@@ -40402,6 +40402,9 @@ ${next}@`, at + 2);
         word ??= "";
         at = close + 2;
       }
+    } else if (char === "$" && next === "(" || bash && char === "`") {
+      word ??= "";
+      at = char === "$" ? substitute(at + 2, ")") : substitute(at + 1, "`");
     } else if (bash && char === "\\") {
       at++;
       if (line.charAt(at) !== `
@@ -40639,15 +40642,17 @@ var gitInvocation = (words, moved) => {
 var afterPrefixes = (words) => {
   let at = 0;
   let moved = false;
+  let wrapped = false;
   while (at < words.length) {
     const word = words.at(at) ?? "";
-    if (ASSIGNMENT.test(word)) {
+    if (ASSIGNMENT.test(word) || wrapped && word === "--") {
       at++;
       continue;
     }
     const name = (PROGRAM.exec(word)?.[1] ?? "").toLowerCase();
     if (!PREFIXES.has(name))
       break;
+    wrapped = true;
     at++;
     for (;at < words.length && (words.at(at) ?? "").startsWith("-"); at++) {
       const flag = words.at(at) ?? "";

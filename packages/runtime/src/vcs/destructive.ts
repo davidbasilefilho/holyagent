@@ -140,10 +140,11 @@ const afterHeredocs = (
  * closes a command substitution, each as its words with the quotes and escapes resolved. An
  * unquoted `;`, `&`, `|`, `(`, `)` or line break ends a command (and in Bash a backtick, in
  * PowerShell `{` and `}`), so a command inside `&&`, a pipe or `$(...)` is found like any other; a
- * `#` that starts a word begins a comment. `$(...)` and backticks inside double quotes are commands
- * too. Heredoc bodies are skipped, and a quote that never closes is a literal character. In
- * PowerShell the backtick is the escape character, and a backtick before a line break joins the
- * lines. Variables and globs are left as written.
+ * `#` that starts a word begins a comment. `$(...)` and backticks (Bash), quoted or not, are
+ * commands too, and leave the command around them whole, with an empty word where they stood.
+ * Heredoc bodies are skipped, and a quote that never closes is a literal character. In PowerShell
+ * the backtick is the escape character, and a backtick before a line break joins the lines.
+ * Variables and globs are left as written.
  */
 const parseList = (
   line: string,
@@ -221,6 +222,11 @@ const parseList = (
         word ??= ""
         at = close + 2
       }
+    } else if ((char === "$" && next === "(") || (bash && char === "`")) {
+      // An unquoted substitution is a command of its own that leaves the outer command whole, so the
+      // flags after it still belong to it: `gh pr merge $(gh pr view -q .number) --delete-branch`.
+      word ??= ""
+      at = char === "$" ? substitute(at + 2, ")") : substitute(at + 1, "`")
     } else if (bash && char === "\\") {
       at++
       // A backslash before a line break joins the lines.
@@ -532,14 +538,17 @@ const gitInvocation = (
 const afterPrefixes = (words: ReadonlyArray<string>) => {
   let at = 0
   let moved = false
+  let wrapped = false
   while (at < words.length) {
     const word = words.at(at) ?? ""
-    if (ASSIGNMENT.test(word)) {
+    if (ASSIGNMENT.test(word) || (wrapped && word === "--")) {
+      // A `--` after a wrapper's assignments ends its options, as in `env A=1 -- git reset --hard`.
       at++
       continue
     }
     const name = (PROGRAM.exec(word)?.[1] ?? "").toLowerCase()
     if (!PREFIXES.has(name)) break
+    wrapped = true
     at++
     for (; at < words.length && (words.at(at) ?? "").startsWith("-"); at++) {
       const flag = words.at(at) ?? ""

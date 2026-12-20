@@ -25,7 +25,8 @@ import type { Tone } from "../setup/tui/theme.ts"
 import type { TerminalOutputLine } from "../setup/tui/types.ts"
 import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
 import { clearMarker, markerSet, OFF_FILE } from "../telemetry/marker.ts"
-import { booleanFlag, stringFlag, userAnswerFlag } from "./args.ts"
+import { printable, userApproval } from "./approval.ts"
+import { booleanFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { type Call, type Command, Presented, Verbatim } from "./types.ts"
 
@@ -52,22 +53,10 @@ const UNSET_USAGE = "settings unset <key> [--project] --user-answer <the user's 
 
 const program = (call: Call) => (call.surface === "agent" ? "holyagent-cli" : "holyagent")
 
-// The user's words that approve a change, shown in its result. The agent CLI refuses a change
-// without them, so an agent has to ask the user and quote the answer. The public `holyagent` is
-// the user's own terminal: it shows the words when given and never needs them. A dry run writes
-// nothing, so it needs none either, and the agent can preview before it asks.
-const approval = (call: Call, usage: string) => {
-  const answer = userAnswerFlag(call.args)
-  return answer === undefined && call.surface === "agent" && !booleanFlag(call.args, "dry-run")
-    ? Effect.fail(
-        new Usage({
-          message:
-            "Missing --user-answer: a setting changes only with the user's permission, in their words",
-          hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`,
-        }),
-      )
-    : Effect.succeed(answer)
-}
+// The user's words that approve a change are shown in its result (`userApproval`). A dry run writes
+// nothing, so it needs none, and the agent can preview before it asks.
+const approval = (call: Call, usage: string) =>
+  userApproval(call, usage, !booleanFlag(call.args, "dry-run"))
 
 const INTEGRATION_HINT = "Choose claude, pi or codex."
 
@@ -197,14 +186,6 @@ const select = (rows: ReadonlyArray<SettingRow>, prefix: string | undefined, set
     }),
   }
 }
-
-// Text from a config file (a value, a path) may carry control characters; the terminal must not act
-// on them, so each shows as its escape (`\u{1b}`).
-const printable = (text: string): string =>
-  text.replaceAll(
-    /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,
-    (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`,
-  )
 
 type Line = TerminalOutputLine
 const line = (text: string, tone: Tone): Line => ({ text: printable(text), tone })

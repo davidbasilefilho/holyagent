@@ -10035,19 +10035,22 @@ import { join as join27 } from "path";
 
 var loadSettings = () => promise(() => import("./7nw16m0m.js"));
 
+var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
+var userApproval = (call, usage, writes = true) => {
+  const answer = userAnswerFlag(call.args);
+  return answer === undefined && call.surface === "agent" && writes ? fail3(new Usage({
+    message: "Missing --user-answer: a setting changes only with the user's permission, in their words",
+    hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
+  })) : succeed3(answer);
+};
+
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var SETTINGS_ANSWER = "`set` and `unset` are refused without --user-answer <the user's words>: ask the user first, then pass their answer. The result shows it.";
 var ANSWER_NOTE = "the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and neither does --dry-run, which writes nothing";
 var SET_USAGE = "settings set <key> <value> [--project] [--dry-run] --user-answer <the user's words>";
 var UNSET_USAGE = "settings unset <key> [--project] --user-answer <the user's words>";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
-var approval = (call, usage) => {
-  const answer = userAnswerFlag(call.args);
-  return answer === undefined && call.surface === "agent" && !booleanFlag(call.args, "dry-run") ? fail3(new Usage({
-    message: "Missing --user-answer: a setting changes only with the user's permission, in their words",
-    hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
-  })) : succeed3(answer);
-};
+var approval = (call, usage) => userApproval(call, usage, !booleanFlag(call.args, "dry-run"));
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
 var integrationOf = (call) => gen(function* () {
   const { integrationOf: byName, INTEGRATIONS } = yield* loadSettings();
@@ -10126,7 +10129,6 @@ var select = (rows, prefix, settings) => {
     })
   };
 };
-var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var line = (text, tone) => ({ text: printable(text), tone });
 var blank = line("", "argument");
 var present2 = (lines) => new Presented(lines);
@@ -10283,7 +10285,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./k5w2xhzr.js"));
+var setupCommands = () => promise(() => import("./8hwxzyjm.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10550,4 +10552,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, compareShip, InvalidDraft, normalizedKey, Text, Revision, Timestamp, CriterionKind, AdditionWhy, decodeInput, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readOpenState, updateState, decode, withState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, compareShip, InvalidDraft, normalizedKey, Text, Revision, Timestamp, CriterionKind, AdditionWhy, decodeInput, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readOpenState, updateState, decode, withState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

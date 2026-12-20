@@ -205,7 +205,10 @@ const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
   "packages/integrations/claude/tests/hook-locks.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/integrations/claude/tests/hooks.test.ts": { count: 2, reason: ONE_SHOT },
   "packages/integrations/pi/publishing.test.ts": { count: 7, reason: ONE_SHOT },
-  "packages/integrations/pi/src/bash.ts": { count: 1, reason: STREAMS },
+  "packages/integrations/pi/src/bash.ts": {
+    count: 1,
+    reason: `${STREAMS}; the child is the shell of Pi's bash tool, which runs command text the model chose through a shell, as that tool is for`,
+  },
   "packages/integrations/pi/src/launcher.js": {
     count: 1,
     reason: `${NODE_ONLY}: it is the launcher that finds Bun and starts it`,

@@ -85,7 +85,11 @@ export const fixedPortLines = (source: string): ReadonlyArray<number> =>
   [...source.matchAll(FIXED_PORT)].map((match) => lineOf(source, match.index))
 
 /** The rules of `.oxlintrc.json` that ban starting a process outside `spawnProcess`. */
-const DIRECT_SPAWN_RULES = ["no-restricted-imports", "no-restricted-properties"] as const
+const DIRECT_SPAWN_RULES = [
+  "no-restricted-imports",
+  "no-restricted-modules",
+  "no-restricted-properties",
+] as const
 
 /** The part of `.oxlintrc.json` that decides who may start a process directly. */
 export interface DirectSpawnConfig {
@@ -118,9 +122,10 @@ export const directSpawnConfig = (text: string): DirectSpawnConfig => {
 
 /**
  * How many times each of `files` (relative to `root`) starts a process directly, as `bun lint`
- * finds them with only the ban rules of `config` and no exception: an import of `child_process` and
- * a use of `Bun.spawn` or `Bun.spawnSync`, by scope, so a comment, a string or a type that names
- * one is not a use. Files with none are left out.
+ * finds them with only the ban rules of `config` and no exception: an import or `require` of
+ * `child_process`, an import of `spawn` or `spawnSync` from `bun`, and a use of `Bun.spawn` or
+ * `Bun.spawnSync`, by scope, so a comment, a string or a type that names one is not a use. A use
+ * the linter reports twice at one position counts once. Files with none are left out.
  */
 export const directSpawns = async (
   root: string,
@@ -137,7 +142,7 @@ export const directSpawns = async (
         .quiet()
         .nothrow()
     const counts: Record<string, number> = {}
-    for (const line of linted.stdout.toString().split("\n")) {
+    for (const line of new Set(linted.stdout.toString().split("\n"))) {
       const match = /^([^:\s][^:]*):\d+:\d+: .*\(no-restricted-[a-z]+\)\]$/.exec(line)
       if (match?.[1] !== undefined) counts[match[1]] = (counts[match[1]] ?? 0) + 1
     }

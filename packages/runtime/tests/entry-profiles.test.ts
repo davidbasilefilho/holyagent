@@ -105,8 +105,9 @@ describe("the entries that load only the commands of their surface", () => {
         ["telemetry", "remote", "file:///tmp/x"],
         ["telemetry", "remote"],
         ["telemetry", "off"],
+        ["telemetry", "off", "--user-answer", "Yes, stop recording"],
         ["telemetry"],
-        ["telemetry", "on"],
+        ["telemetry", "on", "--user-answer", "Yes, record again"],
         ["telemetry", "sync", "extra"],
       ].map((argv) => [AGENT_PROFILE, "agent", argv] as const),
       ...[

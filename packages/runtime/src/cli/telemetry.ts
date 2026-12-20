@@ -6,6 +6,7 @@ import { savedRemoteProblem } from "../telemetry/remote.ts"
 import type { TelemetryStatus } from "../telemetry/repository.ts"
 import { writeSharedRemote } from "../telemetry/shared-remote.ts"
 import { setRecording } from "../telemetry/switch.ts"
+import { printable, userApproval } from "./approval.ts"
 import { booleanFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
@@ -79,6 +80,20 @@ const status = (call: Call) =>
     const shown = yield* statusOf(folderOf(call), call.env)
     return show(shown, yield* describeSchedule(call.env))
   })
+
+const OFF_USAGE = "telemetry off --user-answer <the user's words>"
+const ON_USAGE = "telemetry on --user-answer <the user's words>"
+
+// `on` and `off` write telemetry.enable, so they need the user's permission as `settings set` does.
+const RECORDING_ANSWER_NOTE =
+  "changes the telemetry.enable setting, so the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and the result shows the answer when one is given"
+
+// The user's words that approved the change, kept beside the status the result shows: as given for
+// an agent, which reads them as data, and with control characters escaped for a terminal.
+const withAnswer = <Shown extends object>(call: Call, shown: Shown, answer: string | undefined) =>
+  answer === undefined
+    ? shown
+    : { ...shown, userAnswer: call.surface === "agent" ? answer : printable(answer) }
 
 /**
  * The `telemetry` subcommands that run on every surface that has the group. The command list is
@@ -192,33 +207,36 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["telemetry", "off"],
-    usage: "telemetry off",
+    usage: OFF_USAGE,
     summary:
       "Stop recording runs (sets telemetry.enable to false); records already made stay in the repository",
-    flags: {},
+    notes: [RECORDING_ANSWER_NOTE],
+    flags: { "user-answer": "string" },
     stateless: true,
     positionals: 0,
     run: (call) =>
-      setRecording(call.env, harnessOf(call.env), folderOf(call), false).pipe(
-        Effect.flatMap(({ hint }) =>
-          status(call).pipe(
-            Effect.map((shown) => (hint === undefined ? shown : { ...shown, hint })),
-          ),
-        ),
-      ),
+      Effect.gen(function* () {
+        const answer = yield* userApproval(call, OFF_USAGE)
+        const { hint } = yield* setRecording(call.env, harnessOf(call.env), folderOf(call), false)
+        const shown = yield* status(call)
+        return withAnswer(call, hint === undefined ? shown : { ...shown, hint }, answer)
+      }),
   },
   {
     path: ["telemetry", "on"],
-    usage: "telemetry on",
+    usage: ON_USAGE,
     summary:
       "Record runs again after `telemetry off` (sets telemetry.enable to true and removes the marker an older `telemetry off` left, or one `telemetry off` made when the config could not be written)",
-    flags: {},
+    notes: [RECORDING_ANSWER_NOTE],
+    flags: { "user-answer": "string" },
     stateless: true,
     positionals: 0,
     run: (call) =>
-      setRecording(call.env, harnessOf(call.env), folderOf(call), true).pipe(
-        Effect.andThen(() => status(call)),
-      ),
+      Effect.gen(function* () {
+        const answer = yield* userApproval(call, ON_USAGE)
+        yield* setRecording(call.env, harnessOf(call.env), folderOf(call), true)
+        return withAnswer(call, yield* status(call), answer)
+      }),
   },
   {
     path: ["telemetry", "sync"],

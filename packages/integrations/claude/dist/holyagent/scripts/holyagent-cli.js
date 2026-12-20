@@ -149,8 +149,10 @@ import {
   Presented,
   Streamed,
   setRecording,
+  printable,
+  userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/nbjmex6q.js";
+} from "./chunks/81vq0kkr.js";
 import {
   pathProblem,
   toPosix
@@ -241,7 +243,6 @@ import {
   die2,
   try_,
   flatMap,
-  andThen,
   map3,
   as,
   catch_,
@@ -1852,7 +1853,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/k5w2xhzr.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/8hwxzyjm.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3522,6 +3523,10 @@ var status2 = (call) => gen(function* () {
   const shown = yield* statusOf(folderOf(call), call.env);
   return show4(shown, yield* describeSchedule(call.env));
 });
+var OFF_USAGE = "telemetry off --user-answer <the user's words>";
+var ON_USAGE = "telemetry on --user-answer <the user's words>";
+var RECORDING_ANSWER_NOTE = "changes the telemetry.enable setting, so the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and the result shows the answer when one is given";
+var withAnswer = (call, shown, answer) => answer === undefined ? shown : { ...shown, userAnswer: call.surface === "agent" ? answer : printable(answer) };
 var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "report"],
@@ -3600,21 +3605,32 @@ var TELEMETRY_SUBCOMMANDS = [
   },
   {
     path: ["telemetry", "off"],
-    usage: "telemetry off",
+    usage: OFF_USAGE,
     summary: "Stop recording runs (sets telemetry.enable to false); records already made stay in the repository",
-    flags: {},
+    notes: [RECORDING_ANSWER_NOTE],
+    flags: { "user-answer": "string" },
     stateless: true,
     positionals: 0,
-    run: (call) => setRecording(call.env, harnessOf(call.env), folderOf(call), false).pipe(flatMap(({ hint }) => status2(call).pipe(map3((shown) => hint === undefined ? shown : { ...shown, hint }))))
+    run: (call) => gen(function* () {
+      const answer = yield* userApproval(call, OFF_USAGE);
+      const { hint } = yield* setRecording(call.env, harnessOf(call.env), folderOf(call), false);
+      const shown = yield* status2(call);
+      return withAnswer(call, hint === undefined ? shown : { ...shown, hint }, answer);
+    })
   },
   {
     path: ["telemetry", "on"],
-    usage: "telemetry on",
+    usage: ON_USAGE,
     summary: "Record runs again after `telemetry off` (sets telemetry.enable to true and removes the marker an older `telemetry off` left, or one `telemetry off` made when the config could not be written)",
-    flags: {},
+    notes: [RECORDING_ANSWER_NOTE],
+    flags: { "user-answer": "string" },
     stateless: true,
     positionals: 0,
-    run: (call) => setRecording(call.env, harnessOf(call.env), folderOf(call), true).pipe(andThen(() => status2(call)))
+    run: (call) => gen(function* () {
+      const answer = yield* userApproval(call, ON_USAGE);
+      yield* setRecording(call.env, harnessOf(call.env), folderOf(call), true);
+      return withAnswer(call, yield* status2(call), answer);
+    })
   },
   {
     path: ["telemetry", "sync"],

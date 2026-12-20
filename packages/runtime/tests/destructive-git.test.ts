@@ -239,6 +239,54 @@ describe("destructive git: a merge that deletes the pull request's branch", () =
       "git reset --hard discards uncommitted changes in tracked files",
     ])
   })
+
+  test.each([
+    "gh pr merge $(gh pr view --json number -q .number) --squash --delete-branch",
+    "gh pr merge $(echo 12) -d",
+    "gh pr merge `echo 12` -d",
+    'gh pr merge "$(echo 12)" -d',
+    "gh pr merge $(echo $(echo 12)) --delete-branch",
+    "gh pr merge $((1 + 11)) -d",
+    "env GH_TOKEN=x -- gh pr merge 12 -d",
+  ])("%s asks, with the substitution inside the command", (command) => {
+    expect(reasons(command)).toEqual([DELETES])
+  })
+})
+
+describe("destructive git: a substitution or an env -- inside the command", () => {
+  const RESET = "git reset --hard discards uncommitted changes in tracked files"
+  const FORCE = "a forced git push overwrites commits on the remote branch"
+  const BRANCH = "git branch -D deletes a branch even when its commits are not merged"
+
+  test.each([
+    ["git push $(echo origin) --force", FORCE],
+    ["git push `echo origin` --force", FORCE],
+    ["git push origin $(git branch --show-current) --force", FORCE],
+    ["git branch $(echo x) -D y", BRANCH],
+    ["git branch `echo x` -D y", BRANCH],
+    ["env GIT_X=1 -- git reset --hard", RESET],
+    ["env A=1 B=2 -- git reset --hard", RESET],
+    ["sudo env A=1 -- git reset --hard", RESET],
+    ["git reset $(git rev-parse HEAD~1) --hard", RESET],
+  ])("%s asks", (command, reason) => {
+    expect(reasons(command)).toEqual([reason])
+  })
+
+  test("still finds a destructive step inside the substitution itself", () => {
+    expect(reasons("echo $(git reset --hard)")).toEqual([RESET])
+    expect(reasons("git status $(git reset --hard)")).toEqual([RESET])
+  })
+
+  test.each([
+    "git push $(echo origin) main",
+    "git branch $(echo x) -d y",
+    "git status $(git rev-parse HEAD) --short",
+    "gh pr merge $(echo 12) --squash",
+    "env A=1 -- git status",
+    "echo $(echo hi) --force",
+  ])("passes %p untouched", (command) => {
+    expect(destructiveGit(command)).toEqual([])
+  })
 })
 
 describe("destructive git: the text around the command", () => {

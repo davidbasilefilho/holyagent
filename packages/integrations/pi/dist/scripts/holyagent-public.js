@@ -31889,6 +31889,19 @@ var init_marker = __esm(() => {
   };
 });
 
+var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`), userApproval = (call, usage, writes = true) => {
+  const answer = userAnswerFlag(call.args);
+  return answer === undefined && call.surface === "agent" && writes ? fail5(new Usage({
+    message: "Missing --user-answer: a setting changes only with the user's permission, in their words",
+    hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
+  })) : succeed6(answer);
+};
+var init_approval = __esm(() => {
+  init_dist();
+  init_args();
+  init_errors7();
+});
+
 import { Buffer as Buffer2 } from "buffer";
 import { win32 as win3213 } from "path";
 var protocolExecutables, probe, encodedProbe, systemPath, localExe, timeout3 = 20000, maxOutput, noControls = (value) => Array.from(value).every((character) => {
@@ -45846,13 +45859,7 @@ var init_setup3 = __esm(() => {
 });
 
 import { join as join67 } from "path";
-var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.", SETTINGS_ANSWER = "`set` and `unset` are refused without --user-answer <the user's words>: ask the user first, then pass their answer. The result shows it.", ANSWER_NOTE = "the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and neither does --dry-run, which writes nothing", SET_USAGE = "settings set <key> <value> [--project] [--dry-run] --user-answer <the user's words>", UNSET_USAGE = "settings unset <key> [--project] --user-answer <the user's words>", program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent", approval = (call, usage) => {
-  const answer = userAnswerFlag(call.args);
-  return answer === undefined && call.surface === "agent" && !booleanFlag(call.args, "dry-run") ? fail5(new Usage({
-    message: "Missing --user-answer: a setting changes only with the user's permission, in their words",
-    hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
-  })) : succeed6(answer);
-}, INTEGRATION_HINT = "Choose claude, pi or codex.", integrationOf2 = (call) => gen2(function* () {
+var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.", SETTINGS_ANSWER = "`set` and `unset` are refused without --user-answer <the user's words>: ask the user first, then pass their answer. The result shows it.", ANSWER_NOTE = "the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and neither does --dry-run, which writes nothing", SET_USAGE = "settings set <key> <value> [--project] [--dry-run] --user-answer <the user's words>", UNSET_USAGE = "settings unset <key> [--project] --user-answer <the user's words>", program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent", approval = (call, usage) => userApproval(call, usage, !booleanFlag(call.args, "dry-run")), INTEGRATION_HINT = "Choose claude, pi or codex.", integrationOf2 = (call) => gen2(function* () {
   const { integrationOf: byName, INTEGRATIONS } = yield* loadSettings();
   const given = stringFlag(call.args, "integration");
   if (given === undefined)
@@ -45917,7 +45924,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
       return keys === 0 ? [] : [{ prefix: collapse, keys }];
     })
   };
-}, printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`), line2 = (text, tone) => ({ text: printable(text), tone }), blank, present5 = (lines) => new Presented(lines), listLines = (call, settings, result, integration, prefix) => {
+}, line2 = (text, tone) => ({ text: printable(text), tone }), blank, present5 = (lines) => new Presented(lines), listLines = (call, settings, result, integration, prefix) => {
   const { shownRows, folds, chosen } = select(result.rows, prefix, settings);
   const keyWidth = Math.max(0, ...shownRows.map(({ key }) => key.path.length));
   const valueWidth = Math.min(32, Math.max(0, ...shownRows.map((row) => shown2(row).length)));
@@ -46145,6 +46152,7 @@ var init_settings8 = __esm(() => {
   init_integration2();
   init_folder();
   init_marker();
+  init_approval();
   init_args();
   init_errors7();
   blank = line2("", "argument");
@@ -51211,6 +51219,9 @@ ${next}@`, at + 2);
         word ??= "";
         at = close + 2;
       }
+    } else if (char === "$" && next === "(" || bash && char === "`") {
+      word ??= "";
+      at = char === "$" ? substitute(at + 2, ")") : substitute(at + 1, "`");
     } else if (bash && char === "\\") {
       at++;
       if (line.charAt(at) !== `
@@ -51448,15 +51459,17 @@ var gitInvocation = (words, moved) => {
 var afterPrefixes = (words) => {
   let at = 0;
   let moved = false;
+  let wrapped = false;
   while (at < words.length) {
     const word = words.at(at) ?? "";
-    if (ASSIGNMENT.test(word)) {
+    if (ASSIGNMENT.test(word) || wrapped && word === "--") {
       at++;
       continue;
     }
     const name = (PROGRAM.exec(word)?.[1] ?? "").toLowerCase();
     if (!PREFIXES.has(name))
       break;
+    wrapped = true;
     at++;
     for (;at < words.length && (words.at(at) ?? "").startsWith("-"); at++) {
       const flag = words.at(at) ?? "";
@@ -59799,6 +59812,7 @@ init_folder();
 init_remote();
 init_shared_remote();
 init_switch();
+init_approval();
 init_args();
 init_errors7();
 var repository2 = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository)));
@@ -59850,6 +59864,10 @@ var status2 = (call) => gen2(function* () {
   const shown = yield* statusOf(folderOf2(call), call.env);
   return show5(shown, yield* describeSchedule(call.env));
 });
+var OFF_USAGE = "telemetry off --user-answer <the user's words>";
+var ON_USAGE = "telemetry on --user-answer <the user's words>";
+var RECORDING_ANSWER_NOTE = "changes the telemetry.enable setting, so the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and the result shows the answer when one is given";
+var withAnswer = (call, shown, answer) => answer === undefined ? shown : { ...shown, userAnswer: call.surface === "agent" ? answer : printable(answer) };
 var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "report"],
@@ -59928,21 +59946,32 @@ var TELEMETRY_SUBCOMMANDS = [
   },
   {
     path: ["telemetry", "off"],
-    usage: "telemetry off",
+    usage: OFF_USAGE,
     summary: "Stop recording runs (sets telemetry.enable to false); records already made stay in the repository",
-    flags: {},
+    notes: [RECORDING_ANSWER_NOTE],
+    flags: { "user-answer": "string" },
     stateless: true,
     positionals: 0,
-    run: (call) => setRecording(call.env, harnessOf2(call.env), folderOf2(call), false).pipe(flatMap2(({ hint }) => status2(call).pipe(map5((shown) => hint === undefined ? shown : { ...shown, hint }))))
+    run: (call) => gen2(function* () {
+      const answer = yield* userApproval(call, OFF_USAGE);
+      const { hint } = yield* setRecording(call.env, harnessOf2(call.env), folderOf2(call), false);
+      const shown = yield* status2(call);
+      return withAnswer(call, hint === undefined ? shown : { ...shown, hint }, answer);
+    })
   },
   {
     path: ["telemetry", "on"],
-    usage: "telemetry on",
+    usage: ON_USAGE,
     summary: "Record runs again after `telemetry off` (sets telemetry.enable to true and removes the marker an older `telemetry off` left, or one `telemetry off` made when the config could not be written)",
-    flags: {},
+    notes: [RECORDING_ANSWER_NOTE],
+    flags: { "user-answer": "string" },
     stateless: true,
     positionals: 0,
-    run: (call) => setRecording(call.env, harnessOf2(call.env), folderOf2(call), true).pipe(andThen2(() => status2(call)))
+    run: (call) => gen2(function* () {
+      const answer = yield* userApproval(call, ON_USAGE);
+      yield* setRecording(call.env, harnessOf2(call.env), folderOf2(call), true);
+      return withAnswer(call, yield* status2(call), answer);
+    })
   },
   {
     path: ["telemetry", "sync"],

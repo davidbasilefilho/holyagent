@@ -31,6 +31,26 @@
           {
             "name": "child_process",
             "message": "Start a process with spawnProcess in runtime and CLI source (packages/core/src/platform/process.ts) and with the Bun Shell $ in scripts and tests; a file that must spawn directly is listed, with its reason, in scripts/source-policy.test.ts."
+          },
+          {
+            "name": "bun",
+            "importNames": ["spawn", "spawnSync"],
+            "message": "Start a process with spawnProcess in runtime and CLI source (packages/core/src/platform/process.ts) and with the Bun Shell $ in scripts and tests; a file that must spawn directly is listed, with its reason, in scripts/source-policy.test.ts."
+          }
+        ]
+      }
+    ],
+    "no-restricted-modules": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "node:child_process",
+            "message": "require() of child_process starts a process directly: use spawnProcess in runtime and CLI source (packages/core/src/platform/process.ts) and the Bun Shell $ in scripts and tests; a file that must spawn directly is listed, with its reason, in scripts/source-policy.test.ts."
+          },
+          {
+            "name": "child_process",
+            "message": "require() of child_process starts a process directly: use spawnProcess in runtime and CLI source (packages/core/src/platform/process.ts) and the Bun Shell $ in scripts and tests; a file that must spawn directly is listed, with its reason, in scripts/source-policy.test.ts."
           }
         ]
       }
@@ -171,6 +191,7 @@
       ],
       "rules": {
         "no-restricted-imports": "off",
+        "no-restricted-modules": "off",
         "no-restricted-properties": "off"
       }
     }

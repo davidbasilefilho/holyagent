@@ -144,10 +144,40 @@ describe("bun lint with the repository config", () => {
     expect(report.lines).toContain("with the Bun Shell $ in scripts and tests")
   })
 
+  test("refuses spawn and spawnSync imported from bun, and a require of child_process", async () => {
+    const code = [
+      'import { spawn, $ } from "bun"',
+      'import { spawnSync as run } from "bun"',
+      'const a = require("node:child_process")',
+      'const b = require("child_process")',
+      "/** C. */",
+      "export const c = () => [spawn, run, a, b, $]",
+      "",
+    ].join("\n")
+    for (const path of ["packages/runtime/src/probe.ts", "scripts/probe.ts"]) {
+      const { exitCode, lines } = await lint(path, code)
+      expect({ path, exitCode }).toEqual({ path, exitCode: 1 })
+      expect(lines).toContain(":1:10: 'spawn' import from 'bun' is restricted")
+      expect(lines).toContain(":2:10: 'spawnSync' import from 'bun' is restricted")
+      expect(lines).toContain(":3:11: 'node:child_process' module is restricted from being used")
+      expect(lines).toContain(":4:11: 'child_process' module is restricted from being used")
+    }
+    // The Bun Shell, imported from the same module, stays free.
+    expect(
+      (await lint("scripts/probe.ts", 'import { $ } from "bun"\n\n/** A. */\nexport const a = $\n'))
+        .exitCode,
+    ).toBe(0)
+  })
+
   test("lets the files the override lists start a process, and the Bun Shell stay free", async () => {
     const code =
       'import { spawn } from "node:child_process"\n\n/** A. */\nexport const a = () => spawn\n'
     expect((await lint("packages/core/src/platform/process.ts", code)).exitCode).toBe(0)
+    const required =
+      'const a = require("node:child_process")\n\n/** A. */\nexport const b = () => a\n'
+    expect((await lint("packages/core/src/platform/process.ts", required)).exitCode).toBe(0)
+    const named = 'import { spawn } from "bun"\n\n/** A. */\nexport const a = () => spawn\n'
+    expect((await lint("packages/core/src/platform/process.ts", named)).exitCode).toBe(0)
     const shell = "/** A. */\nexport const a = () => $`git status`\n"
     expect(
       (await lint("packages/runtime/src/probe.ts", `import { $ } from "bun"\n${shell}`)).exitCode,
