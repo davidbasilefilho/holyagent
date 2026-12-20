@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { type Discovery, discoverTelemetryRepository } from "../telemetry/discover.ts"
 import { REPOSITORY_NAME } from "../telemetry/gh.ts"
 import { inCloudSession } from "../vcs/identity.ts"
-import { CHANNEL_QUESTION, setupGaps, TELEMETRY_QUESTION } from "./gaps.ts"
+import { CHANNEL_QUESTION, effortOverride, setupGaps, TELEMETRY_QUESTION } from "./gaps.ts"
 import { cloudSetupLine } from "./settings.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -150,6 +150,7 @@ const channelItem = (): Item => ({
 export const setupStatus = (env: Env, cwd: string) =>
   Effect.gen(function* () {
     const { lacks, questions } = yield* setupGaps(env, cwd)
+    const effort = yield* effortOverride(env, cwd)
     const cloud = inCloudSession(env)
     const telemetry = questions.includes(TELEMETRY_QUESTION)
       ? telemetryItem(yield* discoverTelemetryRepository(env), cloud)
@@ -169,7 +170,8 @@ export const setupStatus = (env: Env, cwd: string) =>
         : []),
     ]
     return {
-      open: [...lacks, ...questions],
+      open: [...lacks, ...questions, ...(effort === undefined ? [] : ["effort override"])],
+      ...(effort === undefined ? {} : { effort }),
       ...(repair === undefined ? {} : { repair }),
       ...(telemetry === undefined ? {} : { telemetry }),
       ...(channel === undefined ? {} : { channel }),

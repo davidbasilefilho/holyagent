@@ -74,7 +74,13 @@ const enabled = (
   options: { readonly scope?: Scope; readonly cwd?: string } = {},
 ) => Effect.runPromise(integrationEnabled(env(), integration, options))
 
-const readJson = async (file: string) => JSON.parse(await readFile(file, "utf8")) as any
+const readJson = async <T = Record<string, unknown>>(file: string) =>
+  JSON.parse(await readFile(file, "utf8")) as T
+
+/** The file receipt that Codex setup writes, which these tests edit. */
+interface Receipt {
+  readonly files: Record<string, string>
+}
 const exists = (file: string) =>
   stat(file).then(
     () => true,
@@ -398,7 +404,7 @@ describe("turning Codex off", () => {
 
   test("a receipt path that is unsafe stops the run before any file is removed", async () => {
     await codexProfile()
-    const receipt = await readJson(join(codexHome(), "holyagent", "setup-v1.json"))
+    const receipt = await readJson<Receipt>(join(codexHome(), "holyagent", "setup-v1.json"))
     // The unsafe entry comes last, so a run that checks as it goes would remove the files before it.
     receipt.files["holyagent/marketplace/../../escape.txt"] = sha("mine")
     await put(join(codexHome(), "holyagent", "setup-v1.json"), receipt)
@@ -468,7 +474,7 @@ describe("turning Codex off", () => {
     )
     expect(await exists(join(codexHome(), "AGENTS.md"))).toBe(false)
     // The receipt keeps only what is still needed, so turning off again finishes once config.toml is clean.
-    const receipt = await readJson(join(codexHome(), "holyagent", "setup-v1.json"))
+    const receipt = await readJson<Receipt>(join(codexHome(), "holyagent", "setup-v1.json"))
     expect(Object.keys(receipt.files)).toEqual([
       "holyagent/marketplace/.agents/plugins/marketplace.json",
     ])
@@ -553,7 +559,7 @@ describe("turning Codex off", () => {
     })
     // Setup kept the user's file whole, so it must not record it as its own.
     expect(await readFile(join(profile, "AGENTS.md"), "utf8")).toBe(edited)
-    const receipt = await readJson(join(profile, "holyagent", "setup-v1.json"))
+    const receipt = await readJson<Receipt>(join(profile, "holyagent", "setup-v1.json"))
     expect(receipt.files["AGENTS.md"]).toBeUndefined()
     expect(receipt.files["AGENTS.md#holyagent-block"]).toBeUndefined()
 
@@ -570,7 +576,7 @@ describe("turning Codex off", () => {
     const mine = `my own notes\n\n${BLOCK_START}\nI rewrote this block\n${BLOCK_END}\n`
     await put(join(codexHome(), "AGENTS.md"), mine)
     const receiptPath = join(codexHome(), "holyagent", "setup-v1.json")
-    const receipt = await readJson(receiptPath)
+    const receipt = await readJson<Receipt>(receiptPath)
     expect(receipt.files["AGENTS.md#holyagent-block"]).toBeUndefined()
     receipt.files["AGENTS.md"] = sha(mine)
     await put(receiptPath, receipt)
@@ -607,7 +613,7 @@ describe("turning Codex off", () => {
   test("a receipt that names a path setup does not write deletes nothing", async () => {
     await codexProfile()
     await put(join(codexHome(), "notes.txt"), "mine")
-    const receipt = await readJson(join(codexHome(), "holyagent", "setup-v1.json"))
+    const receipt = await readJson<Receipt>(join(codexHome(), "holyagent", "setup-v1.json"))
     receipt.files["notes.txt"] = sha("mine")
     await put(join(codexHome(), "holyagent", "setup-v1.json"), receipt)
     const report = await undo()

@@ -260,7 +260,7 @@ export const verifyPreviewTransition = (
   Effect.gen(function* () {
     const plan = yield* planPreview(before)
     const observed = yield* planPreview(after)
-    const decode = Schema.decodeUnknownSync(Snapshot)
+    const decode = Schema.decodeUnknownSync(Snapshot, { onExcessProperty: "error" })
     const old = decode(before)
     const next = decode(after)
     if (

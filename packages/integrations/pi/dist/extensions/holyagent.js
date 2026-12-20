@@ -14646,7 +14646,7 @@ var Config = Struct({
   routing: optionalKey2(RoutingSettings)
 });
 var ConfigFile = toEncoded2(Config);
-var defaultConfig = decodeUnknownEffect2(Config)({});
+var defaultConfig = decodeUnknownEffect2(Config, { onExcessProperty: "error" })({});
 
 import { join as join3 } from "node:path";
 
@@ -14722,7 +14722,7 @@ var readConfigLayers = ({ projectDirectories, env = process.env }) => gen2(funct
 });
 var mergeConfigLayers = ({ userPath, user, projectPath, project }) => gen2(function* () {
   const written = yield* decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })(mergeFiles(user ?? {}, project ?? {})).pipe(mapError2((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
-  const config = yield* decodeUnknownEffect2(Config)(written).pipe(mapError2((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
+  const config = yield* decodeUnknownEffect2(Config, { onExcessProperty: "error" })(written).pipe(mapError2((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
   return { config, written };
 });
 var loadConfigWithSource = (sources) => readConfigLayers(sources).pipe(flatMap2(mergeConfigLayers));

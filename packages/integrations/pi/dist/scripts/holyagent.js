@@ -14206,7 +14206,7 @@ var init_schema = __esm(() => {
     routing: optionalKey2(RoutingSettings)
   });
   ConfigFile = toEncoded2(Config);
-  defaultConfig = decodeUnknownEffect2(Config)({});
+  defaultConfig = decodeUnknownEffect2(Config, { onExcessProperty: "error" })({});
 });
 
 import { homedir as homedir2 } from "os";
@@ -14252,7 +14252,7 @@ var isRecord = (value) => typeof value === "object" && value !== null && !Array.
   return { userPath, user, projectPath, project };
 }), mergeConfigLayers = ({ userPath, user, projectPath, project }) => gen2(function* () {
   const written = yield* decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })(mergeFiles(user ?? {}, project ?? {})).pipe(mapError2((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
-  const config = yield* decodeUnknownEffect2(Config)(written).pipe(mapError2((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
+  const config = yield* decodeUnknownEffect2(Config, { onExcessProperty: "error" })(written).pipe(mapError2((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
   return { config, written };
 }), loadConfigWithSource = (sources) => readConfigLayers(sources).pipe(flatMap2(mergeConfigLayers)), loadConfig = (sources) => loadConfigWithSource(sources).pipe(map5(({ config }) => config)), decodeConfigFile = (path, value) => decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })(current(value)).pipe(mapError2((error) => new ConfigInvalid({ path, reason: error.message })));
 var init_load = __esm(() => {
@@ -33503,7 +33503,15 @@ var init_integration2 = __esm(() => {
   init_integration();
 });
 
-var TELEMETRY_QUESTION = "telemetry", CHANNEL_QUESTION = "release channel", setupGaps = (env, cwd) => gen2(function* () {
+var init_json_file2 = __esm(() => {
+  init_json_file();
+});
+
+var init_scope2 = __esm(() => {
+  init_scope();
+});
+
+var TELEMETRY_QUESTION = "telemetry", CHANNEL_QUESTION = "release channel", EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL", setupGaps = (env, cwd) => gen2(function* () {
   if (!(yield* integrationEnabled(env, "claude")))
     return { lacks: [], questions: [] };
   const lacks = yield* setupLacks(env, cwd);
@@ -33516,6 +33524,22 @@ var TELEMETRY_QUESTION = "telemetry", CHANNEL_QUESTION = "release channel", setu
       ...channel ? [CHANNEL_QUESTION] : []
     ]
   };
+}), effortOverride = (env, cwd) => gen2(function* () {
+  if (!(yield* integrationEnabled(env, "claude")))
+    return;
+  const files = [
+    userFiles(env).settings,
+    ...cwd === undefined ? [] : yield* projectSettingsFiles(cwd)
+  ];
+  const inSettings = yield* all2(files.map((file) => readJsonObject(file).pipe(map5((settings) => {
+    const given = isJsonObject(settings["env"]) ? settings["env"][EFFORT_VARIABLE] : undefined;
+    return typeof given === "string" && given.trim() !== "" ? [`the env of ${file}`] : [];
+  }), orElseSucceed2(() => []))));
+  const places = [
+    ...(env[EFFORT_VARIABLE] ?? "").trim() === "" ? [] : ["the environment"],
+    ...inSettings.flat()
+  ];
+  return places.length === 0 ? undefined : `${EFFORT_VARIABLE} is set in ${places.join(" and ")}; it overrides the effort of every specialist, which the routes set, so unset it`;
 });
 var init_gaps = __esm(() => {
   init_dist2();
@@ -33524,7 +33548,10 @@ var init_gaps = __esm(() => {
   init_identity2();
   init_channel2();
   init_check2();
+  init_environment3();
   init_integration2();
+  init_json_file2();
+  init_scope2();
 });
 
 var init_delivery2 = __esm(() => {
@@ -45862,7 +45889,7 @@ Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/p
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it. An existing HolyAgent specialist already has those rules.
 - Separate routine choices the agent owns from decisions and approvals the user owns. Allow a reversible assumption within scope when evidence cannot settle a detail. Finish independent work before returning a blocker. A clarification updates the task it addresses; it does not authorize an unrelated action.
 - When a brief relays what the user said, tell the reader to use the facts and answers the user already gave, which reach it through another agent (an orchestrator, the delegating session, an Intent resumed in another harness), without asking again, to name them with their source in its report, and to ask only when the relayed information contradicts what it read itself or the step is irreversible. Approval is the exception and still needs the user's own words or their answer through the question tool.
-- Route effort and choose parallel Assignments in the host, not in the wording of the brief, and never ask a model to think carefully, think harder or use maximum effort.
+- Route effort and choose parallel Assignments in the host, never in the wording of a prompt or a brief.
 - Length, token and time budgets belong to the harness the same way: state a budget the harness really imposes plainly, never hidden or understated, and add none the task does not need, because a reader told to count words or tokens, or to watch usage as it goes, spends its attention on the counting.
 - Offer delegation and say when it pays (large, independent or parallel work, or a review that needs a fresh context) and when to work directly, without making it mandatory: forced delegation raised cost without a better result. Say what each specialist owns and which evidence its report must contain.
 
@@ -50571,7 +50598,7 @@ Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/p
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it.
 - Separate routine choices the agent owns from decisions and approvals the user owns. Allow a reversible assumption within scope when evidence cannot settle a detail. Finish independent work before returning a blocker. A clarification updates the task it addresses; it does not authorize an unrelated action.
 - When a brief relays what the user said, tell the reader to use the facts and answers the user already gave, which reach it through another agent (an orchestrator, the delegating session), without asking again, to name them with their source in its report, and to ask only when the relayed information contradicts what it read itself or the step is irreversible. Approval is the exception and still needs the user's own words or their answer through the question tool.
-- Set effort and choose parallelism in the host, not in the wording of the brief, and never ask a model to think carefully, think harder or use maximum effort.
+- Set effort and choose parallelism in the host, never in the wording of a prompt or a brief.
 - Length, token and time budgets belong to the harness the same way: state a budget the harness really imposes plainly, never hidden or understated, and add none the task does not need, because a reader told to count words or tokens, or to watch usage as it goes, spends its attention on the counting.
 - Offer delegation and say when it pays (large, independent or parallel work, or a review that needs a fresh context) and when to work directly, without making it mandatory: forced delegation raised cost without a better result. Say what each agent owns and which evidence its report must contain.
 
@@ -52661,10 +52688,6 @@ var init_pi_check2 = __esm(() => {
 
 var init_record4 = __esm(() => {
   init_record2();
-});
-
-var init_scope2 = __esm(() => {
-  init_scope();
 });
 
 var init_settings8 = __esm(() => {
@@ -56245,6 +56268,7 @@ var init_setup3 = __esm(() => {
   init_setup2();
   init_errors11();
   init_form2();
+  init_gaps();
   init_integration2();
   init_pi_check2();
   init_record4();
@@ -56497,6 +56521,7 @@ var init_setup3 = __esm(() => {
         "internal Claude entry only: --scope picks the settings file to check, as for setup; without it the scope is user unless your own uncommitted .claude/settings.local.json enables the plugin in a git work tree where git does not track it (then local), the output starts with an `ok   scope:` line naming the scope and, when inferred, the file, with the same `~ scope:` lines as setup; --fix then merges into that file",
         "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is true; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
         "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
+        "a `FAIL effort:` line names where CLAUDE_CODE_EFFORT_LEVEL is set (the environment, or the env of the user, project or local settings of the folder), because it overrides the effort of every specialist, which the routes set; --fix leaves it for you to unset",
         "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation"
       ],
       flags: { scope: "string", fix: "boolean", form: "string" },
@@ -56516,14 +56541,17 @@ var init_setup3 = __esm(() => {
         });
         const plugin = !t3Workflow && (yield* integrationEnabled(env, "claude")) ? yield* cloudPluginCheck(env, surface === "public" ? undefined : version) : undefined;
         const pluginLine = plugin === undefined ? [] : [(plugin.ok ? pass : fail8)("plugin", plugin.text)];
+        const effort = t3Workflow ? undefined : yield* effortOverride(env, cwd);
+        const effortLine = effort === undefined ? [] : [fail8("effort", effort)];
         return printed2({
           ...report,
-          ok: report.ok && plugin?.ok !== false,
+          ok: report.ok && plugin?.ok !== false && effort === undefined,
           lines: [
             pass("scope", describeScope(resolved)),
             ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
             ...report.lines,
-            ...pluginLine
+            ...pluginLine,
+            ...effortLine
           ]
         });
       }).pipe(provide4(shellLive(env)))
@@ -57114,6 +57142,7 @@ var MACHINES = (count) => count === 1 ? "another machine" : `${count} other mach
   ]
 }), setupStatus = (env, cwd) => gen2(function* () {
   const { lacks, questions } = yield* setupGaps(env, cwd);
+  const effort = yield* effortOverride(env, cwd);
   const cloud = inCloudSession(env);
   const telemetry = questions.includes(TELEMETRY_QUESTION) ? telemetryItem(yield* discoverTelemetryRepository(env), cloud) : undefined;
   const channel = questions.includes(CHANNEL_QUESTION) ? channelItem() : undefined;
@@ -57126,7 +57155,8 @@ var MACHINES = (count) => count === 1 ? "another machine" : `${count} other mach
     ] : []
   ];
   return {
-    open: [...lacks, ...questions],
+    open: [...lacks, ...questions, ...effort === undefined ? [] : ["effort override"]],
+    ...effort === undefined ? {} : { effort },
     ...repair === undefined ? {} : { repair },
     ...telemetry === undefined ? {} : { telemetry },
     ...channel === undefined ? {} : { channel },
@@ -61114,10 +61144,6 @@ var init_public_help = __esm(() => {
       cloud: "Prepare a Codex Cloud environment from its Install script, with no questions (experimental)."
     }
   };
-});
-
-var init_json_file2 = __esm(() => {
-  init_json_file();
 });
 
 import { isAbsolute as isAbsolute25, join as join72, relative as relative12 } from "path";

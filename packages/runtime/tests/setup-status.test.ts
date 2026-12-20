@@ -55,6 +55,13 @@ describe("setup status", () => {
     expect(text).not.toContain("apply")
   })
 
+  test("lists an effort override as open, for the person to unset", async () => {
+    await completeSetup(home)
+    const text = await status({ CLAUDE_CODE_EFFORT_LEVEL: "max" })
+    expect(text).toContain("open[1]: effort override")
+    expect(text).toContain("CLAUDE_CODE_EFFORT_LEVEL is set in the environment; it overrides")
+  })
+
   test.skipIf(process.platform === "win32")(
     "a private repository that other machines record into is offered as one confirmation, then the sync",
     async () => {

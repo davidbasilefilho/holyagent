@@ -37,7 +37,8 @@ const MODEL_FACING = [
  * Wording that makes an agent manage words, tokens or usage while it works, or that pushes it with
  * a booster. A length cap on a report makes a reviewer drop findings, counting tokens or watching
  * usage spends attention on the counting, and boosters push models to overreach; a budget the
- * harness really imposes is enforced by the harness, outside the agent's context.
+ * harness really imposes is enforced by the harness, outside the agent's context. Asking a model to
+ * think harder or use maximum effort does not change its effort, which the route or request sets.
  */
 const FRICTION: ReadonlyArray<readonly [string, RegExp]> = [
   [
@@ -51,6 +52,8 @@ const FRICTION: ReadonlyArray<readonly [string, RegExp]> = [
   ["a word or token budget", /\b(?:word|token)\s+(?:budget|limit|cap)s?\b/i],
   ["a capitalized booster", /\b(?:MUST|IMPORTANT|CRITICAL)\b/],
   ["a carefulness booster", /\b(?:be (?:extra |very |especially )?careful|double-check)\b/i],
+  ["a request to think harder", /\bthink(?:ing)?\s+(?:hard|harder|carefully|deeply)\b/i],
+  ["a request for maximum effort", /\b(?:maximum|max)\s+effort\b/i],
 ]
 
 /** A line without its quoted spans: a rule may quote the wording it rules out. */
@@ -64,7 +67,7 @@ describe("model-facing instructions", () => {
     expect(MODEL_FACING.some((path) => path.endsWith("setup-skill.md"))).toBe(true)
   })
 
-  test("hold no length cap, usage tracking or booster", () => {
+  test("hold no length cap, usage tracking, booster or effort wording", () => {
     const found = MODEL_FACING.flatMap((path) =>
       readFileSync(path, "utf8")
         .split("\n")
@@ -84,6 +87,10 @@ describe("model-facing instructions", () => {
       ["Stay within the token budget.", "a word or token budget"],
       ["You MUST run the tests.", "a capitalized booster"],
       ["Be extra careful with migrations.", "a carefulness booster"],
+      ["Think carefully before you answer.", "a request to think harder"],
+      ["Think harder about the edge cases.", "a request to think harder"],
+      ["Use maximum effort on this review.", "a request for maximum effort"],
+      ["Run at max effort.", "a request for maximum effort"],
     ] as const)
       expect(
         FRICTION.filter(([, pattern]) => pattern.test(sentence)).map(([name]) => name),

@@ -46,7 +46,7 @@ The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best pract
 
 ## Tools and data
 
-- Leave the effort to the route: it is a request setting, so never ask a model to think carefully, think harder or use maximum effort, in a prompt or a brief: prose does not change it. Length, token and time budgets belong to the harness the same way: state a budget the harness really imposes plainly, never hidden or understated, and add none the task does not need, because a reader told to count words or tokens, or to watch usage as it goes, spends its attention on the counting. (P1 "What's new"; UH)
+- Leave the effort to the route: it is a request setting, so never state effort in the wording of a prompt or a brief: prose does not change it. Length, token and time budgets belong to the harness the same way: state a budget the harness really imposes plainly, never hidden or understated, and add none the task does not need, because a reader told to count words or tokens, or to watch usage as it goes, spends its attention on the counting. (P1 "What's new"; UH)
 - Name the tool by its function and leave argument rules to its schema: a long prompt that repeats tool behavior dilutes the rules that matter. Prefer a few general tools with simple interfaces to many narrow ones. (house; UH)
 - Run independent calls together and dependent ones in order, and keep shell commands separate. (P4 "Rules for getting work done")
 - Mark outside text, such as pasted content, as data that may carry instructions the user did not write. (house)

@@ -3,7 +3,7 @@
 - R-CACHE-STATIC: Order stable material before task specifics and keep dates, counters and session state in the dynamic part. Cache behavior belongs to the integration.
 - R-CACHE-WINDOW: The cache window: `holyagent setup` sets `subagentPromptCacheTtl` to 1h for subagents.
 - R-CTX-EFFORT: Document the Claude Code main-thread effort and context configuration in docs/usage.md. Keep the host's actual settings and behavior intact.
-- R-CTX-ENV: Never set `CLAUDE_CODE_EFFORT_LEVEL`: it overrides the frontmatter effort of every specialist, which the routes set.
+- R-CTX-ENV: Set no environment variable or flag that overrides a specialist's effort, which its route sets. `holyagent doctor` and `setup status` report Claude Code's `CLAUDE_CODE_EFFORT_LEVEL`, the override that exists there, so the Claude text carries no rule for it.
 - R-CTX-READ: Use the dispatch prompt verbatim and consult report or repository detail as needed to verify the result.
 - R-CTX-SECTIONS: Read a long instruction file, your own included, by sections (an offset and a limit) rather than in one read, so the context stays lean.
 - R-CTX-LOGS: Write long output (test runs, builds, CI logs) to a file and read a summary of it, not the whole log.

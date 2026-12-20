@@ -99,7 +99,7 @@ import {
   readConfigFile,
   loadConfigWithSource,
   loadConfig
-} from "./hz6dp3aq.js";
+} from "./hpt4j452.js";
 import {
   savedChannel,
   added,
@@ -192,7 +192,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./f8r8aq1w.js";
+} from "./kk5j9ak8.js";
 import {
   isBun,
   spawnProcess,
@@ -10029,7 +10029,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./r3ktyf8y.js"));
+var loadSettings = () => promise(() => import("./7nw16m0m.js"));
 
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
@@ -10268,7 +10268,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./znav1b6c.js"));
+var setupCommands = () => promise(() => import("./skzzk4ej.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

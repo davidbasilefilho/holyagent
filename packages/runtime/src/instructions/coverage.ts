@@ -333,7 +333,10 @@ const EXISTING_COVERAGE = {
     },
     "R-CACHE-COMPACT": { section: "specialist/report.md", phrase: "End with one compact report" },
     "R-CTX-EFFORT": { carriedBy: "docs/usage.md", phrase: "The root's effort and window" },
-    "R-CTX-ENV": { carriedBy: "docs/usage.md", phrase: "Never set `CLAUDE_CODE_EFFORT_LEVEL`" },
+    "R-CTX-ENV": {
+      carriedBy: "packages/runtime/src/setup/gaps.ts",
+      phrase: "it overrides the effort of every specialist",
+    },
     "R-CTX-READ": {
       section: "root/context.md",
       phrase: "Read the detail you need to verify the result",
@@ -459,7 +462,7 @@ const EXISTING_COVERAGE = {
     },
     "R-CTX-ENV": {
       section: "root/context.md",
-      phrase: "set no environment variable or flag that overrides it",
+      phrase: "Leave every specialist's effort to its route",
     },
     "R-CTX-READ": {
       section: "root/context.md",
@@ -797,7 +800,7 @@ const EXISTING_COVERAGE = {
     },
     "R-CTX-ENV": {
       section: "root/context.md",
-      phrase: "set no environment variable or flag that overrides it",
+      phrase: "Leave every specialist's effort to its route",
     },
     "R-CTX-READ": {
       section: "root/context.md",
@@ -1539,7 +1542,7 @@ const ORCHESTRATION_COVERAGE = {
   },
   "R-EFFORT-TEXT": {
     section: "skills/instruction-writing/SKILL.md",
-    phrase: "never ask a model to think carefully",
+    phrase: "in the wording of a prompt or a brief",
   },
   "R-UNHOBBLE": {
     section: "skills/instruction-writing/SKILL.md",

@@ -1165,7 +1165,7 @@ var Config = Struct({
   routing: optionalKey(RoutingSettings)
 });
 var ConfigFile = toEncoded(Config);
-var defaultConfig = decodeUnknownEffect(Config)({});
+var defaultConfig = decodeUnknownEffect(Config, { onExcessProperty: "error" })({});
 
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var readText = (path) => fileSystem.pipe(flatMap((fs) => io(path, () => fs.readFile(path, "utf8"))), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(undefined)));
@@ -1232,7 +1232,7 @@ var readConfigLayers = ({ projectDirectories, env = process.env }) => gen(functi
 });
 var mergeConfigLayers = ({ userPath, user, projectPath, project }) => gen(function* () {
   const written = yield* decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })(mergeFiles(user ?? {}, project ?? {})).pipe(mapError((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
-  const config = yield* decodeUnknownEffect(Config)(written).pipe(mapError((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
+  const config = yield* decodeUnknownEffect(Config, { onExcessProperty: "error" })(written).pipe(mapError((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
   return { config, written };
 });
 var loadConfigWithSource = (sources) => readConfigLayers(sources).pipe(flatMap(mergeConfigLayers));

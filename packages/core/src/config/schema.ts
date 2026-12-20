@@ -496,4 +496,4 @@ export type ConfigFile = typeof ConfigFile.Type
  * The config every setting of which is at its default: what a missing file means. It is an Effect
  * so that building it at import cannot throw; it succeeds for every build of the schema.
  */
-export const defaultConfig = Schema.decodeUnknownEffect(Config)({})
+export const defaultConfig = Schema.decodeUnknownEffect(Config, { onExcessProperty: "error" })({})
