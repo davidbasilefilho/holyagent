@@ -10,7 +10,13 @@ import { decodeMetrics } from "./metrics.ts"
 import type { Metrics } from "./metrics.ts"
 import { MAX_SCORE } from "./rubrics/web-v1.ts"
 import type { CaptureReport, Condition, Manifest, RunTelemetry, Tokens } from "./schema.ts"
-import { CONDITIONS, gateResults, VISION_COUNT } from "./schema.ts"
+import {
+  accessibilityCounts,
+  accessibilityScans,
+  CONDITIONS,
+  gateResults,
+  VISION_COUNT,
+} from "./schema.ts"
 import { decodeEvaluation, runMean, visionMean } from "./scores.ts"
 import type { Evaluation, RunScores } from "./scores.ts"
 import {
@@ -346,6 +352,18 @@ const gateText = (run: RunRecord, gate: string) => {
   return result.status === "pass" ? "pass" : `${result.status}: ${result.summary}`
 }
 
+/** The axe scans of a run; a run captured before they were stored has none. */
+const scansOf = (run: RunRecord) =>
+  run.capture === undefined ? undefined : accessibilityScans(run.capture)
+
+/** What a run's axe scans found, in rule violations. */
+const accessibilityText = (run: RunRecord) => {
+  const scans = scansOf(run)
+  if (scans === undefined) return NOT_RECORDED
+  const { findings, serious, targetSize } = accessibilityCounts(scans)
+  return `${findings} in ${scans.length} scans (${serious} serious or critical, ${targetSize} touch-target)`
+}
+
 const tokenCell = (key: keyof Tokens) => (run: RunRecord) =>
   withCommas((run.metrics?.tokens ?? run.manifest.tokens)[key])
 
@@ -450,6 +468,10 @@ const runTable = (round: RoundRecord) => {
       row("Vision means", visionMeans),
       row("Visions built", builtText),
       ...gateRows(runs, row),
+      // Only a round with scans shows the row, so the rounds captured before them read as they did.
+      ...(runs.some((run) => scansOf(run) !== undefined)
+        ? [row("Accessibility findings", accessibilityText)]
+        : []),
       row("Exit", (run) => exitText(run.manifest)),
       row("Wall time", (run) => duration(wallMs(run.manifest))),
       row("Attempts", attemptsText),
