@@ -1,0 +1,78 @@
+{
+  "id": "assignment-0mxv7zypp-pu7r",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.integration",
+  "role": {
+    "name": "CI engineer repairing the test impact review findings",
+    "kind": "writer"
+  },
+  "slug": "repair-the-security-review-findings-on",
+  "objective": "Repair the security review findings on the uncommitted pull-request test impact change in this work tree, so a run that chose tests can never be recorded as full validation and the release PR into main always runs the full suite.",
+  "state": "Running",
+  "scope": [
+    "Finding 1: a pull request whose base is main (GITHUB_BASE_REF == main) always selects the full suite, in plan/run and therefore in test-os.ts; test it and pin it in scripts/workflows.test.ts or test-impact.test.ts.",
+    "Finding 2: tie the record to the run that tested. Drop the separate plan step if it only duplicates the choice; have the process that runs the tests (test:impact run inside the Verify step, which gets an id) append the mode to GITHUB_OUTPUT, and gate Record and Upload on that step's output. Distinguish a full suite chosen for a deterministic reason (not a pull request, base main, a non-module or infrastructure file, a changed file outside the graph) from a full suite chosen because something failed (git error, unreadable base, graph build error): only the deterministic case writes mode=full; the failure case still runs the full suite but writes a different mode (for example fallback) so nothing is recorded. This also keeps check, windows and macos from disagreeing in a way the record would hide. Update the workflow comments and tests.",
+    "Finding 3a: a template-literal dynamic import or string with a static directory prefix and ${} (for example import(`./${type}/capture.ts`)) adds edges to every module under that prefix directory matching the static suffix; test with scripts/benchmark/types/captures.ts and registry.test.ts in mind.",
+    "Finding 3c: derive the test-infrastructure set from the module closure of scripts/test-impact.ts and scripts/test-os.ts (plus the list, timings and bunfig preloads) rather than a hand list, so editing anything the selection imports (scripts/reconcile-git.ts, scripts/update-dependencies.ts) selects the full suite.",
+    "Finding 4: print file names and graph-error paths in the report with JSON.stringify (or strip control characters), so a crafted file name cannot start a workflow-command line; test it; make the docs/development.md sentence about pull-request values accurate.",
+    "Finding 3b stays as a documented limit in a code comment by scansRepository; no change needed beyond that."
+  ],
+  "constraints": [
+    "Maintainer (verbatim): 'Merge PRs into dev when merge ready; merging dev into main, publishing and pushing to a base branch wait for my yes.'",
+    "Requirement (verbatim): 'test impact analysis on PR CI with the full suite on dev and main'.",
+    "Standing rule (verbatim intent): validation runs in CI; locally run only the targeted tests of what you changed, never the full suite.",
+    "Do not rename or remove any job id; keep action pins and permissions; follow AGENTS.md code rules (Effect, tagged errors, Schema at boundaries, Bun Shell, JSDoc, real fixtures).",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "A pull request into main runs the full suite in check, windows and macos, covered by a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Record and Upload are gated on the mode written by the process that ran the tests, and a full suite chosen after a failure writes a mode that records nothing, covered by tests",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Template-literal module references and the selection's own import closure are handled as described, each covered by a test that fails without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Reported file names are escaped, covered by a test, and the docs sentence is accurate",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "scripts/test-impact.test.ts and scripts/workflows.test.ts pass, and bun check, bun lint and bun fmt --check pass on the changed files",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths"
+  ],
+  "ownershipPaths": [
+    "scripts/test-impact.ts",
+    "scripts/test-impact.test.ts",
+    "scripts/test-os.ts",
+    "scripts/workflows.test.ts",
+    "scripts/validated-tree.ts",
+    ".github/workflows/validation.yml",
+    "mise.toml",
+    "docs/development.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxv6kn4k-qw1u",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T02:21:53.917Z"
+  },
+  "createdAt": "2026-12-20T02:21:53.917Z"
+}
