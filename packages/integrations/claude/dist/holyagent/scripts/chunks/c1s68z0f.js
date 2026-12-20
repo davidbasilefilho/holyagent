@@ -2030,10 +2030,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -2154,10 +2157,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -2278,10 +2284,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -2402,10 +2411,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -2526,10 +2538,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -2650,10 +2665,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -2828,10 +2846,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -2952,10 +2973,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -3129,10 +3153,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -3253,10 +3280,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -3430,10 +3460,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -3679,7 +3712,7 @@ Start ready independent work together, then call \`wait_agent\` for the running 
 
 ## Searching
 
-Search through the available shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
 
 ## Assignments and acceptance
 
@@ -3830,10 +3863,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -4020,10 +4056,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -4211,10 +4250,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -4397,10 +4439,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -4582,10 +4627,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -4716,10 +4764,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -4841,10 +4892,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.

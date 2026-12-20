@@ -76,10 +76,13 @@ Open to you, for read-only operations: `git status`, `diff`, `log`, `show`, `bla
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with `checkout`, `switch`, `stash`, `reset`, `restore`, `clean`, `add`, `commit`, `merge`, `rebase` or `cherry-pick`: they would find their tree changed under them. To read or test a commit, use `git show <sha>:<path>`, `git diff`, or `git archive <sha>` extracted into the system temp area.
 
+## Searching
+
+When FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode, or search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one. Report unexpectedly missing or failing FFF tools as a setup problem.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- When FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode. Report unexpectedly missing or failing FFF tools as a setup problem.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with `&&`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.

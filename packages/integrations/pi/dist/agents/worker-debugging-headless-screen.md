@@ -81,12 +81,15 @@ Open to you, for read-only operations: `git status`, `diff`, `log`, `show`, `bla
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with `checkout`, `switch`, `stash`, `reset`, `restore`, `clean`, `add`, `commit`, `merge`, `rebase` or `cherry-pick`: they would find their tree changed under them. To read or test a commit, use `git show <sha>:<path>`, `git diff`, or `git archive <sha>` extracted into the system temp area.
 
+## Searching
+
+When FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode, or search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one. Report unexpectedly missing or failing FFF tools as a setup problem.
+
 ## Working
 
 You call tools from codemode scripts: raw JavaScript that calls `tools.bash`, `tools.read`, `tools.edit`, `tools.write`, `tools.grep`, `tools.find` and `tools.ls`, whichever your role has. The tool descriptions hold each argument's rules.
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- When FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode. Report unexpectedly missing or failing FFF tools as a setup problem.
 - Put independent reads, searches and checks in one script and run them with `Promise.allSettled`, so one failed call leaves the results of the others.
 - Return from a script only what you need. Output past `max_output_tokens` (10000 by default) is cut, and the result names a temp file with the full text: read that file before you judge a result from the cut output.
 - Read the ranges you need, not whole large files.

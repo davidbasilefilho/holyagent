@@ -54,6 +54,7 @@ import {
   MERGE_READY_SECTION,
   NATIVE_WEB_TOOLS,
   ROOT_SECTIONS,
+  SEARCH_FILE,
   SPECIALIST_SECTIONS,
   WRITER_SECTION,
 } from "../src/agents.ts"
@@ -941,6 +942,32 @@ describe("agents", () => {
       expect({ agent: name, copies: text.split(source).length - 1 }).toEqual({
         agent: name,
         copies: 1,
+      })
+    }
+  })
+
+  test("the search rule has one source file that the root prompt and every specialist embed once, with the rg path rule and the Bash fallback", () => {
+    const source = read(CLAUDE, SEARCH_FILE.replace("../", "")).trim()
+    for (const part of [
+      "Grep and Glob",
+      "through Bash with the machine's `rg`, `fd`, `grep` or `find`",
+      "Always pass `rg` a path, for example `.`, because it waits on stdin without one",
+    ])
+      expect({ part, found: source.includes(part) }).toEqual({ part, found: true })
+    expect(ROOT_SECTIONS).toContain(SEARCH_FILE)
+    expect(ROOT_SECTIONS).not.toContain("search.md")
+    expect(SPECIALIST_SECTIONS).toContain(SEARCH_FILE)
+    expect(SPECIALIST_SECTIONS).not.toContain("search.md")
+    for (const name of ["holyagent", ...SPECIALISTS]) {
+      const text = agent(name)?.content ?? ""
+      expect({ agent: name, copies: text.split(source).length - 1 }).toEqual({
+        agent: name,
+        copies: 1,
+      })
+      // The rule is not repeated in the working rules.
+      expect({ agent: name, repeats: text.split("waits on stdin").length - 1 }).toEqual({
+        agent: name,
+        repeats: 1,
       })
     }
   })

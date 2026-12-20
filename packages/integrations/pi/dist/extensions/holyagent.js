@@ -37256,8 +37256,6 @@ When the SessionStart notice lists open Intents not in use by this session, read
 
 var routing_default = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`.\n";
 
-var search_default = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
-
 var skills_default = `## Skills
 
 Classify the situation first, then load each skill that matches it before acting on that part of the work, without waiting for the user to name it; each holds rules that matter only then. <!-- H8, H9: situation-specific rules live in skills and stay out of this prompt. -->
@@ -37344,6 +37342,8 @@ Report a harness or environment problem that blocks or changes the work (a denie
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
 `;
+
+var search_default = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode, or search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
 
 var writing_default = `## Writing
 
@@ -37440,8 +37440,6 @@ var routing_default2 = `## Routing
 Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the \`orchestration\` skill holds the rest of routing. With several Intents open and none in use, choose one through the structured question tool.
 `;
 
-var search_default2 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
-
 var skills_default2 = `## Skills
 
 Load a skill when its description names your situation, before acting on that part of the work and without waiting for the user to name it, keep its rules for the rest of that work and read each when several apply; a skill never outranks the user. When you know a skill applies to a specialist's work, name its file in that specialist's brief; specialists also read a skill file themselves when their Assignment enters its situation.
@@ -37528,6 +37526,8 @@ Report a harness or environment problem that blocks or changes the work (a denie
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
 `;
+
+var search_default2 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode, or search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
 
 var writing_default2 = `## Writing
 
@@ -37636,8 +37636,6 @@ var routing_default3 = `## Routing
 Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the \`orchestration\` skill holds the rest of routing. With several Intents open and none in use, choose one through the structured question tool.
 `;
 
-var search_default3 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
-
 var skills_default3 = `## Skills
 
 Load a skill when its description names your situation, before acting on that part of the work and without waiting for the user to name it; each holds rules that matter only then, and a skill never outranks the user. <!-- O8, O16 -->
@@ -37736,6 +37734,8 @@ Report a harness or environment problem that blocks or changes the work (a denie
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
 `;
 
+var search_default3 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode, or search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
+
 var writing_default3 = `## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. <!-- O9 --> Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
@@ -37813,8 +37813,6 @@ When the SessionStart notice lists open Intents not in use by this session, read
 `;
 
 var routing_default4 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`.\n";
-
-var search_default4 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
 
 var skills_default4 = `## Skills
 
@@ -37903,6 +37901,8 @@ Report a harness or environment problem that blocks or changes the work (a denie
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
 `;
 
+var search_default4 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode, or search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
+
 var writing_default4 = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items. Give a command plain paths, one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
@@ -37980,8 +37980,6 @@ When the SessionStart notice lists open Intents not in use by this session, read
 `;
 
 var routing_default5 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`.\n";
-
-var search_default5 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
 
 var skills_default5 = `## Skills
 
@@ -38070,6 +38068,8 @@ Report a harness or environment problem that blocks or changes the work (a denie
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
 `;
 
+var search_default5 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode, or search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
+
 var writing_default5 = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points into short paragraphs and use a list only where the items are parallel. Give a command plain paths and one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
@@ -38091,7 +38091,7 @@ var PI_ROOT_SECTIONS = [
   "routing.md",
   "context.md",
   "workflows.md",
-  "search.md",
+  "../shared/search.md",
   "assignments.md",
   "version-control.md",
   "../shared/history-rules.md",
@@ -38109,7 +38109,6 @@ var TEXTS = {
     "identity.md": identity_default4,
     "recover-work.md": recover_work_default4,
     "routing.md": routing_default4,
-    "search.md": search_default4,
     "skills.md": skills_default4,
     "task-list.md": task_list_default4,
     "user-messages.md": user_messages_default4,
@@ -38118,6 +38117,7 @@ var TEXTS = {
     "../shared/precedence.md": precedence_default4,
     "../shared/writing.md": writing_default4,
     "../shared/records.md": records_default4,
+    "../shared/search.md": search_default4,
     "../shared/history-rules.md": history_rules_default4
   },
   "gpt-6": {
@@ -38130,7 +38130,6 @@ var TEXTS = {
     "identity.md": identity_default3,
     "recover-work.md": recover_work_default3,
     "routing.md": routing_default3,
-    "search.md": search_default3,
     "skills.md": skills_default3,
     "task-list.md": task_list_default3,
     "user-messages.md": user_messages_default3,
@@ -38139,6 +38138,7 @@ var TEXTS = {
     "../shared/precedence.md": precedence_default3,
     "../shared/writing.md": writing_default3,
     "../shared/records.md": records_default3,
+    "../shared/search.md": search_default3,
     "../shared/history-rules.md": history_rules_default3
   },
   "gpt-6.2": {
@@ -38151,7 +38151,6 @@ var TEXTS = {
     "identity.md": identity_default2,
     "recover-work.md": recover_work_default2,
     "routing.md": routing_default2,
-    "search.md": search_default2,
     "skills.md": skills_default2,
     "task-list.md": task_list_default2,
     "user-messages.md": user_messages_default2,
@@ -38160,6 +38159,7 @@ var TEXTS = {
     "../shared/precedence.md": precedence_default2,
     "../shared/writing.md": writing_default2,
     "../shared/records.md": records_default2,
+    "../shared/search.md": search_default2,
     "../shared/history-rules.md": history_rules_default2
   },
   "minimax-m4": {
@@ -38172,7 +38172,6 @@ var TEXTS = {
     "identity.md": identity_default5,
     "recover-work.md": recover_work_default5,
     "routing.md": routing_default5,
-    "search.md": search_default5,
     "skills.md": skills_default5,
     "task-list.md": task_list_default5,
     "user-messages.md": user_messages_default5,
@@ -38181,6 +38180,7 @@ var TEXTS = {
     "../shared/precedence.md": precedence_default5,
     "../shared/writing.md": writing_default5,
     "../shared/records.md": records_default5,
+    "../shared/search.md": search_default5,
     "../shared/history-rules.md": history_rules_default5
   },
   "glm-5.4": {
@@ -38193,7 +38193,6 @@ var TEXTS = {
     "identity.md": identity_default,
     "recover-work.md": recover_work_default,
     "routing.md": routing_default,
-    "search.md": search_default,
     "skills.md": skills_default,
     "task-list.md": task_list_default,
     "user-messages.md": user_messages_default,
@@ -38202,6 +38201,7 @@ var TEXTS = {
     "../shared/precedence.md": precedence_default,
     "../shared/writing.md": writing_default,
     "../shared/records.md": records_default,
+    "../shared/search.md": search_default,
     "../shared/history-rules.md": history_rules_default
   }
 };
