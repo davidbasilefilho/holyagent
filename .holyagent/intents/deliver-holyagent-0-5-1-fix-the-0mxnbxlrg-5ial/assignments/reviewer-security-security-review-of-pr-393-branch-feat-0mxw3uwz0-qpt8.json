@@ -9,7 +9,7 @@
   },
   "slug": "security-review-of-pr-393-branch-feat",
   "objective": "Security review of PR #393 (branch feat/benchmark-judge-kit against dev): the judge kit that serves blinded sites, starts an isolated headless Chromium and a browser-use daemon, and the withChromium extraction from the Pi browser launcher that ships to users.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "git diff origin/dev...HEAD in /home/user/holyagent-feat-benchmark-judge-kit: scripts/benchmark/judge-kit.ts, export.ts, main.ts, errors.ts, packages/runtime/src/pi/browser-launch.ts, docs/benchmark.md"
   ],
@@ -42,7 +42,41 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-20T17:13:46.092Z"
+    "startedAt": "2026-12-20T17:13:46.092Z",
+    "finishedAt": "2026-12-20T17:16:40.973Z"
+  },
+  "result": "evidence:\n  1: Verdicts for 127.0.0.1 binding, static-server traversal, daemon environment, never attaching to a person's Chrome, temporary directory, export contents, shell interpolation and the Pi launcher order, each sound with F1-F3 caveats; 34 launcher and 26 kit tests pass; traversal probed on a copy of the handler.\n  2: F1 full environment to the version checks (judge-kit.ts:500-508), F2 symlinks followed by serveSite (296-318, verified), F3 symlinks kept by copyTrace and written through by capFrame (413-446, suspicion), F4 Chromium gets the full environment and --no-sandbox as root, F5 timed-out tool call not killed and --reload failure ignored, F6 absolute paths printed to the judge; all low or informational, introduced except F4 and F6 launcher parts.\n  findings list: F1 to F6 as in 2\n  boundaries checked: the eight verdicts in 1\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Every boundary has a verdict; no blocking finding; F1-F5 go to a repair",
+    "criteria": [
+      {
+        "criterion": "Every trust boundary listed in the constraints is checked with a verdict and its evidence",
+        "support": "Verdicts for 127.0.0.1 binding, static-server traversal, daemon environment, never attaching to a person's Chrome, temporary directory, export contents, shell interpolation and the Pi launcher order, each sound with F1-F3 caveats; 34 launcher and 26 kit tests pass; traversal probed on a copy of the handler."
+      },
+      {
+        "criterion": "Each finding has file, line, failure scenario and severity, marked introduced or pre-existing",
+        "support": "F1 full environment to the version checks (judge-kit.ts:500-508), F2 symlinks followed by serveSite (296-318, verified), F3 symlinks kept by copyTrace and written through by capFrame (413-446, suspicion), F4 Chromium gets the full environment and --no-sandbox as root, F5 timed-out tool call not killed and --reload failure ignored, F6 absolute paths printed to the judge; all low or informational, introduced except F4 and F6 launcher parts."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "findings list",
+        "support": "F1 to F6 as in 2"
+      },
+      {
+        "label": "boundaries checked",
+        "support": "the eight verdicts in 1"
+      }
+    ]
+  },
+  "usage": {
+    "input": 28,
+    "cacheRead": 932888,
+    "cacheWrite": 95192,
+    "output": 15690,
+    "calls": 14,
+    "apiEquivalentUsd": 0.631013
   },
   "createdAt": "2026-12-20T17:13:46.092Z"
 }
