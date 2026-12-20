@@ -13,8 +13,8 @@
     "Validation runs in CI; merge the PR into dev when merge ready; merging to main, publishing and pushes to the base branch wait for David's yes; questions for David go through the Claude Duet channel, not by stopping the session."
   ],
   "revision": 1,
-  "state": "Open",
-  "status": "#374 merged into dev as 41f055297. Follow-up PR #386 (drop the bun release-age exception, @types/bun 1.5.0 in bun.lock, tests lose the await-thenable exemption) is open, CI running; merge when green, then close this Intent.",
+  "state": "Closed",
+  "closeReason": "Done: #374 migrated to Bun 1.5, bun check/lint/fmt/test and TypeScript 7.1 with Node fallback coverage (merged as 41f055297, CI green); #386 removed the temporary mise release-age exception, moved @types/bun to 1.5.0 and dropped the test await-thenable exemption (merged as 46fa95d24, CI green).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
