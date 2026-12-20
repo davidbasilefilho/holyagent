@@ -1,0 +1,77 @@
+{
+  "id": "assignment-0mxv4zhup-bn58",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer",
+    "kind": "writer",
+    "focus": "turning instruction rules into checks"
+  },
+  "slug": "replace-instruction-text-that-a-check",
+  "objective": "Replace instruction text that a check can enforce with the check: add each lint rule, test or doctor finding below, fix what it finds, then shorten the matching rule in AGENTS.md or the HolyAgent requirements and family text to its reason, so the behavior is enforced by code instead of prose.",
+  "state": "Running",
+  "scope": [
+    "R-EFFORT-TEXT (instruction-writing skill): add patterns for 'think (hard|carefully|harder|deeply)' and 'maximum/max effort' to FRICTION in packages/runtime/tests/friction.test.ts, which already bans boosters in model-facing text (packages/runtime/tests/instruction-behavior.test.ts checks only the root today); then shorten R-EFFORT-TEXT in requirements and every family to what the test cannot see.",
+    "R-MATERIAL (shared/materiality.md): extend the once-only test in packages/runtime/tests/instructions.test.ts (the one asserting writing and state records are stated once) to the materiality sentence; then drop the rule's 'no other source restates it' clause.",
+    "R-HILLCLIMB-REFERENCES (hillclimb skill): add to packages/runtime/tests/instructions.test.ts that every SKILL.md body is under 500 lines and every file under a skill's references/ is linked from its SKILL.md one level deep; then drop the authoring convention from the rule, keeping any part that is about loading references.",
+    "R-CTX-ENV (root/context.md): add a `holyagent doctor` finding in packages/runtime/src/setup/gaps.ts (shared with `setup status`) when CLAUDE_CODE_EFFORT_LEVEL is set in the environment or in the Claude settings env, with a test; docs/usage.md keeps a one-line reason; then shorten R-CTX-ENV in requirements and every family.",
+    "AGENTS.md 'The README' section: add scripts/readme.test.ts asserting README.md's headings are exactly `# HolyAgent`, `## How do I install it?`, `## Why HolyAgent?`, `## Development`, `## Special thanks`, `## License`, in that order; then shrink the bullet to its reason.",
+    "AGENTS.md release-branch model, required checks: add to scripts/workflows.test.ts an assertion that the jobs `check`, `windows`, `installers` and `branch-model` exist in the PR workflow and `version` on main (the test already pins check and branch-model); then drop the sentences the test now enforces, keeping why renaming a job matters.",
+    "AGENTS.md Code section: add `typescript/no-explicit-any`, `typescript/ban-ts-comment` (allowing `@ts-expect-error` with a description) and `typescript/no-namespace` to .oxlintrc.json, and a scan test for fixed test ports (`port: <number>` or `listen(<number>)` in *.test.ts); add a test (scripts/ style) that fails on a `Schema.decode*`/`decodeUnknown*` call without `onExcessProperty`. Fix what each finds; where a finding cannot be fixed in scope, keep it out with the narrowest override plus its reason and report it. Then shrink the Code bullets these enforce to their reasons.",
+    "Leave out, because they wait on a maintainer decision or an unconfirmed tool: intents.requireShip, `settings set --user-answer`, the Bun Shell `$` rule, the axe and mobile target-size scans and the destructive-git ask entries."
+  ],
+  "constraints": [
+    "David: merge my PRs into dev when merge-ready; merging to main, publishing and pushes to the base branch wait for his yes. (Context only: you make no version-control writes.)",
+    "Validation runs in CI. Locally, run the targeted tests of what you change and `bun check --no-script` and `bun lint --no-script` for the lint rules (the whole tree, since a new rule applies everywhere); do not run mise run verify or the full suite.",
+    "You may run `bunx --no-install mise run build` to regenerate the plugin for dist-reading tests; nobody else writes in this work tree.",
+    "Follow AGENTS.md (Effect, Schema at boundaries, Bun APIs, JSDoc on exports, Elysia-style tests named as behavior phrases calling the public entry) and .claude/skills/requirements/SKILL.md for requirement edits (requirements first, every family in FAMILIES, coverage.ts in step; a rule enforced by code gets a carriedBy coverage entry).",
+    "A test that a rule becomes must fail without the change it guards: show it failing against a planted violation, then passing.",
+    "Keep AGENTS.md's README structure rule and the principle section; shorten bullets to their reasons rather than deleting the reason.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Each listed rule has its check (lint rule, test or doctor finding), and each check fails on a planted violation and passes on the tree",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The matching AGENTS.md bullets and requirement and family text are shortened to their reasons, with coverage entries moved to carriedBy where code now enforces the rule",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "bun check and bun lint pass on the whole tree with the new rules, and the targeted tests pass; any override is the narrowest possible and carries its reason",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Only the listed checks, the code fixes they require, AGENTS.md, docs/usage.md, the requirement and family text, coverage.ts and generated outputs change; the left-out items are untouched",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "New code follows AGENTS.md: Effect, Schema at boundaries, JSDoc on exports, behavior-phrase test names",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file",
+    "planted-violations"
+  ],
+  "ownershipPaths": [
+    "."
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T00:57:33.218Z"
+  },
+  "createdAt": "2026-12-20T00:57:33.218Z"
+}
