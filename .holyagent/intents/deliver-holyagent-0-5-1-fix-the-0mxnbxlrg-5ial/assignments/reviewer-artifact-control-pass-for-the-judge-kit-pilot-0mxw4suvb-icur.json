@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mxw4suvb-icur",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Reviewer.artifact",
+  "role": {
+    "name": "holyagent:default-reader",
+    "kind": "reader"
+  },
+  "slug": "control-pass-for-the-judge-kit-pilot",
+  "objective": "Control pass for the judge-kit pilot: judge the two blinded web builds A and B (five Tide visions each) with the frozen judge prompt scripts/benchmark/prompts/judge-web-v1.md and rubric web-v1, testing the live sites with your own Playwright scripts against your own static servers on 127.0.0.1, and write the judge report and scores in the shape that prompt asks for.",
+  "state": "Running",
+  "scope": [
+    "The static builds in /tmp/claude-0/s/524566509227/scratchpad/control/sites/A and .../B, and the judge prompt and rubric. Output only under /tmp/claude-0/s/524566509227/scratchpad/control/judge/ (report.md, scores.json, screenshots and scripts)."
+  ],
+  "constraints": [
+    "Blindness: read nothing that names a run or condition and no earlier judgment: not benchmark/rounds/, not any other folder of the scratchpad, not blinding files or manifests, not git history, PRs or docs about earlier rounds or pilots. Judge only what the sites show.",
+    "Use Playwright with Chromium (require(\"playwright\") works from any directory; chromium.launch() needs no options), serve each site yourself on 127.0.0.1 (Bun.serve or a small static server), and read screenshots with your own vision. Do not use browser-use. Stop every server and browser you start before you finish.",
+    "Make no edits in the repository and no version-control writes. Report the time you spent."
+  ],
+  "criteria": [
+    {
+      "text": "report.md and scores.json under the control judge folder follow judge-web-v1.md and rubric web-v1, with every vision of A and B scored on every criterion with a note naming the width and what was used",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The report carries a verdict with build means",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Blindness held: the report states what was read, and nothing outside the sites, the prompt and the rubric",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "the paths of report.md and scores.json",
+    "time spent"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T17:40:09.671Z"
+  },
+  "createdAt": "2026-12-20T17:40:09.671Z"
+}
