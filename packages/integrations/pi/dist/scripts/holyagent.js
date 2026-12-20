@@ -31441,7 +31441,7 @@ var BrowserLaunchFailed, READY_TIMEOUT_MS = 20000, POLL_MS = 100, STOP_GRACE_MS 
   const answered = poll.pipe(timeoutOption2(timeoutMs), flatMap2((result) => isSome2(result) ? succeed6(result.value) : fail5(failed3(`the DevTools endpoint did not answer within ${timeoutMs} ms: Chromium never wrote DevToolsActivePort in the profile directory ${profile} or never answered on the port it reported (a Chromium wrapper that ignores --user-data-dir writes it elsewhere)`))));
   const exitedFirst = chromium.exited.pipe(flatMap2((code) => fail5(failed3(`Chromium exited with code ${code} before its DevTools endpoint answered`))));
   return raceFirst2(answered, exitedFirst);
-}, launch = (host, options) => scoped2(gen2(function* () {
+}, withChromium = (host, options, use) => scoped2(gen2(function* () {
   const { chromium: executable } = options;
   if (executable === undefined)
     return yield* failed3(`no Chromium was found; ${options.chromiumFix}`);
@@ -31461,6 +31461,8 @@ var BrowserLaunchFailed, READY_TIMEOUT_MS = 20000, POLL_MS = 100, STOP_GRACE_MS 
     stdio: "ignore"
   }), (running) => running.stop);
   const port = yield* awaitDevTools(host, chromium, folders.profile, options.readyTimeoutMs ?? READY_TIMEOUT_MS, options.pollMs ?? POLL_MS);
+  return yield* use({ port, folders, inherited, chromium });
+})), launch = (host, options) => withChromium(host, options, ({ port, folders, inherited, chromium }) => scoped2(gen2(function* () {
   const server = yield* acquireRelease2(host.spawn({
     command: options.server.command,
     args: options.server.args,
@@ -31469,7 +31471,7 @@ var BrowserLaunchFailed, READY_TIMEOUT_MS = 20000, POLL_MS = 100, STOP_GRACE_MS 
   }), (running) => running.stop);
   const browserLost = chromium.exited.pipe(flatMap2((code) => fail5(failed3(`Chromium exited with code ${code} while the server was running`))));
   return yield* raceFirst2(server.exited, browserLost);
-})), runBrowserServer = (host, options) => scoped2(gen2(function* () {
+}))), runBrowserServer = (host, options) => scoped2(gen2(function* () {
   const received = yield* host.signals;
   return yield* raceFirst2(launch(host, options), received);
 })), SIGNALS, reason = (cause) => cause instanceof Error ? cause.message : String(cause), terminateGroup = (child) => try_2(() => {

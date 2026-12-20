@@ -129,3 +129,27 @@ export class BriefsPublished extends Data.TaggedError("BriefsPublished")<{
     return `the brief set ${this.version} is published and is never overwritten: write a new version (for example the next visions-v<n>) and point the types' specs at it`
   }
 }
+
+/**
+ * The judge's browser tooling is missing or too old: `uv`, Python 3.11 or newer, or browser-use at
+ * the range of `pypi-packages.json`. `fix` is the command that installs it.
+ */
+export class JudgeToolInvalid extends Data.TaggedError("JudgeToolInvalid")<{
+  readonly detail: string
+  readonly fix: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `${this.detail}; install it isolated with: ${this.fix}`
+  }
+}
+
+/** The judge kit could not start: a round with no sites to serve, or a browser that would not start. */
+export class JudgeKitFailed extends Data.TaggedError("JudgeKitFailed")<{
+  readonly detail: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return this.detail
+  }
+}
