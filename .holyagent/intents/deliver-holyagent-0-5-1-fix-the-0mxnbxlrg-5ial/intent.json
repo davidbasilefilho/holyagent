@@ -109,7 +109,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #393 (judge kit), #394 (dependencies), #395 (standalone text fixes). Running: web-4 round on dev e05330150 (opus, high, 1 repeat, baseline rerun because no stored run matches harness 2.1.353), detached in this container with output in ~/holyagent-benchmark/2026-12-web-4; preflight passed for both conditions. Next: the blind judge through judge-kit, then commit the round. Open for the maintainer: Codex standalone marketplace (A5), version-control standalone in delivery (B1), refreshing the vendored bun-stack-prefs upstream (D). After web-4: one proposal with ideas 1-4, the optional council, JSON Schemas for config and state, and the other-subscription audit. Waiting on the maintainer: the release PR dev to main.",
+  "status": "Web-4 runs finished on dev e05330150 (HolyAgent $58.29 after a container restart cut try 1; baseline rerun $36.19). Blind judge assignment-0mxwdd988-oy4g is scoring A and B through the judge kit. Next: unblind, export the round to benchmark/rounds/2026-12-web-4 on branch feat/benchmark-round-web-4 with the docs note that --detach does not keep a cloud container awake, PR to dev; then the post-web-4 proposal (ideas 1-4, council, JSON Schemas, other-subscription audit, reconcile regenerating chunks, standalone A5/B1/D). Release PR dev to main waits for the maintainer.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
