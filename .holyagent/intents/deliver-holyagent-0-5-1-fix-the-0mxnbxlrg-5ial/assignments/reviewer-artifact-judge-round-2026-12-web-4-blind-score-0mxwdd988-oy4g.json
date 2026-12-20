@@ -9,7 +9,7 @@
   },
   "slug": "judge-round-2026-12-web-4-blind-score",
   "objective": "Judge round 2026-12-web-4 blind: score the two web builds A and B (five Tide visions each) with the judge prompt judge-web-v3 and rubric web-v2 as composed in /tmp/claude-0/s/524566509227/scratchpad/web4/judge-prompt.md, driving the live sites only through the browser-use CLI in the judge kit's browser and reading screenshots with your own vision, and write judge/report.md and judge/scores.json in the shape that prompt asks for.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The two sites served by the running judge kit (A http://127.0.0.1:36937/, B http://127.0.0.1:43919/)",
     "The composed judge prompt /tmp/claude-0/s/524566509227/scratchpad/web4/judge-prompt.md (it embeds the vision briefs and rubric)",
@@ -66,7 +66,57 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-20T21:39:58.328Z"
+    "startedAt": "2026-12-20T21:39:58.328Z",
+    "finishedAt": "2026-12-20T22:12:20.142Z"
+  },
+  "result": "result: Judged all 10 visions live through browser-use. Build A mean 763, Build B mean 801, Verdict B (38-point gap, mostly A4 630 against B4 810).\nchanged: judge/report.md and judge/scores.json of round 2026-12-web-4 under the benchmark output folder; the trace written by browser-use.\nchecks: scores.json re-read: 2 runs, 5 visions, 5 groups each, integers in steps of 50, one evidence line each, 37 ranked element notes. Root recomputed the means from scores.json: A 762.67, B 801.33, matching the report.\nevidence:\n1: judge/report.md and scores.json hold every vision of A and B on all five groups as integers in steps of 50 with one evidence line naming width, interaction and result, plus ranked element notes A1-1 to B5-4.\n2: report.md carries the tool line verbatim, A1 (mean 720) to B5 (mean 830), Build A mean 763, Build B mean 801, Verdict B and the judge-report line; root recomputation matches.\n3: Trace section lists frames per vision in judge/trace/recordings/session-20261220-214036 (112 events, 7.9 MiB); raw cdp and js flows named as such.\n4: Blindness section lists only the composed prompt, the two blinded capture.json files, the materials listings, the live sites and its own trace.\n5: Time and tool friction section: about 35 minutes, trace budget conflict (about 70 KB per recorded action), the B2 fast-drag ignored, the A4 misfire and state lost on reload; unexercised flows named per vision.\nthe paths of report.md and scores.json: judge/report.md, judge/scores.json in the round folder.\nthe trace recordings listing per vision: report.md section \"Trace: recordings per vision\".\nthe tool line: tool: browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18, range >=1.0.0,<2.0.0\nfiles read: the composed judge prompt, the blinded capture.json files and the live sites.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "All five criteria met; means recomputed from scores.json match the report.",
+    "criteria": [
+      {
+        "criterion": "report.md and scores.json under /root/holyagent-benchmark/2026-12-web-4/judge follow judge-web-v3 and rubric web-v2: every vision of A and B scored on all five groups (look, arrangement, adapts, feel, brief) as integers in steps of 50 from 0 to 1000, each with one line of evidence naming the width, the interaction and the visible result, plus ranked element notes",
+        "support": "judge/report.md and scores.json hold every vision of A and B on all five groups as integers in steps of 50 with one evidence line naming width, interaction and result, plus ranked element notes A1-1 to B5-4."
+      },
+      {
+        "criterion": "The report carries the kit tool line verbatim, one line per vision and per build mean computed from scores.json as the prompt's step 8 says, a Verdict line and a judge-report line",
+        "support": "report.md carries the tool line verbatim, A1 (mean 720) to B5 (mean 830), Build A mean 763, Build B mean 801, Verdict B and the judge-report line; root recomputation matches."
+      },
+      {
+        "criterion": "Every flow the report claims to have used through the tool has recorded actions in the trace, and the report lists each vision with the recordings that cover it; flows done through raw cdp (drag, hover, viewport, reduced motion) are named as such",
+        "support": "Trace section lists frames per vision in judge/trace/recordings/session-20261220-214036 (112 events, 7.9 MiB); raw cdp and js flows named as such."
+      },
+      {
+        "criterion": "Blindness held: the report states what was read, and nothing outside the sites, the composed prompt and the two materials folders",
+        "support": "Blindness section lists only the composed prompt, the two blinded capture.json files, the materials listings, the live sites and its own trace."
+      },
+      {
+        "criterion": "Time spent and tool friction are reported, with any flow the tool could not perform named per vision",
+        "support": "Time and tool friction section: about 35 minutes, trace budget conflict (about 70 KB per recorded action), the B2 fast-drag ignored, the A4 misfire and state lost on reload; unexercised flows named per vision."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "the paths of report.md and scores.json",
+        "support": "judge/report.md, judge/scores.json in the round folder."
+      },
+      {
+        "label": "the trace recordings listing per vision",
+        "support": "report.md section \"Trace: recordings per vision\"."
+      },
+      {
+        "label": "the tool line",
+        "support": "tool: browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18, range >=1.0.0,<2.0.0"
+      }
+    ]
+  },
+  "usage": {
+    "input": 242,
+    "cacheRead": 22725255,
+    "cacheWrite": 361860,
+    "output": 115211,
+    "calls": 121,
+    "apiEquivalentUsd": 4.872559
   },
   "createdAt": "2026-12-20T21:39:58.328Z"
 }
