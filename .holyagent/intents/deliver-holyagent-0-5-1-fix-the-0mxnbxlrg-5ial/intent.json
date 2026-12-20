@@ -102,6 +102,7 @@
   "revision": 32,
   "state": "Open",
   "status": "Merged into dev: #379-#389 (destructive-git hook and catch-up skill, three-arm ablation, history baseline, eval cases, audit parts A-D with the shared search rule and the lint/test/doctor checks, Bun release-age follow-up, CI test impact analysis on PRs with the full suite on dev, main and PRs into main). Plan steps 1 and 3-9 done. Left for David: web-4 rerun, web-3 proposal and eval budget (step 2), requireShip, settings --user-answer, Bun Shell rule, axe and mobile scans, destructive-git ask entries, npm preview gate counting impact runs; the release PR to main waits for his yes.",
+  "ship": "0.5.1",
   "goal": {
     "criteria": [],
     "issued": 0,
