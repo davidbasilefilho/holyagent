@@ -10,7 +10,7 @@
   },
   "slug": "write-a-proposal-for-adding-browser-use",
   "objective": "Write a proposal for adding browser-use (the browser-use/browser-use project) to HolyAgent's design benchmark, for the maintainer to approve before anything is built.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Read the benchmark as it is: docs/benchmark.md, scripts/benchmark (types/web capture, judge, round runner) and benchmark/rounds/2026-12-web-3.",
     "Read browser-use from primary sources (its repository README, docs, license, release notes): language and runtime, how it drives Chrome (CDP), screenshot-based acting, its CLI, its Claude Code skill and MCP mode, its per-run judge, what models it needs and whether it can run on a Claude subscription (the maintainer runs the benchmark on his Claude plan) or needs an API key.",
@@ -47,7 +47,37 @@
     "effort": "xhigh",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-20T14:54:28.466Z"
+    "startedAt": "2026-12-20T14:54:28.466Z",
+    "finishedAt": "2026-12-20T15:04:00.767Z"
+  },
+  "result": "result: Proposal for browser-use in the design benchmark: Option A (judge's browser through the CLI with a stored trace, piloted on round 3 sites) recommended; B (runner walkthrough sessions) as follow-up; C (library Agent) rejected for needing an API key. Nothing built.\nevidence:\n1: facts table cites the 1.0.12 and harness 0.1.16 wheels by file and line, the docs pages and PyPI; the Not verified section lists browser-use not run, gh access denied for that repository, the unread cloud privacy policy and the 1.0.11 date mismatch.\n2: Options A, B and C each give what it does, files and risks (subscription use, Anthropic terms for C, pinning, isolated Chromium versus attaching to a real Chrome, judge comparability pilot); A is recommended with reasons.\nsources: GitHub README, pyproject, LICENSE, SKILL.md, releases; PyPI JSON; docs.browser-use.com pages; browser-use terms; code.claude.com legal-and-compliance and authentication; repository benchmark docs and scripts.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Proposal cites primary sources, gives three options with risks and a recommendation; decisions go to David",
+    "criteria": [
+      {
+        "criterion": "The proposal states browser-use's facts from primary sources with links, and what could not be verified",
+        "support": "facts table cites the 1.0.12 and harness 0.1.16 wheels by file and line, the docs pages and PyPI; the Not verified section lists browser-use not run, gh access denied for that repository, the unread cloud privacy policy and the 1.0.11 date mismatch."
+      },
+      {
+        "criterion": "It gives two or three integration options with what each does, the recommendation and why, files touched, and risks including subscription use and repeatability",
+        "support": "Options A, B and C each give what it does, files and risks (subscription use, Anthropic terms for C, pinning, isolated Chromium versus attaching to a real Chrome, judge comparability pilot); A is recommended with reasons."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "sources",
+        "support": "GitHub README, pyproject, LICENSE, SKILL.md, releases; PyPI JSON; docs.browser-use.com pages; browser-use terms; code.claude.com legal-and-compliance and authentication; repository benchmark docs and scripts."
+      }
+    ]
+  },
+  "usage": {
+    "input": 84,
+    "cacheRead": 5823867,
+    "cacheWrite": 236293,
+    "output": 59306,
+    "calls": 41,
+    "apiEquivalentUsd": 2.120787
   },
   "createdAt": "2026-12-20T14:54:28.466Z"
 }
