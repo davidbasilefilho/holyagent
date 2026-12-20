@@ -10,7 +10,7 @@
   },
   "slug": "review-the-uncommitted-change-in-this",
   "objective": "Review the uncommitted change in this work tree for security and correctness: settings set/unset now require --user-answer on the agent CLI; the destructive-git detector and the Claude hook entries now ask before gh pr merge --delete-branch or -d; .oxlintrc.json bans direct child_process and Bun.spawn outside a ratcheted exception list.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/runtime/src/vcs/destructive.ts and its tests, packages/integrations/claude/src/generate.ts (hook entries and their if filters for Bash and PowerShell), the Pi extension's reuse of destructiveGitReason.",
     "packages/runtime/src/cli/settings.ts, args.ts and intent.ts (userAnswerFlag), and how the agent surface is decided.",
@@ -58,7 +58,45 @@
     "effort": "xhigh",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-20T15:14:03.348Z"
+    "startedAt": "2026-12-20T15:14:03.348Z",
+    "finishedAt": "2026-12-20T15:22:59.771Z"
+  },
+  "result": "result: Not merge-ready: unquoted substitution and env -- prefixes hide destructive steps (pre-existing), the spawn lint misses spawn imported from bun, and telemetry on/off change a setting on the agent CLI without --user-answer (pre-existing). The hook never denies, existing git asks still fire, settings set/unset gate holds, and no spawn exception interpolates untrusted input into a shell.\nevidence:\n1: 90+ gh spellings probed with destructiveGit; only unquoted $(...) or backtick before the flag and env X=y -- gh pass; hook returns only ask or empty.\n2: agent entry refused settings set without an answer (exit 2); host entry unchanged; telemetry off wrote telemetry.enable=false without an answer.\n3: bun lint with the repo rules passed a file importing spawn from bun; all 67 exceptions scanned for shell interpolation, none found.\n4: findings ranked with file, line, scenario and fix.\nchecks-run: targeted destructive-git, hook, settings, source-policy, lint, plugin and hooks tests pass; built-in security review could not run (origin/HEAD missing).\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Findings verified by probes; repairs assigned as a follow-up",
+    "criteria": [
+      {
+        "criterion": "Every gh pr merge spelling that deletes the branch asks, the hook never denies, and every existing destructive-git ask still fires through the new hook entries",
+        "support": "90+ gh spellings probed with destructiveGit; only unquoted $(...) or backtick before the flag and env X=y -- gh pass; hook returns only ask or empty."
+      },
+      {
+        "criterion": "No agent-surface path changes a setting without --user-answer, and the public and host surfaces are unchanged",
+        "support": "agent entry refused settings set without an answer (exit 2); host entry unchanged; telemetry off wrote telemetry.enable=false without an answer."
+      },
+      {
+        "criterion": "The spawn lint and its exception ratchet cannot hide an unsafe spawn, and any exception that interpolates untrusted input into a shell is named",
+        "support": "bun lint with the repo rules passed a file importing spawn from bun; all 67 exceptions scanned for shell interpolation, none found."
+      },
+      {
+        "criterion": "Findings are ranked with file, line, scenario and fix",
+        "support": "findings ranked with file, line, scenario and fix."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "targeted destructive-git, hook, settings, source-policy, lint, plugin and hooks tests pass; built-in security review could not run (origin/HEAD missing)."
+      }
+    ]
+  },
+  "usage": {
+    "input": 106,
+    "cacheRead": 7041269,
+    "cacheWrite": 186970,
+    "output": 51761,
+    "calls": 52,
+    "apiEquivalentUsd": 1.969829
   },
   "createdAt": "2026-12-20T15:14:03.348Z"
 }
