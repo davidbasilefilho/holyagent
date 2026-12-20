@@ -9,7 +9,7 @@
   },
   "slug": "pilot-of-the-judge-kit-judge-the-two",
   "objective": "Pilot of the judge kit: judge the two blinded web builds A and B (five Tide visions each) with the frozen judge prompt scripts/benchmark/prompts/judge-web-v1.md and rubric web-v1, driving the live sites only through the browser-use CLI in the kit browser and reading screenshots with your own vision, and write the judge report and scores in the shape that prompt asks for.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The two sites served by the running judge kit, and the judge prompt and rubric it names. Output only under /tmp/claude-0/s/524566509227/scratchpad/pilot/pilot-web-3/judge/ (report.md, scores.json); browser-use writes the trace there itself."
   ],
@@ -62,7 +62,57 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-20T17:13:31.315Z"
+    "startedAt": "2026-12-20T17:13:31.315Z",
+    "finishedAt": "2026-12-20T17:40:39.492Z"
+  },
+  "result": "evidence:\n  1: report.md and scores.json under the pilot judge folder: 2 runs, 5 visions, 15 criteria each, integer scores in steps of 50 with one-line notes naming width and method; root re-read the criterion means with jq.\n  2: report.md carries \"tool: browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18, range >=1.0.0,<2.0.0\" and \"Verdict A\", Build A 821, Build B 805.\n  3: The report lists each vision's recording frames (A1 0001-0055 ... B5 0296-0327, 327 frames); add, edit, complete, keyboard placement, timer, week and 375 flows are recorded; pointer drag, hover and reduced motion go through raw cdp and are not recorded, as the report states.\n  4: The report's \"What I read\" section lists only the brief, the judge prompt and rubric, the instruction reference, AGENTS.md and the ten pages.\n  5: About 21 minutes of tool time; friction (no locator helpers, helpers re-pasted per call, menus closing between calls, no axe, no drag helper, large frames) and per-flow gaps are named.\n  the paths of report.md and scores.json: scratchpad pilot/pilot-web-3/judge/report.md and scores.json\n  the trace recordings listing per vision: report section \"Trace recordings per vision\"\n  the tool line: browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Pilot judged every vision with the kit and left a trace; comparability is assessed by the root against round 3 and a control pass",
+    "criteria": [
+      {
+        "criterion": "report.md and scores.json under the pilot judge folder follow judge-web-v1.md and rubric web-v1, with every vision of A and B scored on every criterion with a note naming the width and what was used",
+        "support": "report.md and scores.json under the pilot judge folder: 2 runs, 5 visions, 15 criteria each, integer scores in steps of 50 with one-line notes naming width and method; root re-read the criterion means with jq."
+      },
+      {
+        "criterion": "The report carries the kit tool line verbatim and a verdict with build means",
+        "support": "report.md carries \"tool: browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18, range >=1.0.0,<2.0.0\" and \"Verdict A\", Build A 821, Build B 805."
+      },
+      {
+        "criterion": "Every flow the report claims to have used has recorded actions in the trace, and the report lists each vision with the recordings that cover it",
+        "support": "The report lists each vision's recording frames (A1 0001-0055 ... B5 0296-0327, 327 frames); add, edit, complete, keyboard placement, timer, week and 375 flows are recorded; pointer drag, hover and reduced motion go through raw cdp and are not recorded, as the report states."
+      },
+      {
+        "criterion": "Blindness held: the report states what was read, and nothing outside the sites, the prompt and the rubric",
+        "support": "The report's \"What I read\" section lists only the brief, the judge prompt and rubric, the instruction reference, AGENTS.md and the ten pages."
+      },
+      {
+        "criterion": "Tool friction and time spent are reported, with any flow the tool could not perform named per vision",
+        "support": "About 21 minutes of tool time; friction (no locator helpers, helpers re-pasted per call, menus closing between calls, no axe, no drag helper, large frames) and per-flow gaps are named."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "the paths of report.md and scores.json",
+        "support": "scratchpad pilot/pilot-web-3/judge/report.md and scores.json"
+      },
+      {
+        "label": "the trace recordings listing per vision",
+        "support": "report section \"Trace recordings per vision\""
+      },
+      {
+        "label": "the tool line",
+        "support": "browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18"
+      }
+    ]
+  },
+  "usage": {
+    "input": 222,
+    "cacheRead": 19588425,
+    "cacheWrite": 363010,
+    "output": 165019,
+    "calls": 110,
+    "apiEquivalentUsd": 5.061517
   },
   "createdAt": "2026-12-20T17:13:31.315Z"
 }
