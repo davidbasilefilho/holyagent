@@ -1,0 +1,50 @@
+{
+  "id": "assignment-0mxvyvs6q-u21u",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "researcher proposing a browser-use integration",
+    "kind": "reader",
+    "focus": "the design benchmark"
+  },
+  "slug": "write-a-proposal-for-adding-browser-use",
+  "objective": "Write a proposal for adding browser-use (the browser-use/browser-use project) to HolyAgent's design benchmark, for the maintainer to approve before anything is built.",
+  "state": "Running",
+  "scope": [
+    "Read the benchmark as it is: docs/benchmark.md, scripts/benchmark (types/web capture, judge, round runner) and benchmark/rounds/2026-12-web-3.",
+    "Read browser-use from primary sources (its repository README, docs, license, release notes): language and runtime, how it drives Chrome (CDP), screenshot-based acting, its CLI, its Claude Code skill and MCP mode, its per-run judge, what models it needs and whether it can run on a Claude subscription (the maintainer runs the benchmark on his Claude plan) or needs an API key.",
+    "Propose concrete uses: for example scripted interaction runs that exercise each app's flows the way a person would (hover, press, type, navigate) and capture states for the judge, using the agents' native vision; compare with the current Playwright capture; say what improves in the benchmark's measurement and what it costs (runtime, Python dependency, determinism and repeatability across rounds, terms of use).",
+    "Give two or three options with what each does, the recommended one and why, the files it would touch, and the risks; list what you could not verify."
+  ],
+  "constraints": [
+    "Maintainer (verbatim): 'tem como o benchmark ter o browser-use (é um repo específico, acho que usa playwright mas pode melhorar o benchmark, ainda mais se usar visão nativa dos agentes)'.",
+    "Maintainer (verbatim): 'espera as decisões que fiz entrarem no dev e rodar com elas / e espera o browser use' (the web-4 rerun waits for this).",
+    "Maintainer standing rule: propose first and wait for his ok before building.",
+    "Read-only: change no repository files; write the proposal to a file under /tmp/claude-0/s/524566509227/scratchpad/browser-use-proposal.md and return its content in the report."
+  ],
+  "criteria": [
+    {
+      "text": "The proposal states browser-use's facts from primary sources with links, and what could not be verified",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "It gives two or three integration options with what each does, the recommendation and why, files touched, and risks including subscription use and repeatability",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "sources"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T14:54:28.466Z"
+  },
+  "createdAt": "2026-12-20T14:54:28.466Z"
+}
