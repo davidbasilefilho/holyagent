@@ -14,7 +14,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "#374 merged into dev as 41f055297 (CI green on Bun 1.5.0: 7531 tests). Left: one follow-up PR after ~00:15 UTC 2026-12-20 removes the temporary mise exclusion, moves @types/bun to 1.5.0 and drops the test await-thenable exemption; then close.",
+  "status": "#374 merged into dev as 41f055297. Follow-up PR #386 (drop the bun release-age exception, @types/bun 1.5.0 in bun.lock, tests lose the await-thenable exemption) is open, CI running; merge when green, then close this Intent.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
