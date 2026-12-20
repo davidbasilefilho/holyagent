@@ -122,6 +122,15 @@ export const stringFlag = (parsed: Parsed, name: string): string | undefined => 
   return typeof value === "string" ? value : undefined
 }
 
+/**
+ * The user's own words from `--user-answer`, trimmed; undefined when the flag is missing or blank.
+ * A command that acts only with the user's approval refuses to run without them.
+ */
+export const userAnswerFlag = (parsed: Parsed): string | undefined => {
+  const answer = stringFlag(parsed, "user-answer")?.trim()
+  return answer === "" ? undefined : answer
+}
+
 /** True when a boolean flag was given. */
 export const booleanFlag = (parsed: Parsed, name: string): boolean => parsed.flags[name] === true
 

@@ -19,7 +19,7 @@ let root: string
 let home: string
 beforeEach(async () => {
   base = await realpath(await mkdtemp(join(tmpdir(), "holyagent-operational-")))
-  expect(Bun.spawnSync(["git", "-C", base, "rev-parse", "--show-toplevel"]).exitCode).not.toBe(0)
+  expect((await $`git -C ${base} rev-parse --show-toplevel`.quiet().nothrow()).exitCode).not.toBe(0)
   root = join(base, "repo")
   home = join(base, "home")
   await Promise.all([mkdir(root), mkdir(home)])

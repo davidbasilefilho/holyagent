@@ -2,27 +2,35 @@ import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { decodesWithoutExcessPolicy, fixedPortLines } from "./source-policy.ts"
+import {
+  decodesWithoutExcessPolicy,
+  directSpawnConfig,
+  directSpawns,
+  fixedPortLines,
+} from "./source-policy.ts"
 
 const root = join(import.meta.dir, "..")
 
 /** Folders that hold no source of ours: installs, builds and fixtures that the linter skips too. */
 const SKIPPED = new Set(["node_modules", "dist", "dist-standalone", "starters", "fixtures"])
 
-/** Every TypeScript file under `directory` outside {@link SKIPPED}, as a path from the root. */
-const sources = (directory: string): ReadonlyArray<string> =>
+/** Every file under `directory` outside {@link SKIPPED} that `kind` matches, from the root. */
+const sources = (directory: string, kind = /\.tsx?$/): ReadonlyArray<string> =>
   readdirSync(join(root, directory), { withFileTypes: true }).flatMap((entry) => {
     const path = `${directory}/${entry.name}`
     return entry.isDirectory()
       ? SKIPPED.has(entry.name)
         ? []
-        : sources(path)
-      : /\.tsx?$/.test(entry.name)
+        : sources(path, kind)
+      : kind.test(entry.name)
         ? [path]
         : []
   })
 
 const ALL = [...sources("packages"), ...sources("scripts")]
+/** TypeScript and JavaScript, the files the linter reads. */
+const CODE = /\.[cm]?[jt]sx?$/
+const ALL_CODE = [...sources("packages", CODE), ...sources("scripts", CODE)]
 const isTest = (path: string) => /\.test\.tsx?$/.test(path)
 
 /** How many lines of each file `scan` flags, for the files that have any. */
@@ -153,6 +161,102 @@ const PORT_FIXTURES: Readonly<Record<string, Allowed>> = {
   },
 }
 
+const WRAPPER =
+  "is spawnProcess and spawnProcessSync, the one place that starts a process, as Bun.spawn on Bun and child_process on Node"
+const NODE_ONLY = "runs on Node, which has no Bun Shell"
+const WINDOWS_EXEC =
+  "makes a Windows-only call that needs execFile's timeout, output bound and kill signal, which spawnProcess does not give"
+const STREAMS =
+  "drives its child through Node streams and events and kills its process tree; spawnProcess hands back Web streams, so moving it means rewriting its reader"
+const HANDLE =
+  "keeps a child itself in at least one call (its pid, a kill, a stdin it feeds, a pseudo-terminal or an abort signal), which the Bun Shell does not give; its other calls are not yet moved to the Bun Shell"
+const ONE_SHOT =
+  "runs a child to its end and reads its status or output, as the Bun Shell does; it is not yet moved there, and many calls sit in synchronous fixture helpers that an async Shell would turn async"
+
+/**
+ * The files that start a process directly (an import of `child_process`, `Bun.spawn` or
+ * `Bun.spawnSync`) where the rule says to use `spawnProcess` in runtime and CLI source and the Bun
+ * Shell `$` in scripts and tests, each with the number of such uses and the reason it is on
+ * purpose. `.oxlintrc.json` frees exactly these files from the lint ban, so a new one fails `bun
+ * lint` until it is listed in both places; a file that no longer has a use fails the test, so the
+ * list only shrinks.
+ */
+const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
+  "packages/core/src/platform/process.ts": { count: 1, reason: WRAPPER },
+  "packages/core/src/setup/ctx7-anonymous.ts": { count: 1, reason: WINDOWS_EXEC },
+  "packages/core/src/state/migration-files.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/src/state/migration-journal.ts": { count: 1, reason: WINDOWS_EXEC },
+  "packages/core/src/state/migration-names.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/src/state/migration-worktrees.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/src/state/process.ts": { count: 1, reason: STREAMS },
+  "packages/core/tests/application.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/hillclimb.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/host-application.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/host-node-fixture.mjs": { count: 1, reason: NODE_ONLY },
+  "packages/core/tests/lease.test.ts": { count: 3, reason: HANDLE },
+  "packages/core/tests/migration-files.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/migration-index.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/migration-journal.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/migration-runner.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/node-fixture.mjs": { count: 1, reason: NODE_ONLY },
+  "packages/core/tests/node-shell-fixture.mjs": { count: 1, reason: NODE_ONLY },
+  "packages/core/tests/revocation.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/shell.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/integrations/claude/tests/hook-locks.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/integrations/claude/tests/hooks.test.ts": { count: 2, reason: ONE_SHOT },
+  "packages/integrations/pi/publishing.test.ts": { count: 7, reason: ONE_SHOT },
+  "packages/integrations/pi/src/bash.ts": { count: 1, reason: STREAMS },
+  "packages/integrations/pi/src/launcher.js": {
+    count: 1,
+    reason: `${NODE_ONLY}: it is the launcher that finds Bun and starts it`,
+  },
+  "packages/integrations/pi/tests/bundles.node.test.ts": { count: 1, reason: NODE_ONLY },
+  "packages/integrations/pi/tests/contract.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/integrations/pi/tests/extension.test.ts": { count: 9, reason: HANDLE },
+  "packages/integrations/pi/tests/failover.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/integrations/pi/tests/launcher.test.ts": { count: 2, reason: ONE_SHOT },
+  "packages/integrations/pi/tests/native-default.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/integrations/pi/tests/native-direct.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/integrations/pi/tests/node-native-fixture.mjs": { count: 1, reason: NODE_ONLY },
+  "packages/integrations/pi/tests/node-routing-fixture.mjs": { count: 1, reason: NODE_ONLY },
+  "packages/integrations/pi/tests/pi.test.ts": { count: 3, reason: ONE_SHOT },
+  "packages/integrations/pi/tests/routing.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/integrations/pi/tests/scoped-skills.test.ts": { count: 2, reason: ONE_SHOT },
+  "packages/integrations/pi/tests/session-context.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/integrations/pi/tests/tool-aliases.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/integrations/pi/tests/wait-for-agents.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/runtime/tests/agent-cli-state.test.ts": { count: 4, reason: HANDLE },
+  "packages/runtime/tests/cli-output.test.ts": { count: 7, reason: HANDLE },
+  "packages/runtime/tests/launcher.test.ts": { count: 8, reason: HANDLE },
+  "packages/runtime/tests/lease-cli.test.ts": { count: 1, reason: HANDLE },
+  "packages/runtime/tests/public-help.test.ts": { count: 2, reason: HANDLE },
+  "packages/runtime/tests/public-terminal-output.test.ts": { count: 2, reason: HANDLE },
+  "packages/runtime/tests/schedule.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/runtime/tests/setup-cli.test.ts": { count: 1, reason: HANDLE },
+  "packages/runtime/tests/setup-codex-tui-profile.test.ts": { count: 1, reason: HANDLE },
+  "packages/runtime/tests/setup-scope.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/runtime/tests/state-branch.test.ts": { count: 3, reason: HANDLE },
+  "packages/runtime/tests/state-long-path.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/runtime/tests/store.test.ts": { count: 1, reason: HANDLE },
+  "packages/runtime/tests/telemetry-security.test.ts": { count: 1, reason: ONE_SHOT },
+  "scripts/benchmark/capture.ts": { count: 1, reason: HANDLE },
+  "scripts/benchmark/harness.ts": { count: 1, reason: HANDLE },
+  "scripts/benchmark/main.ts": { count: 1, reason: HANDLE },
+  "scripts/benchmark/types/desktop/capture.ts": { count: 1, reason: HANDLE },
+  "scripts/codex-cloud-install.mjs": {
+    count: 1,
+    reason: `${NODE_ONLY}: a Codex Cloud environment pastes it into \`node --input-type=module\``,
+  },
+  "scripts/codex-cloud-install.test.ts": { count: 4, reason: ONE_SHOT },
+  "scripts/codex-cloud-prepare-candidate.mjs": { count: 1, reason: NODE_ONLY },
+  "scripts/npm-preview.test.ts": { count: 6, reason: ONE_SHOT },
+  "scripts/npm-publishing.test.ts": { count: 6, reason: ONE_SHOT },
+  "scripts/pr-checks.test.ts": { count: 1, reason: ONE_SHOT },
+  "scripts/validate-windows-android-license.ts": { count: 1, reason: STREAMS },
+  "scripts/validated-tree.test.ts": { count: 3, reason: ONE_SHOT },
+  "scripts/workflows.test.ts": { count: 4, reason: ONE_SHOT },
+}
+
 const counts = (allowed: Readonly<Record<string, Allowed>>): Record<string, number> =>
   Object.fromEntries(Object.entries(allowed).map(([path, { count }]) => [path, count]))
 
@@ -223,9 +327,20 @@ describe("the source tree", () => {
     expect(flagged(tests, fixedPortLines)).toEqual(counts(PORT_FIXTURES))
   })
 
+  test("a process starts directly only in the files listed with a reason", async () => {
+    const config = directSpawnConfig(readFileSync(join(root, ".oxlintrc.json"), "utf8"))
+    expect(await directSpawns(root, ALL_CODE, config)).toEqual(counts(DIRECT_SPAWNS))
+  }, 60_000)
+
+  test("the lint override frees those files from the ban and no others", () => {
+    const { allowed } = directSpawnConfig(readFileSync(join(root, ".oxlintrc.json"), "utf8"))
+    expect(allowed.toSorted()).toEqual(Object.keys(DIRECT_SPAWNS).toSorted())
+  })
+
   test("the scans read the tree they are meant to", () => {
     expect(ALL).toContain("scripts/source-policy.ts")
     expect(ALL.some((path) => path.startsWith("packages/runtime/src/"))).toBe(true)
     expect(ALL.some((path) => path.includes("node_modules"))).toBe(false)
+    expect(ALL_CODE).toContain("packages/integrations/pi/src/launcher.js")
   })
 })

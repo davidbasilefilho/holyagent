@@ -139,6 +139,7 @@ import {
   readFlags,
   parseArgs,
   stringFlag,
+  userAnswerFlag,
   booleanFlag,
   requiredFlag,
   choiceFlag,
@@ -149,7 +150,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/d3jam35v.js";
+} from "./chunks/s91zz6pd.js";
 import {
   pathProblem,
   toPosix
@@ -1828,7 +1829,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/ncqnkf24.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/fnsj9k37.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1851,7 +1852,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/skzzk4ej.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/hr2j55e3.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2846,8 +2847,8 @@ var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer 
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
 var DROP_USAGE = "intent drop --user-request <the user's words>";
 var userAnswer2 = (args, usage) => {
-  const answer = stringFlag(args, "user-answer")?.trim();
-  return answer === undefined || answer === "" ? fail3(new Usage({
+  const answer = userAnswerFlag(args);
+  return answer === undefined ? fail3(new Usage({
     message: "Missing --user-answer: the reminder is silenced only with the user's approval, in their words",
     hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
   })) : succeed3(answer);
@@ -3702,7 +3703,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/72krcpy0.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/krrsdhg9.js"));
+var meterModule = () => promise(() => import("./chunks/hs1cvj67.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

@@ -466,12 +466,16 @@ describe("hooks", () => {
         },
         {
           matcher: "Bash",
-          hooks: [command("destructive-git", { if: "Bash(*git*)" }, "destructive-git-hook.js")],
+          hooks: [
+            command("destructive-git", { if: "Bash(*git*)" }, "destructive-git-hook.js"),
+            command("destructive-git", { if: "Bash(*gh*merge*)" }, "destructive-git-hook.js"),
+          ],
         },
         {
           matcher: "PowerShell",
           hooks: [
             command("destructive-git", { if: "PowerShell(*git*)" }, "destructive-git-hook.js"),
+            command("destructive-git", { if: "PowerShell(*gh*merge*)" }, "destructive-git-hook.js"),
           ],
         },
       ],
@@ -595,11 +599,15 @@ describe("hooks", () => {
     for (const group of shell) {
       expect(group.hooks.map((hook) => (hook.args as Array<string>).at(-1))).toEqual([
         "destructive-git",
+        "destructive-git",
       ])
-      // The host starts it only for a call whose command mentions git, and a failure in it lets
-      // the call go on to the normal permission flow.
-      expect(group.hooks[0]?.["if"]).toBe(`${group.matcher}(*git*)`)
-      expect(group.hooks[0]).not.toHaveProperty("onFailure")
+      // The host starts it only for a call whose command mentions git or merges with gh, and a
+      // failure in it lets the call go on to the normal permission flow.
+      expect(group.hooks.map((hook) => hook["if"])).toEqual([
+        `${group.matcher}(*git*)`,
+        `${group.matcher}(*gh*merge*)`,
+      ])
+      for (const hook of group.hooks) expect(hook).not.toHaveProperty("onFailure")
     }
     // No other hook names the shell, in a matcher or an `if` rule.
     const others = Object.values(hooks)

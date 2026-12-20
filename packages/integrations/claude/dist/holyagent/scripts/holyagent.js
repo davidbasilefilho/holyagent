@@ -30023,6 +30023,9 @@ var INPUT_FLAG = "input", readFlags = (args, spec, usage) => gen2(function* () {
 }))), stringFlag = (parsed, name) => {
   const value = parsed.flags[name];
   return typeof value === "string" ? value : undefined;
+}, userAnswerFlag = (parsed) => {
+  const answer = stringFlag(parsed, "user-answer")?.trim();
+  return answer === "" ? undefined : answer;
 }, booleanFlag = (parsed, name) => parsed.flags[name] === true, requiredFlag = (parsed, name, usage) => {
   const value = stringFlag(parsed, name);
   return value === undefined ? fail5(new Usage({ message: `Missing --${name}`, hint: `Usage: holyagent ${usage}` })) : succeed6(value);
@@ -38021,7 +38024,7 @@ When the user asks, in any words, to be asked for what needs their ok, wait for 
 
 - Ask for the user's approval of an action the rules reserve (the identity rules list them, and pushing to the platform-assigned branch is one), or park it when the user is away: a recommendation never stands in for the user's approval. Treat elapsed time as no answer and never as approval.
 - A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked as Task list and messages says before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
-- Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
+- Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change and passed as \`--user-answer\` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
 
 ## Skills
 
@@ -45835,7 +45838,13 @@ var init_setup3 = __esm(() => {
 });
 
 import { join as join67 } from "path";
-var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.", program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent", INTEGRATION_HINT = "Choose claude, pi or codex.", integrationOf2 = (call) => gen2(function* () {
+var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.", SETTINGS_ANSWER = "`set` and `unset` are refused without --user-answer <the user's words>: ask the user first, then pass their answer. The result shows it.", ANSWER_NOTE = "the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and neither does --dry-run, which writes nothing", SET_USAGE = "settings set <key> <value> [--project] [--dry-run] --user-answer <the user's words>", UNSET_USAGE = "settings unset <key> [--project] --user-answer <the user's words>", program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent", approval = (call, usage) => {
+  const answer = userAnswerFlag(call.args);
+  return answer === undefined && call.surface === "agent" && !booleanFlag(call.args, "dry-run") ? fail5(new Usage({
+    message: "Missing --user-answer: a setting changes only with the user's permission, in their words",
+    hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
+  })) : succeed6(answer);
+}, INTEGRATION_HINT = "Choose claude, pi or codex.", integrationOf2 = (call) => gen2(function* () {
   const { integrationOf: byName, INTEGRATIONS } = yield* loadSettings();
   const given = stringFlag(call.args, "integration");
   if (given === undefined)
@@ -45957,7 +45966,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
   "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=false, pi.t3.deviceAccess, pi.enable).",
   "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
   "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
-  ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
+  ...call.surface === "agent" ? [SETTINGS_PERMISSION, SETTINGS_ANSWER] : []
 ], helpLines = (call, settings) => {
   const name = program(call);
   const keyWidth = Math.max(...settings.SETTINGS.map(({ path }) => path.length));
@@ -46041,9 +46050,14 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
   const key = yield* settings.requireSetting(integrationSwitch(integration));
   const change = yield* settings.setSetting({ env: call.env, root: call.root }, "user", key, false);
   return `+ ${key.path} = false (user file: ${change.file})`;
-}), switchResult = (call, head, report) => new Verbatim(`${[head, ...report.lines, ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []].join(`
+}), switchResult = (call, head, report, answer) => new Verbatim(`${[
+  head,
+  ...answer === undefined ? [] : [`  user answer: ${printable(answer)}`],
+  ...report.lines,
+  ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
+].join(`
 `)}
-`, "", report.ok ? 0 : 1), setSwitch = (call, key, integration, on) => gen2(function* () {
+`, "", report.ok ? 0 : 1), setSwitch = (call, key, integration, on, answer) => gen2(function* () {
   const settings = yield* loadSettings();
   const scope = scopeOf(call);
   const dryRun = booleanFlag(call.args, "dry-run");
@@ -46056,7 +46070,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
         hint: `Usage: ${program(call)} settings set ${key.path} false --dry-run`
       });
     const { result } = yield* view2(call);
-    return switchResult(call, `~ dry run: would set ${key.path} = false in the user file (${result.userPath}); nothing was written`, yield* turnOffReport(call, integration, true));
+    return switchResult(call, `~ dry run: would set ${key.path} = false in the user file (${result.userPath}); nothing was written`, yield* turnOffReport(call, integration, true), answer);
   }
   const was = yield* integrationEnabled(call.env, integration, { scope: "user" });
   const change = yield* settings.setSetting({ env: call.env, root: call.root }, scope, key, on);
@@ -46067,19 +46081,19 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
       lines: [
         `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --project is the user's own`
       ]
-    });
+    }, answer);
   if (!on)
-    return switchResult(call, head, yield* turnOffReport(call, integration, false));
-  return switchResult(call, head, was ? { ok: true, lines: [] } : yield* turnOnReport(call, integration));
-}), unsetSwitch = (call, key, integration) => gen2(function* () {
+    return switchResult(call, head, yield* turnOffReport(call, integration, false), answer);
+  return switchResult(call, head, was ? { ok: true, lines: [] } : yield* turnOnReport(call, integration), answer);
+}), unsetSwitch = (call, key, integration, answer) => gen2(function* () {
   const settings = yield* loadSettings();
   const { turnOnReport } = yield* setupCommands();
   const scope = scopeOf(call);
   const was = yield* integrationEnabled(call.env, integration, { scope: "user" });
   const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key);
   const head = `- ${key.path} removed from the ${scope} file (${change.file})`;
-  return switchResult(call, head, scope === "user" && !was ? yield* turnOnReport(call, integration) : { ok: true, lines: [] });
-}), changeResult = (call, verb, key, scope, file, written, changed) => gen2(function* () {
+  return switchResult(call, head, scope === "user" && !was ? yield* turnOnReport(call, integration) : { ok: true, lines: [] }, answer);
+}), changeResult = (call, verb, key, scope, file, written, changed, answer) => gen2(function* () {
   const { result, integration } = yield* view2(call);
   const row = result.rows.find((entry) => entry.key.path === key.path);
   const notes = [
@@ -46095,6 +46109,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
   if (call.surface === "public")
     return present5([
       line2(verb === "set" ? `+ ${key.path} = ${shown2({ key, value: written })} (${scope} file: ${file})` : `- ${key.path} removed from the ${scope} file (${file})`, "success"),
+      ...answer === undefined ? [] : [line2(`  user answer: ${answer}`, "argument")],
       ...effective === undefined || row === undefined ? [] : [
         line2(row.value === undefined ? `  now: ${effective}` : `  now: ${effective} (${sourceText(row.source)})`, "argument")
       ],
@@ -46107,6 +46122,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
     scope,
     file,
     changed,
+    ...answer === undefined ? {} : { userAnswer: answer },
     ...verb === "set" ? { value: carried(written) } : {},
     effective: row === undefined ? null : carried(row.value),
     ...integration === undefined ? {} : { integration },
@@ -46139,26 +46155,28 @@ var init_settings8 = __esm(() => {
   SETTINGS_COMMANDS = [
     {
       path: ["settings", "set"],
-      usage: "settings set <key> <value> [--project] [--dry-run]",
+      usage: SET_USAGE,
       summary: "Change a setting in the user's config file, or in the project's with --project",
-      output: "the key, the value written, the file, and the value that now applies with its source (TOON on the agent CLI)",
+      output: "the key, the value written, the file, the user's answer, and the value that now applies with its source (TOON on the agent CLI)",
       notes: [
+        ANSWER_NOTE,
         "the value is checked against the config schema first and the file is replaced atomically; nothing is written when it is refused",
         "lists take comma-separated words (vcs.allowWords=a,b) or a JSON array, structured settings take JSON",
         "refused with a hint where the value would be ignored: the project file for a setting only the user decides (telemetry, auto-review), and turning on in the project a setting the user file switched off for good",
         "claude.enable, pi.enable and codex.enable switch an integration (true by default). false, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. true runs its setup again. --dry-run (false only, user file) says what would be taken back and writes nothing",
         SETTINGS_PERMISSION
       ],
-      flags: { project: "boolean", "dry-run": "boolean", ...PLAIN },
+      flags: { project: "boolean", "dry-run": "boolean", "user-answer": "string", ...PLAIN },
       state: "peek",
       positionals: 2,
       run: (call) => gen2(function* () {
+        const answer = yield* approval(call, SET_USAGE);
         const settings = yield* loadSettings();
         const key = yield* settings.requireSetting(call.args.positionals[0] ?? "");
         const value = yield* settings.parseSettingValue(key, call.args.positionals[1] ?? "");
         const integration = switchOf(key.path);
         if (integration !== undefined && typeof value === "boolean")
-          return yield* setSwitch(call, key, integration, value);
+          return yield* setSwitch(call, key, integration, value, answer);
         if (booleanFlag(call.args, "dry-run"))
           return yield* new Usage({
             message: `--dry-run applies to turning an integration off, not to ${key.path}`,
@@ -46168,31 +46186,33 @@ var init_settings8 = __esm(() => {
         const change = yield* settings.setSetting({ env: call.env, root: call.root }, scope, key, value);
         if (key.segments.at(-2) === "telemetry" && key.segments.at(-1) === "enable" && value === true)
           yield* clearMarkers(call, key);
-        return yield* changeResult(call, "set", key, scope, change.file, value, change.changed);
+        return yield* changeResult(call, "set", key, scope, change.file, value, change.changed, answer);
       })
     },
     {
       path: ["settings", "unset"],
-      usage: "settings unset <key> [--project]",
+      usage: UNSET_USAGE,
       summary: "Remove a setting from the user's config file, or the project's with --project, so the next layer or the default applies",
-      output: "the key, the file, and the value that now applies with its source",
+      output: "the key, the file, the user's answer, and the value that now applies with its source",
       notes: [
+        ANSWER_NOTE,
         "sections that the removal leaves empty are removed with it",
         "an unknown key is refused; a key the file does not hold changes nothing",
         SETTINGS_PERMISSION
       ],
-      flags: { project: "boolean", ...PLAIN },
+      flags: { project: "boolean", "user-answer": "string", ...PLAIN },
       state: "peek",
       positionals: 1,
       run: (call) => gen2(function* () {
+        const answer = yield* approval(call, UNSET_USAGE);
         const settings = yield* loadSettings();
         const key = yield* settings.requireSetting(call.args.positionals[0] ?? "");
         const integration = switchOf(key.path);
         if (integration !== undefined)
-          return yield* unsetSwitch(call, key, integration);
+          return yield* unsetSwitch(call, key, integration, answer);
         const scope = scopeOf(call);
         const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key);
-        return yield* changeResult(call, "unset", key, scope, change.file, undefined, change.changed);
+        return yield* changeResult(call, "unset", key, scope, change.file, undefined, change.changed, answer);
       })
     },
     {
@@ -47161,7 +47181,7 @@ var session_reminder_default6 = `Rules the core leaves out:
 `;
 var init_session_reminder6 = () => {};
 
-var asking_default = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
+var asking_default = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change and passed as `--user-answer` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
 var init_asking = () => {};
 
 var assignments_default = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, when the user states a limit that holds for the project and not only this task, and before the first full gate of a change in a repository with no CI, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing, workflows, the gates without CI and how to record a project limit.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- H1: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. With no CI the gates run here, as the `orchestration` skill says.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\n### Finishing\n\nReport Unknown results, waived gates and relevant review and merge state in the final report. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
@@ -47359,7 +47379,7 @@ When the user asks, in any words, to be asked for what needs their ok, wait for 
 
 - Ask for the user's approval of an action the rules reserve (the identity rules list them, and pushing to the platform-assigned branch is one), or park it when the user is away: a recommendation never stands in for the user's approval. Treat elapsed time as no answer and never as approval.
 - A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through the host's native question tool before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
-- Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
+- Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change and passed as \`--user-answer\` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
 `;
 var init_asking2 = () => {};
 
@@ -47563,7 +47583,7 @@ Before asking any question, and when the user asks to be asked whenever somethin
 - Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.
 - Treat elapsed time as no answer and never as approval: a decision the rules reserve for the user waits for them. <!-- O21 -->
 - A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through the host's native question tool before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
-- Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
+- Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change and passed as \`--user-answer\` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
 `;
 var init_asking3 = () => {};
 
@@ -47776,7 +47796,7 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 `;
 var init_writing4 = () => {};
 
-var asking_default4 = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
+var asking_default4 = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change and passed as `--user-answer` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
 var init_asking4 = () => {};
 
 var assignments_default4 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, when the user states a limit that holds for the project and not only this task, and before the first full gate of a change in a repository with no CI, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing, workflows, the gates without CI and how to record a project limit.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- K2: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. With no CI the gates run here, as the `orchestration` skill says.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\n### Finishing\n\nReport Unknown results, waived gates and relevant review and merge state in the final report. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
@@ -47962,7 +47982,7 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 `;
 var init_writing5 = () => {};
 
-var asking_default5 = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
+var asking_default5 = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change and passed as `--user-answer` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
 var init_asking5 = () => {};
 
 var assignments_default5 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, when the user states a limit that holds for the project and not only this task, and before the first full gate of a change in a repository with no CI, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing, workflows, the gates without CI and how to record a project limit.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- H1: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. With no CI the gates run here, as the `orchestration` skill says.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\n### Finishing\n\nReport Unknown results, waived gates and relevant review and merge state in the final report. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
@@ -51063,6 +51083,7 @@ var ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 var POWERSHELL_ASSIGNMENT = /^\$[\w:.{}]+[+\-*/]?=(.*)$/;
 var POWERSHELL_ASSIGN_OPERATOR = /^[+\-*/]?=$/;
 var GIT_PROGRAM = /(?:^|[\\/])git(?:\.exe)?$/i;
+var GH_PROGRAM = /(?:^|[\\/])gh(?:\.exe)?$/i;
 var PROGRAM = /(?:^|[\\/])([^\\/]+?)(?:\.exe)?$/i;
 var GIT_PLACE = /^(?:\$env:)?GIT_(?:DIR|WORK_TREE)(?:=|$)/i;
 var MOVERS = new Set([
@@ -51347,6 +51368,52 @@ var gitStep = (name, rest) => {
       return;
   }
 };
+var MERGE_VALUES = new Set([
+  "-R",
+  "--repo",
+  "-t",
+  "--subject",
+  "-b",
+  "--body",
+  "-F",
+  "--body-file",
+  "-A",
+  "--author-email",
+  "--match-head-commit"
+]);
+var MERGE_VALUE_LETTERS = "RtbFA";
+var deletesBranch = (flags) => flags.some((word) => {
+  if (word.startsWith("--"))
+    return /^--delete-branch(?:=(?!(?:0|f|false)$).*)?$/i.test(word);
+  for (const letter of word.slice(1)) {
+    if (letter === "d")
+      return true;
+    if (MERGE_VALUE_LETTERS.includes(letter))
+      return false;
+  }
+  return false;
+});
+var ghStep = (words) => {
+  const operands = [];
+  const flags = [];
+  for (let at = 0;at < words.length; at++) {
+    const word = words.at(at) ?? "";
+    if (word === "--") {
+      operands.push(...words.slice(at + 1));
+      break;
+    }
+    if (MERGE_VALUES.has(word))
+      at++;
+    else if (word.startsWith("-"))
+      flags.push(word);
+    else
+      operands.push(word);
+  }
+  return operands[0] === "pr" && operands[1] === "merge" && deletesBranch(flags) ? {
+    reason: "gh pr merge --delete-branch deletes the pull request's branch on the remote and in this clone",
+    branches: []
+  } : undefined;
+};
 var GIT_VALUES = new Set([
   "-C",
   "-c",
@@ -51437,6 +51504,12 @@ var scanCommands = (commands, shell, depth, start) => {
     const [program = "", ...rest] = prefixed.words;
     if (GIT_PROGRAM.test(program)) {
       steps.push(...gitInvocation(rest, moved));
+      continue;
+    }
+    if (GH_PROGRAM.test(program)) {
+      const step = ghStep(rest);
+      if (step !== undefined)
+        steps.push({ ...step, elsewhere: moved });
       continue;
     }
     const name = (PROGRAM.exec(program)?.[1] ?? "").toLowerCase();
@@ -51560,8 +51633,8 @@ var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer 
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
 var DROP_USAGE = "intent drop --user-request <the user's words>";
 var userAnswer2 = (args, usage) => {
-  const answer = stringFlag(args, "user-answer")?.trim();
-  return answer === undefined || answer === "" ? fail5(new Usage({
+  const answer = userAnswerFlag(args);
+  return answer === undefined ? fail5(new Usage({
     message: "Missing --user-answer: the reminder is silenced only with the user's approval, in their words",
     hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
   })) : succeed6(answer);

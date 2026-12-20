@@ -58,7 +58,8 @@ const ROOT_RULES_SOURCE = "packages/runtime/src/cli/root-rules-main.ts"
 const HOOK_SOURCE = "packages/runtime/src/cli/hook-main.ts"
 // The entry of the PreToolUse workflow hook: the same answer as the CLI's, with only what it needs.
 const WORKFLOW_HOOK_SOURCE = "packages/runtime/src/cli/workflow-main.ts"
-// The entry of the PreToolUse destructive Git hook, which runs before shell calls that mention git.
+// The entry of the PreToolUse destructive Git hook, which runs before shell calls that mention git
+// or merge a pull request with gh.
 const DESTRUCTIVE_GIT_SOURCE = "packages/runtime/src/cli/destructive-git-main.ts"
 
 /** The English words for the counts a specialist roster can have, indexed by the count. */
@@ -201,12 +202,16 @@ export const RULES_GATE_SKIPPED_TOOLS: ReadonlyArray<string> = [
 export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})$)`
 
 /**
- * The shell tools the destructive Git hook covers, each with the `if` rule that starts it only for
- * a call whose command mentions git (https://code.claude.com/docs/en/hooks, "Common fields"): the
- * rule is a filter on the call, so a command without the word never starts a process. A rule names
- * one tool, so each tool has a group of its own.
+ * The shell tools the destructive Git hook covers, each with the `if` rules that start it only for
+ * a call whose command mentions git or merges with gh (https://code.claude.com/docs/en/hooks,
+ * "Common fields"): a rule is a filter on the call, so a command without the words never starts a
+ * process. A rule names one tool, so each tool has a group of its own, and a rule holds one
+ * pattern, so `gh pr merge --delete-branch`, which never says git, has a rule of its own.
  */
 export const DESTRUCTIVE_GIT_TOOLS: ReadonlyArray<string> = ["Bash", "PowerShell"]
+
+// The command patterns that start the destructive Git hook, one `if` rule each per tool.
+const DESTRUCTIVE_GIT_PATTERNS: ReadonlyArray<string> = ["*git*", "*gh*merge*"]
 
 /**
  * The seven hooks. The session hook adds the state of the project (and, after a resume or
@@ -223,8 +228,8 @@ export const DESTRUCTIVE_GIT_TOOLS: ReadonlyArray<string> = ["Bash", "PowerShell
  * reminds the root of the Assignments its session left Running, only when the host reports nothing
  * running; it blocks nothing and a failure in it is silent, so it has no `onFailure`. The
  * destructive Git hook asks the user to confirm a shell call that runs `git reset --hard` and the
- * like; it never denies or allows, and a failure in it lets the call go on to the normal permission
- * flow.
+ * like, or `gh pr merge --delete-branch`; it never denies or allows, and a failure in it lets the
+ * call go on to the normal permission flow.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -248,9 +253,13 @@ const hooks = (): GeneratedFile => ({
         },
         ...DESTRUCTIVE_GIT_TOOLS.map((tool) => ({
           matcher: tool,
-          hooks: [
-            hookCommand("destructive-git", { if: `${tool}(*git*)` }, "destructive-git-hook.js"),
-          ],
+          hooks: DESTRUCTIVE_GIT_PATTERNS.map((pattern) =>
+            hookCommand(
+              "destructive-git",
+              { if: `${tool}(${pattern})` },
+              "destructive-git-hook.js",
+            ),
+          ),
         })),
       ],
       PostToolUse: [

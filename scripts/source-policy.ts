@@ -1,8 +1,14 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { $ } from "bun"
+
 /**
  * Scans of source text for two habits the code rules ask for: a decode that names its policy for
  * excess properties, and a test that binds no fixed port. Both read text and no types, so they miss
- * a decode that is hidden behind a helper, and `source-policy.test.ts` lists what each flags
- * today.
+ * a decode that is hidden behind a helper, and `source-policy.test.ts` lists what each flags today.
+ * A third check, of who may start a process directly, asks the linter instead.
  */
 
 /** A call of one of the decoders of Effect Schema, as `Schema.` followed by its name. */
@@ -77,3 +83,68 @@ export const decodesWithoutExcessPolicy = (source: string): ReadonlyArray<number
 /** The lines of `source` that bind a fixed port, `port: 3000` or `listen(3000)`; port 0 passes. */
 export const fixedPortLines = (source: string): ReadonlyArray<number> =>
   [...source.matchAll(FIXED_PORT)].map((match) => lineOf(source, match.index))
+
+/** The rules of `.oxlintrc.json` that ban starting a process outside `spawnProcess`. */
+const DIRECT_SPAWN_RULES = ["no-restricted-imports", "no-restricted-properties"] as const
+
+/** The part of `.oxlintrc.json` that decides who may start a process directly. */
+export interface DirectSpawnConfig {
+  /** The rules that ban it, as the repository sets them for every file. */
+  readonly rules: Readonly<Record<string, unknown>>
+  /** The files the override of the ban lists: the ones allowed to start a process directly. */
+  readonly allowed: ReadonlyArray<string>
+}
+
+/**
+ * Reads from the text of `.oxlintrc.json` the rules that ban a direct start of a process and the
+ * files its override frees from them.
+ *
+ * @example
+ *   directSpawnConfig(text).allowed // ["packages/core/src/platform/process.ts", ...]
+ */
+export const directSpawnConfig = (text: string): DirectSpawnConfig => {
+  const config = JSON.parse(text) as {
+    rules?: Record<string, unknown>
+    overrides?: Array<{ files?: Array<string>; rules?: Record<string, unknown> }>
+  }
+  const rules = Object.fromEntries(
+    DIRECT_SPAWN_RULES.map((name) => [name, config.rules?.[name]] as const),
+  )
+  const freed = (config.overrides ?? []).filter(({ rules: set }) =>
+    DIRECT_SPAWN_RULES.every((name) => set?.[name] === "off"),
+  )
+  return { rules, allowed: freed.flatMap(({ files }) => files ?? []) }
+}
+
+/**
+ * How many times each of `files` (relative to `root`) starts a process directly, as `bun lint`
+ * finds them with only the ban rules of `config` and no exception: an import of `child_process` and
+ * a use of `Bun.spawn` or `Bun.spawnSync`, by scope, so a comment, a string or a type that names
+ * one is not a use. Files with none are left out.
+ */
+export const directSpawns = async (
+  root: string,
+  files: ReadonlyArray<string>,
+  config: DirectSpawnConfig,
+): Promise<Record<string, number>> => {
+  const scratch = await mkdtemp(join(tmpdir(), "direct-spawns-"))
+  try {
+    const path = join(scratch, "oxlintrc.json")
+    await writeFile(path, JSON.stringify({ plugins: ["eslint"], rules: config.rules }))
+    const linted =
+      await $`${process.execPath} lint --no-script -c ${path} --no-ignore --format unix ${files}`
+        .cwd(root)
+        .quiet()
+        .nothrow()
+    const counts: Record<string, number> = {}
+    for (const line of linted.stdout.toString().split("\n")) {
+      const match = /^([^:\s][^:]*):\d+:\d+: .*\(no-restricted-[a-z]+\)\]$/.exec(line)
+      if (match?.[1] !== undefined) counts[match[1]] = (counts[match[1]] ?? 0) + 1
+    }
+    if (linted.exitCode !== 0 && Object.keys(counts).length === 0)
+      throw new Error(`bun lint failed: ${linted.stderr.toString()}${linted.stdout.toString()}`)
+    return counts
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
+  }
+}

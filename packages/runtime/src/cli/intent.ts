@@ -13,7 +13,7 @@ import type { Intent } from "../domain/intent.ts"
 import { findIntent } from "../domain/project.ts"
 import { readOpenState, type Snapshot } from "../state/store.ts"
 import { gitMaybe } from "../vcs/git.ts"
-import { type Parsed, requiredFlag, stringFlag } from "./args.ts"
+import { type Parsed, requiredFlag, userAnswerFlag } from "./args.ts"
 import { coreCommand } from "./core.ts"
 import { NoActiveIntent, Usage } from "./errors.ts"
 import type { Command } from "./types.ts"
@@ -86,8 +86,8 @@ const DROP_USAGE = "intent drop --user-request <the user's words>"
  * root cannot silence the reminder on its own: it has to ask the user and quote the answer.
  */
 const userAnswer = (args: Parsed, usage: string) => {
-  const answer = stringFlag(args, "user-answer")?.trim()
-  return answer === undefined || answer === ""
+  const answer = userAnswerFlag(args)
+  return answer === undefined
     ? Effect.fail(
         new Usage({
           message:

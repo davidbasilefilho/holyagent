@@ -187,6 +187,14 @@ describe("the destructive-git hook asks and never decides", () => {
       "cd app && git -C ../app reset --hard",
       "git reset --hard discards uncommitted changes in tracked files",
     ],
+    [
+      "gh pr merge 12 --squash --delete-branch",
+      "gh pr merge --delete-branch deletes the pull request's branch on the remote and in this clone",
+    ],
+    [
+      "gh pr merge 12 -d",
+      "gh pr merge --delete-branch deletes the pull request's branch on the remote and in this clone",
+    ],
   ])("%s asks, with a one-line reason naming the effect", async (command, effect) => {
     expect(await asked(command)).toEqual({
       decision: "ask",
@@ -381,6 +389,14 @@ describe("a catch-up drop of the Intent in use", () => {
     // Git pointed at another repository could hold a branch of the same name.
     expect((await asked("git -C ../other branch -D feat/report"))?.decision).toBe("ask")
     expect((await asked("git --git-dir=../other/.git branch -D feat/report"))?.decision).toBe("ask")
+  })
+
+  test("a merge that deletes the pull request's branch asks even for a recorded one", async () => {
+    await dropping()
+    expect((await asked("gh pr merge 7 --squash --delete-branch"))?.decision).toBe("ask")
+    expect((await asked("gh pr merge 7 -d"))?.decision).toBe("ask")
+    // Merging without deleting the branch is not destructive.
+    expect(await asked("gh pr merge 7 --squash")).toBeUndefined()
   })
 
   test("a command line asks for the steps the drop does not cover, and names only those", async () => {
