@@ -1,0 +1,70 @@
+{
+  "id": "assignment-0mxvyw27u-kp0f",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "benchmark engineer",
+    "kind": "writer",
+    "focus": "accessibility scans"
+  },
+  "slug": "add-accessibility-scans-to-the-design",
+  "objective": "Add accessibility scans to the design benchmark's web capture with @axe-core/playwright (unless a more modern maintained library does the same job better), including the target-size rule that covers mobile touch targets, so each round's results carry the scan findings for both conditions.",
+  "state": "Running",
+  "scope": [
+    "First check whether a more modern maintained alternative to @axe-core/playwright exists for automated accessibility scanning in Playwright (read primary sources: the Playwright accessibility-testing docs, the axe-core and candidate project pages); the maintainer accepted @axe-core/playwright 'se não tiver dependência mais moderna'. Report what you compared and pick.",
+    "Run the scan in the web capture (scripts/benchmark/types/web/capture.ts and related code) on each captured page and state the capture already drives, at desktop and mobile viewports, with axe-core's target-size rule enabled for the mobile viewport; store the findings with the round's artifacts in the existing result format, and surface a count per condition where the round summary or judge input already lists measurements (see docs/benchmark.md).",
+    "Add the dependency to the right package.json as a zeroed-caret devDependency per AGENTS.md Dependencies and refresh bun.lock with bun install; do not hand-edit bun.lock.",
+    "Tests with a tiny local page served on a random port show a violation is reported and a clean page reports none; document the scan in docs/benchmark.md."
+  ],
+  "constraints": [
+    "Maintainer (verbatim): 'Merge PRs into dev when merge ready; merging dev into main, publishing and pushing to a base branch wait for my yes.'",
+    "Standing rule (verbatim intent): validation runs in CI; locally run only the targeted tests of what you changed, never the full suite.",
+    "Follow AGENTS.md (code rules, requirements skill for instruction changes, JSDoc, Effect, Schema, behavior-phrase tests with real objects).",
+    "Make no version-control writes (no commit, branch, push, stash or checkout) and no edits under .git/ or .holyagent/; report changed paths.",
+    "Maintainer (verbatim): 'se não tiver dependência mais moderna pode ser essa'.",
+    "Do not build any browser-use integration: the maintainer wants it proposed first.",
+    "Chromium and Playwright are preinstalled; do not run playwright install."
+  ],
+  "criteria": [
+    {
+      "text": "The web capture runs the chosen accessibility scan at desktop and mobile viewports with the target-size rule on mobile, and stores findings with the round artifacts",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The choice of library is justified from primary sources against at least one alternative",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Tests on a local page show a violation found and a clean page clean; bun check, bun lint and bun fmt --check pass on changed files",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The dependency is a zeroed caret with bun.lock refreshed by bun install, and docs/benchmark.md describes the scan",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md",
+    "package.json",
+    "bun.lock",
+    "packages/designbench"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T14:54:41.466Z"
+  },
+  "createdAt": "2026-12-20T14:54:41.466Z"
+}
