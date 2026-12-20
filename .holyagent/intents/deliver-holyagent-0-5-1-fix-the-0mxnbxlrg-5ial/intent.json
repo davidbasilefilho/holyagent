@@ -109,7 +109,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #393. PR #394 (dependencies) merged with dev at 6891c8908 after #393, CI rerunning. Standalone assessment accepted: fixing A1-A4 text defects (Assignment running, branch fix/standalone-skill-text); open for the maintainer: Codex standalone marketplace (A5), version-control as a standalone skill in delivery (B1), refreshing the stale vendored bun-stack-prefs upstream (D). Next: web-4 with the kit. After web-4: one proposal with ideas 1-4, the optional council, JSON Schemas for config and state, and the other-subscription audit. Waiting on the maintainer: the release PR dev to main.",
+  "status": "Merged into dev: #393 (judge kit), #394 (dependencies, squash 05e535eee). Open: PR #395 (standalone text fixes A1-A4), CI running. Open for the maintainer: Codex standalone marketplace (A5), version-control standalone in delivery (B1), refreshing the vendored bun-stack-prefs upstream (D). Next: web-4 with the kit. After web-4: one proposal with ideas 1-4, the optional council, JSON Schemas for config and state, and the other-subscription audit. Waiting on the maintainer: the release PR dev to main.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
