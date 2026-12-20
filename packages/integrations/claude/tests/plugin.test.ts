@@ -1305,7 +1305,7 @@ describe("agents", () => {
     expect(skills).toContain("Stack only when the upper PR needs the lower one unmerged")
   })
 
-  test("the root loads hillclimb for a measurable target among its opening rules and states the pr flags, and the orchestration skill holds the gate order and the direct lease run", () => {
+  test("the root loads hillclimb for a measurable target among its opening rules and states the pr flags, and the orchestration skill holds the gate order and the lease for the full suite", () => {
     const text = (agent("holyagent")?.content ?? "").replace(/\s+/g, " ")
     for (const part of [
       "Load `hillclimb` before the first change for a stated target on a measurable outcome (time, size or count) or a request for something faster or smaller.",
@@ -1317,13 +1317,14 @@ describe("agents", () => {
     for (const part of [
       "run the build or generator task and the formatter that the change affects",
       "taking the task names from the project's manifest or task list, never a guess",
-      "A gate that already takes the lease itself",
-      "runs directly, not wrapped again",
+      "under the CLI's heavy-check lease (`lease run -- <command>`)",
       "ask through AskUserQuestion whether you may, and write it only on a yes",
     ]) {
       expect({ part, found: gates.includes(part) }).toEqual({ part, found: true })
       expect({ part, found: text.includes(part) }).toEqual({ part, found: false })
     }
+    // The rule against wrapping a gate that takes the lease itself is gone.
+    expect(gates).not.toContain("already takes the lease itself")
     // The trigger sits in the opening rules the session-start core carries, before the skill routing.
     expect(text.indexOf("Load `hillclimb` before the first change")).toBeLessThan(
       text.indexOf("Before changing anything, load `hillclimb`"),
@@ -1629,8 +1630,9 @@ describe("agents", () => {
       "If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch",
       "a branch the user named as the work branch is not one",
       "never a default; park it when the user is away",
-      "Name it by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
-      "search no tags or remote refs",
+      "Name it as the `version-control` skill says",
+      "Name the work branch by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
+      "without searching tags or remote refs",
       "commit with `holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>`",
       "a decision the rules reserve for the user's answer (pushing to the platform-assigned branch, approvals) is parked, never defaulted",
       "never work around a refused push",
@@ -1681,7 +1683,7 @@ describe("agents", () => {
       "The base is the branch the conventions or the user name as the work's target, else the default branch",
       "supply only the remote and the default branch, so the base comes from the conventions or the user first",
       "verify real bases rather than inferring them from names; a target the repository's conventions or branch rules bar gives way to the permitted base",
-      "which also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it)",
+      "The convention also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it)",
       "cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking (Precedence)",
       "Pushing commits onto an existing base needs the user's approval",
       "Creating and pushing a convention-named base the remote lacks is no such push.",
