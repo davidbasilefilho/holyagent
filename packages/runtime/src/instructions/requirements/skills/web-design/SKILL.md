@@ -1,5 +1,6 @@
 - R-WEB-BRIEF-FEATURES: Every feature the brief names, motion included, is present in every variant or vision of the page; a placeholder or a missing feature is a defect, and it is checked on each variant.
 - R-WEB-PHONE-CHROME: On a phone, fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it; a screen scrolled partway shows it with all that chrome in place.
+- R-WEB-DESKTOP-WIDTH: At desktop widths the layout uses the available width instead of a narrow column with large empty margins, verified by a narrow-column check: at a desktop viewport (for example 1440 px) measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
 - R-WEB-SUMMARY-AGREES: A summary count or total agrees with what the view shows; a header that counts items the view does not list is wrong.
 - R-WEB-DIALOG-FIT: Controls inside a dialog or popover fit inside it at every width, with none clipped or hanging past its edge.
 - R-WEB-MARKER-CLEAR: A marker or badge laid over content, such as a current-time or count badge, never covers the label beneath it.

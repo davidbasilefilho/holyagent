@@ -715,12 +715,14 @@ describe("instruction sources", () => {
           "taking the task names from the project's manifest or task list, never a guess",
         ),
       }).toEqual({ family, found: true })
-      expect({
+      expect({ family, found: gates.includes("`lease run -- <command>`") }).toEqual({
         family,
-        found:
-          gates.includes("`lease run -- <command>`") &&
-          gates.includes("that already takes the lease itself"),
-      }).toEqual({ family, found: true })
+        found: true,
+      })
+      expect({ family, found: gates.includes("that already takes the lease itself") }).toEqual({
+        family,
+        found: false,
+      })
       expect({ family, found: gates.includes("write it only on a yes") }).toEqual({
         family,
         found: true,
@@ -813,23 +815,31 @@ describe("instruction sources", () => {
     }
   })
 
-  test("have every root say where the branch name convention is read and settle the fallback names without searching tags or remote refs", () => {
+  test("have every version-control skill say where the branch name convention is read and settle the fallback names without searching tags or remote refs, and every root point at it", () => {
     for (const family of FAMILIES) {
       const identity = read(join(INSTRUCTIONS, family, "root/identity.md"))
-      // Branch naming moved with the stack plan to the root-internal version-control skill.
+      // Branch naming lives in the root-internal version-control skill; the root only points at it.
       const plan = read(join(INSTRUCTIONS, family, "skills/version-control/SKILL.md"))
       expect({
         family,
         found:
           /\(CONTRIBUTING, AGENTS\.md,? (or )?CLAUDE\.md, else (the names of its )?recent branch(es)?\)/.test(
-            `${identity}\n${plan}`,
+            plan,
           ),
       }).toEqual({ family, found: true })
       expect({
         family,
-        found: /(search no|without searching) tags or remote refs/.test(`${identity}\n${plan}`),
+        found: /(search no|without searching) tags or remote refs/.test(plan),
       }).toEqual({ family, found: true })
       expect({ family, found: /ls-remote/.test(`${identity}\n${plan}`) }).toEqual({
+        family,
+        found: false,
+      })
+      expect({ family, found: /`version-control` skill says/.test(identity) }).toEqual({
+        family,
+        found: true,
+      })
+      expect({ family, found: /recent branch|random name/.test(identity) }).toEqual({
         family,
         found: false,
       })

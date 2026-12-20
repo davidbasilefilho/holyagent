@@ -30,6 +30,7 @@ Rules for pages and web apps, judged on what renders: the visual direction, the 
 - Body text measure is 65 to 75 characters, and a line never spans a wide screen. A serif body face tolerates a somewhat longer measure but wants extra leading compared with a sans. (default)
 - Set section spacing in one place and keep selector specificity flat, so a class rule and an element rule never override each other's padding or margin. Symptom: uneven or doubled gaps between sections.
 - The layout holds from phone width to desktop with no horizontal scroll or clipped content.
+- At desktop widths the layout uses the available width instead of a narrow column with large empty margins. Narrow-column check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
 
 ### Actions and hierarchy
 

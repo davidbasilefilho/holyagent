@@ -1207,6 +1207,10 @@ const QUALITY_AXES_COVERAGE = {
     section: "design-core/core.md",
     phrase: "Tables, lists and controls of the same kind share one component and one style",
   },
+  "R-DESIGN-STATES": {
+    section: "design-core/core.md",
+    phrase: "report every element whose captures match",
+  },
   "R-DESIGN-OVERVIEW": {
     section: "design-core/core.md",
     phrase: "gives the count and the next item instead of a control for every item",
@@ -1294,6 +1298,10 @@ const webDesign = (family: Family): Record<string, Coverage> => {
       section,
       phrase:
         "fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content",
+    },
+    "R-WEB-DESKTOP-WIDTH": {
+      section,
+      phrase: "measure the main content's width against the viewport",
     },
     "R-WEB-SUMMARY-AGREES": {
       section,
@@ -1613,9 +1621,8 @@ const REVISED: Readonly<
       phrase: "a branch, local or remote, merged or not, only when the user asks",
     },
     "R-BRANCH-NAMING": {
-      section: "root/identity.md",
-      phrase:
-        "Name it by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
+      section: "skills/version-control/SKILL.md",
+      phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
     },
     "R-BUSY-DENIAL": {
       section: "skills/user-busy/SKILL.md",
@@ -1724,7 +1731,7 @@ const REVISED: Readonly<
       phrase: "a branch, local or remote, merged or not, only when the user asks",
     },
     "R-BRANCH-NAMING": {
-      section: "root/identity.md",
+      section: "skills/version-control/SKILL.md",
       phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
     },
     "R-BUSY-DENIAL": {
@@ -1830,7 +1837,7 @@ const REVISED: Readonly<
       phrase: "a branch, local or remote, merged or not, only when the user asks",
     },
     "R-BRANCH-NAMING": {
-      section: "root/identity.md",
+      section: "skills/version-control/SKILL.md",
       phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
     },
     "R-BUSY-DENIAL": {
@@ -1940,7 +1947,7 @@ const REVISED: Readonly<
       phrase: "a branch, local or remote, merged or not, only when the user asks",
     },
     "R-BRANCH-NAMING": {
-      section: "root/identity.md",
+      section: "skills/version-control/SKILL.md",
       phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
     },
     "R-BUSY-DENIAL": {
@@ -2192,10 +2199,6 @@ const SKILL_MOVES_SHARED = {
   "R-EVIDENCE": {
     section: "skills/orchestration/SKILL.md",
     phrase: "When human-facing prose needs an independent read",
-  },
-  "R-LEASE-DIRECT": {
-    section: "skills/orchestration/SKILL.md",
-    phrase: "that already takes the lease itself",
   },
   "R-MERGE-METHOD": {
     section: "skills/version-control/SKILL.md",
