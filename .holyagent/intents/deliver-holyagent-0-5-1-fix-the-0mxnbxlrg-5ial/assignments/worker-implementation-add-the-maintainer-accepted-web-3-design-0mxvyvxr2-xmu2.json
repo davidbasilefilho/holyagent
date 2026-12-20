@@ -10,7 +10,7 @@
   },
   "slug": "add-the-maintainer-accepted-web-3-design",
   "objective": "Add the maintainer-accepted web-3 design proposal to HolyAgent's instructions in the requirements and all six model families, delete R-LEASE-DIRECT, and move R-BRANCH-NAMING into the version-control skill.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Web-3 proposal, accepted verbatim by the maintainer ('Aceitar'): (1) every interactive element has distinct hover and pressed states, verified by a hover-diff check: capture the element at rest, hovered and pressed and confirm each state differs visibly, reporting any element whose captures match; (2) at desktop widths the layout uses the available width instead of a narrow column with large empty margins, verified by a narrow-column check: at a desktop viewport (for example 1440 px) measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify. Source of the problem: the human evaluation of round 2026-12-web-3 (empty space, missing hover states); see benchmark/rounds/2026-12-web-3/judge/report.md and docs/benchmark.md. Place the rules where they belong (design-core and/or the web-design skill requirements, the mobile/desktop skills only where the state or width rule applies there) by the requirements skill (.claude/skills/requirements/SKILL.md): requirement lines, scaffold if a file is new, translate per each family guide.md, cover each id in coverage.ts.",
     "Delete R-LEASE-DIRECT (packages/runtime/src/instructions/requirements/root/assignments.md) with its translations and coverage entries in every family; the heavy-check lease guidance it duplicated stays where the orchestration skill or the CLI already carries it.",
@@ -69,7 +69,49 @@
     "effort": "xhigh",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-20T14:54:35.678Z"
+    "startedAt": "2026-12-20T14:54:35.678Z",
+    "finishedAt": "2026-12-20T15:06:24.195Z"
+  },
+  "result": "result: R-DESIGN-STATES (hover-diff) and R-WEB-DESKTOP-WIDTH (narrow-column) added in requirements and all six families; R-LEASE-DIRECT deleted; R-BRANCH-NAMING moved into the version-control skill; generated outputs rebuilt.\nevidence:\n1: requirements/design-core/core.md R-DESIGN-STATES and requirements/skills/web-design/SKILL.md R-WEB-DESKTOP-WIDTH, translated in every family; coverage entries added; design-skills.test.ts asserts the text for all six families.\n2: rg R-LEASE-DIRECT finds no id anywhere; the sentence is gone from the six orchestration skills and dist; tests assert its absence.\n3: R-BRANCH-NAMING defined in requirements/skills/version-control/SKILL.md and every family skill; root keeps the pointer; coverage points at the skill; instructions and sessioncontext tests pass.\n4: three build steps exit 0 and a clean baseline build produced no diff; 1054 targeted tests pass, 0 fail; bun check, lint and fmt --check pass on changed files.\nchecks-run: builds, 30 targeted test files, check/lint/fmt on changed files; full suite left to CI.\nchanged-paths: packages/runtime/src/instructions (requirements, six families, coverage.ts), runtime and claude tests, generated claude, pi and codex outputs; root edited docs/usage.md line 251.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Every criterion evidenced; root checked the rule text and fixed the stale usage doc",
+    "criteria": [
+      {
+        "criterion": "The hover/pressed-state rule with its hover-diff check and the desktop-width rule with its narrow-column check exist as requirements and are translated in all six families with coverage entries",
+        "support": "requirements/design-core/core.md R-DESIGN-STATES and requirements/skills/web-design/SKILL.md R-WEB-DESKTOP-WIDTH, translated in every family; coverage entries added; design-skills.test.ts asserts the text for all six families."
+      },
+      {
+        "criterion": "R-LEASE-DIRECT is gone from requirements, families, coverage and tests, with no dangling reference",
+        "support": "rg R-LEASE-DIRECT finds no id anywhere; the sentence is gone from the six orchestration skills and dist; tests assert its absence."
+      },
+      {
+        "criterion": "R-BRANCH-NAMING lives in the version-control skill in requirements and every family, the root still points branch work at that skill, and coverage points at the new files",
+        "support": "R-BRANCH-NAMING defined in requirements/skills/version-control/SKILL.md and every family skill; root keeps the pointer; coverage points at the skill; instructions and sessioncontext tests pass."
+      },
+      {
+        "criterion": "Generated integrations are rebuilt and match the sources; bun check, bun lint and bun fmt --check pass on changed files; the instruction, requirements, coverage, plugin and sessioncontext tests pass",
+        "support": "three build steps exit 0 and a clean baseline build produced no diff; 1054 targeted tests pass, 0 fail; bun check, lint and fmt --check pass on changed files."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "builds, 30 targeted test files, check/lint/fmt on changed files; full suite left to CI."
+      },
+      {
+        "label": "changed-paths",
+        "support": "packages/runtime/src/instructions (requirements, six families, coverage.ts), runtime and claude tests, generated claude, pi and codex outputs; root edited docs/usage.md line 251."
+      }
+    ]
+  },
+  "usage": {
+    "input": 160,
+    "cacheRead": 11877740,
+    "cacheWrite": 228352,
+    "output": 62437,
+    "calls": 79,
+    "apiEquivalentUsd": 2.725872
   },
   "createdAt": "2026-12-20T14:54:35.678Z"
 }
