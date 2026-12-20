@@ -101,7 +101,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #379-#385 (destructive-git hook and catch-up skill, three-arm ablation, history baseline, eval cases, audit parts A, C and D). No open PRs. Next: the Bun 1.5 follow-up at 00:15 UTC (separate Intent), then a small follow-up merging R-SEARCH with R-S-SEARCH (needs a shared section wired into agents.ts, root-prompt.ts and the Codex edits), part B after David decides, then CI test impact analysis in its own PR. Waiting on David: web-4 rerun, web-3 proposal, eval budget, intents.requireShip, four audit calls.",
+  "status": "Merged into dev: #379-#386 (destructive-git hook and catch-up skill, three-arm ablation, history baseline, eval cases, audit parts A, C and D, Bun release-age follow-up; the Bun 1.5 migration Intent is closed). Now: writer assignment-0mxv4079d-dfk6 merges R-SEARCH with R-S-SEARCH into a shared source on branch refactor/shared-search-rule. Then part B after David decides, then CI test impact analysis in its own PR. Waiting on David: web-4 rerun, web-3 proposal, eval budget, intents.requireShip, four audit calls.",
   "goal": {
     "criteria": [],
     "issued": 0,
