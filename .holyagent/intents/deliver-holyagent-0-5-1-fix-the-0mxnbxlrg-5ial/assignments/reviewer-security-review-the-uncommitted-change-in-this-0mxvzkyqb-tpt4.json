@@ -53,8 +53,11 @@
     "assignment-0mxvyw042-kju3"
   ],
   "specialist": {
+    "agentId": "a9caafeb8dfaeb2bc",
     "model": "sonnet",
     "effort": "xhigh",
+    "tier": "default",
+    "kind": "reader",
     "startedAt": "2026-12-20T15:14:03.348Z"
   },
   "createdAt": "2026-12-20T15:14:03.348Z"

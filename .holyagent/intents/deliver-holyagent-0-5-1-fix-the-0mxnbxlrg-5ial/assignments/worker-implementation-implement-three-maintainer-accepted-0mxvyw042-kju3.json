@@ -10,7 +10,7 @@
   },
   "slug": "implement-three-maintainer-accepted",
   "objective": "Implement three maintainer-accepted audit items as mechanical checks: settings set/unset take the user's words as --user-answer, the destructive-git hook asks before gh pr merge --delete-branch, and the repository's process-spawning rule names spawnProcess and is enforced by lint.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "settings set and settings unset (packages/runtime/src/cli, settings command) take --user-answer <the user's words>, mirroring intent snooze/park (packages/runtime/src/cli/intent.ts): an agent run without it is refused with a hint, the answer is shown in the output, and a person at a terminal is not blocked (decide the exact rule from how the CLI tells an agent run from an interactive one, and say why). Update the command help, docs/usage.md and the setup skill's mention of settings changes only if it is outside packages/runtime/src/instructions (instruction text is owned by another writer; report the lines that should mention --user-answer instead of editing them).",
     "The destructive-git detector added in #379 (git show 742f71f79) also asks before gh pr merge with --delete-branch or -d (and the API equivalent if the detector already covers gh api calls); it asks, never denies; add tests next to the existing detector tests. The maintainer wants stale branches gone from the repository (the repository's own auto-delete on merge is on), so this only asks.",
@@ -73,7 +73,49 @@
     "effort": "xhigh",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-20T14:54:38.739Z"
+    "startedAt": "2026-12-20T14:54:38.739Z",
+    "finishedAt": "2026-12-20T15:17:22.388Z"
+  },
+  "result": "result: settings set/unset require --user-answer on the agent CLI; the destructive-git detector and hook entries ask before gh pr merge --delete-branch or -d; AGENTS.md names spawnProcess and spawnProcessSync for runtime and CLI source and the Bun Shell for scripts and tests, enforced by oxlint with a ratcheted exception table.\nevidence:\n1: settings.test.ts covers refusal without an answer on the agent CLI, a blank answer, the answer shown, dry-run and the public CLI unblocked; 62 pass; the new tests failed on the base with \"Unknown flag --user-answer\".\n2: destructive-git.test.ts 152 pass (20 fail on the base detector) and destructive-git-hook.test.ts 78 pass; hooks.test.ts asserts the generated plugin asks for gh pr merge --delete-branch and never denies.\n3: AGENTS.md line 19 reworded; .oxlintrc.json bans child_process imports and Bun.spawn/spawnSync with a final override of 67 exception files; scripts/lint.test.ts and scripts/source-policy.test.ts (DIRECT_SPAWNS with reasons and counts) enforce it.\n4: bun check exit 0; repo-wide bun lint exit 0 with zero warnings; bun fmt --check exit 0; targeted tests 457 pass; after the root's rebuild, 899 claude, requirements and instruction tests pass.\nchecks-run: as above; full suite left to CI.\nchanged-paths: packages/runtime/src/cli/{args,intent,settings}.ts, packages/runtime/src/vcs/destructive.ts, packages/integrations/claude/src/generate.ts, tests, AGENTS.md, .oxlintrc.json, scripts/source-policy.ts and tests, docs/{settings,usage,hooks,decisions,development}.md\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Every criterion evidenced; root rebuilt dist, added --user-answer to the settings rule in requirements and six families, and fixed docs/pi/screen.md",
+    "criteria": [
+      {
+        "criterion": "settings set and unset refuse an agent run without --user-answer, show the answer, and do not block an interactive person, covered by tests",
+        "support": "settings.test.ts covers refusal without an answer on the agent CLI, a blank answer, the answer shown, dry-run and the public CLI unblocked; 62 pass; the new tests failed on the base with \"Unknown flag --user-answer\"."
+      },
+      {
+        "criterion": "The destructive-git hook asks before gh pr merge --delete-branch and -d, never denies, covered by tests",
+        "support": "destructive-git.test.ts 152 pass (20 fail on the base detector) and destructive-git-hook.test.ts 78 pass; hooks.test.ts asserts the generated plugin asks for gh pr merge --delete-branch and never denies."
+      },
+      {
+        "criterion": "AGENTS.md names spawnProcess for runtime and CLI source and the Bun Shell for scripts and tests, and lint fails a new direct child_process or Bun.spawn use outside the allowed files, each exception with a reason",
+        "support": "AGENTS.md line 19 reworded; .oxlintrc.json bans child_process imports and Bun.spawn/spawnSync with a final override of 67 exception files; scripts/lint.test.ts and scripts/source-policy.test.ts (DIRECT_SPAWNS with reasons and counts) enforce it."
+      },
+      {
+        "criterion": "bun check, bun lint (repository-wide, zero warnings) and bun fmt --check on changed files pass, and the targeted tests pass",
+        "support": "bun check exit 0; repo-wide bun lint exit 0 with zero warnings; bun fmt --check exit 0; targeted tests 457 pass; after the root's rebuild, 899 claude, requirements and instruction tests pass."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "as above; full suite left to CI."
+      },
+      {
+        "label": "changed-paths",
+        "support": "packages/runtime/src/cli/{args,intent,settings}.ts, packages/runtime/src/vcs/destructive.ts, packages/integrations/claude/src/generate.ts, tests, AGENTS.md, .oxlintrc.json, scripts/source-policy.ts and tests, docs/{settings,usage,hooks,decisions,development}.md"
+      }
+    ]
+  },
+  "usage": {
+    "input": 270,
+    "cacheRead": 27549056,
+    "cacheWrite": 434795,
+    "output": 129881,
+    "calls": 134,
+    "apiEquivalentUsd": 5.793436
   },
   "createdAt": "2026-12-20T14:54:38.739Z"
 }
