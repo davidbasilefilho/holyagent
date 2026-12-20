@@ -109,7 +109,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Web-4 judged: HolyAgent 763, baseline 801 (baseline ahead by 39). Verified cause: the HolyAgent run tried only /usr/bin/google-chrome, which the sandbox stopped at socket(), concluded no browser could start and built every vision without a render; the baseline rendered with Playwright Chromium in the same sandbox. PR #396 to dev (round, comparison.md, export fix, --detach docs note, round-count test updates) waits on CI on 25ddcbab3; merge when green. The post-web-4 proposal is delivered to the maintainer (ideas 1-4, council, other-subscription audit incl. #268 Sol routes, JSON Schemas, reconcile regenerating chunks, round 4 defects incl. a render-fallback requirement, standalone A5/B1/D); everything in it waits for his decisions. Release PR dev to main waits for the maintainer.",
+  "status": "Web-4 merged into dev as b9fc8bbc5 (#396): HolyAgent 763, baseline 801; verified cause is that the HolyAgent run never rendered (tried only the system Chrome, stopped by the sandbox at socket(); the baseline rendered with Playwright Chromium). The post-web-4 proposal is delivered and waits for the maintainer's decisions (ideas 1-4, council, other-subscription audit, JSON Schemas, reconcile regenerating chunks, round 4 defects with a render-fallback requirement, standalone A5/B1/D). Release PR dev to main waits for the maintainer.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
