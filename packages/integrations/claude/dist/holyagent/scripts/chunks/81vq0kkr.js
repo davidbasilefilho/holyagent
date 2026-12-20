@@ -9968,6 +9968,10 @@ var stringFlag = (parsed, name) => {
   const value = parsed.flags[name];
   return typeof value === "string" ? value : undefined;
 };
+var userAnswerFlag = (parsed) => {
+  const answer = stringFlag(parsed, "user-answer")?.trim();
+  return answer === "" ? undefined : answer;
+};
 var booleanFlag = (parsed, name) => parsed.flags[name] === true;
 var requiredFlag = (parsed, name, usage) => {
   const value = stringFlag(parsed, name);
@@ -10031,8 +10035,22 @@ import { join as join27 } from "path";
 
 var loadSettings = () => promise(() => import("./7nw16m0m.js"));
 
+var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
+var userApproval = (call, usage, writes = true) => {
+  const answer = userAnswerFlag(call.args);
+  return answer === undefined && call.surface === "agent" && writes ? fail3(new Usage({
+    message: "Missing --user-answer: a setting changes only with the user's permission, in their words",
+    hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
+  })) : succeed3(answer);
+};
+
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
+var SETTINGS_ANSWER = "`set` and `unset` are refused without --user-answer <the user's words>: ask the user first, then pass their answer. The result shows it.";
+var ANSWER_NOTE = "the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and neither does --dry-run, which writes nothing";
+var SET_USAGE = "settings set <key> <value> [--project] [--dry-run] --user-answer <the user's words>";
+var UNSET_USAGE = "settings unset <key> [--project] --user-answer <the user's words>";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
+var approval = (call, usage) => userApproval(call, usage, !booleanFlag(call.args, "dry-run"));
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
 var integrationOf = (call) => gen(function* () {
   const { integrationOf: byName, INTEGRATIONS } = yield* loadSettings();
@@ -10111,7 +10129,6 @@ var select = (rows, prefix, settings) => {
     })
   };
 };
-var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var line = (text, tone) => ({ text: printable(text), tone });
 var blank = line("", "argument");
 var present2 = (lines) => new Presented(lines);
@@ -10187,7 +10204,7 @@ var ruleLines = (call) => [
   "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=false, pi.t3.deviceAccess, pi.enable).",
   "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
   "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
-  ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
+  ...call.surface === "agent" ? [SETTINGS_PERMISSION, SETTINGS_ANSWER] : []
 ];
 var helpLines = (call, settings) => {
   const name = program(call);
@@ -10268,7 +10285,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./pjbwkhzf.js"));
+var setupCommands = () => promise(() => import("./8hwxzyjm.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10280,10 +10297,15 @@ var writeSwitchOff = (call, integration) => gen(function* () {
   const change = yield* settings.setSetting({ env: call.env, root: call.root }, "user", key, false);
   return `+ ${key.path} = false (user file: ${change.file})`;
 });
-var switchResult = (call, head, report) => new Verbatim(`${[head, ...report.lines, ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []].join(`
+var switchResult = (call, head, report, answer) => new Verbatim(`${[
+  head,
+  ...answer === undefined ? [] : [`  user answer: ${printable(answer)}`],
+  ...report.lines,
+  ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
+].join(`
 `)}
 `, "", report.ok ? 0 : 1);
-var setSwitch = (call, key, integration, on) => gen(function* () {
+var setSwitch = (call, key, integration, on, answer) => gen(function* () {
   const settings = yield* loadSettings();
   const scope = scopeOf(call);
   const dryRun = booleanFlag(call.args, "dry-run");
@@ -10296,7 +10318,7 @@ var setSwitch = (call, key, integration, on) => gen(function* () {
         hint: `Usage: ${program(call)} settings set ${key.path} false --dry-run`
       });
     const { result } = yield* view(call);
-    return switchResult(call, `~ dry run: would set ${key.path} = false in the user file (${result.userPath}); nothing was written`, yield* turnOffReport(call, integration, true));
+    return switchResult(call, `~ dry run: would set ${key.path} = false in the user file (${result.userPath}); nothing was written`, yield* turnOffReport(call, integration, true), answer);
   }
   const was = yield* integrationEnabled(call.env, integration, { scope: "user" });
   const change = yield* settings.setSetting({ env: call.env, root: call.root }, scope, key, on);
@@ -10307,21 +10329,21 @@ var setSwitch = (call, key, integration, on) => gen(function* () {
       lines: [
         `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --project is the user's own`
       ]
-    });
+    }, answer);
   if (!on)
-    return switchResult(call, head, yield* turnOffReport(call, integration, false));
-  return switchResult(call, head, was ? { ok: true, lines: [] } : yield* turnOnReport(call, integration));
+    return switchResult(call, head, yield* turnOffReport(call, integration, false), answer);
+  return switchResult(call, head, was ? { ok: true, lines: [] } : yield* turnOnReport(call, integration), answer);
 });
-var unsetSwitch = (call, key, integration) => gen(function* () {
+var unsetSwitch = (call, key, integration, answer) => gen(function* () {
   const settings = yield* loadSettings();
   const { turnOnReport } = yield* setupCommands();
   const scope = scopeOf(call);
   const was = yield* integrationEnabled(call.env, integration, { scope: "user" });
   const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key);
   const head = `- ${key.path} removed from the ${scope} file (${change.file})`;
-  return switchResult(call, head, scope === "user" && !was ? yield* turnOnReport(call, integration) : { ok: true, lines: [] });
+  return switchResult(call, head, scope === "user" && !was ? yield* turnOnReport(call, integration) : { ok: true, lines: [] }, answer);
 });
-var changeResult = (call, verb, key, scope, file, written, changed) => gen(function* () {
+var changeResult = (call, verb, key, scope, file, written, changed, answer) => gen(function* () {
   const { result, integration } = yield* view(call);
   const row = result.rows.find((entry) => entry.key.path === key.path);
   const notes = [
@@ -10337,6 +10359,7 @@ var changeResult = (call, verb, key, scope, file, written, changed) => gen(funct
   if (call.surface === "public")
     return present2([
       line(verb === "set" ? `+ ${key.path} = ${shown({ key, value: written })} (${scope} file: ${file})` : `- ${key.path} removed from the ${scope} file (${file})`, "success"),
+      ...answer === undefined ? [] : [line(`  user answer: ${answer}`, "argument")],
       ...effective === undefined || row === undefined ? [] : [
         line(row.value === undefined ? `  now: ${effective}` : `  now: ${effective} (${sourceText(row.source)})`, "argument")
       ],
@@ -10349,6 +10372,7 @@ var changeResult = (call, verb, key, scope, file, written, changed) => gen(funct
     scope,
     file,
     changed,
+    ...answer === undefined ? {} : { userAnswer: answer },
     ...verb === "set" ? { value: carried(written) } : {},
     effective: row === undefined ? null : carried(row.value),
     ...integration === undefined ? {} : { integration },
@@ -10361,26 +10385,28 @@ var KEY_USAGE = "settings get <key> [--integration <name>]";
 var SETTINGS_COMMANDS = [
   {
     path: ["settings", "set"],
-    usage: "settings set <key> <value> [--project] [--dry-run]",
+    usage: SET_USAGE,
     summary: "Change a setting in the user's config file, or in the project's with --project",
-    output: "the key, the value written, the file, and the value that now applies with its source (TOON on the agent CLI)",
+    output: "the key, the value written, the file, the user's answer, and the value that now applies with its source (TOON on the agent CLI)",
     notes: [
+      ANSWER_NOTE,
       "the value is checked against the config schema first and the file is replaced atomically; nothing is written when it is refused",
       "lists take comma-separated words (vcs.allowWords=a,b) or a JSON array, structured settings take JSON",
       "refused with a hint where the value would be ignored: the project file for a setting only the user decides (telemetry, auto-review), and turning on in the project a setting the user file switched off for good",
       "claude.enable, pi.enable and codex.enable switch an integration (true by default). false, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. true runs its setup again. --dry-run (false only, user file) says what would be taken back and writes nothing",
       SETTINGS_PERMISSION
     ],
-    flags: { project: "boolean", "dry-run": "boolean", ...PLAIN },
+    flags: { project: "boolean", "dry-run": "boolean", "user-answer": "string", ...PLAIN },
     state: "peek",
     positionals: 2,
     run: (call) => gen(function* () {
+      const answer = yield* approval(call, SET_USAGE);
       const settings = yield* loadSettings();
       const key = yield* settings.requireSetting(call.args.positionals[0] ?? "");
       const value = yield* settings.parseSettingValue(key, call.args.positionals[1] ?? "");
       const integration = switchOf(key.path);
       if (integration !== undefined && typeof value === "boolean")
-        return yield* setSwitch(call, key, integration, value);
+        return yield* setSwitch(call, key, integration, value, answer);
       if (booleanFlag(call.args, "dry-run"))
         return yield* new Usage({
           message: `--dry-run applies to turning an integration off, not to ${key.path}`,
@@ -10390,31 +10416,33 @@ var SETTINGS_COMMANDS = [
       const change = yield* settings.setSetting({ env: call.env, root: call.root }, scope, key, value);
       if (key.segments.at(-2) === "telemetry" && key.segments.at(-1) === "enable" && value === true)
         yield* clearMarkers(call, key);
-      return yield* changeResult(call, "set", key, scope, change.file, value, change.changed);
+      return yield* changeResult(call, "set", key, scope, change.file, value, change.changed, answer);
     })
   },
   {
     path: ["settings", "unset"],
-    usage: "settings unset <key> [--project]",
+    usage: UNSET_USAGE,
     summary: "Remove a setting from the user's config file, or the project's with --project, so the next layer or the default applies",
-    output: "the key, the file, and the value that now applies with its source",
+    output: "the key, the file, the user's answer, and the value that now applies with its source",
     notes: [
+      ANSWER_NOTE,
       "sections that the removal leaves empty are removed with it",
       "an unknown key is refused; a key the file does not hold changes nothing",
       SETTINGS_PERMISSION
     ],
-    flags: { project: "boolean", ...PLAIN },
+    flags: { project: "boolean", "user-answer": "string", ...PLAIN },
     state: "peek",
     positionals: 1,
     run: (call) => gen(function* () {
+      const answer = yield* approval(call, UNSET_USAGE);
       const settings = yield* loadSettings();
       const key = yield* settings.requireSetting(call.args.positionals[0] ?? "");
       const integration = switchOf(key.path);
       if (integration !== undefined)
-        return yield* unsetSwitch(call, key, integration);
+        return yield* unsetSwitch(call, key, integration, answer);
       const scope = scopeOf(call);
       const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key);
-      return yield* changeResult(call, "unset", key, scope, change.file, undefined, change.changed);
+      return yield* changeResult(call, "unset", key, scope, change.file, undefined, change.changed, answer);
     })
   },
   {
@@ -10524,4 +10552,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, compareShip, InvalidDraft, normalizedKey, Text, Revision, Timestamp, CriterionKind, AdditionWhy, decodeInput, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readOpenState, updateState, decode, withState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, compareShip, InvalidDraft, normalizedKey, Text, Revision, Timestamp, CriterionKind, AdditionWhy, decodeInput, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readOpenState, updateState, decode, withState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

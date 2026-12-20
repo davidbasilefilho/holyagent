@@ -11200,6 +11200,7 @@ var ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 var POWERSHELL_ASSIGNMENT = /^\$[\w:.{}]+[+\-*/]?=(.*)$/;
 var POWERSHELL_ASSIGN_OPERATOR = /^[+\-*/]?=$/;
 var GIT_PROGRAM = /(?:^|[\\/])git(?:\.exe)?$/i;
+var GH_PROGRAM = /(?:^|[\\/])gh(?:\.exe)?$/i;
 var PROGRAM = /(?:^|[\\/])([^\\/]+?)(?:\.exe)?$/i;
 var GIT_PLACE = /^(?:\$env:)?GIT_(?:DIR|WORK_TREE)(?:=|$)/i;
 var MOVERS = new Set([
@@ -11321,6 +11322,9 @@ ${next}@`, at + 2);
         word ??= "";
         at = close + 2;
       }
+    } else if (char === "$" && next === "(" || bash && char === "`") {
+      word ??= "";
+      at = char === "$" ? substitute(at + 2, ")") : substitute(at + 1, "`");
     } else if (bash && char === "\\") {
       at++;
       if (line.charAt(at) !== `
@@ -11484,6 +11488,52 @@ var gitStep = (name, rest) => {
       return;
   }
 };
+var MERGE_VALUES = new Set([
+  "-R",
+  "--repo",
+  "-t",
+  "--subject",
+  "-b",
+  "--body",
+  "-F",
+  "--body-file",
+  "-A",
+  "--author-email",
+  "--match-head-commit"
+]);
+var MERGE_VALUE_LETTERS = "RtbFA";
+var deletesBranch = (flags) => flags.some((word) => {
+  if (word.startsWith("--"))
+    return /^--delete-branch(?:=(?!(?:0|f|false)$).*)?$/i.test(word);
+  for (const letter of word.slice(1)) {
+    if (letter === "d")
+      return true;
+    if (MERGE_VALUE_LETTERS.includes(letter))
+      return false;
+  }
+  return false;
+});
+var ghStep = (words) => {
+  const operands = [];
+  const flags = [];
+  for (let at = 0;at < words.length; at++) {
+    const word = words.at(at) ?? "";
+    if (word === "--") {
+      operands.push(...words.slice(at + 1));
+      break;
+    }
+    if (MERGE_VALUES.has(word))
+      at++;
+    else if (word.startsWith("-"))
+      flags.push(word);
+    else
+      operands.push(word);
+  }
+  return operands[0] === "pr" && operands[1] === "merge" && deletesBranch(flags) ? {
+    reason: "gh pr merge --delete-branch deletes the pull request's branch on the remote and in this clone",
+    branches: []
+  } : undefined;
+};
 var GIT_VALUES = new Set([
   "-C",
   "-c",
@@ -11512,15 +11562,17 @@ var gitInvocation = (words, moved) => {
 var afterPrefixes = (words) => {
   let at = 0;
   let moved = false;
+  let wrapped = false;
   while (at < words.length) {
     const word = words.at(at) ?? "";
-    if (ASSIGNMENT.test(word)) {
+    if (ASSIGNMENT.test(word) || wrapped && word === "--") {
       at++;
       continue;
     }
     const name = (PROGRAM.exec(word)?.[1] ?? "").toLowerCase();
     if (!PREFIXES.has(name))
       break;
+    wrapped = true;
     at++;
     for (;at < words.length && (words.at(at) ?? "").startsWith("-"); at++) {
       const flag = words.at(at) ?? "";
@@ -11574,6 +11626,12 @@ var scanCommands = (commands, shell, depth, start) => {
     const [program = "", ...rest] = prefixed.words;
     if (GIT_PROGRAM.test(program)) {
       steps.push(...gitInvocation(rest, moved));
+      continue;
+    }
+    if (GH_PROGRAM.test(program)) {
+      const step = ghStep(rest);
+      if (step !== undefined)
+        steps.push({ ...step, elsewhere: moved });
       continue;
     }
     const name = (PROGRAM.exec(program)?.[1] ?? "").toLowerCase();

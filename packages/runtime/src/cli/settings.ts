@@ -25,6 +25,7 @@ import type { Tone } from "../setup/tui/theme.ts"
 import type { TerminalOutputLine } from "../setup/tui/types.ts"
 import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
 import { clearMarker, markerSet, OFF_FILE } from "../telemetry/marker.ts"
+import { printable, userApproval } from "./approval.ts"
 import { booleanFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { type Call, type Command, Presented, Verbatim } from "./types.ts"
@@ -39,7 +40,23 @@ type Core = typeof SettingsCore
 export const SETTINGS_PERMISSION =
   "A coding agent must have the user's permission before it changes a setting."
 
+// What the agent CLI asks of an agent before `set` or `unset`: the user's words, quoted back.
+const SETTINGS_ANSWER =
+  "`set` and `unset` are refused without --user-answer <the user's words>: ask the user first, then pass their answer. The result shows it."
+
+const ANSWER_NOTE =
+  "the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and neither does --dry-run, which writes nothing"
+
+const SET_USAGE =
+  "settings set <key> <value> [--project] [--dry-run] --user-answer <the user's words>"
+const UNSET_USAGE = "settings unset <key> [--project] --user-answer <the user's words>"
+
 const program = (call: Call) => (call.surface === "agent" ? "holyagent-cli" : "holyagent")
+
+// The user's words that approve a change are shown in its result (`userApproval`). A dry run writes
+// nothing, so it needs none, and the agent can preview before it asks.
+const approval = (call: Call, usage: string) =>
+  userApproval(call, usage, !booleanFlag(call.args, "dry-run"))
 
 const INTEGRATION_HINT = "Choose claude, pi or codex."
 
@@ -170,14 +187,6 @@ const select = (rows: ReadonlyArray<SettingRow>, prefix: string | undefined, set
   }
 }
 
-// Text from a config file (a value, a path) may carry control characters; the terminal must not act
-// on them, so each shows as its escape (`\u{1b}`).
-const printable = (text: string): string =>
-  text.replaceAll(
-    /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,
-    (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`,
-  )
-
 type Line = TerminalOutputLine
 const line = (text: string, tone: Tone): Line => ({ text: printable(text), tone })
 const blank = line("", "argument")
@@ -300,7 +309,7 @@ const ruleLines = (call: Call): ReadonlyArray<string> => [
   "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=false, pi.t3.deviceAccess, pi.enable).",
   "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
   "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
-  ...(call.surface === "agent" ? [SETTINGS_PERMISSION] : []),
+  ...(call.surface === "agent" ? [SETTINGS_PERMISSION, SETTINGS_ANSWER] : []),
 ]
 
 const helpLines = (call: Call, settings: Core): ReadonlyArray<Line> => {
@@ -449,9 +458,14 @@ export const writeSwitchOff = (call: Pick<Call, "env" | "root">, integration: In
 // What a change to an integration's switch did, as one text for both surfaces: the line of the
 // change, then the lines of what turning it off took back or turning it on installed. A step that
 // failed is a `!` line and exits 1; the switch stays as written, so the same command can run again.
-const switchResult = (call: Call, head: string, report: Report) =>
+const switchResult = (call: Call, head: string, report: Report, answer: string | undefined) =>
   new Verbatim(
-    `${[head, ...report.lines, ...(call.surface === "agent" ? [SETTINGS_PERMISSION] : [])].join("\n")}\n`,
+    `${[
+      head,
+      ...(answer === undefined ? [] : [`  user answer: ${printable(answer)}`]),
+      ...report.lines,
+      ...(call.surface === "agent" ? [SETTINGS_PERMISSION] : []),
+    ].join("\n")}\n`,
     "",
     report.ok ? 0 : 1,
   )
@@ -460,7 +474,13 @@ const switchResult = (call: Call, head: string, report: Report) =>
 // the same command. Off takes back what that integration's setup recorded (a dry run only says what
 // it would take back and writes nothing, the switch included); on runs its setup unattended. A
 // project file's `pi.enable` changes what that project checks, so it takes nothing back.
-const setSwitch = (call: Call, key: SettingKey, integration: Integration, on: boolean) =>
+const setSwitch = (
+  call: Call,
+  key: SettingKey,
+  integration: Integration,
+  on: boolean,
+  answer: string | undefined,
+) =>
   Effect.gen(function* () {
     const settings = yield* loadSettings()
     const scope = scopeOf(call)
@@ -478,29 +498,41 @@ const setSwitch = (call: Call, key: SettingKey, integration: Integration, on: bo
         call,
         `~ dry run: would set ${key.path} = false in the user file (${result.userPath}); nothing was written`,
         yield* turnOffReport(call, integration, true),
+        answer,
       )
     }
     const was = yield* integrationEnabled(call.env, integration, { scope: "user" })
     const change = yield* settings.setSetting({ env: call.env, root: call.root }, scope, key, on)
     const head = `+ ${key.path} = ${on} (${scope} file: ${change.file})`
     if (scope === "project")
-      return switchResult(call, head, {
-        ok: true,
-        lines: [
-          `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --project is the user's own`,
-        ],
-      })
+      return switchResult(
+        call,
+        head,
+        {
+          ok: true,
+          lines: [
+            `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --project is the user's own`,
+          ],
+        },
+        answer,
+      )
     // Off runs even when the file already held it, so a command that failed halfway can be run again.
-    if (!on) return switchResult(call, head, yield* turnOffReport(call, integration, false))
+    if (!on) return switchResult(call, head, yield* turnOffReport(call, integration, false), answer)
     return switchResult(
       call,
       head,
       was ? { ok: true, lines: [] } : yield* turnOnReport(call, integration),
+      answer,
     )
   })
 
 // An integration's switch removed from the user file turns the integration on, as `set ... on` does.
-const unsetSwitch = (call: Call, key: SettingKey, integration: Integration) =>
+const unsetSwitch = (
+  call: Call,
+  key: SettingKey,
+  integration: Integration,
+  answer: string | undefined,
+) =>
   Effect.gen(function* () {
     const settings = yield* loadSettings()
     const { turnOnReport } = yield* setupCommands()
@@ -512,6 +544,7 @@ const unsetSwitch = (call: Call, key: SettingKey, integration: Integration) =>
       call,
       head,
       scope === "user" && !was ? yield* turnOnReport(call, integration) : { ok: true, lines: [] },
+      answer,
     )
   })
 
@@ -524,6 +557,7 @@ const changeResult = (
   file: string,
   written: unknown,
   changed: boolean,
+  answer: string | undefined,
 ) =>
   Effect.gen(function* () {
     const { result, integration } = yield* view(call)
@@ -554,6 +588,7 @@ const changeResult = (
             : `- ${key.path} removed from the ${scope} file (${file})`,
           "success",
         ),
+        ...(answer === undefined ? [] : [line(`  user answer: ${answer}`, "argument")]),
         ...(effective === undefined || row === undefined
           ? []
           : [
@@ -573,6 +608,7 @@ const changeResult = (
       scope,
       file,
       changed,
+      ...(answer === undefined ? {} : { userAnswer: answer }),
       ...(verb === "set" ? { value: carried(written) } : {}),
       effective: row === undefined ? null : carried(row.value),
       ...(integration === undefined ? {} : { integration }),
@@ -591,28 +627,30 @@ const KEY_USAGE = "settings get <key> [--integration <name>]"
 export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
   {
     path: ["settings", "set"],
-    usage: "settings set <key> <value> [--project] [--dry-run]",
+    usage: SET_USAGE,
     summary: "Change a setting in the user's config file, or in the project's with --project",
     output:
-      "the key, the value written, the file, and the value that now applies with its source (TOON on the agent CLI)",
+      "the key, the value written, the file, the user's answer, and the value that now applies with its source (TOON on the agent CLI)",
     notes: [
+      ANSWER_NOTE,
       "the value is checked against the config schema first and the file is replaced atomically; nothing is written when it is refused",
       "lists take comma-separated words (vcs.allowWords=a,b) or a JSON array, structured settings take JSON",
       "refused with a hint where the value would be ignored: the project file for a setting only the user decides (telemetry, auto-review), and turning on in the project a setting the user file switched off for good",
       "claude.enable, pi.enable and codex.enable switch an integration (true by default). false, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. true runs its setup again. --dry-run (false only, user file) says what would be taken back and writes nothing",
       SETTINGS_PERMISSION,
     ],
-    flags: { project: "boolean", "dry-run": "boolean", ...PLAIN },
+    flags: { project: "boolean", "dry-run": "boolean", "user-answer": "string", ...PLAIN },
     state: "peek",
     positionals: 2,
     run: (call) =>
       Effect.gen(function* () {
+        const answer = yield* approval(call, SET_USAGE)
         const settings = yield* loadSettings()
         const key = yield* settings.requireSetting(call.args.positionals[0] ?? "")
         const value = yield* settings.parseSettingValue(key, call.args.positionals[1] ?? "")
         const integration = switchOf(key.path)
         if (integration !== undefined && typeof value === "boolean")
-          return yield* setSwitch(call, key, integration, value)
+          return yield* setSwitch(call, key, integration, value, answer)
         if (booleanFlag(call.args, "dry-run"))
           return yield* new Usage({
             message: `--dry-run applies to turning an integration off, not to ${key.path}`,
@@ -633,29 +671,40 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
           value === true
         )
           yield* clearMarkers(call, key)
-        return yield* changeResult(call, "set", key, scope, change.file, value, change.changed)
+        return yield* changeResult(
+          call,
+          "set",
+          key,
+          scope,
+          change.file,
+          value,
+          change.changed,
+          answer,
+        )
       }),
   },
   {
     path: ["settings", "unset"],
-    usage: "settings unset <key> [--project]",
+    usage: UNSET_USAGE,
     summary:
       "Remove a setting from the user's config file, or the project's with --project, so the next layer or the default applies",
-    output: "the key, the file, and the value that now applies with its source",
+    output: "the key, the file, the user's answer, and the value that now applies with its source",
     notes: [
+      ANSWER_NOTE,
       "sections that the removal leaves empty are removed with it",
       "an unknown key is refused; a key the file does not hold changes nothing",
       SETTINGS_PERMISSION,
     ],
-    flags: { project: "boolean", ...PLAIN },
+    flags: { project: "boolean", "user-answer": "string", ...PLAIN },
     state: "peek",
     positionals: 1,
     run: (call) =>
       Effect.gen(function* () {
+        const answer = yield* approval(call, UNSET_USAGE)
         const settings = yield* loadSettings()
         const key = yield* settings.requireSetting(call.args.positionals[0] ?? "")
         const integration = switchOf(key.path)
-        if (integration !== undefined) return yield* unsetSwitch(call, key, integration)
+        if (integration !== undefined) return yield* unsetSwitch(call, key, integration, answer)
         const scope = scopeOf(call)
         const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key)
         return yield* changeResult(
@@ -666,6 +715,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
           change.file,
           undefined,
           change.changed,
+          answer,
         )
       }),
   },

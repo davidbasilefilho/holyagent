@@ -1,5 +1,8 @@
 {
   "vcs": {
     "stateMode": "branch"
+  },
+  "intents": {
+    "requireShip": true
   }
 }

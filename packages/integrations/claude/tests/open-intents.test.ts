@@ -372,8 +372,8 @@ describe("the split entries answer and record like the full CLI", () => {
         ["telemetry"],
         ["telemetry", "remote", "file:///x"],
         ["telemetry", "--help"],
-        ["telemetry", "off"],
-        ["telemetry", "on"],
+        ["telemetry", "off", "--user-answer", "Yes, stop recording"],
+        ["telemetry", "on", "--user-answer", "Yes, record again"],
         ["telemetry"],
       ]
       // The agent bundle presents results as TOON, by design (the in-process profile test compares

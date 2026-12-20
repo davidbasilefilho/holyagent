@@ -4,6 +4,7 @@ import { chmod, chown, mkdir, readFile, rm, symlink, writeFile } from "node:fs/p
 import { join } from "node:path"
 
 import { holyagentHome, userConfigFile } from "@holyagent/core/config/user-file.ts"
+import { $ } from "bun"
 import { Effect } from "effect"
 
 import { userTelemetryFolder } from "../src/telemetry/cloud.ts"
@@ -580,7 +581,7 @@ describe.skipIf(process.platform === "win32")("what narrowing the telemetry fold
     const own = join(home, "own")
     await mkdir(own, FOLDER)
     const pipe = join(own, "pipe")
-    if (Bun.spawnSync(["mkfifo", pipe]).exitCode !== 0) return
+    if ((await $`mkfifo ${pipe}`.quiet().nothrow()).exitCode !== 0) return
     await Effect.runPromise(secureFolder(own))
     expect(modeOf(own)).toBe(0o700)
   })

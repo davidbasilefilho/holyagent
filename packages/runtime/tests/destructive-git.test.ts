@@ -173,6 +173,122 @@ describe("destructive git: however the command spells git", () => {
   })
 })
 
+describe("destructive git: a merge that deletes the pull request's branch", () => {
+  const DELETES =
+    "gh pr merge --delete-branch deletes the pull request's branch on the remote and in this clone"
+
+  test.each([
+    "gh pr merge 12 --squash --delete-branch",
+    "gh pr merge --delete-branch",
+    "gh pr merge 12 -d",
+    "gh pr merge 12 -sd",
+    "gh pr merge 12 -ds",
+    "gh pr merge 12 --squash --delete-branch=true",
+    "gh pr merge --delete-branch=TRUE",
+    "gh pr merge https://github.com/octo/project/pull/12 -d -R octo/project",
+    "gh pr -R octo/project merge 12 -d",
+    "gh pr merge 12 -t 'ship it' -d",
+    "gh pr merge 12 --subject x --body y --delete-branch",
+    "/usr/bin/gh pr merge 12 -d",
+    "gh.exe pr merge 12 -d",
+    "env GH_TOKEN=x gh pr merge 12 -d",
+    "sudo gh pr merge 12 -d",
+    "git push && gh pr merge 12 -d",
+    "echo $(gh pr merge 12 -d)",
+    "bash -c 'gh pr merge 12 --delete-branch'",
+  ])("%s asks", (command) => {
+    expect(reasons(command)).toEqual([DELETES])
+  })
+
+  test.each([
+    "gh pr merge",
+    "gh pr merge 12",
+    "gh pr merge 12 --squash",
+    "gh pr merge 12 --auto --squash",
+    "gh pr merge 12 --delete-branch=false",
+    "gh pr merge 12 --delete-branch=False",
+    "gh pr merge 12 -b 'delete the draft' -s",
+    "gh pr merge 12 -t -d",
+    "gh pr merge 12 -bd",
+    "gh pr merge 12 --body -d",
+    "gh pr merge 12 -- -d",
+    "gh pr merge 12 -R octo/dev",
+    "gh pr close 12 -d",
+    "gh pr close 12 --delete-branch",
+    "gh pr create -d",
+    "gh pr view 12",
+    "gh api repos/octo/project/pulls/12/merge -X PUT",
+    "echo 'gh pr merge 12 -d'",
+    "# gh pr merge 12 -d",
+  ])("passes %p untouched", (command) => {
+    expect(destructiveGit(command)).toEqual([])
+  })
+
+  test("names no branch and runs in this clone unless the shell moved, so a drop never covers it", () => {
+    expect(destructiveGit("gh pr merge 12 -d")).toEqual([
+      { reason: DELETES, branches: [], elsewhere: false },
+    ])
+    expect(destructiveGit("cd ../other && gh pr merge 12 -d")).toEqual([
+      { reason: DELETES, branches: [], elsewhere: true },
+    ])
+  })
+
+  test("sits beside the Git steps of the same command line", () => {
+    expect(reasons("gh pr merge 12 -d && git reset --hard")).toEqual([
+      DELETES,
+      "git reset --hard discards uncommitted changes in tracked files",
+    ])
+  })
+
+  test.each([
+    "gh pr merge $(gh pr view --json number -q .number) --squash --delete-branch",
+    "gh pr merge $(echo 12) -d",
+    "gh pr merge `echo 12` -d",
+    'gh pr merge "$(echo 12)" -d',
+    "gh pr merge $(echo $(echo 12)) --delete-branch",
+    "gh pr merge $((1 + 11)) -d",
+    "env GH_TOKEN=x -- gh pr merge 12 -d",
+  ])("%s asks, with the substitution inside the command", (command) => {
+    expect(reasons(command)).toEqual([DELETES])
+  })
+})
+
+describe("destructive git: a substitution or an env -- inside the command", () => {
+  const RESET = "git reset --hard discards uncommitted changes in tracked files"
+  const FORCE = "a forced git push overwrites commits on the remote branch"
+  const BRANCH = "git branch -D deletes a branch even when its commits are not merged"
+
+  test.each([
+    ["git push $(echo origin) --force", FORCE],
+    ["git push `echo origin` --force", FORCE],
+    ["git push origin $(git branch --show-current) --force", FORCE],
+    ["git branch $(echo x) -D y", BRANCH],
+    ["git branch `echo x` -D y", BRANCH],
+    ["env GIT_X=1 -- git reset --hard", RESET],
+    ["env A=1 B=2 -- git reset --hard", RESET],
+    ["sudo env A=1 -- git reset --hard", RESET],
+    ["git reset $(git rev-parse HEAD~1) --hard", RESET],
+  ])("%s asks", (command, reason) => {
+    expect(reasons(command)).toEqual([reason])
+  })
+
+  test("still finds a destructive step inside the substitution itself", () => {
+    expect(reasons("echo $(git reset --hard)")).toEqual([RESET])
+    expect(reasons("git status $(git reset --hard)")).toEqual([RESET])
+  })
+
+  test.each([
+    "git push $(echo origin) main",
+    "git branch $(echo x) -d y",
+    "git status $(git rev-parse HEAD) --short",
+    "gh pr merge $(echo 12) --squash",
+    "env A=1 -- git status",
+    "echo $(echo hi) --force",
+  ])("passes %p untouched", (command) => {
+    expect(destructiveGit(command)).toEqual([])
+  })
+})
+
 describe("destructive git: the text around the command", () => {
   const found = (command: string, shell?: "bash" | "powershell") =>
     destructiveGit(command, shell).length

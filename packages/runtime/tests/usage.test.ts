@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { $ } from "bun"
 import { Effect } from "effect"
 
 import { parseClaudeTranscript } from "../src/usage/claude.ts"
@@ -623,7 +624,7 @@ describe("loading the session files of this machine", () => {
     async () => {
       const project = join(home, ".claude", "projects", "-work")
       await mkdir(project, { recursive: true })
-      expect(Bun.spawnSync(["mkfifo", join(project, "pipe")]).exitCode).toBe(0)
+      expect((await $`mkfifo ${join(project, "pipe")}`.quiet().nothrow()).exitCode).toBe(0)
       await symlink(join(project, "pipe"), join(project, "link.jsonl"))
       await writeFile(join(project, "ok.jsonl"), claudeFixture)
       const loaded = await Effect.runPromise(loadSessions({ HOME: home }))

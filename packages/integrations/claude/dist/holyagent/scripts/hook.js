@@ -24360,6 +24360,10 @@ var stringFlag = (parsed, name) => {
   const value = parsed.flags[name];
   return typeof value === "string" ? value : undefined;
 };
+var userAnswerFlag = (parsed) => {
+  const answer = stringFlag(parsed, "user-answer")?.trim();
+  return answer === "" ? undefined : answer;
+};
 var booleanFlag = (parsed, name) => parsed.flags[name] === true;
 var requiredFlag = (parsed, name, usage) => {
   const value = stringFlag(parsed, name);
@@ -32628,6 +32632,7 @@ var ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 var POWERSHELL_ASSIGNMENT = /^\$[\w:.{}]+[+\-*/]?=(.*)$/;
 var POWERSHELL_ASSIGN_OPERATOR = /^[+\-*/]?=$/;
 var GIT_PROGRAM = /(?:^|[\\/])git(?:\.exe)?$/i;
+var GH_PROGRAM = /(?:^|[\\/])gh(?:\.exe)?$/i;
 var PROGRAM = /(?:^|[\\/])([^\\/]+?)(?:\.exe)?$/i;
 var GIT_PLACE = /^(?:\$env:)?GIT_(?:DIR|WORK_TREE)(?:=|$)/i;
 var MOVERS = new Set([
@@ -32749,6 +32754,9 @@ ${next}@`, at + 2);
         word ??= "";
         at = close + 2;
       }
+    } else if (char === "$" && next === "(" || bash && char === "`") {
+      word ??= "";
+      at = char === "$" ? substitute(at + 2, ")") : substitute(at + 1, "`");
     } else if (bash && char === "\\") {
       at++;
       if (line.charAt(at) !== `
@@ -32912,6 +32920,52 @@ var gitStep = (name, rest) => {
       return;
   }
 };
+var MERGE_VALUES = new Set([
+  "-R",
+  "--repo",
+  "-t",
+  "--subject",
+  "-b",
+  "--body",
+  "-F",
+  "--body-file",
+  "-A",
+  "--author-email",
+  "--match-head-commit"
+]);
+var MERGE_VALUE_LETTERS = "RtbFA";
+var deletesBranch = (flags) => flags.some((word) => {
+  if (word.startsWith("--"))
+    return /^--delete-branch(?:=(?!(?:0|f|false)$).*)?$/i.test(word);
+  for (const letter of word.slice(1)) {
+    if (letter === "d")
+      return true;
+    if (MERGE_VALUE_LETTERS.includes(letter))
+      return false;
+  }
+  return false;
+});
+var ghStep = (words) => {
+  const operands = [];
+  const flags = [];
+  for (let at = 0;at < words.length; at++) {
+    const word = words.at(at) ?? "";
+    if (word === "--") {
+      operands.push(...words.slice(at + 1));
+      break;
+    }
+    if (MERGE_VALUES.has(word))
+      at++;
+    else if (word.startsWith("-"))
+      flags.push(word);
+    else
+      operands.push(word);
+  }
+  return operands[0] === "pr" && operands[1] === "merge" && deletesBranch(flags) ? {
+    reason: "gh pr merge --delete-branch deletes the pull request's branch on the remote and in this clone",
+    branches: []
+  } : undefined;
+};
 var GIT_VALUES = new Set([
   "-C",
   "-c",
@@ -32940,15 +32994,17 @@ var gitInvocation = (words, moved) => {
 var afterPrefixes = (words) => {
   let at = 0;
   let moved = false;
+  let wrapped = false;
   while (at < words.length) {
     const word = words.at(at) ?? "";
-    if (ASSIGNMENT.test(word)) {
+    if (ASSIGNMENT.test(word) || wrapped && word === "--") {
       at++;
       continue;
     }
     const name = (PROGRAM.exec(word)?.[1] ?? "").toLowerCase();
     if (!PREFIXES.has(name))
       break;
+    wrapped = true;
     at++;
     for (;at < words.length && (words.at(at) ?? "").startsWith("-"); at++) {
       const flag = words.at(at) ?? "";
@@ -33002,6 +33058,12 @@ var scanCommands = (commands, shell, depth, start) => {
     const [program = "", ...rest] = prefixed.words;
     if (GIT_PROGRAM.test(program)) {
       steps.push(...gitInvocation(rest, moved));
+      continue;
+    }
+    if (GH_PROGRAM.test(program)) {
+      const step = ghStep(rest);
+      if (step !== undefined)
+        steps.push({ ...step, elsewhere: moved });
       continue;
     }
     const name = (PROGRAM.exec(program)?.[1] ?? "").toLowerCase();
@@ -33863,8 +33925,8 @@ var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer 
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
 var DROP_USAGE = "intent drop --user-request <the user's words>";
 var userAnswer = (args, usage) => {
-  const answer = stringFlag(args, "user-answer")?.trim();
-  return answer === undefined || answer === "" ? fail5(new Usage({
+  const answer = userAnswerFlag(args);
+  return answer === undefined ? fail5(new Usage({
     message: "Missing --user-answer: the reminder is silenced only with the user's approval, in their words",
     hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
   })) : succeed6(answer);
@@ -41777,6 +41839,16 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
+init_dist();
+var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
+var userApproval = (call, usage, writes = true) => {
+  const answer = userAnswerFlag(call.args);
+  return answer === undefined && call.surface === "agent" && writes ? fail5(new Usage({
+    message: "Missing --user-answer: a setting changes only with the user's permission, in their words",
+    hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
+  })) : succeed6(answer);
+};
+
 var repository = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository)));
 var scheduler = () => promise2(() => Promise.resolve().then(() => (init_schedule2(), exports_schedule2)));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
@@ -41826,6 +41898,10 @@ var status2 = (call) => gen2(function* () {
   const shown = yield* statusOf(folderOf(call), call.env);
   return show4(shown, yield* describeSchedule(call.env));
 });
+var OFF_USAGE = "telemetry off --user-answer <the user's words>";
+var ON_USAGE = "telemetry on --user-answer <the user's words>";
+var RECORDING_ANSWER_NOTE = "changes the telemetry.enable setting, so the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and the result shows the answer when one is given";
+var withAnswer = (call, shown, answer) => answer === undefined ? shown : { ...shown, userAnswer: call.surface === "agent" ? answer : printable(answer) };
 var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "report"],
@@ -41904,21 +41980,32 @@ var TELEMETRY_SUBCOMMANDS = [
   },
   {
     path: ["telemetry", "off"],
-    usage: "telemetry off",
+    usage: OFF_USAGE,
     summary: "Stop recording runs (sets telemetry.enable to false); records already made stay in the repository",
-    flags: {},
+    notes: [RECORDING_ANSWER_NOTE],
+    flags: { "user-answer": "string" },
     stateless: true,
     positionals: 0,
-    run: (call) => setRecording(call.env, harnessOf(call.env), folderOf(call), false).pipe(flatMap2(({ hint }) => status2(call).pipe(map5((shown) => hint === undefined ? shown : { ...shown, hint }))))
+    run: (call) => gen2(function* () {
+      const answer = yield* userApproval(call, OFF_USAGE);
+      const { hint } = yield* setRecording(call.env, harnessOf(call.env), folderOf(call), false);
+      const shown = yield* status2(call);
+      return withAnswer(call, hint === undefined ? shown : { ...shown, hint }, answer);
+    })
   },
   {
     path: ["telemetry", "on"],
-    usage: "telemetry on",
+    usage: ON_USAGE,
     summary: "Record runs again after `telemetry off` (sets telemetry.enable to true and removes the marker an older `telemetry off` left, or one `telemetry off` made when the config could not be written)",
-    flags: {},
+    notes: [RECORDING_ANSWER_NOTE],
+    flags: { "user-answer": "string" },
     stateless: true,
     positionals: 0,
-    run: (call) => setRecording(call.env, harnessOf(call.env), folderOf(call), true).pipe(andThen2(() => status2(call)))
+    run: (call) => gen2(function* () {
+      const answer = yield* userApproval(call, ON_USAGE);
+      yield* setRecording(call.env, harnessOf(call.env), folderOf(call), true);
+      return withAnswer(call, yield* status2(call), answer);
+    })
   },
   {
     path: ["telemetry", "sync"],

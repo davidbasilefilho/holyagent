@@ -1,6 +1,6 @@
 /**
- * One Git step in a command line that throws work away, with what a person confirming it needs to
- * hear.
+ * One step in a command line that throws work away (a Git command, or `gh pr merge` deleting the
+ * branch), with what a person confirming it needs to hear.
  */
 export interface DestructiveGit {
   /** What the step does, in one line: it names the effect, so the prompt says what is at stake. */
@@ -74,6 +74,7 @@ const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
 const POWERSHELL_ASSIGNMENT = /^\$[\w:.{}]+[+\-*/]?=(.*)$/
 const POWERSHELL_ASSIGN_OPERATOR = /^[+\-*/]?=$/
 const GIT_PROGRAM = /(?:^|[\\/])git(?:\.exe)?$/i
+const GH_PROGRAM = /(?:^|[\\/])gh(?:\.exe)?$/i
 const PROGRAM = /(?:^|[\\/])([^\\/]+?)(?:\.exe)?$/i
 // Words that point Git at another repository for what follows: `GIT_DIR=...`, `$env:GIT_DIR`.
 const GIT_PLACE = /^(?:\$env:)?GIT_(?:DIR|WORK_TREE)(?:=|$)/i
@@ -139,10 +140,11 @@ const afterHeredocs = (
  * closes a command substitution, each as its words with the quotes and escapes resolved. An
  * unquoted `;`, `&`, `|`, `(`, `)` or line break ends a command (and in Bash a backtick, in
  * PowerShell `{` and `}`), so a command inside `&&`, a pipe or `$(...)` is found like any other; a
- * `#` that starts a word begins a comment. `$(...)` and backticks inside double quotes are commands
- * too. Heredoc bodies are skipped, and a quote that never closes is a literal character. In
- * PowerShell the backtick is the escape character, and a backtick before a line break joins the
- * lines. Variables and globs are left as written.
+ * `#` that starts a word begins a comment. `$(...)` and backticks (Bash), quoted or not, are
+ * commands too, and leave the command around them whole, with an empty word where they stood.
+ * Heredoc bodies are skipped, and a quote that never closes is a literal character. In PowerShell
+ * the backtick is the escape character, and a backtick before a line break joins the lines.
+ * Variables and globs are left as written.
  */
 const parseList = (
   line: string,
@@ -220,6 +222,11 @@ const parseList = (
         word ??= ""
         at = close + 2
       }
+    } else if ((char === "$" && next === "(") || (bash && char === "`")) {
+      // An unquoted substitution is a command of its own that leaves the outer command whole, so the
+      // flags after it still belong to it: `gh pr merge $(gh pr view -q .number) --delete-branch`.
+      word ??= ""
+      at = char === "$" ? substitute(at + 2, ")") : substitute(at + 1, "`")
     } else if (bash && char === "\\") {
       at++
       // A backslash before a line break joins the lines.
@@ -431,6 +438,63 @@ const gitStep = (
   }
 }
 
+/** The options of `gh pr merge` that take their value as the next word. */
+const MERGE_VALUES: ReadonlySet<string> = new Set([
+  "-R",
+  "--repo",
+  "-t",
+  "--subject",
+  "-b",
+  "--body",
+  "-F",
+  "--body-file",
+  "-A",
+  "--author-email",
+  "--match-head-commit",
+])
+/** The letters of those options in a short group, where the rest of the group is their value. */
+const MERGE_VALUE_LETTERS = "RtbFA"
+
+/**
+ * Whether the flags of `gh pr merge` ask it to delete the branch: `--delete-branch` (unless it is
+ * given a false value) or `-d`, alone or in a short group such as `-sd`.
+ */
+const deletesBranch = (flags: ReadonlyArray<string>): boolean =>
+  flags.some((word) => {
+    if (word.startsWith("--")) return /^--delete-branch(?:=(?!(?:0|f|false)$).*)?$/i.test(word)
+    for (const letter of word.slice(1)) {
+      if (letter === "d") return true
+      if (MERGE_VALUE_LETTERS.includes(letter)) return false
+    }
+    return false
+  })
+
+/** The destructive step `gh <words>` is, if it is one: `gh pr merge` that deletes the branch. */
+const ghStep = (
+  words: ReadonlyArray<string>,
+): Pick<DestructiveGit, "reason" | "branches"> | undefined => {
+  const operands: Array<string> = []
+  const flags: Array<string> = []
+  for (let at = 0; at < words.length; at++) {
+    const word = words.at(at) ?? ""
+    if (word === "--") {
+      operands.push(...words.slice(at + 1))
+      break
+    }
+    if (MERGE_VALUES.has(word)) at++
+    else if (word.startsWith("-")) flags.push(word)
+    else operands.push(word)
+  }
+  // The pull request's branch is no branch the command names, so a catch-up drop never covers it.
+  return operands[0] === "pr" && operands[1] === "merge" && deletesBranch(flags)
+    ? {
+        reason:
+          "gh pr merge --delete-branch deletes the pull request's branch on the remote and in this clone",
+        branches: [],
+      }
+    : undefined
+}
+
 /** The options Git takes before its subcommand with their value as the next word. */
 const GIT_VALUES: ReadonlySet<string> = new Set([
   "-C",
@@ -474,14 +538,17 @@ const gitInvocation = (
 const afterPrefixes = (words: ReadonlyArray<string>) => {
   let at = 0
   let moved = false
+  let wrapped = false
   while (at < words.length) {
     const word = words.at(at) ?? ""
-    if (ASSIGNMENT.test(word)) {
+    if (ASSIGNMENT.test(word) || (wrapped && word === "--")) {
+      // A `--` after a wrapper's assignments ends its options, as in `env A=1 -- git reset --hard`.
       at++
       continue
     }
     const name = (PROGRAM.exec(word)?.[1] ?? "").toLowerCase()
     if (!PREFIXES.has(name)) break
+    wrapped = true
     at++
     for (; at < words.length && (words.at(at) ?? "").startsWith("-"); at++) {
       const flag = words.at(at) ?? ""
@@ -558,6 +625,11 @@ const scanCommands = (
       steps.push(...gitInvocation(rest, moved))
       continue
     }
+    if (GH_PROGRAM.test(program)) {
+      const step = ghStep(rest)
+      if (step !== undefined) steps.push({ ...step, elsewhere: moved })
+      continue
+    }
     const name = (PROGRAM.exec(program)?.[1] ?? "").toLowerCase()
     if (MOVERS.has(name)) moved = true
     const nested = depth === 0 ? undefined : nestedCommand(name, rest)
@@ -597,15 +669,16 @@ const scan = (source: string, shell: Shell, depth: number, moved: boolean): Scan
  * checkout HEAD~1 src/a.ts`), `git switch --discard-changes`, `git restore` of working tree files,
  * `git stash drop` and `clear`, `git branch -D`, a forced `git push` (`--force`,
  * `--force-with-lease`, `-f` or a `+refspec`) and a push that deletes a remote branch (`--delete`,
- * `-d` or a `:branch` refspec). It finds git behind Git's global options (`git -C dir -c k=v reset
- * --hard`), in a pipeline or list (`&&`, `;`, `|`), in `$(...)` and backticks, also inside double
- * quotes, behind `sudo`, `env`, `nice`, `timeout` and assignments with the values their options
- * take, and in the string of `sh -c`, `pwsh -Command`, `cmd /c` and `eval`. It skips heredoc
- * bodies, reads a quote that never closes as a literal and also reads a multi-line command line by
- * line, so a stray apostrophe in a commit message does not hide the commands after it. For `shell`
- * `"powershell"` the backtick escapes and joins lines, `{` and `}` separate commands and a leading
- * `$name =` is skipped. An empty list says the command holds none, which is the answer for every
- * ordinary Git command.
+ * `-d` or a `:branch` refspec), and `gh pr merge` with `--delete-branch` or `-d` (the pull
+ * request's branch names none, so a catch-up drop never covers it). It finds git behind Git's
+ * global options (`git -C dir -c k=v reset --hard`), in a pipeline or list (`&&`, `;`, `|`), in
+ * `$(...)` and backticks, also inside double quotes, behind `sudo`, `env`, `nice`, `timeout` and
+ * assignments with the values their options take, and in the string of `sh -c`, `pwsh -Command`,
+ * `cmd /c` and `eval`, and `gh` the same way. It skips heredoc bodies, reads a quote that never
+ * closes as a literal and also reads a multi-line command line by line, so a stray apostrophe in a
+ * commit message does not hide the commands after it. For `shell` `"powershell"` the backtick
+ * escapes and joins lines, `{` and `}` separate commands and a leading `$name =` is skipped. An
+ * empty list says the command holds none, which is the answer for every ordinary Git command.
  *
  * A step is `elsewhere` when it points Git or the shell at another place: `-C`, `--git-dir`,
  * `--work-tree`, a `GIT_DIR` or `GIT_WORK_TREE` assignment, a `cd` or `pushd` earlier in the
@@ -618,13 +691,14 @@ const scan = (source: string, shell: Shell, depth: number, moved: boolean): Scan
  * push goes to (a recorded branch name is covered whichever remote it is pushed to), `find -exec`,
  * `xargs`, `fish -c`, `ssh host '...'`, `bash <<< '...'`, `env -S`, `Invoke-Expression`, encoded
  * PowerShell commands, `git worktree remove -f`, `git update-ref -d`, `git reflog expire`, `git gc
- * --prune=now`, `git branch -f`, `git rm`, abbreviated long options and the `Monitor` tool, which
- * runs a shell command without passing the hook.
+ * --prune=now`, `git branch -f`, `git rm`, `gh api` deleting a ref, a `gh` alias, abbreviated long
+ * options and the `Monitor` tool, which runs a shell command without passing the hook.
  *
- * @example destructiveGit("git -C ../app reset --hard HEAD~1")[0]?.elsewhere // true
- * destructiveGit("git push --force origin feat/x")[0]?.branches // ["feat/x"] destructiveGit("git
- * push `\n --force origin feat/x", "powershell")[0]?.branches // ["feat/x"] destructiveGit("git
- * status && git log") // []
+ * @example
+ *   destructiveGit("git -C ../app reset --hard HEAD~1")[0]?.elsewhere // true
+ *   destructiveGit("git push --force origin feat/x")[0]?.branches // ["feat/x"] destructiveGit("git
+ *   push `\n --force origin feat/x", "powershell")[0]?.branches // ["feat/x"] destructiveGit("git
+ *   status && git log") // []
  */
 export const destructiveGit = (
   command: string,

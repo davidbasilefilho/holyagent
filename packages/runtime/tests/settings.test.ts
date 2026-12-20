@@ -75,10 +75,21 @@ interface SettingsOutput {
   }>
   readonly [key: string]: unknown
 }
-const agent = async (argv: ReadonlyArray<string>, env: Record<string, string> = {}) => {
+/** Runs one agent CLI command line as given and decodes its record. */
+const unapproved = async (argv: ReadonlyArray<string>, env: Record<string, string> = {}) => {
   const result = await cli("agent", argv, env)
   return { ...result, data: decodeRecord(result.stdout) as SettingsOutput }
 }
+/** What an agent quotes as the user's approval of a change. */
+const APPROVAL = "Yes, change it"
+/** Runs one agent CLI command line; a `settings set` or `unset` carries the user's approval. */
+const agent = (argv: ReadonlyArray<string>, env: Record<string, string> = {}) =>
+  unapproved(
+    argv[0] === "settings" && (argv[1] === "set" || argv[1] === "unset")
+      ? [...argv, "--user-answer", APPROVAL]
+      : argv,
+    env,
+  )
 
 describe("the settings catalogue", () => {
   const leaves = (ast: AST, prefix: ReadonlyArray<string>): ReadonlyArray<string> =>
@@ -390,6 +401,63 @@ describe("settings set and unset", () => {
     })
     expect(await read(userFile())).toEqual({ telemetry: { autosync: true } })
     expect((await agent(["settings", "get", "telemetry.autosync"])).data["value"]).toBe(true)
+  })
+
+  test("are refused for the agent CLI without the user's answer, and write nothing", async () => {
+    await write(userFile(), { telemetry: { autosync: false } })
+    for (const argv of [
+      ["settings", "set", "telemetry.autosync", "true"],
+      ["settings", "unset", "telemetry.autosync"],
+    ])
+      for (const answer of [[], ["--user-answer", "   "]]) {
+        const refused = await unapproved([...argv, ...answer])
+        expect({ argv, answer, code: refused.code }).toEqual({ argv, answer, code: 2 })
+        expect(refused.data.error.hint).toContain("--user-answer")
+      }
+    expect(await read(userFile())).toEqual({ telemetry: { autosync: false } })
+  })
+
+  test("show the user's answer in the result of a change the agent CLI makes", async () => {
+    const set = await unapproved([
+      "settings",
+      "set",
+      "telemetry.autosync",
+      "true",
+      "--user-answer",
+      "  Yes, turn it on  ",
+    ])
+    expect(set).toMatchObject({ code: 0, data: { userAnswer: "Yes, turn it on", changed: true } })
+    const unset = await unapproved([
+      "settings",
+      "unset",
+      "telemetry.autosync",
+      "--user-answer=Yes, remove it",
+    ])
+    expect(unset).toMatchObject({ code: 0, data: { userAnswer: "Yes, remove it", changed: true } })
+  })
+
+  test("need no answer for a dry run, which writes nothing", async () => {
+    const preview = await cli("agent", ["settings", "set", "claude.enable", "false", "--dry-run"])
+    expect(preview.code).toBe(0)
+    expect(preview.stdout).toContain("dry run")
+    expect(preview.stdout).not.toContain("--user-answer")
+    expect(existsSync(userFile())).toBe(false)
+  })
+
+  test("leave a person at the public CLI unblocked, and show an answer when one is given", async () => {
+    const set = await cli("public", ["settings", "set", "telemetry.autosync", "true"])
+    expect(set.code).toBe(0)
+    expect(set.stdout).not.toContain("user answer")
+    expect(await read(userFile())).toEqual({ telemetry: { autosync: true } })
+    const unset = await cli("public", [
+      "settings",
+      "unset",
+      "telemetry.autosync",
+      "--user-answer",
+      "Yes, remove it",
+    ])
+    expect(unset.code).toBe(0)
+    expect(unset.stdout).toContain("user answer: Yes, remove it")
   })
 
   test("take true and false for every boolean setting, and on, off, yes and no as aliases of them", async () => {
@@ -1053,5 +1121,59 @@ describe("the off marker of an older `telemetry off`", () => {
       value: true,
       source: "user",
     })
+  })
+})
+
+describe("telemetry on and off, which change telemetry.enable", () => {
+  test("are refused for the agent CLI without the user's answer, and change nothing", async () => {
+    for (const command of ["off", "on"])
+      for (const answer of [[], ["--user-answer", "   "]]) {
+        const refused = await unapproved(["telemetry", command, ...answer])
+        expect({ command, answer, code: refused.code }).toEqual({ command, answer, code: 2 })
+        expect(refused.data.error.hint).toContain("--user-answer")
+      }
+    expect(existsSync(userFile())).toBe(false)
+  })
+
+  test("show the user's answer in the result of a change the agent CLI makes", async () => {
+    const off = await unapproved(["telemetry", "off", "--user-answer", "  Yes, stop it  "])
+    expect(off).toMatchObject({ code: 0, data: { recording: false, userAnswer: "Yes, stop it" } })
+    expect(await read(userFile())).toEqual({ telemetry: { enable: false } })
+    const on = await unapproved(["telemetry", "on", "--user-answer=Yes, record again"])
+    expect(on).toMatchObject({
+      code: 0,
+      data: { recording: true, userAnswer: "Yes, record again" },
+    })
+    expect(await read(userFile())).toEqual({ telemetry: { enable: true } })
+  })
+
+  test("leave the host protocol unblocked, which is how a person's `holyagent telemetry` runs", async () => {
+    const off = await cli("host", ["telemetry", "off"])
+    expect(off.code).toBe(0)
+    expect(off.stdout).toContain("recording: false")
+    expect(off.stdout).not.toContain("userAnswer")
+    expect(await read(userFile())).toEqual({ telemetry: { enable: false } })
+    const on = await cli("host", ["telemetry", "on"])
+    expect(on.code).toBe(0)
+    expect(on.stdout).toContain("recording: true")
+    expect(await read(userFile())).toEqual({ telemetry: { enable: true } })
+  })
+
+  test("show an answer a person gives through the host protocol, with control characters escaped", async () => {
+    const off = await cli("host", ["telemetry", "off", "--user-answer", "Yes\u001b[2J, stop it"])
+    expect(off.code).toBe(0)
+    expect(off.stdout).toContain("userAnswer:")
+    expect(off.stdout).toContain("u{1b}[2J, stop it")
+    expect(off.stdout).not.toContain("\u001b")
+  })
+
+  test("are no way around the answer that settings set telemetry.enable needs", async () => {
+    // `telemetry off` is the same change as `settings set telemetry.enable false`, which needs the
+    // answer too, so neither is a way around the other.
+    const viaSettings = await unapproved(["settings", "set", "telemetry.enable", "false"])
+    expect(viaSettings.code).toBe(2)
+    const viaTelemetry = await unapproved(["telemetry", "off"])
+    expect(viaTelemetry.code).toBe(2)
+    expect(existsSync(userFile())).toBe(false)
   })
 })
