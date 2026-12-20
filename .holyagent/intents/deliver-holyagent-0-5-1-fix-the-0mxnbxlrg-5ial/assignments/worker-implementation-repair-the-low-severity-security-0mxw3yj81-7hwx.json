@@ -9,7 +9,7 @@
   },
   "slug": "repair-the-low-severity-security",
   "objective": "Repair the low-severity security findings of the PR #393 review in the judge kit, each with a regression test.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "scripts/benchmark/judge-kit.ts, judge-kit.test.ts, export.ts and export.test.ts as needed, docs/benchmark.md, in /home/user/holyagent-feat-benchmark-judge-kit"
   ],
@@ -61,9 +61,58 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "af502f211ed373f1f",
     "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-20T17:16:34.898Z"
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-20T17:16:34.898Z",
+    "finishedAt": "2026-12-20T17:20:51.135Z"
+  },
+  "result": "evidence:\n  1: toolEnvironment gives uv tool list and browser-use --version the daemon allowlist plus judge settings, UV_TOOL_DIR, UV_TOOL_BIN_DIR and XDG_*; tests show ANTHROPIC_API_KEY, PYTHONPATH, UV_INDEX_URL and PIP_INDEX_URL do not reach them and fail on the base.\n  2: serveSite compares realpath of the candidate with realpath of the root and returns 404 otherwise; the symlink test (file, directory, in-root) failed on the base.\n  3: copyTrace, capFrame and capTrace skip non-regular files by lstat; the symlinked frame and copy tests failed on the base.\n  4: The kit's Chromium gets browserEnvironment (allowlisted) with browser-server unchanged; a timed-out tool call has its process group killed; a failed --reload warns on stderr; docs cover the root and --no-sandbox case and stripping absolute paths from the judge report; each test failed on the base.\n  5: Writer: 80 targeted tests pass, 9 new tests fail on a base copy; root after exporting reachesServer instead of a copy: bun check exit 0, 89 targeted tests pass (judge-kit, export, browser-launch, source-policy).\n  fail-before and pass-after output per regression test: 9 fail and 27 pass on the base copy; 36 of 36 pass after.\n  changed paths: scripts/benchmark/judge-kit.ts, judge-kit.test.ts, docs/benchmark.md; root: packages/runtime/src/pi/browser-launch.ts (export reachesServer).\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "F1-F6 repaired with fail-before tests; targeted tests and type-check pass",
+    "criteria": [
+      {
+        "criterion": "F1: the version checks run with the allowlisted environment, with a test that a provider key does not reach them",
+        "support": "toolEnvironment gives uv tool list and browser-use --version the daemon allowlist plus judge settings, UV_TOOL_DIR, UV_TOOL_BIN_DIR and XDG_*; tests show ANTHROPIC_API_KEY, PYTHONPATH, UV_INDEX_URL and PIP_INDEX_URL do not reach them and fail on the base."
+      },
+      {
+        "criterion": "F2: a symlink out of the site root returns 404, with a regression test",
+        "support": "serveSite compares realpath of the candidate with realpath of the root and returns 404 otherwise; the symlink test (file, directory, in-root) failed on the base."
+      },
+      {
+        "criterion": "F3: export and frame capping skip non-regular files, with a regression test",
+        "support": "copyTrace, capFrame and capTrace skip non-regular files by lstat; the symlinked frame and copy tests failed on the base."
+      },
+      {
+        "criterion": "F4 and F5 are fixed as specified without changing holyagent browser-server behavior, and F4 and F6 are documented",
+        "support": "The kit's Chromium gets browserEnvironment (allowlisted) with browser-server unchanged; a timed-out tool call has its process group killed; a failed --reload warns on stderr; docs cover the root and --no-sandbox case and stripping absolute paths from the judge report; each test failed on the base."
+      },
+      {
+        "criterion": "Targeted tests, bun check, lint and fmt pass on touched files, with each new test failing before the fix",
+        "support": "Writer: 80 targeted tests pass, 9 new tests fail on a base copy; root after exporting reachesServer instead of a copy: bun check exit 0, 89 targeted tests pass (judge-kit, export, browser-launch, source-policy)."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "fail-before and pass-after output per regression test",
+        "support": "9 fail and 27 pass on the base copy; 36 of 36 pass after."
+      },
+      {
+        "label": "changed paths",
+        "support": "scripts/benchmark/judge-kit.ts, judge-kit.test.ts, docs/benchmark.md; root: packages/runtime/src/pi/browser-launch.ts (export reachesServer)."
+      }
+    ]
+  },
+  "usage": {
+    "input": 52,
+    "cacheRead": 2384497,
+    "cacheWrite": 105861,
+    "output": 27951,
+    "calls": 26,
+    "apiEquivalentUsd": 0.941508
   },
   "createdAt": "2026-12-20T17:16:34.898Z"
 }
