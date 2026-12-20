@@ -9,7 +9,7 @@
   },
   "slug": "assess-whether-holyagent-s-standalone",
   "objective": "Assess whether HolyAgent's standalone skill plugins need adjusting or whether more should be added, and write a proposal the maintainer can decide on. The maintainer's words: \"outra coisa: tem que ver se ter que ajustar ou adicionar mais plugins standalone\".",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Read on origin/dev (this worktree is dev plus a dependency update): docs/owned-skills.md (Standalone skills), packages/runtime/src/instructions/skills.ts (OWNED_SKILLS, SKILL_CATEGORIES, forVariant), skill-catalog.ts, each skill under packages/runtime/src/instructions/claude-5.5/skills/ and the generated standalone copies in packages/integrations/claude/dist/<category>/, scripts/standalone-parity.test.ts, docs/install/claude-code.md (Standalone skills), the Codex and Pi standalone builds, and .claude/skills/README.md (the vendored bun-prefs, bun-stack-prefs and upgrade-deps snapshots).",
     "Recent changes worth checking against the standalone copies: catch-up (root-internal today), the destructive-git ask and the rule that branches stay unless the user asks, the hover/pressed and desktop-width design requirements (R-DESIGN-STATES, R-WEB-DESKTOP-WIDTH), the hillclimb rework, and the repository's move to Bun 1.5 with bun check, bun lint and bun fmt replacing tsrs, oxlint and oxfmt as commands (the vendored bun-stack-prefs may still describe the old commands)."
@@ -55,7 +55,49 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-20T18:14:49.135Z"
+    "startedAt": "2026-12-20T18:14:49.135Z",
+    "finishedAt": "2026-12-20T18:23:44.433Z"
+  },
+  "result": "result: Adjust a little, add nothing yet; proposal written with stakes, source, options and recommendation per candidate.\nchanged: none in the repository.\nevidence:\n1: Each existing standalone plugin and skill checked on Claude, Codex and Pi (dist trees, standalone.generated.json, pi/dist-standalone); findings A1 skill-catalog.ts:14, A2 docs/install/claude-code.md:112, A3 babysit.md:45, A4 skills.ts:349-351, A5 docs/install/codex-native.md:19; observed by reading and grep.\n2: Verdicts with drop lists and risks for version-control, catch-up, asking-questions, methods, orchestration and state-mode in section (b).\n3: Section (c) lists C1 to C4 with stakes, source, options and recommendation; none warranted now.\n4: Section (d) checks the three vendored snapshots against AGENTS.md, mise.toml and docs/development.md and names the refresh path.\nthe proposal text: written to the session scratchpad as standalone-proposal.md.\nfiles read: skills.ts, skill-catalog.ts, babysit.md, the claude-5.5 skill sources, requirements/root, the dist trees, docs/install, docs/owned-skills.md, .claude/skills vendored snapshots, mise.toml, .oxlintrc.json, .oxfmtrc.json.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Proposal covers all four questions with file-level findings; read-only as briefed",
+    "criteria": [
+      {
+        "criterion": "Each existing standalone plugin and skill is checked, with any stale or missing text named by file and line and the fix proposed",
+        "support": "Each existing standalone plugin and skill checked on Claude, Codex and Pi (dist trees, standalone.generated.json, pi/dist-standalone); findings A1 skill-catalog.ts:14, A2 docs/install/claude-code.md:112, A3 babysit.md:45, A4 skills.ts:349-351, A5 docs/install/codex-native.md:19; observed by reading and grep."
+      },
+      {
+        "criterion": "Each root-internal skill gets a verdict on becoming standalone, with what its standalone copy would drop and the risk",
+        "support": "Verdicts with drop lists and risks for version-control, catch-up, asking-questions, methods, orchestration and state-mode in section (b)."
+      },
+      {
+        "criterion": "New plugin or category candidates are listed with stakes, source, options and a recommendation each, or the report says none are warranted and why",
+        "support": "Section (c) lists C1 to C4 with stakes, source, options and recommendation; none warranted now."
+      },
+      {
+        "criterion": "The vendored preference snapshots are checked against the repository's current toolchain, with the refresh path named",
+        "support": "Section (d) checks the three vendored snapshots against AGENTS.md, mise.toml and docs/development.md and names the refresh path."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "the proposal text",
+        "support": "written to the session scratchpad as standalone-proposal.md."
+      },
+      {
+        "label": "files read",
+        "support": "skills.ts, skill-catalog.ts, babysit.md, the claude-5.5 skill sources, requirements/root, the dist trees, docs/install, docs/owned-skills.md, .claude/skills vendored snapshots, mise.toml, .oxlintrc.json, .oxfmtrc.json."
+      }
+    ]
+  },
+  "usage": {
+    "input": 90,
+    "cacheRead": 4685439,
+    "cacheWrite": 149092,
+    "output": 33042,
+    "calls": 44,
+    "apiEquivalentUsd": 1.395512
   },
   "createdAt": "2026-12-20T18:14:49.135Z"
 }
