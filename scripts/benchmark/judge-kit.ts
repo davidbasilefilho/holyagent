@@ -48,10 +48,10 @@ export const INSTALL_COMMAND = `uv tool install --python ${MINIMUM_PYTHON.join("
  * The longest side of a stored frame, in pixels. The recorder writes the full viewport as a JPEG of
  * quality 80 with no way to ask for less, so {@link capFrame} shrinks the frames after the judge.
  */
-export const MAX_FRAME_DIMENSION = 640
+export const MAX_FRAME_DIMENSION = 480
 
 /** The largest a stored frame may be, in bytes; a bigger one is re-encoded at lower quality. */
-export const MAX_FRAME_BYTES = 40_000
+export const MAX_FRAME_BYTES = 24_000
 
 /** The JPEG qualities {@link capFrame} tries in turn until the frame fits {@link MAX_FRAME_BYTES}. */
 export const FRAME_QUALITIES: ReadonlyArray<number> = [55, 35]

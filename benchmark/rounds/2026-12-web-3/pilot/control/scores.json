@@ -1,0 +1,891 @@
+{
+  "schemaVersion": 1,
+  "category": "web",
+  "rubric": "web-v1",
+  "evaluator": {
+    "kind": "judge",
+    "id": "blinded-judge-2026-12-20"
+  },
+  "runs": [
+    {
+      "runId": "baseline-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 850,
+              "note": "1280 live and 375/768 shots: one hairline-and-hatching token set, serif type, kind marks as stripe patterns in list, grid and dialog"
+            },
+            "composition": {
+              "score": 800,
+              "note": "1280 live: date headline, timer strip and grid read in order; opening scroll at 15:00 hides the morning and a red rule runs through the left rail"
+            },
+            "layout": {
+              "score": 700,
+              "note": "1280 live: 14:00 block opens with its title scrolled under the strip; at 375 the same block shows only its note; drag ghost and drop hatch align to the grid"
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280/768 live: even 8 px steps in rail and strip; group gaps larger than inner gaps"
+            },
+            "hierarchy": {
+              "score": 750,
+              "note": "1280 live with timer running: Focusing-on line and 14:57 lead, but the countdown stays small in the left rail"
+            },
+            "placement": {
+              "score": 650,
+              "note": "768/1280 live scan: Actions and Done buttons are 32 px, 40 px at 375, none reach 44 px on touch; no controls lost on 30 min blocks"
+            },
+            "density": {
+              "score": 750,
+              "note": "1280 live: 8 h of the day sit above the opening scroll; 375 shows two hours of grid; rest is empty after 17:42"
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280 live scan of 62 text nodes: none under 4.5:1; focus ring 2 px blue"
+            },
+            "responsiveness": {
+              "score": 750,
+              "note": "375/768/1280 live: reflows to header strip plus Unscheduled disclosure; 375 drops the Done button and keeps Start/Stop at 40 px; no horizontal scroll"
+            },
+            "interactivity": {
+              "score": 850,
+              "note": "1280 pointer drag showed 20:30-21:30 dashed hatch preview and tag; keyboard Enter/Arrow showed a hatch preview; add, edit menu, done, remove all worked"
+            },
+            "motion": {
+              "score": 700,
+              "note": "1280 live: reduced motion zeroes the 12 transitions; motion is only the drag ghost, nothing explains state changes"
+            },
+            "accessibility": {
+              "score": 600,
+              "note": "1280 keyboard: full tab path, focus returns to Add task and error focuses Title, but the live region only said the validation error; drag and add were silent; no skip link or main"
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": "1280 live: adding bumped Unscheduled 5 to 6, Done 1 to 2, timer 1:04:00 matches 64 minutes left"
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "1280 live: add, edit, done, remove, pointer and keyboard placement, start/pause/stop and a week review with daily bars all worked"
+            },
+            "distinctness": {
+              "score": 650,
+              "note": "1280 against A4: both are light, vertical day timeline with side list; differs in serif type and hatching only"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "live region on drag and add",
+              "criterion": "accessibility",
+              "note": "Steps: lift a note with Enter and move it with arrows, then add a task. Expected: position and result announced. Actual: silent; only the validation error is read.",
+              "widths": [
+                1280
+              ],
+              "rank": 4
+            },
+            {
+              "element": "timeline opening scroll",
+              "criterion": "layout",
+              "note": "Steps: open /vision/1. Expected: blocks show titles. Actual: the 14:00 block opens with its title under the strip.",
+              "widths": [
+                1280,
+                375
+              ],
+              "rank": 7
+            },
+            {
+              "element": "row buttons",
+              "criterion": "placement",
+              "note": "optional: Steps: tap Actions at 768. Expected: 44 px. Actual: 32 px.",
+              "widths": [
+                768
+              ],
+              "rank": 8
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 850,
+              "note": "1280 live: one dark token set; dial, moon, pills, dialog and week rings share radii and teal accent"
+            },
+            "composition": {
+              "score": 800,
+              "note": "1280 live: dial is the focal point with the list right; second list runs below the fold"
+            },
+            "layout": {
+              "score": 600,
+              "note": "1280/375 live: clock digits and 'focused' caption run over the white crescent so the right-hand digits vanish"
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280 live: 8 px steps; dial legend and lists spaced by group"
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": "1280 live: dial leads; running state replaces the centre with a large 14:58 and pause/stop"
+            },
+            "placement": {
+              "score": 750,
+              "note": "1280/768/375 live scan: all 40 px, below the 44 px touch size; drag handle and Place button sit beside each row"
+            },
+            "density": {
+              "score": 800,
+              "note": "1280 live: lists dense but readable; 375 stacks dial above the lists with no dead area"
+            },
+            "contrast": {
+              "score": 600,
+              "note": "1280 live: idle centre readout light on the white crescent measures near 1:1 for the right digits; the scan of 79 other text nodes passed"
+            },
+            "responsiveness": {
+              "score": 850,
+              "note": "375/768/1280 live: dial scales over a single column at 375, no horizontal scroll"
+            },
+            "interactivity": {
+              "score": 950,
+              "note": "1280 pointer drag showed a dashed arc, tooltip 20:45 to 21:45 and centre readout; Place-on-dial keyboard moved by arrows with Enter to drop; all CRUD worked"
+            },
+            "motion": {
+              "score": 850,
+              "note": "1280 live: reduced motion zeroes the 6 animations and 18 of 64 transitions; moon, wave and arcs explain changes"
+            },
+            "accessibility": {
+              "score": 850,
+              "note": "1280 keyboard: announcements 'Picked up...', times and 'scheduled at 20:45', added toast read; focus returns to Add task; no skip link or main"
+            },
+            "data-feedback": {
+              "score": 850,
+              "note": "1280 live: adding moved 6 tasks 6 h to 7 tasks 7 h; dial text and list agree"
+            },
+            "brief-fit": {
+              "score": 950,
+              "note": "1280 live: dial timeline, drag and keyboard, CRUD, start/pause/stop, week of rings and bars"
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "1280 against the other four: dial with moon and a deep navy palette differs from the rest in layout and type"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "clock readout in the dial centre",
+              "criterion": "contrast",
+              "note": "Steps: open /vision/2 idle. Expected: time and caption readable. Actual: the right digits and 'focused' run over the white crescent.",
+              "widths": [
+                1280,
+                375
+              ],
+              "rank": 2
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "1280 live: pixel fonts, thick outlines, hard shadows and flat colour apply to header, track, cards and dialog"
+            },
+            "composition": {
+              "score": 800,
+              "note": "1280 live: header timer then track then board, one reading order; the board is large below"
+            },
+            "layout": {
+              "score": 600,
+              "note": "1280 live: 15 and 30 minute blocks are narrow, titles wrap to 'Reply to suppo...' and the running 15 minute block shows only '1! le'"
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280/768 live: hard 8 px steps, groups separated by more space"
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": "1280 running: header shows Focusing, bar, Pause/Stop/Complete and dominates"
+            },
+            "placement": {
+              "score": 550,
+              "note": "1280/768/375 live scan: Actions button is 4x4 px on blocks of 15 to 45 minutes and 28 px elsewhere; Start/Stop 40 px at 375"
+            },
+            "density": {
+              "score": 700,
+              "note": "1280 live: track shows 8 h; board cards carry a large empty lower area"
+            },
+            "contrast": {
+              "score": 800,
+              "note": "1280 live scan of 119 text nodes: none under 4.5:1; focus ring 3 px"
+            },
+            "responsiveness": {
+              "score": 700,
+              "note": "375 live: track window shows two hours, earlier quests need Earlier; Stop is hidden until running; no horizontal scroll"
+            },
+            "interactivity": {
+              "score": 850,
+              "note": "1280 pointer drag showed striped 20:00-21:00 slot and ghost; keyboard Enter and arrows showed a striped 18:15-18:30 preview; add, menu, start/pause/stop worked"
+            },
+            "motion": {
+              "score": 700,
+              "note": "1280 live: reduced motion drops 6 transitions to 5; blocks and flag move without an explaining motion"
+            },
+            "accessibility": {
+              "score": 550,
+              "note": "1280 keyboard: full tab path, thick focus ring, error focuses Title; only the validation error was announced, drag and add silent; no main or skip link"
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": "1280 live: adding changed 5 to 6 quests waiting and XP total 170 to 200; focus bar matches 1:04:00"
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "1280 live: track, drag with pointer and keyboard, CRUD, start/pause/stop/complete, High scores week"
+            },
+            "distinctness": {
+              "score": 950,
+              "note": "1280 against the other four: pixel arcade type and flat colour is distinct in layout, colour and type"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Actions button on short blocks",
+              "criterion": "placement",
+              "note": "Steps: open /vision/3 and tab to a 15 to 45 minute block. Expected: a 44 px Actions button. Actual: a 4x4 px button; 28 px on long blocks.",
+              "widths": [
+                1280,
+                768,
+                375
+              ],
+              "rank": 1
+            },
+            {
+              "element": "live region on drag and add",
+              "criterion": "accessibility",
+              "note": "Steps: lift a card with Enter, move, drop, add a quest. Expected: announcements. Actual: only the empty title error is read.",
+              "widths": [
+                1280
+              ],
+              "rank": 5
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "1280 live: teal token set, rounded cards, sheet dialog and focus screen share one scale"
+            },
+            "composition": {
+              "score": 800,
+              "note": "1280 live: timeline card plus unscheduled and focus panels; timeline opens at 14:00 so earlier tasks are above the fold"
+            },
+            "layout": {
+              "score": 800,
+              "note": "1280/375 live: FAB covers the bottom-right of the timeline at 375; drag toast sat over the grid bottom"
+            },
+            "spacing": {
+              "score": 850,
+              "note": "1280 live: even steps; groups clearly separated"
+            },
+            "hierarchy": {
+              "score": 900,
+              "note": "1280 running: focus view replaces the page with a 150 px 14:57 and Pause, Stop and Done"
+            },
+            "placement": {
+              "score": 750,
+              "note": "1280/768/375 live scan: Done and Actions are 38 px; FAB 72 px; Pause 96 px"
+            },
+            "density": {
+              "score": 700,
+              "note": "1280 live: day grid opens at 14:00 and the lower 300 px is empty after 18:00"
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280 live scan of 60 text nodes: none under 4.5:1; focus ring 3 px"
+            },
+            "responsiveness": {
+              "score": 900,
+              "note": "375 live: bottom sheet for unscheduled, tab bar, single column; 768 and 1280 side panel; no horizontal scroll"
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "1280 pointer drag showed chip with 20:30 and a dashed 20:30-21:30 slot; keyboard Enter and arrows moved by 15 minutes; CRUD, start/pause/stop all worked"
+            },
+            "motion": {
+              "score": 850,
+              "note": "1280 live: reduced motion removes the 1 infinite animation and 20 of 34 transitions; wave and sheet explain changes"
+            },
+            "accessibility": {
+              "score": 850,
+              "note": "1280 keyboard: announcements for pick up, moves and drop, toast on add, main landmark, focus returns; no skip link"
+            },
+            "data-feedback": {
+              "score": 900,
+              "note": "1280 live: adding moved 6 h planned 1 of 6 done to 7 h 1 of 7; timer and focus page agree"
+            },
+            "brief-fit": {
+              "score": 950,
+              "note": "1280 live: timeline, drag, CRUD, focus page with pause/stop/done, Week chart and list"
+            },
+            "distinctness": {
+              "score": 750,
+              "note": "1280 against A1: both are a light vertical day timeline beside a list; sans type, teal and focus page set them apart"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "timeline opening scroll",
+              "criterion": "density",
+              "note": "optional: Steps: open /vision/4. Expected: the day's tasks. Actual: opens at 14:00, tasks from 08:30 are above.",
+              "widths": [
+                1280
+              ],
+              "rank": 9
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "1280 live: railway board tokens: navy, yellow, flip-digit mono, train shapes in list, track, dialog"
+            },
+            "composition": {
+              "score": 800,
+              "note": "1280 live: yellow header, track diagram then departures and focus, one order; departures sit below the fold"
+            },
+            "layout": {
+              "score": 650,
+              "note": "1280 live: 15 and 30 minute trains clip to 'Reply 16:30' and the running train shows 'C 14'; drag ghost label sits in the Meetings row over a Deep work slot"
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280 live: 8 px steps, groups separated"
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": "1280 running: header board shows 14:58 flip digits and the focus card is outlined red"
+            },
+            "placement": {
+              "score": 600,
+              "note": "1280/375 live scan: train Actions buttons are 28 px and vanish on short trains; header controls 40 px"
+            },
+            "density": {
+              "score": 750,
+              "note": "1280 live: track diagram uses 4 lanes of which two stay empty; departures list long"
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280 live scan of 103 text nodes: no real text under 4.5:1 (the one hit was the selected Today toggle, whose fill my scan missed)"
+            },
+            "responsiveness": {
+              "score": 750,
+              "note": "375 live: track diagram shows two hours with the now line; tasks off screen need scroll; no horizontal scroll"
+            },
+            "interactivity": {
+              "score": 850,
+              "note": "1280 pointer drag showed dashed 19:00-20:00 slot and ghost; keyboard showed a dashed 18:15-18:30 preview on lane 4; add, edit menu, start/pause/stop worked"
+            },
+            "motion": {
+              "score": 700,
+              "note": "1280 live: reduced motion drops 19 transitions to 0; no non-motion cue other than the flip digits"
+            },
+            "accessibility": {
+              "score": 500,
+              "note": "1280 keyboard: full tab path and 3 px yellow ring, focus returns to Add task, but nothing is announced for validation, drop or add; main present, no skip link"
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": "1280 live: adding 5 to 6 waiting, drop changed Next departure to Plan next sprint at 19:00; board and focus card agree at 14:58"
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "1280 live: tracks, drag, CRUD, start/pause/stop, Punctuality week report"
+            },
+            "distinctness": {
+              "score": 950,
+              "note": "1280 against the other four: railway lanes and flip digits are distinct in layout and type"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "validation and live region",
+              "criterion": "accessibility",
+              "note": "Steps: open Add task, submit empty, add a task, drop by keyboard. Expected: announcements. Actual: nothing announced, only visible text.",
+              "widths": [
+                1280
+              ],
+              "rank": 3
+            },
+            {
+              "element": "short train labels",
+              "criterion": "layout",
+              "note": "Steps: view the 16:30 and the running 18:15 trains. Expected: readable title. Actual: 'Reply 16:30' and 'C 14' are clipped.",
+              "widths": [
+                1280
+              ],
+              "rank": 6
+            },
+            {
+              "element": "drag ghost label",
+              "criterion": "interactivity",
+              "note": "optional: Steps: drag Plan next sprint. Expected: label on the target lane. Actual: ghost label shows in Meetings while the slot is on Deep work.",
+              "widths": [
+                1280
+              ],
+              "rank": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "runId": "holyagent-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 850,
+              "note": "1280 live: black-and-white Swiss tokens, hairline rules, single blue for focus, category swatches"
+            },
+            "composition": {
+              "score": 700,
+              "note": "1280 live: huge 'Sunday 20' header leaves the right empty and the timeline opens on three empty hours"
+            },
+            "layout": {
+              "score": 800,
+              "note": "1280 drag: overlapping blocks lay side by side with a hatch preview; no collision"
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280/768 live: regular steps in inbox and timeline"
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": "1280 running: 69:58 in blue dominates the focus column"
+            },
+            "placement": {
+              "score": 600,
+              "note": "1280/768/375 live scan: row buttons are 32 px and the in-block play and menu buttons 24 px"
+            },
+            "density": {
+              "score": 550,
+              "note": "1280/768/375 live: 6 to 9 AM and the evening are empty; page is 2,052 px tall at 1280 and 2,437 px at 375"
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280 live scan of 49 text nodes: none under 4.5:1"
+            },
+            "responsiveness": {
+              "score": 750,
+              "note": "375 live: Plan/Focus/Week tabs and single column; 768 two columns; no horizontal scroll"
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "1280 pointer drag showed hatch preview with an overlap warning chip; keyboard moved by 15 minutes and Enter placed; CRUD and start/pause/stop worked"
+            },
+            "motion": {
+              "score": 600,
+              "note": "1280 live: reduced motion zeroes 6 transitions; the design has almost no motion to explain changes"
+            },
+            "accessibility": {
+              "score": 850,
+              "note": "1280 keyboard: announcements for pick up, each move, drop and add; focus returns; main present, no skip link"
+            },
+            "data-feedback": {
+              "score": 850,
+              "note": "1280 live: dropping a task changed Planned 3 h 30 to 4 h and 5 h; timer 70:00 matches 1 h 10 left"
+            },
+            "brief-fit": {
+              "score": 950,
+              "note": "1280 live: timeline, drag, CRUD, start/pause/stop, week review with deltas"
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "1280 against the other four: monochrome Swiss column layout is distinct"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "timeline hours",
+              "criterion": "density",
+              "note": "Steps: open /vision/1. Expected: the working day shown. Actual: 6 to 9 AM empty and the page is 2,052 px tall.",
+              "widths": [
+                1280,
+                768,
+                375
+              ],
+              "rank": 6
+            },
+            {
+              "element": "in-block buttons",
+              "criterion": "placement",
+              "note": "Steps: tap play on a block. Expected: 44 px. Actual: 24 px.",
+              "widths": [
+                1280
+              ],
+              "rank": 7
+            },
+            {
+              "element": "skip link",
+              "criterion": "accessibility",
+              "note": "optional: Steps: press Tab on load. Expected: a skip link. Actual: none in any vision of this run.",
+              "widths": [
+                1280
+              ],
+              "rank": 10
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "1280 live: sea-green tokens, serif display, pill shapes and a wave motif in timeline, focus and review"
+            },
+            "composition": {
+              "score": 750,
+              "note": "1280 live: header, timeline and shelf lead, but the focus timer starts at 932 px and is below the fold"
+            },
+            "layout": {
+              "score": 850,
+              "note": "1280 drag: ghost chip, hatch slot and 'will land at 1:15 PM' note over the timeline without collision"
+            },
+            "spacing": {
+              "score": 850,
+              "note": "1280/768 live: even steps"
+            },
+            "hierarchy": {
+              "score": 750,
+              "note": "1280 running: the 1:09:58 timer is large but below the fold at 900 px high"
+            },
+            "placement": {
+              "score": 900,
+              "note": "1280/768/375 live scan: every control at least 44 px"
+            },
+            "density": {
+              "score": 750,
+              "note": "1280 live: timeline window shows 7 h and the lower half of the card is wave decoration"
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280 live scan of 74 text nodes: none under 4.5:1"
+            },
+            "responsiveness": {
+              "score": 900,
+              "note": "375 live: Timeline, Shelf and Focus stack in one column; no horizontal scroll"
+            },
+            "interactivity": {
+              "score": 950,
+              "note": "1280 pointer drag showed ghost and move-clear note; keyboard moved by 15 minutes with Place here; CRUD, start/pause/stop and a review panel worked"
+            },
+            "motion": {
+              "score": 850,
+              "note": "1280 live: reduced motion zeroes the 2 infinite animations and 23 transitions"
+            },
+            "accessibility": {
+              "score": 900,
+              "note": "1280 keyboard: pick up, moves, drop and add announced, focus returns, main present; no skip link"
+            },
+            "data-feedback": {
+              "score": 850,
+              "note": "1280 live: adding changed 4 to 5 waiting and 8 to 9 tasks; Planned moved with the drop"
+            },
+            "brief-fit": {
+              "score": 950,
+              "note": "1280 live: timeline, drag, CRUD, start/pause/stop, weekly review dialog with chart and table"
+            },
+            "distinctness": {
+              "score": 850,
+              "note": "1280 against the other four: soft green serif horizontal timeline is distinct"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "focus timer",
+              "criterion": "hierarchy",
+              "note": "optional: Steps: open /vision/2 at 900 px high. Expected: timer visible. Actual: starts at 932 px.",
+              "widths": [
+                1280
+              ],
+              "rank": 11
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 850,
+              "note": "1280 live: violet dial tokens, rounded cards, numbered segments in dial, agenda and week rings"
+            },
+            "composition": {
+              "score": 850,
+              "note": "1280 live: dial leads, detail panel right, lists left; reads in order"
+            },
+            "layout": {
+              "score": 600,
+              "note": "1280/375 live: the '1:10:00' glyphs collide so the 1 and the colon overlap; the drag tooltip covers the panel's time line"
+            },
+            "spacing": {
+              "score": 800,
+              "note": "1280 live: regular steps"
+            },
+            "hierarchy": {
+              "score": 850,
+              "note": "1280 running: yellow 1:09:58 and hand lead the screen"
+            },
+            "placement": {
+              "score": 900,
+              "note": "1280/768/375 live scan: every control at least 44 px"
+            },
+            "density": {
+              "score": 800,
+              "note": "1280 live: lists, dial and panel fill the width"
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280 live scan of 66 text nodes: no real text under 4.5:1 (the one hit was the selected Today toggle, whose fill my scan missed)"
+            },
+            "responsiveness": {
+              "score": 850,
+              "note": "375 live: dial then detail then lists, tab bar; no horizontal scroll"
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "1280 pointer drag showed a hatch arc and tooltip; an overlap was refused with a message; keyboard Space then arrows then Enter placed 6:30 AM; CRUD and start/pause/stop worked"
+            },
+            "motion": {
+              "score": 800,
+              "note": "1280 live: reduced motion keeps only 0.22 s fade-ins"
+            },
+            "accessibility": {
+              "score": 850,
+              "note": "1280 keyboard: announcements for pick up, moves, drop, refusal, start, pause and stop; dial segments focus visibly; no skip link or main"
+            },
+            "data-feedback": {
+              "score": 850,
+              "note": "1280 live: stopping banked the time and the panel reads Focused 20 min with Ready again; week summary text agrees with the rings"
+            },
+            "brief-fit": {
+              "score": 950,
+              "note": "1280 live: dial timeline, drag, CRUD, start/pause/stop, week rings"
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "1280 against the other four: dark dial with agenda differs in layout and colour"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "timer digits",
+              "criterion": "layout",
+              "note": "Steps: open /vision/3. Expected: spaced digits. Actual: '1:10:00' glyphs and colons overlap.",
+              "widths": [
+                1280,
+                375
+              ],
+              "rank": 3
+            },
+            {
+              "element": "reduced motion",
+              "criterion": "motion",
+              "note": "optional: Steps: reduce motion. Expected: no motion. Actual: 0.22 s fades remain.",
+              "widths": [
+                1280
+              ],
+              "rank": 9
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "1280 live: black, white and yellow tokens with a condensed heavy face, a command bar and punch-card grid"
+            },
+            "composition": {
+              "score": 750,
+              "note": "1280 live: 'Mon 14' headline, three columns; card grid leads"
+            },
+            "layout": {
+              "score": 600,
+              "note": "1280 live: add toast sits over the 'Mon 14' headline; the 9 AM block title crosses its fill edge"
+            },
+            "spacing": {
+              "score": 750,
+              "note": "1280 live: regular steps, heavy borders"
+            },
+            "hierarchy": {
+              "score": 750,
+              "note": "1280 running: 59:58 large, but the grid competes"
+            },
+            "placement": {
+              "score": 700,
+              "note": "1280/375 live scan: command chips 32 px and row actions 36 px"
+            },
+            "density": {
+              "score": 750,
+              "note": "1280 live: dense grid with empty slots; 375 stacks a 1,900 px card"
+            },
+            "contrast": {
+              "score": 850,
+              "note": "1280 live scan of 94 text nodes: none under 4.5:1"
+            },
+            "responsiveness": {
+              "score": 750,
+              "note": "375 live: sticky timer bar and one column; no horizontal scroll but the card is 1,900 px"
+            },
+            "interactivity": {
+              "score": 750,
+              "note": "1280 pointer drag showed a hatch slot with an overlap tag and refusal; keyboard picked up and moved by cell; after Start focus the 'picked up, Place at 6:00 PM' banner stayed"
+            },
+            "motion": {
+              "score": 700,
+              "note": "1280 live: reduced motion zeroes 9 animations; punch-slot motion has no non-motion cue"
+            },
+            "accessibility": {
+              "score": 850,
+              "note": "1280 keyboard: announcements for add, drop refusal, pick up, moves, start, pause and stop; command bar; no skip link or main"
+            },
+            "data-feedback": {
+              "score": 600,
+              "note": "1280 live: the header says Mon 14 although the page clock says Sunday 20 December and Now 5:49 PM; the pick-up banner is stale after start"
+            },
+            "brief-fit": {
+              "score": 950,
+              "note": "1280 live: card, drag, CRUD, command line, start/pause/stop, week heatmap"
+            },
+            "distinctness": {
+              "score": 950,
+              "note": "1280 against the other four: command bar and punch grid is distinct"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "page date",
+              "criterion": "data-feedback",
+              "note": "Steps: open /vision/4. Expected: Sunday 20 December as the clock says. Actual: 'Mon 14' beside Now 5:49 PM.",
+              "widths": [
+                1280,
+                768,
+                375
+              ],
+              "rank": 1
+            },
+            {
+              "element": "pick-up banner",
+              "criterion": "interactivity",
+              "note": "Steps: pick up Read the caching paper, fail a drop, press Start focus. Expected: banner clears. Actual: it stays and says 'Place at 6:00 PM'.",
+              "widths": [
+                1280
+              ],
+              "rank": 2
+            },
+            {
+              "element": "toast",
+              "criterion": "layout",
+              "note": "Steps: add a task. Expected: toast clear of the headline. Actual: the toast covers the top of 'Mon 14'.",
+              "widths": [
+                1280
+              ],
+              "rank": 5
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "1280 live: pebble shapes, lilac palette and a jar motif run through pile, stream, focus and week"
+            },
+            "composition": {
+              "score": 700,
+              "note": "1280 live: pile, stream, jar and week panel fight for equal width and the week panel is an inner scroller"
+            },
+            "layout": {
+              "score": 600,
+              "note": "1280/375 live: 'Sun 13' label touches the Today chip; at 768 the pile overlaps the bottom of the stream"
+            },
+            "spacing": {
+              "score": 750,
+              "note": "1280 live: mixed gaps between columns"
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": "1280 running: 1:09:58 under the jar leads"
+            },
+            "placement": {
+              "score": 600,
+              "note": "1280/768/375 live scan: play and menu buttons 26 to 35 px; the stand-up row is 23 px tall"
+            },
+            "density": {
+              "score": 700,
+              "note": "1280 live: stream at 144 px per hour leaves the week and highlights below an unmarked inner scroll"
+            },
+            "contrast": {
+              "score": 800,
+              "note": "1280 live scan of 112 text nodes: none under 4.5:1"
+            },
+            "responsiveness": {
+              "score": 750,
+              "note": "375 live: bottom pile sheet and tab bar; 768 shows the pile over the stream; no horizontal scroll"
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "1280 pointer drag showed a dashed slot and a tilted pebble; keyboard picked up with Space and moved by 15 minutes; CRUD and start/pause/stop worked"
+            },
+            "motion": {
+              "score": 850,
+              "note": "1280 live: reduced motion drops 48 transitions to 10; the jar fills with a water level"
+            },
+            "accessibility": {
+              "score": 800,
+              "note": "1280 keyboard: announcements for add, drop, pick up, moves and focus; icon-only Stop is named; no skip link"
+            },
+            "data-feedback": {
+              "score": 850,
+              "note": "1280 live: scheduling changed '4 in the pile' to '3 in the pile' and planned 3 h 30 to 5 h; jar caption agrees"
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "1280 live: stream, drag, CRUD, start/pause/stop, week panel without a separate view"
+            },
+            "distinctness": {
+              "score": 950,
+              "note": "1280 against the other four: pebbles and jar are distinct"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "play and menu buttons",
+              "criterion": "placement",
+              "note": "Steps: tap the row buttons. Expected: 44 px. Actual: 26 to 35 px; stand-up row 23 px.",
+              "widths": [
+                1280,
+                768,
+                375
+              ],
+              "rank": 4
+            },
+            {
+              "element": "week panel",
+              "criterion": "composition",
+              "note": "Steps: open /vision/5 at 900 px high. Expected: week visible or marked scrollable. Actual: highlights and day table sit under an unmarked inner scroll.",
+              "widths": [
+                1280
+              ],
+              "rank": 8
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
