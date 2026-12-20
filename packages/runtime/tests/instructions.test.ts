@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { join, relative } from "node:path"
 
 import { Effect } from "effect"
 
@@ -489,6 +489,31 @@ describe("instruction sources", () => {
     }
   })
 
+  test("keep each skill body under 500 lines and link every reference from it, one level deep", () => {
+    for (const family of FAMILIES) {
+      const skills = join(INSTRUCTIONS, family, "skills")
+      for (const { name } of readdirSync(skills, { withFileTypes: true }).filter((entry) =>
+        entry.isDirectory(),
+      )) {
+        const skill = read(join(skills, name, "SKILL.md"))
+        const body = skill.split("\n").slice(skill.split("\n").indexOf("---", 1) + 1)
+        expect({ family, name, long: body.length >= 500 }).toEqual({ family, name, long: false })
+        const references = join(skills, name, "references")
+        const files = existsSync(references)
+          ? instructionFiles(references).map((path) => relative(references, path))
+          : []
+        for (const file of files)
+          expect({
+            family,
+            name,
+            file,
+            deep: file.includes("/"),
+            linked: skill.includes(`](references/${file})`),
+          }).toEqual({ family, name, file, deep: false, linked: true })
+      }
+    }
+  })
+
   test("the hillclimb description tests when to loop, excludes direct work and names its design-skill neighbor", () => {
     const description = SKILL_DESCRIPTIONS.hillclimb ?? ""
     expect(description).toContain("judged against a baseline over several trials")
@@ -561,7 +586,7 @@ describe("instruction sources", () => {
     }
   })
 
-  test("every family states the writing rule and the rule for state records once each, in a file the root and the specialists share", () => {
+  test("every family states the writing rule, the rule for state records and the materiality definition once each, in a file the root and the specialists share", () => {
     for (const family of FAMILIES) {
       const writing = read(join(INSTRUCTIONS, family, "shared/writing.md"))
       const records = read(join(INSTRUCTIONS, family, "shared/records.md"))
@@ -603,6 +628,12 @@ describe("instruction sources", () => {
         family,
         found: false,
       })
+      // The materiality definition has one source file; the build embeds it where it applies.
+      const definition = "A discrepancy is material, and starts a repair whatever its size"
+      const holders = instructionFiles(join(INSTRUCTIONS, family))
+        .filter((path) => read(path).includes(definition))
+        .map((path) => relative(join(INSTRUCTIONS, family), path))
+      expect({ family, holders }).toEqual({ family, holders: ["shared/materiality.md"] })
     }
   })
 

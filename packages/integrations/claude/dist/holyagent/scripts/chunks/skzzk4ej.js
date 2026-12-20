@@ -25,7 +25,7 @@ import {
   formContent,
   unavailableIn,
   PiProvider
-} from "./hz6dp3aq.js";
+} from "./hpt4j452.js";
 import"./256sfbhc.js";
 import {
   RELEASE_CHANNEL_RULE,
@@ -72,7 +72,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./49st7pts.js";
+} from "./d3jam35v.js";
 import"./wvcssewc.js";
 import {
   enabledPiProviders,
@@ -106,7 +106,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./f8r8aq1w.js";
+} from "./kk5j9ak8.js";
 import {
   isBun,
   sha256Hex,
@@ -152,7 +152,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./35m2z4ae.js";
+} from "./d30x5z4r.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -164,20 +164,21 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./c1s68z0f.js";
-import"./dh840t6h.js";
+} from "./c34c3c0g.js";
 import"./xap541qw.js";
+import"./dh840t6h.js";
 import {
   reconcileSchedule2
-} from "./7d2stpdj.js";
+} from "./4wsybhzz.js";
 import"./y5x3ygdc.js";
 import {
+  telemetryDecided,
+  effortOverride,
   REPOSITORY_NAME,
   gh,
   LOGIN,
-  discoverTelemetryRepository,
-  telemetryDecided
-} from "./r7gx9aqq.js";
+  discoverTelemetryRepository
+} from "./wcbzrkqh.js";
 import"./n3heep2r.js";
 import {
   inCloudSession
@@ -5193,7 +5194,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./ff7n6ajk.js"));
+var repository = () => promise(() => import("./bsvwnz8y.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {
@@ -6190,6 +6191,7 @@ var SETUP_COMMANDS = [
       "internal Claude entry only: --scope picks the settings file to check, as for setup; without it the scope is user unless your own uncommitted .claude/settings.local.json enables the plugin in a git work tree where git does not track it (then local), the output starts with an `ok   scope:` line naming the scope and, when inferred, the file, with the same `~ scope:` lines as setup; --fix then merges into that file",
       "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is true; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
       "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
+      "a `FAIL effort:` line names where CLAUDE_CODE_EFFORT_LEVEL is set (the environment, or the env of the user, project or local settings of the folder), because it overrides the effort of every specialist, which the routes set; --fix leaves it for you to unset",
       "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation"
     ],
     flags: { scope: "string", fix: "boolean", form: "string" },
@@ -6209,14 +6211,17 @@ var SETUP_COMMANDS = [
       });
       const plugin = !t3Workflow && (yield* integrationEnabled(env, "claude")) ? yield* cloudPluginCheck(env, surface === "public" ? undefined : version) : undefined;
       const pluginLine = plugin === undefined ? [] : [(plugin.ok ? pass : fail)("plugin", plugin.text)];
+      const effort = t3Workflow ? undefined : yield* effortOverride(env, cwd);
+      const effortLine = effort === undefined ? [] : [fail("effort", effort)];
       return printed({
         ...report,
-        ok: report.ok && plugin?.ok !== false,
+        ok: report.ok && plugin?.ok !== false && effort === undefined,
         lines: [
           pass("scope", describeScope(resolved)),
           ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
           ...report.lines,
-          ...pluginLine
+          ...pluginLine,
+          ...effortLine
         ]
       });
     }).pipe(provide(shellLive(env)))

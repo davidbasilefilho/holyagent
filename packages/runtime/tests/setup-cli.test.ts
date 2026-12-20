@@ -543,6 +543,27 @@ describe("holyagent setup and doctor as commands", () => {
     expect(settingsOnly.stdout).toContain("FAIL ctx7: ")
   })
 
+  test("doctor fails on CLAUDE_CODE_EFFORT_LEVEL and names where it is set, since it overrides every specialist's effort", async () => {
+    expect((await cli(["doctor"])).stdout).not.toContain("effort:")
+    expect((await cli(["doctor"], { CLAUDE_CODE_EFFORT_LEVEL: "" })).stdout).not.toContain(
+      "effort:",
+    )
+
+    const environment = await cli(["doctor"], { CLAUDE_CODE_EFFORT_LEVEL: "max" })
+    expect(environment.code).toBe(1)
+    expect(environment.stdout).toContain(
+      "FAIL effort: CLAUDE_CODE_EFFORT_LEVEL is set in the environment; it overrides",
+    )
+
+    await mkdir(dirname(settings()), { recursive: true })
+    await writeFile(settings(), JSON.stringify({ env: { CLAUDE_CODE_EFFORT_LEVEL: "high" } }))
+    const file = await cli(["doctor"])
+    expect(file.code).toBe(1)
+    expect(file.stdout).toContain(
+      `FAIL effort: CLAUDE_CODE_EFFORT_LEVEL is set in the env of ${settings()}; it overrides`,
+    )
+  })
+
   test("doctor takes --fix and nothing else", async () => {
     expect((await cli(["doctor", "--dry-run"])).code).not.toBe(0)
   })

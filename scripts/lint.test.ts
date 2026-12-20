@@ -72,6 +72,41 @@ describe("bun lint with the repository config", () => {
     expect(lint("packages/core/src/probe.ts", code).exitCode).toBe(0)
   })
 
+  test("refuses any, namespaces and a TypeScript comment directive without a reason", () => {
+    const code = [
+      "/** A. */",
+      "export const a = (value: any): unknown => value",
+      "/** B. */",
+      "export namespace B {",
+      "  /** One. */",
+      "  export const one = 1",
+      "}",
+      "// @ts-ignore",
+      "/** C. */",
+      "export const c: number = 'x'",
+      "// @ts-expect-error",
+      "/** D. */",
+      "export const d: number = 'x'",
+      "",
+    ].join("\n")
+    const { exitCode, lines } = lint("scripts/probe.ts", code)
+    expect(exitCode).toBe(1)
+    expect(lines).toContain("typescript(no-explicit-any)")
+    expect(lines).toContain("typescript(no-namespace)")
+    expect(lines).toContain('Use "@ts-expect-error" instead of @ts-ignore')
+    expect(lines).toContain("Include a description after the @ts-expect-error directive")
+  })
+
+  test("lets a @ts-expect-error that gives its reason stand", () => {
+    const code = [
+      "// @ts-expect-error the value is a string on purpose, to prove the check refuses it",
+      "/** A. */",
+      "export const a: number = 'x'",
+      "",
+    ].join("\n")
+    expect(lint("scripts/probe.ts", code).exitCode).toBe(0)
+  })
+
   test("lets node:test register its suites without an await", () => {
     const code =
       'import { describe, test } from "node:test"\n\ndescribe("x", () => test("y", () => {}))\n'

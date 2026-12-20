@@ -22,6 +22,7 @@ import { defaultCodexHome, setupCodex, undoCodex } from "../setup/codex/setup.ts
 import type { Env } from "../setup/environment.ts"
 import { errorDetail, SetupFailure } from "../setup/errors.ts"
 import { chooseForm, FORM_CHOICES, localGraphicalHostUnavailable } from "../setup/form.ts"
+import { effortOverride } from "../setup/gaps.ts"
 import {
   type Integration,
   INTEGRATION_LABELS,
@@ -1333,6 +1334,7 @@ export const SETUP_COMMANDS = [
       "internal Claude entry only: --scope picks the settings file to check, as for setup; without it the scope is user unless your own uncommitted .claude/settings.local.json enables the plugin in a git work tree where git does not track it (then local), the output starts with an `ok   scope:` line naming the scope and, when inferred, the file, with the same `~ scope:` lines as setup; --fix then merges into that file",
       "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is true; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
       "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
+      "a `FAIL effort:` line names where CLAUDE_CODE_EFFORT_LEVEL is set (the environment, or the env of the user, project or local settings of the folder), because it overrides the effort of every specialist, which the routes set; --fix leaves it for you to unset",
       "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation",
     ],
     flags: { scope: "string", fix: "boolean", form: "string" },
@@ -1365,14 +1367,18 @@ export const SETUP_COMMANDS = [
             : undefined
         const pluginLine =
           plugin === undefined ? [] : [(plugin.ok ? pass : fail)("plugin", plugin.text)]
+        // The finding is the person's to fix, so `--fix` leaves it and the line stays.
+        const effort = t3Workflow ? undefined : yield* effortOverride(env, cwd)
+        const effortLine = effort === undefined ? [] : [fail("effort", effort)]
         return printed({
           ...report,
-          ok: report.ok && plugin?.ok !== false,
+          ok: report.ok && plugin?.ok !== false && effort === undefined,
           lines: [
             pass("scope", describeScope(resolved)),
             ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
             ...report.lines,
             ...pluginLine,
+            ...effortLine,
           ],
         })
       }).pipe(Effect.provide(shellLive(env))),

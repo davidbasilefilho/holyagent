@@ -17,6 +17,7 @@ import {
 } from "@holyagent/core/config/settings.ts"
 import { $ } from "bun"
 import { Effect, Schema } from "effect"
+import type { AST } from "effect/SchemaAST"
 
 import { AGENT_PROFILE } from "../src/cli/agent-commands.ts"
 import { runWith } from "../src/cli/engine.ts"
@@ -61,16 +62,29 @@ const cli = async (
     surface === "agent" ? runWith(argv, host, surface, AGENT_PROFILE) : run(argv, host, surface),
   )
 }
+/** The parts of the agent CLI's settings output that the tests read. */
+interface SettingsOutput {
+  readonly files: Record<string, string>
+  readonly notes: ReadonlyArray<string>
+  readonly error: { readonly hint: string }
+  readonly groups: ReadonlyArray<{ readonly name: string }>
+  readonly settings: ReadonlyArray<{
+    readonly key: string
+    readonly value: unknown
+    readonly source: string
+  }>
+  readonly [key: string]: unknown
+}
 const agent = async (argv: ReadonlyArray<string>, env: Record<string, string> = {}) => {
   const result = await cli("agent", argv, env)
-  return { ...result, data: decodeRecord(result.stdout) as Record<string, any> }
+  return { ...result, data: decodeRecord(result.stdout) as SettingsOutput }
 }
 
 describe("the settings catalogue", () => {
-  const leaves = (ast: any, prefix: ReadonlyArray<string>): ReadonlyArray<string> =>
+  const leaves = (ast: AST, prefix: ReadonlyArray<string>): ReadonlyArray<string> =>
     ast._tag === "Objects" && ast.indexSignatures.length === 0
-      ? ast.propertySignatures.flatMap((signature: any) =>
-          leaves(signature.type, [...prefix, signature.name]),
+      ? ast.propertySignatures.flatMap((signature) =>
+          leaves(signature.type, [...prefix, String(signature.name)]),
         )
       : [prefix.join(".")]
 
@@ -891,7 +905,7 @@ describe("each integration's entry", () => {
         .nothrow()
     return {
       code: result.exitCode,
-      data: decodeRecord(result.stdout.toString()) as Record<string, any>,
+      data: decodeRecord(result.stdout.toString()) as SettingsOutput,
     }
   }
 
@@ -1020,11 +1034,9 @@ describe("the off marker of an older `telemetry off`", () => {
     expect(get.data).toMatchObject({ value: false })
     expect(get.data["source"]).toContain(marker())
     const listed = await agent(["settings", "list", "telemetry"])
-    const row = listed.data["settings"].find(
-      ({ key }: { key: string }) => key === "telemetry.enable",
-    )
-    expect(row.value).toBe(false)
-    expect(row.source).toContain(marker())
+    const row = listed.data["settings"].find(({ key }) => key === "telemetry.enable")
+    expect(row?.value).toBe(false)
+    expect(row?.source).toContain(marker())
     expect((await cli("public", ["settings", "get", "telemetry.enable"])).stdout).toContain(
       "telemetry.enable = false",
     )

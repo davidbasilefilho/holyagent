@@ -210,11 +210,16 @@ const viaHost = (argv: ReadonlyArray<string>, stdin?: unknown) =>
   )
 
 type Result = Awaited<ReturnType<typeof agent>>
-const data = (result: Result): Record<string, any> => {
+/** The parts of the agent CLI's output that the tests read. */
+interface Output {
+  readonly intents: ReadonlyArray<{ readonly ship?: string }>
+  readonly [key: string]: unknown
+}
+const data = (result: Result): Output => {
   expect(result.stderr).toBe("")
   expect(result.code).toBe(0)
   const at = result.stdout.indexOf("\nprompt:\n")
-  return decode(at === -1 ? result.stdout : result.stdout.slice(0, at + 1)) as Record<string, any>
+  return decode(at === -1 ? result.stdout : result.stdout.slice(0, at + 1)) as Output
 }
 const said = (result: Result) => `${result.stderr}${result.stdout}`
 
@@ -250,7 +255,7 @@ describe("ship timing through the CLI", () => {
   test("an Intent created without it behaves as before", async () => {
     const id = await create()
     expect(data(await agent("intent", "show", id))["ship"]).toBeUndefined()
-    expect(data(await agent("status"))["intents"][0]["ship"]).toBeUndefined()
+    expect(data(await agent("status"))["intents"][0]).not.toHaveProperty("ship")
   })
 
   test("the host protocol sets it as JSON and clears it with null", async () => {
@@ -406,7 +411,7 @@ describe("the native tools", () => {
     expect(created.ship).toBe("0.5.2")
     const moved = (await native("intent update", { ship: "whenever" })) as Record<string, unknown>
     expect(moved).toMatchObject({ ship: "whenever", revision: 1 })
-    expect((await native("status", {})) as Record<string, any>).toMatchObject({
+    expect((await native("status", {})) as Record<string, unknown>).toMatchObject({
       intents: [{ id: created.id, ship: "whenever" }],
     })
     const cleared = (await native("intent update", { ship: null })) as Record<string, unknown>

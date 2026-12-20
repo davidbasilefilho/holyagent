@@ -244,7 +244,9 @@ export const mergeConfigLayers = ({ userPath, user, projectPath, project }: Conf
         (error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message }),
       ),
     )
-    const config = yield* Schema.decodeUnknownEffect(Config)(written).pipe(
+    const config = yield* Schema.decodeUnknownEffect(Config, { onExcessProperty: "error" })(
+      written,
+    ).pipe(
       Effect.mapError(
         (error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message }),
       ),

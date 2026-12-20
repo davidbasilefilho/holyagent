@@ -879,6 +879,12 @@ describe("validation.yml", () => {
     ])
   })
 
+  test("has a job for each check the rulesets require, and version runs for pull requests into main", () => {
+    for (const id of ["check", "windows", "installers", "branch-model"])
+      expect(validation.jobs[id], id).toBeDefined()
+    expect(validation.jobs["version"]?.if).toContain("github.base_ref == 'main'")
+  })
+
   test("the exact preview event receipt uses only GitHub metadata and has no publication authority", () => {
     const job = validation.jobs["preview-evidence"]
     expect(job?.if).toBe(

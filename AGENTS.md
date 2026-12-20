@@ -14,7 +14,7 @@ HolyAgent is ergonomic for agents and for humans, human first: the history, the 
 ## Code
 
 - Use Effect for effects and errors, and model failures as tagged errors. In runtime and CLI source, compose with Effect instead of try/catch, `new Promise`, Promise statics or async functions; the linter enforces this (`.oxlintrc.json`). Call `Effect.runPromise` only at integration boundaries.
-- Use Effect Schema (`import { Schema } from "effect"`) at every data boundary: decode first with `onExcessProperty: "error"`, then validate domain rules.
+- Use Effect Schema (`import { Schema } from "effect"`) at every data boundary: decode first with `onExcessProperty: "error"` (`scripts/source-policy.test.ts` lists the decodes that stay open, with why), then validate domain rules.
 - Prefer Bun APIs over Node equivalents, and fall back to `node:` where Bun has none.
 - Use the Bun Shell `$` from "bun" wherever a process would be spawned.
 - Add only tools that do something Bun and the configured toolchain do not already do. Bun covers the runtime, dependency installation, tests, type checking (`bun check`, TypeScript 7.1), linting (`bun lint`, which reads `.oxlintrc.json` and loads `eslint-plugin-jsdoc` for `require-jsdoc`) and formatting (`bun fmt`, which reads `.oxfmtrc.json`).
@@ -24,7 +24,7 @@ HolyAgent is ergonomic for agents and for humans, human first: the history, the 
   - Prefer web-standard APIs (`fetch`, `Request`, `Response`, `URLSearchParams`) and Bun's own before `node:` modules.
   - Give a module one concern and a short plain name for the noun a reader would search, with no `Manager`, `Helper` or `Util` suffix. Return early on a guard, and let a comment give the reason.
   - Name a test as a short behavior phrase, call the public entry with real objects (a tiny helper beats a mock) and assert what a caller sees; every fix gets a regression test.
-  - Elysia's `try/catch`, `any`, `@ts-ignore`, namespaces and fixed test ports do not carry over. Where a cast is unavoidable, write `@ts-expect-error` with its reason on the same line.
+  - Elysia's `try/catch`, `any`, `@ts-ignore`, namespaces and fixed test ports do not carry over: lint and `scripts/source-policy.test.ts` fail on them, because a failure is a value and a test takes a free port. Where a cast is unavoidable, `@ts-expect-error` carries its reason.
 - For each published skill, review what its description says the skill does and the concrete situations where the model should load it. Distinguish neighboring skills when useful, with no required opening formula. Edit the canonical description and compare the generated integrations.
 
 ## Done
@@ -54,7 +54,7 @@ This repository's release convention includes CI checks; HolyAgent's instruction
 - A release PR into `main` comes from `dev` alone, with a strictly newer version; `branch-model` and `version` refuse anything else and say why. If strict ancestry cannot pass, stop promotion until the reconcile run on `main` has put `main` into `dev` (fix its failure and rerun it; when a rerun cannot succeed, use the recovery route in `docs/development.md`); never bypass protection by hand.
 - `.github/workflows/reconcile.yml` reconciles every squash (`docs/development.md`, "Reconciling after a squash"), so every PR, release PRs included, merges by squash and `allow_merge_commit` stays off. Its writes use a GitHub App token because pushes made with `GITHUB_TOKEN` start no workflow and cannot bypass the `dev` ruleset, where the App is the one bypass actor. Anyone who can merge to `dev` or `main` controls code that runs with the App key, and `dev` requires no approving review; treat that access as trust in the key, and rotate the key as `docs/development.md` says. Fix a failing reconcile run before opening the next release PR.
 - A publication failure alone does not require a new version. Diagnose and use the documented recovery for the exact artifact. Never downgrade or overwrite an immutable version. A source or artifact change after publication requires a new version through `dev`.
-- Protect `main` and `dev` (PRs only, no force push, no deletion; the reconcile App is the one bypass actor on `dev`) and `holyagent-*` tags (no update, no deletion). Required checks are the job ids `check`, `windows`, `installers` and `branch-model`, plus `version` on `main`. Renaming a job drops its check from protection until the ruleset names the new one.
+- Protect `main` and `dev` (PRs only, no force push, no deletion; the reconcile App is the one bypass actor on `dev`) and `holyagent-*` tags (no update, no deletion). `scripts/workflows.test.ts` pins the required check job ids. Renaming a job drops its check from protection until the ruleset names the new one.
 - Work branches run validation through their pull requests. Pushes to `main` and `dev` run validation before publication, which requires a protected branch. Development versions use the commit UTC time and short SHA. Tags never trigger publication.
 - External actions are pinned to a full commit SHA and only the jobs that tag and release hold `contents: write`, because a moving tag can change what runs with the repository's token; `scripts/workflows.test.ts` fails on a breach.
 
@@ -84,4 +84,4 @@ This repository's release convention includes CI checks; HolyAgent's instruction
 
 ## The README
 
-- Keep `README.md` to exactly these sections, in this order: `# HolyAgent` (what it is, as a pitch), `## How do I install it?` (quick install), `## Why HolyAgent?` (the reasons to use it), `## Development` (contributing and the gates), `## Special thanks` (inspirations and projects) and `## License` (points to `LICENSE`). The maintainer set this structure so a reader finds the same things in the same place; detail belongs in `docs/`, which the README links to rather than repeats, so the two cannot drift.
+- `scripts/readme.test.ts` pins the sections of `README.md`: the pitch, install, why, development, special thanks and license. The maintainer set this structure so a reader finds the same things in the same place; detail belongs in `docs/`, which the README links to rather than repeats, so the two cannot drift.

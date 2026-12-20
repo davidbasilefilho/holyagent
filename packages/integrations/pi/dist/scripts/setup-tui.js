@@ -8046,7 +8046,7 @@ var Config = Struct({
   routing: optionalKey2(RoutingSettings)
 });
 var ConfigFile = toEncoded2(Config);
-var defaultConfig = decodeUnknownEffect2(Config)({});
+var defaultConfig = decodeUnknownEffect2(Config, { onExcessProperty: "error" })({});
 var segmenter = new Intl.Segmenter;
 var cells = (text) => Bun.stringWidth(text);
 var graphemes = (text) => Array.from(segmenter.segment(text), (part) => part.segment);

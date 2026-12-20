@@ -924,7 +924,11 @@ describe("close without a report, and report matching", () => {
             report(...lines),
           ),
         accepted: async () =>
-          (data(await cli(["assignment", "show", id, "--full"])) as any).acceptance.criteria,
+          (
+            data(await cli(["assignment", "show", id, "--full"])) as {
+              acceptance: { criteria: unknown }
+            }
+          ).acceptance.criteria,
       }
     }
 

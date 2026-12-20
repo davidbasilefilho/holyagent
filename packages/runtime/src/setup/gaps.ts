@@ -5,7 +5,10 @@ import { optedOut } from "../telemetry/record.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { savedChannel } from "./channel.ts"
 import { type FoundGaps, setupLacks } from "./check.ts"
+import { userFiles } from "./environment.ts"
 import { integrationEnabled } from "./integration.ts"
+import { isJsonObject, readJsonObject } from "./json-file.ts"
+import { projectSettingsFiles } from "./scope.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -14,6 +17,9 @@ export const TELEMETRY_QUESTION = "telemetry"
 
 /** The name of the release channel question in {@link FoundGaps.questions}. */
 export const CHANNEL_QUESTION = "release channel"
+
+/** The Claude Code variable that overrides the effort of every specialist. */
+export const EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL"
 
 /**
  * The one detector of what Claude Code setup still has open, shared by the SessionStart hook and
@@ -43,4 +49,44 @@ export const setupGaps = (env: Env, cwd?: string): Effect.Effect<FoundGaps> =>
         ...(channel ? [CHANNEL_QUESTION] : []),
       ],
     }
+  })
+
+/**
+ * The finding `holyagent doctor` and `setup status` share when {@link EFFORT_VARIABLE} is set, in
+ * the process environment or in the `env` of the user, project or local settings of `cwd`, or
+ * undefined when it is not (an empty value counts as unset). The variable overrides the effort that
+ * each route sets for its specialist, and nothing in setup can repair it, so it is a finding for
+ * the person and not one of the {@link setupGaps}. A settings file that cannot be read adds
+ * nothing. With the Claude Code integration off it finds nothing. Reads files and writes nothing.
+ *
+ * @example
+ *   effortOverride({ HOME: home, CLAUDE_CODE_EFFORT_LEVEL: "max" }) // "CLAUDE_CODE_EFFORT_LEVEL is set in the environment; ..."
+ */
+export const effortOverride = (env: Env, cwd?: string): Effect.Effect<string | undefined> =>
+  Effect.gen(function* () {
+    if (!(yield* integrationEnabled(env, "claude"))) return undefined
+    const files = [
+      userFiles(env).settings,
+      ...(cwd === undefined ? [] : yield* projectSettingsFiles(cwd)),
+    ]
+    const inSettings = yield* Effect.all(
+      files.map((file) =>
+        readJsonObject(file).pipe(
+          Effect.map((settings) => {
+            const given = isJsonObject(settings["env"])
+              ? settings["env"][EFFORT_VARIABLE]
+              : undefined
+            return typeof given === "string" && given.trim() !== "" ? [`the env of ${file}`] : []
+          }),
+          Effect.orElseSucceed((): ReadonlyArray<string> => []),
+        ),
+      ),
+    )
+    const places = [
+      ...((env[EFFORT_VARIABLE] ?? "").trim() === "" ? [] : ["the environment"]),
+      ...inSettings.flat(),
+    ]
+    return places.length === 0
+      ? undefined
+      : `${EFFORT_VARIABLE} is set in ${places.join(" and ")}; it overrides the effort of every specialist, which the routes set, so unset it`
   })

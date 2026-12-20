@@ -12768,7 +12768,7 @@ var init_schema = __esm(() => {
     routing: optionalKey2(RoutingSettings)
   });
   ConfigFile = toEncoded2(Config);
-  defaultConfig = decodeUnknownEffect2(Config)({});
+  defaultConfig = decodeUnknownEffect2(Config, { onExcessProperty: "error" })({});
 });
 
 import { homedir as homedir2 } from "os";
@@ -12814,7 +12814,7 @@ var isRecord = (value) => typeof value === "object" && value !== null && !Array.
   return { userPath, user, projectPath, project };
 }), mergeConfigLayers = ({ userPath, user, projectPath, project }) => gen2(function* () {
   const written = yield* decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })(mergeFiles(user ?? {}, project ?? {})).pipe(mapError2((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
-  const config = yield* decodeUnknownEffect2(Config)(written).pipe(mapError2((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
+  const config = yield* decodeUnknownEffect2(Config, { onExcessProperty: "error" })(written).pipe(mapError2((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
   return { config, written };
 }), loadConfigWithSource = (sources) => readConfigLayers(sources).pipe(flatMap2(mergeConfigLayers)), loadConfig = (sources) => loadConfigWithSource(sources).pipe(map5(({ config }) => config)), decodeConfigFile = (path, value) => decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })(current(value)).pipe(mapError2((error) => new ConfigInvalid({ path, reason: error.message })));
 var init_load = __esm(() => {
@@ -32401,6 +32401,12 @@ var telemetryDecided = (env) => gen2(function* () {
 
 init_record2();
 init_channel();
+
+init_environment3();
+init_json_file();
+
+init_scope();
+
 var TELEMETRY_QUESTION = "telemetry";
 var CHANNEL_QUESTION = "release channel";
 var setupGaps = (env, cwd) => gen2(function* () {
