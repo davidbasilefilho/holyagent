@@ -9,7 +9,7 @@
   },
   "slug": "repair-the-security-review-findings-on",
   "objective": "Repair the security review findings on the settings answer, delete-branch ask and spawn lint change in this work tree (committed locally, dev merged in).",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Destructive-git detector (packages/runtime/src/vcs/destructive.ts): an unquoted $(...) and a Bash backtick substitution must be read as a substitution (as the double-quoted case already is via substitute), keeping the outer command intact, so `gh pr merge $(gh pr view --json number -q .number) --squash --delete-branch`, `gh pr merge $(echo 12) -d`, `git push $(echo origin) --force` and `git branch $(echo x) -D y` all ask. afterPrefixes must skip a `--` that follows env assignments, so `env GH_TOKEN=x -- gh pr merge 12 -d` and `env GIT_X=1 -- git reset --hard` ask. Add each to the ask tests; keep every existing test passing and the hook never denying.",
     "Spawn lint: add the named imports spawn and spawnSync from \"bun\" to the no-restricted-imports paths in .oxlintrc.json (the ratchet in scripts/source-policy.ts reuses the rules, so it counts them too); if oxlint can ban require(\"node:child_process\") or require(\"child_process\") with an existing rule, add it, otherwise name the gap in docs/development.md. Name in the DIRECT_SPAWNS reason for packages/integrations/pi/src/bash.ts that it runs model-chosen command text through a shell, which is that tool's purpose. Extend scripts/lint.test.ts for the new ban.",
@@ -68,7 +68,49 @@
     "agentId": "a6399c6cfb8123323",
     "model": "sonnet",
     "effort": "xhigh",
-    "startedAt": "2026-12-20T15:23:01.090Z"
+    "startedAt": "2026-12-20T15:23:01.090Z",
+    "finishedAt": "2026-12-20T15:36:27.369Z"
+  },
+  "result": "result: Unquoted substitutions and wrapper -- prefixes no longer hide destructive git or gh steps; the spawn lint bans spawn and spawnSync from bun and require of child_process; telemetry on/off require --user-answer on the agent CLI.\nevidence:\n1: destructive-git.test.ts adds the four brief commands plus backtick, nested and arithmetic substitutions and env/sudo -- prefixes; 15 of 176 fail on the pre-fix detector, all pass now; hook and Pi tests pass.\n2: .oxlintrc.json bans the bun named imports and require forms; scripts/lint.test.ts and source-policy.test.ts pass; docs/development.md names the remaining gaps; the bash.ts reason names the shell use.\n3: telemetry.ts and the new approval.ts refuse without an answer on the agent CLI; settings.test.ts covers refusal, the shown answer, the host surface and escaping; entry-profiles and open-intents tests pass.\n4: three build steps exit 0; bun check, repo-wide lint and fmt --check exit 0; 518 + 382 + 184 targeted tests pass.\nchecks-run: as above; full suite left to CI.\nchanged-paths: .oxlintrc.json, docs/{development,settings,telemetry}.md, packages/runtime/src/vcs/destructive.ts, packages/runtime/src/cli/{approval,settings,telemetry}.ts, tests, scripts/{lint.test,source-policy,source-policy.test}.ts, regenerated dist\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Every finding repaired with tests that fail on the previous code",
+    "criteria": [
+      {
+        "criterion": "Unquoted command substitutions and env -- prefixes no longer hide a destructive git or gh step, covered by ask tests that fail on the previous detector",
+        "support": "destructive-git.test.ts adds the four brief commands plus backtick, nested and arithmetic substitutions and env/sudo -- prefixes; 15 of 176 fail on the pre-fix detector, all pass now; hook and Pi tests pass."
+      },
+      {
+        "criterion": "Lint and the ratchet flag spawn and spawnSync imported from bun, the require gap is closed or documented, and the bash.ts reason names the shell use",
+        "support": ".oxlintrc.json bans the bun named imports and require forms; scripts/lint.test.ts and source-policy.test.ts pass; docs/development.md names the remaining gaps; the bash.ts reason names the shell use."
+      },
+      {
+        "criterion": "telemetry on and off refuse an agent run without --user-answer and leave the public and host surfaces unblocked, covered by tests",
+        "support": "telemetry.ts and the new approval.ts refuse without an answer on the agent CLI; settings.test.ts covers refusal, the shown answer, the host surface and escaping; entry-profiles and open-intents tests pass."
+      },
+      {
+        "criterion": "Generated outputs rebuilt; bun check, repo-wide bun lint and bun fmt --check pass; the targeted destructive-git, settings, telemetry, lint, source-policy, hooks and plugin tests pass",
+        "support": "three build steps exit 0; bun check, repo-wide lint and fmt --check exit 0; 518 + 382 + 184 targeted tests pass."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "as above; full suite left to CI."
+      },
+      {
+        "label": "changed-paths",
+        "support": ".oxlintrc.json, docs/{development,settings,telemetry}.md, packages/runtime/src/vcs/destructive.ts, packages/runtime/src/cli/{approval,settings,telemetry}.ts, tests, scripts/{lint.test,source-policy,source-policy.test}.ts, regenerated dist"
+      }
+    ]
+  },
+  "usage": {
+    "input": 416,
+    "cacheRead": 38398011,
+    "cacheWrite": 553270,
+    "output": 180767,
+    "calls": 206,
+    "apiEquivalentUsd": 7.861383
   },
   "createdAt": "2026-12-20T15:23:01.090Z"
 }
