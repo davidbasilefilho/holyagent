@@ -7,7 +7,17 @@ import { type Browser, chromium, type Page } from "playwright"
 
 import { sha256 } from "./assets.ts"
 import { BenchmarkFile, CaptureFailed } from "./errors.ts"
-import { type Gate, VISION_COUNT, type WebCaptureReport, WIDTHS } from "./schema.ts"
+import {
+  type AccessibilityScan,
+  type AccessibilityViolation,
+  type Gate,
+  isSerious,
+  MOBILE_WIDTH,
+  TARGET_SIZE_RULE,
+  VISION_COUNT,
+  type WebCaptureReport,
+  WIDTHS,
+} from "./schema.ts"
 import { CAPTURES_DIR, ensureDirectory, removePath } from "./store.ts"
 
 /** The project scripts the command gates run; the starter defines all three. */
@@ -252,18 +262,18 @@ export interface VisionLoad {
   readonly placeholder: boolean
   readonly textLength: number
   readonly crashed: boolean
-  readonly serious: ReadonlyArray<string>
 }
 
-/** What the browser phase saw: loads, console messages and the video. */
+/** What the browser phase saw: loads, axe scans, console messages and the video. */
 export interface BrowserObservations {
   readonly loads: ReadonlyArray<VisionLoad>
+  /** Every axe scan: each vision as it loaded at each width, then after the video's interaction. */
+  readonly scans: ReadonlyArray<AccessibilityScan>
   readonly consoleErrors: ReadonlyArray<string>
   readonly video: string | undefined
 }
 
 const MIN_TEXT = 40
-const SERIOUS = new Set(["serious", "critical"])
 
 /** Whether a load shows a designed page: no placeholder, some text, no uncaught exception. */
 const renders = (load: VisionLoad) =>
@@ -272,13 +282,32 @@ const renders = (load: VisionLoad) =>
 const unique = <A>(values: ReadonlyArray<A>) => [...new Set(values)]
 
 /**
- * The console, axe and visions gates from what the browser saw. The visions gate asks for every
- * vision to render at every width and for the five to look different from each other at the widest
- * width (identical screenshots mean one design copied five times).
+ * The serious or critical violations the axe gate fails on, one line each: those of the pages as
+ * they loaded, found by axe's default rules. The touch-target rule and the scans after the
+ * interaction are recorded but left out, so the gate stays as strict as it was in the rounds
+ * captured before them and the rounds stay comparable.
+ */
+const seriousFindings = (scans: ReadonlyArray<AccessibilityScan>) =>
+  scans
+    .filter((scan) => scan.state === "loaded")
+    .flatMap((scan) =>
+      scan.violations
+        .filter((violation) => isSerious(violation) && violation.rule !== TARGET_SIZE_RULE)
+        .map(
+          (violation) =>
+            `vision ${scan.vision} at ${scan.width}px: ${violation.rule} (${violation.impact}) on ${violation.elements} element(s)`,
+        ),
+    )
+
+/**
+ * The console, axe and visions gates from what the browser saw. The axe gate fails on a serious or
+ * critical violation of the loaded pages (see {@link seriousFindings}). The visions gate asks for
+ * every vision to render at every width and for the five to look different from each other at the
+ * widest width (identical screenshots mean one design copied five times).
  */
 export const browserGates = (seen: BrowserObservations, durationMs: number) => {
   const errors = unique(seen.consoleErrors)
-  const serious = unique(seen.loads.flatMap((load) => load.serious))
+  const serious = unique(seriousFindings(seen.scans))
   const broken = seen.loads.filter((load) => !renders(load))
   const widest = Math.max(...WIDTHS)
   const identical: Array<string> = []
@@ -347,9 +376,43 @@ const listen = (page: Page, label: () => string, errors: Array<string>) => {
   )
 }
 
-/** Loads each vision at each width: a full-page screenshot, the page's text and an axe pass. */
+/** A selector as axe gives it: one string, or a path through shadow roots as several. */
+const selectorOf = (target: ReadonlyArray<string | ReadonlyArray<string>>) =>
+  target.map((part) => (typeof part === "string" ? part : part.join(" "))).join(" ")
+
+/** How many selectors of a violation's elements a scan keeps; the first few find the problem. */
+const TARGET_LIMIT = 5
+
+const violationOf = (
+  result: Awaited<ReturnType<AxeBuilder["analyze"]>>["violations"][number],
+): AccessibilityViolation => ({
+  rule: result.id,
+  ...(result.impact === undefined || result.impact === null ? {} : { impact: result.impact }),
+  help: result.help,
+  elements: result.nodes.length,
+  targets: result.nodes.slice(0, TARGET_LIMIT).map((node) => selectorOf(node.target)),
+})
+
+/**
+ * Runs axe on the page as it is and gives what it found. At the mobile width the touch-target rule
+ * (`target-size`, WCAG 2.5.8) runs too: axe keeps it off by default, and it asks for a 24 px target
+ * or the space around one, which a pointer on a desktop does not need.
+ */
+export const scanPage = async (
+  page: Page,
+  spot: Pick<AccessibilityScan, "vision" | "width" | "state">,
+): Promise<AccessibilityScan> => {
+  const targetSize = spot.width === MOBILE_WIDTH
+  const axe = new AxeBuilder({ page })
+  if (targetSize) axe.options({ rules: { [TARGET_SIZE_RULE]: { enabled: true } } })
+  const results = await axe.analyze()
+  return { ...spot, targetSize, violations: results.violations.map(violationOf) }
+}
+
+/** Loads each vision at each width: a full-page screenshot, the page's text and an axe scan. */
 const photograph = async (browser: Browser, base: string, captures: string) => {
   const loads: Array<VisionLoad> = []
+  const scans: Array<AccessibilityScan> = []
   const consoleErrors: Array<string> = []
   for (const width of WIDTHS) {
     const context = await browser.newContext({ viewport: { width, height: 900 } })
@@ -371,7 +434,7 @@ const photograph = async (browser: Browser, base: string, captures: string) => {
       }))
       const file = `${CAPTURES_DIR}/vision-${vision}-${width}.png`
       const png = await page.screenshot({ fullPage: true, path: join(captures, `..`, file) })
-      const axe = await new AxeBuilder({ page }).analyze()
+      scans.push(await scanPage(page, { vision, width, state: "loaded" }))
       loads.push({
         vision,
         width,
@@ -380,17 +443,11 @@ const photograph = async (browser: Browser, base: string, captures: string) => {
         placeholder: facts.placeholder,
         textLength: facts.textLength,
         crashed,
-        serious: axe.violations
-          .filter((violation) => SERIOUS.has(violation.impact ?? ""))
-          .map(
-            (violation) =>
-              `vision ${vision} at ${width}px: ${violation.id} (${violation.impact}) on ${violation.nodes.length} element(s)`,
-          ),
       })
     }
     await context.close()
   }
-  return { loads, consoleErrors }
+  return { loads, scans, consoleErrors }
 }
 
 const INTERACTIVE =
@@ -398,16 +455,21 @@ const INTERACTIVE =
 const HOVERABLE = `a[href], ${INTERACTIVE}`
 const PAUSE_MS = 350
 
+/** The desktop viewport the interaction is recorded in. */
+const VIDEO_SIZE = { width: 1280, height: 800 }
+
 /**
  * Records a short desktop video of a person using each vision: the page scrolled down and back, the
- * keyboard moved through the focus order, and a few controls hovered and pressed. A control that
- * cannot be pressed is skipped; whatever the interaction logs to the console is kept.
+ * keyboard moved through the focus order, and a few controls hovered and pressed, then scans the
+ * page in the state that left it. A control that cannot be pressed is skipped; whatever the
+ * interaction logs to the console is kept.
  */
 const interact = async (browser: Browser, base: string, captures: string) => {
   const consoleErrors: Array<string> = []
+  const scans: Array<AccessibilityScan> = []
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    recordVideo: { dir: join(captures, "video"), size: { width: 1280, height: 800 } },
+    viewport: VIDEO_SIZE,
+    recordVideo: { dir: join(captures, "video"), size: VIDEO_SIZE },
   })
   const page = await context.newPage()
   let where = ""
@@ -433,6 +495,7 @@ const interact = async (browser: Browser, base: string, captures: string) => {
       await target.click({ timeout: 1000 }).catch(() => undefined)
       await page.waitForTimeout(PAUSE_MS)
     }
+    scans.push(await scanPage(page, { vision, width: VIDEO_SIZE.width, state: "interacted" }))
   }
   const video = page.video()
   await page.close()
@@ -443,6 +506,7 @@ const interact = async (browser: Browser, base: string, captures: string) => {
   await removePath(join(captures, "video")).pipe(Effect.runPromise)
   return {
     consoleErrors,
+    scans,
     video: source === undefined ? undefined : `${CAPTURES_DIR}/interaction.webm`,
   }
 }
@@ -450,9 +514,11 @@ const interact = async (browser: Browser, base: string, captures: string) => {
 /**
  * Captures a finished run: the build, type-check and lint gates on the agent's folder, then, from
  * the built app served locally, a full-page screenshot of each of the five visions at three widths,
- * an axe pass on each, and a short interaction video; the console, axe and visions gates come from
- * what the browser saw. A failed build leaves the browser gates skipped, since there is no app to
- * open. Nothing in the report is judged beyond these automatic gates.
+ * an axe scan on each (the touch-target rule too at the mobile width), and a short interaction
+ * video with one more scan of each vision after it; the console, axe and visions gates come from
+ * what the browser saw, and the scans are stored whole under `accessibility`. A failed build leaves
+ * the browser gates skipped, since there is no app to open. Nothing in the report is judged beyond
+ * these automatic gates.
  */
 export const captureRun = (options: CaptureOptions) =>
   Effect.gen(function* () {
@@ -493,6 +559,7 @@ export const captureRun = (options: CaptureOptions) =>
             })
             const seen: BrowserObservations = {
               loads: shots.loads,
+              scans: [...shots.scans, ...clip.scans],
               consoleErrors: [...shots.consoleErrors, ...clip.consoleErrors],
               video: clip.video,
             }
@@ -519,6 +586,7 @@ export const captureRun = (options: CaptureOptions) =>
         file: load.screenshot,
       })),
       ...(browser?.seen.video === undefined ? {} : { video: browser.seen.video }),
+      ...(browser === undefined ? {} : { accessibility: browser.seen.scans }),
     }
     return report
   })
