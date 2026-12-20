@@ -433,11 +433,21 @@ export const renderPiPackages = (table: Readonly<Record<string, string>>): strin
 /**
  * The newest release line (by major version) a registry package may move to. solid-js is held at
  * major 1: the newest @opentui/solid (0.9.2) declares a peer dependency on solid-js ^1.9.12, and
- * solid-js 2.0 fails at import time (it removed onMount), so 1.x is the newest usable line. The cap
+ * solid-js 2.0 fails at import time (it removed onMount), so 1.x is the newest usable line.
+ *
+ * @journeyapps/wa-sqlite is held at major 1: @tanstack/browser-db-sqlite-persistence (designbench)
+ * declares a peer dependency on it of ^1.4.1, so 2.x would break that peer. @babel/core is held
+ * at major 7: babel-plugin-react-compiler 1.0.0, the newest, builds on @babel/types 7 and under Babel
+ * 8 refuses every component with a default in its props pattern ("Expected object property value to
+ * be an LVal, got: AssignmentPattern"), so the compiler would skip them. The cap
  * applies both when the registry release is selected and when the range is computed, so a manifest
  * already on a capped-out line moves back down to the capped line.
  */
-export const MAJOR_CAP: Readonly<Record<string, number>> = { "solid-js": 1 }
+export const MAJOR_CAP: Readonly<Record<string, number>> = {
+  "solid-js": 1,
+  "@journeyapps/wa-sqlite": 1,
+  "@babel/core": 7,
+}
 
 /**
  * The version specifier a package dependency moves to: the caret range of {@link nextRange}, except

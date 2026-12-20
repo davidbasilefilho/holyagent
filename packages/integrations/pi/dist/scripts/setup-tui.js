@@ -7363,14 +7363,14 @@ var FFF_NATIVE_HOSTS = [
 
 var pi_packages_default = {
   "pi-provider-kimi-code": "^0.6.0",
-  "@tintinweb/pi-subagents": "^0.26.0",
+  "@tintinweb/pi-subagents": "^0.27.0",
   "billion-context": "^0.1.0",
   "@juicesharp/rpiv-todo": "^2.0.0",
   "@juicesharp/rpiv-ask-user-question": "^2.0.0",
   "@aliou/pi-processes": "^0.14.0",
-  "pi-web-kit": "^0.5.0",
-  "@ff-labs/pi-fff": "^0.11.0",
-  "@opencode/browse": "^0.3.0",
+  "pi-web-kit": "^0.6.0",
+  "@ff-labs/pi-fff": "^0.12.0",
+  "@opencode/browse": "^0.5.0",
   "@z_ai/mcp-server": "^0.1.0"
 };
 
