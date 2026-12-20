@@ -37243,8 +37243,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one (\`git worktree add -b <name> <path> <start>\`, named and started as the \`version-control\` skill says), then read, edit, commit and push only there. Name it by the repo's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name.
-- If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
+- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one (\`git worktree add -b <name> <path> <start>\`, named and started as the \`version-control\` skill says), then read, edit, commit and push only there.- If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
 
 var recover_work_default = `## Recover existing work
@@ -37424,8 +37423,7 @@ Finish the authorized work first, so that an approval the rules reserve is the l
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns: a cloud session starts on one the platform created, such as \`claude/<name>\`, whose name carries no meaning; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, as the \`version-control\` skill says, then read, edit, commit and push only there. Name it by the repo's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name.
-- If that push is refused, stop, report and ask through the structured question tool whether to push to the assigned branch. It is never a default; park it when the user is away.
+- Never work on a branch the platform assigns: a cloud session starts on one the platform created, such as \`claude/<name>\`, whose name carries no meaning; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, as the \`version-control\` skill says, then read, edit, commit and push only there.- If that push is refused, stop, report and ask through the structured question tool whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
 
 var recover_work_default2 = `## Recover existing work
@@ -37620,8 +37618,7 @@ Finish the authorized work first, so that an approval the rules reserve is the l
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns: a cloud session starts on one the platform created, such as \`claude/<name>\`, whose name carries no meaning; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one (\`git worktree add -b <name> <path> <start>\`, named and started as the \`version-control\` skill says), then read, edit, commit and push only there. Name it by the repo's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name.
-- If that push is refused, stop, report and ask through the structured question tool whether to push to the assigned branch. It is never a default; park it when the user is away.
+- Never work on a branch the platform assigns: a cloud session starts on one the platform created, such as \`claude/<name>\`, whose name carries no meaning; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one (\`git worktree add -b <name> <path> <start>\`, named and started as the \`version-control\` skill says), then read, edit, commit and push only there.- If that push is refused, stop, report and ask through the structured question tool whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
 
 var recover_work_default3 = `## Recover existing work
@@ -37801,8 +37798,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the \`version-control\` skill says, then read, edit, commit and push only there. Name it by the repo's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name.
-- If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
+- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the \`version-control\` skill says, then read, edit, commit and push only there.- If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
 
 var recover_work_default4 = `## Recover existing work
@@ -37968,8 +37964,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one (\`git worktree add -b <name> <path> <start>\`, named and started as the \`version-control\` skill says), then read, edit, commit and push only there. Name it by the repo's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name.
-- If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
+- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one (\`git worktree add -b <name> <path> <start>\`, named and started as the \`version-control\` skill says), then read, edit, commit and push only there.- If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
 
 var recover_work_default5 = `## Recover existing work

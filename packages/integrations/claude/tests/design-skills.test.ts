@@ -340,3 +340,32 @@ describe("the rendered-design audit in every published skill", () => {
     })
   }
 })
+
+describe("the hover-diff and narrow-column checks in every published skill", () => {
+  for (const family of FAMILIES) {
+    test(`${family} asks every platform skill for distinct hover and pressed states and the web skill for a measured use of the desktop width`, () => {
+      const host = family === "claude-5.5" ? "claude" : "pi"
+      const body = (name: string) =>
+        read(
+          `packages/integrations/${host}/dist/${host === "claude" ? "holyagent/skills/" : `skills/${family}/`}${name}/SKILL.md`,
+        )
+      for (const name of DESIGN_SKILLS)
+        for (const part of [
+          "Every interactive element has distinct hover (where the platform has a pointer) and pressed states",
+          "capture the element at rest, hovered and pressed",
+          "report every element whose captures match",
+        ])
+          expect({ name, part, found: body(name).includes(part) }).toEqual({
+            name,
+            part,
+            found: true,
+          })
+      for (const part of [
+        "the layout uses the available width instead of a narrow column with large empty margins",
+        "at a desktop viewport (for example 1440 px), measure the main content's width against the viewport",
+        "report a narrow column that leaves empty space the design does not justify",
+      ])
+        expect({ part, found: body("web-design").includes(part) }).toEqual({ part, found: true })
+    })
+  }
+})

@@ -76,7 +76,7 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 ### Quality floor, unannounced
 
 - Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. Symptom: a lone accent, such as one button in a color used nowhere else.
-- Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
+- Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content. Every interactive element has distinct hover (where the platform has a pointer) and pressed states, verified by a hover-diff check: capture the element at rest, hovered and pressed, confirm each state differs visibly from the others, and report every element whose captures match. Symptom: a button, link, card or row that looks the same hovered, pressed and at rest.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a role and a name that contains its visible label, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. Voice-control users say the label they see, so an accessible label adds to the visible words and never replaces them with others (WCAG 2.5.3 Label in Name); where the platform has an automated accessibility scan, run it at every size to find a mismatch. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
@@ -125,6 +125,7 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - Body text measure is 65 to 75 characters, and a line never spans a wide screen. A serif body face tolerates a somewhat longer measure but wants extra leading compared with a sans. (default)
 - Set section spacing in one place and keep selector specificity flat, so a class rule and an element rule never override each other's padding or margin. Symptom: uneven or doubled gaps between sections.
 - The layout holds from phone width to desktop with no horizontal scroll or clipped content.
+- At desktop widths the layout uses the available width instead of a narrow column with large empty margins. Narrow-column check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
 
 ### Actions and hierarchy
 
