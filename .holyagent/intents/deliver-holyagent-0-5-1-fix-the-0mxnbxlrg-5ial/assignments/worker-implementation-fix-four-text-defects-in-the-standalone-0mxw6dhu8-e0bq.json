@@ -1,0 +1,80 @@
+{
+  "id": "assignment-0mxw6dhu8-e0bq",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "holyagent:default-writer",
+    "kind": "writer"
+  },
+  "slug": "fix-four-text-defects-in-the-standalone",
+  "objective": "Fix four text defects in the standalone skill plugins found by the standalone assessment (A1 to A4).",
+  "state": "Running",
+  "scope": [
+    "A1: SKILL_DESCRIPTIONS.hillclimb in packages/runtime/src/instructions/skill-catalog.ts ends 'and how to save a loop for reuse', but the save procedure is in a holyagent-only block of the hillclimb skill source, so every standalone copy promises a section it lacks. Drop the phrase from the shared description (the HolyAgent body still explains saving).",
+    "A2: docs/install/claude-code.md around line 112 says only state-mode is not published on its own; docs/owned-skills.md lists six root-internal skills. Reword to point to the root-internal list in docs/owned-skills.md instead of naming one skill.",
+    "A3: the standalone copy of babysit (packages/runtime/src/instructions/babysit.md, 'After an authorized merge' and the take-over bullet) has no rule that a merged PR's branches stay unless the user asks to delete them, nor that a force push or other destructive Git step needs the user's ask; the HolyAgent copy gets both from the root. Add one short sentence in a standalone-only block so the HolyAgent copy is unchanged.",
+    "A4: the prompting category text in SKILL_CATEGORIES (packages/runtime/src/instructions/skills.ts around lines 349-351) reads as if it covers any model family, but each host ships its own family's guidance. Reword to say it holds the host's own model family's guidance.",
+    "Rebuild the generated plugins with bunx --no-install mise run build and include the generated output in the changed paths."
+  ],
+  "constraints": [
+    "Maintainer (verbatim): 'Merge PRs into dev when merge ready; merging dev into main, publishing and pushing to a base branch wait for my yes.'",
+    "Validation runs in CI: run only the targeted tests of what you change locally; leave the full suite, repo-wide lint, type-check and format check to CI.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths.",
+    "Work in /home/user/holyagent-fix-standalone-skill-text; put Bun on PATH with export PATH=/tmp/claude-0/s/524566509227/scratchpad/bin:$PATH. Load the write-skills skill before editing skill text."
+  ],
+  "criteria": [
+    {
+      "text": "The shared hillclimb description no longer promises saving a loop, and no shipped standalone hillclimb description contains it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "docs/install/claude-code.md no longer says state-mode is the only unpublished skill and points to the root-internal list",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The standalone babysit copy on Claude, Codex and Pi keeps branches unless asked and asks before destructive Git, while the HolyAgent babysit copy is unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The prompting category text says it carries the host's own model family's guidance",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Targeted tests for the touched code pass locally (standalone parity, skills and skill catalog tests) and the generated plugins are rebuilt",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Only the four defects change; no other wording or feature",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "changed paths",
+    "targeted test output",
+    "grep of the shipped copies"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "docs/install/claude-code.md",
+    "packages/integrations/claude/dist",
+    "packages/integrations/pi/dist",
+    "packages/integrations/pi/dist-standalone",
+    "packages/runtime/src/setup/codex",
+    ".claude-plugin/marketplace.json"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T18:24:12.176Z"
+  },
+  "createdAt": "2026-12-20T18:24:12.176Z"
+}
