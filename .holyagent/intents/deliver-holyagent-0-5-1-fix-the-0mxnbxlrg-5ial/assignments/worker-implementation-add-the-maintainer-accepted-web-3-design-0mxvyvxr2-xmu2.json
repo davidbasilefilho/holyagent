@@ -1,0 +1,72 @@
+{
+  "id": "assignment-0mxvyvxr2-xmu2",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "instruction writer",
+    "kind": "writer",
+    "focus": "the accepted web-3 design rules and two audit moves"
+  },
+  "slug": "add-the-maintainer-accepted-web-3-design",
+  "objective": "Add the maintainer-accepted web-3 design proposal to HolyAgent's instructions in the requirements and all six model families, delete R-LEASE-DIRECT, and move R-BRANCH-NAMING into the version-control skill.",
+  "state": "Running",
+  "scope": [
+    "Web-3 proposal, accepted verbatim by the maintainer ('Aceitar'): (1) every interactive element has distinct hover and pressed states, verified by a hover-diff check: capture the element at rest, hovered and pressed and confirm each state differs visibly, reporting any element whose captures match; (2) at desktop widths the layout uses the available width instead of a narrow column with large empty margins, verified by a narrow-column check: at a desktop viewport (for example 1440 px) measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify. Source of the problem: the human evaluation of round 2026-12-web-3 (empty space, missing hover states); see benchmark/rounds/2026-12-web-3/judge/report.md and docs/benchmark.md. Place the rules where they belong (design-core and/or the web-design skill requirements, the mobile/desktop skills only where the state or width rule applies there) by the requirements skill (.claude/skills/requirements/SKILL.md): requirement lines, scaffold if a file is new, translate per each family guide.md, cover each id in coverage.ts.",
+    "Delete R-LEASE-DIRECT (packages/runtime/src/instructions/requirements/root/assignments.md) with its translations and coverage entries in every family; the heavy-check lease guidance it duplicated stays where the orchestration skill or the CLI already carries it.",
+    "Move R-BRANCH-NAMING from requirements/root/identity.md into requirements/skills/version-control/SKILL.md (replace its See: reference there with the requirement), move each family's translation from root text into its version-control skill, and point coverage at the new files. Keep the root text's pointer to the version-control skill so branch work still loads it.",
+    "Run bunx --no-install mise run build is unavailable here (mise missing): run the build steps the mise build task lists directly with bun so the generated plugin, Pi and Codex outputs match, and update tests that pin moved or deleted text (packages/runtime/tests, packages/integrations/*/tests, scripts/*.test.ts) without weakening safety assertions. Keep the root core within its sessioncontext.test.ts budget."
+  ],
+  "constraints": [
+    "Maintainer (verbatim): 'Merge PRs into dev when merge ready; merging dev into main, publishing and pushing to a base branch wait for my yes.'",
+    "Standing rule (verbatim intent): validation runs in CI; locally run only the targeted tests of what you changed, never the full suite.",
+    "Follow AGENTS.md (code rules, requirements skill for instruction changes, JSDoc, Effect, Schema, behavior-phrase tests with real objects).",
+    "Make no version-control writes (no commit, branch, push, stash or checkout) and no edits under .git/ or .holyagent/; report changed paths.",
+    "Maintainer (verbatim, on the audit calls): 'regras de branch tudo bem. mas mergeability / aceito' and 'aceito com o que falei em mente'."
+  ],
+  "criteria": [
+    {
+      "text": "The hover/pressed-state rule with its hover-diff check and the desktop-width rule with its narrow-column check exist as requirements and are translated in all six families with coverage entries",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "R-LEASE-DIRECT is gone from requirements, families, coverage and tests, with no dangling reference",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "R-BRANCH-NAMING lives in the version-control skill in requirements and every family, the root still points branch work at that skill, and coverage points at the new files",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Generated integrations are rebuilt and match the sources; bun check, bun lint and bun fmt --check pass on changed files; the instruction, requirements, coverage, plugin and sessioncontext tests pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/src/setup/codex",
+    "packages/runtime/tests",
+    "packages/integrations/claude",
+    "packages/integrations/pi",
+    "packages/integrations/codex",
+    ".claude-plugin",
+    "scripts/root-question-policy.test.ts",
+    "scripts/search-policy.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T14:54:35.678Z"
+  },
+  "createdAt": "2026-12-20T14:54:35.678Z"
+}
