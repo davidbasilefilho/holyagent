@@ -10,7 +10,7 @@
   },
   "slug": "replace-instruction-text-that-a-check",
   "objective": "Replace instruction text that a check can enforce with the check: add each lint rule, test or doctor finding below, fix what it finds, then shorten the matching rule in AGENTS.md or the HolyAgent requirements and family text to its reason, so the behavior is enforced by code instead of prose.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "R-EFFORT-TEXT (instruction-writing skill): add patterns for 'think (hard|carefully|harder|deeply)' and 'maximum/max effort' to FRICTION in packages/runtime/tests/friction.test.ts, which already bans boosters in model-facing text (packages/runtime/tests/instruction-behavior.test.ts checks only the root today); then shorten R-EFFORT-TEXT in requirements and every family to what the test cannot see.",
     "R-MATERIAL (shared/materiality.md): extend the once-only test in packages/runtime/tests/instructions.test.ts (the one asserting writing and state records are stated once) to the materiality sentence; then drop the rule's 'no other source restates it' clause.",
@@ -74,7 +74,61 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-20T00:57:33.218Z"
+    "startedAt": "2026-12-20T00:57:33.218Z",
+    "finishedAt": "2026-12-20T01:22:46.626Z"
+  },
+  "result": "result: Every listed rule has its check, each shown failing on a planted violation; the matching text is shortened; 85 production Schema decodes without onExcessProperty are recorded per file with reasons in OPEN_DECODES (a ratchet that only shrinks) instead of being made strict.\n\nevidence:\n1: Checks and plants: lint rules (4 errors on a scratch file; lint.test.ts fails without the rules), friction patterns (12 hits before the rewrite), materiality once-check, skill length and reference links, the effort-override finding, README headings, required job ids, the decode and fixed-port scans; all plants removed.\n2: AGENTS.md bullets (Schema, Elysia, required checks, README), docs/usage.md and the four requirements and their family text are shortened; R-CTX-ENV for claude-5.5 moves to carriedBy gaps.ts. The root restored the non-Claude \"set no environment variable or flag that overrides it\" clause, which nothing enforces there.\n3: After the root's mise build: bun check no type errors in 1,032 files, bun lint exit 0, bun fmt --check passes on 1,784 files, 4,675 targeted tests pass with 0 fail. Overrides are only the OPEN_DECODES and PORT_FIXTURES lists, each entry with its reason.\n4: Changes are the checks, the fixes they needed (9 any in tests, 3 strict decodes whose input was already strict), AGENTS.md, docs/usage.md, requirement and family text, coverage.ts and generated outputs; left-out items untouched.\n5: Effect for the finding, JSDoc on exports, behavior-phrase test names; tests call public entries.\nchecks-run: as in evidence 3.\nchanged-paths: .oxlintrc.json, scripts/{source-policy.ts,source-policy.test.ts,lint.test.ts,readme.test.ts,workflows.test.ts,npm-preview.ts}, packages/core/src/config/{schema,load}.ts, packages/runtime/src/setup/{gaps,status}.ts, packages/runtime/src/cli/setup.ts, packages/runtime/tests/*, AGENTS.md, docs/usage.md, instruction text, coverage.ts, generated outputs.\ndiff-file: working tree on feat/prompt-audit-checks.\nplanted-violations: as in evidence 1.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Checks added and proven on planted violations; whole-tree gates and 4675 targeted tests pass after the root's build; open decodes recorded as a shrinking ratchet; the root restored the unenforced non-Claude effort clause",
+    "criteria": [
+      {
+        "criterion": "Each listed rule has its check (lint rule, test or doctor finding), and each check fails on a planted violation and passes on the tree",
+        "support": "Checks and plants: lint rules (4 errors on a scratch file; lint.test.ts fails without the rules), friction patterns (12 hits before the rewrite), materiality once-check, skill length and reference links, the effort-override finding, README headings, required job ids, the decode and fixed-port scans; all plants removed."
+      },
+      {
+        "criterion": "The matching AGENTS.md bullets and requirement and family text are shortened to their reasons, with coverage entries moved to carriedBy where code now enforces the rule",
+        "support": "AGENTS.md bullets (Schema, Elysia, required checks, README), docs/usage.md and the four requirements and their family text are shortened; R-CTX-ENV for claude-5.5 moves to carriedBy gaps.ts. The root restored the non-Claude \"set no environment variable or flag that overrides it\" clause, which nothing enforces there."
+      },
+      {
+        "criterion": "bun check and bun lint pass on the whole tree with the new rules, and the targeted tests pass; any override is the narrowest possible and carries its reason",
+        "support": "After the root's mise build: bun check no type errors in 1,032 files, bun lint exit 0, bun fmt --check passes on 1,784 files, 4,675 targeted tests pass with 0 fail. Overrides are only the OPEN_DECODES and PORT_FIXTURES lists, each entry with its reason."
+      },
+      {
+        "criterion": "Only the listed checks, the code fixes they require, AGENTS.md, docs/usage.md, the requirement and family text, coverage.ts and generated outputs change; the left-out items are untouched",
+        "support": "Changes are the checks, the fixes they needed (9 any in tests, 3 strict decodes whose input was already strict), AGENTS.md, docs/usage.md, requirement and family text, coverage.ts and generated outputs; left-out items untouched."
+      },
+      {
+        "criterion": "New code follows AGENTS.md: Effect, Schema at boundaries, JSDoc on exports, behavior-phrase test names",
+        "support": "Effect for the finding, JSDoc on exports, behavior-phrase test names; tests call public entries."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "as in evidence 3."
+      },
+      {
+        "label": "changed-paths",
+        "support": ".oxlintrc.json, scripts/{source-policy.ts,source-policy.test.ts,lint.test.ts,readme.test.ts,workflows.test.ts,npm-preview.ts}, packages/core/src/config/{schema,load}.ts, packages/runtime/src/setup/{gaps,status}.ts, packages/runtime/src/cli/setup.ts, packages/runtime/tests/*, AGENTS.md, docs/usage.md, instruction text, coverage.ts, generated outputs."
+      },
+      {
+        "label": "diff-file",
+        "support": "working tree on feat/prompt-audit-checks."
+      },
+      {
+        "label": "planted-violations",
+        "support": "as in evidence 1."
+      }
+    ]
+  },
+  "usage": {
+    "input": 264,
+    "cacheRead": 21821953,
+    "cacheWrite": 265891,
+    "output": 96100,
+    "calls": 132,
+    "apiEquivalentUsd": 4.207287
   },
   "createdAt": "2026-12-20T00:57:33.218Z"
 }
