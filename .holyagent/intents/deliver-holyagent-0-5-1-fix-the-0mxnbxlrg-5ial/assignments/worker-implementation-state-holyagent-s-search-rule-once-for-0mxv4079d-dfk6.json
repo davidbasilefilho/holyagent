@@ -10,7 +10,7 @@
   },
   "slug": "state-holyagent-s-search-rule-once-for",
   "objective": "State HolyAgent's search rule once for the root and every specialist: merge R-SEARCH (root/search.md) and R-S-SEARCH (specialist text) into one shared source that both roles embed, the way shared/precedence.md, shared/writing.md and shared/records.md already serve both, in requirements/ and in every listed family.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "R-SEARCH lives in requirements/root/search.md and each family's root/search.md; R-S-SEARCH lives in the specialist text (find it with rg -n 'R-S-SEARCH' packages/runtime/src/instructions). Merge them into one requirement in a shared file (a new requirements/shared/search.md, or an existing shared file if it fits better), keeping the root-only and specialist-only tails where each role needs them.",
     "Wire the shared source into every place that assembles prompts: the Claude agents build (packages/integrations/claude/src/agents.ts ROOT_SECTIONS and the specialist assembly), the Pi root prompt (packages/runtime/src/pi/root-prompt.ts PI_ROOT_SECTIONS) and the Pi specialists, and the Codex generation (packages/runtime/src/setup/codex/instructions.ts and its exact-string edits to the gpt-6.2 search text and the working.md FFF bullet), so no prompt loses the rule and none states it twice.",
@@ -63,7 +63,53 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-20T00:30:06.530Z"
+    "startedAt": "2026-12-20T00:30:06.530Z",
+    "finishedAt": "2026-12-20T00:43:38.207Z"
+  },
+  "result": "result: R-SEARCH and R-S-SEARCH are one requirement, R-SEARCH, in shared/search.md, embedded once by the root and every specialist in Claude, Pi and Codex; root/search.md is removed from requirements, every family and the section lists.\n\nevidence:\n1: The rule lives only in shared/search.md in all six families, wired into ROOT_SECTIONS and SPECIALIST_SECTIONS (agents.ts), PI_ROOT_SECTIONS (root-prompt.ts) and the Codex edits; a new plugin test checks the Claude root and every specialist hold it once; 318 generated prompts each hold one Searching section.\n2: The Claude text keeps Grep and Glob, the Bash rg/fd/grep/find fallback and the rg path rule (asserted by the new plugin test); Pi keeps the FFF rules and both fallbacks (search-policy.test.ts); Codex keeps the shell fallback (assets.test.ts); the read-only Bash bullet is unchanged.\n3: After a fresh build: 824 pass in the runtime, scripts and Pi root-prompt group; 869 pass, 3 skip in the Claude, Pi and Codex plugin group; search-policy.test.ts rewritten, one plugin test added.\n4: Changed: instruction source, coverage.ts, agents.ts, root-prompt.ts, codex instructions.ts, generated outputs, plugin.test.ts and search-policy.test.ts; the root added the docs/development.md clause.\nchecks-run: bun test on the groups above after the build.\nchanged-paths: as in evidence 4.\ndiff-file: working tree on refactor/shared-search-rule.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Search rule merged into one shared source wired into Claude, Pi and Codex; 3185 instruction-text tests pass after the root's build; type-check clean",
+    "criteria": [
+      {
+        "criterion": "The search rule is stated once in a shared source that the root and every specialist of every family and harness embed, with no prompt stating it twice and none missing it",
+        "support": "The rule lives only in shared/search.md in all six families, wired into ROOT_SECTIONS and SPECIALIST_SECTIONS (agents.ts), PI_ROOT_SECTIONS (root-prompt.ts) and the Codex edits; a new plugin test checks the Claude root and every specialist hold it once; 318 generated prompts each hold one Searching section."
+      },
+      {
+        "criterion": "No search behavior present before the change is missing after it (the rg path rule, the Bash fallback, the read-only Bash scope)",
+        "support": "The Claude text keeps Grep and Glob, the Bash rg/fd/grep/find fallback and the rg path rule (asserted by the new plugin test); Pi keeps the FFF rules and both fallbacks (search-policy.test.ts); Codex keeps the shell fallback (assets.test.ts); the read-only Bash bullet is unchanged."
+      },
+      {
+        "criterion": "The targeted tests listed in the constraints pass after a fresh build, with phrase tests updated rather than deleted",
+        "support": "After a fresh build: 824 pass in the runtime, scripts and Pi root-prompt group; 869 pass, 3 skip in the Claude, Pi and Codex plugin group; search-policy.test.ts rewritten, one plugin test added."
+      },
+      {
+        "criterion": "Only instruction source, the prompt assembly files, coverage.ts, the generated outputs and the tests that pin search wording change",
+        "support": "Changed: instruction source, coverage.ts, agents.ts, root-prompt.ts, codex instructions.ts, generated outputs, plugin.test.ts and search-policy.test.ts; the root added the docs/development.md clause."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "bun test on the groups above after the build."
+      },
+      {
+        "label": "changed-paths",
+        "support": "as in evidence 4."
+      },
+      {
+        "label": "diff-file",
+        "support": "working tree on refactor/shared-search-rule."
+      }
+    ]
+  },
+  "usage": {
+    "input": 88,
+    "cacheRead": 4471063,
+    "cacheWrite": 142019,
+    "output": 24651,
+    "calls": 44,
+    "apiEquivalentUsd": 1.261868
   },
   "createdAt": "2026-12-20T00:30:06.530Z"
 }
