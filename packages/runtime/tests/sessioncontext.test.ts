@@ -130,16 +130,15 @@ describe("the core of the root rules", () => {
       expect({ claim, found: ROOT_CORE.includes(claim) }).toEqual({ claim, found: false })
   })
 
-  test("tells a main thread that never reads the stack plan where the conventional branch name comes from", () => {
-    // A cloud main thread gets only the core, so the naming rule cannot live in the stack plan.
+  test("points a main thread at the version-control skill for the conventional branch name", () => {
+    // The naming rule lives in the version-control skill, one owner, and the core says where it is.
     const core = ROOT_CORE.replace(/\s+/g, " ")
+    expect(core).toContain("Name it as the `version-control` skill says")
     for (const part of [
       "Name it by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
-      "no platform or random name",
       "`exp/<experiment>/<type>/<change>`",
-      "search no tags or remote refs",
     ])
-      expect({ part, found: core.includes(part) }).toEqual({ part, found: true })
+      expect({ part, found: core.includes(part) }).toEqual({ part, found: false })
   })
 
   test("leaves room for the status under the budget with every static part of a cloud session in", () => {
