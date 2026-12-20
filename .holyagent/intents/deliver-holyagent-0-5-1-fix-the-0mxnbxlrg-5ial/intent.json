@@ -101,7 +101,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #379-#387 (destructive-git hook and catch-up skill, three-arm ablation, history baseline, eval cases, audit parts A, C and D with the shared search rule, Bun release-age follow-up; the Bun 1.5 migration Intent is closed). Open: #388 audit part B (lint rules, README/job-id/effort/materiality/skill-layout tests, decode and port scans with an 85-entry open-decode ratchet, doctor effort-override finding), CI running; merge when green. Next: CI test impact analysis in its own PR. Left for David: requireShip, settings --user-answer, Bun Shell rule, axe and mobile scans, destructive-git ask entries, web-4 rerun, web-3 proposal, eval budget.",
+  "status": "Merged into dev: #379-#388 (destructive-git hook and catch-up skill, three-arm ablation, history baseline, eval cases, audit parts A-D with the shared search rule and the lint/test/doctor checks, Bun release-age follow-up; the Bun 1.5 migration Intent is closed). Running: CI test impact analysis on branch ci/test-impact (PRs run impacted tests, dev/main and reusable runs stay full; job ids unchanged), its own PR next. Left for David: requireShip, settings --user-answer, Bun Shell rule, axe and mobile scans, destructive-git ask entries, web-4 rerun, web-3 proposal, eval budget.",
   "goal": {
     "criteria": [],
     "issued": 0,
