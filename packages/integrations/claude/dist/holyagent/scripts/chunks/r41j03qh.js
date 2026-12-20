@@ -99,7 +99,7 @@ import {
   readConfigFile,
   loadConfigWithSource,
   loadConfig
-} from "./hpt4j452.js";
+} from "./5cvx52b6.js";
 import {
   savedChannel,
   added,
@@ -192,7 +192,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./kk5j9ak8.js";
+} from "./3gereycj.js";
 import {
   isBun,
   spawnProcess,
@@ -10033,7 +10033,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./7nw16m0m.js"));
+var loadSettings = () => promise(() => import("./g24zmhdt.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10285,7 +10285,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./8hwxzyjm.js"));
+var setupCommands = () => promise(() => import("./e1d2ahe5.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

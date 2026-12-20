@@ -127,8 +127,8 @@ describe("package dependencies", () => {
 })
 
 describe("MAJOR_CAP", () => {
-  test("solid-js is the one capped package, held at major 1", () => {
-    expect(MAJOR_CAP).toEqual({ "solid-js": 1 })
+  test("solid-js, @journeyapps/wa-sqlite and @babel/core are the capped packages", () => {
+    expect(MAJOR_CAP).toEqual({ "solid-js": 1, "@journeyapps/wa-sqlite": 1, "@babel/core": 7 })
   })
 
   test("a capped package already on a higher line moves down to the capped line", () => {
