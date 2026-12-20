@@ -1,0 +1,262 @@
+/* The slip for writing or revising a line: a loose sheet laid over the page. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  min-height: 100dvh;
+  background: rgb(45 28 18 / 0.3);
+  transition: opacity 220ms ease;
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.popup {
+  --ink: #221b16;
+  --soft: #675c51;
+  --ox: #7b1e27;
+  --rule: #d9cbb0;
+  --rule-strong: #b3a286;
+
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(31rem, 100vw - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+  padding: 2rem 2.25rem 1.75rem;
+  background: #f8f2e4;
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1px rgb(60 35 20 / 0.08),
+    0 1.6rem 3.5rem -0.5rem rgb(60 35 20 / 0.3);
+  font-family: var(--font-daybook), Georgia, "Times New Roman", serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 220ms ease,
+    transform 260ms cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, calc(-50% + 0.6rem));
+}
+
+.popup :focus-visible {
+  outline: 2px solid var(--ox);
+  outline-offset: 3px;
+}
+
+.form {
+  display: grid;
+  gap: 1.2rem;
+}
+
+.title {
+  margin: 0;
+  font-weight: 400;
+  font-size: 1.75rem;
+  font-style: italic;
+  line-height: 1.15;
+}
+
+.description {
+  margin: -0.7rem 0 0.2rem;
+  color: var(--soft);
+  font-size: 0.92em;
+  font-style: italic;
+}
+
+.field {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.label {
+  color: var(--soft);
+  font-size: 0.95rem;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.12em;
+}
+
+.input {
+  width: 100%;
+  min-height: 2.4rem;
+  padding: 0.3rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.1em;
+  color-scheme: light;
+}
+
+.input:focus-visible {
+  outline: none;
+  border-bottom: 2px solid var(--ox);
+  padding-bottom: calc(0.3rem - 1px);
+}
+
+.input[data-invalid] {
+  border-bottom-color: var(--ox);
+}
+
+.error {
+  color: var(--ox);
+  font-size: 0.88em;
+  font-style: italic;
+}
+
+.hint {
+  color: var(--soft);
+  font-size: 0.85em;
+  font-style: italic;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.number {
+  display: block;
+}
+
+.numberGroup {
+  display: flex;
+  align-items: center;
+  min-height: 2.4rem;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.numberGroup:focus-within {
+  border-bottom: 2px solid var(--ox);
+  margin-bottom: -1px;
+}
+
+.numberInput {
+  width: 100%;
+  min-width: 0;
+  padding: 0.3rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.1em;
+  text-align: center;
+}
+
+.numberInput:focus-visible {
+  outline: none;
+}
+
+.stepper {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.stepper:hover {
+  color: var(--ox);
+}
+
+.stepper[data-disabled] {
+  color: var(--rule-strong);
+  cursor: default;
+}
+
+.actions,
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.5rem;
+}
+
+.actions {
+  margin-top: 0.6rem;
+}
+
+.more {
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.primary,
+.quiet,
+.danger {
+  appearance: none;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.primary {
+  color: var(--ink);
+  font-size: 1.08em;
+  text-decoration-color: var(--ox);
+  text-decoration-thickness: 1.5px;
+}
+
+.quiet {
+  color: var(--soft);
+  font-style: italic;
+  text-decoration-color: var(--rule-strong);
+  text-decoration-thickness: 1px;
+}
+
+.danger {
+  color: var(--ox);
+  font-style: italic;
+  text-decoration-color: rgb(123 30 39 / 0.4);
+  text-decoration-thickness: 1px;
+}
+
+.primary:hover,
+.quiet:hover,
+.danger:hover {
+  text-decoration-color: var(--ox);
+}
+
+@media (max-width: 480px) {
+  .popup {
+    padding: 1.5rem 1.25rem 1.25rem;
+  }
+
+  .pair {
+    grid-template-columns: 1fr;
+    gap: 1.2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup,
+  .backdrop {
+    transition: none;
+  }
+}

@@ -10,6 +10,7 @@ import {
   bundleState,
   exportRound,
   HOLYAGENT_STATE_FILE,
+  ignoredPaths,
   keepInSource,
   shortenLongPaths,
 } from "./export.ts"
@@ -60,6 +61,31 @@ describe("keepInSource", () => {
     expect(keepInSource(workspace, "/w/out", "dist")).toBe(true)
     expect(keepInSource(workspace, "/w/src/vision/1/index.tsx", "dist")).toBe(true)
     expect(keepInSource(workspace, "/w/.benchmark-capture")).toBe(false)
+  })
+})
+
+describe("ignoredPaths", () => {
+  test("drops what the workspace's own ignore rules leave out, such as an agent's preview builds", async () => {
+    await withFolder(async (dir) => {
+      await put(join(dir, ".gitignore"), "node_modules/\n.preview/\n")
+      await put(join(dir, "app", "page.tsx"), "export default 1\n")
+      await put(join(dir, ".preview", "vision-1", "out", "index.html"), "<p>scratch</p>\n")
+      await put(join(dir, "tools", "preview.mjs"), "// kept\n")
+      await Bun.$`git init -q`.cwd(dir).quiet()
+      const ignored = await Effect.runPromise(ignoredPaths(dir))
+      expect([...ignored]).toEqual([".preview"])
+      expect(keepInSource(dir, join(dir, ".preview"), "out", ignored)).toBe(false)
+      expect(keepInSource(dir, join(dir, "tools", "preview.mjs"), "out", ignored)).toBe(true)
+      expect(keepInSource(dir, join(dir, "app", "page.tsx"), "out", ignored)).toBe(true)
+    })
+  })
+
+  test("is empty for a folder that is not a Git work tree", async () => {
+    await withFolder(async (dir) => {
+      await put(join(dir, ".gitignore"), ".preview/\n")
+      await put(join(dir, ".preview", "a.txt"), "x\n")
+      expect((await Effect.runPromise(ignoredPaths(dir))).size).toBe(0)
+    })
   })
 })
 

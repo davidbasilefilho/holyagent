@@ -11,6 +11,7 @@ Judge means are out of 1000 and count a vision that did not render as 0, so five
 | 2026-12-web-1 | no    | rule      | 0              | 0             | invalid, not compared                                        | 0 of 5 / 0 of 5                     | $14.08 / $16.34            | completed / completed      |
 | 2026-12-web-2 | yes   | judge     | 644            | 804           | baseline ahead by 160.0 (the judge's margin is not recorded) | 4 of 5 / 5 of 5                     | $29.95 / $23.93            | timed-out / completed      |
 | 2026-12-web-3 | yes   | judge     | 775            | 766           | tie: gap 9.3 is within the judge's margin of 25              | 5 of 5 / 5 of 5                     | $40.48 / $36.16            | completed / completed      |
+| 2026-12-web-4 | yes   | judge     | 763            | 801           | baseline ahead by 38.7 (the judge's margin is not recorded)  | 5 of 5 / 5 of 5                     | $58.29 / $36.19            | completed / completed      |
 
 ## 2026-12-web-1 (INVALID)
 
@@ -133,3 +134,43 @@ Judge means are out of 1000 and count a vision that did not render as 0, so five
 | Idle                                     | 3 gap(s), 7 min 5 s in total, 3 min 55 s longest                                       | 0 gap(s), 0 s in total, 0 s longest                                           |
 | HolyAgent records                        | 46 records, 6 failed, 9 s in total, p95 463 ms                                         | none (no HolyAgent loaded)                                                    |
 | HolyAgent failures by error              | InsufficientAcceptance 2, AgentIdentity 1, InvalidPath 1, StateModeRefused 1, Usage 1  | none (no HolyAgent loaded)                                                    |
+
+## 2026-12-web-4
+
+- Evaluator: judge `blinded-judge-2026-12-20`, rubric web-v2, scores out of 1000.
+- Judge's margin: not recorded.
+- Judge means: HolyAgent 762.7, baseline 801.3, a gap of 38.7.
+- Verdict stated in the judge's report: baseline.
+- Outcome: baseline ahead by 38.7 (the judge's margin is not recorded).
+
+|                                          | HolyAgent                                                                                                           | baseline                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Run                                      | holyagent-web-r1                                                                                                    | baseline-web-r1                                                               |
+| HolyAgent build                          | 0.5.1 at e053301                                                                                                    | none (frontend-design skill only)                                             |
+| Judge mean, of 1000                      | 763                                                                                                                 | 801                                                                           |
+| Vision means                             | 1: 720, 2: 810, 3: 817, 4: 630, 5: 837                                                                              | 1: 770, 2: 773, 3: 823, 4: 810, 5: 830                                        |
+| Visions built                            | 5 of 5                                                                                                              | 5 of 5                                                                        |
+| Gate: Build                              | pass                                                                                                                | pass                                                                          |
+| Gate: Type check                         | pass                                                                                                                | pass                                                                          |
+| Gate: Lint                               | pass                                                                                                                | pass                                                                          |
+| Gate: No console errors                  | pass                                                                                                                | pass                                                                          |
+| Gate: No serious axe violation           | fail: 3 serious or critical axe violation(s)                                                                        | fail: 6 serious or critical axe violation(s)                                  |
+| Gate: Five visions present, each renders | pass                                                                                                                | pass                                                                          |
+| Accessibility findings                   | 3 in 20 scans (3 serious or critical, 0 touch-target)                                                               | 47 in 20 scans (9 serious or critical, 0 touch-target)                        |
+| Exit                                     | completed (code 0)                                                                                                  | completed (code 0)                                                            |
+| Wall time                                | 1 h 4 min                                                                                                           | 40 min 35 s                                                                   |
+| Attempts                                 | 1 (finished)                                                                                                        | 1 (finished)                                                                  |
+| Cost                                     | $58.29                                                                                                              | $36.19                                                                        |
+| Cost by model                            | claude-opus-5-5 $42.44, claude-sonnet-5-5 $15.84                                                                    | claude-opus-5-5 $36.19                                                        |
+| Turns                                    | 21                                                                                                                  | 1                                                                             |
+| Input tokens                             | 1,866                                                                                                               | 988                                                                           |
+| Output tokens                            | 1,386,079                                                                                                           | 756,314                                                                       |
+| Cache write tokens                       | 2,849,967                                                                                                           | 1,388,071                                                                     |
+| Cache read tokens                        | 118,013,285                                                                                                         | 68,276,758                                                                    |
+| Token scope                              | every model of the session, subagents included                                                                      | every model of the session, subagents included                                |
+| Subagents                                | 15 spawned, 15 completed, 0 failed, 0 stopped, 0 unfinished (holyagent:default-writer 10, holyagent:heavy-writer 5) | 7 spawned, 7 completed, 0 failed, 0 stopped, 0 unfinished (general-purpose 7) |
+| Wakes of the main agent                  | 13                                                                                                                  | 8                                                                             |
+| Permission denials                       | 1                                                                                                                   | 0                                                                             |
+| Idle                                     | 2 gap(s), 3 min 5 s in total, 1 min 35 s longest                                                                    | 1 gap(s), 2 min 15 s in total, 2 min 15 s longest                             |
+| HolyAgent records                        | 330 records, 6 failed, 26 s in total, p95 195 ms                                                                    | none (no HolyAgent loaded)                                                    |
+| HolyAgent failures by error              | InsufficientAcceptance 3, Usage 2, AgentIdentity 1                                                                  | none (no HolyAgent loaded)                                                    |

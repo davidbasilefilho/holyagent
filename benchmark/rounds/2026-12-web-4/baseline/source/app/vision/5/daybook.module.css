@@ -1,0 +1,756 @@
+/* Daybook: the day as a page of a writer's daybook. Cream paper, near-black ink, one red pen. */
+
+.root {
+  --paper: #f3ebd9;
+  --paper-deep: #ede3cd;
+  --ink: #221b16;
+  --soft: #675c51;
+  --ox: #7b1e27;
+  --rule: #d9cbb0;
+  --rule-strong: #b3a286;
+  --left: 9rem;
+  --measure: 35rem;
+  --right: 15rem;
+  --pad: 2.5rem;
+  --gutter: 1.6rem;
+
+  min-height: 100vh;
+  min-height: 100dvh;
+  background:
+    radial-gradient(140% 90% at 50% -10%, #f7f0e1 0%, rgb(247 240 225 / 0) 60%),
+    linear-gradient(var(--paper), var(--paper-deep));
+  color: var(--ink);
+  font-family: var(--font-daybook), Georgia, "Times New Roman", serif;
+  font-size: 1.1875rem;
+  line-height: 1.55;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  font-optical-sizing: auto;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.root ::selection {
+  background: rgb(123 30 39 / 0.16);
+}
+
+.root :focus-visible {
+  outline: 2px solid var(--ox);
+  outline-offset: 3px;
+}
+
+.sheet {
+  width: min(100% - 2 * var(--pad), calc(var(--left) + var(--measure) + var(--right)));
+  margin-inline: auto;
+  padding-bottom: 7rem;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   The running head: the book's name, and the two pages */
+
+.runningHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.6rem 0 0.7rem var(--left);
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.9rem;
+}
+
+.mark {
+  margin: 0;
+  color: var(--soft);
+}
+
+.mark em {
+  margin-left: 0.2em;
+}
+
+.caps {
+  color: var(--ink);
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.14em;
+  font-size: 1.08em;
+}
+
+.tabs {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.tab {
+  appearance: none;
+  margin: 0;
+  padding: 0.3rem 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-style: italic;
+  font-size: 1.02rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.32em;
+  transition:
+    color 200ms ease,
+    text-decoration-color 200ms ease;
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--ink);
+  text-decoration-color: var(--ox);
+}
+
+.panel:focus-visible {
+  outline: 1px dotted var(--rule-strong);
+  outline-offset: 0.5rem;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   The three columns: times on the left, the text, notes on the right */
+
+.pageHead,
+.row,
+.item,
+.rule,
+.footHead {
+  display: grid;
+  grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
+  grid-template-areas: "time text note";
+}
+
+.pageHead {
+  padding: 3.4rem 0 1.4rem;
+  align-items: end;
+}
+
+.folio {
+  grid-area: time;
+  align-self: start;
+  margin: 0;
+  padding: 0.55rem var(--gutter) 0 0;
+  text-align: right;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.heading {
+  grid-area: text;
+}
+
+.day {
+  margin: 0;
+  font-weight: 400;
+  font-size: 1.55rem;
+  line-height: 1.2;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.16em;
+}
+
+.date {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 1.75em;
+  font-style: italic;
+  font-variant-caps: normal;
+  letter-spacing: -0.005em;
+  line-height: 1.1;
+}
+
+.lede {
+  margin: 1.4rem 0 0;
+  min-height: 3.1em;
+  text-wrap: pretty;
+}
+
+.headNote {
+  grid-area: note;
+  padding: 0 0 0.3rem var(--gutter);
+}
+
+.write {
+  appearance: none;
+  margin: 0;
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: var(--ox);
+  font: inherit;
+  font-style: italic;
+  font-size: 0.92em;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgb(123 30 39 / 0.45);
+  text-underline-offset: 0.25em;
+}
+
+.write:hover {
+  text-decoration-color: var(--ox);
+}
+
+.write:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   The text of the day */
+
+.text {
+  position: relative;
+}
+
+.strip {
+  position: relative;
+}
+
+.placeholder {
+  height: 40rem;
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  margin: 0;
+}
+
+.gap {
+  position: relative;
+}
+
+.row,
+.item {
+  position: relative;
+  align-items: baseline;
+  padding-block: 0.28rem;
+}
+
+.time,
+.numeral {
+  grid-area: time;
+  padding-right: var(--gutter);
+  text-align: right;
+  font-size: 0.9em;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.numeral {
+  color: var(--soft);
+  font-style: italic;
+}
+
+.text1 {
+  grid-area: text;
+  min-width: 0;
+}
+
+.title {
+  appearance: none;
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.title:focus-visible {
+  outline-offset: 4px;
+}
+
+/* The words of a line carry two strokes as backgrounds that run line after line across a wrap:
+   the timer's underline (pencil when idle, red pen in focus) and the strike-through. */
+.ink {
+  --pen: var(--soft);
+  --pen-weight: 1px;
+  padding-bottom: 0.14em;
+  background-image:
+    linear-gradient(var(--pen), var(--pen)),
+    repeating-linear-gradient(to right, var(--rule-strong) 0 2px, transparent 2px 5px),
+    linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position:
+    0 100%,
+    0 calc(100% - 0.5px),
+    0 60%;
+  background-size:
+    var(--u, 0%) var(--pen-weight),
+    0% 1px,
+    0% 1.5px;
+  -webkit-box-decoration-break: slice;
+  box-decoration-break: slice;
+  transition:
+    background-size 1.2s cubic-bezier(0.35, 0.1, 0.25, 1),
+    color 500ms ease;
+}
+
+/* In focus, a dotted guide is ruled under the words and the red pen inks along it. */
+.inFocus .ink {
+  --pen: var(--ox);
+  --pen-weight: 2px;
+  background-size:
+    var(--u, 0%) var(--pen-weight),
+    100% 1px,
+    0% 1.5px;
+  animation: draw 1.8s cubic-bezier(0.3, 0.1, 0.2, 1) backwards;
+}
+
+@keyframes draw {
+  from {
+    background-size:
+      0% var(--pen-weight),
+      0% 1px,
+      0% 1.5px;
+  }
+}
+
+.done {
+  color: var(--soft);
+}
+
+.done .ink {
+  background-size:
+    0% 1px,
+    0% 1px,
+    100% 1.5px;
+  transition:
+    background-size 520ms cubic-bezier(0.6, 0.05, 0.3, 1),
+    color 500ms ease 380ms;
+}
+
+.length {
+  color: var(--soft);
+  font-size: 0.84em;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.note {
+  grid-area: note;
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  padding-left: var(--gutter);
+  font-size: 0.84em;
+  font-style: italic;
+  line-height: 1.45;
+}
+
+.noteText {
+  display: block;
+}
+
+.noteRed {
+  color: var(--ox);
+}
+
+.noteSoft {
+  color: var(--soft);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.85rem;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.row:hover .actions,
+.row:focus-within .actions,
+.item:hover .actions,
+.item:focus-within .actions,
+.actionsShown {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
+}
+
+.count {
+  color: var(--ox);
+  font-variant-numeric: oldstyle-nums tabular-nums;
+}
+
+.act {
+  appearance: none;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-style: italic;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 0.22em;
+}
+
+.act:hover {
+  text-decoration-color: var(--ox);
+}
+
+.actRed {
+  color: var(--ox);
+}
+
+/* The present moment: a small red stroke in the left margin, at its place on the page. */
+.now {
+  position: absolute;
+  left: calc(var(--left) - 1.15rem);
+  z-index: 2;
+  width: 0.8rem;
+  height: 4px;
+  background: var(--ox);
+  clip-path: polygon(0 35%, 100% 0, 100% 100%, 0 65%);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.hour {
+  position: absolute;
+  left: 0;
+  width: var(--left);
+  padding-right: var(--gutter);
+  text-align: right;
+  transform: translateY(-50%);
+  color: var(--soft);
+  font-size: 0.7rem;
+  font-style: italic;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hour::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  width: 0.4rem;
+  height: 1px;
+  background: var(--rule-strong);
+}
+
+/* The insertion rule while a line is dragged or moved with the keys. */
+.rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  grid-template-rows: 0;
+  align-items: center;
+  height: 0;
+  color: var(--ox);
+  pointer-events: none;
+}
+
+.ruleTime {
+  grid-area: time;
+  padding-right: var(--gutter);
+  text-align: right;
+  font-size: 0.9em;
+  font-style: italic;
+  line-height: 1;
+  transform: translateY(-0.05em);
+}
+
+.ruleLine {
+  grid-area: text;
+  position: relative;
+  height: 0;
+  border-top: 1.5px solid var(--ox);
+}
+
+.ruleTitle {
+  position: absolute;
+  left: 0;
+  bottom: 0.2rem;
+  max-width: 100%;
+  overflow: hidden;
+  padding-right: 0.5em;
+  background: var(--paper);
+  box-shadow: 0 0 0.4rem 0.3rem var(--paper);
+  font-style: italic;
+  font-size: 0.95em;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ruleHint {
+  grid-area: note;
+  padding-left: var(--gutter);
+  font-size: 0.78em;
+  font-style: italic;
+  line-height: 1.3;
+}
+
+.lifted > .time,
+.lifted > .numeral,
+.lifted > .text1 {
+  opacity: 0.32;
+}
+
+.row.lifted .actions,
+.item.lifted .actions {
+  visibility: hidden;
+}
+
+.dragging {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dragging .time,
+.dragging .numeral,
+.dragging .title {
+  cursor: grabbing;
+}
+
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  padding: 0.15rem 0.3rem;
+  background: rgb(243 235 217 / 0.9);
+  box-shadow: 0 0 0.9rem 0.5rem rgb(243 235 217 / 0.9);
+  color: var(--ox);
+  font-style: italic;
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.empty {
+  position: absolute;
+  top: 6rem;
+  left: var(--left);
+  right: var(--right);
+  margin: 0;
+  color: var(--soft);
+  font-style: italic;
+}
+
+/* A line written into the page, and the day's lines on first opening, appear as if written. */
+.fresh,
+.entering .row {
+  animation: written 900ms cubic-bezier(0.45, 0, 0.25, 1) backwards;
+}
+
+.entering .row {
+  animation-delay: calc(var(--i, 0) * 110ms + 120ms);
+}
+
+@keyframes written {
+  from {
+    clip-path: inset(-6px 100% -6px -6px);
+  }
+  to {
+    clip-path: inset(-6px -6px -6px -6px);
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+   The foot of the page: lines still waiting for a time */
+
+.foot {
+  position: relative;
+  margin-top: 2.6rem;
+  padding-top: 1.4rem;
+}
+
+.foot::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--left);
+  width: 6rem;
+  height: 1px;
+  background: var(--rule-strong);
+  transition:
+    width 300ms ease,
+    background-color 300ms ease;
+}
+
+.footTarget::before {
+  width: calc(100% - var(--left) - var(--right));
+  height: 1.5px;
+  background: var(--ox);
+}
+
+.footHead {
+  align-items: baseline;
+}
+
+.footTitle {
+  grid-area: text;
+  margin: 0;
+  font-weight: 400;
+  font-size: 1.05rem;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.15em;
+}
+
+.footHint {
+  grid-area: note;
+  margin: 0;
+  padding-left: var(--gutter);
+  color: var(--soft);
+  font-size: 0.8em;
+  font-style: italic;
+}
+
+.footTarget .footHint {
+  color: var(--ox);
+}
+
+.items {
+  margin: 0.55rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footEmpty {
+  margin: 0.6rem 0 0;
+  padding-left: var(--left);
+  color: var(--soft);
+  font-style: italic;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Narrower pages */
+
+@media (max-width: 1100px) {
+  .root {
+    --left: 6rem;
+    --right: 12.5rem;
+    --gutter: 1.3rem;
+    --pad: 2rem;
+  }
+}
+
+@media (max-width: 700px) {
+  .root {
+    --left: 3.5rem;
+    --right: 0px;
+    --pad: 1.1rem;
+    --gutter: 0.9rem;
+    font-size: 1.0625rem;
+  }
+
+  .runningHead {
+    padding-left: 0;
+  }
+
+  .pageHead,
+  .row,
+  .item,
+  .rule,
+  .footHead {
+    grid-template-columns: var(--left) minmax(0, 1fr);
+    grid-template-areas:
+      "time text"
+      ". note";
+  }
+
+  .pageHead {
+    padding-top: 2.2rem;
+  }
+
+  .headNote {
+    padding: 0.8rem 0 0;
+  }
+
+  .note,
+  .footHint {
+    padding-left: 0;
+  }
+
+  .note {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.85rem;
+  }
+
+  .noteText {
+    display: inline;
+  }
+
+  .act {
+    min-height: 32px;
+  }
+
+  /* On a phone a line's own actions open from its slip; they show here only for the line in
+     focus, or for the line the keyboard is on. */
+  .actions {
+    display: none;
+  }
+
+  .actionsShown,
+  .row:focus-within .actions,
+  .item:focus-within .actions {
+    display: flex;
+  }
+
+  .now {
+    left: calc(var(--left) - 0.7rem);
+    width: 0.5rem;
+  }
+
+  .hour::after {
+    right: 0.2rem;
+    width: 0.3rem;
+  }
+
+  .rule {
+    grid-template-rows: 0 auto;
+  }
+
+  .ruleHint {
+    align-self: start;
+    padding: 0.45rem 0 0;
+  }
+
+  .footTarget::before {
+    width: calc(100% - var(--left));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root *::before,
+  .root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

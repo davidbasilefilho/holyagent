@@ -1,6 +1,7 @@
 import { cp, readFile, rename, writeFile } from "node:fs/promises"
 import { basename, dirname, extname, join, relative, sep } from "node:path"
 
+import { $ } from "bun"
 import { Effect } from "effect"
 
 import { MAX_PATH_LENGTH } from "../repo-paths.ts"
@@ -122,8 +123,9 @@ export const exportRound = (out: string, round: string, to: string) =>
       for (const name of RUN_FOLDERS) yield* copyIfThere(join(run.dir, name), join(folder, name))
       const workspace = join(run.dir, WORKSPACE_DIR)
       const { output } = typeSpec(run.manifest.cell.type)
+      const ignored = yield* ignoredPaths(workspace)
       yield* copyIfThere(workspace, join(folder, "source"), (source) =>
-        keepInSource(workspace, source, output.directory),
+        keepInSource(workspace, source, output.directory, ignored),
       )
       yield* bundleState(join(workspace, HOLYAGENT_STATE_DIR), join(folder, "source"))
       if (output.site) yield* copyIfThere(join(workspace, output.directory), join(folder, "site"))
@@ -140,18 +142,52 @@ export const exportRound = (out: string, round: string, to: string) =>
 /**
  * Whether a workspace path belongs in the committed `source`: not what an install or a build made,
  * not the build's output (`output`, the static export `out` of a web run, `dist` of a terminal run)
- * or the session's records, no nested tool config the repository's tools would read, and no raster
- * image outside the app's own folders (an agent's scratch screenshots).
+ * or the session's records, no nested tool config the repository's tools would read, no raster
+ * image outside the app's own folders (an agent's scratch screenshots), and nothing the workspace's
+ * own Git ignore rules leave out (`ignored`, from {@link ignoredPaths}): an agent that ignores a
+ * scratch folder of its own, such as preview builds, has said it is not source.
  */
-export const keepInSource = (workspace: string, source: string, output = "out"): boolean => {
+export const keepInSource = (
+  workspace: string,
+  source: string,
+  output = "out",
+  ignored: ReadonlySet<string> = new Set(),
+): boolean => {
   const name = basename(source)
   if (NOT_SOURCE.has(name) || NESTED_CONFIGS.has(name)) return false
   const inside = relative(workspace, source)
   if (inside === "") return true
+  if (ignored.has(inside.split(sep).join("/"))) return false
   const [top = ""] = inside.split(sep)
   if (inside === top && (NOT_SOURCE_AT_TOP.has(top) || top === output)) return false
   return !RASTER.test(name) || APP_FOLDERS.has(top)
 }
+
+/**
+ * The paths, relative to the workspace and with `/` separators, that its Git ignore rules leave out
+ * and that are not tracked: a whole ignored folder is one entry. Empty when the workspace is not a
+ * Git work tree, so a copy without history keeps everything else {@link keepInSource} keeps.
+ */
+export const ignoredPaths = (workspace: string) =>
+  Effect.tryPromise({
+    try: () =>
+      $`git -C ${workspace} ls-files --others --ignored --exclude-standard --directory -z`
+        .quiet()
+        .nothrow(),
+    catch: (cause) => new BenchmarkFile({ path: workspace, cause }),
+  }).pipe(
+    Effect.map((result): ReadonlySet<string> =>
+      result.exitCode === 0
+        ? new Set(
+            result.stdout
+              .toString()
+              .split("\0")
+              .filter((entry) => entry !== "")
+              .map((entry) => entry.replace(/\/$/, "")),
+          )
+        : new Set(),
+    ),
+  )
 
 /**
  * Writes a workspace's HolyAgent state folder, when it has one, into

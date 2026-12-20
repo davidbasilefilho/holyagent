@@ -1,0 +1,188 @@
+/* The week as a tide chart: seven slim shorelines, each filling from morning to night. */
+
+.review {
+  max-width: 76rem;
+}
+
+.heading {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.summary {
+  max-width: 40rem;
+  margin: 8px 0 0;
+  color: var(--sea-soft);
+  line-height: 1.7;
+}
+
+.chart {
+  margin-top: clamp(32px, 6vh, 56px);
+}
+
+.scale,
+.day {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 6.5rem;
+  align-items: center;
+  column-gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .scale,
+  .day {
+    grid-template-columns: 3.5rem minmax(0, 1fr) 8.5rem;
+    column-gap: 20px;
+  }
+}
+
+.marks {
+  position: relative;
+  height: 22px;
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  color: var(--sea-soft);
+  font-size: 0.75rem;
+  transform: translateX(-50%);
+}
+
+.days {
+  display: grid;
+  gap: 16px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .days {
+    gap: 22px;
+  }
+}
+
+.weekday {
+  font-size: 0.9375rem;
+}
+
+.band {
+  position: relative;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--shore);
+}
+
+.stone {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  min-width: 5px;
+  border: 1.5px dashed var(--sea-soft);
+  border-radius: 9px;
+  background: var(--stone);
+}
+
+.stone[data-done] {
+  border-style: solid;
+  border-color: var(--glass-edge);
+  background: var(--glass);
+}
+
+.tide {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 0 0);
+  animation: fill 1100ms var(--ease) both;
+  animation-delay: calc(var(--order) * 150ms + 120ms);
+  pointer-events: none;
+}
+
+.water {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  margin-left: 3px;
+  border-radius: 6px 2px 2px 6px;
+  background: var(--water);
+}
+
+.tally {
+  display: grid;
+  line-height: 1.35;
+}
+
+.tallyMain {
+  font-size: 0.9375rem;
+}
+
+.tallySub {
+  color: var(--sea-soft);
+  font-size: 0.75rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 32px 0 0;
+  color: var(--sea-soft);
+  font-size: 0.8125rem;
+}
+
+.keyWater,
+.keyDone,
+.keyOpen {
+  display: inline-block;
+  width: 20px;
+  height: 12px;
+  margin-left: 8px;
+  border-radius: 6px;
+}
+
+.keyWater {
+  margin-left: 0;
+  background: var(--water);
+}
+
+.keyDone {
+  border: 1.5px solid var(--glass-edge);
+  background: var(--glass);
+}
+
+.keyOpen {
+  border: 1.5px dashed var(--sea-soft);
+  background: var(--stone);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes fill {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tide {
+    animation: none;
+  }
+}
