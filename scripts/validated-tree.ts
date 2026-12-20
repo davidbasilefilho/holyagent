@@ -33,7 +33,10 @@ const MAX_RUNS = 10
 
 /**
  * The name of the artifact a validation run uploads for the tree it tested. The tree is in the name
- * so a lookup lists artifacts by name and downloads nothing.
+ * so a lookup lists artifacts by name and downloads nothing. Only a run whose `check` job ran the
+ * full suite (`mode=full`) uploads one; a run that chose tests by impact, or fell back to the full
+ * suite after a failure, leaves none, so a lookup never reuses it (see "Reusing a validated tree"
+ * in docs/development.md).
  */
 export const artifactName = (tree: string) => `validated-tree-${tree}`
 
@@ -301,7 +304,8 @@ export const reuseStep = ({ repositoryId, api, output, tree }: ReuseConfig) =>
 
 /**
  * Writes the tree under test to `file` and records the artifact name for it as the step output
- * `name`, so the upload step and every later lookup derive the name from one place.
+ * `name`, so the upload step and every later lookup derive the name from one place. The workflow
+ * runs it only after a full-suite run: this command records whatever tree it is given.
  */
 export const recordStep = (
   file: string,
