@@ -65,26 +65,30 @@ export interface LaunchHost {
   readonly root: boolean
 }
 
-/** What one run of the launcher starts and how it waits. */
-export interface BrowserServerOptions {
-  /** The environment the server inherits, before the launcher sets its own variables. */
+/** How {@link withChromium} gets a Chromium and how long it waits for it. */
+export interface ChromiumOptions {
+  /** The environment the Chromium inherits, before the launcher sets its own variables. */
   readonly env: Env
   /** The Chromium executable to start, or `undefined` when the machine has none. */
   readonly chromium: string | undefined
   /** How the person gets a Chromium, appended to the failure when there is none. */
   readonly chromiumFix: string
-  /** The MCP server to run against the browser: its program and arguments. */
-  readonly server: { readonly command: string; readonly args: ReadonlyArray<string> }
   /** The longest to wait for the DevTools endpoint to answer, in milliseconds. */
   readonly readyTimeoutMs?: number
   /** The pause between two questions to the DevTools endpoint, in milliseconds. */
   readonly pollMs?: number
 }
 
-/** The default of {@link BrowserServerOptions.readyTimeoutMs}. */
+/** What one run of the launcher starts and how it waits. */
+export interface BrowserServerOptions extends ChromiumOptions {
+  /** The MCP server to run against the browser: its program and arguments. */
+  readonly server: { readonly command: string; readonly args: ReadonlyArray<string> }
+}
+
+/** The default of {@link ChromiumOptions.readyTimeoutMs}. */
 export const READY_TIMEOUT_MS = 20_000
 
-/** The default of {@link BrowserServerOptions.pollMs}. */
+/** The default of {@link ChromiumOptions.pollMs}. */
 export const POLL_MS = 100
 
 /** How long a stopped process may take to exit before its process group is killed, in milliseconds. */
@@ -161,7 +165,11 @@ export const SERVER_ENVIRONMENT_ALLOWLIST: ReadonlyArray<string> = [
 
 const ALLOWED_NAMES: ReadonlySet<string> = new Set(SERVER_ENVIRONMENT_ALLOWLIST)
 
-const reachesServer = (name: string) => {
+/**
+ * Whether a variable of the inherited environment reaches the browser-use server: a name of
+ * {@link SERVER_ENVIRONMENT_ALLOWLIST} or a locale `LC_*` variable, in any case.
+ */
+export const reachesServer = (name: string) => {
   const upper = name.toUpperCase()
   return ALLOWED_NAMES.has(upper) || upper.startsWith("LC_")
 }
@@ -247,8 +255,31 @@ const awaitDevTools = (
   return Effect.raceFirst(answered, exitedFirst)
 }
 
-// The run itself: every step that succeeded is undone when the scope closes, in reverse order.
-const launch = (host: LaunchHost, options: BrowserServerOptions) =>
+/** The Chromium that {@link withChromium} started, as `use` finds it. */
+export interface ChromiumRun {
+  /** The DevTools port of 127.0.0.1 that Chromium picked and that answers. */
+  readonly port: number
+  /** The folders of the run inside its temporary directory, which are removed with it. */
+  readonly folders: { readonly profile: string; readonly config: string; readonly harness: string }
+  /** The environment Chromium inherited, with no undefined values. */
+  readonly inherited: Record<string, string>
+  /** The Chromium process, whose `exited` ends when the browser is lost. */
+  readonly chromium: Running
+}
+
+/**
+ * Runs `use` against a headless Chromium it starts: a temporary directory for the run (the profile
+ * and two folders for the state of the tool that attaches), Chromium with its DevTools endpoint on
+ * a port of 127.0.0.1 that Chromium picks and reports in the profile, and a wait until that port
+ * answers. Whatever ends `use`, or a start that failed halfway, Chromium is stopped and the
+ * temporary directory removed, in reverse order. Racing `use` against `chromium.exited` is the
+ * caller's to do, since what it does with a lost browser differs.
+ */
+export const withChromium = <A, E, R>(
+  host: LaunchHost,
+  options: ChromiumOptions,
+  use: (run: ChromiumRun) => Effect.Effect<A, E, R>,
+) =>
   Effect.scoped(
     Effect.gen(function* () {
       const { chromium: executable } = options
@@ -281,22 +312,32 @@ const launch = (host: LaunchHost, options: BrowserServerOptions) =>
         options.readyTimeoutMs ?? READY_TIMEOUT_MS,
         options.pollMs ?? POLL_MS,
       )
-      const server = yield* Effect.acquireRelease(
-        host.spawn({
-          command: options.server.command,
-          args: options.server.args,
-          env: serverEnvironment(inherited, port, folders),
-          stdio: "inherit",
-        }),
-        (running) => running.stop,
-      )
-      const browserLost = chromium.exited.pipe(
-        Effect.flatMap((code) =>
-          Effect.fail(failed(`Chromium exited with code ${code} while the server was running`)),
-        ),
-      )
-      return yield* Effect.raceFirst(server.exited, browserLost)
+      return yield* use({ port, folders, inherited, chromium })
     }),
+  )
+
+// The run itself: the server is stopped first, then Chromium and the temporary directory.
+const launch = (host: LaunchHost, options: BrowserServerOptions) =>
+  withChromium(host, options, ({ port, folders, inherited, chromium }) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const server = yield* Effect.acquireRelease(
+          host.spawn({
+            command: options.server.command,
+            args: options.server.args,
+            env: serverEnvironment(inherited, port, folders),
+            stdio: "inherit",
+          }),
+          (running) => running.stop,
+        )
+        const browserLost = chromium.exited.pipe(
+          Effect.flatMap((code) =>
+            Effect.fail(failed(`Chromium exited with code ${code} while the server was running`)),
+          ),
+        )
+        return yield* Effect.raceFirst(server.exited, browserLost)
+      }),
+    ),
   )
 
 /**

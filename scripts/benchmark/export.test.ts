@@ -1,12 +1,19 @@
 import { describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
 import { MAX_PATH_LENGTH } from "../repo-paths.ts"
-import { bundleState, HOLYAGENT_STATE_FILE, keepInSource, shortenLongPaths } from "./export.ts"
+import {
+  bundleState,
+  exportRound,
+  HOLYAGENT_STATE_FILE,
+  keepInSource,
+  shortenLongPaths,
+} from "./export.ts"
+import { KIT_FILE, MAX_FRAME_BYTES } from "./judge-kit.ts"
 import { detachedArguments } from "./main.ts"
 
 const withFolder = async (body: (dir: string) => Promise<void>) => {
@@ -118,5 +125,46 @@ describe("detachedArguments", () => {
       "--repeats",
       "1",
     ])
+  })
+})
+
+describe("exportRound", () => {
+  test("carries the judge's report and its trace, with the frames capped and the recorder's marker files left out", async () => {
+    await withFolder(async (dir) => {
+      const judge = join(dir, "out", "r", "judge")
+      await put(join(judge, "report.md"), "# report\n")
+      await put(join(judge, "trace", KIT_FILE), "{}\n")
+      await put(join(judge, "trace", "recordings", ".active-x-judge"), "/home/person/trace")
+      await put(join(judge, "trace", "recordings", "session-1", "events.jsonl"), "{}\n")
+      const row = Math.ceil((1280 * 3) / 4) * 4
+      const bitmap = new Uint8Array(54 + row * 800)
+      const view = new DataView(bitmap.buffer)
+      bitmap.set([0x42, 0x4d])
+      view.setUint32(2, bitmap.length, true)
+      view.setUint32(10, 54, true)
+      view.setUint32(14, 40, true)
+      view.setInt32(18, 1280, true)
+      view.setInt32(22, 800, true)
+      view.setUint16(26, 1, true)
+      view.setUint16(28, 24, true)
+      for (let at = 54; at < bitmap.length; at += 1)
+        bitmap[at] = (at % 256) + Math.floor(Math.random() * 40)
+      const frame = await new Bun.Image(bitmap).jpeg({ quality: 80 }).bytes()
+      await writeFile(join(judge, "trace", "recordings", "session-1", "0001.jpg"), frame)
+      const to = join(dir, "rounds")
+      await Effect.runPromise(exportRound(join(dir, "out"), "r", to))
+      const copied = join(to, "r", "judge")
+      expect(await readFile(join(copied, "report.md"), "utf8")).toBe("# report\n")
+      expect((await readdir(join(copied, "trace"))).toSorted()).toEqual([KIT_FILE, "recordings"])
+      expect((await readdir(join(copied, "trace", "recordings"))).toSorted()).toEqual(["session-1"])
+      expect(frame.length).toBeGreaterThan(MAX_FRAME_BYTES)
+      expect(
+        Bun.file(join(copied, "trace", "recordings", "session-1", "0001.jpg")).size,
+      ).toBeLessThanOrEqual(MAX_FRAME_BYTES)
+      // The runner's own copy is not rewritten.
+      expect(Bun.file(join(judge, "trace", "recordings", "session-1", "0001.jpg")).size).toBe(
+        frame.length,
+      )
+    })
   })
 })

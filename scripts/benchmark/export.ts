@@ -6,6 +6,7 @@ import { Effect } from "effect"
 import { MAX_PATH_LENGTH } from "../repo-paths.ts"
 import { REPOSITORY_ROOT } from "./assets.ts"
 import { BenchmarkFile, BenchmarkUsage } from "./errors.ts"
+import { copyTrace, TRACE_DIR } from "./judge-kit.ts"
 import {
   CAPTURE_FILE,
   CAPTURES_DIR,
@@ -93,7 +94,8 @@ const copyIfThere = (from: string, to: string, filter?: (source: string) => bool
  * settings, capture report and captures, metrics, telemetry (`telemetry.json` and the run's own
  * `telemetry/` records), the generated `source` and, for a type whose build a browser opens (web),
  * its static export `site`; and the round's own files: the telemetry summary (derived again from
- * the runs first, so it is whole), `round.json` and the `judge/` folder. Transcripts and install
+ * the runs first, so it is whole), `round.json` and the `judge/` folder (its browser-use trace with
+ * every frame capped, and refused over the trace budget of `judge-kit.ts`). Transcripts and install
  * caches are left out for size and because transcripts can carry machine details. The telemetry is
  * part of the repository the benchmark ran in: nothing of it goes anywhere else. Gives the folders
  * of the runs it wrote.
@@ -129,7 +131,9 @@ export const exportRound = (out: string, round: string, to: string) =>
       written.push(folder)
     }
     for (const name of ROUND_FILES) yield* copyIfThere(join(out, round, name), join(target, name))
-    yield* copyIfThere(join(out, round, "judge"), join(target, "judge"))
+    const judge = join(out, round, "judge")
+    yield* copyIfThere(judge, join(target, "judge"), (source) => source !== join(judge, TRACE_DIR))
+    yield* copyTrace(join(judge, TRACE_DIR), join(target, "judge", TRACE_DIR))
     return written
   })
 
