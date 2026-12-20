@@ -303,8 +303,9 @@ describe("rounds recorded before the briefs", () => {
       for (const condition of ["holyagent", "baseline"]) {
         const path = join(rounds, round, condition, "manifest.json")
         const manifest = await Effect.runPromise(decodeManifest(path, await readFile(path, "utf8")))
+        // A round run with the briefs records their set and a composed prompt hash instead.
+        if (manifest.cell.briefsVersion !== undefined) continue
         const prompt = await Effect.runPromise(loadPrompt(manifest.cell.promptVersion))
-        expect(manifest.cell.briefsVersion).toBeUndefined()
         expect(manifest.hashes.prompt).toBe(prompt.hash)
         expect(prompt.hash).toBe(PINNED_HASHES[manifest.cell.promptVersion] ?? "")
         seen += 1
