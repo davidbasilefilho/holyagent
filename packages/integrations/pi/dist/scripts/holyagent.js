@@ -13481,14 +13481,14 @@ var pi_packages_default;
 var init_pi_packages = __esm(() => {
   pi_packages_default = {
     "pi-provider-kimi-code": "^0.6.0",
-    "@tintinweb/pi-subagents": "^0.26.0",
+    "@tintinweb/pi-subagents": "^0.27.0",
     "billion-context": "^0.1.0",
     "@juicesharp/rpiv-todo": "^2.0.0",
     "@juicesharp/rpiv-ask-user-question": "^2.0.0",
     "@aliou/pi-processes": "^0.14.0",
-    "pi-web-kit": "^0.5.0",
-    "@ff-labs/pi-fff": "^0.11.0",
-    "@opencode/browse": "^0.3.0",
+    "pi-web-kit": "^0.6.0",
+    "@ff-labs/pi-fff": "^0.12.0",
+    "@opencode/browse": "^0.5.0",
     "@z_ai/mcp-server": "^0.1.0"
   };
 });
@@ -34862,6 +34862,9 @@ function nextLineBreak(code, from, end) {
   }
   return -1;
 }
+function whitespaceRE(mod) {
+  return mod ? skipWhitespaceModule : skipWhitespace;
+}
 function wordsRegexp(words) {
   return regexpCache[words] || (regexpCache[words] = new RegExp("^(?:" + words.replace(/ /g, "|") + ")$"));
 }
@@ -34947,6 +34950,9 @@ function keywordOpAt(parser, pos) {
       break;
     }
     end += ch <= 65535 ? 1 : 2;
+  }
+  if (parser.input.charCodeAt(end) === 92) {
+    return false;
   }
   return end === pos + 2 && parser.input.slice(pos, end) === "in" || end === pos + 10 && parser.input.slice(pos, end) === "instanceof";
 }
@@ -35091,7 +35097,7 @@ var astralIdentifierCodes, astralIdentifierStartCodes, nonASCIIidentifierChars =
   this.postfix = !!conf.postfix;
   this.binop = conf.binop || null;
   this.updateContext = null;
-}, beforeExpr, startsExpr, keywords, types$1, lineBreak, lineBreakG, nonASCIIwhitespace, skipWhiteSpace, ref, hasOwnProperty, toString, hasOwn, isArray2, regexpCache, loneSurrogate2, Position2 = function Position(line, col) {
+}, beforeExpr, startsExpr, keywords, types$1, keywordMap, getKeyword, lineBreak, lineBreakG, nonASCIIwhitespace, skipWhitespace, skipWhitespaceModule, ref, hasOwnProperty, toString, hasOwn, isArray2, regexpCache, loneSurrogate2, Position2 = function Position(line, col) {
   this.line = line;
   this.column = col;
 }, SourceLocation = function SourceLocation(p, start, end) {
@@ -35143,6 +35149,7 @@ var astralIdentifierCodes, astralIdentifierStartCodes, nonASCIIidentifierChars =
   this.strict = this.inModule || options.strict === true || this.strictDirective(this.pos);
   this.potentialArrowAt = -1;
   this.potentialArrowInForAwait = false;
+  this.statementStart = -1;
   this.yieldPos = this.awaitPos = this.awaitIdentPos = 0;
   this.labels = [];
   this.undefinedExports = Object.create(null);
@@ -35181,7 +35188,7 @@ var astralIdentifierCodes, astralIdentifierStartCodes, nonASCIIidentifierChars =
   }
 }, pp$2, scriptValuesAddedInUnicode = "Berf Beria_Erfe Gara Garay Gukh Gurung_Khema Hrkt Katakana_Or_Hiragana Kawi Kirat_Rai Krai Nag_Mundari Nagm Ol_Onal Onao Sidetic Sidt Sunu Sunuwar Tai_Yo Tayo Todhri Todr Tolong_Siki Tols Tulu_Tigalari Tutg Unknown Zzzz", ecma9BinaryProperties = "ASCII ASCII_Hex_Digit AHex Alphabetic Alpha Any Assigned Bidi_Control Bidi_C Bidi_Mirrored Bidi_M Case_Ignorable CI Cased Changes_When_Casefolded CWCF Changes_When_Casemapped CWCM Changes_When_Lowercased CWL Changes_When_NFKC_Casefolded CWKCF Changes_When_Titlecased CWT Changes_When_Uppercased CWU Dash Default_Ignorable_Code_Point DI Deprecated Dep Diacritic Dia Emoji Emoji_Component Emoji_Modifier Emoji_Modifier_Base Emoji_Presentation Extender Ext Grapheme_Base Gr_Base Grapheme_Extend Gr_Ext Hex_Digit Hex IDS_Binary_Operator IDSB IDS_Trinary_Operator IDST ID_Continue IDC ID_Start IDS Ideographic Ideo Join_Control Join_C Logical_Order_Exception LOE Lowercase Lower Math Noncharacter_Code_Point NChar Pattern_Syntax Pat_Syn Pattern_White_Space Pat_WS Quotation_Mark QMark Radical Regional_Indicator RI Sentence_Terminal STerm Soft_Dotted SD Terminal_Punctuation Term Unified_Ideograph UIdeo Uppercase Upper Variation_Selector VS White_Space space XID_Continue XIDC XID_Start XIDS", ecma10BinaryProperties, ecma11BinaryProperties, ecma12BinaryProperties, ecma13BinaryProperties, ecma14BinaryProperties, unicodeBinaryProperties, ecma14BinaryPropertiesOfStrings = "Basic_Emoji Emoji_Keycap_Sequence RGI_Emoji_Modifier_Sequence RGI_Emoji_Flag_Sequence RGI_Emoji_Tag_Sequence RGI_Emoji_ZWJ_Sequence RGI_Emoji", unicodeBinaryPropertiesOfStrings, unicodeGeneralCategoryValues = "Cased_Letter LC Close_Punctuation Pe Connector_Punctuation Pc Control Cc cntrl Currency_Symbol Sc Dash_Punctuation Pd Decimal_Number Nd digit Enclosing_Mark Me Final_Punctuation Pf Format Cf Initial_Punctuation Pi Letter L Letter_Number Nl Line_Separator Zl Lowercase_Letter Ll Mark M Combining_Mark Math_Symbol Sm Modifier_Letter Lm Modifier_Symbol Sk Nonspacing_Mark Mn Number N Open_Punctuation Ps Other C Other_Letter Lo Other_Number No Other_Punctuation Po Other_Symbol So Paragraph_Separator Zp Private_Use Co Punctuation P punct Separator Z Space_Separator Zs Spacing_Mark Mc Surrogate Cs Symbol S Titlecase_Letter Lt Unassigned Cn Uppercase_Letter Lu", ecma9ScriptValues = "Adlam Adlm Ahom Anatolian_Hieroglyphs Hluw Arabic Arab Armenian Armn Avestan Avst Balinese Bali Bamum Bamu Bassa_Vah Bass Batak Batk Bengali Beng Bhaiksuki Bhks Bopomofo Bopo Brahmi Brah Braille Brai Buginese Bugi Buhid Buhd Canadian_Aboriginal Cans Carian Cari Caucasian_Albanian Aghb Chakma Cakm Cham Cham Cherokee Cher Common Zyyy Coptic Copt Qaac Cuneiform Xsux Cypriot Cprt Cyrillic Cyrl Deseret Dsrt Devanagari Deva Duployan Dupl Egyptian_Hieroglyphs Egyp Elbasan Elba Ethiopic Ethi Georgian Geor Glagolitic Glag Gothic Goth Grantha Gran Greek Grek Gujarati Gujr Gurmukhi Guru Han Hani Hangul Hang Hanunoo Hano Hatran Hatr Hebrew Hebr Hiragana Hira Imperial_Aramaic Armi Inherited Zinh Qaai Inscriptional_Pahlavi Phli Inscriptional_Parthian Prti Javanese Java Kaithi Kthi Kannada Knda Katakana Kana Kayah_Li Kali Kharoshthi Khar Khmer Khmr Khojki Khoj Khudawadi Sind Lao Laoo Latin Latn Lepcha Lepc Limbu Limb Linear_A Lina Linear_B Linb Lisu Lisu Lycian Lyci Lydian Lydi Mahajani Mahj Malayalam Mlym Mandaic Mand Manichaean Mani Marchen Marc Masaram_Gondi Gonm Meetei_Mayek Mtei Mende_Kikakui Mend Meroitic_Cursive Merc Meroitic_Hieroglyphs Mero Miao Plrd Modi Mongolian Mong Mro Mroo Multani Mult Myanmar Mymr Nabataean Nbat New_Tai_Lue Talu Newa Newa Nko Nkoo Nushu Nshu Ogham Ogam Ol_Chiki Olck Old_Hungarian Hung Old_Italic Ital Old_North_Arabian Narb Old_Permic Perm Old_Persian Xpeo Old_South_Arabian Sarb Old_Turkic Orkh Oriya Orya Osage Osge Osmanya Osma Pahawh_Hmong Hmng Palmyrene Palm Pau_Cin_Hau Pauc Phags_Pa Phag Phoenician Phnx Psalter_Pahlavi Phlp Rejang Rjng Runic Runr Samaritan Samr Saurashtra Saur Sharada Shrd Shavian Shaw Siddham Sidd SignWriting Sgnw Sinhala Sinh Sora_Sompeng Sora Soyombo Soyo Sundanese Sund Syloti_Nagri Sylo Syriac Syrc Tagalog Tglg Tagbanwa Tagb Tai_Le Tale Tai_Tham Lana Tai_Viet Tavt Takri Takr Tamil Taml Tangut Tang Telugu Telu Thaana Thaa Thai Thai Tibetan Tibt Tifinagh Tfng Tirhuta Tirh Ugaritic Ugar Vai Vaii Warang_Citi Wara Yi Yiii Zanabazar_Square Zanb", ecma10ScriptValues, ecma11ScriptValues, ecma12ScriptValues, ecma13ScriptValues, ecma14ScriptValues, unicodeScriptValues, data, ecmaVersion, i, list5, pp$1, BranchID = function BranchID(parent, base) {
   this.parent = parent;
-  this.base = base || this;
+  this.mark = null;
 }, RegExpValidationState = function RegExpValidationState(parser) {
   this.parser = parser;
   this.validFlags = "gim" + (parser.options.ecmaVersion >= 6 ? "uy" : "") + (parser.options.ecmaVersion >= 9 ? "s" : "") + (parser.options.ecmaVersion >= 13 ? "d" : "") + (parser.options.ecmaVersion >= 15 ? "v" : "");
@@ -35212,7 +35219,7 @@ var astralIdentifierCodes, astralIdentifierStartCodes, nonASCIIidentifierChars =
   if (p.options.ranges) {
     this.range = [p.start, p.end];
   }
-}, pp, INVALID_TEMPLATE_ESCAPE_ERROR, version2 = "8.19.0";
+}, pp, INVALID_TEMPLATE_ESCAPE_ERROR, version2 = "8.19.2";
 var init_acorn = __esm(() => {
   astralIdentifierCodes = [509, 0, 227, 0, 150, 4, 294, 9, 1368, 2, 2, 1, 6, 3, 41, 2, 5, 0, 166, 1, 574, 3, 9, 9, 7, 9, 32, 4, 318, 1, 31, 4, 33, 15, 71, 10, 50, 3, 123, 2, 54, 14, 32, 10, 3, 1, 11, 3, 46, 10, 8, 0, 46, 9, 7, 2, 37, 13, 2, 9, 6, 1, 45, 0, 13, 2, 49, 13, 9, 3, 2, 11, 83, 11, 7, 0, 3, 0, 158, 11, 6, 9, 7, 3, 56, 1, 2, 6, 3, 1, 3, 2, 10, 0, 11, 1, 3, 6, 4, 4, 68, 8, 2, 0, 3, 0, 2, 3, 2, 4, 2, 0, 15, 1, 83, 17, 10, 9, 5, 0, 82, 19, 13, 9, 214, 6, 3, 8, 28, 1, 83, 16, 16, 9, 82, 12, 9, 9, 7, 19, 58, 14, 5, 9, 243, 14, 166, 9, 71, 5, 2, 1, 3, 3, 2, 0, 2, 1, 13, 9, 120, 6, 3, 6, 4, 0, 29, 9, 41, 6, 2, 3, 9, 0, 10, 10, 47, 15, 199, 7, 137, 9, 54, 7, 2, 7, 17, 9, 57, 21, 2, 13, 123, 5, 4, 0, 2, 1, 2, 6, 2, 0, 9, 9, 49, 4, 2, 1, 2, 4, 9, 9, 55, 9, 7, 0, 259, 3, 10, 1, 2, 0, 49, 6, 4, 4, 14, 10, 5350, 0, 7, 14, 11465, 27, 2343, 9, 87, 9, 39, 4, 60, 6, 26, 9, 535, 9, 470, 0, 2, 54, 8, 3, 82, 0, 12, 1, 19628, 1, 4178, 9, 519, 45, 3, 22, 481, 1, 61, 4, 4, 5, 9, 7, 3, 6, 31, 3, 149, 2, 12, 2, 9, 1, 3, 0, 33, 1, 1357, 49, 513, 54, 5, 49, 9, 0, 15, 0, 23, 4, 2, 14, 1361, 6, 2, 16, 3, 6, 2, 1, 2, 4, 101, 0, 161, 6, 10, 9, 357, 0, 62, 13, 499, 13, 245, 1, 2, 9, 233, 0, 3, 0, 8, 1, 6, 0, 475, 6, 110, 6, 6, 9, 4759, 9, 787719, 239];
   astralIdentifierStartCodes = [0, 11, 2, 25, 2, 18, 2, 1, 2, 14, 3, 13, 35, 122, 70, 52, 268, 28, 4, 48, 48, 31, 14, 29, 6, 37, 11, 29, 3, 35, 5, 7, 2, 4, 43, 157, 19, 35, 5, 35, 5, 39, 9, 51, 13, 10, 2, 14, 2, 6, 2, 1, 2, 10, 2, 14, 2, 6, 2, 1, 4, 51, 13, 310, 10, 21, 11, 7, 25, 5, 2, 41, 2, 13, 65, 5, 3, 0, 2, 43, 2, 1, 4, 0, 3, 22, 11, 22, 10, 30, 66, 18, 2, 1, 11, 21, 11, 25, 7, 25, 39, 55, 7, 1, 65, 0, 16, 3, 2, 2, 2, 28, 43, 28, 4, 28, 36, 7, 2, 27, 28, 53, 11, 21, 11, 18, 14, 17, 111, 72, 56, 50, 14, 50, 14, 35, 39, 27, 10, 22, 251, 41, 7, 1, 17, 5, 18, 21, 18, 28, 11, 0, 9, 21, 43, 17, 47, 20, 28, 22, 13, 52, 58, 1, 3, 0, 14, 44, 33, 24, 27, 35, 30, 0, 3, 0, 9, 34, 4, 0, 13, 47, 15, 3, 22, 0, 2, 0, 36, 17, 2, 24, 20, 1, 64, 6, 2, 0, 2, 3, 2, 14, 2, 9, 8, 46, 39, 7, 3, 1, 3, 21, 2, 6, 2, 1, 2, 4, 4, 0, 19, 0, 13, 4, 31, 9, 2, 0, 3, 0, 2, 37, 2, 0, 26, 0, 2, 0, 45, 52, 19, 3, 21, 2, 31, 47, 21, 1, 2, 0, 185, 46, 42, 3, 37, 47, 21, 0, 60, 42, 14, 0, 72, 26, 38, 6, 186, 43, 117, 63, 32, 7, 3, 0, 3, 7, 2, 1, 2, 23, 16, 0, 2, 0, 95, 7, 3, 38, 17, 0, 2, 0, 29, 0, 11, 39, 8, 0, 22, 0, 12, 45, 20, 0, 19, 72, 18, 0, 182, 32, 32, 8, 2, 36, 18, 0, 50, 29, 113, 6, 2, 1, 2, 37, 22, 0, 26, 5, 2, 1, 2, 31, 15, 0, 24, 43, 22, 0, 239, 18, 16, 0, 2, 12, 2, 33, 125, 0, 80, 921, 103, 111, 6, 206, 13, 310, 2314, 96, 16, 1071, 18, 5, 26, 3994, 6, 582, 6842, 29, 1763, 568, 8, 30, 18, 78, 18, 29, 19, 47, 17, 3, 32, 20, 6, 18, 433, 44, 212, 63, 33, 24, 3, 24, 45, 74, 6, 0, 67, 12, 65, 1, 2, 0, 15, 4, 10, 7386, 37, 33, 96, 114, 14, 913, 15, 50, 7710, 3, 2, 6, 2, 1, 2, 296, 10, 0, 30, 2, 3, 0, 15, 4, 8, 395, 2309, 106, 6, 12, 4, 8, 8, 9, 5991, 84, 2, 70, 2, 1, 3, 0, 3, 1, 3, 3, 2, 11, 2, 0, 2, 6, 2, 64, 2, 3, 3, 7, 2, 6, 2, 27, 2, 3, 2, 4, 2, 0, 4, 6, 2, 340, 2, 24, 2, 24, 2, 30, 2, 24, 2, 30, 2, 24, 2, 30, 2, 24, 2, 30, 2, 24, 2, 7, 1845, 129, 15, 6, 55, 50, 49, 61, 147, 44, 11, 6, 17, 0, 322, 29, 19, 43, 485, 27, 229, 29, 3, 0, 208, 30, 2, 2, 2, 1, 2, 6, 3, 4, 10, 1, 225, 6, 2, 3, 2, 1, 2, 14, 2, 196, 60, 67, 8, 0, 1205, 3, 2, 26, 2, 1, 2, 0, 3, 0, 2, 9, 2, 3, 2, 0, 2, 0, 7, 0, 5, 0, 2, 0, 2, 0, 2, 2, 2, 1, 2, 0, 3, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 1, 2, 0, 3, 3, 2, 6, 2, 3, 2, 3, 2, 0, 2, 9, 2, 16, 6, 2, 2, 4, 2, 16, 4421, 42719, 33, 4382, 2, 5773, 3, 7472, 16, 621, 2467, 541, 1507, 4938, 6, 8489, 39815, 11327];
@@ -35313,10 +35320,17 @@ var init_acorn = __esm(() => {
     _void: kw("void", { beforeExpr: true, prefix: true, startsExpr: true }),
     _delete: kw("delete", { beforeExpr: true, prefix: true, startsExpr: true })
   };
+  keywordMap = typeof Map === "function" ? new Map(Object.entries(keywords)) : null;
+  getKeyword = keywordMap ? function(name) {
+    return keywordMap.get(name);
+  } : function(name) {
+    return keywords[name];
+  };
   lineBreak = /\r\n?|\n|\u2028|\u2029/;
   lineBreakG = new RegExp(lineBreak.source, "g");
   nonASCIIwhitespace = /[\u1680\u2000-\u200a\u202f\u205f\u3000\ufeff]/;
-  skipWhiteSpace = /(?:\s|\/\/.*|\/\*[^]*?\*\/)*/g;
+  skipWhitespace = /(?:[\n\r\u2028\u2029]\s*(:?-->.*)?|\s|\/\/.*|<!--.*|\/\*[^]*?\*\/)*/g;
+  skipWhitespaceModule = /(?:\s|\/\/.*|\/\*[^]*?\*\/)*/g;
   ref = Object.prototype;
   hasOwnProperty = ref.hasOwnProperty;
   toString = ref.toString;
@@ -35459,22 +35473,23 @@ var init_acorn = __esm(() => {
     if (this.options.ecmaVersion < 5) {
       return false;
     }
+    var skip = whitespaceRE(this.inModule);
     for (;; ) {
-      skipWhiteSpace.lastIndex = start;
-      start += skipWhiteSpace.exec(this.input)[0].length;
+      skip.lastIndex = start;
+      start += skip.exec(this.input)[0].length;
       var match = literal.exec(this.input.slice(start));
       if (!match) {
         return false;
       }
       if ((match[1] || match[2]) === "use strict") {
-        skipWhiteSpace.lastIndex = start + match[0].length;
-        var spaceAfter = skipWhiteSpace.exec(this.input), end = spaceAfter.index + spaceAfter[0].length;
+        skip.lastIndex = start + match[0].length;
+        var spaceAfter = skip.exec(this.input), end = spaceAfter.index + spaceAfter[0].length;
         var next = this.input.charAt(end);
-        return next === ";" || next === "}" || lineBreak.test(spaceAfter[0]) && !(/[(`.[+\-/*%<>=,?^&]/.test(next) || next === "!" && this.input.charAt(end + 1) === "=" || next === "i" && keywordOpAt(this, end));
+        return end === this.input.length || next === ";" || next === "}" || lineBreak.test(spaceAfter[0]) && !(/[(`.[/*%<>=,?^&]/.test(next) || (next === "+" || next === "-") && this.input.charAt(end + 1) !== next || next === "!" && this.input.charAt(end + 1) === "=" || next === "i" && keywordOpAt(this, end));
       }
       start += match[0].length;
-      skipWhiteSpace.lastIndex = start;
-      start += skipWhiteSpace.exec(this.input)[0].length;
+      skip.lastIndex = start;
+      start += skip.exec(this.input)[0].length;
       if (this.input[start] === ";") {
         start++;
       }
@@ -35616,8 +35631,9 @@ var init_acorn = __esm(() => {
     if (this.options.ecmaVersion < 6 || !this.isContextual("let")) {
       return false;
     }
-    skipWhiteSpace.lastIndex = this.pos;
-    var skip = skipWhiteSpace.exec(this.input);
+    var skipRE = whitespaceRE(this.inModule);
+    skipRE.lastIndex = this.pos;
+    var skip = skipRE.exec(this.input);
     var next = this.pos + skip[0].length, nextCh = this.fullCharCodeAt(next);
     if (nextCh === 91 || nextCh === 92) {
       return true;
@@ -35647,8 +35663,9 @@ var init_acorn = __esm(() => {
     if (this.options.ecmaVersion < 8 || !this.isContextual("async")) {
       return false;
     }
-    skipWhiteSpace.lastIndex = this.pos;
-    var skip = skipWhiteSpace.exec(this.input);
+    var skipRE = whitespaceRE(this.inModule);
+    skipRE.lastIndex = this.pos;
+    var skip = skipRE.exec(this.input);
     var next = this.pos + skip[0].length, after;
     return !lineBreak.test(this.input.slice(this.pos, next)) && this.input.slice(next, next + 8) === "function" && (next + 8 === this.input.length || !(isIdentifierChar(after = this.fullCharCodeAt(next + 8)) || after === 92));
   };
@@ -35656,8 +35673,9 @@ var init_acorn = __esm(() => {
     if (this.options.ecmaVersion < 17 || !this.isContextual(isAwaitUsing ? "await" : "using")) {
       return false;
     }
-    skipWhiteSpace.lastIndex = this.pos;
-    var skip = skipWhiteSpace.exec(this.input);
+    var skipRE = whitespaceRE(this.inModule);
+    skipRE.lastIndex = this.pos;
+    var skip = skipRE.exec(this.input);
     var next = this.pos + skip[0].length;
     if (lineBreak.test(this.input.slice(this.pos, next))) {
       return false;
@@ -35667,8 +35685,8 @@ var init_acorn = __esm(() => {
       if (this.input.slice(next, usingEndPos) !== "using" || usingEndPos === this.input.length || isIdentifierChar(after = this.fullCharCodeAt(usingEndPos)) || after === 92) {
         return false;
       }
-      skipWhiteSpace.lastIndex = usingEndPos;
-      var skipAfterUsing = skipWhiteSpace.exec(this.input);
+      skipRE.lastIndex = usingEndPos;
+      var skipAfterUsing = skipRE.exec(this.input);
       next = usingEndPos + skipAfterUsing[0].length;
       if (skipAfterUsing && lineBreak.test(this.input.slice(usingEndPos, next))) {
         return false;
@@ -35690,8 +35708,8 @@ var init_acorn = __esm(() => {
       return false;
     }
     if (isFor && !isAwaitUsing && id === "of") {
-      skipWhiteSpace.lastIndex = next;
-      var skipAfterOf = skipWhiteSpace.exec(this.input);
+      skipRE.lastIndex = next;
+      var skipAfterOf = skipRE.exec(this.input);
       next = next + skipAfterOf[0].length;
       if (this.input.charCodeAt(next) !== 61 || (ch = this.input.charCodeAt(next + 1)) === 61 || ch === 62) {
         return false;
@@ -35707,6 +35725,7 @@ var init_acorn = __esm(() => {
   };
   pp$8.parseStatement = function(context, topLevel, exports$1) {
     var starttype = this.type, node = this.startNode(), kind;
+    this.statementStart = this.start;
     if (this.isLet(context)) {
       starttype = types$1._var;
       kind = "let";
@@ -35759,8 +35778,9 @@ var init_acorn = __esm(() => {
       case types$1._export:
       case types$1._import:
         if (this.options.ecmaVersion > 10 && starttype === types$1._import) {
-          skipWhiteSpace.lastIndex = this.pos;
-          var skip = skipWhiteSpace.exec(this.input);
+          var skipRE = whitespaceRE(this.inModule);
+          skipRE.lastIndex = this.pos;
+          var skip = skipRE.exec(this.input);
           var next = this.pos + skip[0].length, nextCh = this.input.charCodeAt(next);
           if (nextCh === 40 || nextCh === 46) {
             return this.parseExpressionStatement(node, this.parseExpression());
@@ -35818,7 +35838,7 @@ var init_acorn = __esm(() => {
     } else if (this.type !== types$1.name) {
       this.unexpected();
     } else {
-      node.label = this.parseIdent();
+      node.label = this.parseIdent(true);
       this.semicolon();
     }
     var i = 0;
@@ -36164,12 +36184,8 @@ var init_acorn = __esm(() => {
       this.parseVarId(decl, kind);
       if (this.eat(types$1.eq)) {
         decl.init = this.parseMaybeAssign(isFor);
-      } else if (!allowMissingInitializer && kind === "const" && !(this.type === types$1._in || this.options.ecmaVersion >= 6 && this.isContextual("of"))) {
-        this.unexpected();
-      } else if (!allowMissingInitializer && (kind === "using" || kind === "await using") && this.options.ecmaVersion >= 17 && this.type !== types$1._in && !this.isContextual("of")) {
-        this.raise(this.lastTokEnd, "Missing initializer in " + kind + " declaration");
-      } else if (!allowMissingInitializer && decl.id.type !== "Identifier" && !(isFor && (this.type === types$1._in || this.isContextual("of")))) {
-        this.raise(this.lastTokEnd, "Complex binding patterns require an initialization value");
+      } else if (!allowMissingInitializer && (kind === "const" || kind === "using" || kind === "await using" || decl.id.type !== "Identifier") && !(isFor && (this.type === types$1._in || this.options.ecmaVersion >= 6 && this.isContextual("of")))) {
+        this.raise(this.lastTokEnd, decl.id.type !== "Identifier" ? "Complex binding patterns require an initialization value" : "Missing initializer in " + kind + " declaration");
       } else {
         decl.init = null;
       }
@@ -36391,6 +36407,8 @@ var init_acorn = __esm(() => {
       node.id = this.parseIdent();
       if (isStatement) {
         this.checkLValSimple(node.id, BIND_LEXICAL, false);
+      } else if (this.strict && this.reservedWordsStrictBind.test(node.id.name)) {
+        this.raiseRecoverable(node.id.start, "Binding " + node.id.name + " in strict mode");
       }
     } else {
       if (isStatement === true) {
@@ -37010,7 +37028,7 @@ var init_acorn = __esm(() => {
   };
   pp$6.updateContext = function(prevType) {
     var update, type = this.type;
-    if (type.keyword && prevType === types$1.dot) {
+    if (type.keyword && (prevType === types$1.dot || prevType === types$1.questionDot)) {
       this.exprAllowed = false;
     } else if (update = type.updateContext) {
       update.call(this, prevType);
@@ -37083,7 +37101,7 @@ var init_acorn = __esm(() => {
   };
   types$1.name.updateContext = function(prevType) {
     var allowed = false;
-    if (this.options.ecmaVersion >= 6 && prevType !== types$1.dot) {
+    if (this.options.ecmaVersion >= 6 && (prevType !== types$1.dot && prevType !== types$1.questionDot)) {
       if (this.value === "of" && !this.exprAllowed || this.value === "yield" && this.inGeneratorContext()) {
         allowed = true;
       }
@@ -37215,6 +37233,12 @@ var init_acorn = __esm(() => {
       node.right = this.parseMaybeAssign(forInit);
       if (oldDoubleProto > -1) {
         refDestructuringErrors.doubleProto = oldDoubleProto;
+      }
+      if (oldTrailingComma > -1) {
+        refDestructuringErrors.trailingComma = oldTrailingComma;
+      }
+      if (oldParenAssign > -1) {
+        refDestructuringErrors.parenthesizedAssign = oldParenAssign;
       }
       return this.finishNode(node, "AssignmentExpression");
     } else {
@@ -37490,8 +37514,9 @@ var init_acorn = __esm(() => {
       case types$1.name:
         var startPos = this.start, startLoc = this.startLoc, containsEsc = this.containsEsc;
         var id = this.parseIdent(false);
-        if (this.options.ecmaVersion >= 8 && !containsEsc && id.name === "async" && !this.canInsertSemicolon() && this.eat(types$1._function)) {
+        if (this.options.ecmaVersion >= 8 && !containsEsc && id.name === "async" && !this.canInsertSemicolon() && this.type === types$1._function) {
           this.overrideContext(types2.f_expr);
+          this.next();
           return this.parseFunction(this.startNodeAt(startPos, startLoc), 0, false, true, forInit);
         }
         if (canBeArrow && !this.canInsertSemicolon()) {
@@ -38067,10 +38092,11 @@ var init_acorn = __esm(() => {
     if (this.inAsync && name === "await") {
       this.raiseRecoverable(start, "Cannot use 'await' as identifier inside an async function");
     }
-    if (!(this.currentThisScope().flags & SCOPE_VAR) && name === "arguments") {
+    var isArgumentsID = name === "arguments" && !(start === this.statementStart && this.type === types$1.colon);
+    if (!(this.currentThisScope().flags & SCOPE_VAR) && isArgumentsID) {
       this.raiseRecoverable(start, "Cannot use 'arguments' in class field initializer");
     }
-    if (this.inClassStaticBlock && (name === "arguments" || name === "await")) {
+    if (this.inClassStaticBlock && (isArgumentsID || name === "await")) {
       this.raise(start, "Cannot use " + name + " in class static initialization block");
     }
     if (this.keywords.test(name)) {
@@ -38105,7 +38131,7 @@ var init_acorn = __esm(() => {
       node.name = this.value;
     } else if (this.type.keyword) {
       node.name = this.type.keyword;
-      if ((node.name === "class" || node.name === "function") && (this.lastTokEnd !== this.lastTokStart + 1 || this.input.charCodeAt(this.lastTokStart) !== 46)) {
+      if ((node.name === "class" || node.name === "function") && !(this.lastTokEnd === this.lastTokStart + 1 && this.input.charCodeAt(this.lastTokStart) === 46 || this.lastTokEnd === this.lastTokStart + 2 && this.input.slice(this.lastTokStart, this.lastTokEnd) === "?.")) {
         this.context.pop();
       }
       this.type = types$1.name;
@@ -38310,17 +38336,15 @@ var init_acorn = __esm(() => {
   }
   pp$1 = Parser.prototype;
   BranchID.prototype.separatedFrom = function separatedFrom(alt) {
-    for (var self = this;self; self = self.parent) {
-      for (var other = alt;other; other = other.parent) {
-        if (self.base === other.base && self !== other) {
-          return true;
-        }
+    for (var mark = this;mark; mark = mark.parent) {
+      mark.mark = this;
+    }
+    for (var scan = alt;scan; scan = scan.parent) {
+      if (scan.mark === this) {
+        return scan !== alt && scan !== this;
       }
     }
-    return false;
-  };
-  BranchID.prototype.sibling = function sibling() {
-    return new BranchID(this.parent, this.base);
+    return alt !== this;
   };
   RegExpValidationState.prototype.reset = function reset(start, pattern, flags) {
     var unicodeSets = flags.indexOf("v") !== -1;
@@ -38472,12 +38496,12 @@ var init_acorn = __esm(() => {
   pp$1.regexp_disjunction = function(state) {
     var trackDisjunction = this.options.ecmaVersion >= 16;
     if (trackDisjunction) {
-      state.branchID = new BranchID(state.branchID, null);
+      state.branchID = new BranchID(state.branchID);
     }
     this.regexp_alternative(state);
     while (state.eat(124)) {
       if (trackDisjunction) {
-        state.branchID = state.branchID.sibling();
+        state.branchID = new BranchID(state.branchID.parent);
       }
       this.regexp_alternative(state);
     }
@@ -39596,7 +39620,7 @@ var init_acorn = __esm(() => {
   pp.readToken_numberSign = function() {
     var ecmaVersion = this.options.ecmaVersion;
     var code = 35;
-    if (ecmaVersion >= 13) {
+    if (ecmaVersion >= 13 && this.pos < this.input.length - 1) {
       ++this.pos;
       code = this.fullCharCodeAtPos();
       if (isIdentifierStart(code, true) || code === 92) {
@@ -40095,7 +40119,10 @@ var init_acorn = __esm(() => {
     var word = this.readWord1();
     var type = types$1.name;
     if (this.keywords.test(word)) {
-      type = keywords[word];
+      var kw = getKeyword(word);
+      if (!this.containsEsc || kw !== types$1._in && kw !== types$1._instanceof) {
+        type = kw;
+      }
     }
     return this.finishToken(type, word);
   };
@@ -43481,9 +43508,9 @@ var init_report3 = () => {};
 var TUI_BUNDLE = "setup-tui.js", TUI_MANIFEST_NAME = "holyagent-setup-tui";
 
 var TUI_PACKAGES = {
-  "@opentui/core": "0.9.16",
-  "@opentui/solid": "0.9.16",
-  "solid-js": "1.9.20"
+  "@opentui/core": "0.9.19",
+  "@opentui/solid": "0.9.19",
+  "solid-js": "1.9.21"
 }, TUI_LOCK = `{
   "lockfileVersion": 2,
   "configVersion": 1,
@@ -43491,24 +43518,24 @@ var TUI_PACKAGES = {
     "": {
       "name": "holyagent-setup-tui",
       "dependencies": {
-        "@opentui/core": "0.9.16",
-        "@opentui/solid": "0.9.16",
-        "solid-js": "1.9.20"
+        "@opentui/core": "0.9.19",
+        "@opentui/solid": "0.9.19",
+        "solid-js": "1.9.21"
       }
     }
   },
   "packages": {
     "@babel/code-frame": [
-      "@babel/code-frame@7.29.17",
+      "@babel/code-frame@7.29.20",
       "",
       {
         "dependencies": {
-          "@babel/helper-validator-identifier": "^7.29.17",
+          "@babel/helper-validator-identifier": "^7.29.20",
           "js-tokens": "^4.0.0",
           "picocolors": "^1.1.1"
         }
       },
-      "sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA=="
+      "sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA=="
     ],
     "@babel/compat-data": [
       "@babel/compat-data@7.29.17",
@@ -43517,19 +43544,19 @@ var TUI_PACKAGES = {
       "sha512-pC/HCNB1loXYCLB9S7FDieWKJiXH8LJTUGFvVAm+7hWUKBjL07EcvVITNH9KlXdS/TTSbChZHZCYx/yag6LbRw=="
     ],
     "@babel/core": [
-      "@babel/core@7.29.7",
+      "@babel/core@7.29.21",
       "",
       {
         "dependencies": {
-          "@babel/code-frame": "^7.29.7",
-          "@babel/generator": "^7.29.7",
-          "@babel/helper-compilation-targets": "^7.29.7",
-          "@babel/helper-module-transforms": "^7.29.7",
-          "@babel/helpers": "^7.29.7",
-          "@babel/parser": "^7.29.7",
-          "@babel/template": "^7.29.7",
-          "@babel/traverse": "^7.29.7",
-          "@babel/types": "^7.29.7",
+          "@babel/code-frame": "^7.29.20",
+          "@babel/generator": "^7.29.21",
+          "@babel/helper-compilation-targets": "^7.29.17",
+          "@babel/helper-module-transforms": "^7.29.20",
+          "@babel/helpers": "^7.29.20",
+          "@babel/parser": "^7.29.21",
+          "@babel/template": "^7.29.17",
+          "@babel/traverse": "^7.29.20",
+          "@babel/types": "^7.29.20",
           "@jridgewell/remapping": "^2.3.5",
           "convert-source-map": "^2.0.0",
           "debug": "^4.1.0",
@@ -43538,21 +43565,21 @@ var TUI_PACKAGES = {
           "semver": "^6.3.1"
         }
       },
-      "sha512-RgHBCvtjbOK2gXSNBNIkNoEc9qoVEtau3hj8gEqKQuL3HZAibKarWFEI3Lfm6EYKkLalOh8eSrj9b+ch9H/VBA=="
+      "sha512-WD4kaNmOSQGaxkOK22xRSuTBuiMmzUkyikrdDB7chb6WGJjhK+WGoKDWzZYMP7cq7/NLKLhRILEjkS04CgDSxg=="
     ],
     "@babel/generator": [
-      "@babel/generator@7.29.17",
+      "@babel/generator@7.29.21",
       "",
       {
         "dependencies": {
-          "@babel/parser": "^7.29.17",
-          "@babel/types": "^7.29.17",
+          "@babel/parser": "^7.29.21",
+          "@babel/types": "^7.29.20",
           "@jridgewell/gen-mapping": "^0.3.12",
           "@jridgewell/trace-mapping": "^0.3.28",
           "jsesc": "^3.0.2"
         }
       },
-      "sha512-xjNUVINWex7s4U0vESYwa8ChCBnmvhCQ6nkAdnhM8WYPlhXvU9D9fPurOSYQLV4FwcNXacDkN/MWIPNHsTI2OA=="
+      "sha512-XTvECOgxeSxxAn7QIbxC9yVz/FfQ1V3OTu/KXvPMT3oueG3BOHToGVlvRRt2FYV+dXiecxQ5Cc+MbcbQ8QKaBw=="
     ],
     "@babel/helper-annotate-as-pure": [
       "@babel/helper-annotate-as-pure@7.29.17",
@@ -43579,23 +43606,23 @@ var TUI_PACKAGES = {
       "sha512-6uFqkZstBw0lSRaEr/7HNuqURHubX4BvnN0FbbIBNFa5/nUcKLp5AFubCcUlbik9mI/Ztsz3mdjjpqoF3dVqrA=="
     ],
     "@babel/helper-create-class-features-plugin": [
-      "@babel/helper-create-class-features-plugin@7.29.17",
+      "@babel/helper-create-class-features-plugin@7.29.20",
       "",
       {
         "dependencies": {
           "@babel/helper-annotate-as-pure": "^7.29.17",
-          "@babel/helper-member-expression-to-functions": "^7.29.17",
+          "@babel/helper-member-expression-to-functions": "^7.29.18",
           "@babel/helper-optimise-call-expression": "^7.29.17",
           "@babel/helper-replace-supers": "^7.29.17",
           "@babel/helper-skip-transparent-expression-wrappers": "^7.29.17",
-          "@babel/traverse": "^7.29.17",
+          "@babel/traverse": "^7.29.20",
           "semver": "^6.3.1"
         },
         "peerDependencies": {
           "@babel/core": "^7.0.0"
         }
       },
-      "sha512-wN402n5bTKhdw+DY0VgE+RU7evPzrLgiFpW10yo0Zo24cuPLGmgPVSWojfcAlXs8FkztWde8q+8poku1zACEnw=="
+      "sha512-ei3VKQnLH30xusR3fDcpp3/jbaEibzwOIiJPrCT+nQHAQuWQVrTnrWhJMDPjO5eE3YM5wFnSJaBKBgAmTo4ZEA=="
     ],
     "@babel/helper-globals": [
       "@babel/helper-globals@7.29.17",
@@ -43604,16 +43631,16 @@ var TUI_PACKAGES = {
       "sha512-SeQUwFlH8hH1vjUmBFeqwxt6Nsjp01MKEZOtZPJ86lpA4GBdb/o0dShjC+Awf7v74/+84KIL1RiJ4TOJj6gU+A=="
     ],
     "@babel/helper-member-expression-to-functions": [
-      "@babel/helper-member-expression-to-functions@7.29.17",
+      "@babel/helper-member-expression-to-functions@7.29.18",
       "",
       {
         "dependencies": {
           "@babel/helper-skip-transparent-expression-wrappers": "^7.29.17",
-          "@babel/traverse": "^7.29.17",
-          "@babel/types": "^7.29.17"
+          "@babel/traverse": "^7.29.18",
+          "@babel/types": "^7.29.18"
         }
       },
-      "sha512-/mTo42pDFDxzfYCCL24qxlMPKHcz47iUXr9GfhbV/CHnFkOaAFObtsJQ2y3G3e2qP3eRrvlQ29QqBfVllOhonQ=="
+      "sha512-o6pvKH62awhMKXgjTDXfKdUBM6ZIaKoeqKHuZiADWQnOl3H+L8vLp5CdL5BgMSD5scUe220RgdFZ3jfKsWhEgQ=="
     ],
     "@babel/helper-module-imports": [
       "@babel/helper-module-imports@7.29.17",
@@ -43627,19 +43654,19 @@ var TUI_PACKAGES = {
       "sha512-bLxkfvUEHeWShbadKTm7EfDCkosXZh6PjWEa9bYiCuob24c0nm388ara2Hz6KisGaXe+XCsi6VyfJNSJjeUUwg=="
     ],
     "@babel/helper-module-transforms": [
-      "@babel/helper-module-transforms@7.29.17",
+      "@babel/helper-module-transforms@7.29.20",
       "",
       {
         "dependencies": {
           "@babel/helper-module-imports": "^7.29.17",
-          "@babel/helper-validator-identifier": "^7.29.17",
-          "@babel/traverse": "^7.29.17"
+          "@babel/helper-validator-identifier": "^7.29.20",
+          "@babel/traverse": "^7.29.20"
         },
         "peerDependencies": {
           "@babel/core": "^7.0.0"
         }
       },
-      "sha512-eY/pAYlV7pC5biPmW0M7fDqv1D+opqI0Ioa6OQeg0AV3465b8K8g9I9fvZIV11u35f7jU6q5RXYlUD6k4QLC3w=="
+      "sha512-rKaxCI9DAri2gcz+ha+Ck14stgOhrMtJ6GDbh5I2J21YjaR6pjlRG3hCrTmXk0NVmcDJXH0OYQgPanW3k9SI9A=="
     ],
     "@babel/helper-optimise-call-expression": [
       "@babel/helper-optimise-call-expression@7.29.17",
@@ -43684,16 +43711,16 @@ var TUI_PACKAGES = {
       "sha512-Qu080ZNwb6ZDozXfjjWvPTy+6dTWanQgmBHb/wIivl3yeZvvE27UWBEdn5d6U1WOide3kh+/B+7Xm0tvI/+Ygg=="
     ],
     "@babel/helper-string-parser": [
-      "@babel/helper-string-parser@7.29.17",
+      "@babel/helper-string-parser@7.29.20",
       "",
       {},
-      "sha512-iY5lvqFhfgMXp4o4zWads4NvQZXizBxzCoADPOgFMcMwk1XefAdBJbc9i1y94aflY57lokjOjRTa3AOOW9R7BQ=="
+      "sha512-sPRQqeKNPZPktD7DhGmytVyH0Ay2SSAMww5db18ElaHSYjeQAJU6sDteBQSNRK9lJyOMPReVD5AzsFDAE2vhew=="
     ],
     "@babel/helper-validator-identifier": [
-      "@babel/helper-validator-identifier@7.29.17",
+      "@babel/helper-validator-identifier@7.29.20",
       "",
       {},
-      "sha512-AG+olLB+teKhkQ2WYJeaZqJwNLjtWTz1waQIP/tEYITzVzpdHLP7IXx2c/bH2JTsNCgvWlkqdCv91xcb8lul8Q=="
+      "sha512-k1kpe/n+l8pQW3pgxjRZQbnesfk1DSQpVV7pQ98VEe0EtK4LD79cFg576z6epzA/5WsKv5Gm866TD2tkH2+kvA=="
     ],
     "@babel/helper-validator-option": [
       "@babel/helper-validator-option@7.29.17",
@@ -43702,28 +43729,28 @@ var TUI_PACKAGES = {
       "sha512-Pr+bjfbd4TYVax16KyHVyElTnid5nbWQWQvA/dPlESoKVZ8B4eTAUhoqug/mtD9hWAEgIQIOyvjUBMI9HjdrGw=="
     ],
     "@babel/helpers": [
-      "@babel/helpers@7.29.17",
+      "@babel/helpers@7.29.20",
       "",
       {
         "dependencies": {
           "@babel/template": "^7.29.17",
-          "@babel/types": "^7.29.17"
+          "@babel/types": "^7.29.20"
         }
       },
-      "sha512-Q7LRJjIiFAiOtfkVBzXe4op1tQ8dXYsRsdojKzLfERndnXcmyyn9RZIBlSJzFo0O3CouXV3Tvb8AGolaDr1M7A=="
+      "sha512-4XQ2h72x+yjcaUL1YSrHhd/OOzR5AKC6eIVS1goz1/4oGAMzRAyAiHPUKzHPmia/HWVna43J4IC148e6jEMIUg=="
     ],
     "@babel/parser": [
-      "@babel/parser@7.29.17",
+      "@babel/parser@7.29.21",
       "",
       {
         "dependencies": {
-          "@babel/types": "^7.29.17"
+          "@babel/types": "^7.29.20"
         },
         "bin": {
           "parser": "bin/babel-parser.js"
         }
       },
-      "sha512-I+0olVqWMm9bimQJc/5B3jn1nivNDXtnMtDVs07XdHzZLcWa2N/mlCTPmAsQg95QcKoXSuFD2Yz4fwdtoyk7DQ=="
+      "sha512-PBD4t1z/yythmTKxpfqMBzoILri96GfWiGk/oB9N6D9dRdX+8MRgv7SWuS2JKGMgqzPv8OmCRjQndxa0y9km7Q=="
     ],
     "@babel/plugin-syntax-jsx": [
       "@babel/plugin-syntax-jsx@7.29.17",
@@ -43766,12 +43793,12 @@ var TUI_PACKAGES = {
       "sha512-pm8Y/ei0BNKnQDlgBxt1Gdh6nD+ulWB0xooAADgiT8TTXXPxDzU93F2OraEfei2s2X0UFvFExc4Ag9A5GE4XWQ=="
     ],
     "@babel/plugin-transform-typescript": [
-      "@babel/plugin-transform-typescript@7.29.17",
+      "@babel/plugin-transform-typescript@7.29.20",
       "",
       {
         "dependencies": {
           "@babel/helper-annotate-as-pure": "^7.29.17",
-          "@babel/helper-create-class-features-plugin": "^7.29.17",
+          "@babel/helper-create-class-features-plugin": "^7.29.20",
           "@babel/helper-plugin-utils": "^7.29.17",
           "@babel/helper-skip-transparent-expression-wrappers": "^7.29.17",
           "@babel/plugin-syntax-typescript": "^7.29.17"
@@ -43780,7 +43807,7 @@ var TUI_PACKAGES = {
           "@babel/core": "^7.0.0-0"
         }
       },
-      "sha512-n6zjiDiKZwII0iqSv5o9qW92Yy4R+5+vryrkp3Rcx5AQbQWOi8XF4VDYzfBCDWf/lD7b1h7pGxDXR2ORiobBVg=="
+      "sha512-GTkD4ShHQNGwuwe/KkjzSnOltZskw77UuLhjTB3VZoyf4wWuHGqw2ON9ERG3P6Guo/78aBoYxMeZNntcfIGo4g=="
     ],
     "@babel/preset-typescript": [
       "@babel/preset-typescript@7.27.1",
@@ -43812,31 +43839,31 @@ var TUI_PACKAGES = {
       "sha512-D4nOLKOzIBwn7/Z78h3UPEwzFObmPVTukBJ9+63BijgMVeLj6mQ77FJb6YCZ4QBo6VjAk/yj4QnpKusTcBy6vA=="
     ],
     "@babel/traverse": [
-      "@babel/traverse@7.29.17",
+      "@babel/traverse@7.29.20",
       "",
       {
         "dependencies": {
-          "@babel/code-frame": "^7.29.17",
-          "@babel/generator": "^7.29.17",
+          "@babel/code-frame": "^7.29.20",
+          "@babel/generator": "^7.29.20",
           "@babel/helper-globals": "^7.29.17",
-          "@babel/parser": "^7.29.17",
+          "@babel/parser": "^7.29.20",
           "@babel/template": "^7.29.17",
-          "@babel/types": "^7.29.17",
+          "@babel/types": "^7.29.20",
           "debug": "^4.3.1"
         }
       },
-      "sha512-q+CnfQcmNfDdOUARkt9FWtdR0HPOCcyQBj1Z7l2SOpFIfUB/XI3dXS0B5UOlZWwQCun80xVhgcv4ip6w128u9g=="
+      "sha512-yJWBUn9KwtMmRXwyAd0fSntKcxke1Mre5zP58Img03DpZnp1Rz/w4OFAn0y/7Jz3EaaonB8ENwe68URV8d8Rhg=="
     ],
     "@babel/types": [
-      "@babel/types@7.29.17",
+      "@babel/types@7.29.20",
       "",
       {
         "dependencies": {
-          "@babel/helper-string-parser": "^7.29.17",
-          "@babel/helper-validator-identifier": "^7.29.17"
+          "@babel/helper-string-parser": "^7.29.20",
+          "@babel/helper-validator-identifier": "^7.29.20"
         }
       },
-      "sha512-kzo3lZUbI0gARA4QvhmOTH/aws2SrZ880ECQRIjPPSrdfBM0bZCkj1U7UN2fB0GNeXayqCiLVXa2+1jAhn377Q=="
+      "sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg=="
     ],
     "@jridgewell/gen-mapping": [
       "@jridgewell/gen-mapping@0.3.13",
@@ -43884,7 +43911,7 @@ var TUI_PACKAGES = {
       "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="
     ],
     "@opentui/core": [
-      "@opentui/core@0.9.16",
+      "@opentui/core@0.9.19",
       "",
       {
         "dependencies": {
@@ -43893,103 +43920,103 @@ var TUI_PACKAGES = {
           "string-width": "7.2.0"
         },
         "optionalDependencies": {
-          "@opentui/core-darwin-arm64": "0.9.16",
-          "@opentui/core-darwin-x64": "0.9.16",
-          "@opentui/core-linux-arm64": "0.9.16",
-          "@opentui/core-linux-arm64-musl": "0.9.16",
-          "@opentui/core-linux-x64": "0.9.16",
-          "@opentui/core-linux-x64-musl": "0.9.16",
-          "@opentui/core-win32-arm64": "0.9.16",
-          "@opentui/core-win32-x64": "0.9.16"
+          "@opentui/core-darwin-arm64": "0.9.19",
+          "@opentui/core-darwin-x64": "0.9.19",
+          "@opentui/core-linux-arm64": "0.9.19",
+          "@opentui/core-linux-arm64-musl": "0.9.19",
+          "@opentui/core-linux-x64": "0.9.19",
+          "@opentui/core-linux-x64-musl": "0.9.19",
+          "@opentui/core-win32-arm64": "0.9.19",
+          "@opentui/core-win32-x64": "0.9.19"
         },
         "peerDependencies": {
           "web-tree-sitter": "0.25.10"
         }
       },
-      "sha512-EbTUYj2EPE2g+b+YJwb51/4Qkq4JLyk4SRzn2Y5iFZzQui3NmFlsMvvOEJDOnhdPCx2NZeQUS572ljcVlJKPBw=="
+      "sha512-XVQYdAZbydaaeROy8Esr0JzfuPDBq90/Cf5xswbh5vd9zFy+gFasMRQpsp3s0z6I5mL91AZ/XCj0TFm8SgaUww=="
     ],
     "@opentui/core-darwin-arm64": [
-      "@opentui/core-darwin-arm64@0.9.16",
+      "@opentui/core-darwin-arm64@0.9.19",
       "",
       {
         "os": "darwin",
         "cpu": "arm64"
       },
-      "sha512-mo834asdxi3bAgW1VipH+u855uo6ziYc+Aye82bRaS9t3+Mjv34XLexfivHV584vmZ5r9uOTwuY8qJ5mQn7iyQ=="
+      "sha512-zZeFFeKE/eVoZXYNw1ZYJqqhUVjt4k+ezYs/0u9Kn/Y7XaVNSVg6qjTbJiRgxrkpjx4qbrLO7/xTL7Vb9I7ffQ=="
     ],
     "@opentui/core-darwin-x64": [
-      "@opentui/core-darwin-x64@0.9.16",
+      "@opentui/core-darwin-x64@0.9.19",
       "",
       {
         "os": "darwin",
         "cpu": "x64"
       },
-      "sha512-Ou9f2hVGTs3+RBmooa4ejE8Y9U55evx+Ny7zXpuymXZNBc/vz4KYiPfpeSikZrQIc1ljXPDj1wwAkZOiQawNvQ=="
+      "sha512-nHuvYVbJcPCKnNgVA5GF8KNan4/nKpEbC69O0hPY/BuKLqX5DN1NSkwDF1XBRqtZJhhKkI8Nn3fOkssn5t8xGw=="
     ],
     "@opentui/core-linux-arm64": [
-      "@opentui/core-linux-arm64@0.9.16",
+      "@opentui/core-linux-arm64@0.9.19",
       "",
       {
         "os": "linux",
         "cpu": "arm64"
       },
-      "sha512-gIz0TEXHZppNjFoPGyysC7lEo3SKPREfJntOjnYZPOSJVjVkNW7mW8dc0Ntsnt+wgNILTfMdwe7nWnKRMZhu1A=="
+      "sha512-6dIkho+tmej88ukVvG0q64AUyOM9r2rLh9sVy8h/bBuveYg5M4M4hnDHx0N9/0mDTFgbvmYnG1AY4h4uNsOWKw=="
     ],
     "@opentui/core-linux-arm64-musl": [
-      "@opentui/core-linux-arm64-musl@0.9.16",
+      "@opentui/core-linux-arm64-musl@0.9.19",
       "",
       {
         "os": "linux",
         "cpu": "arm64",
         "libc": "musl"
       },
-      "sha512-S2p7pSfXAP2GSCmE9k7lmuSktV6C42YW8M/2joBzEnoo9OuHLtz5B5nNqFlkSRO/C8T9WbgnQJvzTLpIjCer0A=="
+      "sha512-t1v16u3hKOWSoXaQfBiC2BhHwszYGEvkL/CTNASV/X1pfptcP2zI3+p7f9TCUX+PvI4B/9pYAL7gQZoWh824Og=="
     ],
     "@opentui/core-linux-x64": [
-      "@opentui/core-linux-x64@0.9.16",
+      "@opentui/core-linux-x64@0.9.19",
       "",
       {
         "os": "linux",
         "cpu": "x64"
       },
-      "sha512-kJy0nwg06XM/HNAYTDGoB5h2rUErM83nncrJF8c04QdKu54Ae+at4wEt98MxZfCyTjypwsN4ovxfmLfG6JGSPA=="
+      "sha512-kxhmaB5uCINksms0RGM0vNlRe77IEqaLKx4hxJewgrZW+1X/b4Kd7J++M3OreBDBSRNwdRSdwiGf3iH5D3JSnw=="
     ],
     "@opentui/core-linux-x64-musl": [
-      "@opentui/core-linux-x64-musl@0.9.16",
+      "@opentui/core-linux-x64-musl@0.9.19",
       "",
       {
         "os": "linux",
         "cpu": "x64",
         "libc": "musl"
       },
-      "sha512-Z15grEUL+Io5RC1GjHvd1JVfDP524qctfcWynZeAKzpdvm2qZw0wkBY6XZwmjE17XD9U0Uw809zfSrYJ22C/Kw=="
+      "sha512-4ySPz7wrqM5YVUj5koXjvlEyzwpAR4OPPImFcaDgd4PHiEoO8pY0uhLbFCzzH2rHH922gu8KMYsTfBtabeMhCQ=="
     ],
     "@opentui/core-win32-arm64": [
-      "@opentui/core-win32-arm64@0.9.16",
+      "@opentui/core-win32-arm64@0.9.19",
       "",
       {
         "os": "win32",
         "cpu": "arm64"
       },
-      "sha512-fLjhkpNPhLoQiXSJo73+jcEqLQmfMi7s3Tak8e2TM4HoNmcMR7pZ9XVQf994BW3KReuE9/y+SIIaComVK3lOeQ=="
+      "sha512-PshBOjIeVGG1WGq7GuegZaR/QDBAgQkrxNbzEFz3lCGB0r+zEuHCYUicxNpER6WClz+OeNpWGLiL/5LYNz5QrA=="
     ],
     "@opentui/core-win32-x64": [
-      "@opentui/core-win32-x64@0.9.16",
+      "@opentui/core-win32-x64@0.9.19",
       "",
       {
         "os": "win32",
         "cpu": "x64"
       },
-      "sha512-RaFwmBi9sVFOnqKIVzh5Uj/q9SuJpwBM2x5O0W9E7lD5jTztVxCY1n4rx3kzbm+JDAtAMAzgGnriY0x1pwibyQ=="
+      "sha512-pTYNc174qJ/C5tj/7SlZyIRVHaW7w7Ii786+OCnnUJZcyPbP8fBu7OAsvNmHd+mHM3KYcwaAkwHju5qCE35jEw=="
     ],
     "@opentui/solid": [
-      "@opentui/solid@0.9.16",
+      "@opentui/solid@0.9.19",
       "",
       {
         "dependencies": {
           "@babel/core": "7.29.7",
           "@babel/preset-typescript": "7.27.1",
-          "@opentui/core": "0.9.16",
+          "@opentui/core": "0.9.19",
           "babel-preset-solid": "1.9.16",
           "entities": "7.0.1",
           "s-js": "^0.4.9"
@@ -43998,7 +44025,7 @@ var TUI_PACKAGES = {
           "solid-js": "^1.9.12"
         }
       },
-      "sha512-seQTr8nyrVUm332XyICU9ckE4CO8AWOgkn5VSFo8sdtcm4PxWzUJFL9mHNlWSAY75/qlKDlu5Uk+rcobsrRcQw=="
+      "sha512-mdoT6k6GlZ/uXchidNW2IjmEwx2IMW4Ufg3M7fvl4yBr+a30g0iARz7TuxoXtsuiTxIY7Hsg7fnHyTUrH2vUWQ=="
     ],
     "ansi-regex": [
       "ansi-regex@6.6.0",
@@ -44041,14 +44068,14 @@ var TUI_PACKAGES = {
       "sha512-+0h40Qk2oBfkQ4OGDBHIDtvq/XQiOnCfzjNHmMxriAr8MmdsaIbyJgqYglDs4d70sF8O08sSpx61TKdpUt3oRw=="
     ],
     "baseline-browser-mapping": [
-      "baseline-browser-mapping@2.11.42",
+      "baseline-browser-mapping@2.11.45",
       "",
       {
         "bin": {
           "baseline-browser-mapping": "dist/cli.cjs"
         }
       },
-      "sha512-zZavzWoNo65+3gcv5AQetEgQ86Rbsge3QPe3wjQFjl1D4/mYzqreOR6DkE0SMMBqYr95w0mLi+69+V0SSeOStQ=="
+      "sha512-jGxu1T0sEMbUclTZUWjvzFS07g157xXDJsNtift5Tj/j1anqGYRDV9YriaNBWImKyzOMvKS4VLP7azfl4D4gWQ=="
     ],
     "browserslist": [
       "browserslist@4.29.6",
@@ -44078,10 +44105,10 @@ var TUI_PACKAGES = {
       "sha512-3gM7PpVWLyrwxWjcilSiGuhWanhZivvo6l0u573NziPH6f/gwk6McbaYgn7oJWov6pKGRTDbrg94W5DcJsKTtQ=="
     ],
     "caniuse-lite": [
-      "caniuse-lite@1.0.30001830",
+      "caniuse-lite@1.0.30001835",
       "",
       {},
-      "sha512-0TFl6VuW52V0JxUPXnqjNNxZ9I8bAH9to34KYZZBUWe/5yD+YBWda/mBXxlwnLLHm5LSoGyyo2KeuNheSJXywA=="
+      "sha512-IG9v1v4TDMba/t3JZ1D1z1N+t2WIkFg3OnHbYwKR0tgbFbDK86BjYKUF1tPV4AzSESzvrSEDCPHvNs6oL5oyww=="
     ],
     "convert-source-map": [
       "convert-source-map@2.0.0",
@@ -44118,10 +44145,10 @@ var TUI_PACKAGES = {
       "sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw=="
     ],
     "electron-to-chromium": [
-      "electron-to-chromium@1.5.501",
+      "electron-to-chromium@1.5.513",
       "",
       {},
-      "sha512-UVcdnFm1UW3UZBBL/Nsi7mLqdxGqUbzW0rO0WsdEqwJr4vnFWrs93MBig2neS0TnQ5MUCwg3y91FhM/+oZE4hg=="
+      "sha512-JVZ/CPo464h3W7kSoNzxEa4ddkBcHN+7g7Fb0TggXL/pWBDrAVqs01AH3eYrvUIsRxARl05Y2C42QYVVqFgYvA=="
     ],
     "emoji-regex": [
       "emoji-regex@10.6.0",
@@ -44196,10 +44223,10 @@ var TUI_PACKAGES = {
       "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA=="
     ],
     "node-releases": [
-      "node-releases@2.0.67",
+      "node-releases@2.0.70",
       "",
       {},
-      "sha512-qgSZT38oj+YV4qyFmdPQEGRFQRP1l8a0wccOECrcrdGl9KldZlCXrEz7uOviThiOWR1KyqiQYeLrf7M9xRi1bg=="
+      "sha512-y/7KPRPlbPTIQqq+nXYiP3FPcnKP/9jGrMDENgjy72T2S6XhtnSjry0wbQhi7h/CR5BuR5Q4gN7zURnq9BEWIA=="
     ],
     "parse5": [
       "parse5@7.3.0",
@@ -44240,7 +44267,7 @@ var TUI_PACKAGES = {
       "sha512-+reiwp/lYxiyctSrdvX7OQ1YLrcbWYgBiZrhSFL+V43b0/DGRLNVSDyZINbQe+tWplPOI2fw2dPrdv6hcc09kQ=="
     ],
     "solid-js": [
-      "solid-js@1.9.20",
+      "solid-js@1.9.21",
       "",
       {
         "dependencies": {
@@ -44249,7 +44276,7 @@ var TUI_PACKAGES = {
           "seroval-plugins": "~1.6.8"
         }
       },
-      "sha512-7zEbPxRU5/hHX8O/rYtQ34p/wq44w09gv0u4+myOW5Ode8unKhoG5FbcGlqRXKqqDuDW9yOJ1OXoHgUUl/1f3Q=="
+      "sha512-KN9H1aPHJHJG3si1y1PUJVohSellzJ2U2ls7HyfaRgYhBuVcXt7djyrLrEShDERfF1V0KfRvNa/QoMowawQbVQ=="
     ],
     "string-width": [
       "string-width@7.2.0",
@@ -44356,6 +44383,30 @@ var TUI_PACKAGES = {
       },
       "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="
     ],
+    "@opentui/solid/@babel/core": [
+      "@babel/core@7.29.7",
+      "",
+      {
+        "dependencies": {
+          "@babel/code-frame": "^7.29.7",
+          "@babel/generator": "^7.29.7",
+          "@babel/helper-compilation-targets": "^7.29.7",
+          "@babel/helper-module-transforms": "^7.29.7",
+          "@babel/helpers": "^7.29.7",
+          "@babel/parser": "^7.29.7",
+          "@babel/template": "^7.29.7",
+          "@babel/traverse": "^7.29.7",
+          "@babel/types": "^7.29.7",
+          "@jridgewell/remapping": "^2.3.5",
+          "convert-source-map": "^2.0.0",
+          "debug": "^4.1.0",
+          "gensync": "^1.0.0-beta.2",
+          "json5": "^2.2.3",
+          "semver": "^6.3.1"
+        }
+      },
+      "sha512-RgHBCvtjbOK2gXSNBNIkNoEc9qoVEtau3hj8gEqKQuL3HZAibKarWFEI3Lfm6EYKkLalOh8eSrj9b+ch9H/VBA=="
+    ],
     "babel-plugin-jsx-dom-expressions/@babel/helper-module-imports": [
       "@babel/helper-module-imports@7.18.6",
       "",
@@ -44377,6 +44428,16 @@ var TUI_PACKAGES = {
       "",
       {},
       "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g=="
+    ],
+    "@opentui/solid/@babel/core/semver": [
+      "semver@6.3.2",
+      "",
+      {
+        "bin": {
+          "semver": "bin/semver.js"
+        }
+      },
+      "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="
     ]
   }
 }
