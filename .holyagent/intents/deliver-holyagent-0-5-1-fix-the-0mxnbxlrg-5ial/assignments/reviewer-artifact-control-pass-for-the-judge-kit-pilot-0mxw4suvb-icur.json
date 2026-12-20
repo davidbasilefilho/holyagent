@@ -9,7 +9,7 @@
   },
   "slug": "control-pass-for-the-judge-kit-pilot",
   "objective": "Control pass for the judge-kit pilot: judge the two blinded web builds A and B (five Tide visions each) with the frozen judge prompt scripts/benchmark/prompts/judge-web-v1.md and rubric web-v1, testing the live sites with your own Playwright scripts against your own static servers on 127.0.0.1, and write the judge report and scores in the shape that prompt asks for.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The static builds in /tmp/claude-0/s/524566509227/scratchpad/control/sites/A and .../B, and the judge prompt and rubric. Output only under /tmp/claude-0/s/524566509227/scratchpad/control/judge/ (report.md, scores.json, screenshots and scripts)."
   ],
@@ -48,7 +48,45 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-20T17:40:09.671Z"
+    "startedAt": "2026-12-20T17:40:09.671Z",
+    "finishedAt": "2026-12-20T17:55:52.566Z"
+  },
+  "result": "evidence:\n  1: report.md and scores.json under the control judge folder: 2 runs, 5 visions, 15 criteria each, notes naming width and method (for example \"1280 live\"); validated by script.\n  2: \"Build A: mean 790 of 1000\", \"Build B: mean 809 of 1000\", \"Verdict B\" with per-vision and per-criterion means.\n  3: The Blindness section lists only the judge prompt with its rubric, the two sites and a file-name listing of the benchmark folders.\n  the paths of report.md and scores.json: scratchpad control/judge/report.md and scores.json\n  time spent: about 14 minutes\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Control pass complete and blind; it agrees with the kit pass within 12-15 points",
+    "criteria": [
+      {
+        "criterion": "report.md and scores.json under the control judge folder follow judge-web-v1.md and rubric web-v1, with every vision of A and B scored on every criterion with a note naming the width and what was used",
+        "support": "report.md and scores.json under the control judge folder: 2 runs, 5 visions, 15 criteria each, notes naming width and method (for example \"1280 live\"); validated by script."
+      },
+      {
+        "criterion": "The report carries a verdict with build means",
+        "support": "\"Build A: mean 790 of 1000\", \"Build B: mean 809 of 1000\", \"Verdict B\" with per-vision and per-criterion means."
+      },
+      {
+        "criterion": "Blindness held: the report states what was read, and nothing outside the sites, the prompt and the rubric",
+        "support": "The Blindness section lists only the judge prompt with its rubric, the two sites and a file-name listing of the benchmark folders."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "the paths of report.md and scores.json",
+        "support": "scratchpad control/judge/report.md and scores.json"
+      },
+      {
+        "label": "time spent",
+        "support": "about 14 minutes"
+      }
+    ]
+  },
+  "usage": {
+    "input": 120,
+    "cacheRead": 7865188,
+    "cacheWrite": 223156,
+    "output": 60387,
+    "calls": 59,
+    "apiEquivalentUsd": 2.283253
   },
   "createdAt": "2026-12-20T17:40:09.671Z"
 }
