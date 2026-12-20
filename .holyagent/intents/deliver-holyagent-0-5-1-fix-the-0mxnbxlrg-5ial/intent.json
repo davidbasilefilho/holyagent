@@ -106,7 +106,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "PR #393 (judge kit, security repairs, round 3 pilot with control: kit and control agree within 12-15 points, both about 30 above round 3, so the kit passes and rounds compare by gap, verdict and rankings) waits for CI, then merge into dev. Next: web-4 with the kit. After web-4: propose ideas 1, 2 and 4 and audit features that depend on another subscription. Waiting on the maintainer: the seven release integration branches (ruleset change); the release PR dev to main.",
+  "status": "PR #393 (judge kit, security repairs, round 3 pilot) and PR #394 (all dependencies updated; wa-sqlite capped at 1 by a peer, @babel/core capped at 7 by the React Compiler) wait for CI, then merge into dev. Next: web-4 with the kit. After web-4: propose ideas 1-4 (3 optional) and audit features that depend on another subscription. The eleven stale branches are deleted (remote has main, dev, holyagent/state and open PR branches). Waiting on the maintainer: the release PR dev to main.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
