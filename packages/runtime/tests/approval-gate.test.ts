@@ -36,8 +36,10 @@ const TASK_LIST_TOOL: Readonly<Record<string, string>> = {
 const SETTINGS_EXAMPLES = "merge methods, rulesets, tokens, environments, secrets, integrations"
 const ASKED_FOR_OK = "to be asked for what needs their ok"
 const SOURCE = "never the repository's"
+// One approval line holds every gate (R-OUTWARD); some families list the pushes inside it, and each
+// names more than a broad request among what grants no approval.
 const APPROVALS_SENTENCE =
-  /hosting-platform setting changes \(security, repository, organization, account\) need(?:s)? (?:the )?user(?:'s)? approval; a branch name, stack or broad request grants none/
+  /hosting-platform setting changes \(security, repository, organization, account\)[^;]* need(?:s)? (?:the )?user(?:'s)? approval(?: first)?; a branch name, stack[^.;]* broad request[^.;]* grants none/
 
 const occurrences = (text: string, needle: string): number => text.split(needle).length - 1
 
@@ -62,9 +64,9 @@ describe.each(SETS)("approval gate: %s", (set) => {
   test("names hosting-platform settings changes among the approvals, and a broad request grants none", async () => {
     const identity = await section("identity")
     expect(identity).toMatch(
-      /hosting-platform (?:settings|setting changes) \(security, repository, organization, account/,
+      /hosting-platform (?:settings|setting changes) \([^)]*security, repository, organization, account/,
     )
-    expect(identity).toMatch(/broad request[^.]*grants none/)
+    expect(identity).toMatch(/broad request[^.]*grants? none/)
   })
 
   test("asks for a settings change through this set's question tool before it runs, and says why", async () => {

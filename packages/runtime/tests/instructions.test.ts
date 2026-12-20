@@ -195,9 +195,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
   test("have a role that cannot edit files report a missing ctx7 instead of installing it", () => {
     const text = read(join(FAMILY, "skills/methods/references/library-documentation.md"))
     expect(text).toContain("`holyagent doctor --fix`")
-    expect(text).toContain(
-      "A role that cannot edit files reports the missing `ctx7` instead of installing it",
-    )
+    expect(text).toContain("a role that cannot edit files reports it missing")
   })
 
   test("give each skill a folder named after it and only the frontmatter keys claude.ai accepts", () => {
@@ -259,9 +257,10 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "a phone capture mid-scroll with the fixed chrome in place",
       "a keyboard drag sequence frame with its preview showing",
       "the main task mid-gesture with the work object and its source both in view",
-      "an automated accessibility scan (axe) at every width",
     ])
       expect({ frame, asked: captures.includes(frame) }).toEqual({ frame, asked: true })
+    // The scan at every size is the design core's accessibility rule, stated once.
+    expect(web).toContain("automated accessibility scan, run it at every size")
   })
 
   test("assembles iteration guidance for the shared harness skill pipeline", async () => {
@@ -622,7 +621,7 @@ describe("instruction sources", () => {
     }
   })
 
-  test("every root names the measurable-target case that loads hillclimb among its opening rules and in the skill routing and skill text", () => {
+  test("every root names the measurable-target case that loads hillclimb once among its opening rules, points to it from the skill routing, and the skill text holds it too", () => {
     for (const family of FAMILIES) {
       const root = (file: string) => read(join(INSTRUCTIONS, family, "root", file))
       expect({
@@ -634,10 +633,12 @@ describe("instruction sources", () => {
       const routing = `${root("skills.md")}\n${root("delegating.md")}`
       expect({
         family,
-        found: routing.includes(
-          "the user states a target on a measurable outcome (a time, size or count) or asks to make something faster or smaller",
-        ),
+        found: /\(the [Ii]dentity rules name the stated-target case\)/.test(routing),
       }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: routing.includes("a time, size or count"),
+      }).toEqual({ family, found: false })
       expect({
         family,
         found: read(join(INSTRUCTIONS, family, "skills/hillclimb/SKILL.md")).includes(
@@ -738,9 +739,7 @@ describe("instruction sources", () => {
       const plan = read(join(INSTRUCTIONS, family, "skills/version-control/SKILL.md"))
       expect(plan).toContain("Group work into PRs by reason to merge, not by change.")
       expect(plan).toContain("Stack only when the upper PR needs the lower one unmerged")
-      expect(plan).toContain(
-        "Send independent changes as sibling PRs on the base, outside the stack.",
-      )
+      expect(plan).toContain("send independent changes as sibling PRs on the base")
       expect(plan).toContain("the upper PR retargets itself when its base merges")
       expect(plan).toContain("Set no limit on PRs or stack depth")
       expect(plan).not.toContain("explicitly requires it")

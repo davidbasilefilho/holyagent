@@ -31,8 +31,8 @@ describe("the Pi root prompt", () => {
       expect(prompt).toContain("Delegate when the work splits into independent pieces")
       expect(prompt).toMatch(/otherwise work directly/i)
       expect(prompt).toContain("Use an independent reviewer when task complexity, material risk")
-      expect(prompt).toContain(
-        "Address optional changes only when materially useful and within scope",
+      expect(prompt).toMatch(
+        /address optional changes only when materially useful and within scope/i,
       )
       // Commit staging moved to the root-internal version-control skill the root loads first.
       expect(prompt).toContain(

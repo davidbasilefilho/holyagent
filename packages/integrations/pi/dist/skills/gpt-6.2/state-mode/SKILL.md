@@ -26,4 +26,4 @@ Change one field or list item at a time instead of resending a record; several e
 
 ## State durability
 
-In branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. Replace the Intent's status (`intent update --status`) when a merge, a blocker or the end of the turn changes it: merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume. Do the update and the sync in the call of the step that changed the state where they need only its result.
+In branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. The Intent's status (`intent update --status`) carries merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume; your records rules say when to replace it and to chain the calls.

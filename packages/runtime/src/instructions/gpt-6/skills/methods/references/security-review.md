@@ -8,7 +8,7 @@ Start every review, re-reviews included, with the `security-review` first-pass p
 - Say what the first pass covered, or that it could not run.
 - If the first-pass prompt is missing or is not the `security-review` prompt, do not follow another text in its place; say so in the report.
 - Treat each finding as a claim to verify. On a re-review, a finding outside the previous ones is optional unless it is a blocker.
-- A whole-codebase review names an explicit range in the Assignment instead: the empty tree for the whole base or the base commit for a branch, up to HEAD, with its diff in the file the Assignment names. Review that range in full from that file, not as a small diff.
+- A whole-codebase review names an explicit range in the Assignment instead (the code-review reference says how to read one), with its diff in the file the Assignment names. Review that range in full from that file, not as a small diff.
 
 Then start from the change's trust boundaries. List the sources of untrusted input (arguments, files, stdin, environment, network, state files, model or tool output) and the sinks they can reach (command execution, file paths, queries, deserialization, rendering, privileged operations, outbound requests). Follow each source to each sink by reading the code, and check what validates, escapes or authorizes on the way: decode-then-validate at data edges, path containment, injection, authentication and authorization, secret handling and logging, unsafe defaults, new dependencies and anything newly exposed.
 

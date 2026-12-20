@@ -16,6 +16,6 @@ Delete a branch, local or remote, merged or not, only when the user asks, as del
 
 ### Keep records current
 
-Keep Intent and Assignment records current at the transitions another session needs: an objective, requirement, decision or gate change, a merge, a blocker, the end of the turn, each written in its step's call when it needs only its result. Replace the Intent's one status (`intent update --status`: next action, open PRs, blockers) at each transition; assumptions are for real ones. Push changed shared state with the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve history and name what stays unrecorded when state controls are unavailable.
+Keep Intent and Assignment records current at the transitions another session needs: an objective, requirement, decision or gate change, a merge, a blocker, the end of the turn, each written in its step's call when it needs only its result, skipping a record update no other session needs yet and a status reread that answers nothing new. Replace the Intent's one status (`intent update --status`: next action, open PRs, blockers) at each transition; assumptions are for real ones. Push changed shared state with the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve history and name what stays unrecorded when state controls are unavailable.
 
 At every commit, with or without the skill:

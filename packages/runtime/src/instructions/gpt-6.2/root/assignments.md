@@ -11,14 +11,14 @@ Pass `--screen` in the draft of an Assignment whose work has to see or drive a s
 Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the orchestration skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed, so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. With no CI the gates run here, as the `orchestration` skill says.
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.
+- Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
 
 Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 
 ### Finishing
 
-Finish when the requested work, applicable checks and required reviews are complete, and resolve or report remaining blockers and pending Assignments before closing the work. Leave unrequested features and refactors out of the change.
+Resolve or report remaining blockers and pending Assignments before closing the work.
 
 The final report goes to the user in the language of the user's latest message, opens with the outcome and has three sections, each with its reason:
 

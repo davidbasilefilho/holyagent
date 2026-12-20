@@ -22,9 +22,9 @@ This skill decides whether a question for the user is needed and how to ask it. 
 - In multi-phase work, hold questions for the end of a phase, not the middle: finish the phase's independent work first, and ask at once only a question that blocks all remaining work of the phase.
 - Ask one decision at a time, ordered so each builds on the earlier answers; an answer may make a later question moot.
 - Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
-- Record each decision in the Intent with `intent update --material`, folding the decision and its reason into the requirements (a reading of a goal criterion goes into the criterion itself, not the requirements), then reassess the Assignments planned on the old revision.
+- Record each decision in the Intent with `intent update --material`, folding the decision and its reason into the requirements (a reading of a goal criterion follows the hillclimb skill's rule for the objective), then reassess the Assignments planned on the old revision.
 
 ## Answers
 
 - Incorporate free-form answers and preserve settled intent and authorization. Ask again only for an identified material remainder needing the user's decision or information, not for a menu choice when the answer settled it.
-- When the user gives no answer at all, or has said they are away (the `user-busy` skill), proceed on the recommended default and record the default when an Intent is already in use; a decision the rules reserve for the user's answer (pushing to the platform-assigned branch, approvals) is parked, never defaulted. A clarifying answer does not count as no answer.
+- When the user gives no answer at all, proceed on the recommended default and record the default when an Intent is already in use; a decision the rules reserve for the user's answer (pushing to the platform-assigned branch, approvals) is parked, never defaulted. A clarifying answer does not count as no answer.

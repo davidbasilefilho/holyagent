@@ -90,11 +90,10 @@ Capture at phone, tablet and desktop widths. At each width capture:
 - reduced motion on;
 - 200% text zoom.
 
-Also capture a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit, plus these six:
+Also capture a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit, plus these five:
 
 - the main view at desktop width with each side panel scrolled to its end;
 - each popover, menu, sheet and dialog open;
 - a phone capture mid-scroll with the fixed chrome in place;
 - where something drags, a keyboard drag sequence frame with its preview showing;
-- at phone width, the main task mid-gesture with the work object and its source both in view;
-- an automated accessibility scan (axe) at every width. <!-- H6: the list is counted by items, not "enough captures" -->
+- at phone width, the main task mid-gesture with the work object and its source both in view. <!-- H6: the list is counted by items, not "enough captures" -->

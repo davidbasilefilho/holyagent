@@ -28,7 +28,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 ### Direction before code
 
 - When neither the brief nor the project (its content, existing screens, README and `DESIGN.md`) settles the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
-- Work from a concrete list of patterns to avoid, stated for this brief, with three kinds of entry: the clichés the subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
+- Work from a concrete list of patterns to avoid, stated for this brief, with three kinds of entry: the user's own dislikes verbatim, the clichés the subject and platform invite and the matching entries of the skill's refuse list. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
 - For a new or reshaped interface, sketch a short plan before building, in this order; a local change to an existing design needs none.
@@ -51,7 +51,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 ### Focus expressive detail
 
-- Choose whether the screen needs a distinguishing detail. If it does, use one or two focal points or a repeated detail drawn from the product, and let surrounding controls support them. Keep ornament that serves the brief. Restrained and expressive designs are both valid; do not add a signature just to check a box. (preference)
+- Choose whether the screen needs a distinguishing detail. If it does, use one or two focal points or a repeated detail drawn from the product, with surrounding controls subordinate. Keep ornament that serves the brief; restrained and expressive designs are both valid, so add no signature just to check a box. (preference)
 - A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
 
 ### Structure, content and copy
@@ -81,8 +81,7 @@ Sequence the work by dependency: settle the copy first where it drives type and 
 
 Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, typography, affordance, placement and sizing, density, contrast, responsiveness, interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge these axes on every capture at every size, by the symptom that shows each failing:
 
-- **Composition and distribution:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, or the work object scaled down beside a larger tool panel.
-- **Placement and reach:** at the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. Symptom: a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
+- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
 - **Layout and spacing:** content on a grid or a few shared edges, every gap a step of one spacing scale, and more space around a group than inside it. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps, content flush against an edge or a divider, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
 - **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Tables, lists and controls of the same kind share one component and one style, every interactive row shows hover, focus and pressed states as a control does, and an overview or progress surface gives the count and the next item instead of a control for every item. Symptom: a secondary control as prominent as the primary one, two tables of one kind styled apart, or a progress panel that is a grid of buttons.
 - **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
@@ -94,7 +93,7 @@ Before visual work is delivered, write a critique in these steps, or have any re
 
 1. Judge captures at real size, never scaled down, with each popover, menu, sheet and dialog open, and ask for any that are missing, because a capture shrunk to a thumbnail, or taken with every overlay closed, hides what the user meets.
 2. Write an entry per axis, at least composition, alignment, typography, affordance, density and motion. Each finding names its axis and the symptom seen. Mark an axis the change cannot affect as unaffected.
-3. Send each material finding back for repair and write the critique again on the new captures. Delivery waits until the critique finds nothing material.
+3. Send each material finding back for repair and write the critique again on the new captures. Repeat until the critique finds nothing material.
 
 ### Source credit
 
@@ -181,11 +180,10 @@ Capture at phone, tablet and desktop widths. At each width capture:
 - reduced motion on;
 - 200% text zoom.
 
-Also capture a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit, plus these six:
+Also capture a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit, plus these five:
 
 - the main view at desktop width with each side panel scrolled to its end;
 - each popover, menu, sheet and dialog open;
 - a phone capture mid-scroll with the fixed chrome in place;
 - where something drags, a keyboard drag sequence frame with its preview showing;
-- at phone width, the main task mid-gesture with the work object and its source both in view;
-- an automated accessibility scan (axe) at every width.
+- at phone width, the main task mid-gesture with the work object and its source both in view.
