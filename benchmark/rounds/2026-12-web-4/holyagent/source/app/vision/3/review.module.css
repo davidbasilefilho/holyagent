@@ -1,0 +1,291 @@
+/* The weekly review: seven small dials in one even line, the week's totals above. */
+
+.review {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding-top: 12px;
+}
+
+.heading {
+  margin: 0 0 20px;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px clamp(28px, 7vw, 80px);
+  margin: 0;
+}
+
+.total {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 2px;
+}
+
+.totalLabel {
+  color: var(--soft);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.totalFigure {
+  margin: 0;
+  font-size: clamp(36px, 7vw, 56px);
+  font-weight: 200;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.totalOf {
+  margin-left: 0.12em;
+  color: var(--soft);
+  font-size: 0.4em;
+  font-weight: 300;
+  letter-spacing: 0;
+}
+
+.note {
+  margin: 16px 0 36px;
+  color: var(--soft);
+  font-size: 14px;
+  text-align: center;
+}
+
+.days {
+  display: flex;
+  flex-direction: column;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.legendPlanned,
+.legendFocused {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.legendPlanned {
+  border: 1px solid var(--graphite);
+}
+
+.legendFocused {
+  margin-left: 12px;
+  background: var(--blue);
+}
+
+.legendUnit {
+  margin-left: 16px;
+}
+
+.dayList {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(2px, 1.4vw, 20px);
+}
+
+.dayTab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px clamp(0px, 0.6vw, 8px) 10px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.dayTab:hover {
+  background: var(--wash);
+}
+
+.dayTab:active {
+  background: var(--wash-strong);
+}
+
+.dayTab[data-active] {
+  background: var(--face);
+  box-shadow: inset 0 0 0 1px var(--hair);
+  color: var(--graphite);
+}
+
+.dayName {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.dayTab[data-active] .dayName {
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.dial {
+  display: block;
+  width: 100%;
+  max-width: 128px;
+  aspect-ratio: 1;
+  overflow: visible;
+}
+
+.dayFigure {
+  color: var(--graphite);
+  font-size: clamp(14px, 2.4vw, 22px);
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+.trackWake {
+  fill: none;
+  stroke: var(--track);
+}
+
+.trackNight {
+  fill: none;
+  stroke: var(--night);
+}
+
+.focused {
+  fill: none;
+  stroke: var(--blue);
+}
+
+.planned {
+  fill: none;
+  stroke: var(--graphite);
+  stroke-width: 1;
+}
+
+/* Each dial winds up from midnight to its final shape, one after another. */
+.wind {
+  fill: none;
+  stroke: #fff;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+  animation: wind 900ms var(--ease) both;
+}
+
+@keyframes wind {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.dayPanel {
+  width: 100%;
+  max-width: 720px;
+  margin: 28px auto 0;
+}
+
+.dayTitle {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 300;
+}
+
+.remark {
+  margin: 4px 0 0;
+  font-size: 16px;
+}
+
+.daySums {
+  margin: 4px 0 16px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th,
+.table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid rgb(38 43 46 / 0.09);
+  font-weight: 300;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table thead th {
+  border-bottom-color: var(--hair);
+  color: var(--soft);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.table .taskCell {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cellSub {
+  display: block;
+  color: var(--soft);
+  font-size: 12.5px;
+  font-weight: 300;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 479px) {
+  .table th,
+  .table td {
+    padding: 8px 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wind {
+    animation: none;
+  }
+}

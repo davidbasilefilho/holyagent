@@ -1,0 +1,357 @@
+/* Shoreline: pale sand, deep sea-blue for type and water, sea-glass for done, one coral for now. */
+
+.root {
+  --sand: #f5efe3;
+  --shore: #ebe1cd;
+  --wet: #e6dac3;
+  --stone: #fbf8f1;
+  --sea: #1b4560;
+  --sea-deep: #143449;
+  --sea-soft: #435e6d;
+  --water: #4a7c96;
+  --water-pale: #c6d9e1;
+  --glass: #d3e5da;
+  --glass-edge: #4f826a;
+  --coral: #c24e36;
+  --wash: rgb(27 69 96 / 7%);
+  --wash-strong: rgb(27 69 96 / 13%);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --pad: 16px;
+
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--sand);
+  color: var(--sea);
+  caret-color: var(--sea);
+  accent-color: var(--sea);
+  font-family: "Figtree Variable", system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.root ::selection {
+  background: var(--water-pale);
+  color: var(--sea);
+}
+
+.root :focus-visible {
+  outline: 2px solid var(--sea);
+  outline-offset: 3px;
+}
+
+@media (min-width: 768px) {
+  .root {
+    --pad: 32px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .root {
+    --pad: 48px;
+  }
+}
+
+.frame {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 20px var(--pad) 80px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.brand {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+.date {
+  min-height: 1.6em;
+  margin: 2px 0 0;
+  color: var(--sea-soft);
+  font-size: 0.9375rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.tab {
+  position: relative;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--sea-soft);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.tab::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  bottom: 7px;
+  left: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--sea);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 400ms var(--ease);
+}
+
+.tab:hover {
+  background: var(--wash);
+  color: var(--sea);
+}
+
+.tab:active {
+  background: var(--wash-strong);
+}
+
+.tab[data-active] {
+  color: var(--sea);
+}
+
+.tab[data-active]::after {
+  transform: scaleX(1);
+}
+
+.main {
+  margin-top: 28px;
+}
+
+.panel:focus-visible {
+  outline-offset: 8px;
+  border-radius: 8px;
+}
+
+/* The focus timer: one large, unhurried figure with quiet words around it. */
+
+.tide {
+  min-height: 17rem;
+  max-width: 40rem;
+  margin-top: clamp(28px, 6vh, 64px);
+}
+
+.tideHeading {
+  margin: 0;
+  color: var(--sea-soft);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.tideTask {
+  color: var(--sea);
+  font-weight: 500;
+}
+
+.tideLine {
+  margin: 8px 0 0;
+  color: var(--sea-soft);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 6px 0 0;
+  font-variant-numeric: proportional-nums;
+  line-height: 1.05;
+}
+
+.big {
+  font-size: clamp(3.75rem, 12vw, 5.75rem);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.unit {
+  margin: 0 0.5em 0 0.2em;
+  color: var(--sea-soft);
+  font-size: 1.25rem;
+}
+
+.left {
+  color: var(--sea-soft);
+  font-size: 1.25rem;
+}
+
+.reach {
+  position: relative;
+  width: min(100%, 24rem);
+  height: 6px;
+  margin: 18px 0 4px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--shore);
+}
+
+.reachWater {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--water);
+  transform: scaleX(var(--fill));
+  transform-origin: left;
+  transition: transform 1s linear;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px 0 18px;
+  border-radius: 24px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 200ms ease,
+    transform 160ms var(--ease);
+}
+
+.primary {
+  border: 0;
+  background: var(--sea);
+  color: var(--stone);
+}
+
+.primary:hover {
+  background: var(--sea-deep);
+}
+
+.secondary {
+  border: 1px solid var(--sea-soft);
+  background: transparent;
+  color: var(--sea);
+}
+
+.secondary:hover {
+  background: var(--wash);
+}
+
+.primary:active,
+.secondary:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.secondary:active {
+  background: var(--wash-strong);
+}
+
+/* The small remaining-time readout, fixed to the foot of the window while the big figure is out of
+   sight. It sits under the drag avatar (50) and the dialogs (65 and up). */
+.readout {
+  position: fixed;
+  z-index: 40;
+  right: 0;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+  margin-inline: auto;
+  padding: 8px 16px 8px 12px;
+  border: 1.5px solid var(--sea);
+  border-radius: 24px;
+  background: var(--stone);
+  box-shadow: 0 8px 22px rgb(27 69 96 / 18%);
+  color: var(--sea);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  pointer-events: none;
+  animation: readout-in 360ms var(--ease);
+}
+
+.readout svg {
+  flex: none;
+}
+
+.readoutTask {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.readoutTime {
+  flex: none;
+  color: var(--sea-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@keyframes readout-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab,
+  .tab::after,
+  .reachWater,
+  .primary,
+  .secondary {
+    transition: none;
+  }
+
+  .readout {
+    animation: none;
+  }
+}

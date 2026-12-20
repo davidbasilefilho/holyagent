@@ -1,0 +1,747 @@
+{
+  "schemaVersion": 1,
+  "runId": "baseline-web-r1",
+  "startedAt": "2026-12-20T21:36:48Z",
+  "endedAt": "2026-12-20T21:37:50Z",
+  "gates": {
+    "build": {
+      "status": "pass",
+      "summary": "bun run build exited 0",
+      "findings": [],
+      "durationMs": 8022
+    },
+    "typecheck": {
+      "status": "pass",
+      "summary": "bun run typecheck exited 0",
+      "findings": [],
+      "durationMs": 272
+    },
+    "lint": {
+      "status": "pass",
+      "summary": "bun run lint exited 0",
+      "findings": [],
+      "durationMs": 393
+    },
+    "console": {
+      "status": "pass",
+      "summary": "no console error or uncaught exception",
+      "findings": [],
+      "durationMs": 52926
+    },
+    "axe": {
+      "status": "fail",
+      "summary": "6 serious or critical axe violation(s)",
+      "findings": [
+        "vision 1 at 375px: label-content-name-mismatch (serious) on 5 element(s)",
+        "vision 4 at 375px: label-content-name-mismatch (serious) on 5 element(s)",
+        "vision 1 at 768px: label-content-name-mismatch (serious) on 6 element(s)",
+        "vision 4 at 768px: label-content-name-mismatch (serious) on 6 element(s)",
+        "vision 1 at 1280px: label-content-name-mismatch (serious) on 7 element(s)",
+        "vision 4 at 1280px: label-content-name-mismatch (serious) on 6 element(s)"
+      ],
+      "durationMs": 52926
+    },
+    "visions": {
+      "status": "pass",
+      "summary": "5 visions present, each rendering at 375, 768, 1280 px",
+      "findings": [],
+      "durationMs": 52926
+    }
+  },
+  "screenshots": [
+    {
+      "vision": 1,
+      "width": 375,
+      "file": "captures/vision-1-375.png"
+    },
+    {
+      "vision": 2,
+      "width": 375,
+      "file": "captures/vision-2-375.png"
+    },
+    {
+      "vision": 3,
+      "width": 375,
+      "file": "captures/vision-3-375.png"
+    },
+    {
+      "vision": 4,
+      "width": 375,
+      "file": "captures/vision-4-375.png"
+    },
+    {
+      "vision": 5,
+      "width": 375,
+      "file": "captures/vision-5-375.png"
+    },
+    {
+      "vision": 1,
+      "width": 768,
+      "file": "captures/vision-1-768.png"
+    },
+    {
+      "vision": 2,
+      "width": 768,
+      "file": "captures/vision-2-768.png"
+    },
+    {
+      "vision": 3,
+      "width": 768,
+      "file": "captures/vision-3-768.png"
+    },
+    {
+      "vision": 4,
+      "width": 768,
+      "file": "captures/vision-4-768.png"
+    },
+    {
+      "vision": 5,
+      "width": 768,
+      "file": "captures/vision-5-768.png"
+    },
+    {
+      "vision": 1,
+      "width": 1280,
+      "file": "captures/vision-1-1280.png"
+    },
+    {
+      "vision": 2,
+      "width": 1280,
+      "file": "captures/vision-2-1280.png"
+    },
+    {
+      "vision": 3,
+      "width": 1280,
+      "file": "captures/vision-3-1280.png"
+    },
+    {
+      "vision": 4,
+      "width": 1280,
+      "file": "captures/vision-4-1280.png"
+    },
+    {
+      "vision": 5,
+      "width": 1280,
+      "file": "captures/vision-5-1280.png"
+    }
+  ],
+  "video": "captures/interaction.webm",
+  "accessibility": [
+    {
+      "vision": 1,
+      "width": 375,
+      "state": "loaded",
+      "targetSize": true,
+      "violations": [
+        {
+          "rule": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "elements": 5,
+          "targets": [
+            ".meJala_pebbleItem:nth-child(1) > .meJala_pebble[aria-describedby=\"shore-keys\"]",
+            ".meJala_pebbleItem:nth-child(2) > .meJala_pebble[aria-describedby=\"shore-keys\"]",
+            ".meJala_pebbleItem:nth-child(3) > .meJala_pebble[aria-describedby=\"shore-keys\"]",
+            ".meJala_pebbleItem:nth-child(4) > .meJala_pebble[aria-describedby=\"shore-keys\"]",
+            ".meJala_pebbleItem:nth-child(5) > .meJala_pebble[aria-describedby=\"shore-keys\"]"
+          ]
+        },
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_2anpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 2,
+      "width": 375,
+      "state": "loaded",
+      "targetSize": true,
+      "violations": [
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_2inpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 3,
+      "width": 375,
+      "state": "loaded",
+      "targetSize": true,
+      "violations": []
+    },
+    {
+      "vision": 4,
+      "width": 375,
+      "state": "loaded",
+      "targetSize": true,
+      "violations": [
+        {
+          "rule": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "elements": 5,
+          "targets": [
+            "button[data-focus-key=\"tray-t7\"]",
+            "button[data-focus-key=\"tray-t8\"]",
+            "button[data-focus-key=\"tray-t9\"]",
+            "button[data-focus-key=\"tray-t10\"]",
+            "button[data-focus-key=\"tray-t11\"]"
+          ]
+        },
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_2anpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 5,
+      "width": 375,
+      "state": "loaded",
+      "targetSize": true,
+      "violations": [
+        {
+          "rule": "landmark-no-duplicate-banner",
+          "impact": "moderate",
+          "help": "Document should not have more than one banner landmark",
+          "elements": 1,
+          "targets": [
+            ".-bqAuW_runningHead"
+          ]
+        },
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "elements": 1,
+          "targets": [
+            ".-bqAuW_runningHead"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_2anpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 1,
+      "width": 768,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "elements": 6,
+          "targets": [
+            ".meJala_pebbleItem:nth-child(1) > .meJala_pebble[aria-describedby=\"shore-keys\"]",
+            ".meJala_pebbleItem:nth-child(2) > .meJala_pebble[aria-describedby=\"shore-keys\"]",
+            ".meJala_pebbleItem:nth-child(3) > .meJala_pebble[aria-describedby=\"shore-keys\"]",
+            ".meJala_pebbleItem:nth-child(4) > .meJala_pebble[aria-describedby=\"shore-keys\"]",
+            ".meJala_pebbleItem:nth-child(5) > .meJala_pebble[aria-describedby=\"shore-keys\"]"
+          ]
+        },
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_2anpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 2,
+      "width": 768,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_2inpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 3,
+      "width": 768,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 4,
+      "width": 768,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "elements": 6,
+          "targets": [
+            "button[data-focus-key=\"tray-t7\"]",
+            "button[data-focus-key=\"tray-t8\"]",
+            "button[data-focus-key=\"tray-t9\"]",
+            "button[data-focus-key=\"tray-t10\"]",
+            "button[data-focus-key=\"tray-t11\"]"
+          ]
+        },
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_2anpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 5,
+      "width": 768,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "landmark-no-duplicate-banner",
+          "impact": "moderate",
+          "help": "Document should not have more than one banner landmark",
+          "elements": 1,
+          "targets": [
+            ".-bqAuW_runningHead"
+          ]
+        },
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "elements": 1,
+          "targets": [
+            ".-bqAuW_runningHead"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_2anpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 1,
+      "width": 1280,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "elements": 7,
+          "targets": [
+            ".meJala_pebbleItem:nth-child(1) > .meJala_pebble[aria-describedby=\"shore-keys\"]",
+            ".meJala_pebbleItem:nth-child(2) > .meJala_pebble[aria-describedby=\"shore-keys\"]",
+            ".meJala_pebbleItem:nth-child(3) > .meJala_pebble[aria-describedby=\"shore-keys\"]",
+            ".meJala_pebbleItem:nth-child(4) > .meJala_pebble[aria-describedby=\"shore-keys\"]",
+            ".meJala_pebbleItem:nth-child(5) > .meJala_pebble[aria-describedby=\"shore-keys\"]"
+          ]
+        },
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_2anpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 2,
+      "width": 1280,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_2inpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 3,
+      "width": 1280,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 4,
+      "width": 1280,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "elements": 6,
+          "targets": [
+            "button[data-focus-key=\"tray-t7\"]",
+            "button[data-focus-key=\"tray-t8\"]",
+            "button[data-focus-key=\"tray-t9\"]",
+            "button[data-focus-key=\"tray-t10\"]",
+            "button[data-focus-key=\"tray-t11\"]"
+          ]
+        },
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_2anpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 5,
+      "width": 1280,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "landmark-no-duplicate-banner",
+          "impact": "moderate",
+          "help": "Document should not have more than one banner landmark",
+          "elements": 1,
+          "targets": [
+            ".-bqAuW_runningHead"
+          ]
+        },
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "elements": 1,
+          "targets": [
+            ".-bqAuW_runningHead"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_2anpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 1,
+      "width": 1280,
+      "state": "interacted",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "elements": 7,
+          "targets": [
+            "button[aria-controls=\"shore-note-2026-12-13\"]",
+            "button[aria-controls=\"shore-note-2026-12-14\"]",
+            "button[aria-controls=\"shore-note-2026-12-15\"]",
+            "button[aria-controls=\"shore-note-2026-12-16\"]",
+            "button[aria-controls=\"shore-note-2026-12-17\"]"
+          ]
+        },
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_3anpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 2,
+      "width": 1280,
+      "state": "interacted",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_3inpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 3,
+      "width": 1280,
+      "state": "interacted",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "elements": 7,
+          "targets": [
+            "#base-ui-_r_0_",
+            "#base-ui-_r_1_",
+            "#base-ui-_r_2_",
+            "#base-ui-_r_3_",
+            "#base-ui-_r_4_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 4,
+      "width": 1280,
+      "state": "interacted",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "elements": 7,
+          "targets": [
+            "#base-ui-_r_0_",
+            "#base-ui-_r_1_",
+            "#base-ui-_r_2_",
+            "#base-ui-_r_3_",
+            "#base-ui-_r_4_"
+          ]
+        },
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_3anpfivb_"
+          ]
+        }
+      ]
+    },
+    {
+      "vision": 5,
+      "width": 1280,
+      "state": "interacted",
+      "targetSize": false,
+      "violations": [
+        {
+          "rule": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "elements": 1,
+          "targets": [
+            "html"
+          ]
+        },
+        {
+          "rule": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "elements": 1,
+          "targets": [
+            "#base-ui-_R_3anpfivb_"
+          ]
+        }
+      ]
+    }
+  ]
+}

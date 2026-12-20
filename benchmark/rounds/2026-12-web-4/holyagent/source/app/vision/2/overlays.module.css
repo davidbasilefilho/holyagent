@@ -1,0 +1,481 @@
+/*
+ * Popups of the departures board (dialogs, menus, selects, tooltips). They render in portals
+ * outside the board's root, so each popup also carries the board's theme class for its colours
+ * and type.
+ */
+
+.positioner {
+  z-index: 60;
+  outline: 0;
+}
+
+/* ---- Dialogs ---- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  min-height: 100dvh;
+  background: rgb(0 0 0 / 70%);
+  transition: opacity 150ms ease-out;
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 70;
+  width: min(34rem, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--panel);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
+}
+
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.97);
+}
+
+.dialog :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.title {
+  margin: 0 48px 4px 0;
+  font-size: var(--fs-big);
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.description {
+  margin: 0 0 16px;
+  color: var(--dim);
+  letter-spacing: 0;
+}
+
+.close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.close:active {
+  background: var(--press);
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 480px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.label {
+  color: var(--dim);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--rule);
+  border-radius: 2px;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: 0.01em;
+}
+
+.input::placeholder {
+  color: var(--dim);
+}
+
+.input:hover {
+  border-color: var(--dim);
+}
+
+.input:focus {
+  border-color: var(--ink);
+  outline: none;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.input[data-invalid] {
+  border-color: var(--late);
+}
+
+.error {
+  padding: 6px 10px;
+  border-radius: 2px;
+  background: rgb(255 107 94 / 14%);
+  color: var(--late);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.stepper {
+  display: flex;
+}
+
+.number {
+  min-width: 0;
+  border-inline: 0;
+  border-radius: 0;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid var(--rule);
+  background: var(--ground);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.step:first-child {
+  border-radius: 2px 0 0 2px;
+}
+
+.step:last-child {
+  border-radius: 0 2px 2px 0;
+}
+
+.step:hover {
+  background: var(--raise);
+}
+
+.step:active {
+  background: var(--press);
+}
+
+.step[data-disabled] {
+  color: var(--dim);
+  cursor: default;
+}
+
+.select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 8px 0 12px;
+  border: 2px solid var(--rule);
+  border-radius: 2px;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.select:hover {
+  border-color: var(--dim);
+}
+
+.select:active,
+.select[data-popup-open] {
+  border-color: var(--ink);
+  background: var(--raise);
+}
+
+.selectValue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selectIcon {
+  display: inline-flex;
+  color: var(--dim);
+}
+
+.selectPopup {
+  min-width: var(--anchor-width);
+  max-height: var(--available-height);
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 60%);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+.selectPopup[data-starting-style],
+.selectPopup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.selectPopup[data-side="none"][data-starting-style],
+.selectPopup[data-side="none"][data-ending-style] {
+  transform: none;
+}
+
+.selectList {
+  max-height: min(20rem, var(--available-height));
+  padding: 4px;
+  overflow-y: auto;
+  scroll-padding-block: 8px;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px 0 8px;
+  border-radius: 2px;
+  outline: 0;
+  cursor: pointer;
+}
+
+.option[data-highlighted] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.optionMark {
+  display: inline-flex;
+  grid-column: 1;
+}
+
+.option > :last-child {
+  grid-column: 2;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--rule);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--ink);
+  background: var(--raise);
+}
+
+.button:active {
+  background: var(--press);
+}
+
+.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.primary:hover {
+  border-color: #ffffff;
+  background: #ffffff;
+}
+
+.primary:active {
+  border-color: #d6d2c6;
+  background: #d6d2c6;
+}
+
+.danger {
+  border-color: var(--late);
+  background: var(--late);
+  color: var(--ground);
+}
+
+.danger:hover {
+  border-color: #ff8d83;
+  background: #ff8d83;
+}
+
+.danger:active {
+  border-color: #e65a4e;
+  background: #e65a4e;
+}
+
+.alert {
+  width: min(28rem, calc(100vw - 32px));
+}
+
+.quoted {
+  color: var(--ink);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* ---- Menus ---- */
+
+.menu {
+  min-width: 15rem;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 60%);
+  outline: 0;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+.menu[data-starting-style],
+.menu[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border-radius: 2px;
+  font-weight: 700;
+  text-transform: uppercase;
+  outline: 0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.menuItem[data-highlighted] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.menuItem[data-danger] {
+  color: var(--late);
+}
+
+.menuItem[data-danger][data-highlighted] {
+  background: var(--late);
+  color: var(--ground);
+}
+
+/* ---- Tooltips ---- */
+
+.tooltip {
+  padding: 4px 8px;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 700;
+  text-transform: uppercase;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+.tooltip[data-starting-style],
+.tooltip[data-ending-style] {
+  opacity: 0;
+  transform: translateY(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .dialog,
+  .selectPopup,
+  .menu,
+  .tooltip {
+    transition: opacity 120ms linear;
+  }
+
+  .dialog[data-starting-style],
+  .dialog[data-ending-style] {
+    transform: translate(-50%, -50%);
+  }
+
+  .selectPopup[data-starting-style],
+  .selectPopup[data-ending-style],
+  .menu[data-starting-style],
+  .menu[data-ending-style],
+  .tooltip[data-starting-style],
+  .tooltip[data-ending-style] {
+    transform: none;
+  }
+}
