@@ -1,0 +1,61 @@
+{
+  "id": "assignment-0mxv7elbg-155j",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security and correctness reviewer",
+    "kind": "reader",
+    "focus": "the pull-request test impact change"
+  },
+  "slug": "review-the-uncommitted-change-in-this",
+  "objective": "Review the uncommitted change in this work tree (git diff plus the new files scripts/test-impact.ts and scripts/test-impact.test.ts) that makes pull-request CI run only the tests a change can affect while every other run stays on the full suite. Find any way the change lets a pull request pass CI with a failing test it should have run, lets the reuse lookup skip the full suite on a dev or main push, widens what workflow code or pull-request content can do, or breaks the required checks.",
+  "state": "Running",
+  "scope": [
+    ".github/workflows/validation.yml, scripts/test-impact.ts, scripts/test-os.ts, scripts/validated-tree.ts, mise.toml, scripts/workflows.test.ts, scripts/test-impact.test.ts and docs/development.md (Validation and 'Testing what a change affects').",
+    "Trust boundaries: pull-request content reaching workflow expressions or shell, step outputs (mode) and their failure modes, the tested-tree record that scripts/validated-tree.ts reuses, fetch-depth 2 and the HEAD^1/HEAD^2 merge-commit assumption, divergence between check, windows and macos choosing differently.",
+    "Selection soundness: every case where a test that a change can break is left out (file-system reads of non-module files, dynamic imports, tests that spawn processes, workspace package resolution, deleted or renamed files, the scanning-test detection rule)."
+  ],
+  "constraints": [
+    "Maintainer (verbatim): 'Merge PRs into dev when merge ready; merging dev into main, publishing and pushing to a base branch wait for my yes.'",
+    "Requirement (verbatim): 'test impact analysis on PR CI with the full suite on dev and main'.",
+    "Standing rule (verbatim intent): validation runs in CI; locally run only targeted tests, never the full suite.",
+    "Read-only: change no files and make no version-control writes."
+  ],
+  "criteria": [
+    {
+      "text": "No path lets a dev or main push, or the release pull request, skip the full suite because of a run that chose tests",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "No pull-request-controlled value reaches a workflow expression, shell command or permission it could not reach before, and job ids, pins and permissions are unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every case where the selection could omit a test a change can break is named with a concrete file and reproduction, or the review states none was found and what it checked",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Findings are ranked, each with the file and line, the failure scenario and a suggested fix",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxv6kn4k-qw1u"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T02:05:16.780Z"
+  },
+  "createdAt": "2026-12-20T02:05:16.780Z"
+}
