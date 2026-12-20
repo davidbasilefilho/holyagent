@@ -134,10 +134,6 @@ const EXISTING_COVERAGE = {
       phrase: "Delegate when the work splits into independent pieces",
     },
     "R-LEAN": { section: "root/context.md", phrase: "Keep long logs in files" },
-    "R-SEARCH": {
-      section: "root/search.md",
-      phrase: "Search through Bash with the machine's `rg` and `fd`",
-    },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
     "R-WAIT": {
@@ -232,10 +228,6 @@ const EXISTING_COVERAGE = {
     "R-S-CHECK": {
       section: "specialist/working.md",
       phrase: "run the ones that exercise your change now",
-    },
-    "R-S-SEARCH": {
-      section: "specialist/working.md",
-      phrase: "Search with the machine's `rg` and `fd`",
     },
     "R-S-RULES": {
       carriedBy: "packages/core/src/api/report.ts",
@@ -488,10 +480,6 @@ const EXISTING_COVERAGE = {
       phrase: "Honor cancellation or loss of authorization promptly",
     },
     "R-RESUME": { section: "root/dispatch.md", phrase: "confirmed gone" },
-    "R-SEARCH": {
-      section: "root/search.md",
-      phrase: "search through the available shell with `rg` and `fd`",
-    },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
       phrase: "without waiting for the user to name it",
@@ -596,10 +584,6 @@ const EXISTING_COVERAGE = {
     "R-S-CHECK": {
       section: "specialist/working.md",
       phrase: "run the ones that exercise your change now",
-    },
-    "R-S-SEARCH": {
-      section: "specialist/working.md",
-      phrase: "use the role's built-in `find` and `grep` through codemode",
     },
     "R-MATERIAL": {
       section: "shared/materiality.md",
@@ -834,10 +818,6 @@ const EXISTING_COVERAGE = {
       phrase: "Honor cancellation or loss of authorization promptly",
     },
     "R-RESUME": { section: "root/dispatch.md", phrase: "confirmed gone" },
-    "R-SEARCH": {
-      section: "root/search.md",
-      phrase: "search through the available shell with `rg` and `fd`",
-    },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
       phrase: "without waiting for the user to name it",
@@ -942,10 +922,6 @@ const EXISTING_COVERAGE = {
     "R-S-CHECK": {
       section: "specialist/working.md",
       phrase: "run the ones that exercise your change now",
-    },
-    "R-S-SEARCH": {
-      section: "specialist/working.md",
-      phrase: "use the role's built-in `find` and `grep` through codemode",
     },
     "R-MATERIAL": {
       section: "shared/materiality.md",
@@ -1713,15 +1689,10 @@ const REVISED: Readonly<
       phrase: "Keep Intent and Assignment records current",
     },
     "R-RESUME": { section: "root/dispatch.md", phrase: "with no live agent" },
-    "R-S-SEARCH": {
-      section: "specialist/working.md",
-      phrase: "Search with Grep and Glob, or with the machine's",
-    },
     "R-SCREEN": {
       carriedBy: "packages/runtime/src/instructions/kimi-k3.1/root/assignments.md",
       phrase: "Pass `--screen` in the draft",
     },
-    "R-SEARCH": { section: "root/search.md", phrase: "Search with Grep and Glob, or through Bash" },
     "R-SETUP-STATE": {
       section: "root/skills.md",
       phrase:
@@ -2107,12 +2078,14 @@ const KIMI_BASED = {
 /**
  * The shared writing rules of the root and the specialist text, one file in each family each: how
  * output is written to be read (a command is readable over clever) and what state records hold (the
- * state is shared and may be public). The state-mode skill's trigger sits here as well, since every
+ * state is shared and may be public), and how a role searches (a search program is given its path,
+ * so it does not wait on stdin). The state-mode skill's trigger sits here as well, since every
  * family shares one catalog description.
  */
 const WRITING_COVERAGE = {
   "R-LEGIBLE": { section: "shared/writing.md", phrase: "readable over clever" },
   "R-PORTABLE-RECORDS": { section: "shared/records.md", phrase: "may be public" },
+  "R-SEARCH": { section: "shared/search.md", phrase: "waits on stdin without one" },
   "R-STATE-TRIGGER": {
     carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
     phrase: "in a project whose state mode is unset",

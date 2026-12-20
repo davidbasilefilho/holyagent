@@ -46995,10 +46995,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -47120,10 +47123,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -47245,10 +47251,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -47370,10 +47379,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -47495,10 +47507,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -47620,10 +47635,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -47799,10 +47817,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -47924,10 +47945,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -48102,10 +48126,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -48227,10 +48254,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -48405,10 +48435,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -48655,7 +48688,7 @@ Start ready independent work together, then call \`wait_agent\` for the running 
 
 ## Searching
 
-Search through the available shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
 
 ## Assignments and acceptance
 
@@ -48807,10 +48840,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -48998,10 +49034,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -49190,10 +49229,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -49377,10 +49419,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -49563,10 +49608,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -49698,10 +49746,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -49824,10 +49875,13 @@ Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
+## Searching
+
+Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable, always passing \`rg\` a path, because it waits on stdin without one.
+
 ## Working
 
 - Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Quote each shell command's text as code, and chain dependent steps with \`&&\`, never with echo separators.
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
@@ -58380,9 +58434,6 @@ var init_recover_work = () => {};
 var routing_default = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`.\n";
 var init_routing = () => {};
 
-var search_default = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
-var init_search = () => {};
-
 var skills_default = `## Skills
 
 Classify the situation first, then load each skill that matches it before acting on that part of the work, without waiting for the user to name it; each holds rules that matter only then. <!-- H8, H9: situation-specific rules live in skills and stay out of this prompt. -->
@@ -58477,6 +58528,9 @@ Report a harness or environment problem that blocks or changes the work (a denie
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
 `;
 var init_records = () => {};
+
+var search_default = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode, or search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
+var init_search = () => {};
 
 var writing_default2 = `## Writing
 
@@ -58583,9 +58637,6 @@ Send every library, tool or product documentation question, the host's included,
 `;
 var init_routing2 = () => {};
 
-var search_default2 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
-var init_search2 = () => {};
-
 var skills_default2 = `## Skills
 
 Load a skill when its description names your situation, before acting on that part of the work and without waiting for the user to name it, keep its rules for the rest of that work and read each when several apply; a skill never outranks the user. When you know a skill applies to a specialist's work, name its file in that specialist's brief; specialists also read a skill file themselves when their Assignment enters its situation.
@@ -58680,6 +58731,9 @@ Report a harness or environment problem that blocks or changes the work (a denie
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
 `;
 var init_records2 = () => {};
+
+var search_default2 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode, or search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
+var init_search2 = () => {};
 
 var writing_default3 = `## Writing
 
@@ -58798,9 +58852,6 @@ Send every library, tool or product documentation question, the host's included,
 `;
 var init_routing3 = () => {};
 
-var search_default3 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
-var init_search3 = () => {};
-
 var skills_default3 = `## Skills
 
 Load a skill when its description names your situation, before acting on that part of the work and without waiting for the user to name it; each holds rules that matter only then, and a skill never outranks the user. <!-- O8, O16 -->
@@ -58907,6 +58958,9 @@ If the request seems mistaken, rests on a material false premise or consequence,
 `;
 var init_records3 = () => {};
 
+var search_default3 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode, or search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
+var init_search3 = () => {};
+
 var writing_default4 = `## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. <!-- O9 --> Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
@@ -58994,9 +59048,6 @@ var init_recover_work4 = () => {};
 
 var routing_default4 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`.\n";
 var init_routing4 = () => {};
-
-var search_default4 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
-var init_search4 = () => {};
 
 var skills_default4 = `## Skills
 
@@ -59093,6 +59144,9 @@ If the request seems mistaken, rests on a material false premise or consequence,
 `;
 var init_records4 = () => {};
 
+var search_default4 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode, or search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
+var init_search4 = () => {};
+
 var writing_default5 = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items. Give a command plain paths, one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
@@ -59180,9 +59234,6 @@ var init_recover_work5 = () => {};
 
 var routing_default5 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`.\n";
 var init_routing5 = () => {};
-
-var search_default5 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
-var init_search5 = () => {};
 
 var skills_default5 = `## Skills
 
@@ -59279,6 +59330,9 @@ If the request seems mistaken, rests on a material false premise or consequence,
 `;
 var init_records5 = () => {};
 
+var search_default5 = "## Searching\n\nWhen FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode, or search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one. Report unexpectedly missing or failing FFF tools as a setup problem.\n";
+var init_search5 = () => {};
+
 var writing_default6 = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points into short paragraphs and use a list only where the items are parallel. Give a command plain paths and one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
@@ -59301,7 +59355,6 @@ var init_root_prompt = __esm(() => {
   init_identity4();
   init_recover_work();
   init_routing();
-  init_search();
   init_skills2();
   init_task_list2();
   init_user_messages();
@@ -59310,6 +59363,7 @@ var init_root_prompt = __esm(() => {
   init_history_rules();
   init_precedence2();
   init_records();
+  init_search();
   init_writing2();
   init_asking2();
   init_assignments2();
@@ -59320,7 +59374,6 @@ var init_root_prompt = __esm(() => {
   init_identity5();
   init_recover_work2();
   init_routing2();
-  init_search2();
   init_skills3();
   init_task_list3();
   init_user_messages2();
@@ -59329,6 +59382,7 @@ var init_root_prompt = __esm(() => {
   init_history_rules2();
   init_precedence3();
   init_records2();
+  init_search2();
   init_writing3();
   init_asking3();
   init_assignments3();
@@ -59339,7 +59393,6 @@ var init_root_prompt = __esm(() => {
   init_identity6();
   init_recover_work3();
   init_routing3();
-  init_search3();
   init_skills4();
   init_task_list4();
   init_user_messages3();
@@ -59348,6 +59401,7 @@ var init_root_prompt = __esm(() => {
   init_history_rules3();
   init_precedence4();
   init_records3();
+  init_search3();
   init_writing4();
   init_asking4();
   init_assignments4();
@@ -59358,7 +59412,6 @@ var init_root_prompt = __esm(() => {
   init_identity7();
   init_recover_work4();
   init_routing4();
-  init_search4();
   init_skills5();
   init_task_list5();
   init_user_messages4();
@@ -59367,6 +59420,7 @@ var init_root_prompt = __esm(() => {
   init_history_rules4();
   init_precedence5();
   init_records4();
+  init_search4();
   init_writing5();
   init_asking5();
   init_assignments5();
@@ -59377,7 +59431,6 @@ var init_root_prompt = __esm(() => {
   init_identity8();
   init_recover_work5();
   init_routing5();
-  init_search5();
   init_skills6();
   init_task_list6();
   init_user_messages5();
@@ -59386,6 +59439,7 @@ var init_root_prompt = __esm(() => {
   init_history_rules5();
   init_precedence6();
   init_records5();
+  init_search5();
   init_writing6();
   init_skills();
   PI_ROOT_SECTIONS = [
@@ -59402,7 +59456,7 @@ var init_root_prompt = __esm(() => {
     "routing.md",
     "context.md",
     "workflows.md",
-    "search.md",
+    "../shared/search.md",
     "assignments.md",
     "version-control.md",
     "../shared/history-rules.md",
@@ -59420,7 +59474,6 @@ var init_root_prompt = __esm(() => {
       "identity.md": identity_default5,
       "recover-work.md": recover_work_default4,
       "routing.md": routing_default4,
-      "search.md": search_default4,
       "skills.md": skills_default4,
       "task-list.md": task_list_default5,
       "user-messages.md": user_messages_default4,
@@ -59429,6 +59482,7 @@ var init_root_prompt = __esm(() => {
       "../shared/precedence.md": precedence_default5,
       "../shared/writing.md": writing_default5,
       "../shared/records.md": records_default4,
+      "../shared/search.md": search_default4,
       "../shared/history-rules.md": history_rules_default4
     },
     "gpt-6": {
@@ -59441,7 +59495,6 @@ var init_root_prompt = __esm(() => {
       "identity.md": identity_default4,
       "recover-work.md": recover_work_default3,
       "routing.md": routing_default3,
-      "search.md": search_default3,
       "skills.md": skills_default3,
       "task-list.md": task_list_default4,
       "user-messages.md": user_messages_default3,
@@ -59450,6 +59503,7 @@ var init_root_prompt = __esm(() => {
       "../shared/precedence.md": precedence_default4,
       "../shared/writing.md": writing_default4,
       "../shared/records.md": records_default3,
+      "../shared/search.md": search_default3,
       "../shared/history-rules.md": history_rules_default3
     },
     "gpt-6.2": {
@@ -59462,7 +59516,6 @@ var init_root_prompt = __esm(() => {
       "identity.md": identity_default3,
       "recover-work.md": recover_work_default2,
       "routing.md": routing_default2,
-      "search.md": search_default2,
       "skills.md": skills_default2,
       "task-list.md": task_list_default3,
       "user-messages.md": user_messages_default2,
@@ -59471,6 +59524,7 @@ var init_root_prompt = __esm(() => {
       "../shared/precedence.md": precedence_default3,
       "../shared/writing.md": writing_default3,
       "../shared/records.md": records_default2,
+      "../shared/search.md": search_default2,
       "../shared/history-rules.md": history_rules_default2
     },
     "minimax-m4": {
@@ -59483,7 +59537,6 @@ var init_root_prompt = __esm(() => {
       "identity.md": identity_default6,
       "recover-work.md": recover_work_default5,
       "routing.md": routing_default5,
-      "search.md": search_default5,
       "skills.md": skills_default5,
       "task-list.md": task_list_default6,
       "user-messages.md": user_messages_default5,
@@ -59492,6 +59545,7 @@ var init_root_prompt = __esm(() => {
       "../shared/precedence.md": precedence_default6,
       "../shared/writing.md": writing_default6,
       "../shared/records.md": records_default5,
+      "../shared/search.md": search_default5,
       "../shared/history-rules.md": history_rules_default5
     },
     "glm-5.4": {
@@ -59504,7 +59558,6 @@ var init_root_prompt = __esm(() => {
       "identity.md": identity_default2,
       "recover-work.md": recover_work_default,
       "routing.md": routing_default,
-      "search.md": search_default,
       "skills.md": skills_default,
       "task-list.md": task_list_default2,
       "user-messages.md": user_messages_default,
@@ -59513,6 +59566,7 @@ var init_root_prompt = __esm(() => {
       "../shared/precedence.md": precedence_default2,
       "../shared/writing.md": writing_default2,
       "../shared/records.md": records_default,
+      "../shared/search.md": search_default,
       "../shared/history-rules.md": history_rules_default
     }
   };

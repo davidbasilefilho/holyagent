@@ -114,6 +114,15 @@ const FINAL_QUESTION =
   "Before you write the final message, read it for a question or an offer to the user: where the session lists `request_user_input`, make each a call of it first, drop an offer of a step you can take yourself, and ask no question beyond the plain-text rule above."
 
 /**
+ * How a Codex role searches, in the shared search file that the root and every specialist embed:
+ * Codex has no FFF tools and no codemode, so the paragraph about them gives way to the shell.
+ */
+const SEARCH = paragraph(
+  "When FFF is enabled and available",
+  "Search through the shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one.",
+)
+
+/**
  * What Codex words differently in the root's files, by file of the family's `root/` folder. Codex
  * has no workflow tool and no Pi tools, and no hook that puts session state or the end-of-work
  * reminder into context, so each passage that names one is reworded for the controls Codex has (the
@@ -152,13 +161,7 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       `Steer a running specialist with ${steer} for a material correction`,
     ),
   ],
-  "search.md": [
-    replace(
-      "When FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, search through",
-      "Search through",
-    ),
-    replace(" Report unexpectedly missing or failing FFF tools as a setup problem.", ""),
-  ],
+  "../shared/search.md": [SEARCH],
   "assignments.md": [
     section("### The screen capability", ""),
     replace(
@@ -242,17 +245,14 @@ const MOBILE = replace(
 )
 
 /**
- * What Codex words differently in the specialists' files: the search tools of Pi, the reviewer's
- * fallback for a shell it has, and the mobile capture line of the visual roles. The method of each
- * role is in the `methods` skill, which is worded for both hosts, so no role text needs an edit.
- * Keyed by the agent, or `*` for every specialist.
+ * What Codex words differently in the specialists' files: the search rule, the reviewer's fallback
+ * for a shell it has, and the mobile capture line of the visual roles. The method of each role is
+ * in the `methods` skill, which is worded for both hosts, so no role text needs an edit. Keyed by
+ * the agent, or `*` for every specialist.
  */
 const SPECIALIST_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
   "*": [
-    replace(
-      "- When FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode. Report unexpectedly missing or failing FFF tools as a setup problem.",
-      "- Search through the shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable.",
-    ),
+    SEARCH,
     // A Codex profile restricts no tool, so a reviewer has a shell and falls back to the diff file
     // only where it cannot run a check.
     replace(

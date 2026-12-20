@@ -162,7 +162,7 @@ Start ready independent work together, then call `wait_agent` for the running sp
 
 ## Searching
 
-Search through the available shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable.
+Search through the shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable, always passing `rg` a path, because it waits on stdin without one.
 
 ## Assignments and acceptance
 

@@ -148,6 +148,13 @@ const denylist = (granted: ReadonlyArray<string>): string =>
 export const HISTORY_RULES_FILE = "../shared/history-rules.md"
 
 /**
+ * The file of `shared/` that holds how a role searches, as a path relative to `root/` and to
+ * `specialist/`. The root prompt embeds it after its workflow rules and the specialist text before
+ * its working rules, so the rule has one source.
+ */
+export const SEARCH_FILE = "../shared/search.md"
+
+/**
  * The sections of the root prompt, as files of `root/` in prompt order. The core opens it; the
  * order is fixed here so that a file's name never decides where its text lands.
  */
@@ -160,7 +167,7 @@ export const ROOT_SECTIONS: ReadonlyArray<string> = [
   "routing.md",
   "context.md",
   "workflows.md",
-  "search.md",
+  SEARCH_FILE,
   "assignments.md",
   "version-control.md",
   HISTORY_RULES_FILE,
@@ -170,8 +177,8 @@ export const ROOT_SECTIONS: ReadonlyArray<string> = [
 
 /**
  * The sections of the conduct every specialist shares, as files of `specialist/` in prompt order;
- * the order of precedence, the writing rule and the rule for state records are the files shared
- * with the root prompt.
+ * the order of precedence, the writing rule, the rule for state records and the search rule are the
+ * files shared with the root prompt.
  */
 export const SPECIALIST_SECTIONS: ReadonlyArray<string> = [
   "conduct.md",
@@ -180,6 +187,7 @@ export const SPECIALIST_SECTIONS: ReadonlyArray<string> = [
   RECORDS_FILE,
   "scope.md",
   "state-changes.md",
+  SEARCH_FILE,
   "working.md",
   "report.md",
 ]
