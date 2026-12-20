@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxw61fe7-vwaf",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "holyagent:default-reader",
+    "kind": "reader"
+  },
+  "slug": "assess-whether-holyagent-s-standalone",
+  "objective": "Assess whether HolyAgent's standalone skill plugins need adjusting or whether more should be added, and write a proposal the maintainer can decide on. The maintainer's words: \"outra coisa: tem que ver se ter que ajustar ou adicionar mais plugins standalone\".",
+  "state": "Running",
+  "scope": [
+    "Read on origin/dev (this worktree is dev plus a dependency update): docs/owned-skills.md (Standalone skills), packages/runtime/src/instructions/skills.ts (OWNED_SKILLS, SKILL_CATEGORIES, forVariant), skill-catalog.ts, each skill under packages/runtime/src/instructions/claude-5.5/skills/ and the generated standalone copies in packages/integrations/claude/dist/<category>/, scripts/standalone-parity.test.ts, docs/install/claude-code.md (Standalone skills), the Codex and Pi standalone builds, and .claude/skills/README.md (the vendored bun-prefs, bun-stack-prefs and upgrade-deps snapshots).",
+    "Recent changes worth checking against the standalone copies: catch-up (root-internal today), the destructive-git ask and the rule that branches stay unless the user asks, the hover/pressed and desktop-width design requirements (R-DESIGN-STATES, R-WEB-DESKTOP-WIDTH), the hillclimb rework, and the repository's move to Bun 1.5 with bun check, bun lint and bun fmt replacing tsrs, oxlint and oxfmt as commands (the vendored bun-stack-prefs may still describe the old commands)."
+  ],
+  "constraints": [
+    "Read-only: no edits, no version-control writes, no installs. Validation runs in CI; run nothing heavy.",
+    "The maintainer's standard for a decision (verbatim): \"Before asking me to decide something, read the source and tell me what's at stake, where it came from, what each option does and which you recommend and why.\" Write each candidate that way.",
+    "His other-subscription rule (2026-12-20): anything that depends on another subscription is off by default and turns on only when the user asks through a repository or global setting; a planned optional council (delegate, review, opine roles, also used by hillclimb) is coming after web-4, so mention only whether it would ever affect a standalone plugin, without designing it.",
+    "Distinguish clearly: (a) adjustments to existing standalone skills or plugins (stale or missing text, parity gaps, descriptions); (b) root-internal skills that could become standalone (for example catch-up, version-control, asking-questions) with what the standalone copy would need to drop; (c) new standalone plugins or categories; (d) the vendored preference snapshots, which come from davidbasilefilho/skills and are refreshed by pinning a new source revision, not edited here."
+  ],
+  "criteria": [
+    {
+      "text": "Each existing standalone plugin and skill is checked, with any stale or missing text named by file and line and the fix proposed",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each root-internal skill gets a verdict on becoming standalone, with what its standalone copy would drop and the risk",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "New plugin or category candidates are listed with stakes, source, options and a recommendation each, or the report says none are warranted and why",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The vendored preference snapshots are checked against the repository's current toolchain, with the refresh path named",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "the proposal text",
+    "files read"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T18:14:49.135Z"
+  },
+  "createdAt": "2026-12-20T18:14:49.135Z"
+}
