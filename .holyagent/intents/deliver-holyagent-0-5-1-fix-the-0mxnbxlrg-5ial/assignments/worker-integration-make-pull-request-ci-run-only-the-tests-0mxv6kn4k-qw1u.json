@@ -10,7 +10,7 @@
   },
   "slug": "make-pull-request-ci-run-only-the-tests",
   "objective": "Make pull-request CI run only the tests a change can affect, while every push to dev and main (and every run the reuse lookup can later rely on) runs the full suite. The required check names (check, windows, macos, installers, branch-model, version) stay exactly as they are.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "New scripts/test-impact.ts (one concern: choose the test files for a change) with scripts/test-impact.test.ts. Build the import graph of the repository's TypeScript with Bun.Transpiler scanImports (this is a Bun-only dev script, so no Node fallback is needed), resolve relative and workspace-package imports (packages/* names from their package.json) to files, and select every *.test.ts whose import closure contains a changed module, plus the changed test files themselves.",
     "Choose the full suite (mode full) whenever: the event is not a pull_request; the base commit cannot be read; any changed file is not a .ts/.tsx/.js/.mjs module in the graph (Markdown, JSON, YAML, lockfiles, mise.toml, bunfig.toml, tsconfig, generated dist and any other non-module file all force full, because tests read many of them through the file system and an import graph cannot see that); a changed file is test infrastructure (scripts/test-impact.ts itself, scripts/test-os.ts, scripts/os-sensitive-tests.txt, scripts/test-timings.json, any test preload or setup the bunfig names); or the graph cannot be built. Any doubt means full: a missed test on a PR is the failure to avoid.",
@@ -89,7 +89,61 @@
     "effort": "xhigh",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-20T01:41:59.445Z"
+    "startedAt": "2026-12-20T01:41:59.445Z",
+    "finishedAt": "2026-12-20T02:05:32.806Z"
+  },
+  "result": "result: Pull-request CI chooses tests by impact through scripts/test-impact.ts; every non-PR run and any doubt runs the full suite; only a full-suite check records the tested tree.\nevidence:\n1: scripts/test-impact.test.ts \"the tests a pull request reaches\" covers transitive import, workspace package, changed test, scanning test, spawned path and type-only import on real temporary git repositories; the check job runs `mise run verify:impact` (check, lint, fmt:check, test:impact, test:node), pinned by scripts/workflows.test.ts.\n2: test-impact.test.ts \"the full suite\" covers Markdown, JSON, workflow YAML, mise.toml, dist, test-os.ts, os-sensitive-tests.txt, a bunfig preload, a deleted or unparsable module, a bad manifest, an empty diff and push/schedule/no event; \"a base that cannot be read\" covers a single commit, a non-merge HEAD, a depth-1 clone and a bad --base; 48 tests pass.\n3: validation.yml gates \"Record the tested tree\" and \"Upload the tested tree\" on `steps.impact.outputs.mode == 'full'`; workflows.test.ts asserts it, and a mutation that removed the condition failed that test.\n4: the validation.yml diff adds only comments, fetch-depth 2 on check, windows and macos, the choice step, verify:impact and the two conditions; workflows.test.ts passes (123 tests).\n5: 48 tests in scripts/test-impact.test.ts with real git init, --no-ff merge commits and a shallow clone.\n6: mise.toml holds test:impact and verify:impact; docs/development.md gains the commands, the Validation table and \"Testing what a change affects\"; bun check, bun lint and bun fmt --check pass on the changed files.\n7: at dev bb55795e2 out of 342 test files: a runtime or core module selects 278, a script module 53, a designbench component 52 (the 52 scanning tests).\nchecks-run: bun check (1,034 files) exit 0; bun lint and fmt --check on changed files clean; 267 + 129 targeted tests pass; full suite and mise tasks left to CI (mise absent locally).\nchanged-paths: scripts/test-impact.ts, scripts/test-impact.test.ts, scripts/test-os.ts, scripts/workflows.test.ts, scripts/validated-tree.ts, .github/workflows/validation.yml, mise.toml, docs/development.md\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Evidence covers every blocking criterion; workflow diff checked by the root; independent security review dispatched",
+    "criteria": [
+      {
+        "criterion": "A pull request that changes only TypeScript modules runs the type check, lint and format check in full and only the tests whose import closure reaches a changed module, plus the changed tests and the repository-scanning tests",
+        "support": "scripts/test-impact.test.ts \"the tests a pull request reaches\" covers transitive import, workspace package, changed test, scanning test, spawned path and type-only import on real temporary git repositories; the check job runs `mise run verify:impact` (check, lint, fmt:check, test:impact, test:node), pinned by scripts/workflows.test.ts."
+      },
+      {
+        "criterion": "Every push to dev or main, every non-pull-request run and every pull request that changes a non-module or test-infrastructure file runs the full suite, and any failure to compute the selection falls back to the full suite",
+        "support": "test-impact.test.ts \"the full suite\" covers Markdown, JSON, workflow YAML, mise.toml, dist, test-os.ts, os-sensitive-tests.txt, a bunfig preload, a deleted or unparsable module, a bad manifest, an empty diff and push/schedule/no event; \"a base that cannot be read\" covers a single commit, a non-merge HEAD, a depth-1 clone and a bad --base; 48 tests pass."
+      },
+      {
+        "criterion": "The tested-tree record is written and uploaded only when the check job ran the full suite, so the reuse lookup never reuses an impact-only run",
+        "support": "validation.yml gates \"Record the tested tree\" and \"Upload the tested tree\" on `steps.impact.outputs.mode == 'full'`; workflows.test.ts asserts it, and a mutation that removed the condition failed that test."
+      },
+      {
+        "criterion": "Job ids, action pins and permissions are unchanged except fetch-depth 2 where the diff needs it; scripts/workflows.test.ts passes",
+        "support": "the validation.yml diff adds only comments, fetch-depth 2 on check, windows and macos, the choice step, verify:impact and the two conditions; workflows.test.ts passes (123 tests)."
+      },
+      {
+        "criterion": "scripts/test-impact.test.ts covers selection through a transitive import, a workspace-package import, a scanning test, each full-suite fallback and a missing base, using real temporary git repositories",
+        "support": "48 tests in scripts/test-impact.test.ts with real git init, --no-ff merge commits and a shallow clone."
+      },
+      {
+        "criterion": "mise.toml holds the commands, docs/development.md Validation describes the new behavior and how to run the impacted tests locally, and bun check, bun lint and bun fmt --check pass on the changed files",
+        "support": "mise.toml holds test:impact and verify:impact; docs/development.md gains the commands, the Validation table and \"Testing what a change affects\"; bun check, bun lint and bun fmt --check pass on the changed files."
+      },
+      {
+        "criterion": "The report states, for the current dev head, how many test files the selection picks for two or three realistic module-only changes (for example a change to one runtime module and one core module) against the total",
+        "support": "at dev bb55795e2 out of 342 test files: a runtime or core module selects 278, a script module 53, a designbench component 52 (the 52 scanning tests)."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "bun check (1,034 files) exit 0; bun lint and fmt --check on changed files clean; 267 + 129 targeted tests pass; full suite and mise tasks left to CI (mise absent locally)."
+      },
+      {
+        "label": "changed-paths",
+        "support": "scripts/test-impact.ts, scripts/test-impact.test.ts, scripts/test-os.ts, scripts/workflows.test.ts, scripts/validated-tree.ts, .github/workflows/validation.yml, mise.toml, docs/development.md"
+      }
+    ]
+  },
+  "usage": {
+    "input": 192,
+    "cacheRead": 19765746,
+    "cacheWrite": 300840,
+    "output": 176221,
+    "calls": 96,
+    "apiEquivalentUsd": 4.942529
   },
   "createdAt": "2026-12-20T01:41:59.445Z"
 }
