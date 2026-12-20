@@ -56,12 +56,6 @@
       }
     },
     {
-      "files": ["**/*.test.ts"],
-      "rules": {
-        "typescript/await-thenable": "off"
-      }
-    },
-    {
       "files": ["**/*.node.test.ts"],
       "rules": {
         "typescript/no-floating-promises": [
