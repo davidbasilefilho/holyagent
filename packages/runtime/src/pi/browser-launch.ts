@@ -165,7 +165,11 @@ export const SERVER_ENVIRONMENT_ALLOWLIST: ReadonlyArray<string> = [
 
 const ALLOWED_NAMES: ReadonlySet<string> = new Set(SERVER_ENVIRONMENT_ALLOWLIST)
 
-const reachesServer = (name: string) => {
+/**
+ * Whether a variable of the inherited environment reaches the browser-use server: a name of
+ * {@link SERVER_ENVIRONMENT_ALLOWLIST} or a locale `LC_*` variable, in any case.
+ */
+export const reachesServer = (name: string) => {
   const upper = name.toUpperCase()
   return ALLOWED_NAMES.has(upper) || upper.startsWith("LC_")
 }

@@ -4,18 +4,21 @@
  * through the browser-use CLI, which leaves a trace of its actions in the round's `judge/trace`.
  * The judge's own scoring is unchanged: the kit only gives it hands and eyes it can replay.
  */
-import { cp, readdir } from "node:fs/promises"
+import { lstatSync, realpathSync } from "node:fs"
+import { cp, lstat, readdir } from "node:fs/promises"
 import { join, resolve, sep } from "node:path"
 
-import { $ } from "bun"
-import { Console, Effect, Schema } from "effect"
+import { Console, Effect, Result, Schema } from "effect"
 
 import { CHROMIUM_FIX } from "../../packages/core/src/config/capabilities.ts"
 import { PYPI_PACKAGE_VERSIONS } from "../../packages/core/src/config/pypi-packages.ts"
+import { spawnProcess } from "../../packages/core/src/platform/index.ts"
 import {
   type ChromiumRun,
   type LaunchHost,
+  reachesServer,
   serverEnvironment,
+  stopGroup,
   withChromium,
 } from "../../packages/runtime/src/pi/browser-launch.ts"
 import { findChromium } from "../../packages/runtime/src/setup/chromium.ts"
@@ -64,7 +67,47 @@ const JUDGE_SETTINGS = {
   BROWSER_USE_NO_UPDATE_CHECK: "1",
 } as const
 
-const TOOL_TIMEOUT_MS = 120_000
+/** How long a tool may take to answer, in milliseconds, before the kit ends it. */
+export const TOOL_TIMEOUT_MS = 120_000
+
+/**
+ * The part of an environment that the browser-use server of `holyagent browser-server` gets
+ * (`SERVER_ENVIRONMENT_ALLOWLIST` and every `LC_*`, names matched without regard to case), plus the
+ * names `also` accepts. Provider keys, `PYTHONPATH`, `UV_INDEX*` and `PIP_*` stay behind.
+ */
+const allowlisted = (
+  env: Readonly<Record<string, string | undefined>>,
+  also: (upperName: string) => boolean = () => false,
+): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(env).filter((entry): entry is [string, string] => {
+      const upper = entry[0].toUpperCase()
+      return entry[1] !== undefined && (reachesServer(entry[0]) || also(upper))
+    }),
+  )
+
+/**
+ * The environment the kit starts its Chromium with: the allowlisted part of the process's own, the
+ * same one the browser-use server gets.
+ */
+export const browserEnvironment = (env: Readonly<Record<string, string | undefined>>) =>
+  allowlisted(env)
+
+/**
+ * The environment of the tool checks (`uv tool list`, `browser-use --version`): the allowlisted
+ * part of the process's own and the judge settings. `UV_TOOL_DIR`, `UV_TOOL_BIN_DIR` and the
+ * `XDG_*` folders stay too, since uv finds the tools it installed through them; no provider key,
+ * `PYTHONPATH`, `UV_INDEX*` or `PIP_*` reaches these programs.
+ */
+export const toolEnvironment = (
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string> => ({
+  ...allowlisted(
+    env,
+    (name) => name === "UV_TOOL_DIR" || name === "UV_TOOL_BIN_DIR" || name.startsWith("XDG_"),
+  ),
+  ...JUDGE_SETTINGS,
+})
 
 // --- tool versions -------------------------------------------------------------------------
 
@@ -101,32 +144,47 @@ export interface ToolHost {
   ) => Effect.Effect<Outcome>
 }
 
-/** The real {@link ToolHost}: the Bun Shell, which escapes each argument and never reads a line. */
-export const liveTools: ToolHost = {
+/**
+ * A {@link ToolHost} that runs each program as a process group of its own with no shell, and ends
+ * the whole group when the program gives no answer within `timeoutMs` (exit code 124), so a tool
+ * that hangs is not left running. The Bun Shell cannot end a process, so this starts it directly.
+ */
+export const toolHost = (timeoutMs: number): ToolHost => ({
   run: (argv, env, stdin) =>
-    Effect.promise(() =>
-      stdin === undefined
-        ? $`${argv}`
-            .env({ ...env })
-            .quiet()
-            .nothrow()
-        : $`${argv} < ${new Response(stdin)}`
-            .env({ ...env })
-            .quiet()
-            .nothrow(),
-    ).pipe(
-      Effect.timeoutOption(TOOL_TIMEOUT_MS),
-      Effect.map((result) =>
-        result._tag === "None"
-          ? { exitCode: 124, stdout: "", stderr: `no answer within ${TOOL_TIMEOUT_MS} ms` }
-          : {
-              exitCode: result.value.exitCode,
-              stdout: result.value.stdout.toString(),
-              stderr: result.value.stderr.toString(),
-            },
-      ),
-    ),
-}
+    Effect.gen(function* () {
+      const started = yield* Effect.try({
+        try: () =>
+          spawnProcess({
+            cmd: argv,
+            env,
+            stdin: stdin === undefined ? "ignore" : new TextEncoder().encode(stdin),
+            stdout: "pipe",
+            stderr: "pipe",
+            detached: true,
+            windowsHide: true,
+          }),
+        catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+      }).pipe(Effect.result)
+      if (Result.isFailure(started)) return { exitCode: 127, stdout: "", stderr: started.failure }
+      const child = started.success
+      const answer = yield* Effect.promise(() =>
+        Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ]),
+      ).pipe(Effect.timeoutOption(timeoutMs))
+      if (answer._tag === "None") {
+        yield* stopGroup(child)
+        return { exitCode: 124, stdout: "", stderr: `no answer within ${timeoutMs} ms` }
+      }
+      const [exitCode, stdout, stderr] = answer.value
+      return { exitCode, stdout, stderr }
+    }),
+})
+
+/** The real {@link ToolHost}, which ends a program that does not answer in {@link TOOL_TIMEOUT_MS}. */
+export const liveTools: ToolHost = toolHost(TOOL_TIMEOUT_MS)
 
 const numbers = (version: string) => version.split(".").map((part) => Number.parseInt(part, 10))
 
@@ -292,12 +350,22 @@ export const blindRound = (
     return { labelled, path }
   })
 
+// The real path of a file when it exists and lies in `base`, a real path itself; else undefined.
+const realPathInside = (base: string, path: string) => {
+  const real = Effect.runSync(
+    Effect.try(() => realpathSync(path)).pipe(Effect.orElseSucceed(() => undefined)),
+  )
+  return real !== undefined && (real === base || real.startsWith(base + sep)) ? real : undefined
+}
+
 // The static server of one site: a port the system picks, on 127.0.0.1 only, files below `root`.
 const serveSite = (root: string) =>
   Effect.acquireRelease(
     Effect.try({
-      try: () =>
-        Bun.serve({
+      try: () => {
+        // Compared with real paths, so a symlink that leads out of the root serves nothing.
+        const base = realpathSync(root)
+        return Bun.serve({
           port: 0,
           hostname: "127.0.0.1",
           fetch: (request) => {
@@ -311,12 +379,16 @@ const serveSite = (root: string) =>
               : /\.[^/]+$/.test(pathname)
                 ? [target]
                 : [`${target}.html`, join(target, "index.html")]
-            const file = candidates.map((path) => Bun.file(path)).find((entry) => entry.size > 0)
+            const file = candidates
+              .map((path) => realPathInside(base, path))
+              .flatMap((path) => (path === undefined ? [] : [Bun.file(path)]))
+              .find((entry) => entry.size > 0)
             return file === undefined
               ? new Response("not found", { status: 404 })
               : new Response(file)
           },
-        }),
+        })
+      },
       catch: (cause) => new JudgeKitFailed({ detail: `cannot serve ${root}: ${String(cause)}` }),
     }),
     (server) => Effect.promise(() => server.stop(true)),
@@ -348,14 +420,20 @@ export const judgeEnvironment = (
 const io = <A>(path: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new BenchmarkFile({ path, cause }) })
 
+// Whether a path is a regular file itself: a symlink is not, however it ends.
+const isRegularFile = (path: string) =>
+  io(path, () => lstat(path)).pipe(Effect.map((stats) => stats.isFile()))
+
 /**
  * Shrinks one recorded frame to the cap: at most {@link MAX_FRAME_DIMENSION} pixels on its longest
  * side and {@link MAX_FRAME_BYTES}, re-encoded as a JPEG at the first of {@link FRAME_QUALITIES}
  * that fits (the last one when none does). A frame that is within the cap is left as it is, so
- * capping twice changes nothing.
+ * capping twice changes nothing, and anything that is not a regular file (a symlink, which would
+ * make the write land on its target) is left alone.
  */
 export const capFrame = (path: string) =>
   Effect.gen(function* () {
+    if (!(yield* isRegularFile(path))) return
     const bytes = yield* io(path, () => Bun.file(path).bytes())
     const { width, height } = yield* io(path, () => new Bun.Image(bytes).metadata())
     if (Math.max(width, height) <= MAX_FRAME_DIMENSION && bytes.length <= MAX_FRAME_BYTES) return
@@ -384,7 +462,8 @@ export interface TraceSummary {
 
 /**
  * Caps every frame of a trace folder (`recordings/<name>/NNNN.jpg`) with {@link capFrame} and
- * totals what is there. A frame that cannot be decoded stays as it is and is listed.
+ * totals what is there. A frame that cannot be decoded stays as it is and is listed; what is not a
+ * regular file (a symlink) is neither capped nor counted.
  */
 export const capTrace = (trace: string) =>
   Effect.gen(function* () {
@@ -396,6 +475,7 @@ export const capTrace = (trace: string) =>
     let bytes = 0
     for (const file of files.toSorted()) {
       const path = join(trace, file)
+      if (!(yield* isRegularFile(path).pipe(Effect.orElseSucceed(() => false)))) continue
       if (file.endsWith(".jpg")) {
         frames += 1
         const capped = yield* capFrame(path).pipe(
@@ -422,13 +502,20 @@ export const keepInTrace = (trace: string, source: string): boolean => {
   )
 }
 
+// Whether `cp` may copy a path: a folder or a regular file, never a symlink or anything else that
+// would carry a file from outside the trace into the committed copy.
+const copiesPlainly = (path: string) => {
+  const stats = lstatSync(path, { throwIfNoEntry: false })
+  return stats !== undefined && (stats.isDirectory() || stats.isFile())
+}
+
 const describeSize = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(2)} MiB`
 
 /**
  * Copies a round's trace into its committed copy: the recordings (events, metadata and frames, and
- * none of the recorder's marker files, which hold paths of the machine) and the kit file, with
- * every frame capped. Fails with {@link BenchmarkUsage} when the copy passes `budget`, by default
- * {@link TRACE_BUDGET_BYTES}. Nothing happens when the round has no trace.
+ * none of the recorder's marker files, which hold paths of the machine, and no symlink) and the kit
+ * file, with every frame capped. Fails with {@link BenchmarkUsage} when the copy passes `budget`,
+ * by default {@link TRACE_BUDGET_BYTES}. Nothing happens when the round has no trace.
  */
 export const copyTrace = (from: string, to: string, budget: number = TRACE_BUDGET_BYTES) =>
   Effect.gen(function* () {
@@ -436,7 +523,10 @@ export const copyTrace = (from: string, to: string, budget: number = TRACE_BUDGE
     yield* removePath(to)
     yield* ensureDirectory(to)
     yield* io(to, () =>
-      cp(from, to, { recursive: true, filter: (path) => keepInTrace(from, path) }),
+      cp(from, to, {
+        recursive: true,
+        filter: (path) => keepInTrace(from, path) && copiesPlainly(path),
+      }),
     )
     const summary = yield* capTrace(to)
     if (summary.bytes > budget)
@@ -467,6 +557,8 @@ export interface JudgeKitHost {
   readonly tools: ToolHost
   /** Shows one line to the person who started the kit. */
   readonly print: (line: string) => Effect.Effect<void>
+  /** Shows one line on the standard error of the person who started the kit. */
+  readonly warn: (line: string) => Effect.Effect<void>
 }
 
 /** The real machine for {@link runJudgeKit}; `launch` is the host of the Chromium. */
@@ -474,6 +566,7 @@ export const liveKitHost = (launch: LaunchHost): JudgeKitHost => ({
   launch,
   tools: liveTools,
   print: (line) => Console.log(line),
+  warn: (line) => Console.error(line),
 })
 
 /** The Chromium the kit starts: the benchmark's own setting, else the one `findChromium` finds. */
@@ -497,15 +590,7 @@ export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
       const received = yield* host.launch.signals
       let ready = false
       const run = Effect.gen(function* () {
-        const toolEnv = {
-          ...Object.fromEntries(
-            Object.entries(options.env).filter(
-              (entry): entry is [string, string] => entry[1] !== undefined,
-            ),
-          ),
-          ...JUDGE_SETTINGS,
-        }
-        const versions = yield* checkTools(host.tools, toolEnv)
+        const versions = yield* checkTools(host.tools, toolEnvironment(options.env))
         const runs = yield* findSites(options.out, options.round)
         const { labelled, path: blinding } = yield* blindRound(
           options.out,
@@ -540,7 +625,7 @@ export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
         return yield* withChromium(
           host.launch,
           {
-            env: options.env,
+            env: browserEnvironment(options.env),
             chromium: options.chromium,
             chromiumFix: CHROMIUM_FIX,
           },
@@ -564,7 +649,18 @@ export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
                       }),
                   ),
                 ),
-                () => host.tools.run(["browser-use", "--reload"], daemonEnv).pipe(Effect.ignore),
+                () =>
+                  host.tools
+                    .run(["browser-use", "--reload"], daemonEnv)
+                    .pipe(
+                      Effect.flatMap((outcome) =>
+                        outcome.exitCode === 0
+                          ? Effect.void
+                          : host.warn(
+                              `browser-use --reload failed with code ${outcome.exitCode}, so its daemon may still be running: ${outcome.stderr.trim()}`,
+                            ),
+                      ),
+                    ),
               )
               for (const line of [
                 `judge kit for ${options.round}`,

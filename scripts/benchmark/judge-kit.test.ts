@@ -1,13 +1,17 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
+import { lstat, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
 import { Deferred, Effect } from "effect"
 
 import { PYPI_PACKAGE_VERSIONS } from "../../packages/core/src/config/pypi-packages.ts"
-import { type LaunchHost, liveHost } from "../../packages/runtime/src/pi/browser-launch.ts"
+import {
+  type LaunchHost,
+  liveHost,
+  type ProcessSpec,
+} from "../../packages/runtime/src/pi/browser-launch.ts"
 import {
   blindRound,
   BLINDING_FILE,
@@ -26,6 +30,8 @@ import {
   MAX_FRAME_DIMENSION,
   type Outcome,
   runJudgeKit,
+  toolEnvironment,
+  toolHost,
   TRACE_DIR,
   type ToolHost,
 } from "./judge-kit.ts"
@@ -155,6 +161,90 @@ describe("the tool check", () => {
   })
 })
 
+describe("the tool environment", () => {
+  test("keeps what uv and a process need and the judge settings, and drops provider keys and package-index settings", () => {
+    const env = toolEnvironment({
+      PATH: "/usr/bin",
+      HOME: "/home/person",
+      LC_ALL: "C",
+      HTTPS_PROXY: "http://proxy",
+      UV_TOOL_DIR: "/t",
+      UV_TOOL_BIN_DIR: "/b",
+      XDG_CONFIG_HOME: "/c",
+      XDG_STATE_HOME: "/s",
+      ANTHROPIC_API_KEY: "sk",
+      GITHUB_TOKEN: "ghp",
+      PYTHONPATH: "/p",
+      UV_INDEX_URL: "https://i",
+      UV_FIND_LINKS: "/l",
+      PIP_INDEX_URL: "https://i",
+      BH_REQUIRE_EXISTING_DAEMON: undefined,
+    })
+    expect(Object.keys(env).toSorted()).toEqual(
+      [
+        "ANONYMIZED_TELEMETRY",
+        "BH_OWNER",
+        "BH_RECORD",
+        "BROWSER_USE_NO_UPDATE_CHECK",
+        "HOME",
+        "HTTPS_PROXY",
+        "LC_ALL",
+        "PATH",
+        "UV_TOOL_BIN_DIR",
+        "UV_TOOL_DIR",
+        "XDG_CONFIG_HOME",
+        "XDG_STATE_HOME",
+      ].toSorted(),
+    )
+  })
+})
+
+describe("the live tools", () => {
+  test("runs a program with exactly the given environment and standard input", async () => {
+    const outcome = await Effect.runPromise(
+      toolHost(10_000).run(
+        ["sh", "-c", 'printf "%s:%s:" "$ONLY" "${HOME-unset}"; cat'],
+        { ONLY: "yes" },
+        "in",
+      ),
+    )
+    expect(outcome).toEqual({ exitCode: 0, stdout: "yes:unset:in", stderr: "" })
+  })
+
+  test("a program that cannot start has exit code 127", async () => {
+    const outcome = await Effect.runPromise(toolHost(10_000).run(["no-such-program-judge-kit"], {}))
+    expect(outcome.exitCode).toBe(127)
+  })
+
+  test("kills a program that gives no answer in time, with what it started, instead of leaving it running", async () => {
+    const dir = await folder()
+    const pids = join(dir, "pids")
+    const outcome = await Effect.runPromise(
+      toolHost(300).run(
+        ["sh", "-c", `sleep 60 & echo $! > "${pids}"; echo $$ >> "${pids}"; wait`],
+        {
+          PATH: process.env["PATH"] ?? "",
+        },
+      ),
+    )
+    expect(outcome.exitCode).toBe(124)
+    expect(outcome.stderr).toContain("no answer within 300 ms")
+    const [sleeper, shell] = (await Bun.file(pids).text()).trim().split("\n").map(Number)
+    const alive = (pid: number) => {
+      try {
+        process.kill(pid, 0)
+        return true
+      } catch {
+        return false
+      }
+    }
+    for (let waited = 0; waited < 100 && (alive(sleeper!) || alive(shell!)); waited += 1)
+      await Bun.sleep(20)
+    expect(alive(shell!)).toBe(false)
+    expect(alive(sleeper!)).toBe(false)
+  })
+})
+
 /** A run folder of the runner's layout (`workspace/out`) or the committed copy's (`site`). */
 const aRun = async (
   out: string,
@@ -259,6 +349,22 @@ describe("the frame cap", () => {
     expect(Buffer.from(await Bun.file(path).bytes()).equals(Buffer.from(once))).toBe(true)
   })
 
+  test("leaves a symlinked frame and the file it points to as they are", async () => {
+    const dir = await folder()
+    const target = join(await folder(), "elsewhere.jpg")
+    await put(target, await jpeg(1280, 800, 40))
+    const before = await Bun.file(target).bytes()
+    const link = join(dir, "recordings", "s", "0001.jpg")
+    await mkdir(dirname(link), { recursive: true })
+    await symlink(target, link)
+    await Effect.runPromise(capFrame(link))
+    expect((await lstat(link)).isSymbolicLink()).toBe(true)
+    expect(Buffer.from(await Bun.file(target).bytes()).equals(Buffer.from(before))).toBe(true)
+    const summary = await Effect.runPromise(capTrace(dir))
+    expect(summary).toEqual({ frames: 0, bytes: 0, unreadable: [] })
+    expect(Buffer.from(await Bun.file(target).bytes()).equals(Buffer.from(before))).toBe(true)
+  })
+
   test("totals a trace's frames and bytes, and lists a frame that is no image without stopping", async () => {
     const dir = await folder()
     await put(join(dir, "recordings", "s", "0001.jpg"), await jpeg(1280, 800, 40))
@@ -301,6 +407,22 @@ describe("the committed trace", () => {
     )
   })
 
+  test("copies no symlink, whether to a frame outside the trace or to a folder", async () => {
+    const { from, to } = await trace()
+    const outside = await folder()
+    await put(join(outside, "secret.jpg"), await jpeg(200, 100, 0))
+    await put(join(outside, "session-2", "events.jsonl"), "{}\n")
+    await symlink(join(outside, "secret.jpg"), join(from, "recordings", "session-1", "0002.jpg"))
+    await symlink(join(outside, "session-2"), join(from, "recordings", "session-2"))
+    await Effect.runPromise(copyTrace(from, to))
+    expect((await readdir(join(to, "recordings"))).toSorted()).toEqual(["session-1"])
+    expect((await readdir(join(to, "recordings", "session-1"))).toSorted()).toEqual([
+      "0001.jpg",
+      "events.jsonl",
+      "meta.json",
+    ])
+  })
+
   test("fails over the size budget, naming it", async () => {
     const { from, to } = await trace()
     const result = await Effect.runPromise(copyTrace(from, to, 1_000).pipe(Effect.result))
@@ -329,20 +451,30 @@ describe("running the kit", () => {
     readonly lines: Array<string>
     /** The environments the browser-use daemon was started and stopped with. */
     readonly daemonEnv: Array<Readonly<Record<string, string>>>
+    /** The environment of each tool call, by its command line. */
+    readonly calls: Map<string, Readonly<Record<string, string>>>
+    /** The processes the launcher started, Chromium among them. */
+    readonly spawned: Array<ProcessSpec>
+    /** What the kit wrote to its standard error. */
+    readonly warnings: Array<string>
     /** Ends the run the way a termination signal does. */
     readonly stop: () => void
   }
 
-  const machine = (tools: { list?: Outcome } = {}): Machine => {
+  const machine = (tools: { list?: Outcome; reload?: Outcome } = {}): Machine => {
     const events: Array<string> = []
     const lines: Array<string> = []
     const daemonEnv: Array<Readonly<Record<string, string>>> = []
+    const calls = new Map<string, Readonly<Record<string, string>>>()
+    const spawned: Array<ProcessSpec> = []
+    const warnings: Array<string> = []
     const signalled = Deferred.makeUnsafe<number>()
     const launch: LaunchHost = {
       ...liveHost,
       root: false,
-      spawn: () =>
+      spawn: (spec) =>
         Effect.sync(() => {
+          spawned.push(spec)
           events.push("spawn chromium")
           return {
             exited: Effect.never,
@@ -357,11 +489,13 @@ describe("running the kit", () => {
       Effect.sync(() => {
         const name = argv.join(" ")
         events.push(name)
+        calls.set(name, env)
         if (name === "uv tool list --show-python")
           return tools.list ?? { exitCode: 0, stdout: OK_TOOLS.list, stderr: "" }
         if (name === "browser-use --version")
           return { exitCode: 0, stdout: OK_TOOLS.version, stderr: "" }
         daemonEnv.push(env)
+        if (name === "browser-use --reload" && tools.reload !== undefined) return tools.reload
         return { exitCode: 0, stdout: "", stderr: "" }
       })
     return {
@@ -369,10 +503,14 @@ describe("running the kit", () => {
         launch,
         tools: { run },
         print: (line) => Effect.sync(() => void lines.push(line)),
+        warn: (line) => Effect.sync(() => void warnings.push(line)),
       },
       events,
       lines,
       daemonEnv,
+      calls,
+      spawned,
+      warnings,
       stop: () => void Deferred.doneUnsafe(signalled, Effect.succeed(143)),
     }
   }
@@ -403,7 +541,17 @@ describe("running the kit", () => {
   const options = (out: string) => ({
     round: "r",
     out,
-    env: { HOME: "/home/person", PATH: "/usr/bin", ANTHROPIC_API_KEY: "sk-secret" },
+    env: {
+      HOME: "/home/person",
+      PATH: "/usr/bin",
+      ANTHROPIC_API_KEY: "sk-secret",
+      PYTHONPATH: "/elsewhere",
+      UV_INDEX_URL: "https://index.invalid/simple",
+      PIP_INDEX_URL: "https://index.invalid/simple",
+      UV_TOOL_DIR: "/home/person/tools",
+      UV_TOOL_BIN_DIR: "/home/person/bin",
+      XDG_CONFIG_HOME: "/home/person/.config",
+    },
     chromium: "/opt/chromium",
     shuffle: <T>(items: Array<T>) => items,
   })
@@ -497,6 +645,82 @@ describe("running the kit", () => {
     await finished
     expect(Bun.file(frame).size).toBeLessThanOrEqual(MAX_FRAME_BYTES)
     expect(kit.lines.some((line) => line.startsWith("trace: 1 frames"))).toBe(true)
+  })
+
+  test("runs the version checks with the allowlisted environment, so no provider key or package-index setting reaches them", async () => {
+    const out = await round()
+    const kit = machine()
+    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
+    await ready(kit)
+    kit.stop()
+    await finished
+    for (const name of ["uv tool list --show-python", "browser-use --version"]) {
+      const env = kit.calls.get(name)
+      expect(env).toBeDefined()
+      expect(env).toMatchObject({
+        PATH: "/usr/bin",
+        HOME: "/home/person",
+        // uv looks its tools up through these, so they stay.
+        UV_TOOL_DIR: "/home/person/tools",
+        UV_TOOL_BIN_DIR: "/home/person/bin",
+        XDG_CONFIG_HOME: "/home/person/.config",
+        BH_RECORD: "1",
+        ANONYMIZED_TELEMETRY: "false",
+      })
+      for (const leaked of ["ANTHROPIC_API_KEY", "PYTHONPATH", "UV_INDEX_URL", "PIP_INDEX_URL"])
+        expect(env).not.toHaveProperty(leaked)
+    }
+  })
+
+  test("starts Chromium with the allowlisted environment, so no provider key reaches the browser", async () => {
+    const out = await round()
+    const kit = machine()
+    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
+    await ready(kit)
+    kit.stop()
+    await finished
+    const [chromium] = kit.spawned
+    expect(chromium?.command).toBe("/opt/chromium")
+    expect(chromium?.env).toMatchObject({ PATH: "/usr/bin", HOME: "/home/person" })
+    for (const leaked of ["ANTHROPIC_API_KEY", "PYTHONPATH", "UV_INDEX_URL", "PIP_INDEX_URL"])
+      expect(chromium?.env).not.toHaveProperty(leaked)
+  })
+
+  test("reports on stderr a daemon that cannot be reloaded when the kit stops", async () => {
+    const out = await round()
+    const kit = machine({ reload: { exitCode: 1, stdout: "", stderr: "daemon is stuck\n" } })
+    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
+    await ready(kit)
+    expect(kit.warnings).toEqual([])
+    kit.stop()
+    expect(await finished).toBe(0)
+    expect(kit.warnings).toHaveLength(1)
+    expect(kit.warnings[0]).toContain("daemon is stuck")
+    expect(kit.warnings[0]).toContain("browser-use --reload")
+  })
+
+  test("does not serve a file behind a symlink out of the site root", async () => {
+    const out = await round()
+    const outside = join(await folder(), "secret.txt")
+    await put(outside, "do not serve")
+    await put(join(dirname(outside), "leaked", "index.html"), "<h1>outside</h1>")
+    const site = join(out, "r", "baseline-web-r1", "workspace", "out")
+    await symlink(outside, join(site, "secret.txt"))
+    await symlink(join(dirname(outside), "leaked"), join(site, "leaked"))
+    await symlink(join(site, "vision"), join(site, "inside"))
+    const kit = machine()
+    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
+    await ready(kit)
+    const url = kit.lines
+      .filter((line) => /^ {2}A http/.test(line))
+      .map((line) => line.trim().split(" ")[1]!)[0]!
+    expect((await fetch(`${url}secret.txt`)).status).toBe(404)
+    expect((await fetch(`${url}leaked/`)).status).toBe(404)
+    expect((await fetch(`${url}leaked`)).status).toBe(404)
+    // A link that stays inside the root still serves.
+    expect(await (await fetch(`${url}inside/1`)).text()).toContain("<h1>second 1</h1>")
+    kit.stop()
+    await finished
   })
 
   test("starts no browser and serves nothing when a tool is missing, and names the install command", async () => {
