@@ -1,0 +1,66 @@
+{
+  "id": "assignment-0mxv4079d-dfk6",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "instruction writer",
+    "kind": "writer",
+    "focus": "the shared search rule"
+  },
+  "slug": "state-holyagent-s-search-rule-once-for",
+  "objective": "State HolyAgent's search rule once for the root and every specialist: merge R-SEARCH (root/search.md) and R-S-SEARCH (specialist text) into one shared source that both roles embed, the way shared/precedence.md, shared/writing.md and shared/records.md already serve both, in requirements/ and in every listed family.",
+  "state": "Running",
+  "scope": [
+    "R-SEARCH lives in requirements/root/search.md and each family's root/search.md; R-S-SEARCH lives in the specialist text (find it with rg -n 'R-S-SEARCH' packages/runtime/src/instructions). Merge them into one requirement in a shared file (a new requirements/shared/search.md, or an existing shared file if it fits better), keeping the root-only and specialist-only tails where each role needs them.",
+    "Wire the shared source into every place that assembles prompts: the Claude agents build (packages/integrations/claude/src/agents.ts ROOT_SECTIONS and the specialist assembly), the Pi root prompt (packages/runtime/src/pi/root-prompt.ts PI_ROOT_SECTIONS) and the Pi specialists, and the Codex generation (packages/runtime/src/setup/codex/instructions.ts and its exact-string edits to the gpt-6.2 search text and the working.md FFF bullet), so no prompt loses the rule and none states it twice.",
+    "If root/search.md becomes empty, remove it from requirements and every family and from the section lists, following the move and remove steps of .claude/skills/requirements/SKILL.md."
+  ],
+  "constraints": [
+    "David: merge my PRs into dev when merge-ready; merging to main, publishing and pushes to the base branch wait for his yes. (Context only: you make no version-control writes.)",
+    "Validation runs in CI. Locally, run only the targeted tests of what you change: the requirements, instructions, instruction-behavior, approval-gate and sessioncontext tests under packages/runtime/tests, packages/runtime/tests/pi, scripts/root-question-policy.test.ts, packages/integrations/claude/tests/plugin.test.ts, packages/integrations/pi/tests and packages/integrations/codex/tests. Do not run mise run verify or the full suite.",
+    "You may run `bunx --no-install mise run build` to regenerate the plugin, Pi package and Codex instructions for the dist-reading tests; nobody else writes in this work tree.",
+    "Follow .claude/skills/requirements/SKILL.md: requirements first, every family in FAMILIES per its guide.md, REQUIREMENT_COVERAGE in coverage.ts in step.",
+    "Keep the root core (packages/runtime/src/instructions/claude-5.5/root-core.ts and the Pi cores) within their size tests; do not move text into a core file unless it is already there.",
+    "Wording and placement may change; no behavior, boundary or reason may be dropped. The searching rules include the `rg` path requirement (it waits on stdin without one) and the Bash fallback when Grep and Glob are absent.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "The search rule is stated once in a shared source that the root and every specialist of every family and harness embed, with no prompt stating it twice and none missing it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No search behavior present before the change is missing after it (the rg path rule, the Bash fallback, the read-only Bash scope)",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The targeted tests listed in the constraints pass after a fresh build, with phrase tests updated rather than deleted",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Only instruction source, the prompt assembly files, coverage.ts, the generated outputs and the tests that pin search wording change",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "."
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T00:30:06.530Z"
+  },
+  "createdAt": "2026-12-20T00:30:06.530Z"
+}
