@@ -109,7 +109,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Web-4 runs finished on dev e05330150 (HolyAgent $58.29 after a container restart cut try 1; baseline rerun $36.19). Blind judge assignment-0mxwdd988-oy4g is scoring A and B through the judge kit. Next: unblind, export the round to benchmark/rounds/2026-12-web-4 on branch feat/benchmark-round-web-4 with the docs note that --detach does not keep a cloud container awake, PR to dev; then the post-web-4 proposal (ideas 1-4, council, JSON Schemas, other-subscription audit, reconcile regenerating chunks, standalone A5/B1/D). Release PR dev to main waits for the maintainer.",
+  "status": "Web-4 judged: HolyAgent 763, baseline 801, baseline ahead by 39 (round 3 was +9 tie); most of the gap is HolyAgent vision 4 (630). HolyAgent cost $58.29 vs $36.19. PR #396 to dev carries the round, comparison.md, an export fix (skip the workspace ignored scratch) and the --detach docs note; waiting on CI, merge when green. Next: the post-web-4 proposal (ideas 1-4, council, JSON Schemas, other-subscription audit, reconcile regenerating chunks, standalone A5/B1/D) plus feeding round 4 defects into the design requirements. Release PR dev to main waits for the maintainer.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
