@@ -33,6 +33,9 @@ export const VISION_COUNT = 5
 /** The widths, in pixels, each vision of a web run is captured at. */
 export const WIDTHS = [375, 768, 1280] as const
 
+/** The mobile viewport of a web run, its narrowest width: the one axe checks touch targets at. */
+export const MOBILE_WIDTH = WIDTHS[0]
+
 /** HolyAgent as the cell names it: a version at a commit, or `none` for the baseline. */
 export const HolyAgentRef = Schema.Union([
   Schema.Literal("none"),
@@ -210,10 +213,46 @@ export const Screenshot = Schema.Struct({
 /** A picture of one vision at one size. */
 export type Screenshot = typeof Screenshot.Type
 
+/** How serious axe rates a violation. */
+export const AXE_IMPACTS = ["minor", "moderate", "serious", "critical"] as const
+
+/** The axe rule that checks touch targets (WCAG 2.5.8); axe keeps it off unless it is asked for. */
+export const TARGET_SIZE_RULE = "target-size"
+
+/**
+ * One rule axe found broken on a page: its id, how serious axe rates it (absent when axe gives no
+ * rating), what the rule asks, how many elements break it and the selectors of the first few.
+ */
+export const AccessibilityViolation = Schema.Struct({
+  rule: Text,
+  impact: Schema.optionalKey(Schema.Literals(AXE_IMPACTS)),
+  help: Text,
+  elements: Count,
+  targets: Schema.Array(Text),
+})
+/** One rule axe found broken on a page. */
+export type AccessibilityViolation = typeof AccessibilityViolation.Type
+
+/**
+ * One axe pass over a vision at one width: the page as it loaded, or after the video's interaction
+ * pressed its controls. `targetSize` says whether the touch-target rule ran (the mobile width
+ * only); a scan with no violation is kept too, so a clean page reads as scanned.
+ */
+export const AccessibilityScan = Schema.Struct({
+  vision: Screenshot.fields.vision,
+  width: PositiveInt,
+  state: Schema.Literals(["loaded", "interacted"]),
+  targetSize: Schema.Boolean,
+  violations: Schema.Array(AccessibilityViolation),
+})
+/** One axe pass over a vision at one width. */
+export type AccessibilityScan = typeof AccessibilityScan.Type
+
 /**
  * What capture stored for a web run: the six web gates and the files. Written once, beside the
  * manifest. A web report carries no `type` (rounds 1 to 3 were written before there were other
- * types) or `type: "web"`.
+ * types) or `type: "web"`. `accessibility` holds every axe scan the browser ran; a report written
+ * before the scans were stored has none, and a run whose build failed ran none.
  */
 export const WebCaptureReport = Schema.Struct({
   schemaVersion: Schema.Literal(1),
@@ -231,6 +270,7 @@ export const WebCaptureReport = Schema.Struct({
   }),
   screenshots: Schema.Array(Screenshot),
   video: Schema.optionalKey(Text),
+  accessibility: Schema.optionalKey(Schema.Array(AccessibilityScan)),
 })
 /** What capture stored for a web run. */
 export type WebCaptureReport = typeof WebCaptureReport.Type
@@ -324,6 +364,30 @@ export const screenshotsOf = (
     label: sizeLabel(shot),
     file: shot.file,
   }))
+
+/**
+ * The axe scans a report stored: only a web report has them, and undefined says the run ran none
+ * (its build failed) or was captured before they were stored.
+ */
+export const accessibilityScans = (report: CaptureReport) =>
+  "accessibility" in report ? report.accessibility : undefined
+
+/** Whether axe rates a violation serious or critical, the two ratings the axe gate fails on. */
+export const isSerious = (violation: AccessibilityViolation) =>
+  violation.impact === "serious" || violation.impact === "critical"
+
+/**
+ * What a run's scans found, in rule violations (one rule broken on one page counts once, however
+ * many elements break it): all of them, the serious or critical ones and the touch-target ones.
+ */
+export const accessibilityCounts = (scans: ReadonlyArray<AccessibilityScan>) => {
+  const violations = scans.flatMap((scan) => scan.violations)
+  return {
+    findings: violations.length,
+    serious: violations.filter(isSerious).length,
+    targetSize: violations.filter((violation) => violation.rule === TARGET_SIZE_RULE).length,
+  }
+}
 
 const Amount = Schema.Number.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(0))
 const Names = <S extends Schema.Top>(value: S) => Schema.Record(Schema.String, value)

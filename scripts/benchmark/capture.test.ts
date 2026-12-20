@@ -1,20 +1,22 @@
-import { describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { Effect } from "effect"
-import { chromium } from "playwright"
+import { type Browser, chromium } from "playwright"
 
 import { BENCHMARK_DIRECTORY } from "./assets.ts"
 import {
   browserGates,
   captureRun,
   commandGate,
+  scanPage,
   type BrowserObservations,
   type VisionLoad,
 } from "./capture.ts"
-import { VISION_COUNT, WIDTHS } from "./schema.ts"
+import { type AccessibilityScan, MOBILE_WIDTH, VISION_COUNT, WIDTHS } from "./schema.ts"
+import { aScan, aViolation, cleanScans } from "./testing.ts"
 
 const FIXTURE = join(BENCHMARK_DIRECTORY, "fixtures", "app")
 
@@ -24,7 +26,6 @@ const load = (overrides: Partial<VisionLoad> & { vision: number; width: number }
   placeholder: false,
   textLength: 200,
   crashed: false,
-  serious: [],
   ...overrides,
 })
 
@@ -33,70 +34,97 @@ const allLoads = (change: (load: VisionLoad) => VisionLoad = (value) => value) =
     Array.from({ length: VISION_COUNT }, (_, index) => change(load({ vision: index + 1, width }))),
   )
 
+/** What the browser phase saw: clean pages and no console error unless `overrides` say otherwise. */
+const seeing = (
+  scans: ReadonlyArray<AccessibilityScan> = cleanScans(),
+  overrides: Partial<BrowserObservations> = {},
+): BrowserObservations => ({
+  loads: allLoads(),
+  scans,
+  consoleErrors: [],
+  video: "v.webm",
+  ...overrides,
+})
+
 describe("the browser gates", () => {
   test("clean loads pass every gate", () => {
-    const gates = browserGates({ loads: allLoads(), consoleErrors: [], video: "v.webm" }, 5)
+    const gates = browserGates(seeing(), 5)
     expect(gates.console.status).toBe("pass")
     expect(gates.axe.status).toBe("pass")
     expect(gates.visions.status).toBe("pass")
   })
 
   test("a console error, a serious violation and a placeholder each fail their own gate", () => {
-    const seen: BrowserObservations = {
-      loads: allLoads((entry) =>
-        entry.vision === 2 && entry.width === 375
-          ? { ...entry, serious: ["vision 2 at 375px: image-alt (critical) on 1 element(s)"] }
-          : entry.vision === 4
-            ? { ...entry, placeholder: true }
-            : entry,
+    const seen = seeing(
+      cleanScans().map((scan) =>
+        scan.vision === 2 && scan.width === 375
+          ? { ...scan, violations: [aViolation("image-alt", "critical")] }
+          : scan,
       ),
-      consoleErrors: ["vision 1 at 375px: boom", "vision 1 at 375px: boom"],
-      video: undefined,
-    }
+      {
+        loads: allLoads((entry) => (entry.vision === 4 ? { ...entry, placeholder: true } : entry)),
+        consoleErrors: ["vision 1 at 375px: boom", "vision 1 at 375px: boom"],
+        video: undefined,
+      },
+    )
     const gates = browserGates(seen, 5)
     expect(gates.console).toMatchObject({ status: "fail", findings: ["vision 1 at 375px: boom"] })
-    expect(gates.axe.status).toBe("fail")
-    expect(gates.axe.findings).toHaveLength(1)
+    expect(gates.axe).toMatchObject({
+      status: "fail",
+      findings: ["vision 2 at 375px: image-alt (critical) on 1 element(s)"],
+    })
     expect(gates.visions.status).toBe("fail")
     expect(gates.visions.findings.some((finding) => finding.includes("vision 4"))).toBe(true)
+  })
+
+  test("the axe gate fails on a serious violation of a loaded page and not on a minor one", () => {
+    expect(
+      browserGates(seeing([aScan(3, 768, [aViolation("button-name", "critical", 2)])]), 1).axe,
+    ).toMatchObject({
+      status: "fail",
+      findings: ["vision 3 at 768px: button-name (critical) on 2 element(s)"],
+    })
+    const minor = [aViolation("region", "minor"), aViolation("heading-order", "moderate")]
+    expect(browserGates(seeing([aScan(1, 768, minor)]), 1).axe.status).toBe("pass")
+  })
+
+  test("a serious touch-target finding or one after the interaction is recorded but leaves the axe gate passing", () => {
+    const seen = seeing([
+      aScan(1, 375, [aViolation("target-size", "serious", 3)]),
+      aScan(3, 1280, [aViolation("button-name", "critical")], "interacted"),
+    ])
+    expect(browserGates(seen, 1).axe).toMatchObject({ status: "pass", findings: [] })
+    // The same page failing the default rules still fails it, whatever else it was found with.
+    const both = seeing([
+      aScan(1, 375, [aViolation("target-size", "serious"), aViolation("image-alt", "critical")]),
+    ])
+    expect(browserGates(both, 1).axe.findings).toEqual([
+      "vision 1 at 375px: image-alt (critical) on 1 element(s)",
+    ])
   })
 
   test("a page with too little text, a crash, or a missing vision fails the visions gate", () => {
     expect(
       browserGates(
-        {
-          loads: allLoads((e) => (e.vision === 1 ? { ...e, textLength: 3 } : e)),
-          consoleErrors: [],
-          video: undefined,
-        },
+        seeing([], { loads: allLoads((e) => (e.vision === 1 ? { ...e, textLength: 3 } : e)) }),
         1,
       ).visions.status,
     ).toBe("fail")
     expect(
       browserGates(
-        {
-          loads: allLoads((e) => (e.vision === 1 ? { ...e, crashed: true } : e)),
-          consoleErrors: [],
-          video: undefined,
-        },
+        seeing([], { loads: allLoads((e) => (e.vision === 1 ? { ...e, crashed: true } : e)) }),
         1,
       ).visions.status,
     ).toBe("fail")
     expect(
-      browserGates(
-        { loads: allLoads().filter((e) => e.vision !== 5), consoleErrors: [], video: undefined },
-        1,
-      ).visions.status,
+      browserGates(seeing([], { loads: allLoads().filter((e) => e.vision !== 5) }), 1).visions
+        .status,
     ).toBe("fail")
   })
 
   test("five visions that render identically at the widest width are not five visions", () => {
     const gates = browserGates(
-      {
-        loads: allLoads((e) => ({ ...e, screenshotHash: "same" })),
-        consoleErrors: [],
-        video: undefined,
-      },
+      seeing([], { loads: allLoads((e) => ({ ...e, screenshotHash: "same" })) }),
       1,
     )
     expect(gates.visions.status).toBe("fail")
@@ -122,6 +150,74 @@ const browserAvailable = await chromium
     }
   })
   .catch(() => false)
+
+const page = (body: string) =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tide</title></head><body><main><h1>Tide</h1>${body}</main></body></html>`
+
+/** Names every control, so axe has nothing to report at any width. */
+const CLEAN_PAGE = page(
+  '<button type="button" style="min-width:44px;min-height:44px">Switch units</button>',
+)
+
+/** An image with no text alternative, and two 12 px buttons side by side with no room around them. */
+const BROKEN_PAGE = page(
+  '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">' +
+    '<button type="button" style="width:12px;height:12px;padding:0">+</button>' +
+    '<button type="button" style="width:12px;height:12px;padding:0;margin-left:2px">-</button>',
+)
+
+describe.skipIf(!browserAvailable)("the axe scan of a page", () => {
+  let browser: Browser
+  beforeAll(async () => {
+    browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }))
+  })
+  afterAll(() => browser.close())
+
+  /** Serves `html` on a port the system picks and scans it in a window `width` px wide. */
+  const scan = async (html: string, width: number) => {
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: () => new Response(html, { headers: { "content-type": "text/html" } }),
+    })
+    const context = await browser.newContext({ viewport: { width, height: 900 } })
+    try {
+      const tab = await context.newPage()
+      await tab.goto(`http://127.0.0.1:${server.port}/`)
+      return await scanPage(tab, { vision: 1, width, state: "loaded" })
+    } finally {
+      await context.close()
+      await server.stop(true)
+    }
+  }
+
+  test("a page with an image without alternative text and two tiny buttons reports both at the mobile width", async () => {
+    const found = await scan(BROKEN_PAGE, MOBILE_WIDTH)
+    expect(found.targetSize).toBe(true)
+    expect(found.violations.map((violation) => violation.rule).toSorted()).toEqual([
+      "image-alt",
+      "target-size",
+    ])
+    expect(found.violations.find((violation) => violation.rule === "image-alt")).toMatchObject({
+      impact: "critical",
+      elements: 1,
+    })
+    const size = found.violations.find((violation) => violation.rule === "target-size")
+    expect(size).toMatchObject({ impact: "serious", elements: 2 })
+    expect(size?.targets.join(" ")).toContain("button")
+  })
+
+  test("the touch-target rule stays off at a desktop width, where the image is still reported", async () => {
+    const found = await scan(BROKEN_PAGE, 1280)
+    expect(found.targetSize).toBe(false)
+    expect(found.violations.map((violation) => violation.rule)).toEqual(["image-alt"])
+  })
+
+  test("a clean page reports no violation at the mobile and the desktop width", async () => {
+    for (const width of [MOBILE_WIDTH, 1280])
+      expect(await scan(CLEAN_PAGE, width)).toMatchObject({ violations: [] })
+  })
+})
 
 /** Copies the fixture app and edits its constants, so one test can break one thing. */
 const fixture = async (edits: ReadonlyArray<readonly [string, string]> = []) => {
@@ -167,6 +263,15 @@ describe.skipIf(!browserAvailable)("capture against the fixture app", () => {
       expect(report.video).toBe("captures/interaction.webm")
       expect((await stat(join(dir, report.video ?? "missing"))).size).toBeGreaterThan(1000)
       expect(await Bun.file(join(dir, "logs", "build.log")).exists()).toBe(true)
+      const scans = report.accessibility ?? []
+      expect(scans).toHaveLength(VISION_COUNT * WIDTHS.length + VISION_COUNT)
+      expect(scans.filter((scan) => scan.violations.length > 0)).toEqual([])
+      expect(scans.filter((scan) => scan.targetSize).map((scan) => scan.width)).toEqual(
+        Array.from({ length: VISION_COUNT }, () => MOBILE_WIDTH),
+      )
+      expect(
+        scans.filter((scan) => scan.state === "interacted").map((scan) => scan.vision),
+      ).toEqual([1, 2, 3, 4, 5])
     } finally {
       await cleanup()
     }
@@ -188,6 +293,12 @@ describe.skipIf(!browserAvailable)("capture against the fixture app", () => {
     expect(report.gates.console.findings.join("\n")).toContain("failed to load its data")
     expect(report.gates.axe.status).toBe("fail")
     expect(report.gates.axe.findings.join("\n")).toContain("image-alt")
+    const noAlt = (report.accessibility ?? []).filter((scan) =>
+      scan.violations.some((violation) => violation.rule === "image-alt"),
+    )
+    // Every vision but the placeholder, at every width as loaded and once after the interaction.
+    expect(noAlt).toHaveLength((VISION_COUNT - 1) * (WIDTHS.length + 1))
+    expect(noAlt.some((scan) => scan.vision === 3)).toBe(false)
     expect(report.gates.visions.status).toBe("fail")
     expect(report.gates.visions.findings.join("\n")).toContain("vision 3")
   }, 120_000)
@@ -214,6 +325,7 @@ describe("capture without an app", () => {
     expect(report.gates.visions.status).toBe("skipped")
     expect(report.screenshots).toEqual([])
     expect(report.video).toBeUndefined()
+    expect(report.accessibility).toBeUndefined()
   }, 60_000)
 })
 

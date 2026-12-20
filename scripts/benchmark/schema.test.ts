@@ -7,6 +7,8 @@ import { Effect } from "effect"
 
 import { REPOSITORY_ROOT } from "./assets.ts"
 import {
+  accessibilityCounts,
+  accessibilityScans,
   captureType,
   decodeCapture,
   decodeManifest,
@@ -19,7 +21,7 @@ import {
 } from "./schema.ts"
 import { decodeEvaluation } from "./scores.ts"
 import { listRuns, readManifest, writeCapture, writeManifest } from "./store.ts"
-import { aCapture, aManifest, aTuiCapture } from "./testing.ts"
+import { aCapture, aManifest, aScan, aTuiCapture, aViolation } from "./testing.ts"
 
 const text = (value: unknown) => JSON.stringify(value)
 const failure = (
@@ -161,6 +163,49 @@ describe("manifest decoding", () => {
         )
       )._tag,
     ).toBe("RecordInvalid")
+  })
+})
+
+describe("the axe scans of a web report", () => {
+  const scans = [
+    aScan(1, 375, [aViolation("target-size", "serious", 3), aViolation("region", "moderate")]),
+    aScan(1, 1280),
+    aScan(2, 1280, [aViolation("image-alt", "critical")], "interacted"),
+  ]
+  const report = { ...aCapture("holyagent-web-r1", "pass"), accessibility: scans }
+
+  test("the scans are read back whole, and a report written before them still decodes", async () => {
+    const decoded = await Effect.runPromise(decodeCapture("c", text(report)))
+    expect(accessibilityScans(decoded)).toEqual(scans)
+    expect(
+      accessibilityScans(
+        await Effect.runPromise(decodeCapture("c", text(aCapture("holyagent-web-r1", "pass")))),
+      ),
+    ).toBeUndefined()
+  })
+
+  test("a scan refuses an unknown field, an unknown rating and a vision that does not exist", async () => {
+    const [first = aScan(1, 375)] = scans
+    for (const bad of [
+      { ...first, html: "<img>" },
+      { ...first, violations: [{ ...aViolation("x"), impact: "severe" }] },
+      { ...first, vision: 6 },
+    ])
+      expect(
+        (await failure(decodeCapture("c", text({ ...report, accessibility: [bad] }))))._tag,
+      ).toBe("RecordInvalid")
+  })
+
+  test("a run's findings are counted in rule violations: all, serious or critical and touch-target", () => {
+    expect(accessibilityCounts(scans)).toEqual({ findings: 3, serious: 2, targetSize: 1 })
+    expect(accessibilityCounts([])).toEqual({ findings: 0, serious: 0, targetSize: 0 })
+  })
+
+  test("a terminal report holds no scans", async () => {
+    const tui = await Effect.runPromise(
+      decodeCapture("c", text(aTuiCapture("holyagent-tui-r1", "pass"))),
+    )
+    expect(accessibilityScans(tui)).toBeUndefined()
   })
 })
 

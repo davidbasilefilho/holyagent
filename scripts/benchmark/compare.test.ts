@@ -14,8 +14,8 @@ import {
   ROUNDS_DIRECTORY,
 } from "./compare.ts"
 import { CRITERION_IDS } from "./rubrics/web-v1.ts"
-import type { Condition, Manifest, RunTelemetry } from "./schema.ts"
-import { aCapture, aManifest, aMetrics, aTuiCapture } from "./testing.ts"
+import type { AccessibilityScan, Condition, Manifest, RunTelemetry } from "./schema.ts"
+import { aCapture, aManifest, aMetrics, aScan, aTuiCapture, aViolation } from "./testing.ts"
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
@@ -76,6 +76,8 @@ interface FixtureRun {
   readonly manifest?: Partial<Manifest>
   readonly metrics?: boolean
   readonly telemetry?: boolean
+  /** The axe scans the run's capture report stores; none when absent. */
+  readonly scans?: ReadonlyArray<AccessibilityScan>
 }
 
 const writeRound = async (
@@ -117,7 +119,14 @@ const writeRound = async (
     )
     await writeFile(
       join(dir, "capture.json"),
-      json(type === "web" ? aCapture(runId, "pass") : aTuiCapture(runId, "pass")),
+      json(
+        type === "web"
+          ? {
+              ...aCapture(runId, "pass"),
+              ...(run.scans === undefined ? {} : { accessibility: run.scans }),
+            }
+          : aTuiCapture(runId, "pass"),
+      ),
     )
     if (run.metrics === true)
       await writeFile(join(dir, "metrics.json"), json({ schemaVersion: 1, runId, ...aMetrics() }))
@@ -196,6 +205,17 @@ beforeAll(async () => {
   await writeRound(root, "r5-tui", [
     { condition: "holyagent", type: "tui" },
     { condition: "baseline", type: "tui" },
+  ])
+  await writeRound(root, "r6-scans", [
+    {
+      condition: "holyagent",
+      scans: [
+        aScan(1, 375, [aViolation("target-size", "serious", 4), aViolation("region", "moderate")]),
+        aScan(1, 1280),
+        aScan(2, 1280, [aViolation("image-alt", "critical")], "interacted"),
+      ],
+    },
+    { condition: "baseline", scans: [aScan(1, 375), aScan(1, 1280)] },
   ])
 })
 
@@ -286,7 +306,7 @@ describe("the comparison of fixture rounds", () => {
 
   test("a terminal round shows the terminal's gates, not the web ones", async () => {
     const text = await render()
-    const tui = text.slice(text.indexOf("## r5-tui"))
+    const tui = text.slice(text.indexOf("## r5-tui"), text.indexOf("## r6-scans"))
     for (const label of [
       "Build",
       "Type check",
@@ -303,6 +323,15 @@ describe("the comparison of fixture rounds", () => {
     const web = text.slice(text.indexOf("## r3-tie"), text.indexOf("## r4-unjudged"))
     expect(web).toMatch(/\| Gate: No console errors\s+\| pass/)
     expect(web).toMatch(/\| Gate: No serious axe violation\s+\| pass/)
+  })
+
+  test("a round whose runs stored axe scans counts the findings per condition, and an earlier round has no such row", async () => {
+    const text = await render()
+    const scanned = text.slice(text.indexOf("## r6-scans"))
+    expect(scanned).toMatch(
+      /\| Accessibility findings\s+\| 3 in 3 scans \(2 serious or critical, 1 touch-target\)\s+\| 0 in 2 scans \(0 serious or critical, 0 touch-target\)\s+\|/,
+    )
+    expect(text.slice(0, text.indexOf("## r6-scans"))).not.toContain("Accessibility findings")
   })
 
   test("a damaged record fails the read instead of showing a wrong number", async () => {

@@ -1,6 +1,14 @@
 import type { SessionMetrics } from "./metrics.ts"
-import type { Condition, Gate, Manifest, TypedCaptureReport, WebCaptureReport } from "./schema.ts"
-import { GATES, VISION_COUNT, WIDTHS } from "./schema.ts"
+import type {
+  AccessibilityScan,
+  AccessibilityViolation,
+  Condition,
+  Gate,
+  Manifest,
+  TypedCaptureReport,
+  WebCaptureReport,
+} from "./schema.ts"
+import { GATES, MOBILE_WIDTH, VISION_COUNT, WIDTHS } from "./schema.ts"
 import { TUI_GATES, TUI_SIZES } from "./types/tui/spec.ts"
 
 /** Test builders for the benchmark's records; not part of any command. */
@@ -64,6 +72,42 @@ export const aCapture = (runId: string, status: Gate["status"]): WebCaptureRepor
   ).flat(),
   video: "captures/interaction.webm",
 })
+
+/** A rule axe found broken on `elements` elements of a page, rated `impact`. */
+export const aViolation = (
+  rule: string,
+  impact: NonNullable<AccessibilityViolation["impact"]> = "serious",
+  elements = 1,
+): AccessibilityViolation => ({
+  rule,
+  impact,
+  help: `${rule} help`,
+  elements,
+  targets: ["#target"],
+})
+
+/**
+ * An axe scan of vision `vision` at `width` that found `violations`; only the mobile width runs the
+ * touch-target rule.
+ */
+export const aScan = (
+  vision: number,
+  width: number,
+  violations: ReadonlyArray<AccessibilityViolation> = [],
+  state: AccessibilityScan["state"] = "loaded",
+): AccessibilityScan => ({
+  vision,
+  width,
+  state,
+  targetSize: width === MOBILE_WIDTH,
+  violations,
+})
+
+/** A clean scan of every vision at every width, as loaded. */
+export const cleanScans = (): ReadonlyArray<AccessibilityScan> =>
+  WIDTHS.flatMap((width) =>
+    Array.from({ length: VISION_COUNT }, (_, index) => aScan(index + 1, width)),
+  )
 
 /** The measurements of a finished session: one model, no subagents, no denial. */
 export const aMetrics = (overrides: Partial<SessionMetrics> = {}): SessionMetrics => ({
