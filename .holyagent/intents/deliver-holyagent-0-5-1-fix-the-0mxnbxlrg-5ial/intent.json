@@ -109,7 +109,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Web-4 judged: HolyAgent 763, baseline 801, baseline ahead by 39 (round 3 was +9 tie); most of the gap is HolyAgent vision 4 (630). HolyAgent cost $58.29 vs $36.19. PR #396 to dev carries the round, comparison.md, an export fix (skip the workspace ignored scratch) and the --detach docs note; waiting on CI, merge when green. Next: the post-web-4 proposal (ideas 1-4, council, JSON Schemas, other-subscription audit, reconcile regenerating chunks, standalone A5/B1/D) plus feeding round 4 defects into the design requirements. Release PR dev to main waits for the maintainer.",
+  "status": "Web-4 judged: HolyAgent 763, baseline 801 (baseline ahead by 39). Verified cause: the HolyAgent run tried only /usr/bin/google-chrome, which the sandbox stopped at socket(), concluded no browser could start and built every vision without a render; the baseline rendered with Playwright Chromium in the same sandbox. PR #396 to dev (round, comparison.md, export fix, --detach docs note, round-count test updates) waits on CI on 25ddcbab3; merge when green. The post-web-4 proposal is delivered to the maintainer (ideas 1-4, council, other-subscription audit incl. #268 Sol routes, JSON Schemas, reconcile regenerating chunks, round 4 defects incl. a render-fallback requirement, standalone A5/B1/D); everything in it waits for his decisions. Release PR dev to main waits for the maintainer.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
