@@ -1,0 +1,73 @@
+{
+  "id": "assignment-0mxvzwhnl-nu4w",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "CLI and lint engineer repairing the security review findings",
+    "kind": "writer"
+  },
+  "slug": "repair-the-security-review-findings-on",
+  "objective": "Repair the security review findings on the settings answer, delete-branch ask and spawn lint change in this work tree (committed locally, dev merged in).",
+  "state": "Running",
+  "scope": [
+    "Destructive-git detector (packages/runtime/src/vcs/destructive.ts): an unquoted $(...) and a Bash backtick substitution must be read as a substitution (as the double-quoted case already is via substitute), keeping the outer command intact, so `gh pr merge $(gh pr view --json number -q .number) --squash --delete-branch`, `gh pr merge $(echo 12) -d`, `git push $(echo origin) --force` and `git branch $(echo x) -D y` all ask. afterPrefixes must skip a `--` that follows env assignments, so `env GH_TOKEN=x -- gh pr merge 12 -d` and `env GIT_X=1 -- git reset --hard` ask. Add each to the ask tests; keep every existing test passing and the hook never denying.",
+    "Spawn lint: add the named imports spawn and spawnSync from \"bun\" to the no-restricted-imports paths in .oxlintrc.json (the ratchet in scripts/source-policy.ts reuses the rules, so it counts them too); if oxlint can ban require(\"node:child_process\") or require(\"child_process\") with an existing rule, add it, otherwise name the gap in docs/development.md. Name in the DIRECT_SPAWNS reason for packages/integrations/pi/src/bash.ts that it runs model-chosen command text through a shell, which is that tool's purpose. Extend scripts/lint.test.ts for the new ban.",
+    "telemetry on and telemetry off (packages/runtime/src/cli/telemetry.ts) change the telemetry.enable setting; on the agent surface require --user-answer exactly as settings set/unset do (shared userAnswerFlag and approval), leave the public and host surfaces unchanged, update help and docs, and test refusal, the shown answer and the unblocked public surface.",
+    "Rebuild the generated outputs with the three build steps (bun packages/runtime/scripts/codex-repository-skills.ts, bun packages/integrations/claude/build.ts, bun packages/integrations/pi/build.ts) after the source changes."
+  ],
+  "constraints": [
+    "Maintainer (verbatim): 'Merge PRs into dev when merge ready; merging dev into main, publishing and pushing to a base branch wait for my yes.'",
+    "Standing rule (verbatim intent): validation runs in CI; locally run only the targeted tests of what you changed, never the full suite.",
+    "Maintainer (verbatim): 'aceito. sabe o que é a bun Shell né? o negócio com $. mas sim aceito com lint'.",
+    "Make no version-control writes at all (no commit, checkout, restore, stash or reset, including on your own edits) and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Unquoted command substitutions and env -- prefixes no longer hide a destructive git or gh step, covered by ask tests that fail on the previous detector",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Lint and the ratchet flag spawn and spawnSync imported from bun, the require gap is closed or documented, and the bash.ts reason names the shell use",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "telemetry on and off refuse an agent run without --user-answer and leave the public and host surfaces unblocked, covered by tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Generated outputs rebuilt; bun check, repo-wide bun lint and bun fmt --check pass; the targeted destructive-git, settings, telemetry, lint, source-policy, hooks and plugin tests pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/vcs",
+    "packages/runtime/src/cli",
+    "packages/runtime/src/telemetry",
+    "packages/runtime/tests",
+    "packages/integrations/claude",
+    "packages/integrations/pi",
+    "packages/runtime/src/setup/codex",
+    "scripts",
+    ".oxlintrc.json",
+    "docs",
+    ".claude-plugin"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxvyw042-kju3",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T15:23:01.090Z"
+  },
+  "createdAt": "2026-12-20T15:23:01.090Z"
+}
