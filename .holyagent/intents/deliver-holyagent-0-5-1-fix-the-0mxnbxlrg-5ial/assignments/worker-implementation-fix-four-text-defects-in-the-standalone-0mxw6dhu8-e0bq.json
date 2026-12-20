@@ -9,7 +9,7 @@
   },
   "slug": "fix-four-text-defects-in-the-standalone",
   "objective": "Fix four text defects in the standalone skill plugins found by the standalone assessment (A1 to A4).",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "A1: SKILL_DESCRIPTIONS.hillclimb in packages/runtime/src/instructions/skill-catalog.ts ends 'and how to save a loop for reuse', but the save procedure is in a holyagent-only block of the hillclimb skill source, so every standalone copy promises a section it lacks. Drop the phrase from the shared description (the HolyAgent body still explains saving).",
     "A2: docs/install/claude-code.md around line 112 says only state-mode is not published on its own; docs/owned-skills.md lists six root-internal skills. Reword to point to the root-internal list in docs/owned-skills.md instead of naming one skill.",
@@ -77,7 +77,61 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-20T18:24:12.176Z"
+    "startedAt": "2026-12-20T18:24:12.176Z",
+    "finishedAt": "2026-12-20T18:25:39.780Z"
+  },
+  "result": "result: A1 to A4 fixed and the generated plugins rebuilt.\nevidence:\n1: no \"save a loop\" left in packages, docs or .claude-plugin; skill-catalog.ts hillclimb description ends \"It holds the iteration loop; the platform design skills hold the visual checklist.\"\n2: docs/install/claude-code.md line 112 links the root-internal list in docs/owned-skills.md instead of naming state-mode.\n3: the standalone-only sentence appears once in claude/dist/delivery babysit, pi/dist-standalone babysit and the Codex standalone payload, and in no HolyAgent babysit copy.\n4: the prompting category text says \"the prompting guidance of the host's own model family\", also in marketplace.json and dist/prompting plugin.json.\n5: build exit 0; standalone, skills and delivery tests 88 pass; distribution and Codex upgrade 59 pass, 3 skip.\n6: git diff holds the four text edits plus build output only.\nchanged paths: the four sources and the generated Claude, Pi and Codex outputs.\ngrep of the shipped copies: see 1 and 3.\ntargeted test output: see 5.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Diff reviewed: four text fixes, generated output only otherwise; targeted tests pass",
+    "criteria": [
+      {
+        "criterion": "The shared hillclimb description no longer promises saving a loop, and no shipped standalone hillclimb description contains it",
+        "support": "no \"save a loop\" left in packages, docs or .claude-plugin; skill-catalog.ts hillclimb description ends \"It holds the iteration loop; the platform design skills hold the visual checklist.\""
+      },
+      {
+        "criterion": "docs/install/claude-code.md no longer says state-mode is the only unpublished skill and points to the root-internal list",
+        "support": "docs/install/claude-code.md line 112 links the root-internal list in docs/owned-skills.md instead of naming state-mode."
+      },
+      {
+        "criterion": "The standalone babysit copy on Claude, Codex and Pi keeps branches unless asked and asks before destructive Git, while the HolyAgent babysit copy is unchanged",
+        "support": "the standalone-only sentence appears once in claude/dist/delivery babysit, pi/dist-standalone babysit and the Codex standalone payload, and in no HolyAgent babysit copy."
+      },
+      {
+        "criterion": "The prompting category text says it carries the host's own model family's guidance",
+        "support": "the prompting category text says \"the prompting guidance of the host's own model family\", also in marketplace.json and dist/prompting plugin.json."
+      },
+      {
+        "criterion": "Targeted tests for the touched code pass locally (standalone parity, skills and skill catalog tests) and the generated plugins are rebuilt",
+        "support": "build exit 0; standalone, skills and delivery tests 88 pass; distribution and Codex upgrade 59 pass, 3 skip."
+      },
+      {
+        "criterion": "Only the four defects change; no other wording or feature",
+        "support": "git diff holds the four text edits plus build output only."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "changed paths",
+        "support": "the four sources and the generated Claude, Pi and Codex outputs."
+      },
+      {
+        "label": "targeted test output",
+        "support": "see 5."
+      },
+      {
+        "label": "grep of the shipped copies",
+        "support": "see 1 and 3."
+      }
+    ]
+  },
+  "usage": {
+    "input": 26,
+    "cacheRead": 542180,
+    "cacheWrite": 57200,
+    "output": 6035,
+    "calls": 12,
+    "apiEquivalentUsd": 0.34342
   },
   "createdAt": "2026-12-20T18:24:12.176Z"
 }
