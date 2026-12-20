@@ -1,0 +1,61 @@
+{
+  "id": "assignment-0mxvzkyqb-tpt4",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security reviewer",
+    "kind": "reader",
+    "focus": "the delete-branch ask, the settings answer gate and the spawn lint"
+  },
+  "slug": "review-the-uncommitted-change-in-this",
+  "objective": "Review the uncommitted change in this work tree for security and correctness: settings set/unset now require --user-answer on the agent CLI; the destructive-git detector and the Claude hook entries now ask before gh pr merge --delete-branch or -d; .oxlintrc.json bans direct child_process and Bun.spawn outside a ratcheted exception list.",
+  "state": "Running",
+  "scope": [
+    "packages/runtime/src/vcs/destructive.ts and its tests, packages/integrations/claude/src/generate.ts (hook entries and their if filters for Bash and PowerShell), the Pi extension's reuse of destructiveGitReason.",
+    "packages/runtime/src/cli/settings.ts, args.ts and intent.ts (userAnswerFlag), and how the agent surface is decided.",
+    ".oxlintrc.json, scripts/source-policy.ts and scripts/source-policy.test.ts (DIRECT_SPAWNS), AGENTS.md line on spawning.",
+    "Look for: a gh merge spelling with branch deletion that does not ask; a hook filter change that stops an existing git ask from firing or makes the hook deny or crash; a settings path that writes without the answer on the agent surface; an exception in the spawn ratchet that hides an unsafe spawn (shell string interpolation of untrusted input)."
+  ],
+  "constraints": [
+    "Maintainer (verbatim): 'Merge PRs into dev when merge ready; merging dev into main, publishing and pushing to a base branch wait for my yes.'",
+    "Standing rule (verbatim intent): validation runs in CI; locally run only targeted tests, never the full suite.",
+    "Read-only: change no files and make no version-control writes."
+  ],
+  "criteria": [
+    {
+      "text": "Every gh pr merge spelling that deletes the branch asks, the hook never denies, and every existing destructive-git ask still fires through the new hook entries",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No agent-surface path changes a setting without --user-answer, and the public and host surfaces are unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The spawn lint and its exception ratchet cannot hide an unsafe spawn, and any exception that interpolates untrusted input into a shell is named",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Findings are ranked with file, line, scenario and fix",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxvyw042-kju3"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-20T15:14:03.348Z"
+  },
+  "createdAt": "2026-12-20T15:14:03.348Z"
+}
