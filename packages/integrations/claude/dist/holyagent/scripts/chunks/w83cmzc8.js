@@ -351,6 +351,7 @@ class Shell extends Service()("holyagent/Shell") {
         return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, {
           cwd: options.cwd,
           env: runEnv,
+          stdin: options.input,
           ...options.replaceEnv === true ? { singleProcess: true } : {}
         }).pipe(map3((result) => ({
           exitCode: result.code,

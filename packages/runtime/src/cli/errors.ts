@@ -103,6 +103,7 @@ const REFUSED_ERRORS = new Set([
   "SettingRefused",
   "HillclimbPending",
   "HillclimbSkillRefused",
+  "CouncilRefused",
   ...VCS_REFUSED_ERRORS,
 ])
 
@@ -169,6 +170,8 @@ const HINTS: Readonly<Record<string, string>> = {
     "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
   HillclimbSkillRefused:
     "Move the file aside, or pass --force to replace a generated skill that was edited by hand; change what a hillclimb says in its definition and save it again.",
+  CouncilRefused:
+    "Nothing was launched or recorded. Fix what the message names, then run the command again: the council is on only when the user's own config says so (council.enable), members are listed in council.members, and `holyagent doctor` says which members can take part and why a skipped one cannot.",
   CodexCloudExportFailure:
     "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure:

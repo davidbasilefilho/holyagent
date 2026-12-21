@@ -13,7 +13,7 @@ import {
   findCommand,
   EMPTY_BUNFIG,
   Shell
-} from "./y8d856sd.js";
+} from "./w83cmzc8.js";
 import"./1rnb10q8.js";
 import"./x93axmbp.js";
 import {
@@ -48,7 +48,7 @@ import {
   CODEX_CLOUD_SETUP_COMMAND,
   cloudFix,
   CACHE_TTLS
-} from "./s33qzk6d.js";
+} from "./j7k9az10.js";
 import"./256sfbhc.js";
 import"./qyx90ddz.js";
 import {
@@ -72,12 +72,12 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./nnkwfzbb.js";
+} from "./h7ztq770.js";
 import"./wvcssewc.js";
 import {
   inCloudSession,
   enabledPiProviders
-} from "./jw6j1g1b.js";
+} from "./2x91xnrg.js";
 import {
   isBun,
   sha256Hex,
@@ -93,7 +93,7 @@ import {
   spawnProcess,
   mainScript,
   importBunFfi
-} from "./061m7dgz.js";
+} from "./3x4k1yjz.js";
 import {
   Usage
 } from "./y0m3562v.js";
@@ -105,7 +105,7 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./53k78ax4.js";
+} from "./zwh6gfws.js";
 import {
   SetupFailure,
   errorMessage,
@@ -116,7 +116,7 @@ import {
   installedScope,
   scopeNotices,
   describeScope
-} from "./h483w37e.js";
+} from "./g4ajpdvw.js";
 import {
   FORM_CHOICES,
   hasDisplay,
@@ -148,7 +148,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./xh63y0k8.js";
+} from "./y7jwbpz4.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -158,7 +158,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./d30x5z4r.js";
+} from "./rbfkpjcs.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -172,10 +172,10 @@ import {
   codexRoleFiles
 } from "./05mtce77.js";
 import"./xap541qw.js";
-import"./dh840t6h.js";
+import"./hkj5t2xz.js";
 import {
   reconcileSchedule2
-} from "./4wsybhzz.js";
+} from "./me9fm2eh.js";
 import"./y5x3ygdc.js";
 import {
   telemetryDecided,
@@ -184,7 +184,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./t60zyw75.js";
+} from "./5fsw6nj4.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
 import {
@@ -5243,7 +5243,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./bsvwnz8y.js"));
+var repository = () => promise(() => import("./7mjdeqhr.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

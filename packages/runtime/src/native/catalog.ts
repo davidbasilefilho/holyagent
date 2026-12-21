@@ -67,6 +67,12 @@ const councilRecord = {
     "Council steps are recorded only through the CLI, beside the run of the member in its own harness; run `holyagent-cli assignment council` or `holyagent-cli intent council`.",
 } as const
 
+const councilRun = {
+  kind: "unsupported",
+  reason:
+    "Running a council member starts another harness's program with that harness's own permissions, which a native call has no approval contract for; run `holyagent-cli assignment council run` or `holyagent-cli intent council run`.",
+} as const
+
 /** Every CLI identity is classified, with unknown operations denied. */
 export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent create": supported(
@@ -108,7 +114,9 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "assignment list": supported(assignment.schemas.list, assignment.list),
   "assignment snooze": reminderApproval,
   "assignment council": councilRecord,
+  "assignment council run": councilRun,
   "intent council": councilRecord,
+  "intent council run": councilRun,
   "assignment raise": {
     kind: "unsupported",
     reason:

@@ -8,7 +8,7 @@ import {
   shellRunEnvironment,
   findCommand,
   Shell
-} from "./y8d856sd.js";
+} from "./w83cmzc8.js";
 import {
   CONFIG_FILE,
   stateDirectory,
@@ -19,18 +19,18 @@ import {
   CouncilRole,
   loadConfig,
   hint
-} from "./s33qzk6d.js";
+} from "./j7k9az10.js";
 import {
   projectRoots
-} from "./h483w37e.js";
+} from "./g4ajpdvw.js";
 import {
   PROVIDERS2,
   providerProfile
-} from "./jw6j1g1b.js";
+} from "./2x91xnrg.js";
 import {
   runCommand,
   which
-} from "./061m7dgz.js";
+} from "./3x4k1yjz.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,
@@ -212,7 +212,7 @@ var shellLive = (env) => {
   const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory(env), bunInstall: env.BUN_INSTALL });
   return succeed2(Shell, Shell.of({
     which: (command, options) => sync3(() => findCommand(env, command, options, which)),
-    run: (command, args, options) => options.stdin === "closed" ? flatMap(Shell, (native) => native.run(command, args, options)).pipe(provide(Shell.live(env))) : tryPromise({
+    run: (command, args, options) => options.stdin === "closed" || options.input !== undefined ? flatMap(Shell, (native) => native.run(command, args, options)).pipe(provide(Shell.live(env))) : tryPromise({
       try: () => runCommand(command, args, {
         cwd: options.cwd,
         env: shellRunEnvironment(env, options.env, bunBin, options.searchPath)
@@ -277,4 +277,4 @@ var councilConfig = (env, cwd) => gen(function* () {
 }).pipe(orElseSucceed(() => {
   return;
 }));
-export { managedCtx7Prefix, managedCtx7Bin, findManagedCtx7, lookupCtx7, CTX7_MISE_UNVERIFIED, INTEGRATION_LABELS, integrationSwitch, switchOf, integrationEnabled, integrationOffLine, DETAIL_CHARS, outputDetail, shellLive, memberStatuses, candidates, sessionRoot, councilConfig };
+export { managedCtx7Prefix, managedCtx7Bin, findManagedCtx7, lookupCtx7, CTX7_MISE_UNVERIFIED, INTEGRATION_LABELS, integrationSwitch, switchOf, integrationEnabled, integrationOffLine, DETAIL_CHARS, outputDetail, shellLive, eligibility, memberStatuses, candidates, sessionRoot, councilConfig };

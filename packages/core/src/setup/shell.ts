@@ -335,6 +335,12 @@ export class Shell extends Context.Service<
         readonly replaceEnv?: true
         readonly stdin?: "closed"
         /**
+         * Text written to the process's standard input, which is closed after it. It reaches the
+         * program as data, never as part of a command line, so a prompt of any length or content
+         * goes in this way. Absent, standard input is closed at once (`stdin: "closed"`).
+         */
+        readonly input?: string
+        /**
          * Exact dependency PATH for a verified launcher. Do not re-add the original PATH or Bun
          * bin.
          */
@@ -372,6 +378,7 @@ export class Shell extends Context.Service<
             {
               cwd: options.cwd,
               env: runEnv,
+              stdin: options.input,
               ...(options.replaceEnv === true ? { singleProcess: true as const } : {}),
             },
           ).pipe(

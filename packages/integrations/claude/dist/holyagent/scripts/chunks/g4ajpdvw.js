@@ -4,7 +4,7 @@ import {
   fileSystem,
   userFiles,
   Shell
-} from "./y8d856sd.js";
+} from "./w83cmzc8.js";
 import {
   SetupFailure
 } from "./3j0srj4x.js";
@@ -12,7 +12,7 @@ import {
   isJsonObject,
   readJsonObject,
   PLUGIN_ID
-} from "./s33qzk6d.js";
+} from "./j7k9az10.js";
 import {
   tryPromise,
   succeed3,
