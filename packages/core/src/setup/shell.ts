@@ -50,6 +50,8 @@ export interface ShellResult {
   readonly exitCode: number
   readonly stdout: string
   readonly stderr: string
+  /** The signal that ended the command, when one did; its exit code is then -1. */
+  readonly signal?: NodeJS.Signals
   /** Present when the run's `maxOutputBytes` cut some output off. */
   readonly truncated?: true
 }
@@ -397,6 +399,7 @@ export class Shell extends Context.Service<
               exitCode: result.code,
               stdout: new TextDecoder().decode(result.stdout),
               stderr: result.stderr,
+              ...(result.signal === undefined ? {} : { signal: result.signal }),
               ...(result.truncated === true ? { truncated: true as const } : {}),
             })),
             Effect.catchDefect((error) =>

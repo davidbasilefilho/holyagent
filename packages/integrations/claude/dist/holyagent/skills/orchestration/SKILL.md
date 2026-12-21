@@ -22,9 +22,9 @@ Start an Assignment before its work begins and close it when its report or end i
 
 Every Assignment goes through `assignment dispatch`:
 
-1. Run `assignment dispatch` with typed flags (`--role` is the role the agent will have) or `--id <id>` for Ready work. Use its agent; pass `effort` as Routes and agents says. Pass the `prompt` value verbatim. Keep the brief out of context. Name plugin files by literal absolute path from the directory above `scripts/`.
+1. Run `assignment dispatch` with typed flags (`--role` is the role the agent will have) or `--id <id>` for Ready work. Several ready Assignments start in one call with a repeated `--id` or `--file <path>` of dispatch inputs, one launch each. Use its agent; pass `effort` as Routes and agents says. Pass the `prompt` value verbatim. Keep the brief out of context. Name plugin files by literal absolute path from the directory above `scripts/`.
 2. Start a single specialist with Agent. Use Workflow for several Assignments. A hook records a spawn; otherwise run `assignment record <id> --agent <agentId>` (`--failed` on failure).
-3. Run `assignment close <id> --outcome <o> --report-file <path>` with the original file. Save notice-only reports verbatim. Add `--accept "<rationale>"` when evidence holds.
+3. Run `assignment close <id> --outcome <o> --report-file <path>` (in Claude Code `--from-agent` reads the agent's own final report instead, so nothing is retyped) with the original file. Save notice-only reports verbatim. Add `--accept "<rationale>"` when evidence holds.
 
 Fix an evidence gap with a corrected report and close again, or draft a follow-up with `--follow-up-of`.
 

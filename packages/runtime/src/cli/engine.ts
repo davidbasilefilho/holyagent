@@ -230,10 +230,10 @@ const publicStatus = (value: unknown): string => {
     .join("\n")
 }
 
-const agentReportError = (path: string) =>
+const agentReportError = (path: string, flag = "--report-file") =>
   new Usage({
-    message: `Could not read a nonempty regular report file at ${path}`,
-    hint: "Pass a readable file with --report-file.",
+    message: `Could not read a nonempty regular ${flag === "--report-file" ? "report " : ""}file at ${path}`,
+    hint: `Pass a readable file with ${flag}.`,
   })
 
 // The model can invoke the Bun bundle directly. A redirected /dev/stdin may look like a regular
@@ -244,9 +244,9 @@ const aliasesStdin = (file: Stats) =>
     Effect.orElseSucceed(() => false),
   )
 
-const readAgentReport = (path: string) =>
+const readAgentReport = (path: string, flag?: string) =>
   Effect.gen(function* () {
-    const fail = () => agentReportError(path)
+    const fail = () => agentReportError(path, flag)
     const file = yield* Effect.tryPromise({ try: () => stat(path), catch: fail })
     if (!file.isFile() || (yield* aliasesStdin(file))) return yield* fail()
     return yield* Effect.acquireUseRelease(
@@ -279,6 +279,7 @@ const callFor = (
   surface: CliSurface,
   input: unknown,
   report: string | undefined,
+  fileFlag = "--report-file",
 ) =>
   Effect.gen(function* () {
     // A stateless command never reads the state, so a git failure must not stop it.
@@ -300,7 +301,7 @@ const callFor = (
     const inputBy: Call["inputBy"] = (pick) => {
       if (surface !== "agent") return readInputBy(host, pick, inline)
       if (input !== undefined) return decodeInputValueBy(input, pick, "flags")
-      return report === undefined ? missingReport : decodeJsonInputBy(report, pick, "--report-file")
+      return report === undefined ? missingReport : decodeJsonInputBy(report, pick, fileFlag)
     }
     return {
       args,
@@ -516,7 +517,7 @@ const execute = (
     const report =
       adapted?.reportFile === undefined
         ? undefined
-        : yield* readAgentReport(resolve(host.cwd, adapted.reportFile))
+        : yield* readAgentReport(resolve(host.cwd, adapted.reportFile), adapted.fileFlag)
     if (surface === "agent" && command.path.join(" ") === "assignment reports") {
       const path = resolve(host.cwd, args.positionals[0] ?? "")
       const source = yield* Effect.tryPromise(() => stat(path)).pipe(
@@ -527,7 +528,16 @@ const execute = (
     }
     if (report !== undefined && args.flags["report-json"] === true)
       yield* decodeJsonInputBy(report, () => Schema.Unknown, "--report-file")
-    const call = yield* callFor(args, host, emit, command, surface, adapted?.input, report)
+    const call = yield* callFor(
+      args,
+      host,
+      emit,
+      command,
+      surface,
+      adapted?.input,
+      report,
+      adapted?.fileFlag,
+    )
     // The Intent in use is kept per work tree: every read and write of the run resolves it from here.
     const output = yield* command.run(call).pipe(Effect.provideService(WorkTree, call.root))
     const view = profile.publicView
@@ -554,9 +564,14 @@ const execute = (
         }
       if (output instanceof Streamed)
         return toon({ exitCode: output.code, stdout, stderr: "" }, output.code)
+      const hints = adapted?.hints === undefined ? {} : { hints: adapted.hints }
       if (output instanceof WithTrailer)
-        return toon({ ...output.fields, [output.label]: output.text })
-      return toon(output)
+        return toon({ ...output.fields, ...hints, [output.label]: output.text })
+      return toon(
+        typeof output === "object" && output !== null && !Array.isArray(output)
+          ? { ...output, ...hints }
+          : output,
+      )
     }
     if (output instanceof Verbatim)
       return {

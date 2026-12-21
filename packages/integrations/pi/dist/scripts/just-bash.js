@@ -77200,8 +77200,9 @@ var spawn = (program, args, options) => callback2((resume) => {
   child.stderr?.on("data", keep(stderr));
   child.stdin?.on("error", () => {});
   child.once("error", (cause) => resume(die3(cause)));
-  child.once(options.discard === true ? "exit" : "close", (code) => resume(succeed6({
+  child.once(options.discard === true ? "exit" : "close", (code, signal) => resume(succeed6({
     code: code ?? -1,
+    ...signal === null ? {} : { signal },
     stdout: Buffer.concat(stdout),
     stderr: Buffer.concat(stderr).toString("utf8"),
     ...truncated ? { truncated: true } : {}
@@ -77424,6 +77425,7 @@ class Shell extends Service()("holyagent/Shell") {
           exitCode: result.code,
           stdout: new TextDecoder().decode(result.stdout),
           stderr: result.stderr,
+          ...result.signal === undefined ? {} : { signal: result.signal },
           ...result.truncated === true ? { truncated: true } : {}
         })), catchDefect2((error) => succeed6({ exitCode: 127, stdout: "", stderr: String(error) })));
       }

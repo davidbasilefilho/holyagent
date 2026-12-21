@@ -179,7 +179,12 @@ describe("agent typed flags", () => {
     expect(invalid("assignment close", "assignment-run", "--outcome=success").message).toContain(
       "--report-file",
     )
-    expect(invalid("assignment close", "assignment-run", "--outcome=failed")._tag).toBe("Usage")
+    expect(invalid("assignment close", "assignment-run", "--outcome=finished")._tag).toBe("Usage")
+    // A word that means an outcome is read as it, and the hint says so.
+    expect(input("assignment close", "assignment-run", "--outcome=failed")).toEqual({
+      argv: ["assignment-run", "--outcome=failure"],
+      hints: ["--outcome failed was read as failure"],
+    })
     expect(
       invalid("assignment close", "assignment-run", "--outcome=stopped", "--report-json").message,
     ).toContain("--report-file")

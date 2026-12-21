@@ -50,6 +50,7 @@ const WORK_TREE_NOTE =
   "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the command's own work tree is used"
 
 const DISPATCH_NOTES: ReadonlyArray<string> = [
+  "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
   COUNCIL_OUTPUT_NOTE,
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored",
@@ -71,15 +72,16 @@ const recordHelp = (words: HostWords) => ({
     `the agent id is in the ${words.agentTool} result; --failed returns the Assignment to Ready`,
     "the record keeps what the launch ran as: its base agent (tier and kind), the model of the tier (opus included) and the effort. The launch hook fills them; by hand, --type names the agent type that was launched (`heavy-writer`) and --effort the level it passed (low, medium, high, xhigh or max; absent, the agent file's own)",
     words.recordNote,
+    "recording the agent already recorded for the Assignment, without --type or --effort, changes nothing and writes no state commit, so a record that may have been made is safe to repeat",
     ...(words.agentIdNote === undefined ? [] : [words.agentIdNote]),
   ],
 })
 
 const closeNotes = (words: HostWords): ReadonlyArray<string> => [
-  "pass the report through a quoted heredoc so it stays intact",
+  "pass the report through a quoted heredoc so it stays intact, or take the agent's own with --from-agent (Claude Code): the command reads the final report of the Assignment's recorded agent from its transcript, so nothing is retyped and --accept matches the original evidence. It refuses, naming why, when the agent id is not recorded, the transcript is missing (a workflow's agent has none) or the agent has returned no final report yet; a non-success outcome then closes without a report",
   "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. A criterion is also named by its number in the brief (`1`, `#1`, `criterion 1`), by the start of its text when that start fits no other criterion, or by its meaning when its content words fit exactly one criterion clearly more than any other; an ambiguous line matches none. Evidence for a different criterion matches nothing, and every blocking criterion and required label still needs its own line with a support: a refusal lists the criteria left uncovered by number and the report lines that matched nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text (a bare number never names a goal criterion). Accept only support you judge true",
   `an evidence gap (InsufficientAcceptance) records nothing: get the missing support for the report, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; for a workflow agent, draft a follow-up with followUpOf"}`,
-  `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`,
+  `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it); a word that means one (\`accepted\`, \`done\`, \`cancelled\`) is read as it. A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`,
 ]
 
 const createSummary = (words: HostWords) =>
@@ -106,7 +108,7 @@ const reportsNotes = (words: HostWords): ReadonlyArray<string> =>
 const RECORD_USAGE =
   "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)"
 const CLOSE_USAGE =
-  "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]"
+  "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json | --from-agent]"
 const LIST_USAGE =
   "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]"
 
@@ -163,8 +165,8 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     path: ["assignment", "dispatch"],
     usage: "assignment dispatch [--input <json>] [--work-tree <path>]",
     summary:
-      "Start an Assignment and print the agent, model and effort to launch it with, and its prompt. A new draft is created and started in one step",
-    input: `{id, workTree?: path} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with an optional workTree: path`,
+      "Start an Assignment, or several in one call, and print the agent, model and effort to launch each with, and its prompt. A new draft is created and started in one step",
+    input: `{id, workTree?: path} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with an optional workTree: path; or an array of either to start several`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
     notes: [
@@ -275,7 +277,12 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     input: closeInput(CLAUDE_WORDS),
     notes: closeNotes(CLAUDE_WORDS),
     forHost: (words) => ({ input: closeInput(words), notes: closeNotes(words) }),
-    flags: { outcome: "string", accept: "string", "report-json": "boolean" },
+    flags: {
+      outcome: "string",
+      accept: "string",
+      "report-json": "boolean",
+      "from-agent": "boolean",
+    },
     positionals: 1,
     core: true,
     run: coreCommand("assignment close"),

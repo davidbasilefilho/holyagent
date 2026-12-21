@@ -1162,7 +1162,7 @@ const CONSOLIDATED = {
   },
   "R-RENDER-TRY": {
     section: "skills/dev-server/SKILL.md",
-    phrase: "`chromium.launch()` with no `executablePath`, or `HOLYAGENT_CHROMIUM_PATH` when set",
+    phrase: "`render detect` runs that order",
   },
   "R-RENDER-BLOCKER": {
     section: "skills/dev-server/SKILL.md",
@@ -2326,7 +2326,10 @@ const SKILL_MOVES_SHARED = {
     section: "skills/asking-questions/SKILL.md",
     phrase: "reach you through another agent",
   },
-  "R-REPORT": { section: "skills/orchestration/SKILL.md", phrase: "--report-file <path>" },
+  "R-REPORT": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "`--from-agent` reads the agent's own final report",
+  },
   "R-PARALLEL-CHECKS": {
     section: "skills/orchestration/SKILL.md",
     phrase: "The full suite runs once per branch",

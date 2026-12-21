@@ -125,6 +125,92 @@ export const measureClaudeTranscript = (
   }
 }
 
+const Block = Schema.Struct({
+  type: Schema.String,
+  text: Schema.optional(Schema.String),
+  name: Schema.optional(Schema.String),
+  input: Schema.optional(Schema.Unknown),
+})
+
+/** The fields of a transcript line that the final report is read from. */
+const ContentLine = Schema.Struct({
+  type: Schema.String,
+  isApiErrorMessage: Schema.optional(Schema.Boolean),
+  message: Schema.optional(
+    Schema.Struct({
+      id: Schema.optional(Schema.String),
+      content: Schema.optional(Schema.Union([Schema.String, Schema.Array(Block)])),
+    }),
+  ),
+})
+
+// Excess properties are accepted for the reason given at `decodeLine`.
+const decodeContent = Schema.decodeUnknownOption(Schema.fromJsonString(ContentLine))
+
+/** The tool a background specialist hands its final report back through. */
+const HANDBACK_TOOL = "SubagentHandback"
+
+// The input of a tool call is the tool's own; only its `message` is read.
+const handbackMessage = Schema.decodeUnknownOption(Schema.Struct({ message: Schema.String }))
+
+/** True for a user line that carries a new message to the agent, not only a tool result. */
+const isNewMessage = (content: string | ReadonlyArray<typeof Block.Type> | undefined) =>
+  typeof content === "string" || (content ?? []).some(({ type }) => type === "text")
+
+/**
+ * The final report of a Claude Code subagent transcript (JSONL): what the agent returned to its
+ * caller, as the agent wrote it. That is the `message` of its last `SubagentHandback` call or the
+ * text of its last response, and only when that response ends the transcript: a last response that
+ * still calls another tool means the agent has not finished, so nothing is returned. Claude Code
+ * writes one line for each content block of a response, all with the same `message.id`; the text
+ * blocks of the last response are joined. The lines are scanned from the end and the scan stops at
+ * the first line of an earlier response. Nothing for a transcript with no response, or lines that
+ * are not JSON; nothing either when the transcript ends on an API error, or when a new message was
+ * sent to the agent after its last response, because the agent is then working again and that
+ * response is no longer its final report.
+ */
+export const finalClaudeReport = (text: string): string | undefined => {
+  const lines = text.split("\n")
+  let id: string | undefined
+  let started = false
+  const texts: Array<string> = []
+  let handback: string | undefined
+  let working = false
+  for (let at = lines.length - 1; at >= 0; at--) {
+    const line = lines[at] ?? ""
+    const assistant = line.includes('"assistant"')
+    if (!assistant && (started || !line.includes('"user"'))) continue
+    const decoded = decodeContent(line)
+    if (decoded._tag === "None") continue
+    if (decoded.value.type === "user") {
+      if (!started && isNewMessage(decoded.value.message?.content)) return undefined
+      continue
+    }
+    if (decoded.value.type !== "assistant") continue
+    if (!started && decoded.value.isApiErrorMessage === true) return undefined
+    const { message } = decoded.value
+    const content = message?.content
+    const blocks = typeof content === "string" ? [{ type: "text", text: content }] : (content ?? [])
+    // A line of thinking only belongs to no report: skip it without ending the search.
+    if (!started && !blocks.some(({ type }) => type === "text" || type === "tool_use")) continue
+    if (started && (message?.id === undefined || message.id !== id)) break
+    started = true
+    id = message?.id
+    for (const block of blocks.toReversed()) {
+      if (block.type === "text" && block.text !== undefined) texts.unshift(block.text)
+      else if (block.type === "tool_use") {
+        const given = block.name === HANDBACK_TOOL ? handbackMessage(block.input) : undefined
+        if (given?._tag === "Some") handback ??= given.value.message
+        else working = true
+      }
+    }
+    if (id === undefined) break
+  }
+  if (handback !== undefined) return handback.trim() === "" ? undefined : handback
+  const joined = texts.join("\n\n").trim()
+  return working || joined === "" ? undefined : joined
+}
+
 /**
  * The most bytes of a transcript that is read. A larger file records nothing, so one runaway
  * transcript can neither exhaust memory nor hold up a close.
@@ -221,3 +307,24 @@ export const measureClaudeAgent = (
     const text = yield* Effect.tryPromise(() => readFile(path, "utf8"))
     return measureClaudeTranscript(text, yield* pricer)
   }).pipe(Effect.catchCause(() => Effect.succeed(undefined)))
+
+/**
+ * What one Claude Code subagent returned as its final report (see {@link finalClaudeReport}), or
+ * why there is none: `unavailable` when the agent has no readable transcript here (or it is over
+ * {@link MAX_TRANSCRIPT_BYTES}), `unfinished` when the transcript holds no final report yet. It
+ * never fails.
+ */
+export const claudeAgentReport = (
+  env: Env,
+  agentId: string,
+): Effect.Effect<
+  { readonly report: string } | { readonly missing: "unavailable" | "unfinished" }
+> =>
+  Effect.gen(function* () {
+    const path = yield* claudeAgentTranscript(env, agentId)
+    if (path === undefined) return { missing: "unavailable" as const }
+    const size = (yield* Effect.tryPromise(() => stat(path))).size
+    if (size > MAX_TRANSCRIPT_BYTES) return { missing: "unavailable" as const }
+    const report = finalClaudeReport(yield* Effect.tryPromise(() => readFile(path, "utf8")))
+    return report === undefined ? { missing: "unfinished" as const } : { report }
+  }).pipe(Effect.catchCause(() => Effect.succeed({ missing: "unavailable" as const })))
