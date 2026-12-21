@@ -1,0 +1,45 @@
+{
+  "id": "assignment-0mxxbozh6-dqjz",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Reviewer.code",
+  "role": {
+    "name": "code reviewer",
+    "kind": "reader",
+    "focus": "the council repair round"
+  },
+  "slug": "second-review-round-of-the-council",
+  "objective": "Second review round of the council foundation (branch feat/council, worktree /home/user/holyagent-council): review only the repair commit b8a6f66ee (range 1efb4523b..b8a6f66ee) against the open findings of round one. Delta diff without generated bundles: council-delta.diff in the session scratch folder named in the launch message; round one's report is report-crev.md there. Findings ledger: B1 (council: null in native off-state output) and B2 (login checks inside the branch-mode read fence) are reported fixed; non-blocking 3, 4, 5 and 8 are reported fixed; 1, 2, 6, 7, 9 and 10 were left as they are by decision.",
+  "state": "Running",
+  "scope": [
+    "Is each of B1, B2, 3, 4, 5 and 8 fixed on the head, with a test that would fail without the fix?",
+    "Did the repair introduce a new defect (plan or dispatch output with the council on, the screen route for review rows, outputDetail appending stdout, the stricter CouncilStep decode refusing a record the CLI itself writes)?"
+  ],
+  "constraints": [
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "Validation runs in CI; run at most the council targeted tests if a finding needs proof.",
+    "Read only; report findings with file and line, each marked blocking or non-blocking."
+  ],
+  "criteria": [
+    {
+      "text": "Each ledger finding is marked fixed or open with evidence, and every new blocking defect in the repair is reported with file, line and evidence, or none is found.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxxbe2jm-tuy4"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T13:40:52.506Z"
+  },
+  "createdAt": "2026-12-21T13:40:52.506Z"
+}
