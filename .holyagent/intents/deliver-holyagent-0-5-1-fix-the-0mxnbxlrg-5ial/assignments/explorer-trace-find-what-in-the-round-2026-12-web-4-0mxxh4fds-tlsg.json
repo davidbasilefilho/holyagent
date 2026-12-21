@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxxh4fds-tlsg",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Explorer.trace",
+  "role": {
+    "name": "Explorer.trace",
+    "kind": "reader"
+  },
+  "slug": "find-what-in-the-round-2026-12-web-4",
+  "objective": "Find what in the round 2026-12-web-4 session logs made the HolyAgent run spend more turns, wall time and API-equivalent cost than the baseline run (HolyAgent 220 turns over 14 resumed parts, about 64 minutes, versus baseline 95 turns over 9 parts, about 40 minutes, with HolyAgent scoring lower), and propose fixes that cut cost, latency and turns without removing what makes HolyAgent HolyAgent. The maintainer's words: \"se puder ver o que nas sessões fez isso e como resolver\" and \"como resolver sem tirar o que faz o holyagent ser o holyagent*\".",
+  "state": "Running",
+  "scope": [
+    "Read-only analysis. Inputs: ~/holyagent-benchmark/2026-12-web-4/holyagent-web-r1 and ~/holyagent-benchmark/2026-12-web-4/baseline-web-r1 (session.jsonl stream-json with every resumed part, session.jsonl.stderr, logs/, telemetry/, metrics.json, manifest.json, prompt.md, session-settings.json; ignore workspace build output and cache). Subagent transcripts, if the logs hold them, count too. The HolyAgent instructions that ran are the plugin at commit e05330150809a074e3c84527184578cd8193cf28 (packages/integrations/claude/dist/holyagent in /home/user/holyagent-dev-cli, which is newer; use `git -C /home/user/holyagent-dev-cli show e05330150:<path>` for the exact text). The corrected turn accounting is in PR #417 (scripts/benchmark/harness.ts and metrics.ts sum num_turns and duration_ms over every result event; cost and duration_api_ms are cumulative, take the last)."
+  ],
+  "constraints": [
+    "Validation runs in CI; this is analysis only, change no files in the repository.",
+    "Write the report to /tmp/claude-0/s/524566509227/scratchpad/cost-analysis.md and keep long extracts there too.",
+    "Keep the user's words verbatim where quoted.",
+    "What makes HolyAgent HolyAgent, to preserve: the root owning the request, scope, verification and version control; Intents and Assignments as durable state; specialists with scoped briefs and tier/effort routing; independent review where risk warrants it; evidence-based acceptance; the design skills and their visual checks (captures, entry transitions on routes that bring in a new main view, accessibility)."
+  ],
+  "criteria": [
+    {
+      "text": "Attribution: break down both runs' turns, wall time and cost (and tokens: output, cache creation, cache read) by phase and activity (reading instructions and skills, state CLI calls, dispatch and record ceremony, subagent work by tier, builds, captures and visual checks, retries and failures, idle waits between resumptions), with numbers taken from the logs and the method stated",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Causes: name the specific behaviors in the HolyAgent session that cost the most relative to the baseline, each with log evidence (event indices or timestamps and quoted tool calls) and the instruction text that drove it (file path at e05330150 and quoted line), and say which costs bought quality the judge or human saw and which did not",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Proposal: a ranked list of fixes, each with the expected saving in turns, time or cost (estimated from the attribution), the HolyAgent trait it keeps, the risk to quality, and where the change would go (instruction file, CLI, hook, benchmark harness)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Separation: say which findings are measured, which are inferred, and what the logs could not show",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "report-file",
+    "method"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T16:12:51.040Z"
+  },
+  "createdAt": "2026-12-21T16:12:51.040Z"
+}
