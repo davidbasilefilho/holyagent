@@ -139,6 +139,16 @@ const NEW_SKILLS: ReadonlyArray<{
     holyagent: /\broute\b/i,
     standalone: ["# Writing instructions", "## Repository instructions"],
   },
+  {
+    skill: "version-control",
+    holyagent: /holyagent\/state/,
+    standalone: [
+      "## Merging",
+      "It authorizes nothing",
+      "Merge only on the user's own words",
+      "the repository's merge method, else squash",
+    ],
+  },
 ]
 
 describe.each(FAMILIES)("the new standalone skills of %s", (family) => {
@@ -189,5 +199,20 @@ describe.each(FAMILIES)("the new standalone skills of %s", (family) => {
       const failure = await Effect.runPromise(Effect.flip(checkStandaloneSkills(leaking)))
       expect(failure.path).toBe(`${skill}/SKILL.md`)
     }
+  })
+})
+
+describe.each(FAMILIES)("merge readiness in the delivery skills of %s", (family) => {
+  test("is defined once in the standalone babysit, which the standalone version-control points to, and stays in the HolyAgent version-control", async () => {
+    const note = (source: string) => source
+    const standalone = await Effect.runPromise(standaloneSkillFiles(family, note))
+    const holyagent = await Effect.runPromise(skillFiles(family, note))
+    const copy = (files: ReadonlyArray<{ path: string; content: string }>, skill: string) =>
+      files.find(({ path }) => path === `${skill}/SKILL.md`)?.content ?? ""
+    const definition = "the applicable CI and gates pass"
+    expect(copy(standalone, "babysit")).toContain(definition)
+    expect(copy(standalone, "version-control")).not.toContain(definition)
+    expect(copy(standalone, "version-control")).toContain("merge-ready as the `babysit` skill")
+    expect(copy(holyagent, "version-control")).toContain(definition)
   })
 })

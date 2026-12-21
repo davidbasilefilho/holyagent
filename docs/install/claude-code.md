@@ -101,7 +101,7 @@ A skill that needs no root agent, CLI or HolyAgent state installs on its own, wi
 | ----------- | --------------------------------------------------------------------------- |
 | `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server` |
 | `iteration` | `hillclimb`                                                                 |
-| `delivery`  | `babysit`, `user-busy`                                                      |
+| `delivery`  | `babysit`, `user-busy`, `version-control`                                   |
 | `prompting` | `instruction-writing`                                                       |
 
 ```sh
