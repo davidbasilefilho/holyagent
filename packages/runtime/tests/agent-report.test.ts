@@ -86,6 +86,27 @@ describe("finalClaudeReport", () => {
     expect(finalClaudeReport(transcript)).toBeUndefined()
   })
 
+  test("is nothing once a new message reaches the agent after its last response", () => {
+    const followUp = JSON.stringify({
+      type: "user",
+      uuid: "u-follow-up",
+      message: { role: "user", content: "One more thing: rerun the gates." },
+    })
+
+    expect(finalClaudeReport([line("m1", text(REPORT)), followUp].join("\n"))).toBeUndefined()
+  })
+
+  test("is nothing when the transcript ends on an API error", () => {
+    const failure = JSON.stringify({
+      type: "assistant",
+      uuid: "u-error",
+      isApiErrorMessage: true,
+      message: { id: "m2", role: "assistant", content: [text("API Error: 500")] },
+    })
+
+    expect(finalClaudeReport([line("m1", text(REPORT)), failure].join("\n"))).toBeUndefined()
+  })
+
   test("is nothing for a transcript with no response or lines that are no JSON", () => {
     expect(finalClaudeReport("")).toBeUndefined()
     expect(finalClaudeReport(`${result()}\nnot json, but "assistant"`)).toBeUndefined()

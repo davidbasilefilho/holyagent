@@ -19515,6 +19515,7 @@ var Block = Struct({
 });
 var ContentLine = Struct({
   type: String6,
+  isApiErrorMessage: optional2(Boolean3),
   message: optional2(Struct({
     id: optional2(String6),
     content: optional2(Union2([String6, ArraySchema(Block)]))
@@ -19522,6 +19523,8 @@ var ContentLine = Struct({
 });
 var decodeContent = decodeUnknownOption2(fromJsonString2(ContentLine));
 var HANDBACK_TOOL = "SubagentHandback";
+var handbackMessage = decodeUnknownOption2(Struct({ message: String6 }));
+var isNewMessage = (content) => typeof content === "string" || (content ?? []).some(({ type }) => type === "text");
 var finalClaudeReport = (text) => {
   const lines = text.split(`
 `);
@@ -19532,11 +19535,21 @@ var finalClaudeReport = (text) => {
   let working = false;
   for (let at = lines.length - 1;at >= 0; at--) {
     const line = lines[at] ?? "";
-    if (!line.includes('"assistant"'))
+    const assistant = line.includes('"assistant"');
+    if (!assistant && (started || !line.includes('"user"')))
       continue;
     const decoded = decodeContent(line);
-    if (decoded._tag === "None" || decoded.value.type !== "assistant")
+    if (decoded._tag === "None")
       continue;
+    if (decoded.value.type === "user") {
+      if (!started && isNewMessage(decoded.value.message?.content))
+        return;
+      continue;
+    }
+    if (decoded.value.type !== "assistant")
+      continue;
+    if (!started && decoded.value.isApiErrorMessage === true)
+      return;
     const { message } = decoded.value;
     const content = message?.content;
     const blocks = typeof content === "string" ? [{ type: "text", text: content }] : content ?? [];
@@ -19550,9 +19563,9 @@ var finalClaudeReport = (text) => {
       if (block.type === "text" && block.text !== undefined)
         texts.unshift(block.text);
       else if (block.type === "tool_use") {
-        const given = block.input?.message;
-        if (block.name === HANDBACK_TOOL && typeof given === "string")
-          handback ??= given;
+        const given = block.name === HANDBACK_TOOL ? handbackMessage(block.input) : undefined;
+        if (given?._tag === "Some")
+          handback ??= given.value.message;
         else
           working = true;
       }

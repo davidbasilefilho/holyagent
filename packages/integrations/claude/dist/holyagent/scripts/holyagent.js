@@ -18201,7 +18201,7 @@ var Tokens, Name, Line, decodeLine, SYNTHETIC = "<synthetic>", count = (value) =
     ...priced === 0 ? {} : { apiEquivalentUsd: roundUsd(usd) },
     ...unpriced === 0 ? {} : { unpricedCalls: unpriced }
   };
-}, Block, ContentLine, decodeContent, HANDBACK_TOOL = "SubagentHandback", finalClaudeReport = (text) => {
+}, Block, ContentLine, decodeContent, HANDBACK_TOOL = "SubagentHandback", handbackMessage, isNewMessage = (content) => typeof content === "string" || (content ?? []).some(({ type }) => type === "text"), finalClaudeReport = (text) => {
   const lines = text.split(`
 `);
   let id;
@@ -18211,11 +18211,21 @@ var Tokens, Name, Line, decodeLine, SYNTHETIC = "<synthetic>", count = (value) =
   let working = false;
   for (let at = lines.length - 1;at >= 0; at--) {
     const line = lines[at] ?? "";
-    if (!line.includes('"assistant"'))
+    const assistant = line.includes('"assistant"');
+    if (!assistant && (started || !line.includes('"user"')))
       continue;
     const decoded = decodeContent(line);
-    if (decoded._tag === "None" || decoded.value.type !== "assistant")
+    if (decoded._tag === "None")
       continue;
+    if (decoded.value.type === "user") {
+      if (!started && isNewMessage(decoded.value.message?.content))
+        return;
+      continue;
+    }
+    if (decoded.value.type !== "assistant")
+      continue;
+    if (!started && decoded.value.isApiErrorMessage === true)
+      return;
     const { message } = decoded.value;
     const content = message?.content;
     const blocks = typeof content === "string" ? [{ type: "text", text: content }] : content ?? [];
@@ -18229,9 +18239,9 @@ var Tokens, Name, Line, decodeLine, SYNTHETIC = "<synthetic>", count = (value) =
       if (block.type === "text" && block.text !== undefined)
         texts.unshift(block.text);
       else if (block.type === "tool_use") {
-        const given = block.input?.message;
-        if (block.name === HANDBACK_TOOL && typeof given === "string")
-          handback ??= given;
+        const given = block.name === HANDBACK_TOOL ? handbackMessage(block.input) : undefined;
+        if (given?._tag === "Some")
+          handback ??= given.value.message;
         else
           working = true;
       }
@@ -18324,12 +18334,14 @@ var init_claude_agent = __esm(() => {
   });
   ContentLine = Struct({
     type: String6,
+    isApiErrorMessage: optional2(Boolean3),
     message: optional2(Struct({
       id: optional2(String6),
       content: optional2(Union2([String6, ArraySchema(Block)]))
     }))
   });
   decodeContent = decodeUnknownOption2(fromJsonString2(ContentLine));
+  handbackMessage = decodeUnknownOption2(Struct({ message: String6 }));
   MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
   SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
   pricer = tryPromise2(() => Promise.resolve().then(() => (init_prices(), exports_prices))).pipe(map5((prices) => prices.requestCost), orElseSucceed2(() => {
@@ -32087,9 +32099,13 @@ var EXECUTABLE_VARIABLES, SYSTEM_NAMES, LAUNCH_SECONDS = 20, LAUNCH_ARGUMENTS, P
   }
   return found;
 }), signalName = (code) => Object.entries(constants11.signals).find(([, number]) => number === code - 128)?.[0], lastLine = (text) => text.split(`
-`).map((line) => line.trim()).findLast((line) => line !== "")?.slice(0, 200), tryLaunch = (executable, cwd, seconds) => gen2(function* () {
+`).map((line) => line.trim()).findLast((line) => line !== "")?.slice(0, 200), MAX_LAUNCH_OUTPUT, tryLaunch = (executable, cwd, seconds) => gen2(function* () {
   const shell = yield* Shell;
-  const result = yield* shell.run(executable, LAUNCH_ARGUMENTS, { cwd, stdin: "closed" }).pipe(timeoutOption2(millis(seconds * 1000)));
+  const result = yield* shell.run(executable, LAUNCH_ARGUMENTS, {
+    cwd,
+    stdin: "closed",
+    maxOutputBytes: MAX_LAUNCH_OUTPUT
+  }).pipe(timeoutOption2(millis(seconds * 1000)));
   if (isNone2(result))
     return `did not finish in ${seconds} seconds`;
   const { exitCode, stdout, stderr, signal } = result.value;
@@ -32234,6 +32250,7 @@ var init_detect = __esm(() => {
       "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
     ]
   };
+  MAX_LAUNCH_OUTPUT = 1024 * 1024;
 });
 
 var ALIASES, booleanFromText = (text) => ALIASES.get(text.trim().toLowerCase());
@@ -61224,7 +61241,7 @@ var RENDER_COMMANDS = [
     summary: "Find a browser that starts headless here (the environment's, Playwright's own Chromium, then the system's) and print the launch that works, or every attempt and why it failed",
     output: "TOON: `launch` (executablePath, source and, for Playwright's own install, a note) when a browser started, else `launch: none` and a `next` line; `attempts` rows of source, target, ok and reason, in the order they were tried, up to the one that worked",
     notes: [
-      "tries, in order: the executables named by CHROME_BIN, GOOGLE_CHROME_BIN and PUPPETEER_EXECUTABLE_PATH; Playwright's Chromium and headless shell in PLAYWRIGHT_BROWSERS_PATH and then in Playwright's default cache, newest revision first; Chrome, Chromium and Edge on PATH and at their usual places. Each is started once, headless and without a sandbox as Playwright starts it, on an empty page, and works when it exits 0 and prints the page; the first that works ends the search",
+      "tries, in order: the executables named by CHROME_BIN, CHROME_PATH, GOOGLE_CHROME_BIN and PUPPETEER_EXECUTABLE_PATH; Playwright's Chromium and headless shell in PLAYWRIGHT_BROWSERS_PATH and then in Playwright's default cache, newest revision first; Chrome, Chromium and Edge on PATH and at their usual places. Each is started once, headless and without a sandbox as Playwright starts it, on an empty page, and works when it exits 0 and prints the page; the first that works ends the search",
       "a browser that fails is not the end: use `launch` as the executablePath of the render target (a Playwright install needs none when the library's revision matches), and give the briefs that name the target this result, not a statement that no browser exists",
       "Chromium family only, and nothing is installed or changed; with no working browser the attempts are the evidence of the blocker, and installing one is a decision for the user or the environment"
     ],

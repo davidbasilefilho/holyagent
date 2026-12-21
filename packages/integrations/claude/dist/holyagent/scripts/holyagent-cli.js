@@ -163,7 +163,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/p1a6rv8s.js";
+} from "./chunks/e9pmmp57.js";
 import {
   pathProblem,
   toPosix
@@ -2481,7 +2481,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/3vea6mvf.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/vbcba8vg.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3917,7 +3917,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/n2va5rg8.js"));
+var detectModule = () => promise(() => import("./chunks/m5g58519.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -3925,7 +3925,7 @@ var RENDER_COMMANDS = [
     summary: "Find a browser that starts headless here (the environment's, Playwright's own Chromium, then the system's) and print the launch that works, or every attempt and why it failed",
     output: "TOON: `launch` (executablePath, source and, for Playwright's own install, a note) when a browser started, else `launch: none` and a `next` line; `attempts` rows of source, target, ok and reason, in the order they were tried, up to the one that worked",
     notes: [
-      "tries, in order: the executables named by CHROME_BIN, GOOGLE_CHROME_BIN and PUPPETEER_EXECUTABLE_PATH; Playwright's Chromium and headless shell in PLAYWRIGHT_BROWSERS_PATH and then in Playwright's default cache, newest revision first; Chrome, Chromium and Edge on PATH and at their usual places. Each is started once, headless and without a sandbox as Playwright starts it, on an empty page, and works when it exits 0 and prints the page; the first that works ends the search",
+      "tries, in order: the executables named by CHROME_BIN, CHROME_PATH, GOOGLE_CHROME_BIN and PUPPETEER_EXECUTABLE_PATH; Playwright's Chromium and headless shell in PLAYWRIGHT_BROWSERS_PATH and then in Playwright's default cache, newest revision first; Chrome, Chromium and Edge on PATH and at their usual places. Each is started once, headless and without a sandbox as Playwright starts it, on an empty page, and works when it exits 0 and prints the page; the first that works ends the search",
       "a browser that fails is not the end: use `launch` as the executablePath of the render target (a Playwright install needs none when the library's revision matches), and give the briefs that name the target this result, not a statement that no browser exists",
       "Chromium family only, and nothing is installed or changed; with no working browser the attempts are the evidence of the blocker, and installing one is a decision for the user or the environment"
     ],

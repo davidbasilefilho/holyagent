@@ -135,6 +135,7 @@ const Block = Schema.Struct({
 /** The fields of a transcript line that the final report is read from. */
 const ContentLine = Schema.Struct({
   type: Schema.String,
+  isApiErrorMessage: Schema.optional(Schema.Boolean),
   message: Schema.optional(
     Schema.Struct({
       id: Schema.optional(Schema.String),
@@ -149,15 +150,24 @@ const decodeContent = Schema.decodeUnknownOption(Schema.fromJsonString(ContentLi
 /** The tool a background specialist hands its final report back through. */
 const HANDBACK_TOOL = "SubagentHandback"
 
+// The input of a tool call is the tool's own; only its `message` is read.
+const handbackMessage = Schema.decodeUnknownOption(Schema.Struct({ message: Schema.String }))
+
+/** True for a user line that carries a new message to the agent, not only a tool result. */
+const isNewMessage = (content: string | ReadonlyArray<typeof Block.Type> | undefined) =>
+  typeof content === "string" || (content ?? []).some(({ type }) => type === "text")
+
 /**
  * The final report of a Claude Code subagent transcript (JSONL): what the agent returned to its
  * caller, as the agent wrote it. That is the `message` of its last `SubagentHandback` call or the
  * text of its last response, and only when that response ends the transcript: a last response that
  * still calls another tool means the agent has not finished, so nothing is returned. Claude Code
  * writes one line for each content block of a response, all with the same `message.id`; the text
- * blocks of the last response are joined. The transcript is read from its end and stops at the
- * first line of an earlier response, so a long one costs what its last response costs. Nothing for
- * a transcript with no response, or lines that are not JSON.
+ * blocks of the last response are joined. The lines are scanned from the end and the scan stops at
+ * the first line of an earlier response. Nothing for a transcript with no response, or lines that
+ * are not JSON; nothing either when the transcript ends on an API error, or when a new message was
+ * sent to the agent after its last response, because the agent is then working again and that
+ * response is no longer its final report.
  */
 export const finalClaudeReport = (text: string): string | undefined => {
   const lines = text.split("\n")
@@ -168,9 +178,16 @@ export const finalClaudeReport = (text: string): string | undefined => {
   let working = false
   for (let at = lines.length - 1; at >= 0; at--) {
     const line = lines[at] ?? ""
-    if (!line.includes('"assistant"')) continue
+    const assistant = line.includes('"assistant"')
+    if (!assistant && (started || !line.includes('"user"'))) continue
     const decoded = decodeContent(line)
-    if (decoded._tag === "None" || decoded.value.type !== "assistant") continue
+    if (decoded._tag === "None") continue
+    if (decoded.value.type === "user") {
+      if (!started && isNewMessage(decoded.value.message?.content)) return undefined
+      continue
+    }
+    if (decoded.value.type !== "assistant") continue
+    if (!started && decoded.value.isApiErrorMessage === true) return undefined
     const { message } = decoded.value
     const content = message?.content
     const blocks = typeof content === "string" ? [{ type: "text", text: content }] : (content ?? [])
@@ -182,8 +199,8 @@ export const finalClaudeReport = (text: string): string | undefined => {
     for (const block of blocks.toReversed()) {
       if (block.type === "text" && block.text !== undefined) texts.unshift(block.text)
       else if (block.type === "tool_use") {
-        const given = (block.input as { readonly message?: unknown } | undefined)?.message
-        if (block.name === HANDBACK_TOOL && typeof given === "string") handback ??= given
+        const given = block.name === HANDBACK_TOOL ? handbackMessage(block.input) : undefined
+        if (given?._tag === "Some") handback ??= given.value.message
         else working = true
       }
     }

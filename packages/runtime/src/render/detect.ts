@@ -200,11 +200,21 @@ const lastLine = (text: string) =>
  * `SIGABRT`s without its sandbox), its own exit code with the last line it wrote, a program that
  * could not start, or a launch that did not finish in `seconds`.
  */
+/**
+ * The most output kept from one launch: an empty page is far smaller, and a runaway program stops
+ * filling memory.
+ */
+const MAX_LAUNCH_OUTPUT = 1024 * 1024
+
 const tryLaunch = (executable: string, cwd: string, seconds: number) =>
   Effect.gen(function* () {
     const shell = yield* Shell
     const result = yield* shell
-      .run(executable, LAUNCH_ARGUMENTS, { cwd, stdin: "closed" })
+      .run(executable, LAUNCH_ARGUMENTS, {
+        cwd,
+        stdin: "closed",
+        maxOutputBytes: MAX_LAUNCH_OUTPUT,
+      })
       .pipe(Effect.timeoutOption(Duration.millis(seconds * 1000)))
     if (Option.isNone(result)) return `did not finish in ${seconds} seconds`
     const { exitCode, stdout, stderr, signal } = result.value
@@ -221,7 +231,7 @@ const tryLaunch = (executable: string, cwd: string, seconds: number) =>
 
 /**
  * Finds a Chromium-family browser that starts headless on this machine, trying in order the
- * executables the environment names (`CHROME_BIN`, `GOOGLE_CHROME_BIN`,
+ * executables the environment names (`CHROME_BIN`, `CHROME_PATH`, `GOOGLE_CHROME_BIN`,
  * `PUPPETEER_EXECUTABLE_PATH`), Playwright's own Chromium (the folder `PLAYWRIGHT_BROWSERS_PATH`
  * names, then Playwright's default cache) and the system's Chrome, Chromium and Edge. Each is
  * started once on an empty page, and the first that works is the launch; every attempt before it is

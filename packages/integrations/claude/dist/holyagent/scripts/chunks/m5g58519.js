@@ -119,9 +119,14 @@ var playwrightBrowsers = (folder, platform) => gen(function* () {
 var signalName = (code) => Object.entries(constants.signals).find(([, number]) => number === code - 128)?.[0];
 var lastLine = (text) => text.split(`
 `).map((line) => line.trim()).findLast((line) => line !== "")?.slice(0, 200);
+var MAX_LAUNCH_OUTPUT = 1024 * 1024;
 var tryLaunch = (executable, cwd, seconds) => gen(function* () {
   const shell = yield* Shell;
-  const result = yield* shell.run(executable, LAUNCH_ARGUMENTS, { cwd, stdin: "closed" }).pipe(timeoutOption(millis(seconds * 1000)));
+  const result = yield* shell.run(executable, LAUNCH_ARGUMENTS, {
+    cwd,
+    stdin: "closed",
+    maxOutputBytes: MAX_LAUNCH_OUTPUT
+  }).pipe(timeoutOption(millis(seconds * 1000)));
   if (isNone(result))
     return `did not finish in ${seconds} seconds`;
   const { exitCode, stdout, stderr, signal } = result.value;
