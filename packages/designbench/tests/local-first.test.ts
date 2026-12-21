@@ -31,6 +31,8 @@ const round = (id: string): RoundRow => ({
   scores: { baseline: 800, holyagent: 640 },
   gates: { baseline: null, holyagent: null },
   holyagent: null,
+  judgeKit: null,
+  origins: [],
   startedAt: "2026-12-15T00:00:00Z",
   contentHash: "x",
 })

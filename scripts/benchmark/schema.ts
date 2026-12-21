@@ -21,11 +21,20 @@ export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const
  */
 export { TYPES }
 
-/** The two conditions of a round: HolyAgent at a named commit, and the skill-only baseline. */
-export const CONDITIONS = ["holyagent", "baseline"] as const
+/**
+ * The conditions of a round: HolyAgent at a named commit, the skill-only baseline, and
+ * `holyagent-sonnet`, the HolyAgent condition whose subagents (the visual builders among them) all
+ * run on the default tier, Sonnet, instead of the tier the root picks per launch (Opus for a heavy
+ * builder). It loads the same plugin and settings as `holyagent`, so the two compare the tier
+ * alone.
+ */
+export const CONDITIONS = ["holyagent", "baseline", "holyagent-sonnet"] as const
 
 /** One condition of a round. */
 export type Condition = (typeof CONDITIONS)[number]
+
+/** Whether a condition loads HolyAgent: every condition but the skill-only baseline does. */
+export const loadsHolyAgent = (condition: Condition): boolean => condition !== "baseline"
 
 /** How many visions each run asks for, and the widths each is captured at. */
 export const VISION_COUNT = 5
@@ -70,6 +79,23 @@ export const Cell = Schema.Struct({
 })
 /** The cell a run belongs to. */
 export type Cell = typeof Cell.Type
+
+/**
+ * The render environment of a run: the browser the benchmark found for capture and the judge's kit,
+ * probed after the session. `executable` shows the home folder as `~` and is null when no
+ * executable could be named (a Chrome of the system found through Playwright's `chrome` channel, or
+ * none); `source` says how it was found. `headless` is whether a headless launch succeeded, and a
+ * failed one gives its first line in `detail`.
+ */
+export const RenderEnvironment = Schema.Struct({
+  source: Schema.Literals(["BENCHMARK_BROWSER", "playwright", "system-chrome", "none"]),
+  executable: Schema.NullOr(Text),
+  version: Schema.NullOr(Text),
+  headless: Schema.Literals(["launched", "failed"]),
+  detail: Schema.optionalKey(Text),
+})
+/** The render environment of a run. */
+export type RenderEnvironment = typeof RenderEnvironment.Type
 
 /** What a run loaded, as the session reported at start: used to prove each condition's isolation. */
 export const Loaded = Schema.Struct({
@@ -141,6 +167,8 @@ export const Manifest = Schema.Struct({
   tokens: Tokens,
   costUsd: Schema.NullOr(Schema.Number.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(0))),
   loaded: Schema.optionalKey(Loaded),
+  /** The browser capture found and whether it launched; absent from runs recorded before it was. */
+  render: Schema.optionalKey(RenderEnvironment),
   attempts: Schema.Array(Attempt),
   /**
    * Set when the round did not run this session: the run is a stored run of another round whose
@@ -149,13 +177,13 @@ export const Manifest = Schema.Struct({
   reusedFrom: Schema.optionalKey(Schema.Struct({ round: Name, runId: Name })),
 }).check(
   Schema.makeFilter((manifest) => {
-    if ((manifest.condition === "baseline") !== (manifest.cell.holyagent === "none"))
+    if (loadsHolyAgent(manifest.condition) === (manifest.cell.holyagent === "none"))
       return "a baseline run names no HolyAgent and a HolyAgent run names its version and commit"
     if ((manifest.cell.briefsVersion === undefined) !== (manifest.hashes.briefs === undefined))
       return "a run that names its brief set records the set's hash, and one that records a hash names the set"
     if (manifest.condition === "baseline" && manifest.hashes.frontendDesign === undefined)
       return "a baseline run records the hash of the frontend-design skill it loaded"
-    if (manifest.condition === "holyagent" && manifest.hashes.frontendDesign !== undefined)
+    if (loadsHolyAgent(manifest.condition) && manifest.hashes.frontendDesign !== undefined)
       return "a HolyAgent run loads no frontend-design skill, so it records no hash for one"
     if (Date.parse(manifest.endedAt) < Date.parse(manifest.startedAt))
       return "a run cannot end before it starts"

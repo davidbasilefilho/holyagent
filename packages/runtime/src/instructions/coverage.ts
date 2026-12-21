@@ -244,7 +244,7 @@ const EXISTING_COVERAGE = {
     },
     "R-EL": {
       section: "skills/methods/references/research.md",
-      phrase: "Locate with Grep and Glob",
+      phrase: "Locate with the search tools you have",
     },
     "R-EM": { section: "skills/methods/references/research.md", phrase: "Cite a path" },
     "R-ET": { section: "skills/methods/references/research.md", phrase: "Begin at the trigger" },

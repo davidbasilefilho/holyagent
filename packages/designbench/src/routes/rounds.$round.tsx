@@ -31,8 +31,8 @@ import { cn } from "../lib/cn.ts"
 import { useHideInvalid } from "../lib/preferences.ts"
 import { previousOf, visibleRounds } from "../lib/rounds.ts"
 import { oneOf, oneOfNumber } from "../lib/search.ts"
-import { VISION_COUNT, VISIONS } from "../shared/benchmark.ts"
-import type { Condition } from "../shared/benchmark.ts"
+import { ARM_CONDITION, VISION_COUNT, VISIONS } from "../shared/benchmark.ts"
+import type { RunCondition } from "../shared/benchmark.ts"
 import type { RunRow } from "../shared/data.ts"
 import { isDeprecated } from "../shared/deprecated.ts"
 import { humanEvaluations } from "../shared/human.ts"
@@ -64,9 +64,13 @@ function RoundPage() {
   const hideInvalid = useHideInvalid()
   const round = data.rounds.find((row) => row.id === id)
   const previous = previousOf(id, visibleRounds(data.rounds, hideInvalid))
-  const runOf = (condition: Condition): RunRow | undefined =>
+  const runOf = (condition: RunCondition): RunRow | undefined =>
     data.runs.find((run) => run.round === id && run.condition === condition)
-  const runs = { baseline: runOf("baseline"), holyagent: runOf("holyagent") }
+  const runs = {
+    baseline: runOf("baseline"),
+    holyagent: runOf("holyagent"),
+    [ARM_CONDITION]: runOf(ARM_CONDITION),
+  }
   const humans = humanEvaluations(human.scores, id)
   const set = (patch: Partial<typeof search>) =>
     void navigate({ search: (current) => ({ ...current, ...patch }), replace: true })

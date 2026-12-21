@@ -4,6 +4,7 @@ import { dirname } from "node:path"
 import { applyDefaults, type JsonObject } from "../../packages/core/src/setup/json-file.ts"
 import { PLUGIN_ID, userSettingsDefaults } from "../../packages/core/src/setup/settings.ts"
 import type { Condition, Loaded } from "./schema.ts"
+import { loadsHolyAgent } from "./schema.ts"
 
 /**
  * What a condition loads into its session: the plugin folders passed with `--plugin-dir` and
@@ -21,6 +22,11 @@ export interface ConditionSetup {
    * as {@link WORKSPACE_SETTINGS} for the session and removed after it; undefined writes nothing.
    */
   readonly workspaceSettings: JsonObject | undefined
+  /**
+   * Variables added to the condition's sessions, on top of {@link sessionExtras}; absent adds none.
+   * The Sonnet-builder condition names its model here ({@link SONNET_SUBAGENTS}).
+   */
+  readonly environment?: Readonly<Record<string, string>>
 }
 
 /**
@@ -56,6 +62,35 @@ export const holyagentSetup = (
   pluginDirs: [pluginDir],
   skill,
   workspaceSettings: holyagentWorkspaceSettings(),
+})
+
+/**
+ * What the Sonnet-builder condition adds to its sessions' environment: every subagent runs on
+ * Sonnet, the default tier. Claude Code takes the model of a subagent from the launch, then from
+ * the agent's definition (`holyagent:heavy-writer` names Opus), and an environment model sits below
+ * both unless `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` is on, which ignores the definition's `model` and
+ * refuses the root's. This leaves the plugin, the prompt, the settings and the root unchanged, so
+ * the condition differs from HolyAgent's by the builders' tier alone. In `2026-12-web-4` the only
+ * subagents on another model were the five builders (`heavy-writer`, Opus); the reviewers and
+ * repairers (`default-writer`) were already on Sonnet.
+ */
+export const SONNET_SUBAGENTS: Readonly<Record<string, string>> = {
+  CLAUDE_CODE_SUBAGENT_MODEL: "sonnet",
+  CLAUDE_CODE_SUBAGENT_MODEL_FORCE: "1",
+}
+
+/**
+ * The setup of the Sonnet-builder condition: the HolyAgent setup of {@link holyagentSetup}, with
+ * every subagent on the default tier through {@link SONNET_SUBAGENTS}. It is recorded as its own
+ * condition (`holyagent-sonnet`), so a round compares it with `holyagent` and `baseline`.
+ */
+export const holyagentSonnetSetup = (
+  pluginDir: string,
+  skill: string = "holyagent:web-design",
+): ConditionSetup => ({
+  ...holyagentSetup(pluginDir, skill),
+  condition: "holyagent-sonnet",
+  environment: SONNET_SUBAGENTS,
 })
 
 /**
@@ -274,9 +309,9 @@ const names = (loaded: Loaded) => [...loaded.skills, ...loaded.plugins, ...loade
 
 /**
  * The ways a session's reported start breaks its condition's isolation; empty when it holds. A
- * baseline loads Anthropic's frontend-design skill and nothing of HolyAgent. A HolyAgent run loads
- * the HolyAgent plugin and no frontend-design skill. A session that reported nothing proves
- * nothing, so it counts as a break.
+ * baseline loads Anthropic's frontend-design skill and nothing of HolyAgent. A HolyAgent run (the
+ * Sonnet-builder condition included) loads the HolyAgent plugin and no frontend-design skill. A
+ * session that reported nothing proves nothing, so it counts as a break.
  */
 export const isolationViolations = (
   condition: Condition,
@@ -287,7 +322,7 @@ export const isolationViolations = (
   const all = names(loaded)
   const matching = (pattern: RegExp) => all.filter((name) => pattern.test(name))
   const found: Array<string> = []
-  if (condition === "baseline") {
+  if (!loadsHolyAgent(condition)) {
     for (const name of matching(/holyagent/i)) found.push(`the baseline loaded ${name}`)
     if (!loaded.skills.concat(loaded.plugins).some((name) => /frontend-design/i.test(name)))
       found.push("the baseline did not load the frontend-design skill")

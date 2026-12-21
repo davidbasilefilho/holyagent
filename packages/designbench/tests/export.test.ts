@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { cp, mkdtemp, readdir, rm } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
@@ -140,6 +140,165 @@ describe("the recorded rounds", () => {
       await rm(publicDir, { recursive: true, force: true })
     }
   })
+})
+
+describe("what a run records of its session and its provenance", () => {
+  const FILES = ["manifest.json", "capture.json", "metrics.json"]
+  const KIT = "0123456789abcdef0123456789abcdef01234567"
+
+  /** The runs and judge files of a recorded round, copied to a folder the test may change. */
+  const withCopy = async <A>(use: (folder: string, round: string) => Promise<A>) => {
+    const folder = await mkdtemp(join(tmpdir(), "designbench-provenance-"))
+    const round = "2026-12-web-4"
+    try {
+      for (const condition of ["baseline", "holyagent"])
+        for (const file of FILES) {
+          await mkdir(join(folder, round, condition), { recursive: true })
+          await cp(join(rounds, round, condition, file), join(folder, round, condition, file))
+        }
+      await mkdir(join(folder, round, "judge"), { recursive: true })
+      for (const file of ["scores.json", "report.md"])
+        await cp(join(rounds, round, "judge", file), join(folder, round, "judge", file))
+      return await use(folder, round)
+    } finally {
+      await rm(folder, { recursive: true, force: true })
+    }
+  }
+
+  const edit = async (path: string, change: (value: Record<string, unknown>) => void) => {
+    const value = (await Bun.file(path).json()) as Record<string, unknown>
+    change(value)
+    await Bun.write(path, JSON.stringify(value))
+  }
+
+  test("a run shows its wall time, summed turns, waits, calls and cost by role, denials and render environment", () =>
+    withCopy(async (folder, round) => {
+      await edit(join(folder, round, "holyagent/metrics.json"), (metrics) => {
+        metrics["roles"] = {
+          root: {
+            agents: 1,
+            calls: 133,
+            input: 1,
+            cacheCreation5m: 0,
+            cacheCreation1h: 0,
+            cacheRead: 0,
+            output: 2,
+            costUsd: 1.5,
+          },
+          "holyagent:heavy-writer": {
+            agents: 5,
+            calls: 600,
+            input: 1,
+            cacheCreation5m: 0,
+            cacheCreation1h: 0,
+            cacheRead: 0,
+            output: 9,
+            costUsd: 6.25,
+          },
+        }
+        metrics["permissionDenials"] = { total: 3, byTool: { Write: 3 } }
+      })
+      await edit(join(folder, round, "holyagent/manifest.json"), (manifest) => {
+        manifest["render"] = {
+          source: "playwright",
+          executable: "~/.cache/ms-playwright/chromium/chrome",
+          version: "136.0.7103.25",
+          headless: "launched",
+        }
+      })
+      const bundle = await Effect.runPromise(buildBundle(folder))
+      const run = bundle.runs.find((candidate) => candidate.condition === "holyagent")
+      const recorded = (await Bun.file(join(folder, round, "holyagent/metrics.json")).json()) as {
+        wallMs: number
+        rootActiveMs: number
+        waitMs: number
+        parts: Array<unknown>
+        calls: { root: number; subagent: number }
+        turns: number
+      }
+      expect(run?.metrics).toMatchObject({
+        wallSeconds: Math.round(recorded.wallMs / 1000),
+        activeSeconds: Math.round(recorded.rootActiveMs / 1000),
+        waitSeconds: Math.round(recorded.waitMs / 1000),
+        parts: recorded.parts.length,
+        calls: recorded.calls,
+        denials: 3,
+        roles: [
+          { role: "holyagent:heavy-writer", agents: 5, calls: 600, costUsd: 6.25 },
+          { role: "root", agents: 1, calls: 133, costUsd: 1.5 },
+        ],
+      })
+      expect(run?.turns).toBe(recorded.turns)
+      expect(run?.render).toEqual({
+        source: "playwright",
+        version: "136.0.7103.25",
+        headless: "launched",
+        detail: null,
+      })
+      // The baseline's session was measured too, but recorded no roles or render environment.
+      const baseline = bundle.runs.find((candidate) => candidate.condition === "baseline")
+      expect(baseline?.metrics?.roles).toBeNull()
+      expect(baseline?.render).toBeNull()
+    }))
+
+  test("a Sonnet-builder run is a run of its own, and the round's scores and verdict stay between the two conditions", () =>
+    withCopy(async (folder, round) => {
+      const before = (await Effect.runPromise(buildBundle(folder))).rounds[0]
+      await mkdir(join(folder, round, "holyagent-sonnet"), { recursive: true })
+      for (const file of FILES)
+        await cp(
+          join(folder, round, "holyagent", file),
+          join(folder, round, "holyagent-sonnet", file),
+        )
+      await edit(join(folder, round, "holyagent-sonnet/manifest.json"), (manifest) => {
+        manifest["condition"] = "holyagent-sonnet"
+        manifest["runId"] = "holyagent-sonnet-web-r1"
+      })
+      const bundle = await Effect.runPromise(buildBundle(folder))
+      expect(bundle.runs.map((run) => run.condition).toSorted()).toEqual([
+        "baseline",
+        "holyagent",
+        "holyagent-sonnet",
+      ])
+      const arm = bundle.runs.find((run) => run.condition === "holyagent-sonnet")
+      expect(arm).toMatchObject({ id: `${round}/holyagent-sonnet`, judgeMean: null })
+      expect(arm?.captures[0]?.url).toContain(`/captures/${round}/holyagent-sonnet/`)
+      const after = bundle.rounds[0]
+      expect(after).toMatchObject({
+        verdict: before?.verdict,
+        scores: before?.scores,
+        gates: before?.gates,
+        holyagent: before?.holyagent,
+      })
+      expect(after?.origins.map((origin) => origin.condition)).toEqual([
+        "baseline",
+        "holyagent",
+        "holyagent-sonnet",
+      ])
+    }))
+
+  test("the round names the judge kit's commit and what each condition was built from", () =>
+    withCopy(async (folder, round) => {
+      const plain = (await Effect.runPromise(buildBundle(folder))).rounds[0]
+      expect(plain?.judgeKit).toBeNull()
+      const manifest = (await Bun.file(join(folder, round, "baseline/manifest.json")).json()) as {
+        hashes: { frontendDesign: string }
+      }
+      expect(plain?.origins).toEqual([
+        { condition: "baseline", version: null, ref: manifest.hashes.frontendDesign },
+        {
+          condition: "holyagent",
+          version: "0.5.1",
+          ref: "e05330150809a074e3c84527184578cd8193cf28",
+        },
+      ])
+      await edit(join(folder, round, "judge/scores.json"), (scores) => {
+        scores["judgeKit"] = { commit: KIT }
+      })
+      const stamped = (await Effect.runPromise(buildBundle(folder))).rounds[0]
+      expect(stamped?.judgeKit).toBe(KIT)
+      expect(stamped?.contentHash).not.toBe(plain?.contentHash)
+    }))
 })
 
 describe("a terminal round", () => {
@@ -334,5 +493,32 @@ describe("a round's verdict", () => {
     expect(verdictByMargin({ baseline: 804, holyagent: 644 })).toBe("baseline")
     expect(verdictByMargin({ baseline: 700, holyagent: 760 }, 80)).toBe("tie")
     expect(verdictByMargin({ baseline: null, holyagent: 760 })).toBeUndefined()
+  })
+})
+
+describe("the persisted rows", () => {
+  // The browser restores rows stored under SCHEMA_VERSION before the network answers, so a row
+  // shape that changes without a bump renders stale rows that lack the new fields and throws.
+  const keyPaths = (value: unknown, at = ""): Array<string> =>
+    value === null || typeof value !== "object" || Array.isArray(value)
+      ? [at]
+      : Object.entries(value).flatMap(([key, inner]) => keyPaths(inner, `${at}.${key}`))
+
+  test("a change to the row shape comes with a new schema version", async () => {
+    const { SCHEMA_VERSION } = await import("../src/db/collections.ts")
+    const bundle = await Effect.runPromise(buildBundle(rounds))
+    const paths = [
+      ...keyPaths(bundle.rounds[0], "round"),
+      ...keyPaths(
+        bundle.runs.find((run) => run.metrics !== null),
+        "run",
+      ),
+    ]
+    const shape = new Bun.CryptoHasher("sha256")
+      .update([...new Set(paths)].toSorted().join("\n"))
+      .digest("hex")
+      .slice(0, 12)
+    // A new shape takes a new version: update both together.
+    expect({ version: SCHEMA_VERSION, shape }).toEqual({ version: 5, shape: "5be41a18c827" })
   })
 })

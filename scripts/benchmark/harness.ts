@@ -5,12 +5,14 @@ import { stopGroup } from "../../packages/runtime/src/pi/browser-launch.ts"
 import { claudeArguments, type ConditionSetup, sessionEnvironment } from "./conditions.ts"
 import { HarnessFailed } from "./errors.ts"
 import {
+  type AgentTranscript,
   createMetricsReader,
   type Phase,
   type SessionMetrics,
   type StreamTiming,
 } from "./metrics.ts"
 import type { Loaded, Tokens } from "./schema.ts"
+import { copyTranscripts, projectsDirectory, readTranscripts } from "./transcripts.ts"
 
 /** What a harness is asked to run: one session in one folder. */
 export interface HarnessInput {
@@ -31,6 +33,12 @@ export interface HarnessInput {
   readonly env?: Readonly<Record<string, string>>
   /** Ends the session after this many turns (`--max-turns`); a round's runs set no limit. */
   readonly maxTurns?: number
+  /**
+   * Where to keep copies of the session's subagent transcripts (a run's `subagents/` folder):
+   * Claude Code deletes them when the session ends, so they are copied while it runs and read from
+   * the copies once it has. Absent for a session whose subagents are not measured.
+   */
+  readonly subagentsDirectory?: string
 }
 
 /** A session that ran to its end, whatever the agent achieved. */
@@ -173,15 +181,21 @@ const rateLimitEvent = Schema.decodeUnknownOption(RateLimitEvent)
  * Reads the stream-json output of a session, one event to a line. Lines that are not JSON or not an
  * event the benchmark reads are skipped: the stream carries many other events and its format is
  * Claude Code's, so unknown fields are expected and are not an error here. `timing` says when the
- * stream's bytes arrived, which gives the metrics their idle gaps.
+ * stream's bytes arrived, which gives the metrics their idle gaps. `transcripts` are the copies of
+ * the subagents' own records, which give each of their calls' final usage; `undefined` means none
+ * were looked for, and `[]` that none were found.
  */
-export const parseSession = (text: string, timing?: StreamTiming): SessionSummary => {
+export const parseSession = (
+  text: string,
+  timing?: StreamTiming,
+  transcripts?: ReadonlyArray<AgentTranscript>,
+): SessionSummary => {
   let loaded: Loaded | undefined
   let result: SessionSummary["result"]
   let rejected: SessionSummary["rejected"]
   let turns = 0
   let costUsd: number | null = null
-  const reader = createMetricsReader()
+  const reader = createMetricsReader({ transcripts: transcripts !== undefined })
   let offset = 0
   for (const line of text.split("\n")) {
     offset += Buffer.byteLength(line) + 1
@@ -226,6 +240,7 @@ export const parseSession = (text: string, timing?: StreamTiming): SessionSummar
       costUsd = value.total_cost_usd ?? null
     }
   }
+  for (const transcript of transcripts ?? []) reader.transcript(transcript)
   const metrics = reader.finish(timing)
   return {
     loaded,
@@ -304,11 +319,13 @@ export const classifySession = (summary: SessionSummary, end: ProcessEnd): Harne
 /**
  * The Claude Code harness: `claude -p` with the stream-json output, on the maintainer's own login.
  * The session is a process group of its own, so a timeout or an interrupt ends what it started too.
- * It is a `Bun.spawn` and not the Bun Shell, which cannot stop a process.
+ * It is a `Bun.spawn` and not the Bun Shell, which cannot stop a process. `sampleIntervalMs` is how
+ * often the stream's size is sampled and the subagents' transcripts are copied.
  */
 export const claudeHarness = (
   executable = "claude",
   env: Readonly<Record<string, string | undefined>> = process.env,
+  sampleIntervalMs: number = SAMPLE_INTERVAL_MS,
 ): Harness => ({
   name: "claude-code",
   version: Effect.tryPromise({
@@ -359,17 +376,41 @@ export const claudeHarness = (
             const bytes = Bun.file(input.sessionLog).size
             if (bytes !== samples.at(-1)?.bytes) samples.push({ atMs: Date.now() - began, bytes })
           }
-          const sampler = setInterval(sample, SAMPLE_INTERVAL_MS)
+          // The subagents' transcripts are copied on the same clock: Claude Code removes them when
+          // the session ends, so a copy made after it would find only the `meta.json` files.
+          const projects = projectsDirectory(env)
+          const keepTranscripts = () =>
+            input.subagentsDirectory === undefined
+              ? Promise.resolve(0)
+              : Effect.runPromise(copyTranscripts(projects, input.cwd, input.subagentsDirectory))
+          let copying: Promise<number> | undefined
+          const tick = () => {
+            sample()
+            copying ??= keepTranscripts().finally(() => {
+              copying = undefined
+            })
+          }
+          const sampler = setInterval(tick, sampleIntervalMs)
           void child.exited.then(
             async (exitCode) => {
               clearTimeout(timer)
               clearInterval(sampler)
               sample()
+              await copying
+              await keepTranscripts()
+              const transcripts =
+                input.subagentsDirectory === undefined
+                  ? undefined
+                  : await Effect.runPromise(readTranscripts(input.subagentsDirectory))
               const text = await Bun.file(input.sessionLog).text()
               resume(
                 Effect.succeed(
                   classifySession(
-                    parseSession(text, { samples, endMs: Date.now() - began, beganAtMs: began }),
+                    parseSession(
+                      text,
+                      { samples, endMs: Date.now() - began, beganAtMs: began },
+                      transcripts,
+                    ),
                     {
                       exitCode: timedOut ? null : exitCode,
                       timedOut,

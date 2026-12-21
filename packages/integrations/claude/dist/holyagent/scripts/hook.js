@@ -25902,10 +25902,13 @@ var evidenceEntries = (report) => {
   return entries;
 };
 var HAS_TEXT = /[\p{L}\p{N}]/u;
+var NUMBERED_RESTATEMENT = /^\s*((?:criteri(?:on|a)\s+)?#?\d+)\s*\(.*\)\s*$/is;
 var ownerOf = (entry, known, fallback) => {
   let bare;
   for (let at = entry.lastIndexOf(":");at > 0; at = entry.lastIndexOf(":", at - 1)) {
-    const keys = known.get(normalizedKey(entry.slice(0, at)));
+    const head = entry.slice(0, at);
+    const numbered = NUMBERED_RESTATEMENT.exec(head)?.[1];
+    const keys = known.get(normalizedKey(head)) ?? (numbered === undefined ? undefined : known.get(normalizedKey(numbered)));
     if (keys === undefined)
       continue;
     const support = entry.slice(at + 1).trim();

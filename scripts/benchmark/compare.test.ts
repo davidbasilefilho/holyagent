@@ -6,11 +6,15 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import {
+  byRoundName,
   compareCommand,
   COMPARISON_FILE,
+  describeRepeat,
   judgeOutcome,
+  readRound,
   readRounds,
   renderComparison,
+  repeatAdvice,
   ROUNDS_DIRECTORY,
 } from "./compare.ts"
 import type { SessionMetrics } from "./metrics.ts"
@@ -354,6 +358,73 @@ describe("the comparison of fixture rounds", () => {
       expect(older).not.toContain(label)
   })
 
+  test("a run with per-role spend and a render environment shows both rows, and other rounds have neither", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "benchmark-roles-"))
+    try {
+      await writeRound(dir, "m-roles", [
+        {
+          condition: "holyagent",
+          metrics: {
+            roles: {
+              root: {
+                agents: 1,
+                calls: 10,
+                input: 1,
+                cacheCreation5m: 0,
+                cacheCreation1h: 0,
+                cacheRead: 0,
+                output: 2,
+                costUsd: 1.5,
+              },
+              "holyagent:heavy-writer": {
+                agents: 5,
+                calls: 90,
+                input: 1,
+                cacheCreation5m: 0,
+                cacheCreation1h: 0,
+                cacheRead: 0,
+                output: 9,
+                costUsd: 4,
+              },
+            },
+          },
+          manifest: {
+            render: {
+              source: "playwright",
+              executable: null,
+              version: "136.0.7103.25",
+              headless: "launched",
+            },
+          },
+        },
+        {
+          condition: "baseline",
+          manifest: {
+            render: {
+              source: "none",
+              executable: null,
+              version: null,
+              headless: "failed",
+              detail: "no browser",
+            },
+          },
+        },
+      ])
+      const text = renderComparison(await Effect.runPromise(readRounds(dir)))
+      expect(text).toMatch(
+        /\| Cost by role\s+\| holyagent:heavy-writer \$4\.00, root \$1\.50\s+\| not recorded/,
+      )
+      expect(text).toMatch(
+        /\| Render browser\s+\| 136\.0\.7103\.25 \(playwright\), headless launch succeeded\s+\| none, headless launch failed: no browser/,
+      )
+      const older = (await render()).slice(0, (await render()).indexOf("## r7-measured"))
+      expect(older).not.toContain("Cost by role")
+      expect(older).not.toContain("Render browser")
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test("the telemetry aggregates show for HolyAgent and read none for the baseline", async () => {
     const text = await render()
     const tie = text.slice(text.indexOf("## r3-tie"), text.indexOf("## r4-unjudged"))
@@ -422,6 +493,135 @@ describe("the comparison of fixture rounds", () => {
   })
 })
 
+describe("the repeat rule", () => {
+  /** A round of two or three judged conditions, each scoring `scores[condition]` on every vision. */
+  const judged = async (
+    name: string,
+    scores: Partial<Record<Condition, number>>,
+    options: { readonly repeat?: number; readonly extra?: Record<string, unknown> } = {},
+  ) => {
+    const conditions = Object.keys(scores) as Array<Condition>
+    const base = aManifest("holyagent")
+    await writeRound(
+      root,
+      name,
+      conditions.map((condition) => ({
+        condition,
+        ...(options.repeat === undefined
+          ? {}
+          : { manifest: { cell: { ...aManifest(condition).cell, repeat: options.repeat } } }),
+      })),
+      {
+        scores: conditions.map((condition) =>
+          scoresOf(
+            `${condition}-web-r1`,
+            [1, 2, 3, 4, 5].map(() => scores[condition]!),
+          ),
+        ),
+      },
+    )
+    expect(base.cell.holyagent).not.toBe("none")
+    return Effect.runPromise(readRound(root, name))
+  }
+
+  test("calls for a second run when the judged conditions are under 50 points apart, with the command", async () => {
+    const advice = repeatAdvice(await judged("g-close", { holyagent: 780, baseline: 770 }))
+    expect(advice).toMatchObject({ needed: true, repeats: 1, closest: { gap: 10 } })
+    expect(advice?.command).toBe(
+      `bun scripts/benchmark/main.ts run --round g-close --holyagent ${"a".repeat(40)} --model opus --effort high --type web --repeats 2`,
+    )
+    expect(describeRepeat(advice!)).toContain("under 50: run a second repeat of each condition")
+    expect(describeRepeat(advice!)).toContain("--repeats 2")
+  })
+
+  test("stands on one run at a gap of 50 or more, and the boundary is exactly 50", async () => {
+    const at = repeatAdvice(await judged("g-at", { holyagent: 800, baseline: 750 }))
+    expect(at).toMatchObject({ needed: false, command: undefined, closest: { gap: 50 } })
+    expect(describeRepeat(at!)).toContain("one run of each condition stands")
+    const under = repeatAdvice(await judged("g-under", { holyagent: 799, baseline: 750 }))
+    expect(under?.needed).toBe(true)
+  })
+
+  test("asks for nothing once a second repeat is recorded", async () => {
+    const advice = repeatAdvice(
+      await judged("g-done", { holyagent: 780, baseline: 770 }, { repeat: 2 }),
+    )
+    expect(advice).toMatchObject({ needed: false, repeats: 2 })
+    expect(describeRepeat(advice!)).toContain("2 repeats are recorded")
+  })
+
+  test("reads the closest pair among three conditions and keeps the arm in the command", async () => {
+    const advice = repeatAdvice(
+      await judged("g-arm", { holyagent: 900, baseline: 700, "holyagent-sonnet": 880 }),
+    )
+    expect(advice?.closest).toMatchObject({ a: "holyagent", b: "holyagent-sonnet", gap: 20 })
+    expect(advice?.needed).toBe(true)
+    expect(advice?.command?.endsWith("--repeats 2 --sonnet-builders")).toBe(true)
+  })
+
+  test("says nothing of an invalid round, an unjudged one or one with a single condition", async () => {
+    const rounds = await Effect.runPromise(readRounds(root))
+    const named = (name: string) => rounds.find((round) => round.round === name)!
+    expect(repeatAdvice(named("r1-invalid"))).toBeUndefined()
+    expect(repeatAdvice(named("r4-unjudged"))).toBeUndefined()
+    expect(repeatAdvice(named("r7-measured"))).toBeUndefined()
+  })
+})
+
+describe("the Sonnet-builder arm in the comparison", () => {
+  test("adds its own column and judge line only for a round that ran it, with its gaps", async () => {
+    const arm = await mkdtemp(join(tmpdir(), "benchmark-arm-"))
+    try {
+      await writeRound(
+        arm,
+        "a-arm",
+        [{ condition: "holyagent" }, { condition: "baseline" }, { condition: "holyagent-sonnet" }],
+        {
+          scores: [
+            scoresOf("holyagent-web-r1", [900, 900, 900, 900, 900]),
+            scoresOf("baseline-web-r1", [700, 700, 700, 700, 700]),
+            scoresOf("holyagent-sonnet-web-r1", [850, 850, 850, 850, 850]),
+          ],
+        },
+      )
+      const text = renderComparison(await Effect.runPromise(readRounds(arm)))
+      expect(text).toContain("Sonnet-builder mean")
+      expect(text).toContain("850 (-50.0 to HolyAgent, +150.0 to baseline)")
+      expect(text).toContain(
+        "Judge mean of the Sonnet-builder condition: 850.0, -50.0 to HolyAgent, +150.0 to baseline.",
+      )
+      const without = renderComparison(await Effect.runPromise(readRounds(ROUNDS_DIRECTORY)))
+      expect(without).not.toContain("Sonnet-builder")
+    } finally {
+      await rm(arm, { recursive: true, force: true })
+    }
+  })
+
+  test("names the judge kit's commit where the scores carry it, and nothing where they do not", async () => {
+    const kit = await mkdtemp(join(tmpdir(), "benchmark-kit-"))
+    try {
+      await writeRound(kit, "k-kit", [{ condition: "holyagent" }, { condition: "baseline" }], {
+        scores: [
+          scoresOf("holyagent-web-r1", [800, 800, 800, 800, 800]),
+          scoresOf("baseline-web-r1", [700, 700, 700, 700, 700]),
+        ],
+      })
+      const path = join(kit, "k-kit", "judge", "scores.json")
+      const stored = JSON.parse(await readFile(path, "utf8"))
+      expect(renderComparison(await Effect.runPromise(readRounds(kit)))).not.toContain("Judge kit:")
+      await writeFile(
+        path,
+        json({ ...stored, judgeKit: { commit: "0123456789abcdef".repeat(2) + "01234567" } }),
+      )
+      expect(renderComparison(await Effect.runPromise(readRounds(kit)))).toContain(
+        "Judge kit: commit 0123456.",
+      )
+    } finally {
+      await rm(kit, { recursive: true, force: true })
+    }
+  })
+})
+
 describe("the committed rounds", () => {
   test("benchmark/comparison.md is what the command writes for them", async () => {
     const rounds = await Effect.runPromise(readRounds(ROUNDS_DIRECTORY))
@@ -434,5 +634,15 @@ describe("the committed rounds", () => {
     expect(text).toContain("HolyAgent timed out")
     expect(text).toContain("HolyAgent has 4 of 5 visions built: vision 5 scored 0")
     expect(text).toContain("tie: gap 9.3 is within the judge's margin of 25")
+  })
+})
+
+describe("round order", () => {
+  test("a two-digit round sorts after a one-digit one, so the newest is last", () => {
+    expect(["2026-12-web-10", "2026-12-web-4", "2026-12-web-9"].toSorted(byRoundName)).toEqual([
+      "2026-12-web-4",
+      "2026-12-web-9",
+      "2026-12-web-10",
+    ])
   })
 })

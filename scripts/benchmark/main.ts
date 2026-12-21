@@ -10,7 +10,8 @@
  * status --round <id> [--out <folder>] bun scripts/benchmark/main.ts briefs --version <visions-vN>
  * --model <model> --effort <level> [--out <folder>] bun scripts/benchmark/main.ts prompt --type
  * <type> [--judge] bun scripts/benchmark/main.ts judge-kit --round <id> [--out <folder>] bun
- * scripts/benchmark/main.ts agreement --round <id> [--rounds <folder>]
+ * scripts/benchmark/main.ts agreement --round <id> [--rounds <folder>] bun
+ * scripts/benchmark/main.ts repeats --round <id> [--out <folder>]
  */
 import { appendFile, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -27,6 +28,7 @@ import {
   ensureFrontendDesign,
   ensureHolyAgent,
   frontendDesignAt,
+  headCommit,
   loadStarter,
   REPOSITORY_ROOT,
 } from "./assets.ts"
@@ -38,13 +40,19 @@ import {
   PINS_FILE,
   requirePublished,
 } from "./briefs.ts"
-import { compareCommand } from "./compare.ts"
-import { baselineSetup, holyagentSetup, toolchainDirectories } from "./conditions.ts"
+import { compareCommand, describeRepeat, readRound, repeatAdvice } from "./compare.ts"
+import {
+  baselineSetup,
+  holyagentSetup,
+  holyagentSonnetSetup,
+  toolchainDirectories,
+} from "./conditions.ts"
 import { BenchmarkUsage } from "./errors.ts"
 import { exportRound } from "./export.ts"
 import { claudeHarness } from "./harness.ts"
 import { chromiumFor, liveKitHost, runJudgeKit } from "./judge-kit.ts"
 import { DEFAULT_PREFLIGHT_MODEL } from "./preflight.ts"
+import { probeRender } from "./render.ts"
 import { DEFAULT_MAX_WAIT_MINUTES, DEFAULT_TIMEOUT_MINUTES, runRound } from "./runner.ts"
 import type { ConditionPlan, RoundConfig } from "./runner.ts"
 import { EFFORTS } from "./schema.ts"
@@ -90,6 +98,7 @@ export const RUN_OPTIONS = {
   "max-wait-minutes": { type: "string", default: String(DEFAULT_MAX_WAIT_MINUTES) },
   claude: { type: "string", default: "claude" },
   "no-reuse": { type: "boolean", default: false },
+  "sonnet-builders": { type: "boolean", default: false },
   "skip-preflight": { type: "boolean", default: false },
   "preflight-model": { type: "string", default: DEFAULT_PREFLIGHT_MODEL },
   repo: { type: "string", default: REPOSITORY_ROOT },
@@ -202,6 +211,19 @@ const run = (argv: ReadonlyArray<string>) =>
         build: buildIdentity(holyagent),
         frontendDesignHash: undefined,
       },
+      // The Sonnet-builder condition runs with the HolyAgent build above: same plugin and commit,
+      // every subagent on the default tier. A round continued with the flag adds its runs.
+      ...(values["sonnet-builders"]
+        ? [
+            {
+              condition: "holyagent-sonnet",
+              holyagent: { version: holyagent.version, commit: holyagent.commit },
+              setup: holyagentSonnetSetup(holyagent.pluginDir, spec.holyagentSkill),
+              build: buildIdentity(holyagent),
+              frontendDesignHash: undefined,
+            } satisfies ConditionPlan,
+          ]
+        : []),
       {
         condition: "baseline",
         holyagent: "none",
@@ -243,6 +265,7 @@ const run = (argv: ReadonlyArray<string>) =>
       harness,
       prepare: prepareWorkspace,
       capture: captureFor(values.type),
+      render: () => probeRender(process.env),
       sleep: (ms) => Effect.sleep(ms),
       now: () => new Date(),
       log,
@@ -392,6 +415,7 @@ const judgeKit = (argv: ReadonlyArray<string>) =>
       out: resolve(values.out),
       env: process.env,
       chromium: chromiumFor(process.env),
+      commit: yield* headCommit(REPOSITORY_ROOT),
     })
   })
 
@@ -460,6 +484,35 @@ const status = (argv: ReadonlyArray<string>) =>
     return 0
   })
 
+/**
+ * Says whether a judged round needs a second run of each condition (the judged gap between two
+ * conditions is under 50 points) and prints the command that runs it. It reads the round from the
+ * runner's output folder, so it can run right after the judge's scores are written.
+ */
+const repeatsCommand = (argv: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { values } = yield* Effect.try({
+      try: () =>
+        parseArgs({
+          args: [...argv],
+          options: { round: { type: "string" }, out: { type: "string", default: DEFAULT_OUT } },
+          strict: true,
+        }),
+      catch: (cause) => usage(String(cause)),
+    })
+    const round = yield* flag("round", values.round)
+    if (!ROUND_NAME.test(round))
+      return yield* usage("--round is a short name of letters, digits, '.', '_' and '-'")
+    const record = yield* readRound(resolve(values.out), round)
+    const advice = repeatAdvice(record)
+    yield* Console.log(
+      advice === undefined
+        ? `${round}: not judged yet or invalid, so the repeat rule has nothing to compare`
+        : describeRepeat(advice),
+    )
+    return 0
+  })
+
 const view = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const { values } = yield* Effect.try({
@@ -503,13 +556,15 @@ const main = Effect.gen(function* () {
       return yield* compareCommand(rest)
     case "agreement":
       return yield* agreementCommand(rest)
+    case "repeats":
+      return yield* repeatsCommand(rest)
     case "view":
       return yield* view(rest)
     case "status":
       return yield* status(rest)
     default:
       return yield* usage(
-        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | compare | agreement --round <id> | view (see docs/maintain/benchmark.md)",
+        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | compare | agreement --round <id> | repeats --round <id> | view (see docs/maintain/benchmark.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))

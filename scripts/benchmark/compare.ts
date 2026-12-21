@@ -75,12 +75,22 @@ export interface RoundRecord {
 const io = <A>(path: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new BenchmarkFile({ path, cause }) })
 
+/**
+ * Orders round folders by name with their numbers read as numbers, so `2026-12-web-10` follows
+ * `2026-12-web-9` and the newest round is the last one.
+ *
+ * @example
+ *   ;["2026-12-web-10", "2026-12-web-9"].toSorted(byRoundName) // ["2026-12-web-9", "2026-12-web-10"]
+ */
+export const byRoundName = (a: string, b: string): number =>
+  a.localeCompare(b, "en", { numeric: true })
+
 const subfolders = (path: string) =>
   io(path, async () =>
     (await readdir(path, { withFileTypes: true }))
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
-      .toSorted(),
+      .toSorted(byRoundName),
   )
 
 /** Reads the margin the judge's report names ("the 25-point margin"), if it names one. */
@@ -125,6 +135,33 @@ const readRun = (dir: string, judge: JudgeRecord | undefined) =>
   })
 
 /**
+ * Reads one round folder, `<roundsDirectory>/<round>`: the layout of the committed rounds and of
+ * the runner's output folder alike, so a round that was judged and not yet exported reads the
+ * same.
+ */
+export const readRound = (roundsDirectory: string, round: string) =>
+  Effect.gen(function* () {
+    const dir = join(roundsDirectory, round)
+    const judge = yield* readJudge(dir)
+    const runs: Array<RunRecord> = []
+    for (const name of yield* subfolders(dir)) {
+      if (yield* fileExists(join(dir, name, MANIFEST_FILE)))
+        runs.push(yield* readRun(join(dir, name), judge))
+    }
+    runs.sort(
+      (a, b) =>
+        CONDITIONS.indexOf(a.manifest.condition) - CONDITIONS.indexOf(b.manifest.condition) ||
+        a.manifest.runId.localeCompare(b.manifest.runId),
+    )
+    return {
+      round,
+      invalid: yield* roundInvalidReason(roundsDirectory, round),
+      runs,
+      judge,
+    } satisfies RoundRecord
+  })
+
+/**
  * Reads every round folder under `roundsDirectory` (the committed copy `export` writes): each run
  * folder with a manifest, its capture, metrics and telemetry where it has them, the judge's scores
  * and report, and the round's invalid reason. Records are decoded strictly, so a damaged file fails
@@ -134,26 +171,8 @@ const readRun = (dir: string, judge: JudgeRecord | undefined) =>
 export const readRounds = (roundsDirectory: string) =>
   Effect.gen(function* () {
     const rounds: Array<RoundRecord> = []
-    for (const round of yield* subfolders(roundsDirectory)) {
-      const dir = join(roundsDirectory, round)
-      const judge = yield* readJudge(dir)
-      const runs: Array<RunRecord> = []
-      for (const name of yield* subfolders(dir)) {
-        if (yield* fileExists(join(dir, name, MANIFEST_FILE)))
-          runs.push(yield* readRun(join(dir, name), judge))
-      }
-      runs.sort(
-        (a, b) =>
-          CONDITIONS.indexOf(a.manifest.condition) - CONDITIONS.indexOf(b.manifest.condition) ||
-          a.manifest.runId.localeCompare(b.manifest.runId),
-      )
-      rounds.push({
-        round,
-        invalid: yield* roundInvalidReason(roundsDirectory, round),
-        runs,
-        judge,
-      })
-    }
+    for (const round of yield* subfolders(roundsDirectory))
+      rounds.push(yield* readRound(roundsDirectory, round))
     return rounds
   })
 
@@ -210,7 +229,84 @@ export const roundOutcome = (round: RoundRecord): Outcome => {
   return judgeOutcome(holyagent, baseline, round.judge?.margin)
 }
 
-const NAMES: Readonly<Record<Condition, string>> = { holyagent: "HolyAgent", baseline: "baseline" }
+/**
+ * The gap, in points of 1000, under which one run of each condition cannot tell two conditions
+ * apart: the maintainer's rule is a second run of each condition when the judged gap between the
+ * conditions is under this many points.
+ */
+export const REPEAT_GAP = 50
+
+/** What the repeat rule says about a judged round. */
+export interface RepeatAdvice {
+  readonly round: string
+  /** The most repeats any run of the round has. */
+  readonly repeats: number
+  /** Whether a second run of each condition is called for. */
+  readonly needed: boolean
+  /** The two conditions whose judged means are closest, and the gap between them. */
+  readonly closest: { readonly a: Condition; readonly b: Condition; readonly gap: number }
+  /** The command that runs repeat 2, when it is needed. */
+  readonly command: string | undefined
+}
+
+/**
+ * Applies the repeat rule to a round: with one repeat so far and two conditions whose judged means
+ * are under {@link REPEAT_GAP} points apart (any pair, when the Sonnet-builder condition ran too),
+ * a second run of each condition is called for. The command is the one that started the round with
+ * `--repeats 2`: the runs that are done are skipped, so only repeat 2 runs, and the options the
+ * first call had beyond these (`--out`, `--timeout-minutes`) are added by the person who runs it.
+ * Undefined for a round that is invalid or has fewer than two judged conditions.
+ */
+export const repeatAdvice = (round: RoundRecord): RepeatAdvice | undefined => {
+  if (round.invalid !== undefined) return undefined
+  const scored = CONDITIONS.flatMap((condition) => {
+    const score = conditionScore(round, condition)
+    return score === undefined ? [] : [{ condition, score }]
+  })
+  const [closest] = scored
+    .flatMap((a, index) =>
+      scored
+        .slice(index + 1)
+        .map((b) => ({ a: a.condition, b: b.condition, gap: Math.abs(a.score - b.score) })),
+    )
+    .toSorted((x, y) => x.gap - y.gap)
+  if (closest === undefined) return undefined
+  const repeats = Math.max(0, ...round.runs.map((run) => run.manifest.cell.repeat))
+  const needed = repeats < 2 && closest.gap < REPEAT_GAP
+  const built = round.runs.find((run) => run.manifest.cell.holyagent !== "none")?.manifest
+  const holyagent = built?.cell.holyagent
+  const command =
+    !needed || built === undefined || holyagent === undefined || holyagent === "none"
+      ? undefined
+      : `bun scripts/benchmark/main.ts run --round ${round.round} --holyagent ${holyagent.commit} --model ${built.cell.model} --effort ${built.cell.effort} --type ${built.cell.type} --repeats 2${
+          round.runs.some((run) => run.manifest.condition === "holyagent-sonnet")
+            ? " --sonnet-builders"
+            : ""
+        }`
+  return { round: round.round, repeats, needed, closest, command }
+}
+
+/** The advice of {@link repeatAdvice} as the commands print it. */
+export const describeRepeat = (advice: RepeatAdvice) => {
+  const { a, b, gap } = advice.closest
+  const closest = `the closest judged gap is ${oneDecimal(gap)} points (${NAMES[a]} and ${NAMES[b]})`
+  if (advice.repeats >= 2)
+    return `${advice.round}: ${advice.repeats} repeats are recorded, so no second run is called for; ${closest}.`
+  if (!advice.needed)
+    return `${advice.round}: ${closest}, at least ${REPEAT_GAP}, so one run of each condition stands.`
+  return [
+    `${advice.round}: ${closest}, under ${REPEAT_GAP}: run a second repeat of each condition, so each condition has more than one run:`,
+    advice.command === undefined
+      ? "  (the round has no HolyAgent run to read the command from)"
+      : `  ${advice.command}`,
+  ].join("\n")
+}
+
+const NAMES: Readonly<Record<Condition, string>> = {
+  holyagent: "HolyAgent",
+  baseline: "baseline",
+  "holyagent-sonnet": "HolyAgent (Sonnet builders)",
+}
 
 const oneDecimal = (value: number) => value.toFixed(1)
 
@@ -311,14 +407,33 @@ const totalCost = (round: RoundRecord, condition: Condition) => {
 const scoreText = (score: number | undefined) =>
   score === undefined ? NOT_RECORDED : String(Math.round(score))
 
-const crossRoundTable = (rounds: ReadonlyArray<RoundRecord>) =>
-  table(
+/**
+ * What the Sonnet-builder condition scored in a round, with its gap to each of the other two: its
+ * own column, shown only when a round ran it, so the rounds before it read as they did.
+ */
+const sonnetText = (round: RoundRecord) => {
+  const sonnet = conditionScore(round, "holyagent-sonnet")
+  if (forCondition(round, "holyagent-sonnet").length === 0) return "not run"
+  if (sonnet === undefined) return NOT_RECORDED
+  const gapTo = (condition: Condition) => {
+    const other = conditionScore(round, condition)
+    return other === undefined ? NOT_RECORDED : signed(sonnet - other)
+  }
+  return `${scoreText(sonnet)} (${gapTo("holyagent")} to HolyAgent, ${gapTo("baseline")} to baseline), cost ${totalCost(round, "holyagent-sonnet")}`
+}
+
+const signed = (value: number) => `${value >= 0 ? "+" : "-"}${oneDecimal(Math.abs(value))}`
+
+const crossRoundTable = (rounds: ReadonlyArray<RoundRecord>) => {
+  const sonnet = rounds.some((round) => forCondition(round, "holyagent-sonnet").length > 0)
+  return table(
     [
       "Round",
       "Valid",
       "Evaluator",
       "HolyAgent mean",
       "Baseline mean",
+      ...(sonnet ? ["Sonnet-builder mean"] : []),
       "Outcome",
       "Visions built, HolyAgent / baseline",
       "Cost, HolyAgent / baseline",
@@ -330,12 +445,14 @@ const crossRoundTable = (rounds: ReadonlyArray<RoundRecord>) =>
       round.judge === undefined ? NOT_RECORDED : round.judge.evaluation.evaluator.kind,
       scoreText(conditionScore(round, "holyagent")),
       scoreText(conditionScore(round, "baseline")),
+      ...(sonnet ? [sonnetText(round)] : []),
       describeOutcome(roundOutcome(round)),
       `${perCondition(round, "holyagent", builtText)} / ${perCondition(round, "baseline", builtText)}`,
       `${totalCost(round, "holyagent")} / ${totalCost(round, "baseline")}`,
       `${perCondition(round, "holyagent", (run) => run.manifest.exit.status)} / ${perCondition(round, "baseline", (run) => run.manifest.exit.status)}`,
     ]),
   )
+}
 
 /**
  * What a run is called in a column: its condition, and its run id when the condition has several
@@ -398,6 +515,25 @@ const modelCostText = (run: RunRecord) => {
     .toSorted((a, b) => a[0].localeCompare(b[0]))
     .map(([name, spend]) => `${name} ${money(spend.costUsd)}`)
     .join(", ")
+}
+
+/** What each role (the main agent, each subagent type) cost, priced from the calls' tokens. */
+const rolesText = (run: RunRecord) => {
+  const roles = run.metrics?.roles
+  if (roles === undefined) return NOT_RECORDED
+  return Object.entries(roles)
+    .toSorted((a, b) => a[0].localeCompare(b[0]))
+    .map(([role, spend]) => `${role} ${money(spend.costUsd)}`)
+    .join(", ")
+}
+
+/** The browser the run's capture used: its version, how it was found and whether it launched. */
+const renderText = (run: RunRecord) => {
+  const { render } = run.manifest
+  if (render === undefined) return NOT_RECORDED
+  return render.headless === "launched"
+    ? `${render.version ?? "unknown version"} (${render.source}), headless launch succeeded`
+    : `${render.source}, headless launch failed: ${render.detail ?? "no detail"}`
 }
 
 /**
@@ -550,6 +686,14 @@ const runTable = (round: RoundRecord) => {
       row("Cache read tokens", tokenCell("cacheRead")),
       row("Token scope", tokenScope),
       row("Subagents", subagentsText),
+      ...rowsIf(
+        runs.some((run) => run.metrics?.roles !== undefined),
+        row("Cost by role", rolesText),
+      ),
+      ...rowsIf(
+        runs.some((run) => run.manifest.render !== undefined),
+        row("Render browser", renderText),
+      ),
       row("Wakes of the main agent", (run) =>
         run.metrics === undefined ? NOT_RECORDED : String(run.metrics.wakes),
       ),
@@ -623,9 +767,18 @@ const judgeLines = (round: RoundRecord) => {
   ]
   if (judge.evaluation.derivedFrom !== undefined)
     lines.push(`Scores converted from an earlier record: ${judge.evaluation.derivedFrom}.`)
+  if (judge.evaluation.judgeKit !== undefined)
+    lines.push(`Judge kit: commit ${judge.evaluation.judgeKit.commit.slice(0, 7)}.`)
   if (holyagent !== undefined && baseline !== undefined)
     lines.push(
       `Judge means: HolyAgent ${oneDecimal(holyagent)}, baseline ${oneDecimal(baseline)}, a gap of ${oneDecimal(Math.abs(holyagent - baseline))}.`,
+    )
+  const sonnet = conditionScore(round, "holyagent-sonnet")
+  if (sonnet !== undefined)
+    lines.push(
+      `Judge mean of the Sonnet-builder condition: ${oneDecimal(sonnet)}${
+        holyagent === undefined ? "" : `, ${signed(sonnet - holyagent)} to HolyAgent`
+      }${baseline === undefined ? "" : `, ${signed(sonnet - baseline)} to baseline`}.`,
     )
   const stated = statedVerdict(round)
   if (stated !== undefined) lines.push(`Verdict stated in the judge's report: ${stated}.`)
@@ -683,7 +836,8 @@ export const writeComparison = (roundsDirectory: string, file: string) =>
 /**
  * The `compare` command: `compare [--rounds <folder>] [--to <file>]`. It writes the comparison of
  * every round under the rounds folder (`benchmark/rounds` of this repository by default) to
- * `benchmark/comparison.md` (or `--to`), so a new round needs only the command run again.
+ * `benchmark/comparison.md` (or `--to`), so a new round needs only the command run again, and says
+ * whether the newest round needs a second run (see {@link repeatAdvice}).
  */
 export const compareCommand = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
@@ -699,7 +853,12 @@ export const compareCommand = (argv: ReadonlyArray<string>) =>
         }),
       catch: (cause) => new BenchmarkUsage({ detail: String(cause) }),
     })
-    const count = yield* writeComparison(resolve(values.rounds), resolve(values.to))
-    yield* Console.log(`compared ${count} rounds into ${resolve(values.to)}`)
+    const rounds = yield* readRounds(resolve(values.rounds))
+    yield* writeText(resolve(values.to), renderComparison(rounds))
+    yield* Console.log(`compared ${rounds.length} rounds into ${resolve(values.to)}`)
+    // The repeat rule is for the newest round, the one just exported; the file does not carry it.
+    const newest = rounds.at(-1)
+    const advice = newest === undefined ? undefined : repeatAdvice(newest)
+    if (advice !== undefined) yield* Console.log(describeRepeat(advice))
     return 0
   })

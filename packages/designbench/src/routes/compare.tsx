@@ -7,6 +7,7 @@ import { Delta, differenceOf } from "../components/delta.tsx"
 import { HideInvalid } from "../components/hide-invalid.tsx"
 import { ConditionName, GateMark, SHOWN_CONDITIONS } from "../components/outcome.tsx"
 import { Page, PageHead, Section } from "../components/page.tsx"
+import { Provenance } from "../components/provenance.tsx"
 import { RoundPicker } from "../components/round-picker.tsx"
 import { SizePicker } from "../components/round/captures.tsx"
 import { Block } from "../components/skeleton.tsx"
@@ -149,6 +150,19 @@ function ComparePage() {
       <ViewTransition key={key} enter="vt-swap" exit="vt-swap" default="none">
         <div className="flex flex-col gap-14">
           <Section id="outcomes" title="How the run means moved">
+            <ul aria-label="What each round's scores rest on" className="flex flex-col gap-1">
+              {compared.map((round) => (
+                <li
+                  key={round.id}
+                  className={cn(
+                    "flex flex-wrap items-baseline gap-x-3",
+                    round.judge === null && "hidden",
+                  )}>
+                  <span className="t-label font-semibold">{round.id}</span>
+                  <Provenance round={round} />
+                </li>
+              ))}
+            </ul>
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-12">
               <Trend
                 rounds={compared}

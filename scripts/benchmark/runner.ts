@@ -19,7 +19,16 @@ import type { Harness } from "./harness.ts"
 import type { SessionMetrics } from "./metrics.ts"
 import { preflightCondition, type PreflightOptions } from "./preflight.ts"
 import { findReusable, type Reusable, type Wanted } from "./reuse.ts"
-import type { Attempt, BuildIdentity, CaptureReport, Cell, Condition, Manifest } from "./schema.ts"
+import type {
+  Attempt,
+  BuildIdentity,
+  CaptureReport,
+  Cell,
+  Condition,
+  Manifest,
+  RenderEnvironment,
+} from "./schema.ts"
+import { loadsHolyAgent } from "./schema.ts"
 import {
   CACHE_DIR,
   copyRunFolder,
@@ -47,6 +56,7 @@ import {
   WORKSPACE_TELEMETRY,
   writeRound,
 } from "./telemetry.ts"
+import { SUBAGENTS_DIR } from "./transcripts.ts"
 import { clearSetupPosture, writeSetupPosture } from "./workspace.ts"
 
 /** One condition of a round: what its sessions load and how its cell names HolyAgent. */
@@ -143,6 +153,12 @@ export interface RunnerDeps {
    * asks for nothing.
    */
   readonly browser?: () => SessionBrowser | undefined
+  /**
+   * Probes the browser capture and the judge's kit use: the executable found, its version and
+   * whether a headless launch succeeded. Each run's manifest records the answer; absent records
+   * none.
+   */
+  readonly render?: () => Effect.Effect<RenderEnvironment>
   /** Captures a finished run's gates and files. */
   readonly capture: (input: {
     readonly runId: string
@@ -246,6 +262,11 @@ const metricsWarnings = (metrics: SessionMetrics, status: string) => [
         `warning: ${metrics.permissionDenials.total} tool calls were denied (${Object.keys(metrics.permissionDenials.byTool).join(", ")}); read session.jsonl`,
       ]
     : []),
+  ...(metrics.transcripts !== undefined && metrics.transcripts.missing > 0
+    ? [
+        `warning: ${metrics.transcripts.missing} of ${metrics.subagents.spawned} subagents left no transcript to copy, so their output tokens and cost are measured from the stream alone`,
+      ]
+    : []),
 ]
 
 /** A stop that left no record: the run is repeated when the round is called again. */
@@ -305,7 +326,7 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
       // A HolyAgent run records its own hook and CLI telemetry: this folder opts the workspace in,
       // so the runtime records into it and not into the account's telemetry (the agent and the
       // person running the round take no step). The baseline has no HolyAgent to record.
-      if (plan.condition === "holyagent")
+      if (loadsHolyAgent(plan.condition))
         yield* ensureDirectory(join(workspace, WORKSPACE_TELEMETRY))
       // The session starts set up the way a person who installed the condition has it.
       yield* writeSetupPosture(workspace, plan.setup)
@@ -320,7 +341,8 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
         setup: plan.setup,
         timeoutMs: config.timeoutMs,
         settingsFile,
-        env: { ...sessionExtras(cache), ...a11y.env },
+        env: { ...sessionExtras(cache), ...a11y.env, ...plan.setup.environment },
+        subagentsDirectory: join(dir, SUBAGENTS_DIR),
       })
       yield* clearSetupPosture(workspace, plan.setup)
       const attemptEnded = deps.now()
@@ -381,6 +403,7 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
       const status = broken.length > 0 ? "isolation-violation" : outcome.status
       const detail = broken.length > 0 ? broken.join("; ") : outcome.detail
       const wanted = wantedRun(config, deps, plan, repeat)
+      const render = deps.render === undefined ? undefined : yield* deps.render()
       const manifest: Manifest = {
         schemaVersion: 1,
         runId,
@@ -400,6 +423,7 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
         tokens: outcome.tokens,
         costUsd: outcome.costUsd,
         ...(outcome.loaded === undefined ? {} : { loaded: outcome.loaded }),
+        ...(render === undefined ? {} : { render }),
         attempts,
       }
       // The measurements go first: a run counts as finished once its manifest is there, and the
@@ -414,8 +438,9 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
       // Then the telemetry: the stream's measurements beside the run's own HolyAgent records. Like
       // the metrics, a record that cannot be written is logged and never fails the run.
       yield* Effect.gen(function* () {
-        const collected =
-          plan.condition === "holyagent" ? yield* collectRecords(dir, workspace) : false
+        const collected = loadsHolyAgent(plan.condition)
+          ? yield* collectRecords(dir, workspace)
+          : false
         const records = collected ? yield* readRunRecords(dir) : []
         yield* writeRunTelemetry(
           dir,
@@ -429,7 +454,7 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
             records,
           }),
         )
-        if (plan.condition === "holyagent" && status === "completed" && records.length === 0)
+        if (loadsHolyAgent(plan.condition) && status === "completed" && records.length === 0)
           yield* deps.log(
             `${runId}: warning: no HolyAgent telemetry was recorded, so the run's hooks and CLI left no records`,
           )

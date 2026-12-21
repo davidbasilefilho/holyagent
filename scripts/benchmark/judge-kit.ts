@@ -112,6 +112,21 @@ export const toolEnvironment = (
 
 // --- tool versions -------------------------------------------------------------------------
 
+const KitRecord = Schema.Struct({ commit: Schema.optionalKey(Schema.String) })
+
+/**
+ * The commit a round's judge kit recorded in `<trace>/kit.json`, or `undefined` when the round was
+ * judged by a kit that recorded none (or the folder is not there).
+ */
+export const readKitCommit = (trace: string) =>
+  Effect.tryPromise(() => Bun.file(join(trace, KIT_FILE)).text()).pipe(
+    Effect.flatMap(
+      Schema.decodeUnknownEffect(Schema.fromJsonString(KitRecord), { onExcessProperty: "ignore" }),
+    ),
+    Effect.map((record) => record.commit),
+    Effect.orElseSucceed(() => undefined),
+  )
+
 /** What the kit found installed: the exact versions the judge writes in its report. */
 export interface ToolVersions {
   /** The version of browser-use, for example `1.0.12`. */
@@ -550,6 +565,8 @@ export interface JudgeKitOptions {
   readonly chromium: string | undefined
   /** The shuffle that orders the labels. */
   readonly shuffle?: <T>(items: Array<T>) => Array<T>
+  /** The commit of this repository the kit runs from, recorded in `kit.json` and printed. */
+  readonly commit?: string
 }
 
 /** What the kit does to the machine, for a test to replace. */
@@ -604,7 +621,7 @@ export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
         yield* io(join(trace, KIT_FILE), () =>
           Bun.write(
             join(trace, KIT_FILE),
-            `${JSON.stringify({ ...versions, range: BROWSER_USE_RANGE, frame: { maxDimension: MAX_FRAME_DIMENSION, maxBytes: MAX_FRAME_BYTES, qualities: FRAME_QUALITIES } }, null, 2)}\n`,
+            `${JSON.stringify({ ...versions, ...(options.commit === undefined ? {} : { commit: options.commit }), range: BROWSER_USE_RANGE, frame: { maxDimension: MAX_FRAME_DIMENSION, maxBytes: MAX_FRAME_BYTES, qualities: FRAME_QUALITIES } }, null, 2)}\n`,
           ),
         )
         // Released after the browser and its daemon, which write frames until they are stopped.
@@ -664,7 +681,7 @@ export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
                     ),
               )
               for (const line of [
-                `judge kit for ${options.round}`,
+                `judge kit for ${options.round}${options.commit === undefined ? "" : ` @ ${options.commit.slice(0, 7)}`}`,
                 `tool: browser-use ${versions.browserUse} (browser-harness ${versions.browserHarness}) on CPython ${versions.python}, range ${BROWSER_USE_RANGE}; write this line in the judge report`,
                 "blinded sites, one server each on 127.0.0.1:",
                 ...sites.map((site) => `  ${site.label} ${site.url}`),

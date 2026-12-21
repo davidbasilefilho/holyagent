@@ -308,6 +308,13 @@ export const EVALUATOR_KINDS = ["judge", "human", "rule"] as const
 /** The kind of an evaluator. */
 export type EvaluatorKind = (typeof EVALUATOR_KINDS)[number]
 
+/** The judge kit a judge was run with: the commit of this repository whose `judge-kit.ts` ran. */
+export const JudgeKit = Schema.Struct({
+  commit: Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/)),
+})
+/** The judge kit a judge was run with. */
+export type JudgeKit = typeof JudgeKit.Type
+
 /**
  * The scores one evaluator gave the runs of a round: `judge/scores.json` of a round, or
  * `human/<id>.json`. A judge and each human are separate files, and their scores are never blended.
@@ -330,6 +337,8 @@ export const Evaluation = Schema.Struct({
   }),
   blinding: Schema.optionalKey(Schema.Record(Name, Name)),
   derivedFrom: Schema.optionalKey(Text),
+  /** The judge kit the scores were made with, stamped when the round is exported. */
+  judgeKit: Schema.optionalKey(JudgeKit),
   runs: Schema.Array(RunScores).check(Schema.isMinLength(1)),
 }).check(
   Schema.makeFilter((evaluation) => {
@@ -476,6 +485,19 @@ export const decodeEvaluation = (path: string, text: string) =>
     Schema.fromJsonString(Evaluation),
     options,
   )(text).pipe(Effect.mapError((error) => new RecordInvalid({ path, detail: error.message })))
+
+/**
+ * The text of a `judge/scores.json` with the judge kit it was made with written in: the same text
+ * when it names a kit already, and a refusal when it is not a valid evaluation.
+ */
+export const stampJudgeKit = (path: string, text: string, kit: JudgeKit) =>
+  decodeEvaluation(path, text).pipe(
+    Effect.map((evaluation) =>
+      evaluation.judgeKit === undefined
+        ? `${JSON.stringify({ ...JSON.parse(text), judgeKit: kit }, null, 2)}\n`
+        : text,
+    ),
+  )
 
 /**
  * Decodes the JSON text of a reference file, refusing anything but what {@link REFERENCE_RULE}

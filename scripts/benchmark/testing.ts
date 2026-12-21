@@ -20,7 +20,7 @@ export const aManifest = (condition: Condition, overrides: Partial<Manifest> = {
   round: "r1",
   condition,
   cell: {
-    holyagent: condition === "holyagent" ? { version: "0.5.0", commit: "a".repeat(40) } : "none",
+    holyagent: condition !== "baseline" ? { version: "0.5.0", commit: "a".repeat(40) } : "none",
     harness: { name: "claude-code", version: "2.1.346" },
     model: "opus",
     effort: "high",

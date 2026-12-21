@@ -21017,10 +21017,12 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
     gap = false;
   }
   return entries;
-}, HAS_TEXT, ownerOf = (entry, known, fallback) => {
+}, HAS_TEXT, NUMBERED_RESTATEMENT, ownerOf = (entry, known, fallback) => {
   let bare;
   for (let at = entry.lastIndexOf(":");at > 0; at = entry.lastIndexOf(":", at - 1)) {
-    const keys = known.get(normalizedKey(entry.slice(0, at)));
+    const head = entry.slice(0, at);
+    const numbered = NUMBERED_RESTATEMENT.exec(head)?.[1];
+    const keys = known.get(normalizedKey(head)) ?? (numbered === undefined ? undefined : known.get(normalizedKey(numbered)));
     if (keys === undefined)
       continue;
     const support = entry.slice(at + 1).trim();
@@ -21268,6 +21270,7 @@ var init_report = __esm(() => {
   EVIDENCE_HEADING = /^\s*evidence:\s*$/i;
   LIST_MARKER = /^(?:[-*+\u2022]\s+|\d+[.)]\s+|\[[ xX]\]\s+)+/;
   HAS_TEXT = /[\p{L}\p{N}]/u;
+  NUMBERED_RESTATEMENT = /^\s*((?:criteri(?:on|a)\s+)?#?\d+)\s*\(.*\)\s*$/is;
   PROMPT_LINE = /^Role: \S+ \(\S+\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/;
   Started = Struct({
     type: Literal2("started"),

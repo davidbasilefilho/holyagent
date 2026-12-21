@@ -7,13 +7,15 @@ import { Effect } from "effect"
 import { MAX_PATH_LENGTH } from "../repo-paths.ts"
 import { REPOSITORY_ROOT } from "./assets.ts"
 import { BenchmarkFile, BenchmarkUsage } from "./errors.ts"
-import { copyTrace, TRACE_DIR } from "./judge-kit.ts"
+import { copyTrace, readKitCommit, TRACE_DIR } from "./judge-kit.ts"
+import { stampJudgeKit } from "./scores.ts"
 import {
   CAPTURE_FILE,
   CAPTURES_DIR,
   ensureDirectory,
   pathExists,
   listRuns,
+  readTextIfExists,
   MANIFEST_FILE,
   METRICS_FILE,
   removePath,
@@ -74,6 +76,24 @@ const REFERENCING = /\.(?:html?|css|[cm]?[jt]sx?|json|map|svg|txt|webmanifest|xm
 
 /** What a round's committed folder keeps of the round itself, besides its runs. */
 const ROUND_FILES = ["round.json", ROUND_TELEMETRY_FILE]
+
+/** The file of the judge folder that holds the judge's scores. */
+const SCORES_FILE = "scores.json"
+
+/**
+ * Writes the commit the judge kit recorded into the committed scores, so a round's scores name the
+ * code that judged them. A round with no scores, or judged by a kit that recorded no commit, stays
+ * as it is.
+ */
+const stampKit = (trace: string, scores: string) =>
+  Effect.gen(function* () {
+    const commit = yield* readKitCommit(trace)
+    if (commit === undefined) return
+    const text = yield* readTextIfExists(scores)
+    if (text === undefined) return
+    const stamped = yield* stampJudgeKit(scores, text, { commit })
+    if (stamped !== text) yield* io(scores, () => writeFile(scores, stamped))
+  })
 
 const io = <A>(path: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new BenchmarkFile({ path, cause }) })
@@ -136,6 +156,7 @@ export const exportRound = (out: string, round: string, to: string) =>
     const judge = join(out, round, "judge")
     yield* copyIfThere(judge, join(target, "judge"), (source) => source !== join(judge, TRACE_DIR))
     yield* copyTrace(join(judge, TRACE_DIR), join(target, "judge", TRACE_DIR))
+    yield* stampKit(join(judge, TRACE_DIR), join(target, "judge", SCORES_FILE))
     return written
   })
 

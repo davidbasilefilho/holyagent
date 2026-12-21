@@ -20,6 +20,7 @@ import type {
   StreamSlice,
   StreamTotals,
 } from "./schema.ts"
+import { loadsHolyAgent } from "./schema.ts"
 import {
   pathExists,
   listRuns,
@@ -163,7 +164,7 @@ export interface RunTelemetryInput {
  * says in place of a summary; its iterations carry the stream part only.
  */
 export const buildRunTelemetry = (input: RunTelemetryInput): RunTelemetry => {
-  const recorded = input.condition === "holyagent"
+  const recorded = loadsHolyAgent(input.condition)
   const split = attribute(input.records, input.startedAtMs, input.phases)
   return {
     schemaVersion: 1,
