@@ -65,6 +65,24 @@ const readJson = async <T>(file: string): Promise<T> =>
 interface Versioned {
   readonly version: string
 }
+/**
+ * The versions in the two manifests of each published Codex plugin below `root`, the portable
+ * `plugin.json` and the `.codex-plugin/plugin.json` overlay, which the Codex build writes from the
+ * root package.json.
+ */
+const publishedCodexVersions = async (root: string): Promise<ReadonlyArray<string>> =>
+  Promise.all(
+    SKILL_CATEGORIES.flatMap(({ name }) =>
+      ["plugin.json", ".codex-plugin/plugin.json"].map(
+        async (file) =>
+          (
+            (await Bun.file(
+              join(root, `packages/integrations/codex/dist/${name}`, file),
+            ).json()) as Versioned
+          ).version,
+      ),
+    ),
+  )
 
 const bump = (input: string, kind: BumpKind) =>
   Effect.runSync(
@@ -374,12 +392,14 @@ describe("the command line", () => {
 
 describe("a bump followed by one build", () => {
   // The build bundles the repository it sits in, so the test runs it in a copy of the sources. The
-  // installed dependencies are linked, not copied, and the built plugin and Pi package are left
-  // out: the build makes them again. The eval runs' temporary folder (`evals/run.sh`) is left out
-  // too: a run in progress keeps sockets there, which cannot be copied.
+  // installed dependencies are linked, not copied, and the built plugin, the published Codex plugins
+  // and the Pi package are left out: the build makes them again. The eval runs' temporary folder
+  // (`evals/run.sh`) is left out too: a run in progress keeps sockets there, which cannot be copied.
   const SKIPPED = ["node_modules", ".git", ".holyagent"]
   const BUILT = [
-    ...["claude", "pi"].map((name) => join(repository, `packages/integrations/${name}/dist`)),
+    ...["claude", "codex", "pi"].map((name) =>
+      join(repository, `packages/integrations/${name}/dist`),
+    ),
     join(repository, "packages/integrations/pi/dist-standalone"),
   ]
   const EVAL_TEMP = join(repository, ".e")
@@ -425,8 +445,9 @@ describe("a bump followed by one build", () => {
         }
       }
       const { to } = await Effect.runPromise(bumpVersions(copy, "minor"))
-      // The same two builds, in the same order, as the `build` task.
-      for (const name of ["claude", "pi"]) {
+      // The same builds, in the same order, as the `build` task after its skill payload, which no
+      // version reaches.
+      for (const name of ["codex", "claude", "pi"]) {
         const build =
           await $`${process.execPath} ${join(copy, `packages/integrations/${name}/build.ts`)}`
             .nothrow()
@@ -456,6 +477,7 @@ describe("a bump followed by one build", () => {
           ].map(versionOf),
         ),
         codex: await codexManifestVersions(copy),
+        publishedCodex: await publishedCodexVersions(copy),
         marketplace: marketplace.plugins.map(({ version }) => version),
         lockfile: Object.values(lock.workspaces).flatMap(({ version }) => version ?? []),
       }).toEqual({
@@ -464,6 +486,7 @@ describe("a bump followed by one build", () => {
           () => to,
         ),
         codex: Array.from({ length: 1 + SKILL_CATEGORIES.length }, () => to),
+        publishedCodex: Array.from({ length: 2 * SKILL_CATEGORIES.length }, () => to),
         marketplace: Array.from({ length: 1 + CATEGORY_MANIFESTS.length }, () => to),
         lockfile: Array.from({ length: VERSION_COPIES.length }, () => to),
       })
@@ -543,6 +566,7 @@ describe("the repository's versions", () => {
         .version,
       "Pi standalone package.json": (await readJson<Versioned>(PI_STANDALONE_MANIFEST)).version,
       "Codex plugin.json": await codexManifestVersions(repository),
+      "published Codex plugin.json": await publishedCodexVersions(repository),
     }
     const expected: typeof copies = {
       ...Object.fromEntries(VERSION_COPIES.map((file) => [file, source])),
@@ -553,6 +577,7 @@ describe("the repository's versions", () => {
       "Pi package.json": source,
       "Pi standalone package.json": source,
       "Codex plugin.json": [source, ...SKILL_CATEGORIES.map(() => source)],
+      "published Codex plugin.json": SKILL_CATEGORIES.flatMap(() => [source, source]),
     }
     expect(copies).toEqual(expected)
   })
