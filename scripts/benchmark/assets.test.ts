@@ -35,6 +35,19 @@ const scratch = async (use: (dir: string) => Promise<void>) => {
 }
 
 describe("the versioned inputs", () => {
+  test("the current web prompt and starter are tide-v3 and web-v2, with the check:a11y script", async () => {
+    expect([PROMPT_VERSION, STARTER_VERSION]).toEqual(["tide-v3", "web-v2"])
+    const manifest: { scripts: Record<string, string> } = JSON.parse(
+      await readFile(join(starterDirectory(STARTER_VERSION), "package.json"), "utf8"),
+    )
+    expect(manifest.scripts["check:a11y"]).toContain("check-a11y.ts")
+    // The starter before it had no such script, and a round that ran it still reads it so.
+    const first: { scripts: Record<string, string> } = JSON.parse(
+      await readFile(join(starterDirectory("web-v1"), "package.json"), "utf8"),
+    )
+    expect(first.scripts["check:a11y"]).toBeUndefined()
+  })
+
   test("the prompt and the starter still hash to what their version pinned", async () => {
     const prompt = await Effect.runPromise(loadPrompt(PROMPT_VERSION))
     expect(prompt.hash).toBe(PINNED_HASHES[PROMPT_VERSION] ?? "")
