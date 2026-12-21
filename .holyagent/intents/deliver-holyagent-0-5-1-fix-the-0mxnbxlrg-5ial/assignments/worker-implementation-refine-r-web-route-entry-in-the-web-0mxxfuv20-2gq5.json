@@ -1,0 +1,61 @@
+{
+  "id": "assignment-0mxxfuv20-2gq5",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of a web-design skill requirement change",
+    "kind": "writer"
+  },
+  "slug": "refine-r-web-route-entry-in-the-web",
+  "objective": "Refine R-WEB-ROUTE-ENTRY in the web-design skill from the maintainer's web-4 notes and his React rules: a route change gives the outgoing main content a short matching exit (the reverse of the entry, for example fading out or sinking slightly) before or as the incoming content enters, so navigation reads as one continuous move; the first page load has only the entry. Keep everything else in the requirement (transform and opacity only, interruptible, off under reduced motion, the page's one load moment, checked on a frame partway through). Where it fits, the capture checklist (R-WEB-CAPTURE-FRAMES) asks for a frame partway through a route change. Follow the requirements skill at .claude/skills/requirements/SKILL.md: edit packages/runtime/src/instructions/requirements/skills/web-design/SKILL.md, then translate into every family listed in FAMILIES in packages/runtime/src/instructions/families.ts, each by its own guide.md, and update REQUIREMENT_COVERAGE in packages/runtime/src/instructions/coverage.ts where a phrase changes. Keep the skill's line budget (scripts or tests that enforce it say the limit). Rebuild the generated plugin with `bunx --no-install mise run build` (put /tmp/claude-0/s/524566509227/scratchpad/bin first on PATH for bun 1.5 and mise).",
+  "state": "Running",
+  "scope": [
+    "packages/runtime/src/instructions/requirements/skills/web-design/SKILL.md",
+    "packages/runtime/src/instructions/*/skills/web-design/SKILL.md",
+    "packages/runtime/src/instructions/coverage.ts",
+    "generated plugin output under packages/integrations/*/dist*, .claude-plugin and .agents (rebuilt, not hand-edited)"
+  ],
+  "constraints": [
+    "Validation runs in CI: run locally only the targeted tests for what you change (requirements, coverage, instructions, skill line budget, plugin build tests), plus bun check, bun lint and bun fmt --check with --no-script.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report your changed paths.",
+    "Write as the repository's AGENTS.md says: human-first prose, no mention of agents or sessions in the skill text beyond what the skill already does."
+  ],
+  "criteria": [
+    {
+      "text": "R-WEB-ROUTE-ENTRY states the matching exit on a route change and keeps the entry rules; every listed family's web-design skill translates it and the coverage entries hold",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The requirements, coverage, instructions and skill-budget tests pass, and the rebuilt plugin output matches the sources",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bun check, bun lint and bun fmt --check pass and the change stays within the web-design skill, coverage and generated output",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations",
+    ".claude-plugin",
+    ".agents"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T15:37:25.176Z"
+  },
+  "createdAt": "2026-12-21T15:37:25.176Z"
+}
