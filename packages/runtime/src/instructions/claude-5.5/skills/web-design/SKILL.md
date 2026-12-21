@@ -5,7 +5,7 @@ description: "@catalog"
 
 # Web design
 
-Rules for pages and web apps, judged on what renders: the visual direction, the systems, the semantics and the capture floor.
+Rules for the UI and UX of pages and web apps, judged on what renders: the visual direction, the systems, the semantics and the capture floor. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task.
 
 <!-- design-core -->
 
@@ -23,6 +23,7 @@ Rules for pages and web apps, judged on what renders: the visual direction, the 
 ### Systems, not values
 
 - Space, type size, shadow and opacity come from small scales. For space, for example 4, 8, 12, 16, 24, 32, 48, 64 and 96, with no adjacent steps closer than about 25%. Symptom: near-identical gaps or one-off sizes in the capture. (default)
+- Alignment is checked on every capture along the edges and baselines that elements share: the left and right edges of stacked blocks, the tops of blocks side by side, and across a row the text baselines and the centers of icons and labels. An element a few pixels off its neighbors' line is a defect unless the offset is deliberate and visible as such; measure element boxes where a tool allows instead of trusting the eye. Symptom: a label, icon, badge or column header off its neighbors' line, or two blocks of one kind starting at different offsets.
 - Two font weights. Hierarchy comes from weight and color before size, with at most three text colors, and holds in grayscale before color is added. (default)
 - Judge the design system on its quality as well as its consistency: a palette and type with a distinctive, lively character chosen for this brief, not a safe default that reads as lifeless. Every color on the page belongs to one set. Check it by listing the palette and comparing each color in the captures against it; a stray color outside the set is a defect.
 - Body text measure is 65 to 75 characters, and a line never spans a wide screen. A serif body face tolerates a somewhat longer measure but wants extra leading compared with a sans. (default)
@@ -33,12 +34,16 @@ Rules for pages and web apps, judged on what renders: the visual direction, the 
 
 - One primary action per view, visibly dominant over the rest.
 - A destructive action is confirmed or undoable (behavior check), and it is not a big red button by default: the strong styling sits inside its confirmation, so capture the confirmation step.
+- A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, since a dropdown adds a step to a choice that fits one press; a sort button cycles ascending, descending and off. A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
+- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
+- An item with a dropdown menu also opens its actions as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it. It is an alternative route and never the only one, since the visible trigger and the keyboard still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
 
 ### Semantics and input
 
 - Buttons act and links navigate. A control that navigates is a link and one that acts is a button. (behavior check)
 - Icon-only buttons have an accessible label, and a tooltip on hover and focus where a pointer exists.
 - Focus is visible on every interactive element in a keyboard traversal. An outline is never removed without a visible replacement.
+- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it, and where the control has no fill at rest the indicator neither runs past the control toward its container's ends nor curves round the corners of a shape nobody sees. A tooltip sits clear of its control, with a gap, and never touches its edge or a border. The focus ring is the exception, an outline by design offset outside. Symptom: a border outside a hovered or selected control, a tab indicator curving at both ends over the page, a tooltip pressed against a border.
 - Forms accept paste, use the input type and autofill hint that fit each field, and never block the user. (behavior check)
 - After a failed submit, each error sits inline beside its field and focus moves to the first one. Capture that frame.
 - A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content. (behavior check)
@@ -48,9 +53,7 @@ Rules for pages and web apps, judged on what renders: the visual direction, the 
 
 - Truncation, long words, an empty state and very long content render without overflow, overlap or a broken layout.
 - On a phone, fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it. Symptom: a title or control under a bar or tray mid-scroll.
-- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list.
-- Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge.
-- A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title.
+- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list. Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge. A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title.
 - State that should survive a reload or a share lives in the URL: reload and open the copied URL fresh, and the same view returns. (behavior check)
 
 ### Motion
@@ -68,14 +71,11 @@ The brief's own words win over this list. Unless the brief asks for it, and with
 
 - identical icon-card grids and hero metric tiles
 - a card-kit page: look-alike rounded panels, one corner radius whatever an element's rank, the same faint shadow on every panel, and gradients as ornament
-- picking out one word or phrase of a headline with italics, bold or another color
-- gradient text and side-stripe borders
-- glass as decoration (preference)
-- emoji as icons
+- emoji as icons, gradient text, side-stripe borders, picking out one word or phrase of a headline with italics, bold or another color, and glass as decoration (preference)
 - a newspaper front page (hairline rules, square corners, dense multi-column text) for a subject that is not editorial (preference)
 - default-kit trimmings that show up regardless of subject: a trailing arrow on links and buttons, monospace captions on small data, off-black fills used in place of true black, labels shaped as a capitalized word, a dash and a fragment, and metadata strung together with dots
 - a warm paper-cream ground with a high-contrast serif and a terracotta accent, which has become a generated-page signature, or a near-black ground with one lone neon or red-orange accent (preference)
 
 ## Capture checklist
 
-For a new page or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture at phone, tablet and desktop widths. For each, capture light and dark, reduced motion on, and 200% text zoom; also a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action, a failed form submit, the unscrolled view at a desktop viewport of 1440 by 900, a frame partway through the entry transition of a load and, where the page has routes, one partway through a route change, the main view at desktop width with each side panel scrolled to its end, each popover, menu, sheet and dialog open, a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing. Add, at phone width, the main task mid-gesture with the work object and its source both in view.
+For a new page or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture at phone, tablet and desktop widths. For each, capture light and dark, reduced motion on, and 200% text zoom; also a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action, a failed form submit, the unscrolled view at a desktop viewport of 1440 by 900, a frame partway through the entry transition of a load and, where the page has routes, one partway through a route change, the main view at desktop width with each side panel scrolled to its end, each popover, menu, sheet and dialog open, a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing. Add, at phone width, the main task mid-gesture with the work object and its source both in view. Also capture a control at rest, hovered (where a pointer exists), selected, and selected while hovered with its tooltip showing, a few-state control before and after one press and, where an item has a dropdown menu, its context menu open at the pointer.
