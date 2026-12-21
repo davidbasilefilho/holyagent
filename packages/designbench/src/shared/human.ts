@@ -35,6 +35,39 @@ export interface HumanEvaluation {
   readonly marks: Readonly<Record<Versus, number>>
 }
 
+/** Who leads in one human evaluation, read from how its visions were marked against the baseline. */
+export interface HumanLead {
+  /**
+   * `holyagent` when more comparisons went to HolyAgent than to the baseline, `baseline` for the
+   * reverse, `tie` for an even count.
+   */
+  readonly verdict: "holyagent" | "baseline" | "tie"
+  readonly better: number
+  readonly equal: number
+  readonly worse: number
+  /** How many comparisons the evaluator marked in all. */
+  readonly total: number
+}
+
+/**
+ * The lead of a human evaluation, the counterpart of the judge's verdict: the evaluator's own marks
+ * (better, equal, worse than the baseline) decide it, a mark each group of each vision, so a person
+ * who finds HolyAgent better more often than worse puts it ahead.
+ *
+ * @example
+ *   humanLead(evaluation) // { verdict: "baseline", better: 6, equal: 2, worse: 12, total: 20 }
+ */
+export const humanLead = (evaluation: HumanEvaluation): HumanLead => {
+  const { better, equal, worse } = evaluation.marks
+  return {
+    verdict: better > worse ? "holyagent" : worse > better ? "baseline" : "tie",
+    better,
+    equal,
+    worse,
+    total: better + equal + worse,
+  }
+}
+
 const tally = (rows: ReadonlyArray<ScoreRow>): Readonly<Record<Versus, number>> =>
   Object.fromEntries(
     VERSUS.map((mark) => [mark, rows.filter((row) => row.versus === mark).length]),

@@ -23,7 +23,9 @@ Use the release channel or version I asked for: latest, dev or an
 exact version. If I gave none, ask me and recommend latest. In
 managed Codex Cloud, ask nothing and use latest.
 
-Resolve the channel once to an exact VERSION with
+A channel is followed, not frozen: install and configure the
+channel itself, so each later release on it reaches me. Only to pick
+the guides, read its current VERSION with
 npm view holyagent@CHANNEL version.
 
 Read INSTALL.md at the holyagent-VERSION tag and follow it:

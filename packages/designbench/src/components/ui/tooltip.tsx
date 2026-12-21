@@ -10,16 +10,22 @@ export function Hint({
   label,
   children,
   side = "top",
+  offset = 8,
 }: {
   readonly label: string
   readonly children: ReactElement
   readonly side?: "top" | "bottom" | "left" | "right"
+  /**
+   * The gap in pixels between the control and the tip; raise it to clear an edge beside the
+   * control.
+   */
+  readonly offset?: number
 }) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger render={children} />
       <Tooltip.Portal>
-        <Tooltip.Positioner sideOffset={8} side={side} className="z-[80]">
+        <Tooltip.Positioner sideOffset={offset} side={side} className="z-[80]">
           <Tooltip.Popup className="tip rounded-md bg-ink px-2 py-1 text-[0.75rem] font-semibold text-bg shadow-panel">
             {label}
           </Tooltip.Popup>

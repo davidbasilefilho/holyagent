@@ -80,6 +80,26 @@ export interface RoundRow {
   readonly contentHash: string
 }
 
+/** What a run's session did beyond its tokens, read from its `metrics.json`. */
+export interface RunMetrics {
+  /** Results the session wrote after its first: each woke the main agent again. */
+  readonly wakes: number
+  readonly subagents: { readonly spawned: number; readonly failed: number }
+  /**
+   * The stream's silences of a minute or more: how many and how long in all; `null` when it could
+   * not be timed.
+   */
+  readonly idle: { readonly gaps: number; readonly seconds: number } | null
+}
+
+/** The token counts of a run's session, every model together. */
+export interface RunTokens {
+  readonly input: number
+  readonly output: number
+  readonly cacheCreation: number
+  readonly cacheRead: number
+}
+
 /** One run of a round: a condition's session and what capture and the judge made of it. */
 export interface RunRow {
   readonly id: string
@@ -91,7 +111,15 @@ export interface RunRow {
   readonly model: string
   readonly effort: string
   readonly exit: { readonly status: string; readonly detail: string | null }
+  /** The session's turns: the sum its `metrics.json` gives, else the manifest's count. */
   readonly turns: number
+  readonly tokens: RunTokens
+  /** The session's measurements; `null` for a run recorded before `metrics.json` existed. */
+  readonly metrics: RunMetrics | null
+  /**
+   * What the tokens would cost at API prices. The runs use a subscription, so this is not what was
+   * paid.
+   */
   readonly costUsd: number | null
   readonly startedAt: string
   readonly endedAt: string
