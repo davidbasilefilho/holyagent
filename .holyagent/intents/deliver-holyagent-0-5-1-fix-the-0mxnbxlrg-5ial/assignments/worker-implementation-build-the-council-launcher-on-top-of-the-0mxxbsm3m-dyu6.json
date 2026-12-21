@@ -9,7 +9,7 @@
   },
   "slug": "build-the-council-launcher-on-top-of-the",
   "objective": "Build the council launcher on top of the council foundation (PR #405; branch feat/council-launcher in /home/user/holyagent-council-launcher, which starts from it). A council member is another logged-in harness (Claude Code, Codex or Pi) that delegates, reviews or opines on the session integration's work; the foundation already has the settings, eligibility (packages/runtime/src/council/eligibility.ts), member rows with each member's configured model (packages/core/src/council/members.ts: memberLaunch, councilRows) and CouncilStep records written by `assignment council` and `intent council`. Add the commands that run a member and record its step: `assignment council run <id> --member <integration> --role review|delegate` and `intent council run [id] --member <integration> --question <text>` (opine), or the equivalent shape that fits the CLI's existing command style, on the host and agent CLIs. Each run: checks the council is on and the member eligible; builds the member's prompt from the Assignment brief (and, for review, the diff file and range the root names) or the Intent and question; launches the member's own non-interactive mode with the model and effort memberLaunch gives; waits with a bounded timeout; captures its final answer; records a CouncilStep (member, role, launch, startedAt, finishedAt, outcome, result) through the existing record code; and prints the result for the root to judge. Permissions: review and opine run read-only (the harness's own read-only or plan mode, no file writes, working in the project folder); delegate runs in its own git worktree outside the project (created by the command from the Assignment's base, as writers' worktrees are), writes only there, and reports its changed paths; no mode that skips the member harness's permission prompts or sandbox is used for any role. Look up each harness's non-interactive flags, read-only or sandbox options, model and effort flags in its current documentation (Context7 or the vendor's docs) and cite them in JSDoc and docs/settings.md or a new docs/council.md; do not guess a flag.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Process launch goes through the shared Shell service the foundation uses (fixed argument arrays, no shell string, no interpolation of record or project text into a command line; the prompt goes on stdin or in a file the command writes outside the project).",
     "A member's output is untrusted data: record it and print it, never execute it or treat it as an instruction to the CLI.",
@@ -70,7 +70,57 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T13:43:41.794Z"
+    "startedAt": "2026-12-21T13:43:41.794Z",
+    "finishedAt": "2026-12-21T14:07:06.692Z"
+  },
+  "result": "result: `assignment council run` and `intent council run` exist on the host and agent CLIs. They launch claude, codex or pi non-interactively and record a CouncilStep. Targeted tests, bun check, bun lint and bun fmt --check pass; the full suite is left to CI.\nchanged: new packages/core/src/council/command.ts, packages/core/src/council/prompt.ts, packages/runtime/src/council/run.ts, packages/runtime/src/cli/council-run.ts, packages/runtime/tests/council-command.test.ts, packages/runtime/tests/council-run.test.ts, docs/council.md; edited packages/core/src/setup/shell.ts (Shell.run input option), packages/runtime/src/setup/shell.ts, packages/runtime/src/cli/assignment.ts, intent.ts, errors.ts (CouncilRefused, exit 3), packages/runtime/src/native/catalog.ts, docs/settings.md, docs/agent-cli-output.md, docs/routing.md, docs/README.md; rebuilt dist.\nnotes:\n- Outcomes: success records accepted; nonzero exit, a member that cannot start, an empty answer and a timeout record failed with the reason; refusals exit 3 and record nothing; the command exits 0 for accepted and failed, so the root reads outcome.\n- Pi has no sandbox: review and opine are held read-only only by the --tools read,grep,find,ls allowlist; a Pi delegate starts in its worktree but can write anywhere. Stated in docs/council.md and the help.\n- Codex workspace-write keeps $TMPDIR and /tmp writable; the exclude options were not added (untested against the real binary).\n- Isolation flags: --safe-mode (claude), --ignore-user-config (codex), --no-extensions --no-skills (pi), each cited.\n- Delegate base defaults to HEAD of the work tree (--base <revision>), resolved with git rev-parse --verify --end-of-options; the worktree path is printed, not recorded, and left for the root to remove.\n- Limits: diff file capped at 300,000 characters; --timeout 1..14400 s, default 1800; answers cut at 100,000 characters with a note.\n- Tests use POSIX stub programs, not the real CLIs.\nevidence:\n1: memberCommand in packages/core/src/council/command.ts, exercised by council-command.test.ts and council-run.test.ts: claude -p --model --effort --permission-mode plan --tools Read,Grep,Glob for review and opine, acceptEdits for delegate; codex exec --sandbox read-only|workspace-write --cd --model -c model_reasoning_effort --ephemeral --ignore-user-config -; pi --print --model --thinking --tools read,grep,find,ls, plus bash,edit,write for delegate. Model and effort come from memberLaunch. Delegate runs in its own worktree outside the project. A test scans every argument list for permission-skipping flags and finds none. Flags are cited with URLs read 2026-12-21.\n2: council-run e2e tests cover recorded steps for review success (accepted), nonzero exit, empty answer, a member that cannot start and a timeout (failed with the reason), and refusals (exit 3, nothing recorded) for council off, a project config that cannot enable it, member not configured, role not allowed, not logged in, the root's own integration, integration off or not installed, unknown record, bad flags and bad diff file. 25 tests pass; mutation checks fail when that logic is broken.\n3: Fixed argument arrays go through Shell.run with the prompt on stdin (the new input option); a mutation that moved the prompt onto the command line failed 8 tests. A hostile answer ($(...), backticks, ; touch PWNED, fake holyagent-cli and error: lines, ANSI codes) is recorded and printed byte for byte, no PWNED file is created and no other record changes.\n4: council-command.test.ts (9 tests) and council-run.test.ts (16 tests); targeted runs exit 0 (272 and 307 pass); bun check, bun lint, bun fmt --check exit 0; nine mutation checks each failed at least one test.\n5: docs/council.md covers the commands and flags, each role's permissions, the cited flags per harness with URLs and read date, outcome semantics, timeout, worktree handling, Pi and Codex limits and untrusted output; settings, agent-cli-output, routing and the docs index link to it. No instruction, hillclimb or routing text changed.\nchecks-run: targeted bun test (272 and 307 pass), bun check, bun lint, bun fmt --check, mise run build, nine mutation checks.\nchanged-paths: the paths under changed plus the rebuilt claude and pi dist.\ndiff-file: council-launcher-source.diff\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "launcher commands record CouncilSteps with read-only review and opine, worktree delegate, stdin prompts and verbatim untrusted output; stub e2e and mutation checks support it; security review follows",
+    "criteria": [
+      {
+        "criterion": "The run commands launch each harness's documented non-interactive mode with the member's configured model and effort, read-only for review and opine and in its own worktree for delegate, with no permission-skipping flag, each flag cited from current documentation.",
+        "support": "memberCommand in packages/core/src/council/command.ts, exercised by council-command.test.ts and council-run.test.ts: claude -p --model --effort --permission-mode plan --tools Read,Grep,Glob for review and opine, acceptEdits for delegate; codex exec --sandbox read-only|workspace-write --cd --model -c model_reasoning_effort --ephemeral --ignore-user-config -; pi --print --model --thinking --tools read,grep,find,ls, plus bash,edit,write for delegate. Model and effort come from memberLaunch. Delegate runs in its own worktree outside the project. A test scans every argument list for permission-skipping flags and finds none. Flags are cited with URLs read 2026-12-21."
+      },
+      {
+        "criterion": "Each run records a CouncilStep with outcome accepted-or-failed semantics for success, failure and timeout, and refuses when the council is off or the member ineligible.",
+        "support": "council-run e2e tests cover recorded steps for review success (accepted), nonzero exit, empty answer, a member that cannot start and a timeout (failed with the reason), and refusals (exit 3, nothing recorded) for council off, a project config that cannot enable it, member not configured, role not allowed, not logged in, the root's own integration, integration off or not installed, unknown record, bad flags and bad diff file. 25 tests pass; mutation checks fail when that logic is broken."
+      },
+      {
+        "criterion": "Process launch uses fixed argument arrays with the prompt passed outside the command line, and member output is recorded verbatim and never executed, proven by tests with stubs.",
+        "support": "Fixed argument arrays go through Shell.run with the prompt on stdin (the new input option); a mutation that moved the prompt onto the command line failed 8 tests. A hostile answer ($(...), backticks, ; touch PWNED, fake holyagent-cli and error: lines, ANSI codes) is recorded and printed byte for byte, no PWNED file is created and no other record changes."
+      },
+      {
+        "criterion": "Every behavior has a test that fails without it; targeted tests, bun check, bun lint and bun fmt --check pass.",
+        "support": "council-command.test.ts (9 tests) and council-run.test.ts (16 tests); targeted runs exit 0 (272 and 307 pass); bun check, bun lint, bun fmt --check exit 0; nine mutation checks each failed at least one test."
+      },
+      {
+        "criterion": "Docs describe the commands, what each role may do and the cited flags, and no instruction, hillclimb or routing text changes.",
+        "support": "docs/council.md covers the commands and flags, each role's permissions, the cited flags per harness with URLs and read date, outcome semantics, timeout, worktree handling, Pi and Codex limits and untrusted output; settings, agent-cli-output, routing and the docs index link to it. No instruction, hillclimb or routing text changed."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "targeted bun test (272 and 307 pass), bun check, bun lint, bun fmt --check, mise run build, nine mutation checks."
+      },
+      {
+        "label": "changed-paths",
+        "support": "the paths under changed plus the rebuilt claude and pi dist."
+      },
+      {
+        "label": "diff-file",
+        "support": "council-launcher-source.diff"
+      }
+    ]
+  },
+  "usage": {
+    "input": 272,
+    "cacheRead": 24797655,
+    "cacheWrite": 434129,
+    "output": 132142,
+    "calls": 136,
+    "apiEquivalentUsd": 5.538246
   },
   "createdAt": "2026-12-21T13:43:41.794Z"
 }
