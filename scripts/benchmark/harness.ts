@@ -222,7 +222,7 @@ export const parseSession = (text: string, timing?: StreamTiming): SessionSummar
         text: value.result ?? "",
         apiErrorStatus: value.api_error_status ?? null,
       }
-      turns = value.num_turns ?? 0
+      turns += value.num_turns ?? 0
       costUsd = value.total_cost_usd ?? null
     }
   }

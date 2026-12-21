@@ -35,9 +35,9 @@
         "costUsd": 15.844727700000007
       }
     },
-    "turns": 21,
+    "turns": 220,
     "wakes": 13,
-    "durationMs": 139165,
+    "durationMs": 1494018,
     "apiMs": 12187525,
     "subagents": {
       "spawned": 15,

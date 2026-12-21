@@ -35,7 +35,8 @@ export const WIDTHS = [375, 768, 1280] as const
 
 /**
  * The desktop viewport whose unscrolled first view the web judge opens (from `judge-web-v4`), where
- * an empty band or a sparse page shows. It is not captured, but a judge's note may name it.
+ * an empty band or a sparse page shows; from `judge-web-v5` it is the second check after 1280 px.
+ * It is not captured, but a judge's note may name it.
  */
 export const FIRST_VIEW_WIDTH = 1440
 

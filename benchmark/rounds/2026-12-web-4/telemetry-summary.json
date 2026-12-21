@@ -42,11 +42,11 @@
           "cacheCreation": 1388071,
           "cacheRead": 68276758
         },
-        "turns": 1,
+        "turns": 95,
         "wakes": 8,
         "subagentsSpawned": 7,
         "permissionDenials": 0,
-        "durationMs": 5707,
+        "durationMs": 774945,
         "idleMs": 135118
       },
       "holyagent": {
@@ -188,11 +188,11 @@
           "cacheCreation": 2849967,
           "cacheRead": 118013285
         },
-        "turns": 21,
+        "turns": 220,
         "wakes": 13,
         "subagentsSpawned": 15,
         "permissionDenials": 1,
-        "durationMs": 139165,
+        "durationMs": 1494018,
         "idleMs": 185178
       },
       "holyagent": {
@@ -668,11 +668,11 @@
           "cacheCreation": 1388071,
           "cacheRead": 68276758
         },
-        "turns": 1,
+        "turns": 95,
         "wakes": 8,
         "subagentsSpawned": 7,
         "permissionDenials": 0,
-        "durationMs": 5707,
+        "durationMs": 774945,
         "idleMs": 135118
       },
       "holyagent": {
@@ -813,11 +813,11 @@
           "cacheCreation": 2849967,
           "cacheRead": 118013285
         },
-        "turns": 21,
+        "turns": 220,
         "wakes": 13,
         "subagentsSpawned": 15,
         "permissionDenials": 1,
-        "durationMs": 139165,
+        "durationMs": 1494018,
         "idleMs": 185178
       },
       "holyagent": {
@@ -1291,11 +1291,11 @@
         "cacheCreation": 4238038,
         "cacheRead": 186290043
       },
-      "turns": 22,
+      "turns": 315,
       "wakes": 21,
       "subagentsSpawned": 22,
       "permissionDenials": 1,
-      "durationMs": 144872,
+      "durationMs": 2268963,
       "idleMs": 320296
     },
     "holyagent": {
