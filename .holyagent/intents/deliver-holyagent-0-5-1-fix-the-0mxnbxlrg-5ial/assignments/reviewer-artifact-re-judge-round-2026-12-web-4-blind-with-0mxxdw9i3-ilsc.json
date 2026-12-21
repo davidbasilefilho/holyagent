@@ -9,7 +9,7 @@
   },
   "slug": "re-judge-round-2026-12-web-4-blind-with",
   "objective": "Re-judge round 2026-12-web-4 blind with the new judge prompt judge-web-v5 and rubric web-v4: score the two web builds A and B (five Tide visions each), driving the live sites only through the browser-use CLI in the judge kit's browser and reading screenshots with your own vision, and write judge/report.md and judge/scores.json in the shape the prompt asks for.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The two sites served by the running judge kit, the composed judge prompt (it embeds the vision briefs and the rubric) and the blinded capture material of each run, at the paths the launch prompt gives",
     "Output only: judge/report.md and judge/scores.json of the scratch round folder the launch prompt names, and screenshots under its shots folder; browser-use writes the trace itself"
@@ -62,7 +62,57 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T14:42:31.323Z"
+    "startedAt": "2026-12-21T14:42:31.323Z",
+    "finishedAt": "2026-12-21T15:17:59.749Z"
+  },
+  "result": "result: Blind judge pass of round 2026-12-web-4 on rubric web-v4 with judge-web-v5 done: build A 659, build B 755, Verdict B.\nnotes: the judge saw runId in capture.json (blindness disclosure, recorded in the report's Blinding line); note ids were placed in the element text and moved into an id key on unblinding; the B2 pointer drag is unverified.\nevidence:\n1: scores.json (schemaVersion, rubric web-v4, two runs) scores every vision of A and B on all five groups in steps of 50 with one evidence line each naming width, interaction and result, plus ranked element notes.\n2: report.md \"How the visions were judged\" covers 1280x800 as the main view, the unscrolled 1440x900 first view, design-system character and stray colour, the entry transition checked on reload, and group comparisons that follow the scores.\n3: report.md opens with the kit tool line verbatim, one mean line per vision, the build means 659 and 755, \"Verdict B\" and a judge-report line.\n4: report.md \"Trace recordings per vision\" lists session-20261221-144334 (242 frames) per vision and names the raw cdp flows (viewport, reduced motion, reloads, hover, pointer and keyboard drag, Tab, Escape).\n5: report.md \"Blindness\" lists what was read (the live sites, the composed prompt, the two materials folders) and discloses the runId seen in capture.json, unused for scoring.\nthe paths of report.md and scores.json: benchmark/rounds/2026-12-web-4/rejudge-web-v4/report.md and scores.json (written first to the judge output folder, then unblinded and recorded on feat/benchmark-judge-web-v5).\nthe trace recordings listing per vision: trace/kit.json and trace/recordings/session-20261221-144334 (242 frames) cover all five visions of both builds at 1280, 768, 375 and 1440.\nthe tool line: \"tool: browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18, range >=1.0.0,<2.0.0\" opens report.md.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Scores, report and trace present and recorded; agreement computed (8 of 20), which drives the web-v5 iteration.",
+    "criteria": [
+      {
+        "criterion": "report.md and scores.json follow judge-web-v5 and rubric web-v4: every vision of A and B scored on all five groups (look, arrangement, adapts, feel, brief) as integers in steps of 50 from 0 to 1000, each with one line of evidence naming the width, the interaction and the visible result, plus ranked element notes",
+        "support": "scores.json (schemaVersion, rubric web-v4, two runs) scores every vision of A and B on all five groups in steps of 50 with one evidence line each naming width, interaction and result, plus ranked element notes."
+      },
+      {
+        "criterion": "The evidence covers what judge-web-v5 asks: the desktop view at 1280 px as the main view (sparse views, narrow columns, wasted space), the unscrolled first view at 1440 by 900 as a second check, the design system's character and any stray colour, whether each route plays an entry transition on load, and group comparisons consistent with the scores",
+        "support": "report.md \"How the visions were judged\" covers 1280x800 as the main view, the unscrolled 1440x900 first view, design-system character and stray colour, the entry transition checked on reload, and group comparisons that follow the scores."
+      },
+      {
+        "criterion": "The report carries the kit tool line verbatim, one line per vision and per build mean computed from scores.json as the prompt's step 8 says, a Verdict line and a judge-report line",
+        "support": "report.md opens with the kit tool line verbatim, one mean line per vision, the build means 659 and 755, \"Verdict B\" and a judge-report line."
+      },
+      {
+        "criterion": "Every flow the report claims to have used through the tool has recorded actions in the trace, and the report lists each vision with the recordings that cover it; flows done through raw cdp (drag, hover, viewport, reduced motion) are named as such",
+        "support": "report.md \"Trace recordings per vision\" lists session-20261221-144334 (242 frames) per vision and names the raw cdp flows (viewport, reduced motion, reloads, hover, pointer and keyboard drag, Tab, Escape)."
+      },
+      {
+        "criterion": "Blindness held: the report states what was read, and nothing outside the sites, the composed prompt and the two materials folders",
+        "support": "report.md \"Blindness\" lists what was read (the live sites, the composed prompt, the two materials folders) and discloses the runId seen in capture.json, unused for scoring."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "the paths of report.md and scores.json",
+        "support": "benchmark/rounds/2026-12-web-4/rejudge-web-v4/report.md and scores.json (written first to the judge output folder, then unblinded and recorded on feat/benchmark-judge-web-v5)."
+      },
+      {
+        "label": "the trace recordings listing per vision",
+        "support": "trace/kit.json and trace/recordings/session-20261221-144334 (242 frames) cover all five visions of both builds at 1280, 768, 375 and 1440."
+      },
+      {
+        "label": "the tool line",
+        "support": "\"tool: browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18, range >=1.0.0,<2.0.0\" opens report.md."
+      }
+    ]
+  },
+  "usage": {
+    "input": 346,
+    "cacheRead": 29983946,
+    "cacheWrite": 496876,
+    "output": 146797,
+    "calls": 171,
+    "apiEquivalentUsd": 6.454561
   },
   "createdAt": "2026-12-21T14:42:31.323Z"
 }
