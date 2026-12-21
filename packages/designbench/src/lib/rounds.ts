@@ -1,8 +1,24 @@
 import type { RoundRow } from "../shared/data.ts"
+import { isDeprecated } from "../shared/deprecated.ts"
 
 /** The rounds oldest first, the order an iteration runs in. */
 export const chronological = (rounds: ReadonlyArray<RoundRow>): ReadonlyArray<RoundRow> =>
   rounds.toSorted((a, b) => a.startedAt.localeCompare(b.startedAt))
+
+/**
+ * The rounds in the order the list shows them: the current rounds first, the deprecated ones after
+ * them, and each part by time, newest first unless `newestFirst` is false.
+ */
+export const listed = (
+  rounds: ReadonlyArray<RoundRow>,
+  newestFirst: boolean,
+): ReadonlyArray<RoundRow> => {
+  const ordered = newestFirst ? chronological(rounds).toReversed() : chronological(rounds)
+  return [
+    ...ordered.filter((round) => !isDeprecated(round.id)),
+    ...ordered.filter((round) => isDeprecated(round.id)),
+  ]
+}
 
 /** The rounds a page shows: all of them, or only the valid ones when invalid rounds are hidden. */
 export const visibleRounds = (
