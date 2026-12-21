@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mxxd0czl-b59s",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.debugging",
+  "role": {
+    "name": "debugger of a Windows-only intermittent state test",
+    "kind": "writer"
+  },
+  "slug": "find-why-terminal-sweep-authority",
+  "objective": "Find why 'terminal sweep authority retains the marker after revocation' (packages/core/src/state/migration-worktrees.test.ts) failed once on the Windows CI job with expect(allowed).toBe(false) receiving true after 19 s, and passed on the next run of the same code, and fix the cause so the test is deterministic on every platform.",
+  "state": "Running",
+  "scope": [
+    "packages/core/src/state/migration-worktrees.test.ts and the code it exercises (resolveState, the migration sweep and its authorize callback in packages/core/src/state). The failing run's log is the file named in the launch prompt; the failure is at line 423, `expect(allowed).toBe(false)`.",
+    "The test's authorize callback flips `allowed` to false only when, at the moment it runs, a `.migration-sweep` marker exists, the swept tree already holds `.holyagent/first` and `migration/journal.json` does not exist yet. Establish from the code when authorize is called relative to those three states, and whether that window can be missed (for example a check that runs before the copy lands, file-system timing on Windows, or a code path that never calls authorize in that window). Then fix the real cause: in the code if the sweep can skip its authority check in that window, otherwise make the test observe the window deterministically (a hook or seam in the code under test rather than polling the file system)."
+  ],
+  "constraints": [
+    "Merge PRs into dev when merge ready; merging dev into main, publishing and pushing to a base branch wait for the maintainer's yes. Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths.",
+    "Keep the process adaptive and without extra ceremony.",
+    "Validation runs in CI; run locally only the targeted test file (repeat it many times to show it is stable, for example 30 runs) plus bun check, bun lint and bun fmt --check through mise. Do not weaken, skip or lengthen-the-timeout the test as the fix."
+  ],
+  "criteria": [
+    {
+      "text": "The report names the cause with the code trace that shows how the window was missed",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The fix removes the timing dependence without weakening what the test asserts, and the code under test is fixed if it can skip its authority check",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The targeted test passes in at least 30 consecutive local runs, and bun check, bun lint and bun fmt --check pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "cause trace",
+    "repeat-run output",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/state"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T14:17:42.849Z"
+  },
+  "createdAt": "2026-12-21T14:17:42.849Z"
+}
