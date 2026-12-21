@@ -1,0 +1,84 @@
+{
+  "id": "assignment-0mxxjjubc-zz3q",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Worker.implementation",
+    "kind": "writer"
+  },
+  "slug": "cut-the-root-s-turns-and-cost-spent-on",
+  "objective": "Cut the root's turns and cost spent on Assignment ceremony and on render probing, through CLI changes P4, P6 and P8 of the web-4 cost analysis, which the maintainer approved (\"Todas, P1–P10\").",
+  "state": "Running",
+  "scope": [
+    "P6: the root never retypes a specialist's report. Add a way for assignment close to take the report straight from the agent (for example --from-agent reading the final report of the agent recorded on the Assignment from its transcript, or the completion hook storing the report under the brief's folder), so acceptance reads the original evidence. In web-4 the root retyped 5 reports, and 3 closes failed InsufficientAcceptance because its copies dropped the evidence blocks.",
+    "P8: one call for several dispatches (for example assignment dispatch --file <list> printing one launch per Assignment), no separate assignment record step when the agent-launch hook already recorded the spawn, and role and outcome synonyms accepted with a hint instead of a Usage failure (web-4 hit Role \"implementation\" is not known and --outcome accepted).",
+    "P4: a CLI probe for the render target (for example holyagent-cli render detect) that tries the environment's documented browser (PLAYWRIGHT_BROWSERS_PATH and similar), Playwright's own Chromium and system browsers, launches one headless, and prints the working launch (executable path or none needed) or each failed attempt with its reason, so the attempt list is code, not prose. The web-4 HolyAgent root hard-coded /usr/bin/google-chrome, which aborted, while chromium.launch() with no path worked for the baseline.",
+    "Update the orchestration and dev-server instruction text that names these steps only where a command name changes, in packages/runtime/src/instructions (requirements and every family), with coverage.ts entries, and the CLI reference docs. A separate writer changes the review and orchestration rules after this; keep your instruction edits to the command lines themselves."
+  ],
+  "constraints": [
+    "Validation runs in CI; run locally only the targeted tests of what you change, showing each new test fails before the change and passes after.",
+    "Keep what makes HolyAgent HolyAgent: root ownership, Intents and Assignments as durable state, scoped specialists with tier routing, independent review where risk warrants it, evidence-based acceptance, the design skills and their visual checks.",
+    "Each change works for any task and any harness family (Claude Code, Pi, Codex), not tuned to the design benchmark.",
+    "Follow AGENTS.md: Effect and tagged errors, Effect Schema at data boundaries with onExcessProperty error, Bun APIs and the Bun Shell, JSDoc on exported functions and types, behavior-phrase tests through the public entry. Rebuild the generated plugin with bunx --no-install mise run build when plugin sources change. Make no version-control writes (no commit, stash, checkout or branch) and no edits under .git/ or .holyagent/; report changed paths.",
+    "The analysis behind these proposals is /tmp/claude-0/s/524566509227/scratchpad/cost-analysis.md (sections 4 and 5); read the parts it names."
+  ],
+  "criteria": [
+    {
+      "text": "P6: a close can take the agent's own report without the root copying it, and acceptance matches its evidence; tested",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "P8: several Assignments dispatch in one call, a hook-recorded spawn needs no record step, and the synonyms pass with a hint; tested",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "P4: the render probe finds a working browser where one exists (Playwright's own Chromium included) and reports each failed attempt; tested with stubs, and run once on this machine",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Existing commands, flags and their output keep working; instruction text, coverage and docs agree with the CLI",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "bun check, bun lint and bun fmt --check pass and the build is regenerated",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/cli",
+    "packages/runtime/src/hooks",
+    "packages/runtime/src/assignment",
+    "packages/runtime/src/render",
+    "packages/core/src",
+    "packages/runtime/tests",
+    "packages/runtime/src/instructions",
+    "packages/integrations",
+    "docs/reference",
+    "docs/guide"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1",
+    "c2",
+    "c3"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T17:20:49.464Z"
+  },
+  "createdAt": "2026-12-21T17:20:49.464Z"
+}
