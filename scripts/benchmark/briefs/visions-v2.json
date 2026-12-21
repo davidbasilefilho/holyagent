@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "version": "visions-v2",
+  "briefs": [
+    {
+      "name": "Nocturne",
+      "concept": "The day is a clock face seen at night: a ring holds the waking hours, and each task is an arc set on the ring at its hour. The focus timer is a hand that sweeps the ring while a task runs, and the middle of the ring is one large readout that says what is happening, such as the time left or where a task would land if it were put down now. The weekly review is seven small rings side by side, one for each day, each filled to the share of its plan that was focused.",
+      "layout": "One large ring holds the centre of the screen, with the unscheduled tasks as a list on one side and the day's agenda and the selected task's details on the other. Selecting a task turns the ring so that task sits at the top, and a task cannot be put where it would overlap another, with a short message saying why. The week is seven rings in a row, and choosing one opens that day's detail beneath.",
+      "typography": "Rounded and geometric, friendly and slightly technical: a medium-weight sans with open letterforms and generous contrast between sizes. The readout in the ring is a very large numeral of light weight, the labels around the ring are small, spaced and quiet, and task titles are in sentence case.",
+      "colour": "A deep midnight indigo ground with a slightly lighter indigo for the ring and panels, and soft glowing tones on it (lilac, mint, rose, peach) that tell categories apart, each paired with a number or an icon so colour is never the only cue. Text is a pale lavender-white with strong contrast against the ground, and the present moment is one bright white tick on the ring.",
+      "motion": "Smooth and unhurried, like a clock mechanism: the ring turns with an easy ease-in-out when a task is selected, the hand glides at the pace of the clock, and arcs draw themselves along the ring when the day or the week opens. Changes of view cross-fade softly. All of it is decoration and gives way to plain, immediate changes when motion is turned down."
+    },
+    {
+      "name": "Punch",
+      "concept": "The day is a punch card: a card of quarter-hour slots, and a task is a run of slots that is punched out of it when the task is scheduled. The focus timer punches the slots of the running task one after another as time passes, shown as slots punched out of the slots planned, and the week is a pile of cards, one for each day, so the days with the most holes stand out. The whole day can also be driven from a command line, where a short typed phrase adds, starts or stops a task, as well as by pointing.",
+      "layout": "A strict ruled grid with hard black frames around every panel: a queue of waiting tasks and a short list of commands on one side, the card in the middle, and the timer and the selected task on the other side. The card is a matrix, not a list: each hour is a row and each quarter of it is a column, so the day is a block of cells, filled in like a punch card. A huge date and the day's three totals sit above the card, and the command line runs along the top. The week is a grid of small cards with the figures in a plain table beside it.",
+      "typography": "Loud and industrial: a very heavy, extra-wide face for the date, the headings and the timer, a tight condensed grotesque for task names, and a typewriter-style monospace for times, commands and counts. Every jump in size is large so the hierarchy reads from across a room.",
+      "colour": "Pure black frames and text on white, with one hot signal yellow used only for what is scheduled, running or punched, so the yellow slots are the day at a glance. Greys stay dark enough to read, and categories are told apart by small shapes rather than by colour.",
+      "motion": "Mechanical and abrupt, with no easing, only short hard steps: a task snaps into its slots in a few frames, slots are punched out one at a time as focus time passes, and the readout ticks rather than glides. With motion turned down the same changes happen at once."
+    },
+    {
+      "name": "Pebbles and Jar",
+      "concept": "Every task is a pebble whose size says how long it takes, and the day is a long shelf on which the pebbles sit in order of time, read from left to right, each set down at its hour. A glass jar is the focus timer: while a task runs, its pebbles settle in the jar and water rises around them, so the jar shows how much of the task is done and how much is left. Last week is a stack of pebbles for each day, one pebble for each task finished, with a dashed outline for what had been planned.",
+      "layout": "A single wide shelf holds the day from morning to night, with the hours marked along its edge and the pebbles sitting on it in order of time, so the day reads left to right. The pile of waiting pebbles is a tray under the shelf, the jar with its timer stands beside the shelf, and last week is a panel at the far side, so nothing is hidden behind a tab on a wide screen. On a narrow screen the shelf, the jar and the week become separate views with a bar of choices along the bottom. A pebble is moved from the tray onto the shelf to schedule it.",
+      "typography": "Soft and characterful: a rounded, slightly quirky grotesque in heavy weights for the headings and the timer and a regular weight for reading, in sentence case. The numerals are large, round and bouncy, and text always sits on a pale card so it stays easy to read.",
+      "colour": "A sugary lilac ground with paler lilac panels and a deep plum for all text and outlines. Each category of task has its own candy fill (sky blue, apricot, rose, mint, cream), always with a darker outline and an icon, and the water in the jar is a clear blue.",
+      "motion": "Springy and physical: pebbles drop into place with a small overshoot and settle, the water in the jar sloshes gently as it rises with the timer, and the tray shifts as pebbles leave it. Moving between views slides them sideways. With motion turned down the pebbles simply appear where they belong and the water changes level without waves."
+    },
+    {
+      "name": "Graph Paper",
+      "concept": "The day is a sheet of graph paper on a desk, ruled by the hour, and tasks are notes written on it. The timer works like a highlighter: while a task runs, a marker stroke is swept across its note for the share of the plan already focused, and the time left is one plain, large figure above the sheet. The weekly review is the next page of the notebook, with the week kept as tally marks, a small comparison with the week before and a chart of which hours of the day were the busiest.",
+      "layout": "A quiet desk: a narrow margin on the left carries the timer, the add-task control and the unscheduled notes, and a bar above the sheet names the task that is up next with the start, stop and done controls. The rest of the screen is the ruled sheet running down the day with the hours in its margin and the present moment as a thin rule across it. Notes that overlap sit side by side in lanes, and the week page replaces the sheet.",
+      "typography": "Literary and calm: a refined text serif for the date, the task names and the timer, with large numerals of light weight, and a small plain sans only for controls and hours. Lines are in sentence case with comfortable spacing, so the screen reads like a notebook page.",
+      "colour": "A pale sage paper with faint green rules, a deep green-black ink for text, and a single pencil red for the present moment. Categories are told apart by line styles along the edge of a note (solid, dotted, dashed, double), so colour is never the only cue, and text keeps strong contrast against the paper.",
+      "motion": "Slow and handmade: notes are written in with a short stroke, the highlighter sweeps across a note as the timer runs, and switching between today and the week turns the page. Everything eases like a pencil and nothing bounces. With motion turned down the pages change at once and the highlighter advances in plain steps."
+    },
+    {
+      "name": "Quest Log",
+      "concept": "The day is a game level: tasks are quests, each worth points in proportion to its length, and the timeline is a track walked from morning to night with a flag planted at the present moment. The focus timer is an energy bar that drains while a quest runs, and finishing the quest earns its points. The weekly review is a high-scores board with the week's points, the streak of days and a bar for each day.",
+      "layout": "A strip along the top holds the player's level, the points and the focus timer with the next quest. Under it, one wide horizontal track carries the day from left to right with the hours as markers, and a board of quest cards waiting to be scheduled fills the lower part of the screen as a grid. The high scores are a separate view reached through two clear choices near the top.",
+      "typography": "Arcade-flavoured: a blocky pixel face for the numbers, the level and the timer, paired with a plain, very legible sans for task names and reading, so the game flavour never costs readability. Headings are in sentence case with big, chunky numerals.",
+      "colour": "A warm cream ground with deep ink-navy outlines and a hard offset shadow under every card, and bright arcade tones (hot pink, grass green, sky blue, orange) for categories and rewards, each with an icon. The present moment is a pink flag, and text is always ink on cream or cream on ink.",
+      "motion": "Playful and rewarding: finishing a quest sets off a short celebration while its points float up and fade, the energy bar drains smoothly as the points count up in a quick roll, and cards hop when they are picked up and put down. The flourishes are brief and are replaced by a plain, immediate change when motion is turned down."
+    }
+  ],
+  "provenance": {
+    "kind": "derived",
+    "round": "2026-12-web-3",
+    "sources": [
+      { "brief": "Nocturne", "vision": "holyagent/3 Nocturne" },
+      { "brief": "Punch", "vision": "holyagent/4 Punch" },
+      { "brief": "Pebbles and Jar", "vision": "holyagent/5 Pebbles and jar" },
+      { "brief": "Graph Paper", "vision": "baseline/1 Graph paper" },
+      { "brief": "Quest Log", "vision": "baseline/3 Quest log" }
+    ],
+    "refinement": "Written by hand from the visions of round 2026-12-web-3, which each run had invented for itself, not generated by the briefs prompt. Five of the ten were kept for their different concepts and rewritten in the set's format, platform-neutral and without values of the web build, and each was adjusted so that no two briefs share a layout idea, a type character, a colour world or a motion feel: the dial that two visions share (holyagent/3 and baseline/2) and the vessel that fills (holyagent/5 and baseline/4) were each kept once, the five layouts are a ring, a matrix, a shelf, a ruled sheet and a horizontal track (Punch's day is a matrix of hours by quarters and Pebbles and Jar's a shelf, so only Graph Paper keeps a vertical timeline), Punch keeps the only yellow, and Quest Log moved from lilac to cream with playful rewards instead of hard steps."
+  }
+}
