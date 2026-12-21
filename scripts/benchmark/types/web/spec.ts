@@ -1,6 +1,7 @@
 import { renderRubric, CRITERIA, WEB_RUBRIC } from "../../rubrics/web-v1.ts"
 import { renderWebGroupRubric, WEB_RUBRIC_V2 } from "../../rubrics/web-v2.ts"
 import { CRITERIA_V3, renderWebV3GroupRubric, WEB_RUBRIC_V3 } from "../../rubrics/web-v3.ts"
+import { CRITERIA_V4, renderWebV4GroupRubric, WEB_RUBRIC_V4 } from "../../rubrics/web-v4.ts"
 import type { TypeSpec } from "../contract.ts"
 
 /**
@@ -46,11 +47,13 @@ export const WEB_GATES = [
  * The web type: a Next.js app with five routes, captured in Chromium at three widths. The prompts
  * of rounds 1 to 3 (`tide-v1`, `judge-web-v1`) stay pinned and loadable, so their records keep
  * reading as web runs; new rounds run `tide-v2`, which carries the vision briefs, and are judged on
- * `web-v3` by `judge-web-v4`, which scores the five groups a person scores and counts what the
- * web-4 human evaluation showed `web-v2` missed (empty bands and sparse desktop views, the design
- * system's character, the route entry transition). `web-v2` and `judge-web-v3` score the same
- * groups and stay for the rounds judged that way, as do `web-v1` and the judge prompts
- * `judge-web-v1` and `judge-web-v2`, which score the 15 criteria.
+ * `web-v4` by `judge-web-v5`, which scores the five groups a person scores, uses the person's whole
+ * scale and caps a sparse or narrow desktop layout at 1280 px, where the web-4 human evaluation
+ * still parted from `web-v3` (see `benchmark/rounds/2026-12-web-4/rejudge-web-v3/`). `web-v3` and
+ * `judge-web-v4` (empty bands and sparse desktop views, the design system's character, the route
+ * entry transition) and `web-v2` and `judge-web-v3` score the same groups and stay for the rounds
+ * judged that way, as do `web-v1` and the judge prompts `judge-web-v1` and `judge-web-v2`, which
+ * score the 15 criteria.
  */
 export const web = {
   id: "web",
@@ -58,14 +61,20 @@ export const web = {
   promptVersion: "tide-v2",
   briefsVersion: "visions-v2",
   starterVersion: "web-v1",
-  judgePromptVersion: "judge-web-v4",
+  judgePromptVersion: "judge-web-v5",
   rubric: {
-    version: WEB_RUBRIC_V3,
+    version: WEB_RUBRIC_V4,
     scoredBy: "group",
-    criteria: CRITERIA_V3,
-    render: renderWebV3GroupRubric,
+    criteria: CRITERIA_V4,
+    render: renderWebV4GroupRubric,
   },
   earlierRubrics: [
+    {
+      version: WEB_RUBRIC_V3,
+      scoredBy: "group",
+      criteria: CRITERIA_V3,
+      render: renderWebV3GroupRubric,
+    },
     {
       version: WEB_RUBRIC_V2,
       scoredBy: "group",
@@ -82,6 +91,7 @@ export const web = {
     "judge-web-v2": "970a2a1a57ecc90f1ada5ec6d3a8c5f7c3d63d47129fc7b3f1bbc05fc9d76a0f",
     "judge-web-v3": "a3ef5dff3d20d98059cfe6dac72ab3f49e00fed91521b8f8eee5e49471782606",
     "judge-web-v4": "244dddc4de7a3bb42a3ad214a99c6b7dc85a0047b2d25d316150461f226df4d9",
+    "judge-web-v5": "af9e521a64ce6e27265b93e3dd069fd939a6d28d5860edb9109c1876cda6df63",
   },
   holyagentSkill: "holyagent:web-design",
   baselineSkill: "frontend-design:frontend-design",

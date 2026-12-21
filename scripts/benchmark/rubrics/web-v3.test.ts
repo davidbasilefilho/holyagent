@@ -8,12 +8,18 @@ import { CRITERIA_V3, renderWebV3GroupRubric } from "./web-v3.ts"
 const anchors = (id: string) => CRITERIA_V3.find((criterion) => criterion.id === id)?.anchors
 
 describe("the web-v3 rubric", () => {
-  test("is the web type's current rubric and keeps the criterion ids, order and groups of the earlier ones", () => {
-    expect(web.rubric.version).toBe("web-v3")
-    expect(web.rubric.scoredBy).toBe("group")
-    expect(web.earlierRubrics.map((rubric) => rubric.version)).toEqual(["web-v2", "web-v1"])
+  test("is the web type's first earlier rubric, still scored by group, and keeps the criterion ids, order and groups of the others", () => {
+    const [rubric] = web.earlierRubrics
+    expect(rubric?.version).toBe("web-v3")
+    expect(rubric?.scoredBy).toBe("group")
+    expect(web.earlierRubrics.map((earlier) => earlier.version)).toEqual([
+      "web-v3",
+      "web-v2",
+      "web-v1",
+    ])
     expect(CRITERIA_V3.map((criterion) => criterion.id)).toEqual([...CRITERION_IDS])
-    expect(web.rubric.criteria).toBe(CRITERIA_V3)
+    expect(rubric?.criteria).toBe(CRITERIA_V3)
+    expect(rubric?.render(GROUPS)).toBe(renderWebV3GroupRubric(GROUPS))
     expect(GROUPS.map((group) => group.id)).toEqual([
       "look",
       "arrangement",
