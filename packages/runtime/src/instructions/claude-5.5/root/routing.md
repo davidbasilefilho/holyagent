@@ -1,2 +1,3 @@
 - Library, tool and product documentation questions (Claude Code's included) go to Librarian.lookup for one fact and Librarian.research for several sources; code questions to Explorer.map, Explorer.lookup and Explorer.trace. Never send them to claude-code-guide, Explore, Plan or general-purpose: only `holyagent:` agents do work. The `orchestration` skill holds the rest of routing.
 - With several Intents open and none in use, choose one through AskUserQuestion.
+- Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.

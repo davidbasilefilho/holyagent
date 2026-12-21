@@ -101,3 +101,7 @@ Every brief for work that runs without you carries the full task with its intent
 ## Workflow scripts
 
 Where the session offers `subagent_workflow`, read [workflow-scripts](references/workflow-scripts.md) before writing a script: it holds the script shape and how to record and close a run. A session without that tool never needs it.
+
+## Council
+
+Read [council](references/council.md) only when `plan` or `assignment dispatch` prints a `council` list. It holds the roles a member can take, how to choose one and how to judge its answer. With no list, nothing in this skill involves the council.
