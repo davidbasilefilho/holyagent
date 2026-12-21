@@ -10,7 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Merged into dev: #420 metrics, #423 cache TTL, #426 instruction cuts. Open: #424 CLI cost (head de399f72d, CI running), #425 design UX (head b2394084a, CI running); merge each when green, re-merging dev into the other. Next: benchmark wave (repeats rule, Sonnet-builder arm, transcripts, judge commit), then round web-5 against the web-4 cost baseline.",
+  "status": "Merged into dev: #420 metrics, #423 cache TTL, #424 CLI cost, #425 design UX, #426 instruction cuts. No open PRs. Next: benchmark wave (repeats rule, Sonnet-builder arm, copy transcripts, render environment, judge commit, designbench waitMs and turns), then round web-5 against the web-4 cost baseline, then the second docs stage and the dev to main release PR (needs approval).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
