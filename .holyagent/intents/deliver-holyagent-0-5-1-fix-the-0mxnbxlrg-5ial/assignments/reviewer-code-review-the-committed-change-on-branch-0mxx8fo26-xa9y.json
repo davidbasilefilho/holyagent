@@ -1,0 +1,52 @@
+{
+  "id": "assignment-0mxx8fo26-xa9y",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Reviewer.code",
+  "role": {
+    "name": "holyagent:default-reader",
+    "kind": "reader"
+  },
+  "slug": "review-the-committed-change-on-branch",
+  "objective": "Review the committed change on branch fix/subagent-tiers against dev (git diff e9023fea4 HEAD, leaving out the generated packages/integrations/*/dist* output): a new optional dispatchedTier and raiseReason on the Assignment Specialist record, a raiseTier lifecycle transition and `assignment raise <id> --reason` command, unexplainedRaise and the launch-hook notice, R-FANOUT, the R-ROUTE ending and the extended R-TIERS across six instruction families.",
+  "state": "Running",
+  "scope": [
+    "Read-only: /home/user/holyagent-subagent-tiers, the diff e9023fea4..HEAD outside generated dist folders"
+  ],
+  "constraints": [
+    "Maintainer (2026-12-21, verbatim): '5 heavy e nenhum light é foda. tem que ajustar o uso de subagentes' / 'pode ir de mesma pergunta aberta'.",
+    "Report only supported findings, each with file, line, a concrete failure scenario and severity (blocking or optional). Make no edits and no version-control writes.",
+    "Validation: you may run targeted tests (packages/runtime/tests/launch-record.test.ts and others the diff touches) with /tmp/claude-0/s/524566509227/scratchpad/bin first on PATH; leave the full suite and repo-wide validation to CI."
+  ],
+  "criteria": [
+    {
+      "text": "Correctness: older Assignment records without the new fields still decode; dispatch records dispatchedTier; raise is refused where it should be and replaces a prior reason; the notice fires only for a launch above the dispatched tier with no reason; no path breaks existing launch records or Pi/Codex launches",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests: the new tests exercise the public entry points with real objects and would fail without the change; any behavior left untested is named",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Repository standards (AGENTS.md): Effect and tagged errors, Effect Schema with onExcessProperty error at boundaries, JSDoc on exported items, no try/catch or async in runtime source; instruction text consistent across families and with the requirement lines",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "files read",
+    "findings with file and line, or none"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T12:09:38.958Z"
+  },
+  "createdAt": "2026-12-21T12:09:38.958Z"
+}
