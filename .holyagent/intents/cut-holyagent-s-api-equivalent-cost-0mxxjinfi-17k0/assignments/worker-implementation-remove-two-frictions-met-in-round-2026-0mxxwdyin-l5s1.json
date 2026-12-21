@@ -10,7 +10,7 @@
   },
   "slug": "remove-two-frictions-met-in-round-2026",
   "objective": "Remove two frictions met in round 2026-12-web-5. (1) The judge kit (scripts/benchmark/judge-kit.ts, `main.ts judge-kit`) serves the blinded sites but leaves the root to compose the judge prompt (`main.ts prompt --judge`) and to copy each run's capture.json and captures/ into materials/<label> by hand; the hand copy put each run's capture.json in front of the judge with its `runId` (and startedAt/endedAt), which breaks blindness. Make the kit write, next to the blinding it already keeps under <out>/<round>/, a judge folder the judge may read: the composed judge prompt of the round's type (prompt.md) and materials/<label>/ with capture.json stripped of every field that names or dates a run (runId, startedAt, endedAt, and any other run- or condition-identifying field you find in the capture schema) plus captures/; print their absolute paths among the judge's lines, and document it in docs/maintain/benchmark.md's judge-kit section. (2) The render browser: in this container the full Playwright Chromium (/opt/pw-browsers/chromium) dies inside the session sandbox ('Target page, context or browser has been closed') while chromium_headless_shell works, and scripts/benchmark/starters/web/scripts/axe-scan.ts `launchBrowser` swallows the cause and throws only NO_BROWSER, so the preflight said 'a11y check could not run: no browser' with no hint. Make launchBrowser keep the first line of the launch error in its message; make the executable the capture hands to the session (scripts/benchmark/a11y.ts sessionBrowser, and scripts/benchmark/render.ts where it resolves the same) prefer Playwright's headless shell when BENCHMARK_BROWSER is unset and the headless shell is installed, falling back to the full Chromium; and document the BENCHMARK_BROWSER tip in docs/maintain/benchmark.md.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "scripts/benchmark/judge-kit.ts, scripts/benchmark/main.ts (judge-kit wiring), scripts/benchmark/a11y.ts, scripts/benchmark/render.ts, scripts/benchmark/starters/web/scripts/axe-scan.ts and their tests, docs/maintain/benchmark.md"
   ],
@@ -65,7 +65,57 @@
     "tier": "default",
     "kind": "writer",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T23:20:09.983Z"
+    "startedAt": "2026-12-21T23:20:09.983Z",
+    "finishedAt": "2026-12-21T23:30:47.322Z"
+  },
+  "result": "result: Both frictions fixed in /home/user/holyagent-judge-materials. The targeted tests pass (249 in the first run, 114 in the re-run after formatting). The starter had to be bumped to `web-v3`, so stored baseline runs on `web-v2` will no longer be reused.\n\nchanged:\n- scripts/benchmark/judge-kit.ts (new `writeJudgeMaterials`, `blindedCapture`, `JUDGE_MATERIALS_DIR`, `JUDGE_PROMPT_FILE`; wired into `runJudgeKit`)\n- scripts/benchmark/judge-kit.test.ts\n- scripts/benchmark/main.ts (doc comment only)\n- scripts/benchmark/a11y.ts (new `playwrightBrowser`; `sessionBrowser` takes an injectable Playwright lookup)\n- scripts/benchmark/render.ts (the live probe's Playwright executable is now `playwrightBrowser()`)\n- scripts/benchmark/check-a11y.test.ts\n- scripts/benchmark/starters/web/scripts/axe-scan.ts (`launchBrowser`)\n- scripts/benchmark/starters/web-v2/ (new: unchanged copy of the old starter, 20 files)\n- scripts/benchmark/types/web/spec.ts (starter `web-v3`, pinned hash, comment)\n- scripts/benchmark/assets.ts (comment only)\n- scripts/benchmark/assets.test.ts\n- scripts/benchmark/types/registry.test.ts\n- docs/maintain/benchmark.md\n- Diff file: /tmp/claude-0/s/524566509227/scratchpad/judge-materials.diff (git diff plus the new web-v2 files via `--no-index`)\n\nWhat I did:\n- **Judge folder.** The kit now writes `<out>/<round>/judge-materials/` before it serves the sites.\n  - `prompt.md` is the composed judge prompt of the round's type, byte-for-byte what `main.ts prompt --judge` prints.\n  - `materials/<label>/` holds `capture.json` and a copy of the run's `captures/`.\n  - `capture.json` drops `runId`, `startedAt` and `endedAt`. Any occurrence of the run id inside a gate finding (a build-error path, say) is replaced by the label.\n  - The folder is rebuilt on each start. A run with no `capture.json` gets a stderr warning.\n  - The kit prints `judge prompt: <abs path>` and one `  <label> <abs dir>` line per site, among the judge's lines, with no run names.\n  - I put it in its own folder, not in `judge/`, because `export` copies the whole of `judge/` except the trace and would have committed the materials.\n- **Launch error.** `launchBrowser` now throws `NO_BROWSER (<first line of each failed launch>)`. For the default path both the Playwright launch and the Chrome fallback are listed, joined by `; `.\n- **Headless shell.** `playwrightBrowser()` returns the headless shell (`chromium_headless_shell-<rev>/chrome-headless-shell-*/chrome-headless-shell`) when it sits beside the full Chromium, else the full one. `sessionBrowser` and the render probe both use it, and `BENCHMARK_BROWSER` still wins.\n- **Starter version bump.** Editing `axe-scan.ts` changes the starter hash, and `assets.test.ts` fails when a pinned hash moves without a new version. So I followed the `web-v1` precedent.\n  - I copied the old starter unchanged into `starters/web-v2/`. Its hash is `211c84…`, matching the existing pin.\n  - `starters/web` is now `web-v3` (pinned `e40c6d…`), and `spec.ts` starts new rounds on it.\n  - Tests that named the current starter now say `web-v3`, and `registry.test.ts` checks that the `web-v1` and `web-v2` folders still hash to their pins.\n  - `reuse.ts` compares the starter version and hash, so stored baselines on `web-v2` will not be reused. The next round re-runs its baseline unless the root intends otherwise.\n- **Docs.** `docs/maintain/benchmark.md` now has:\n  - the `judge-materials` line in the output layout;\n  - judge-kit step 3 (prompt and materials) and renumbered steps 4 and 5, with the printed paths;\n  - a \"render browser\" paragraph with the headless-shell preference, the `BENCHMARK_BROWSER` tip and the launch-error detail;\n  - the `web-v3` table entry.\n\nchecks:\n- `bun test` on judge-kit, check-a11y, render, assets, types/registry, capture, runner, main, export and schema (10 files) -> exit 0, 249 pass, 0 fail.\n- `bun test` on judge-kit, check-a11y, render, assets and registry after formatting -> 114 pass, 0 fail.\n- `bunx --no-install oxfmt --check` on the changed files -> all correctly formatted. I ran `oxfmt` to fix six of them.\n- Before/after for the `launchBrowser` fix: a scratch test ran the old copy (`web-v2`) and the new one with `BENCHMARK_BROWSER=/tmp/nope/chrome`. The old one gave only the generic `no browser: …` text. The new one ends with `(_wrapApiCall: Failed to launch chromium because executable doesn't exist at /tmp/nope/chrome)`. The scratch file is deleted.\n- Left to CI: `bun check`, lint and the full suite. `mise` and `oxlint` are not installed here, so no type-check or lint ran locally.\n\nblockers: none\nquestions: none\n\nnotes:\n- **Starter bump.** If the maintainer would rather not invalidate `web-v2` baselines, the alternative is to drop the `launchBrowser` change, since any edit to the starter moves its hash.\n- **Judge kit browser.** `chromiumFor` in `judge-kit.ts` still resolves the judge's Chromium through `findChromium` (runtime package), which I did not change. It does not use the headless-shell preference, so the tip is to set `BENCHMARK_BROWSER` (the docs say so).\n- **What the blinding does not cover.** `blindedCapture` strips only what the schema names (`runId`, `startedAt`, `endedAt`) and the run id quoted in gate text. Gate `durationMs` and any other free text a gate quotes are left as capture stored them.\n- **Container browser revision.** Here `chromium.executablePath()` points at revision 1260 but only 1243 is installed, so the default Playwright lookup finds nothing in this container. `BENCHMARK_BROWSER` must be set here (not changed).\n\nevidence:\n1: `judge-kit.test.ts` \"writes the judge prompt and each site's capture without run id or dates, with its captures, and prints where\" asserts `prompt.md` equals the composed judge prompt. It asserts no `runId`/`startedAt`/`endedAt` (and no run id or date value) in either written `capture.json`, that `captures/` is copied, and that the printed paths are in `kit.lines`. The companion test covers a run with no `capture.json`. `bun test judge-kit.test.ts` -> 40 pass.\n2: `check-a11y.test.ts` \"fails with the first line of why the browser did not start\" asserts the message starts with `NO_BROWSER`, contains the executable path and is one line. The old `launchBrowser` message was only the generic text, which the scratch run showed, so the test fails on the base and passes now.\n3: `check-a11y.test.ts` has three tests. The session gets the headless shell when installed. It falls back to the full Chromium when there is no shell. `BENCHMARK_BROWSER` wins over an installed shell. The render probe uses the same `playwrightBrowser()`. `render.test.ts` still passes.\n4: The ten targeted files pass (249). `web-v2` is preserved unchanged and re-hashes to its pin, `web-v3` is pinned, and `assets.test.ts` and `registry.test.ts` pass with the new version. Reuse is by starter version and hash, which is why baselines on `web-v2` will not be reused.\n5: `docs/maintain/benchmark.md`: the layout block, judge-kit steps 3 to 5, the \"render browser\" paragraph and the `web-v3` table entry. `oxfmt --check` passes on it.\nchecks-run: see `checks:` above.\nchanged-paths: see `changed:` above.\ndiff-file: /tmp/claude-0/s/524566509227/scratchpad/judge-materials.diff",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Root read the judge-kit diff (blinded capture, prompt and materials outside judge/), ran bun check, lint and format check on the tree; the starter bump to web-v3 follows the web-v1 precedent and the reuse rules.",
+    "criteria": [
+      {
+        "criterion": "judge-kit writes prompt.md and materials/<label>/ (capture.json without run-identifying or dating fields, plus captures/) and prints their paths with the judge's lines; a test shows no runId, startedAt or endedAt in a written capture.json",
+        "support": "`judge-kit.test.ts` \"writes the judge prompt and each site's capture without run id or dates, with its captures, and prints where\" asserts `prompt.md` equals the composed judge prompt. It asserts no `runId`/`startedAt`/`endedAt` (and no run id or date value) in either written `capture.json`, that `captures/` is copied, and that the printed paths are in `kit.lines`. The companion test covers a run with no `capture.json`. `bun test judge-kit.test.ts` -> 40 pass."
+      },
+      {
+        "criterion": "launchBrowser's error carries the first line of the launch cause; a test fails before the change and passes after",
+        "support": "`check-a11y.test.ts` \"fails with the first line of why the browser did not start\" asserts the message starts with `NO_BROWSER`, contains the executable path and is one line. The old `launchBrowser` message was only the generic text, which the scratch run showed, so the test fails on the base and passes now."
+      },
+      {
+        "criterion": "sessionBrowser (and the render path) prefer the installed headless shell when BENCHMARK_BROWSER is unset and fall back to the full Chromium; BENCHMARK_BROWSER still wins; tests cover the three cases",
+        "support": "`check-a11y.test.ts` has three tests. The session gets the headless shell when installed. It falls back to the full Chromium when there is no shell. `BENCHMARK_BROWSER` wins over an installed shell. The render probe uses the same `playwrightBrowser()`. `render.test.ts` still passes."
+      },
+      {
+        "criterion": "Existing judge-kit, capture, render and starter behavior and tests keep passing; starter hash or version handled as the reuse rules require",
+        "support": "The ten targeted files pass (249). `web-v2` is preserved unchanged and re-hashes to its pin, `web-v3` is pinned, and `assets.test.ts` and `registry.test.ts` pass with the new version. Reuse is by starter version and hash, which is why baselines on `web-v2` will not be reused."
+      },
+      {
+        "criterion": "docs/maintain/benchmark.md describes the kit's prompt and materials output and the browser preference and BENCHMARK_BROWSER tip",
+        "support": "`docs/maintain/benchmark.md`: the layout block, judge-kit steps 3 to 5, the \"render browser\" paragraph and the `web-v3` table entry. `oxfmt --check` passes on it."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "see `checks:` above."
+      },
+      {
+        "label": "changed-paths",
+        "support": "see `changed:` above."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/524566509227/scratchpad/judge-materials.diff"
+      }
+    ]
+  },
+  "usage": {
+    "input": 138,
+    "cacheRead": 8466185,
+    "cacheWrite": 161218,
+    "output": 44735,
+    "calls": 69,
+    "apiEquivalentUsd": 1.939117
   },
   "createdAt": "2026-12-21T23:20:09.983Z"
 }
