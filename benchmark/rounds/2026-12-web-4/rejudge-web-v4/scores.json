@@ -1,0 +1,754 @@
+{
+  "schemaVersion": 1,
+  "category": "web",
+  "rubric": "web-v4",
+  "evaluator": {
+    "kind": "judge",
+    "id": "blinded-judge-2026-12-21"
+  },
+  "runs": [
+    {
+      "runId": "holyagent-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "groups": {
+            "look": {
+              "score": 750,
+              "note": "1280 first view and add dialog: sand ground, sea-blue type, coral now line and sea-glass done chip stay inside the brief's palette with no stray colour, but the stones are plain empty white pills so the shoreline has little character and the minutes stepper overlaps the Starts-at field."
+            },
+            "arrangement": {
+              "score": 300,
+              "note": "1280 and unscrolled 1440x900: the band spans the width but everything under it is one left-aligned text block with a Start the tide button, so about two thirds of the lower view is empty (cap 300); stone labels truncate ('Design review with...') and the band jumps up about 67 px when the unscheduled count changes."
+            },
+            "adapts": {
+              "score": 700,
+              "note": "375 and 768: no horizontal overflow and the chips reflow, but the 28x28 More buttons crowd the labels (Renew the passport) and capture.json axe lists serious label-content-name-mismatch on the five unscheduled stone buttons; after an empty submit focus stays in the input and rings are 2 px."
+            },
+            "feel": {
+              "score": 700,
+              "note": "1280: pointer drag shows a 'lands 17:00 to 17:30' preview with an announcement, keyboard drag (Enter, arrows) previews and announces, timer Pause/Resume/Stop and remove-with-confirm work and Last week bands animate in; no entry transition on reload (-100) and the 67 px layout jump."
+            },
+            "brief": {
+              "score": 800,
+              "note": "All of brief 1 is present (wide band, present line left of centre, tide fill over the running stone, row above the waterline, seven bands with tallies in Last week) but the tide reads as a progress fill and the stones carry little shore character; distinct from visions 2 to 5."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Lower half of the Today view",
+              "criterion": "arrangement",
+              "note": "Steps: open /vision/1 at 1280 and look below the band. Expected: the status text and Start control share the width with the band. Actual: one left-aligned text column of about 500 px under a full-width band, about two thirds of the lower view empty, still empty below at 1440x900.",
+              "widths": [
+                1280,
+                1440
+              ],
+              "rank": 1,
+              "id": "A1-1"
+            },
+            {
+              "element": "Stone labels",
+              "criterion": "arrangement",
+              "note": "Steps: open /vision/1 at 1280 and read the band labels. Expected: titles readable. Actual: 'Design review with...' and 'Answer the supplier...' truncate and wrap onto three lines.",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "A1-2"
+            },
+            {
+              "element": "Entry transition",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/1 and capture the first second. Expected: a short entry transition. Actual: no animation runs and the first frame equals the settled view (also on routes 3, 4 and 5).",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "A1-3"
+            },
+            {
+              "element": "Band position",
+              "criterion": "arrangement",
+              "note": "Steps: add or schedule a stone so the unscheduled count changes. Expected: the band stays put. Actual: the band shifts up about 67 px.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "A1-4"
+            },
+            {
+              "element": "More buttons and stone buttons",
+              "criterion": "adapts",
+              "note": "Steps: open /vision/1 at 375, measure More and tab to the unscheduled stones. Expected: 44 px touch targets and an accessible name containing the visible label. Actual: 28x28 buttons crowd 'Renew the passport' and capture.json axe lists serious label-content-name-mismatch on five stone buttons.",
+              "widths": [
+                375,
+                768
+              ],
+              "rank": 5,
+              "id": "A1-5"
+            },
+            {
+              "element": "Add dialog minutes stepper (optional)",
+              "criterion": "look",
+              "note": "Steps: open Add a stone at 1280. Expected: the stepper sits clear of the Starts-at field. Actual: it slightly overlaps it.",
+              "widths": [
+                1280
+              ],
+              "rank": 6,
+              "id": "A1-6"
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "1280 first view: near-black ground, off-white caps, amber only on the boarding row and green/red status words with flap numerals give a strong board character with no stray colour; the 'DRAG, OR PRESS SPACE TO MOVE' tooltip covers the neighbouring row's time on hover."
+            },
+            "arrangement": {
+              "score": 600,
+              "note": "1280 and unscrolled 1440x900: full-width rows with fixed columns and the awaiting-platform panel are tidy, but the board ends near y570 of 800 and leaves a black band of about 230 px (about 230 of 900 at 1440), and the running title truncates ('PROTOTYPE THE ONBOARDING FL...')."
+            },
+            "adapts": {
+              "score": 850,
+              "note": "375 and 768: the board reflows and the awaiting platform becomes a horizontal strip with no overflow; Tab shows visible rings, the empty-submit error keeps focus in the field and capture.json axe has no finding for this route."
+            },
+            "feel": {
+              "score": 700,
+              "note": "1280: pointer drag shows a 20:00 line and card, keyboard drag announces, call to board, depart and confirmed remove work; a task dropped at 16:30 is announced as clashing with Prototype while the board shows both ON TIME, and on reload only a short row slide plays (no flap turnover)."
+            },
+            "brief": {
+              "score": 800,
+              "note": "Board, boarding band, awaiting platform, status words and operator's log are present, but the log is a 3,188 px table of scheduled-against-actual columns with no totals line in view, against the brief's tight seven-day table with a totals foot; distinct from the other visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Empty band below the board",
+              "criterion": "arrangement",
+              "note": "Steps: open /vision/2 at 1280 and 1440x900 unscrolled. Expected: the board fills the view. Actual: rows end near y570 of 800 and a black band of about 230 px stays below.",
+              "widths": [
+                1280,
+                1440
+              ],
+              "rank": 1,
+              "id": "A2-1"
+            },
+            {
+              "element": "Clash feedback after a drop",
+              "criterion": "feel",
+              "note": "Steps: drag a task to 16:30 over Prototype and drop. Expected: the board marks the overlap. Actual: only an announcement says it clashes and both rows show ON TIME.",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "A2-2"
+            },
+            {
+              "element": "Drag tooltip and boarding title",
+              "criterion": "arrangement",
+              "note": "Steps: hover a drag handle, then start a task. Expected: the tooltip stays clear of times and the running title fits. Actual: the tooltip covers the neighbouring row's time and the title truncates to 'PROTOTYPE THE ONBOARDING FL...'.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "A2-3"
+            },
+            {
+              "element": "Operator's log",
+              "criterion": "brief",
+              "note": "Steps: open Operator's log. Expected: a tight seven-day table with a totals line at the foot. Actual: a 3,188 px table with no totals visible in the first view.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "A2-4"
+            },
+            {
+              "element": "Entry motion (optional)",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/2. Expected: character-by-character turnover. Actual: a short row slide only.",
+              "widths": [
+                1280
+              ],
+              "rank": 5,
+              "id": "A2-5"
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "1280 first view: cool stone ground, graphite type, vermilion only on the hand and the 14 hour label and grey-blue arcs fit the brief; the arc at 9 to 10 o'clock is near-black and reads darker than the other done arcs."
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "1280 and unscrolled 1440x900: waiting list, centred dial with the focused task and time inside it and the day list fill the view in three clear columns with one focal point; at 1440 the add-task button sits wider than the content column and the dial has less empty space around it than the brief asks."
+            },
+            "adapts": {
+              "score": 850,
+              "note": "375 and 768: columns stack with the dial first and no overflow; Tab shows visible rings, the inline error is neutral in colour with focus kept in the input and capture.json axe has no finding for this route."
+            },
+            "feel": {
+              "score": 750,
+              "note": "1280: pointer drag shows 'place at 18:45 until 19:15' in the centre with a dashed arc, keyboard drag announces, the hand, pause and stop work and remove confirms, the week's dials animate in; no entry transition on reload (-100)."
+            },
+            "brief": {
+              "score": 850,
+              "note": "Dial, recessed night arc, focus time in the centre, waiting list outside the ring, a hand sweeping the arc and a week of seven dials with KPIs and a day table are all present and working; distinct from the other four visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Entry transition",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/3 and capture the first second. Expected: arcs grow in. Actual: no animation runs on load.",
+              "widths": [
+                1280
+              ],
+              "rank": 1,
+              "id": "A3-1"
+            },
+            {
+              "element": "Darkest arc (optional)",
+              "criterion": "look",
+              "note": "Steps: view the rim at 1280. Expected: one grey-blue family that deepens when done. Actual: the arc at 9 to 10 o'clock is near-black and reads as a different tone.",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "A3-2"
+            },
+            {
+              "element": "Header alignment (optional)",
+              "criterion": "arrangement",
+              "note": "Steps: open /vision/3 at 1440x900. Expected: add task aligns with the content edge. Actual: it sits wider than the content columns.",
+              "widths": [
+                1440
+              ],
+              "rank": 3,
+              "id": "A3-3"
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "groups": {
+            "look": {
+              "score": 750,
+              "note": "1280 first view: chunky rounded type, ink-outlined tiles and hatched blocks are lively, but the hues are pastel rather than the brief's six saturated ones and block labels cut to 'Re...', 'Pla...', 'De...', 'Lu...', so little of the system shows."
+            },
+            "arrangement": {
+              "score": 200,
+              "note": "1280 and unscrolled 1440x900: the grid is a column of about 140 px at the far left and the right half is empty under a short 'Nothing selected' card (cap 300); labels truncate, at 768 and 375 the 'Nothing in focus' strip overlaps the card and starting the timer shifts the layout about 100 px."
+            },
+            "adapts": {
+              "score": 500,
+              "note": "375 and 768: the 'Nothing in focus' strip collides with and clips the 'Nothing selected' card (visible overlap) and Add task collapses to '+' at 375; the focus ring is 3 px and capture.json axe has no finding for this route."
+            },
+            "feel": {
+              "score": 700,
+              "note": "1280: pointer drag lays blocks with a ghost but its '17:00 to 17:30' tooltip garbles over the ghost, keyboard drag announces, the strip counts 'Eight of eight left 1:59:58', remove confirms and the week grids animate in day by day; no entry transition on reload (-100)."
+            },
+            "brief": {
+              "score": 750,
+              "note": "Quarter-hour grid, tray, bold strip and a week of seven grids with tallies are present, but the tray holds labelled pills rather than blocks sized to estimates and the grid occupies a small part of the screen, so the compact full-day block is not met; distinct in colour and type."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Grid and detail layout",
+              "criterion": "arrangement",
+              "note": "Steps: open /vision/4 at 1280 and 1440x900. Expected: the grid and panels fill the view. Actual: a column of about 140 px at the far left and the right half empty below a short 'Nothing selected' card.",
+              "widths": [
+                1280,
+                1440
+              ],
+              "rank": 1,
+              "id": "A4-1"
+            },
+            {
+              "element": "Focus strip over the selection card",
+              "criterion": "adapts",
+              "note": "Steps: open /vision/4 at 768 and 375. Expected: no overlap. Actual: the 'Nothing in focus' strip overlaps and clips the 'Nothing selected' card; Add task collapses to '+' at 375.",
+              "widths": [
+                375,
+                768
+              ],
+              "rank": 2,
+              "id": "A4-2"
+            },
+            {
+              "element": "Block labels",
+              "criterion": "arrangement",
+              "note": "Steps: read blocks on the grid and tray at 1280. Expected: short labels cut cleanly. Actual: 'Re...', 'Pla...', 'De...', 'Lu...' are squeezed to two letters.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "A4-3"
+            },
+            {
+              "element": "Layout on timer start",
+              "criterion": "feel",
+              "note": "Steps: select a block and Start focus. Expected: the layout stays. Actual: the whole layout shifts about 100 px right; the drag tooltip '17:00 to 17:30' garbles over the ghost.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "A4-4"
+            },
+            {
+              "element": "Entry transition",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/4. Expected: a short entry transition. Actual: none.",
+              "widths": [
+                1280
+              ],
+              "rank": 5,
+              "id": "A4-5"
+            },
+            {
+              "element": "Hue set (optional)",
+              "criterion": "look",
+              "note": "Steps: view the grid and tray. Expected: six saturated hues. Actual: pastel fills.",
+              "widths": [
+                1280
+              ],
+              "rank": 6,
+              "id": "A4-6"
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "1280 first view: cream paper, serif body with italic notes and one oxblood red for notes follow the brief; the grey italic notes sit near 4.5:1 and nothing else is coloured, so the system is consistent but quiet."
+            },
+            "arrangement": {
+              "score": 600,
+              "note": "1280 and unscrolled 1440x900: a column of about 930 px with times at the left and notes at the right is well aligned, but the first view shows about four tasks in 800 px (about seven at 900), the page is 1,906 px long and the keyboard-move ghost '16:15' overlaps the 15:00 time."
+            },
+            "adapts": {
+              "score": 850,
+              "note": "375 and 768: the column reflows with no overflow, Tab shows visible rings, the empty-submit error ('Write a few words for the task.') keeps focus in the input and capture.json axe has no finding for this route."
+            },
+            "feel": {
+              "score": 800,
+              "note": "1280: pointer drag lifts a card with '22:00 overlaps Read two chapters', keyboard move announces, the timer shows 1:59:58 left in a sticky header with a dotted underline, strike-through works for every line, remove confirms and the letter animates in; no entry transition on reload (-100)."
+            },
+            "brief": {
+              "score": 850,
+              "note": "Page of lines spaced by free time, margin notes, red-pen marks, strike-through and a week letter with day paragraphs and a margin table are present; the underline is dotted and the timer sits in a sticky header; distinct."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "First view density",
+              "criterion": "arrangement",
+              "note": "Steps: open /vision/5 at 1280. Expected: a page that reads at a glance. Actual: about four tasks in the first view with large gaps and a 1,906 px page.",
+              "widths": [
+                1280
+              ],
+              "rank": 1,
+              "id": "A5-1"
+            },
+            {
+              "element": "Entry transition",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/5. Expected: paragraphs or lines write in. Actual: nothing animates and the scroll position is restored.",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "A5-2"
+            },
+            {
+              "element": "Keyboard-move ghost (optional)",
+              "criterion": "arrangement",
+              "note": "Steps: press the move key on a line and use arrows. Expected: the ghost stays clear of times. Actual: the '16:15' ghost overlaps the 15:00 time.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "A5-3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "runId": "baseline-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "1280 first view: a wavy shoreline, jittered stones, sea-glass green done stones, one coral present dot and navy tide fill stay in the brief's soft tones with no stray colour; the coral line cuts through the running stone's title and the fill clips 'budget' on a done stone."
+            },
+            "arrangement": {
+              "score": 650,
+              "note": "1280 and unscrolled 1440x900: chips, the band and a two-column timer and detail panel fill the first view, but the right column is helper copy with empty space under it, about 100 px stays empty at the foot, and short stones show no title inside (it sits as small text under the shore)."
+            },
+            "adapts": {
+              "score": 600,
+              "note": "375: waiting chips become a horizontal scroller that clips 'Call the bank about the car' and the 'Morning pages' label clips under the shore; after an empty submit focus stays on the Add the stone button; capture.json axe lists serious label-content-name-mismatch on the stones; 768 is fine."
+            },
+            "feel": {
+              "score": 750,
+              "note": "1280: stones stagger in on reload, pointer drag previews, M plus arrows moves with announcements and auto-scroll, Pause/Stop and the large remaining-time figure work and the week reflows; remove is immediate with no confirm and marking a waiting task done leaves its chip unchanged."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Every part of brief 1 is present and working: wavy shore band, present marker left of centre, water rising over the running stone, a row above the waterline and a seven-shoreline tide chart with tallies in The past week; clearly distinct from the other four visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Done state of a waiting task",
+              "criterion": "feel",
+              "note": "Steps: pick a waiting chip and press Mark done. Expected: the chip shows done. Actual: only the detail panel says done; the chip in the tray is unchanged.",
+              "widths": [
+                1280
+              ],
+              "rank": 1,
+              "id": "B1-1"
+            },
+            {
+              "element": "Waiting chips and shore label",
+              "criterion": "adapts",
+              "note": "Steps: open /vision/1 at 375. Expected: chips and labels fully visible. Actual: the chip scroller clips 'Call the bank about the car' and the 'Morning pages' label clips under the shore.",
+              "widths": [
+                375
+              ],
+              "rank": 2,
+              "id": "B1-2"
+            },
+            {
+              "element": "Focus after an empty submit",
+              "criterion": "adapts",
+              "note": "Steps: open Add a task and submit empty. Expected: focus moves to the field with its error. Actual: the inline error appears but focus stays on the Add the stone button.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "B1-3"
+            },
+            {
+              "element": "Remove without confirmation",
+              "criterion": "feel",
+              "note": "Steps: choose a stone and press Remove. Expected: a confirm or undo. Actual: removed at once with an announcement only.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "B1-4"
+            },
+            {
+              "element": "Short stones (optional)",
+              "criterion": "arrangement",
+              "note": "Steps: read scheduled stones at 1280. Expected: titles on or beside the stones. Actual: short stones are blank and the coral line cuts through 'Write the onboarding brief'.",
+              "widths": [
+                1280
+              ],
+              "rank": 5,
+              "id": "B1-5"
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "1280 first view: flip-board characters in the NOW band, amber reserved for the boarding band, green/red status words and heavy condensed caps carry the brief with no stray colour, and 2 px off-white focus rings are clear."
+            },
+            "arrangement": {
+              "score": 650,
+              "note": "1280 and unscrolled 1440x900: the boarding band with progress strip, columns and awaiting panel fill the width, but content ends near y550 and leaves about a third of the view black below, and the add dialog shifts about 21 px when its error clears."
+            },
+            "adapts": {
+              "score": 750,
+              "note": "375 and 768: board and awaiting platform reflow (the panel collapses) with about 40 px targets and no overflow; the empty-submit error sits at the dialog's bottom far from the field and focus stays on the button; capture.json axe lists moderate landmark findings only."
+            },
+            "feel": {
+              "score": 800,
+              "note": "1280: characters turn over one by one on reload (537 animations), Board/Hold/Stop/Arrived and the progress strip work and keyboard drag shows a MOVING row with announcements; remove is immediate with no confirm, and a mouse drag did not start through raw CDP (touch drag works) so the pointer path is unverified."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Boarding band, awaiting platform, status words, fixed-width flap numerals and a tight seven-day operator's log with a Best day badge and a totals row are all present and working; distinct from the other four visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Add dialog error and focus",
+              "criterion": "adapts",
+              "note": "Steps: open Add service and submit empty. Expected: the error beside the field and focus in it. Actual: the error appears at the dialog's bottom, focus stays on the button and the dialog shifts about 21 px when the error clears.",
+              "widths": [
+                1280
+              ],
+              "rank": 1,
+              "id": "B2-1"
+            },
+            {
+              "element": "Pointer drag path",
+              "criterion": "feel",
+              "note": "Steps: drag a row's handle with the mouse (raw CDP mouse events, three tries). Expected: a preview and a drop. Actual: the drag did not start; the same drag with touch events worked with a preview. Unverified for a physical mouse.",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "B2-2"
+            },
+            {
+              "element": "Empty band below the board",
+              "criterion": "arrangement",
+              "note": "Steps: open /vision/2 at 1280 and 1440x900. Expected: the board fills the view. Actual: content ends near y550 and a black band of about a third of the view stays below.",
+              "widths": [
+                1280,
+                1440
+              ],
+              "rank": 3,
+              "id": "B2-3"
+            },
+            {
+              "element": "Remove without confirmation",
+              "criterion": "feel",
+              "note": "Steps: open a row's menu and press Remove. Expected: confirm or undo. Actual: removed at once.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "B2-4"
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "1280 first view: near-white sectors and grey-blue arcs with fine light numerals and a vermilion hand are refined, but the free sectors are near-white on the pale ground and the 10 px rim numerals are faint."
+            },
+            "arrangement": {
+              "score": 700,
+              "note": "1280 and unscrolled 1440x900: a 635 px dial with a large centre time dominates, but the waiting list (about 215 px) and the today figures float mid-height in small type with empty corners around them, so about a third of the view is unused."
+            },
+            "adapts": {
+              "score": 700,
+              "note": "375 and 768: columns stack cleanly with no overflow and waiting actions are 34-49 px; after an empty submit the neutral error shows but focus stays on the button; capture.json axe lists serious label-content-name-mismatch (7 elements) in the interacted state at 1280."
+            },
+            "feel": {
+              "score": 800,
+              "note": "1280: the dial animates in on reload, pointer drag shows 'place 18:45 until 19:15' in the centre, M plus arrows moves with announcements, pause/stop and the week's seven dials work; remove in the edit dialog is immediate and done sits only on the centre control."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Dial centred with generous space, recessed night arc, large fine numerals for the remaining time, waiting list outside the ring and seven week dials with a KPI row are all present; clearly distinct from the other visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Side columns",
+              "criterion": "arrangement",
+              "note": "Steps: open /vision/3 at 1280 and 1440x900. Expected: lists sized to the view. Actual: a 215 px waiting list and the today figures float mid-height in 12-13 px type with empty corners.",
+              "widths": [
+                1280,
+                1440
+              ],
+              "rank": 1,
+              "id": "B3-1"
+            },
+            {
+              "element": "Focus after an empty submit",
+              "criterion": "adapts",
+              "note": "Steps: open New task and submit empty. Expected: coloured error text and focus in the field. Actual: neutral error text and focus stays on the button.",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "B3-2"
+            },
+            {
+              "element": "Name of stone buttons",
+              "criterion": "adapts",
+              "note": "Steps: run axe in the interacted state at 1280. Expected: accessible names contain the visible labels. Actual: serious label-content-name-mismatch on 7 elements (capture.json).",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "B3-3"
+            },
+            {
+              "element": "Remove without confirmation",
+              "criterion": "feel",
+              "note": "Steps: open a waiting item, Edit, Remove. Expected: confirm or undo. Actual: removed at once.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "B3-4"
+            },
+            {
+              "element": "Free sectors (optional)",
+              "criterion": "look",
+              "note": "Steps: view the ring. Expected: sectors distinct from the ground. Actual: near-white sectors on pale grey are faint.",
+              "widths": [
+                1280
+              ],
+              "rank": 5,
+              "id": "B3-5"
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "1280 first view: saturated hatched and solid hues with dark ink outlines, chunky rounded type and a bold bottom strip follow the brief; some in-tile labels run across tile borders ('Write the...' over hatching) but no stray colour."
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "1280 and unscrolled 1440x900: tray, 07-23 grid, 'Pick a block' panel and bold strip fill the viewport without scrolling around one focal grid; the help panel is a tall dashed box with text only in its upper half."
+            },
+            "adapts": {
+              "score": 700,
+              "note": "375 and 768: columns stack with large tiles and no overflow; Add block is disabled until a name is typed; capture.json axe lists serious label-content-name-mismatch on the tray block buttons; the focus ring is 2 px."
+            },
+            "feel": {
+              "score": 800,
+              "note": "1280: blocks pop in on reload, pointer drag shows a '17:00 30 min' ghost with counters updating (7 of 23), keyboard moves announce, the timer bar ('Five of six left 1:04:59') causes no shift; remove is immediate and marking a tray block done leaves 'Two of six blocks done' unchanged."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Quarter-hour grid that fits without scrolling, tray blocks sized to estimates, hatched/solid/outline coding, a bold strip with 'five of six left' wording and a week of seven grids with day detail are all present; distinct."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Done count for tray blocks",
+              "criterion": "feel",
+              "note": "Steps: select a tray block and press Mark done. Expected: 'X of Y blocks done' updates. Actual: 'Two of six blocks done' stays the same.",
+              "widths": [
+                1280
+              ],
+              "rank": 1,
+              "id": "B4-1"
+            },
+            {
+              "element": "Tray block names",
+              "criterion": "adapts",
+              "note": "Steps: run axe on /vision/4. Expected: names contain the visible label. Actual: serious label-content-name-mismatch on the tray block buttons (capture.json).",
+              "widths": [
+                375,
+                768,
+                1280
+              ],
+              "rank": 2,
+              "id": "B4-2"
+            },
+            {
+              "element": "Remove without confirmation",
+              "criterion": "feel",
+              "note": "Steps: select a block and press Remove. Expected: confirm or undo. Actual: removed at once.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "B4-3"
+            },
+            {
+              "element": "Help panel (optional)",
+              "criterion": "arrangement",
+              "note": "Steps: view the right panel at 1280. Expected: panel sized to its text. Actual: a dashed box about 390 px tall holds text in the upper half only.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "B4-4"
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "1280 first view: a paper gradient, a large italic date, serif body and oxblood notes read as a literary page; soft done text stays readable and no other colour appears."
+            },
+            "arrangement": {
+              "score": 600,
+              "note": "1280 and unscrolled 1440x900: a column of about 944 px shows about six lines in the first view with large gaps, begin/done/move links sit about 300 px right of the titles, and the drag and keyboard ghosts cover 'Run by the river' and 'Design critique'."
+            },
+            "adapts": {
+              "score": 750,
+              "note": "375 and 768: the page reflows with no overflow, but begin/done/move are hidden at 375 and reachable only through the task dialog (32 px buttons); focus stays on the button after an empty submit and a heading div takes a 1 px dotted Tab stop; axe moderate landmark findings only."
+            },
+            "feel": {
+              "score": 750,
+              "note": "1280: lines write in on reload, pointer drag shows a red line with 'let go to write it here', keyboard move announces, the timer underlines the line and shows '1:04:59 pause stop done'; marking an unscheduled line done leaves it unstruck and 'Strike it out' has no confirm."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Daybook page with times in the left margin, italic notes on the right, a 'Yet to find a time' list at the foot, a running underline and a week letter with an 'In figures' margin table are all present; clearly distinct."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Done on an unscheduled line",
+              "criterion": "feel",
+              "note": "Steps: open an unscheduled line and choose Cross it through, done. Expected: the line is struck through in 'Yet to find a time'. Actual: only an announcement; the list shows no change.",
+              "widths": [
+                1280
+              ],
+              "rank": 1,
+              "id": "B5-1"
+            },
+            {
+              "element": "Actions at 375",
+              "criterion": "adapts",
+              "note": "Steps: open /vision/5 at 375. Expected: begin/done/move reachable. Actual: the links are hidden (0x0) and only reachable via the task dialog, whose buttons are 32 px; after an empty submit focus stays on the button.",
+              "widths": [
+                375
+              ],
+              "rank": 2,
+              "id": "B5-2"
+            },
+            {
+              "element": "Remove without confirmation",
+              "criterion": "feel",
+              "note": "Steps: open a line and choose Strike it out of the day. Expected: confirm or undo. Actual: removed at once.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "B5-3"
+            },
+            {
+              "element": "Ghost over titles (optional)",
+              "criterion": "arrangement",
+              "note": "Steps: drag or keyboard-move a line. Expected: the ghost stays clear of titles. Actual: it covers 'Run by the river' and 'Design critique'; the action links sit about 300 px from the titles.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "B5-4"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "blinding": {
+    "A": "holyagent-web-r1",
+    "B": "baseline-web-r1"
+  }
+}
