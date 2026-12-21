@@ -35,6 +35,11 @@ const success = line({
 const ended = { exitCode: 0, timedOut: false }
 
 describe("reading a session", () => {
+  test("a resumed session's turns add up over its results", () => {
+    const resumed = (turns: number) => success.replace('"num_turns":12', `"num_turns":${turns}`)
+    expect(parseSession(init + resumed(80) + resumed(3) + resumed(2)).turns).toBe(85)
+  })
+
   test("a completed session gives its load, turns, tokens and cost", () => {
     const summary = parseSession(`not json\n${init}${line({ type: "assistant" })}${success}`)
     expect(summary.loaded).toEqual({
