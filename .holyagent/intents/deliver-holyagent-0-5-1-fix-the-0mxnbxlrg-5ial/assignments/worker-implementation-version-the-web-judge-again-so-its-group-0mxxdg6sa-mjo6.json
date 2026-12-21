@@ -9,7 +9,7 @@
   },
   "slug": "version-the-web-judge-again-so-its-group",
   "objective": "Version the web judge again so its group scores track the maintainer's web-4 ratings where web-v3 still parts strongly (benchmark/rounds/2026-12-web-4/rejudge-web-v3/README.md lists the 10 cells; the person's file is benchmark/rounds/2026-12-web-4/human/39467981.json, the web-v3 pass is rejudge-web-v3/report.md and scores.json). Add rubric scripts/benchmark/rubrics/web-v4.ts beside web-v3.ts and prompt scripts/benchmark/prompts/judge-web-v5.md beside judge-web-v4.md (embedding the new rubric's group render verbatim), wired as the web type's current versions in scripts/benchmark/types/web/spec.ts with new pinned hashes, keeping the 15 criterion ids and five groups so person and judge files still line up, and update by-group mapping, tests and docs/benchmark.md (a 'web-v4 and judge-web-v5' paragraph saying what changed and why, from the cells below). What the person's ratings show, and what the new version must make the judge do: (a) Use the whole scale. The person rates 100 to 1000 and the judge stayed between 600 and 850; anchors must say that a group that fails its purpose as a person sees it scores 100 to 300 and that work with no visible defect in the group scores 900 to 1000, so scores are not pulled to the middle. (b) Layout: a sparse view, a narrow column or wasted space at desktop width scores 300 or below for the Layout group however well the parts are made ('wayyy too sparse' got 100, 'weird spacing' 300), and the judge never excuses sparseness or a narrow column because the brief or theme suggests it: the person does not see the brief and judges UI and UX ('esse criterio é irrelevante porque não sei qual o brief e o importante é UI/UX'). Judge the desktop layout at the width the person sees in designbench, 1280 px, as the main desktop view; the unscrolled 1440 by 900 first view stays as a second check, and empty space visible only at 1440 weighs less than at 1280 (the person gave vision 4 900 for Layout where the judge docked it for a column empty only at 1440). (c) Feel: the person rated Feel 900 to 1000 when interaction was complete and smooth, even where he noted the missing entry transition; a missing entry transition is one noted defect that lowers Feel by about 100, not a cap, and interaction quality (feedback, drag, keyboard, states) decides the rest. (d) Look: the design system's character still counts ('boring design system. lifeless' 500, 'different colors used' 800 with a stray colour), and a sparse page does not lift Look. (e) Comparisons: the versus mark for a group follows the group scores of the two runs as a person would see them, so the judge's lead and the versus mark do not contradict each other. Keep the judge's checks, browser procedure and evidence requirements from judge-web-v4 unless one of (a) to (e) changes them.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Do not edit web-v3.ts, web-v2.ts, judge-web-v4.md, earlier prompts or any recorded round's files: pinned versions stay as they ran.",
     "Do not run a judge or re-judge a round; the root does that after this lands.",
@@ -69,7 +69,57 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T14:30:01.307Z"
+    "startedAt": "2026-12-21T14:30:01.307Z",
+    "finishedAt": "2026-12-21T14:40:56.360Z"
+  },
+  "result": "result: web-v4 and judge-web-v5 are in place as the web type's current versions, and every check I ran passes. I did not run a judge or re-judge a round.\n\nchanged (all under /home/user/holyagent-judge-v5):\n- New files:\n  - scripts/benchmark/rubrics/web-v4.ts\n  - scripts/benchmark/rubrics/web-v4.test.ts\n  - scripts/benchmark/prompts/judge-web-v5.md\n- Edited:\n  - scripts/benchmark/types/web/spec.ts\n  - scripts/benchmark/rubrics/by-group.ts\n  - scripts/benchmark/rubrics/web-v3.test.ts\n  - scripts/benchmark/assets.ts (comment only)\n  - scripts/benchmark/schema.ts (comment only)\n  - scripts/benchmark/assets.test.ts\n  - scripts/benchmark/scores.test.ts\n  - scripts/benchmark/types/registry.test.ts\n  - docs/benchmark.md\n  - packages/designbench/src/shared/groups.ts (Layout text only)\n- web-v3.ts, web-v2.ts, judge-web-v4.md and the other earlier prompts and rounds are untouched.\n\nWhat the versions do:\n- **Spec:** web-v4 is the current rubric and judge-web-v5 the current prompt. judge-web-v5 is pinned with hash af9e521a64ce6e27265b93e3dd069fd939a6d28d5860edb9109c1876cda6df63. web-v3 moves to first in `earlierRubrics`, so the web-v3 score files of the re-judge still decode. The same 15 criterion ids and five groups are kept.\n- **(a) Whole scale:** a group that fails its purpose scores 100 to 300 and one with no visible defect scores 900 to 1000. The prompt no longer calibrates a reference site at about 800. A defect only a measurement shows costs about 50. Because of this, `assets.test.ts` now asserts that the web-v5 prompt does not contain \"about 800\" and that judge-web-v4 still does.\n- **(b) Layout:** the desktop is judged at 1280 px as the main view, with 1440 by 900 as the second check. A sparse view, a narrow column or wasted space at 1280 caps Layout at 300, and neither the brief nor the theme excuses it. Space empty only at 1440 costs about 100 to 150 and does not cap.\n- **(c) Feel:** a missing entry transition is one defect of about 100, whether or not the other run has one, and not a cap. Complete, smooth interaction scores 900 to 1000.\n- **(d) Look:** the design system's character and a stray colour (about 100 to 200) still count. A sparse page does not lift Look.\n- **(e) Comparisons:** a new step 8 in the prompt compares the runs group by group. The clearly better run scores higher, similar ones score within 100, and the verdict and report leads must not contradict the scores.\n- **Beyond the brief:** I added a short Adapts note saying a measurement-only defect costs about 50. It follows from (a) and the vision 4 Adapts cell (person 1000, judge 700 for small tiles). Cut it if you don't want it.\n- **Support change:** `by-group.ts` gained an optional `defectGuide` field, so web-v4 can word its own scale paragraph. The other rubrics' renders are unchanged.\n- **Docs:** a \"`web-v4` and `judge-web-v5`\" paragraph in docs/benchmark.md names the web-4 cells behind each change. I also updated the table row, the version references and the judge-browser note.\n\nchecks (run with the scratchpad bin first on PATH):\n- `bun test` on rubrics, assets.test.ts, types/registry.test.ts, scores.test.ts, agreement.test.ts, judge-kit.test.ts and packages/designbench/tests/groups.test.ts -> exit 0, 170 pass, 0 fail.\n- `bun check` -> exit 0, no type errors in 1,046 files.\n- `bun lint` -> exit 0.\n- `bun fmt --check` -> exit 0 after `bun fmt` fixed formatting in three of my own files.\n- The full suite is left to CI. `bun test scripts/benchmark/types` as a directory did not finish in 90 seconds, so I ran only `registry.test.ts` there; the tui and desktop capture tests in that folder were not run.\n- I did not run the new tests against the base to show they fail there; `web-v4.test.ts` and the web-v5 pins cannot even load without the new files.\n\nblockers: none\nquestions: none\nnotes: The web-v4 rubric tests also assert that web-v3's own render is unchanged and differs from web-v4.\n\nevidence:\n1: spec.ts has `web.rubric.version` \"web-v4\", `judgePromptVersion` \"judge-web-v5\" and the new pinned hash. `web-v4.test.ts` and `registry.test.ts` check the 15 ids, the five groups and the earlier rubrics `[\"web-v3\",\"web-v2\",\"web-v1\"]`. The earlier prompts still hash to their pins in `assets.test.ts`. The diff touches no earlier rubric, prompt or round file.\n2: Points (a) to (e) are in the rubric text and judge-web-v5.md. `web-v4.test.ts` asserts each by regex on the render and the prompt: whole scale, the 300 cap at 1280 with no brief excuse, 1440-only weighing less, the entry transition as one defect of about 100 and not a cap, Look character and a sparse page, and consistent versus marks.\n3: `web-v4.test.ts`, `assets.test.ts` (the judge prompt embeds the web-v4 render; every earlier judge prompt, including judge-web-v4 against web-v3, hashes to its pin and embeds its own render) and `registry.test.ts` (RUBRICS list, `judgePromptVersion`) pin the new versions. All 170 tests pass.\n4: docs/benchmark.md has the new paragraph naming the cells: vision 5, 2, 3 and 4 Layout, vision 3, 4 and 5 Feel, vision 5 Look, vision 4 and 5 Adapts. The designbench Layout `counts` text in `groups.ts` now says no sparse view, narrow column, empty band or wasted space; `groups.test.ts` passes.\n5: Targeted tests, `bun check`, `bun lint` and `bun fmt --check` are green (see checks). `git status` shows only the files above, all inside scripts/benchmark, docs/benchmark.md and packages/designbench/src/shared.\nchecks-run: see checks above.\nchanged-paths: see changed above.\ndiff-file: /tmp/claude-0/s/524566509227/scratchpad/judge-v5.diff\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "web-v4 and judge-web-v5 pinned with points (a)-(e) in rubric and prompt, earlier versions unchanged, 170 targeted tests and gates pass; the Adapts measurement-only note follows from (a) and is kept",
+    "criteria": [
+      {
+        "criterion": "The web type's current rubric is web-v4 and its judge prompt judge-web-v5, pinned with new hashes, with the same 15 criterion ids and five groups, and every earlier version and recorded round unchanged.",
+        "support": "spec.ts has `web.rubric.version` \"web-v4\", `judgePromptVersion` \"judge-web-v5\" and the new pinned hash. `web-v4.test.ts` and `registry.test.ts` check the 15 ids, the five groups and the earlier rubrics `[\"web-v3\",\"web-v2\",\"web-v1\"]`. The earlier prompts still hash to their pins in `assets.test.ts`. The diff touches no earlier rubric, prompt or round file."
+      },
+      {
+        "criterion": "The rubric and prompt carry points (a) to (e) in words a judge can apply to a capture: full-scale anchors, a sparse or narrow desktop layout at 1280 px capped at 300 with no excuse from the brief, 1440-only space weighed less, a missing entry transition as one defect of about 100 in Feel, design-system character in Look, and versus marks consistent with the group scores.",
+        "support": "Points (a) to (e) are in the rubric text and judge-web-v5.md. `web-v4.test.ts` asserts each by regex on the render and the prompt: whole scale, the 300 cap at 1280 with no brief excuse, 1440-only weighing less, the entry transition as one defect of about 100 and not a cap, Look character and a sparse page, and consistent versus marks."
+      },
+      {
+        "criterion": "Tests pin the new versions and fail without them: the rubric's ids and groups, the prompt embedding the rubric render, the pinned hashes, and the earlier versions still hashing to their pins.",
+        "support": "`web-v4.test.ts`, `assets.test.ts` (the judge prompt embeds the web-v4 render; every earlier judge prompt, including judge-web-v4 against web-v3, hashes to its pin and embeds its own render) and `registry.test.ts` (RUBRICS list, `judgePromptVersion`) pin the new versions. All 170 tests pass."
+      },
+      {
+        "criterion": "docs/benchmark.md describes web-v4 and judge-web-v5 and names the web-4 cells that drove each change; the designbench group texts a person reads match the rubric where they describe the same thing.",
+        "support": "docs/benchmark.md has the new paragraph naming the cells: vision 5, 2, 3 and 4 Layout, vision 3, 4 and 5 Feel, vision 5 Look, vision 4 and 5 Adapts. The designbench Layout `counts` text in `groups.ts` now says no sparse view, narrow column, empty band or wasted space; `groups.test.ts` passes."
+      },
+      {
+        "criterion": "Targeted tests, bun check, bun lint and bun fmt --check pass, and nothing outside the ownership paths changes.",
+        "support": "Targeted tests, `bun check`, `bun lint` and `bun fmt --check` are green (see checks). `git status` shows only the files above, all inside scripts/benchmark, docs/benchmark.md and packages/designbench/src/shared."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "see checks above."
+      },
+      {
+        "label": "changed-paths",
+        "support": "see changed above."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/524566509227/scratchpad/judge-v5.diff"
+      }
+    ]
+  },
+  "usage": {
+    "input": 66,
+    "cacheRead": 2748702,
+    "cacheWrite": 94514,
+    "output": 28020,
+    "calls": 33,
+    "apiEquivalentUsd": 0.933258
   },
   "createdAt": "2026-12-21T14:30:01.307Z"
 }
