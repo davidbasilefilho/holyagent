@@ -1,0 +1,74 @@
+{
+  "id": "assignment-0mxxgyh0a-iw08",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the benchmark's gates-in-prompt change",
+    "kind": "writer"
+  },
+  "slug": "make-a-web-run-work-until-every-gate-the",
+  "objective": "Make a web run work until every gate the capture checks passes, so a round no longer ends at 5 of 6. The maintainer, on round web-4's Gates tab (both runs pass build, typecheck, lint, console and five-visions and fail 'no serious axe violation', HolyAgent with 3 and the baseline with 6): '? eles tem que continuar até passar os gates / ou os gates estão errados?'. The axe gate is right: every failure is label-content-name-mismatch (WCAG 2.1 A, 2.5.3 Label in Name, impact serious in axe-core 4.14.1, not experimental), for example buttons whose accessible name leaves out their visible text. The cause is the prompt: scripts/benchmark/prompts/tide-v2.md's Done list names build, typecheck and lint, the five routes and a clean console, and not the axe gate, and a session has no way to run the axe check itself. Do: (1) a new prompt version tide-v3 (prompts are never edited; tide-v2 stays pinned) whose Done list names every gate of scripts/benchmark/capture.ts (and docs/maintain/benchmark.md's gate table) in plain words, including no serious or critical axe violation on any vision at 375, 768 and 1280 px, loaded and after interaction, as the capture scans; (2) a new web starter version with a script, for example `bun run check:a11y`, that builds or serves the static export and runs the same axe scan the capture runs (same rules, the target-size handling, widths and states as far as a script can reproduce them, ideally by sharing the capture's scan code rather than copying it), printing each serious or critical violation with its rule, vision, width and targets; it must run inside the session's sandbox (read docs/maintain/benchmark.md 'Confinement' and 'The login, limits and permissions'; Chromium is at /opt/pw-browsers/chromium on this machine and the runner may need to pass its path), so add a preflight step that runs it, the way preflight already checks bun and the Write tool; (3) make tide-v3 and the new starter the web type's current versions with pinned hashes, keeping earlier versions loadable; (4) update the tests that name the current versions, and docs/maintain/benchmark.md (the Done list now names every gate, the a11y script, and why). Do the same for tui and desktop only if their prompts also leave out one of their gates; otherwise say so.",
+  "state": "Running",
+  "scope": [
+    "scripts/benchmark/prompts (new tide-v3.md)",
+    "scripts/benchmark/starters/web and its versioning",
+    "scripts/benchmark/capture.ts and the preflight code where the scan is shared or the step added",
+    "scripts/benchmark/types/web/spec.ts and pinned hashes",
+    "tests and docs/maintain/benchmark.md"
+  ],
+  "constraints": [
+    "Validation runs in CI: run locally only the targeted tests for what you change, plus bun check, bun lint and bun fmt --check with --no-script; put /tmp/claude-0/s/524566509227/scratchpad/bin first on PATH for bun 1.5 and mise. Show the new a11y script running on the recorded web-4 HolyAgent site or a starter build and reporting violations.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report your changed paths.",
+    "Do not touch the brief sets, the judge rubrics and prompts, harness.ts or metrics.ts, or packages/designbench: other changes own them. In types/web/spec.ts change only the prompt and starter version lines and their hashes.",
+    "Do not start a benchmark round."
+  ],
+  "criteria": [
+    {
+      "text": "tide-v3's Done list names every gate the web capture checks, the axe gate included, in plain words; tide-v2 stays pinned and unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The new web starter has a script that runs the capture's axe scan on the static export and reports each serious or critical violation, shown working, and preflight checks that it runs in the session's sandbox",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "tide-v3 and the new starter are the web type's current pinned versions, earlier versions stay loadable, and tests cover the new versions, the script and the preflight step",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bun check, bun lint and bun fmt --check pass, docs/maintain/benchmark.md describes the change, and the scope is kept",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark/prompts/tide-v3.md",
+    "scripts/benchmark/starters",
+    "scripts/benchmark/capture.ts",
+    "scripts/benchmark/preflight.ts",
+    "scripts/benchmark/runner.ts",
+    "scripts/benchmark/assets.ts",
+    "scripts/benchmark/types/web",
+    "scripts/benchmark/types/registry.test.ts",
+    "scripts/benchmark/assets.test.ts",
+    "docs/maintain/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T16:08:13.211Z"
+  },
+  "createdAt": "2026-12-21T16:08:13.211Z"
+}
