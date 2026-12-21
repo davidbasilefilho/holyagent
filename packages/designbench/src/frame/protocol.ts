@@ -17,8 +17,9 @@ export interface Box {
 
 /**
  * What a gesture meant: one component, a drawn area, or the whole page. A quick press uses the
- * design as it is; a press held for {@link HOLD_MS} (or made with Alt, or a right click) annotates,
- * and what it picks follows from the gesture alone, so nobody chooses a mode.
+ * design as it is; a press held for {@link HOLD_MS} (or made with Alt) annotates, and so does the
+ * right button, which picks on a click and draws an area on a drag. What it picks follows from the
+ * gesture alone, so nobody chooses a mode.
  */
 export type PickKind = "component" | "area" | "page"
 
@@ -60,8 +61,9 @@ export const markBox = (mark: Mark, found: Box | undefined): Box | undefined => 
 /**
  * What the page tells the design: the saved notes to draw, to drop the picked box once the note is
  * saved or dismissed, to scroll one saved note into view, to scroll to where the other design in a
- * side-by-side comparison is, and to stop annotating (the baseline beside the design being
- * evaluated is only looked at).
+ * side-by-side comparison is, and to switch annotating on or off. A design starts with annotating
+ * off, so it is used as it is until the page turns it on; the baseline beside the design being
+ * evaluated is only looked at and is never turned on.
  */
 export type ToFrame =
   | {
@@ -77,13 +79,14 @@ export type ToFrame =
       readonly x: number
       readonly y: number
     }
-  | { readonly channel: typeof CHANNEL; readonly type: "passive" }
+  | { readonly channel: typeof CHANNEL; readonly type: "annotate"; readonly on: boolean }
 
 /** What the design tells the page. */
 export type FromFrame =
   | { readonly channel: typeof CHANNEL; readonly type: "ready" }
   | { readonly channel: typeof CHANNEL; readonly type: "pick"; readonly pick: Pick }
   | { readonly channel: typeof CHANNEL; readonly type: "escape" }
+  | { readonly channel: typeof CHANNEL; readonly type: "pin"; readonly id: string }
   | {
       readonly channel: typeof CHANNEL
       readonly type: "scroll"
@@ -133,43 +136,65 @@ export const isPick = (value: unknown): value is Pick =>
 
 /**
  * Whether a message is one of the design's: its channel, its type, and for a pick a {@link Pick} of
- * the right shape.
+ * the right shape and for a pin click the id of a saved note.
  */
 export const isFromFrame = (data: unknown): data is FromFrame => {
   if (!isRecord(data) || data["channel"] !== CHANNEL) return false
   if (data["type"] === "ready" || data["type"] === "escape") return true
   if (data["type"] === "scroll") return isNumber(data["x"]) && isNumber(data["y"])
+  if (data["type"] === "pin") return isText(data["id"])
   return data["type"] === "pick" && isPick(data["pick"])
 }
 
-/** Whether a message is one of the page's, by its channel and type. */
+/**
+ * Whether a message is one of the page's, by its channel and type; `annotate` also needs its
+ * switch.
+ */
 export const isToFrame = (data: unknown): data is ToFrame => {
-  const message = data as Partial<ToFrame> | null
+  if (!isRecord(data) || data["channel"] !== CHANNEL) return false
+  if (data["type"] === "annotate") return typeof data["on"] === "boolean"
   return (
-    typeof message === "object" &&
-    message !== null &&
-    message.channel === CHANNEL &&
-    (message.type === "marks" ||
-      message.type === "clear" ||
-      message.type === "reveal" ||
-      message.type === "scroll" ||
-      message.type === "passive")
+    data["type"] === "marks" ||
+    data["type"] === "clear" ||
+    data["type"] === "reveal" ||
+    data["type"] === "scroll"
   )
 }
 
 /** How long a press is held before it annotates instead of using the design. */
 export const HOLD_MS = 420
 
-/** How far a held press moves before it draws an area instead of picking a component. */
+/** How far a press moves before it draws an area instead of picking a component. */
 export const DRAG_PX = 6
+
+/** The button of a right click, the one that also asks for the browser's menu. */
+export const SECONDARY = 2
 
 /**
  * Whether a press that moves before it has been held long enough draws an area at once. A mouse or
  * a pen drags to draw, unless the press began on a control or something draggable, whose own drag
- * it keeps; a finger that moves is scrolling, so it draws only after a hold.
+ * it keeps; a finger that moves is scrolling, so it draws only after a hold. The right button has
+ * no drag of the design's own, so it draws from anywhere.
  */
-export const drawsAreaOnDrag = (pointerType: string, startedOnControl: boolean): boolean =>
-  pointerType !== "touch" && !startedOnControl
+export const drawsAreaOnDrag = (
+  pointerType: string,
+  startedOnControl: boolean,
+  button: number,
+): boolean => button === SECONDARY || (pointerType !== "touch" && !startedOnControl)
+
+/**
+ * Whether releasing a press that never moved picks what is under it. The left button does after a
+ * hold armed it; the right button does at once, as the click that picks without a hold.
+ */
+export const picksOnRelease = (button: number, armed: boolean): boolean =>
+  armed || button === SECONDARY
+
+/**
+ * Whether the browser's menu request picks what is under it. A right button picks or draws from its
+ * own press and release, so its menu request only has to be suppressed; one without it (a finger's
+ * long press, the menu key, Ctrl+click on macOS) is the pick itself.
+ */
+export const picksOnMenu = (button: number): boolean => button !== SECONDARY
 
 /** The share of the viewport a component must cover in both directions to mean the whole page. */
 export const PAGE_SHARE = 0.9

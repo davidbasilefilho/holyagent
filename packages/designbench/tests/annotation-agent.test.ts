@@ -1,0 +1,153 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+
+import { chromium } from "playwright"
+import type { Browser, Page } from "playwright"
+
+import { CHANNEL } from "../src/frame/protocol.ts"
+
+// The annotation script is the only code that sees a design from inside its frame, so it is run for
+// real: built as the export builds it, loaded into a page of its own and driven with the mouse. The
+// page is its own parent, so what the script sends to the evaluate page it also receives, which is
+// how the test hears it.
+
+const browser = await chromium
+  .launch()
+  .catch(() => chromium.launch({ channel: "chrome" }))
+  .catch(() => undefined)
+
+const built = await Bun.build({
+  entrypoints: [new URL("../src/frame/agent.ts", import.meta.url).pathname],
+  target: "browser",
+})
+const agent = await built.outputs[0]?.text()
+
+const PAGE = `<!doctype html><html><body style="margin:0">
+  <button id="app" type="button" style="position:absolute;left:20px;top:20px;width:120px;height:40px">Use me</button>
+  <div id="card" style="position:absolute;left:300px;top:120px;width:300px;height:160px;background:#eee">Card</div>
+</body></html>`
+
+interface Seen {
+  readonly messages: Array<{ readonly type: string; readonly [key: string]: unknown }>
+  readonly menus: Array<boolean>
+  clicks: number
+}
+
+declare global {
+  interface Window {
+    __seen: Seen
+  }
+}
+
+/** A page running the script, with a record of what the script sent and what the design received. */
+const open = async (instance: Browser): Promise<Page> => {
+  const page = await instance.newPage({ viewport: { width: 900, height: 500 } })
+  await page.setContent(PAGE)
+  await page.evaluate((channel) => {
+    window.__seen = { messages: [], menus: [], clicks: 0 }
+    window.addEventListener("message", (event) => {
+      const data = event.data as { channel?: string; type: string }
+      if (data.channel === channel && ["pick", "pin", "escape"].includes(data.type))
+        window.__seen.messages.push(data)
+    })
+    // Bubble phase, after the script's own capture listeners had their say.
+    document.addEventListener("contextmenu", (event) =>
+      window.__seen.menus.push(event.defaultPrevented),
+    )
+    document.getElementById("app")?.addEventListener("click", () => (window.__seen.clicks += 1))
+  }, CHANNEL)
+  await page.addScriptTag({ content: agent ?? "" })
+  return page
+}
+
+// A posted message is delivered later, so wait for it: the agent's listener was added first and
+// runs before this one, so the message has been handled when this one fires.
+const tell = (page: Page, message: Record<string, unknown>) =>
+  page.evaluate(
+    ([channel, body]) =>
+      new Promise<void>((done) => {
+        window.addEventListener("message", () => done(), { once: true })
+        window.postMessage({ ...(body as object), channel }, "*")
+      }),
+    [CHANNEL, message] as const,
+  )
+
+/** What happened so far, after the messages posted by the last gesture have been delivered. */
+const seen = async (page: Page, messages = 0) => {
+  await page.waitForFunction((count) => window.__seen.messages.length >= count, messages)
+  // A message that should not come would arrive in this turn of the event loop or the next.
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 50)))
+  return page.evaluate(() => window.__seen)
+}
+
+describe.skipIf(browser === undefined || agent === undefined)(
+  "the annotation script in a design",
+  () => {
+    let instance: Browser
+    beforeAll(() => {
+      instance = browser as Browser
+    })
+    afterAll(() => browser?.close())
+
+    test("handles no gesture until annotating is turned on", async () => {
+      const page = await open(instance)
+      await page.mouse.click(40, 40)
+      await page.mouse.click(400, 200, { button: "right" })
+      await page.mouse.move(320, 140)
+      await page.mouse.down()
+      await page.mouse.move(500, 250, { steps: 5 })
+      await page.mouse.up()
+      await page.keyboard.press("Alt+Enter")
+      await page.keyboard.press("Escape")
+      const result = await seen(page)
+      // The button got its click, the menu request was left alone and nothing was picked.
+      expect(result.clicks).toBe(1)
+      expect(result.menus).toEqual([false])
+      expect(result.messages).toEqual([])
+      expect(await page.evaluate(() => document.documentElement.style.cursor)).toBe("")
+      await page.close()
+    })
+
+    test("picks with a right click and draws with a right drag once it is on, with no menu", async () => {
+      const page = await open(instance)
+      await tell(page, { type: "annotate", on: true })
+      await page.mouse.click(400, 200, { button: "right" })
+      await page.mouse.move(320, 140)
+      await page.mouse.down({ button: "right" })
+      await page.mouse.move(520, 260, { steps: 5 })
+      await page.mouse.up({ button: "right" })
+      const result = await seen(page, 2)
+      const picks = result.messages.map((message) => (message["pick"] as { kind: string }).kind)
+      expect(picks).toEqual(["component", "area"])
+      expect(result.menus.every(Boolean)).toBe(true)
+      await page.close()
+    })
+
+    test("gives the design every gesture back when it is turned off again", async () => {
+      const page = await open(instance)
+      await tell(page, { type: "annotate", on: true })
+      await tell(page, { type: "annotate", on: false })
+      await page.mouse.click(400, 200, { button: "right" })
+      await page.mouse.click(40, 40)
+      const result = await seen(page)
+      expect(result.menus).toEqual([false])
+      expect(result.clicks).toBe(1)
+      expect(result.messages).toEqual([])
+      await page.close()
+    })
+
+    test("tells the page which note's pin was clicked, only while it is on", async () => {
+      const page = await open(instance)
+      await tell(page, {
+        type: "marks",
+        marks: [{ id: "n1", label: "1", region: { x: 300, y: 120, width: 300, height: 160 } }],
+      })
+      // The pin sits on the top left corner of the note's box.
+      await page.mouse.click(300, 120)
+      expect((await seen(page)).messages).toEqual([])
+      await tell(page, { type: "annotate", on: true })
+      await page.mouse.click(300, 120)
+      expect((await seen(page, 1)).messages).toMatchObject([{ type: "pin", id: "n1" }])
+      await page.close()
+    })
+  },
+)

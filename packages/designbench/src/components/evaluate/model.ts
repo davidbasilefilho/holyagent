@@ -88,6 +88,17 @@ export const matches = (filter: StatusFilter, status: VisionStatus): boolean =>
   filter === status
 
 /**
+ * What to add to the address so the group in view stays in view while it is scored. Without a
+ * `group` the page follows the first unscored group, so the score that completes one would move the
+ * evaluator on to the next; naming the group stops that. `undefined` when the address already
+ * does.
+ */
+export const holdGroup = (
+  asked: string | undefined,
+  shown: string,
+): { readonly group: string } | undefined => (asked === shown ? undefined : { group: shown })
+
+/**
  * The vision to evaluate next after the one in view: the next one, in list order, that is not
  * evaluated, coming round to the start; `undefined` when every vision is evaluated.
  */

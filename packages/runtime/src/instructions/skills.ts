@@ -343,7 +343,7 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
   {
     name: "delivery",
     description:
-      "Deliver a change and work while the user is away: take a finished change through its pull request, CI and review to a verified merge (babysit), and keep authorized work moving without questions when the user is busy (user-busy).",
+      "Deliver a change and work while the user is away: branch, commit, push and write the pull request (version-control), take a finished change through its pull request, CI and review to a verified merge (babysit), and keep authorized work moving without questions when the user is busy (user-busy).",
   },
   {
     name: "prompting",
@@ -433,6 +433,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   },
   {
     name: "version-control",
+    standalone: "delivery",
     when: "you are about to make the first branch or worktree, commit, push, pull request or merge of a piece of work",
     roles: [],
   },
