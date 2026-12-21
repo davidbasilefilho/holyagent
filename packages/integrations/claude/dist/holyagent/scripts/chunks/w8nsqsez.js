@@ -663,7 +663,11 @@ Flags change between versions, so verify each against the installed one before r
 
 ## Environment and blocked targets
 
-A headless Linux machine or container fully supports web and terminal UI, supports Linux desktop with software rendering, supports Android only with KVM, and cannot run iOS, macOS or Windows targets. When a target cannot run, Worker.operations reports it blocked with the reason and what would unblock it (an interactive desktop session, KVM, a device). You then judge from the closest honest substitute, if any, and say so in the report: a web build of a native app is not the native render.
+A headless Linux machine or container fully supports web and terminal UI, supports Linux desktop with software rendering, supports Android only with KVM, and cannot run iOS, macOS or Windows targets.
+
+Before a target is reported blocked, try each renderer the environment provides, in order, and record each attempt's exact error. For web that is a browser the harness or environment documents, then Playwright's own Chromium (\`require('playwright')\` and \`chromium.launch()\` with no \`executablePath\`, or \`HOLYAGENT_CHROMIUM_PATH\` when set), then the installed system browsers; for another platform, start with the tool the environment documents. One failed attempt never blocks the target: a system browser the sandbox stops says nothing about Playwright's Chromium. A failed render is a blocker to fix, through the render target, a launch flag or a different browser, and never a reason to swap the visual route for writers and code review. If every attempt fails, the visual criteria stay Unknown in the report with each attempt and its error, and no brief repeats a claim that no browser can start unless those attempts show it.
+
+When a target cannot run, Worker.operations reports it blocked with the reason and what would unblock it (an interactive desktop session, KVM, a device). You then judge from the closest honest substitute, if any, and say so in the report: a web build of a native app is not the native render.
 
 ## Stop
 
@@ -5343,7 +5347,11 @@ Flags change between versions, so verify each against the installed one before r
 
 ## Environment and blocked targets
 
-A headless Linux machine or container fully supports web and terminal UI, supports Linux desktop with software rendering, supports Android only with KVM, and cannot run iOS, macOS or Windows targets. When a target cannot run, report it blocked with the reason and what would unblock it (an interactive desktop session, KVM, a device). Then judge from the closest honest substitute, if any, and say so in the report: a web build of a native app is not the native render.
+A headless Linux machine or container fully supports web and terminal UI, supports Linux desktop with software rendering, supports Android only with KVM, and cannot run iOS, macOS or Windows targets.
+
+Before a target is reported blocked, try each renderer the environment provides, in order, and record each attempt's exact error. For web that is a browser the harness or environment documents, then Playwright's own Chromium (\`require('playwright')\` and \`chromium.launch()\` with no \`executablePath\`, or \`HOLYAGENT_CHROMIUM_PATH\` when set), then the installed system browsers; for another platform, start with the tool the environment documents. One failed attempt never blocks the target: a system browser the sandbox stops says nothing about Playwright's Chromium. A failed render is a blocker to fix, through the render target, a launch flag or a different browser, and never a reason to swap the visual route for writers and code review. If every attempt fails, the visual criteria stay Unknown in the report with each attempt and its error, and no brief repeats a claim that no browser can start unless those attempts show it.
+
+When a target cannot run, report it blocked with the reason and what would unblock it (an interactive desktop session, KVM, a device). Then judge from the closest honest substitute, if any, and say so in the report: a web build of a native app is not the native render.
 
 ## Stop
 
