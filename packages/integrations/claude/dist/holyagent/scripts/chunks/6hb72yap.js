@@ -8,7 +8,7 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./q4aaj4yr.js";
+} from "./8n11mv7s.js";
 import"./256sfbhc.js";
 import {
   fillPackageRoot
@@ -145,7 +145,7 @@ Work through reversible blockers before asking. Check existing, accessible deliv
 When the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.
 `;
 
-var routing_default = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`.\n";
+var routing_default = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
 var skills_default = `## Skills
 
@@ -325,10 +325,7 @@ Resolve reversible blockers before asking. Check accessible prior deliveries and
 When the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.
 `;
 
-var routing_default2 = `## Routing
-
-Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the \`orchestration\` skill holds the rest of routing. With several Intents open and none in use, choose one through the structured question tool.
-`;
+var routing_default2 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through the structured question tool. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
 var skills_default2 = `## Skills
 
@@ -520,10 +517,7 @@ Resolve reversible blockers before asking. Check accessible prior deliveries and
 When the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.
 `;
 
-var routing_default3 = `## Routing
-
-Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the \`orchestration\` skill holds the rest of routing. With several Intents open and none in use, choose one through the structured question tool.
-`;
+var routing_default3 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through the structured question tool. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
 var skills_default3 = `## Skills
 
@@ -700,7 +694,7 @@ Work through reversible blockers before asking. Check existing, accessible deliv
 When the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.
 `;
 
-var routing_default4 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`.\n";
+var routing_default4 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
 var skills_default4 = `## Skills
 
@@ -866,7 +860,7 @@ Work through reversible blockers before asking. Check existing, accessible deliv
 When the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.
 `;
 
-var routing_default5 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`.\n";
+var routing_default5 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
 var skills_default5 = `## Skills
 

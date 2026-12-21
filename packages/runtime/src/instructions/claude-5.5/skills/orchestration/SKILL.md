@@ -93,3 +93,7 @@ Match proof to the finding. Record the scope, inspected revision or base/head ra
 ## Workflow scripts
 
 Where the host offers a workflow tool, read [workflow-scripts](references/workflow-scripts.md) before writing a script: it holds the script shape, the conditions for running without a permission prompt and how to record and close a run. A host without one never needs it.
+
+## Council
+
+Read [council](references/council.md) only when `plan` or `assignment dispatch` prints a `council` list: it holds the roles a member can take, how to choose one and how to judge its answer. With no list, nothing in this skill involves the council.
