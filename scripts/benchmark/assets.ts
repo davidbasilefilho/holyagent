@@ -225,6 +225,16 @@ export const buildIdentity = (build: HolyAgentBuild): BuildIdentity => ({
 const PluginManifest = Schema.Struct({ version: Schema.String })
 
 /**
+ * The full commit the repository at `repository` has checked out, which the judge kit records so
+ * judged scores name the code that judged them.
+ */
+export const headCommit = (repository: string) =>
+  Effect.tryPromise({
+    try: async () => (await $`git -C ${repository} rev-parse HEAD`.quiet().text()).trim(),
+    catch: () => new AssetFailed({ detail: `${repository} has no commit checked out` }),
+  })
+
+/**
  * The HolyAgent plugin of `ref` in the repository at `repository`, extracted with `git archive`
  * into `assets` (one folder for each commit, reused afterwards). The working tree is never read, so
  * the run measures the named commit and not what happens to be checked out.

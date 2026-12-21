@@ -12,6 +12,7 @@ import {
   ensureHolyAgent,
   hashDirectory,
   hashText,
+  headCommit,
   JUDGE_PROMPT_VERSION,
   loadPrompt,
   PINNED_HASHES,
@@ -222,6 +223,16 @@ describe("the fresh workspace", () => {
         ),
       )
       expect(error._tag).toBe("WorkspaceFailed")
+    })
+  })
+})
+
+describe("headCommit", () => {
+  test("gives the full commit a repository has checked out, and fails for a folder that is no repository", async () => {
+    expect(await Effect.runPromise(headCommit(REPOSITORY_ROOT))).toMatch(/^[0-9a-f]{40}$/)
+    await scratch(async (dir) => {
+      const failed = await Effect.runPromise(Effect.flip(headCommit(dir)))
+      expect(failed._tag).toBe("AssetFailed")
     })
   })
 })

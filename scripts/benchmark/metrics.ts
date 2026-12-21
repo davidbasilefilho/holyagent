@@ -37,9 +37,43 @@ export const AgentSpend = Schema.Struct({
   output: Schema.NullOr(Amount),
   /** Priced from the tokens the stream holds; null when the model has no price. */
   costUsd: Schema.NullOr(Amount),
+  /**
+   * True when the numbers are the agent's own transcript (copied into the run's `subagents/` folder
+   * while the session ran), which holds each call's final usage, output included; absent when they
+   * come from the stream alone.
+   */
+  transcript: Schema.optionalKey(Schema.Boolean),
 })
 /** One subagent as the stream shows it. */
 export type AgentSpend = typeof AgentSpend.Type
+
+/**
+ * What one role spent: the main agent (`root`) or all the subagents of one type
+ * (`holyagent:heavy-writer`, or `subagent` when the stream names no type), summed over its agents.
+ * The cost is the list price of the calls' tokens, each cache write at the rate of its lifetime;
+ * null when a model has no price.
+ */
+export const RoleSpend = Schema.Struct({
+  /** Agents of the role: 1 for `root`. */
+  agents: Amount,
+  /** Unique model calls (message ids). */
+  calls: Amount,
+  input: Amount,
+  cacheCreation5m: Amount,
+  cacheCreation1h: Amount,
+  cacheRead: Amount,
+  /** Null when a call of the role has no final output in the stream or its transcript. */
+  output: Schema.NullOr(Amount),
+  costUsd: Schema.NullOr(Amount),
+})
+/** What one role spent. */
+export type RoleSpend = typeof RoleSpend.Type
+
+/** The key of the main agent in {@link SessionMetrics.roles}. */
+export const ROOT_ROLE = "root"
+
+/** The key of a subagent whose type the stream does not name. */
+export const UNTYPED_ROLE = "subagent"
 
 /**
  * One part of the session: the stretch from one start of the main agent to its result. A session
@@ -125,6 +159,17 @@ export const SessionMetrics = Schema.Struct({
    * records.
    */
   agents: Schema.optionalKey(Schema.Array(AgentSpend)),
+  /**
+   * Spend by role, the main agent as `root` and each subagent type by name, from the stream and the
+   * subagents' transcripts; absent in older records.
+   */
+  roles: Schema.optionalKey(Schema.Record(Schema.String, RoleSpend)),
+  /**
+   * How many subagents' transcripts the session's copies held (`used`) and how many spawned agents
+   * had none (`missing`, whose output the stream cannot give); absent in a record made without
+   * looking for transcripts.
+   */
+  transcripts: Schema.optionalKey(Schema.Struct({ used: Amount, missing: Amount })),
   /** The session by part (one result each), with each part's wait and cost; absent in older records. */
   parts: Schema.optionalKey(Schema.Array(PartMetrics)),
   /**
@@ -275,6 +320,29 @@ const ToolUseBlock = Schema.Struct({
   input: Schema.Record(Schema.String, Schema.Unknown),
 })
 
+/**
+ * One line of a subagent's transcript (`subagents/agent-<id>.jsonl`): an assistant message with its
+ * final usage. The id of the agent is on the line as `agentId`.
+ */
+const TranscriptLine = Schema.Struct({
+  type: Schema.Literal("assistant"),
+  timestamp: Schema.optionalKey(Schema.String),
+  message: Schema.Struct({
+    id: Schema.String,
+    model: Schema.String,
+    usage: Usage,
+  }),
+})
+
+/** A subagent's own record of its session, as copied into the run folder. */
+export interface AgentTranscript {
+  readonly agentId: string
+  /** The subagent type from its `meta.json`; undefined when the copy has none. */
+  readonly type: string | undefined
+  /** The text of the `agent-<id>.jsonl` file. */
+  readonly text: string
+}
+
 /** The tools whose calls make a vision's files or folder: a read of one is no sign of it. */
 const MAKING_TOOLS: ReadonlySet<string> = new Set(["Write", "Edit", "MultiEdit", "Bash"])
 
@@ -333,6 +401,10 @@ const Stamp = Schema.Struct({
   written_at: Schema.optionalKey(Schema.String),
 })
 
+// A transcript is written by the host and extended between versions, so a field it adds is ignored.
+const transcriptLine = Schema.decodeUnknownOption(Schema.fromJsonString(TranscriptLine), {
+  onExcessProperty: "ignore",
+})
 const resultEvent = Schema.decodeUnknownOption(ResultEvent)
 const assistantEvent = Schema.decodeUnknownOption(AssistantEvent)
 const streamEvent = Schema.decodeUnknownOption(StreamEvent)
@@ -455,6 +527,12 @@ const freshPart = (): Part => ({
 export interface MetricsReader {
   /** Takes the next event of the stream and the byte offset at which its line ends. */
   readonly add: (event: unknown, endByte: number) => void
+  /**
+   * Takes one subagent's transcript, whose messages carry the final usage the stream holds only the
+   * start of. Call it for every transcript before {@link MetricsReader.finish}; a message the stream
+   * showed is completed, one it did not is added.
+   */
+  readonly transcript: (transcript: AgentTranscript) => void
   /** The measurements of what was added, timed when `timing` is given. */
   readonly finish: (timing?: StreamTiming) => SessionMetrics
   /**
@@ -523,7 +601,13 @@ const messageCost = (message: Message) =>
  * `task_notification` (a background agent) or by the result of the tool call that started it (a
  * foreground one).
  */
-export const createMetricsReader = (): MetricsReader => {
+export const createMetricsReader = (
+  options: { readonly transcripts?: boolean } = {},
+): MetricsReader => {
+  // The agents whose transcript was taken, for the record of how many spawned agents have none.
+  const withTranscript = new Set<string>()
+  // When each event of the stream was written, to place a message the stream did not show.
+  const eventTimes: Array<number | undefined> = []
   let result: typeof ResultEvent.Type | undefined
   let results = 0
   let rootActiveMs: number | null = null
@@ -556,6 +640,30 @@ export const createMetricsReader = (): MetricsReader => {
     return parts[position] ?? freshPart()
   }
   const open = () => partAt(Math.max(0, inits - 1))
+  // The part a time falls in (the last that had started by then) and the last event written by it.
+  const partAtTime = (at: number) =>
+    parts.reduce(
+      (found, part, position) => (part.init !== undefined && part.init <= at ? position : found),
+      0,
+    )
+  let timeline: Array<{ readonly at: number; readonly index: number }> | undefined
+  const eventAtTime = (at: number) => {
+    timeline ??= eventTimes
+      .flatMap((value, index) => (value === undefined ? [] : [{ at: value, index }]))
+      .toSorted((a, b) => a.at - b.at || a.index - b.index)
+    let low = 0
+    let high = timeline.length - 1
+    let found = 0
+    while (low <= high) {
+      const middle = (low + high) >> 1
+      const entry = timeline[middle]
+      if (entry !== undefined && entry.at <= at) {
+        found = entry.index
+        low = middle + 1
+      } else high = middle - 1
+    }
+    return found
+  }
 
   const track = (
     id: string,
@@ -564,6 +672,7 @@ export const createMetricsReader = (): MetricsReader => {
     author: { readonly agent: string | undefined; readonly type: string | undefined },
     index: number,
     final: boolean,
+    part: number = Math.max(0, inits - 1),
   ) => {
     const known = messages.get(id)
     if (known === undefined && model === undefined) return
@@ -572,7 +681,7 @@ export const createMetricsReader = (): MetricsReader => {
       agent: author.agent,
       type: author.type,
       event: index,
-      part: Math.max(0, inits - 1),
+      part,
       input: 0,
       output: 0,
       cacheCreation: 0,
@@ -582,7 +691,7 @@ export const createMetricsReader = (): MetricsReader => {
     }
     if (known === undefined) {
       messages.set(id, message)
-      open().seen = true
+      partAt(part).seen = true
     }
     // A message's later events carry the usage it began with again, and its end the final output.
     if (usage !== undefined) {
@@ -609,6 +718,7 @@ export const createMetricsReader = (): MetricsReader => {
       const at = Option.flatMap(stamp(event), (value) =>
         Option.fromNullishOr(time(value.timestamp ?? value.written_at)),
       )
+      eventTimes.push(Option.getOrUndefined(at))
       if (Option.isSome(at)) {
         firstAt = Math.min(firstAt ?? at.value, at.value)
         lastAt = Math.max(lastAt ?? at.value, at.value)
@@ -748,6 +858,28 @@ export const createMetricsReader = (): MetricsReader => {
           }
       }
     },
+    transcript: ({ agentId, type, text }) => {
+      withTranscript.add(agentId)
+      if (type !== undefined && !agentTypes.has(agentId)) agentTypes.set(agentId, type)
+      for (const line of text.split("\n")) {
+        const parsed = transcriptLine(line)
+        if (Option.isNone(parsed)) continue
+        const { message, timestamp } = parsed.value
+        const known = messages.has(message.id)
+        const at = time(timestamp)
+        // A call the stream never showed is placed by when it was made: its part and the event it
+        // followed, so the parts and the phases count it where it happened.
+        track(
+          message.id,
+          message.model,
+          message.usage,
+          { agent: agentId, type: agentTypes.get(agentId) },
+          known || at === undefined ? Math.max(0, ends.length - 1) : eventAtTime(at),
+          true,
+          known || at === undefined ? undefined : partAtTime(at),
+        )
+      }
+    },
     finish: (timing) => {
       const models: Record<string, ModelSpend> = {}
       const table = result?.modelUsage
@@ -853,8 +985,32 @@ export const createMetricsReader = (): MetricsReader => {
           cacheRead: sum(own.map((message) => message.cacheRead)),
           output: allFinal ? sum(own.map((message) => message.output)) : null,
           costUsd: sumCosts(own.map(messageCost)),
+          ...(withTranscript.has(agentId) ? { transcript: true } : {}),
         }
       })
+      // The main agent and each subagent type, summed over their calls.
+      const roleOf = (message: Message) =>
+        message.agent === undefined
+          ? ROOT_ROLE
+          : (message.type ?? agentTypes.get(message.agent) ?? UNTYPED_ROLE)
+      const roles: Record<string, RoleSpend> = {}
+      for (const role of new Set(all.map(roleOf))) {
+        const own = all.filter((message) => roleOf(message) === role)
+        roles[role] = {
+          agents: role === ROOT_ROLE ? 1 : new Set(own.map((message) => message.agent)).size,
+          calls: own.length,
+          input: sum(own.map((message) => message.input)),
+          cacheCreation5m: sum(
+            own.map((message) => message.cacheCreation - message.cacheCreation1h),
+          ),
+          cacheCreation1h: sum(own.map((message) => message.cacheCreation1h)),
+          cacheRead: sum(own.map((message) => message.cacheRead)),
+          output: own.every((message) => message.final)
+            ? sum(own.map((message) => message.output))
+            : null,
+          costUsd: sumCosts(own.map(messageCost)),
+        }
+      }
       const missing = Object.entries(models).map(([model, spend]) =>
         spend.outputNotInStream === undefined
           ? null
@@ -893,6 +1049,15 @@ export const createMetricsReader = (): MetricsReader => {
           resumeFailed: refusedResumes,
         },
         agents,
+        roles,
+        ...(options.transcripts === true
+          ? {
+              transcripts: {
+                used: withTranscript.size,
+                missing: [...tasks.keys()].filter((id) => !withTranscript.has(id)).length,
+              },
+            }
+          : {}),
         parts: partMetrics,
         pricing: {
           streamUsd: sumCosts(all.map(messageCost)),

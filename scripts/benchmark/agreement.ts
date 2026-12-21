@@ -43,13 +43,18 @@ const label = (group: HumanGroupId) => GROUPS.find(({ id }) => id === group)?.la
 
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value))
 
-/** The condition a run id starts with (`holyagent-web-r1`), and the id of the other one's run. */
+/**
+ * The condition a run id starts with (`holyagent-web-r1`; the longest name wins, since
+ * `holyagent-sonnet-web-r1` also starts with `holyagent-`), and the id of the run a person's mark
+ * compares it with: the baseline's, or the HolyAgent run's for a baseline run.
+ */
 const otherConditionRun = (runId: string): string | undefined => {
-  const condition = CONDITIONS.find((candidate) => runId.startsWith(`${candidate}-`))
-  const other = CONDITIONS.find((candidate) => candidate !== condition)
-  return condition === undefined || other === undefined
-    ? undefined
-    : `${other}${runId.slice(condition.length)}`
+  const condition = CONDITIONS.filter((candidate) => runId.startsWith(`${candidate}-`)).toSorted(
+    (a, b) => b.length - a.length,
+  )[0]
+  if (condition === undefined) return undefined
+  const other = condition === "baseline" ? "holyagent" : "baseline"
+  return `${other}${runId.slice(condition.length)}`
 }
 
 const versusOf = (vision: VisionScore, group: HumanGroupId): Versus | undefined =>

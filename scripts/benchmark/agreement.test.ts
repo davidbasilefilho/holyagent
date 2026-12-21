@@ -142,6 +142,18 @@ describe("the agreement of a person and the judge", () => {
     )
   })
 
+  test("compares a mark on the Sonnet-builder arm's run against the baseline's, not against a run named for a prefix", async () => {
+    const human = personFile(FIVE.map((vision) => personVision(vision, 600, "better")))
+    human.runs[0]!.runId = "holyagent-sonnet-web-r1"
+    const judge = judgeFile(same(900), same(600))
+    judge.runs.push(judgeRun("holyagent-sonnet-web-r1", same(550)))
+    await write(human, judge)
+    const [agreement] = await agreements()
+    expect(agreement?.strong.map((cell) => cell.reasons[0])).toContain(
+      "person says better, judge's lead over the other run is -50",
+    )
+  })
+
   test("fails for a run the person scored and the judge's file lacks, and for a round with no human file", async () => {
     const human = personFile(FIVE.map((vision) => personVision(vision, 600, "better")))
     human.runs[0]!.runId = "holyagent-web-r2"

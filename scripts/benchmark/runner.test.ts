@@ -7,7 +7,13 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { recordRun } from "../../packages/runtime/src/telemetry/record.ts"
-import { baselineSetup, holyagentSetup, WORKSPACE_SETTINGS } from "./conditions.ts"
+import {
+  baselineSetup,
+  holyagentSetup,
+  holyagentSonnetSetup,
+  SONNET_SUBAGENTS,
+  WORKSPACE_SETTINGS,
+} from "./conditions.ts"
 import { CaptureFailed, HarnessFailed, type PreflightFailed } from "./errors.ts"
 import { exportRound } from "./export.ts"
 import type { Finished, Harness, HarnessInput, HarnessOutcome } from "./harness.ts"
@@ -23,7 +29,7 @@ import {
   type RoundConfig,
   type RunnerDeps,
 } from "./runner.ts"
-import { decodeRoundTelemetry, type Manifest } from "./schema.ts"
+import { decodeRoundTelemetry, type Manifest, type RenderEnvironment } from "./schema.ts"
 import {
   METRICS_FILE,
   readCapture,
@@ -65,7 +71,7 @@ const finished = (overrides: Partial<Finished> = {}): Finished => ({
 
 /** The session of a fake harness: the plugin it was given decides what it reports as loaded. */
 const loadedFor = (input: HarnessInput) =>
-  input.setup.condition === "holyagent" ? HOLYAGENT_LOADED : BASELINE_LOADED
+  input.setup.condition === "baseline" ? BASELINE_LOADED : HOLYAGENT_LOADED
 
 const plans: ReadonlyArray<ConditionPlan> = [
   {
@@ -171,8 +177,8 @@ const withRig = async (
 }
 
 const ok = (input: HarnessInput) => finished({ loaded: loadedFor(input) })
-const run = (rig: Rig, config: Partial<RoundConfig> = {}) =>
-  Effect.runPromise(runRound({ ...rig.config, ...config }, rig.deps))
+const run = (rig: Rig, config: Partial<RoundConfig> = {}, deps: Partial<RunnerDeps> = {}) =>
+  Effect.runPromise(runRound({ ...rig.config, ...config }, { ...rig.deps, ...deps }))
 const exists = (path: string) => Bun.file(path).exists()
 
 describe("a round", () => {
@@ -669,6 +675,127 @@ describe("isolation in a round", () => {
           holyagent: ["/assets/holyagent"],
           baseline: ["/assets/frontend-design"],
         })
+      },
+    )
+  })
+})
+
+describe("the Sonnet-builder arm in a round", () => {
+  const arm: ConditionPlan = {
+    condition: "holyagent-sonnet",
+    holyagent: { version: "0.5.0", commit: "a".repeat(40) },
+    setup: holyagentSonnetSetup("/assets/holyagent"),
+    frontendDesignHash: undefined,
+  }
+
+  test("runs as its own condition with the forced subagent tier in its session, and the other conditions get none", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        const outcome = await run(rig, { plans: [plans[0]!, arm, plans[1]!] })
+        expect(outcome.finished).toEqual([
+          "holyagent-web-r1",
+          "holyagent-sonnet-web-r1",
+          "baseline-web-r1",
+        ])
+        const envOf = (condition: string) =>
+          rig.sessions.find((session) => session.setup.condition === condition)?.env
+        expect(envOf("holyagent-sonnet")).toMatchObject(SONNET_SUBAGENTS)
+        expect(envOf("holyagent")).not.toHaveProperty("CLAUDE_CODE_SUBAGENT_MODEL")
+        expect(envOf("baseline")).not.toHaveProperty("CLAUDE_CODE_SUBAGENT_MODEL_FORCE")
+        const manifest = await Effect.runPromise(
+          readManifest(runDirectory(rig.out, "r1", "holyagent-sonnet-web-r1")),
+        )
+        expect(manifest.condition).toBe("holyagent-sonnet")
+        expect(manifest.cell.holyagent).toEqual({ version: "0.5.0", commit: "a".repeat(40) })
+        expect(manifest.hashes.frontendDesign).toBeUndefined()
+      },
+    )
+  })
+
+  test("is never taken from an earlier round, as a HolyAgent run is not", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        await run(rig, { plans: [arm] })
+        const again = await run(rig, { round: "r2", plans: [arm] })
+        expect(again.reused).toEqual([])
+        expect(rig.sessions).toHaveLength(2)
+      },
+    )
+  })
+})
+
+describe("what a run records of its measurements", () => {
+  const environment: RenderEnvironment = {
+    source: "playwright",
+    executable: "~/.cache/ms-playwright/chromium/chrome",
+    version: "136.0.7103.25",
+    headless: "launched",
+  }
+
+  test("each manifest holds the render environment, probed once per run, and a session gets a folder for its subagent transcripts", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        let probes = 0
+        await run(rig, {}, { render: () => Effect.sync(() => ((probes += 1), environment)) })
+        expect(probes).toBe(2)
+        for (const id of ["holyagent-web-r1", "baseline-web-r1"]) {
+          const manifest = await Effect.runPromise(readManifest(runDirectory(rig.out, "r1", id)))
+          expect(manifest.render).toEqual(environment)
+        }
+        expect(rig.sessions.map((session) => session.subagentsDirectory)).toEqual([
+          join(runDirectory(rig.out, "r1", "holyagent-web-r1"), "subagents"),
+          join(runDirectory(rig.out, "r1", "baseline-web-r1"), "subagents"),
+        ])
+      },
+    )
+  })
+
+  test("a failed headless launch is recorded and does not stop the run", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        const failed: RenderEnvironment = {
+          source: "none",
+          executable: null,
+          version: null,
+          headless: "failed",
+          detail: "no browser",
+        }
+        const outcome = await run(rig, {}, { render: () => Effect.succeed(failed) })
+        expect(outcome.finished).toHaveLength(2)
+        const manifest = await Effect.runPromise(
+          readManifest(runDirectory(rig.out, "r1", "holyagent-web-r1")),
+        )
+        expect(manifest.render).toMatchObject({ headless: "failed", detail: "no browser" })
+      },
+    )
+  })
+
+  test("a run whose subagents left no transcript is flagged in the round's log", async () => {
+    await withRig(
+      (input) =>
+        finished({
+          loaded: loadedFor(input),
+          metrics: aMetrics({
+            subagents: {
+              spawned: 3,
+              completed: 3,
+              failed: 0,
+              stopped: 0,
+              unfinished: 0,
+              byType: {},
+            },
+            transcripts: { used: 1, missing: 2 },
+          }),
+        }),
+      async (rig) => {
+        await run(rig)
+        expect(
+          rig.logs.filter((line) => line.includes("2 of 3 subagents left no transcript to copy")),
+        ).toHaveLength(2)
       },
     )
   })

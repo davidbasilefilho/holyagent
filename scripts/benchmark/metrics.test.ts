@@ -701,3 +701,120 @@ describe("metrics.json", () => {
     )
   })
 })
+
+describe("what the subagents' own transcripts add to the stream", () => {
+  /** One line of `subagents/agent-<id>.jsonl`: a message with the usage it ended with. */
+  const written = (seconds: number, id: string, tokens: ReturnType<typeof began>, model = SONNET) =>
+    line({
+      type: "assistant",
+      timestamp: iso(seconds),
+      agentId: "agent-a",
+      message: { id, model, content: [{ type: "text", text: "SECRET TRANSCRIPT" }], usage: tokens },
+    })
+  const worker = began({ input: 4, cacheRead: 800 }, { fiveMinutes: 0, oneHour: 200 })
+  const transcript = (...lines: Array<string>) => ({
+    agentId: "agent-a",
+    type: "holyagent:default-writer" as string | undefined,
+    text: lines.join(""),
+  })
+
+  test("the final output of each call of an agent replaces the start the stream held", () => {
+    const { metrics } = parseSession(
+      twoParts(),
+      undefined,
+      // A message's blocks are lines of their own, each with the usage it ended with.
+      [
+        transcript(
+          written(20, "s1", { ...worker, output_tokens: 3 }),
+          written(20, "s1", { ...worker, output_tokens: 700 }),
+          written(30, "s2", { ...worker, output_tokens: 300 }),
+        ),
+      ],
+    )
+    expect(metrics.agents?.[0]).toMatchObject({
+      agentId: "agent-a",
+      calls: 2,
+      output: 1000,
+      transcript: true,
+    })
+    // 2 calls of 4 input, 200 one-hour cache writes and 800 cache reads, and 1000 output in all.
+    expect(metrics.agents?.[0]?.costUsd).toBeCloseTo(
+      (2 * (4 * 2 + 200 * 4 + 800 * 0.1) + 1000 * 10) / 1e6,
+      9,
+    )
+    // The output the session's totals have and the messages lack shrinks by what the copies hold.
+    expect(metrics.models[SONNET]?.outputNotInStream).toBe(0)
+    expect(metrics.transcripts).toEqual({ used: 1, missing: 0 })
+  })
+
+  test("without a transcript an agent's output stays unmeasured and is counted as missing", () => {
+    const { metrics } = parseSession(twoParts(), undefined, [])
+    expect(metrics.agents?.[0]).toMatchObject({ output: null })
+    expect(metrics.agents?.[0]?.transcript).toBeUndefined()
+    expect(metrics.transcripts).toEqual({ used: 0, missing: 0 })
+    const spawned =
+      started("agent-a", { tool_use_id: "toolu_a", is_backgrounded: true }) +
+      notified("agent-a", "completed")
+    expect(parseSession(twoParts() + spawned, undefined, []).metrics.transcripts).toEqual({
+      used: 0,
+      missing: 1,
+    })
+    // A record made without looking for transcripts says nothing about them.
+    expect(parseSession(twoParts()).metrics.transcripts).toBeUndefined()
+  })
+
+  test("a call the stream never showed is added in the part it was made in", () => {
+    const { metrics } = parseSession(twoParts(), undefined, [
+      transcript(
+        written(20, "s1", worker),
+        written(30, "s2", worker),
+        written(105, "s3", { ...worker, output_tokens: 50 }),
+      ),
+    ])
+    expect(metrics.calls).toEqual({ root: 2, subagent: 3 })
+    expect(metrics.parts?.map((part) => part.calls)).toEqual([3, 2])
+  })
+
+  test("usage is summed by role: the main agent and each subagent type", () => {
+    const { roles } = parseSession(twoParts(), undefined, [
+      transcript(
+        written(20, "s1", { ...worker, output_tokens: 700 }),
+        written(30, "s2", { ...worker, output_tokens: 300 }),
+      ),
+    ]).metrics
+    expect(Object.keys(roles ?? {}).toSorted()).toEqual(["holyagent:default-writer", "root"])
+    expect(roles?.["holyagent:default-writer"]).toMatchObject({
+      agents: 1,
+      calls: 2,
+      input: 8,
+      cacheCreation5m: 0,
+      cacheCreation1h: 400,
+      cacheRead: 1600,
+      output: 1000,
+    })
+    expect(roles?.["root"]).toMatchObject({ agents: 1, calls: 2, output: 800 })
+    const opusFirst = (2 * 4 + 400 * 5 + 600 * 8 + 5000 * 0.2 + 300 * 20) / 1e6
+    const opusSecond = (3 * 4 + 6000 * 0.2 + 500 * 20) / 1e6
+    expect(roles?.["root"]?.costUsd).toBeCloseTo(opusFirst + opusSecond, 9)
+  })
+
+  test("the type of an agent comes from its meta.json when the stream names none", () => {
+    const { roles } = parseSession(
+      said(20, "s1", SONNET, worker, { agent: "agent-a", tool: "toolu_1" }).replace(
+        ',"subagent_type":"holyagent:default-writer"',
+        "",
+      ),
+      undefined,
+      [{ agentId: "agent-a", type: "holyagent:heavy-writer", text: written(20, "s1", worker) }],
+    ).metrics
+    expect(Object.keys(roles ?? {})).toContain("holyagent:heavy-writer")
+  })
+
+  test("no text of a transcript reaches metrics.json", async () => {
+    const { metrics } = parseSession(twoParts(), undefined, [transcript(written(20, "s1", worker))])
+    const encoded = await Effect.runPromise(encodeMetrics("holyagent-web-r1", metrics))
+    expect(encoded).not.toContain("SECRET")
+    const decoded = await Effect.runPromise(decodeMetrics("metrics.json", encoded))
+    expect(decoded.agents?.[0]?.transcript).toBe(true)
+  })
+})

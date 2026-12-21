@@ -16,6 +16,7 @@ import {
   VerdictBadge,
   verdictReason,
 } from "../outcome.tsx"
+import { Provenance } from "../provenance.tsx"
 import { Card } from "../ui/card.tsx"
 
 const GRID =
@@ -101,6 +102,7 @@ export function RoundOutcome({
             <dt className="t-label leading-6">Started</dt>
             <dd className="t-num">{formatWhen(round.startedAt)}</dd>
           </dl>
+          <Provenance round={round} />
           <GapGauge round={round} />
         </div>
       </Card>
@@ -162,6 +164,7 @@ export function RoundOutcome({
           <dd className="t-num">{formatWhen(round.startedAt)}</dd>
         </div>
       </dl>
+      <Provenance round={round} className="px-6 py-3 sm:px-7" />
     </Card>
   )
 }

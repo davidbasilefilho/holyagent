@@ -17,6 +17,8 @@ const round = (id: string, type: RoundRow["type"], startedAt: string): RoundRow 
   scores: { baseline: null, holyagent: null },
   gates: { baseline: null, holyagent: null },
   holyagent: null,
+  judgeKit: null,
+  origins: [],
   startedAt,
   contentHash: id,
 })

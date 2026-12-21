@@ -26,6 +26,7 @@ import {
   inRange,
   type JudgeKitHost,
   KIT_FILE,
+  readKitCommit,
   MAX_FRAME_BYTES,
   MAX_FRAME_DIMENSION,
   type Outcome,
@@ -614,6 +615,26 @@ describe("running the kit", () => {
       python: "3.13.18",
       range: BROWSER_USE_RANGE,
     })
+  })
+
+  test("records the commit it runs from beside the tool versions, and reads it back", async () => {
+    const out = await round()
+    const kit = machine()
+    const commit = "0123456789abcdef0123456789abcdef01234567"
+    const finished = Effect.runPromise(runJudgeKit(kit.host, { ...options(out), commit }))
+    await ready(kit)
+    kit.stop()
+    await finished
+    const trace = join(out, "r", "judge", TRACE_DIR)
+    expect(await Bun.file(join(trace, KIT_FILE)).json()).toMatchObject({ commit })
+    expect(await Effect.runPromise(readKitCommit(trace))).toBe(commit)
+    expect(kit.lines.some((line) => line.includes("@ 0123456"))).toBe(true)
+  })
+
+  test("reads no commit from a kit that recorded none", async () => {
+    expect(await Effect.runPromise(readKitCommit(join(tmpdir(), "no-such-trace-folder")))).toBe(
+      undefined,
+    )
   })
 
   test("starts browser-use with the allowlisted environment, so no provider key reaches it, and attaches it to the kit's Chromium", async () => {

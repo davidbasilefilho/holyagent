@@ -11,10 +11,12 @@ import {
   baselineSetup,
   claudeArguments,
   holyagentSetup,
+  holyagentSonnetSetup,
   isolationViolations,
   sandboxSettings,
   sessionEnvironment,
   sessionExtras,
+  SONNET_SUBAGENTS,
   toolchainDirectories,
   WORKSPACE_SETTINGS,
 } from "./conditions.ts"
@@ -167,9 +169,52 @@ describe("condition isolation", () => {
     ])
   })
 
+  test("a Sonnet-builder run loads the HolyAgent plugin like a HolyAgent run, and no frontend-design", () => {
+    expect(
+      isolationViolations(
+        "holyagent-sonnet",
+        loaded({ skills: ["holyagent:web-design"], plugins: ["holyagent"] }),
+      ),
+    ).toEqual([])
+    expect(
+      isolationViolations(
+        "holyagent-sonnet",
+        loaded({
+          skills: ["frontend-design:frontend-design"],
+          plugins: ["holyagent", "frontend-design"],
+        }),
+      ),
+    ).toHaveLength(2)
+    expect(isolationViolations("holyagent-sonnet", loaded({ skills: ["simplify"] }))).toEqual([
+      "the HolyAgent run did not load the HolyAgent plugin",
+    ])
+  })
+
   test("a session that reported no start proves nothing", () => {
     expect(isolationViolations("baseline", undefined)).toHaveLength(1)
     expect(isolationViolations("holyagent", undefined)).toHaveLength(1)
+  })
+})
+
+describe("the Sonnet-builder arm", () => {
+  const plain = holyagentSetup("/assets/holyagent-abc/plugin")
+  const arm = holyagentSonnetSetup("/assets/holyagent-abc/plugin")
+
+  test("forces the subagent tier to Sonnet through the environment alone", () => {
+    expect(arm.environment).toEqual(SONNET_SUBAGENTS)
+    expect(SONNET_SUBAGENTS).toEqual({
+      CLAUDE_CODE_SUBAGENT_MODEL: "sonnet",
+      CLAUDE_CODE_SUBAGENT_MODEL_FORCE: "1",
+    })
+    expect(plain.environment).toBeUndefined()
+  })
+
+  test("leaves the plugin, the prompt and the arguments of the session as the HolyAgent condition has them", () => {
+    expect(claudeArguments(arm, options)).toEqual(claudeArguments(plain, options))
+    expect({ ...arm, condition: "holyagent", environment: undefined }).toEqual({
+      ...plain,
+      environment: undefined,
+    })
   })
 })
 

@@ -20,6 +20,7 @@ import {
   VerdictBadge,
   verdictReason,
 } from "./outcome.tsx"
+import { Provenance } from "./provenance.tsx"
 import { STRETCH, Table, TableHead, Td, Th, Tr } from "./ui/table.tsx"
 
 /**
@@ -135,6 +136,7 @@ export function RoundsTable({
                 <div className="flex flex-col items-start gap-1.5">
                   <VerdictBadge verdict={round.verdict} />
                   <span className="max-w-[30ch] t-label font-normal">{verdictReason(round)}</span>
+                  <Provenance round={round} className="max-w-[30ch]" />
                 </div>
               </Td>
               <Td className="max-lg:hidden">

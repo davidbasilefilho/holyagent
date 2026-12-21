@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { atCommit, formatCost, formatDuration, formatTokens } from "../../lib/format.ts"
-import { CONDITION_LABELS } from "../../shared/benchmark.ts"
-import type { Condition } from "../../shared/benchmark.ts"
+import { ARM_CONDITION, RUN_CONDITION_LABELS } from "../../shared/benchmark.ts"
+import type { Condition, RunCondition } from "../../shared/benchmark.ts"
 import type { RunMetrics, RunRow } from "../../shared/data.ts"
 import { ConditionName, SHOWN_CONDITIONS } from "../outcome.tsx"
 import { Table, TableHead, Td, Th, Tr } from "../ui/table.tsx"
@@ -17,6 +17,12 @@ const measured = (run: RunRow, read: (metrics: RunMetrics) => string): string =>
 
 const times = (count: number): string => (count === 1 ? "once" : `${count} times`)
 
+/** A time of the session in minutes and seconds, or `not recorded` for one that was not measured. */
+const timed = (seconds: number | null | undefined): string =>
+  seconds === null || seconds === undefined ? NOT_RECORDED : formatDuration(seconds)
+
+const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? "" : "s"}`
+
 const FACTS: ReadonlyArray<Fact> = [
   [
     "Session",
@@ -31,7 +37,9 @@ const FACTS: ReadonlyArray<Fact> = [
         ? "not installed"
         : atCommit(run.holyagent.version, run.holyagent.commit),
   ],
-  ["Duration", (run) => formatDuration(run.durationSeconds)],
+  ["Wall time", (run) => formatDuration(run.metrics?.wallSeconds ?? run.durationSeconds)],
+  ["Main agent active", (run) => measured(run, ({ activeSeconds }) => timed(activeSeconds))],
+  ["Waiting for agents", (run) => measured(run, ({ waitSeconds }) => timed(waitSeconds))],
   [
     "Idle time",
     (run) =>
@@ -43,7 +51,24 @@ const FACTS: ReadonlyArray<Fact> = [
             : `${formatDuration(idle.seconds)} in ${idle.gaps === 1 ? "1 gap" : `${idle.gaps} gaps`}`,
       ),
   ],
-  ["Turns", (run) => String(run.turns)],
+  [
+    "Turns, all resumes",
+    (run) =>
+      measured(run, ({ parts }) =>
+        parts === null || parts < 2
+          ? String(run.turns)
+          : `${run.turns} over ${plural(parts, "part")} (the start and ${plural(parts - 1, "resume")})`,
+      ),
+  ],
+  [
+    "Model calls",
+    (run) =>
+      measured(run, ({ calls }) =>
+        calls === null
+          ? NOT_RECORDED
+          : `${calls.root + calls.subagent} (${calls.root} main agent, ${calls.subagent} subagents)`,
+      ),
+  ],
   ["Wakes", (run) => measured(run, ({ wakes }) => (wakes === 0 ? "none" : times(wakes)))],
   [
     "Subagents",
@@ -54,10 +79,38 @@ const FACTS: ReadonlyArray<Fact> = [
           : `${subagents.spawned} spawned${subagents.failed === 0 ? "" : `, ${subagents.failed} failed`}`,
       ),
   ],
+  [
+    "Permission denials",
+    (run) => measured(run, ({ denials }) => (denials === 0 ? "none" : String(denials))),
+  ],
   ["Output tokens", (run) => formatTokens(run.tokens.output)],
   ["Cache creation tokens", (run) => formatTokens(run.tokens.cacheCreation)],
   ["Cache read tokens", (run) => formatTokens(run.tokens.cacheRead)],
   ["API-equivalent cost", (run) => formatCost(run.costUsd)],
+  [
+    "Cost by role",
+    (run) =>
+      measured(run, ({ roles }) =>
+        roles === null
+          ? NOT_RECORDED
+          : roles
+              .map(({ role, agents, costUsd }) =>
+                role === "root"
+                  ? `main agent ${formatCost(costUsd)}`
+                  : `${role} ${formatCost(costUsd)} (${plural(agents, "agent")})`,
+              )
+              .join(", "),
+      ),
+  ],
+  [
+    "Render browser",
+    ({ render }) =>
+      render === null
+        ? NOT_RECORDED
+        : render.headless === "launched"
+          ? `${render.version ?? "unknown version"} (${render.source}), headless launch worked`
+          : `${render.source}, headless launch failed: ${render.detail ?? "no detail"}`,
+  ],
 ]
 
 /**
@@ -65,14 +118,20 @@ const FACTS: ReadonlyArray<Fact> = [
  * API's rates, never an amount that was paid.
  */
 const COST_NOTE =
-  "API-equivalent cost is what the tokens would cost at API prices, not what was paid."
+  "API-equivalent cost is what the tokens would cost at API prices, not what was paid. Wall time is the whole session; the main agent's active time and its waiting for agents add up to it, and turns, active time and waiting are summed over every resume."
 
-/** How each condition's session ran, side by side. */
+/**
+ * How each condition's session ran, side by side. A round that ran the Sonnet-builder arm shows it
+ * as a third column.
+ */
 export function RunFacts({
   runs,
 }: {
-  readonly runs: Readonly<Record<Condition, RunRow | undefined>>
+  readonly runs: Readonly<Record<Condition, RunRow | undefined>> &
+    Readonly<Partial<Record<RunCondition, RunRow | undefined>>>
 }) {
+  const columns: ReadonlyArray<RunCondition> =
+    runs[ARM_CONDITION] === undefined ? SHOWN_CONDITIONS : [...SHOWN_CONDITIONS, ARM_CONDITION]
   return (
     <div className="flex flex-col gap-3">
       <Table label="How each run went">
@@ -80,9 +139,13 @@ export function RunFacts({
           <Th className="w-48">
             <span className="sr-only">Fact</span>
           </Th>
-          {SHOWN_CONDITIONS.map((condition) => (
+          {columns.map((condition) => (
             <Th key={condition}>
-              <ConditionName condition={condition} className="text-ink" />
+              {condition === ARM_CONDITION ? (
+                <span className="font-semibold text-ink">{RUN_CONDITION_LABELS[condition]}</span>
+              ) : (
+                <ConditionName condition={condition} className="text-ink" />
+              )}
             </Th>
           ))}
         </TableHead>
@@ -92,12 +155,12 @@ export function RunFacts({
               <Td lead className="t-label">
                 {label}
               </Td>
-              {SHOWN_CONDITIONS.map((condition) => {
+              {columns.map((condition) => {
                 const run = runs[condition]
                 return (
                   <Td
                     key={condition}
-                    label={CONDITION_LABELS[condition]}
+                    label={RUN_CONDITION_LABELS[condition]}
                     className="t-num max-sm:flex-1">
                     {run === undefined ? "no run recorded" : read(run)}
                   </Td>

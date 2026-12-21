@@ -16,6 +16,7 @@ import {
   decodeRunTelemetry,
   gateResults,
   type Manifest,
+  type RenderEnvironment,
   screenshotsOf,
   sizeLabel,
 } from "./schema.ts"
@@ -145,6 +146,63 @@ describe("manifest decoding", () => {
     ]
     for (const bad of cases)
       expect((await failure(decodeManifest("m", text(bad))))._tag).toBe("RecordInvalid")
+  })
+
+  test("a Sonnet-builder run decodes as a HolyAgent run under its own condition, and holds the same domain rules", async () => {
+    const arm = aManifest("holyagent-sonnet")
+    const decoded = await Effect.runPromise(decodeManifest("m", text(arm)))
+    expect(decoded.condition).toBe("holyagent-sonnet")
+    expect(decoded.cell.holyagent).toEqual({ version: "0.5.0", commit: "a".repeat(40) })
+    const base = aManifest("baseline")
+    const cases: ReadonlyArray<unknown> = [
+      { ...arm, cell: { ...arm.cell, holyagent: "none" } },
+      { ...arm, hashes: { ...arm.hashes, frontendDesign: "f".repeat(64) } },
+      { ...base, condition: "holyagent-sonnet" },
+    ]
+    for (const bad of cases)
+      expect((await failure(decodeManifest("m", text(bad))))._tag).toBe("RecordInvalid")
+  })
+
+  test("the render environment is read back whole, and a manifest written before it still decodes", async () => {
+    const render: RenderEnvironment = {
+      source: "playwright",
+      executable: "~/.cache/ms-playwright/chromium/chrome",
+      version: "136.0.7103.25",
+      headless: "launched",
+    }
+    const decoded = await Effect.runPromise(
+      decodeManifest("m", text({ ...aManifest("holyagent"), render })),
+    )
+    expect(decoded.render).toEqual(render)
+    const failed: RenderEnvironment = {
+      source: "none",
+      executable: null,
+      version: null,
+      headless: "failed",
+      detail: "x",
+    }
+    expect(
+      (
+        await Effect.runPromise(
+          decodeManifest("m", text({ ...aManifest("baseline"), render: failed })),
+        )
+      ).render,
+    ).toEqual(failed)
+    expect(
+      (await Effect.runPromise(decodeManifest("m", text(aManifest("holyagent"))))).render,
+    ).toBeUndefined()
+  })
+
+  test("the render environment refuses an unknown source, an unknown launch result and an unknown field", async () => {
+    const render = { source: "playwright", executable: null, version: null, headless: "launched" }
+    for (const bad of [
+      { ...render, source: "firefox" },
+      { ...render, headless: "maybe" },
+      { ...render, extra: 1 },
+    ])
+      expect(
+        (await failure(decodeManifest("m", text({ ...aManifest("holyagent"), render: bad }))))._tag,
+      ).toBe("RecordInvalid")
   })
 
   test("a capture report refuses unknown fields and unknown gates", async () => {

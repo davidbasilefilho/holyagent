@@ -1,4 +1,4 @@
-import type { Condition } from "./benchmark.ts"
+import type { Condition, RunCondition } from "./benchmark.ts"
 import type { GroupId } from "./groups.ts"
 import type { CriterionId } from "./rubric.ts"
 import type { TypeId } from "./types.ts"
@@ -51,6 +51,18 @@ export interface GateSummary {
   readonly failed: ReadonlyArray<string>
 }
 
+/** Where a condition's build came from, for the line that says what a round's scores rest on. */
+export interface RunOrigin {
+  readonly condition: RunCondition
+  /** The HolyAgent version of the build, or `null` for the baseline. */
+  readonly version: string | null
+  /**
+   * The commit the build came from, or for the baseline the hash of the frontend-design skill it
+   * loaded (a skill has no commit); `null` when the run did not record it.
+   */
+  readonly ref: string | null
+}
+
 /** One round of the benchmark, as the rounds list shows it. */
 export interface RoundRow {
   readonly id: string
@@ -72,6 +84,13 @@ export interface RoundRow {
   readonly scores: Readonly<Record<Condition, number | null>>
   readonly gates: Readonly<Record<Condition, GateSummary | null>>
   readonly holyagent: { readonly version: string; readonly commit: string } | null
+  /**
+   * The commit of the judge kit the scores were made with; `null` when the round was judged before
+   * the kit recorded it or was not judged.
+   */
+  readonly judgeKit: string | null
+  /** What each condition of the round was built from, in the order the runs are listed. */
+  readonly origins: ReadonlyArray<RunOrigin>
   readonly startedAt: string
   /**
    * A hash of everything exported for the round, so a client can tell a changed round from a kept
@@ -90,6 +109,31 @@ export interface RunMetrics {
    * not be timed.
    */
   readonly idle: { readonly gaps: number; readonly seconds: number } | null
+  /** The session's wall time, from its start to its end; `null` when it was not measured. */
+  readonly wallSeconds: number | null
+  /** The time the main agent was active, summed over every resume; `null` when not measured. */
+  readonly activeSeconds: number | null
+  /**
+   * The time the main agent waited for its agents, summed over every resume; `null` when not
+   * measured.
+   */
+  readonly waitSeconds: number | null
+  /** How many parts (one for the start and one for each resume) the turns are summed over. */
+  readonly parts: number | null
+  /** The model calls of the main agent and of its subagents; `null` when not measured. */
+  readonly calls: { readonly root: number; readonly subagent: number } | null
+  /** The tool calls the sandbox refused. */
+  readonly denials: number
+  /**
+   * The API-equivalent cost of each role (`root`, a subagent type), priciest first; `null` when not
+   * measured.
+   */
+  readonly roles: ReadonlyArray<{
+    readonly role: string
+    readonly agents: number
+    readonly calls: number
+    readonly costUsd: number | null
+  }> | null
 }
 
 /** The token counts of a run's session, every model together. */
@@ -105,7 +149,7 @@ export interface RunRow {
   readonly id: string
   readonly type: TypeId
   readonly round: string
-  readonly condition: Condition
+  readonly condition: RunCondition
   readonly runId: string
   readonly holyagent: HolyAgentRef
   readonly model: string
@@ -121,6 +165,16 @@ export interface RunRow {
    * paid.
    */
   readonly costUsd: number | null
+  /**
+   * The browser capture used and whether a headless launch worked; `null` for a run recorded before
+   * the environment was kept.
+   */
+  readonly render: {
+    readonly source: string
+    readonly version: string | null
+    readonly headless: "launched" | "failed"
+    readonly detail: string | null
+  } | null
   readonly startedAt: string
   readonly endedAt: string
   readonly durationSeconds: number
@@ -158,7 +212,7 @@ export interface RunRow {
 export interface JudgeScoreRow {
   readonly id: string
   readonly round: string
-  readonly condition: Condition
+  readonly condition: RunCondition
   readonly runId: string
   readonly evaluator: string
   readonly vision: number
@@ -171,7 +225,7 @@ export interface JudgeScoreRow {
 export interface JudgeNoteRow {
   readonly id: string
   readonly round: string
-  readonly condition: Condition
+  readonly condition: RunCondition
   readonly runId: string
   readonly evaluator: string
   readonly vision: number

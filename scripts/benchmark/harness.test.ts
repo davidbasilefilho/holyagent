@@ -161,7 +161,8 @@ describe("reading a session", () => {
 })
 
 const FAKE = `#!/usr/bin/env bun
-import { writeFileSync } from "node:fs"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 const args = process.argv.slice(2)
 if (args[0] === "--version") { console.log("9.9.9 (Claude Code)"); process.exit(0) }
 const prompt = await Bun.stdin.text()
@@ -169,6 +170,16 @@ writeFileSync("seen.json", JSON.stringify({ args, prompt, key: process.env.ANTHR
 const mode = process.env.FAKE_MODE
 const init = { type: "system", subtype: "init", skills: ["frontend-design:frontend-design"], plugins: [{ name: "frontend-design" }], agents: [] }
 console.log(JSON.stringify(init))
+if (mode === "subagents") {
+  // Claude Code keeps a subagent's transcript while the session runs and removes it at the end.
+  const folder = join(process.env.CLAUDE_CONFIG_DIR, "projects", process.cwd().replace(/[^A-Za-z0-9]/g, "-"), "session-1", "subagents")
+  mkdirSync(folder, { recursive: true })
+  const message = { id: "msg_1", model: "claude-sonnet-5-5", content: [], usage: { input_tokens: 4, output_tokens: 700, cache_creation_input_tokens: 0, cache_read_input_tokens: 800 } }
+  writeFileSync(join(folder, "agent-a1.jsonl"), JSON.stringify({ type: "assistant", agentId: "a1", timestamp: new Date().toISOString(), message }) + "\\n")
+  writeFileSync(join(folder, "agent-a1.meta.json"), JSON.stringify({ agentType: "holyagent:heavy-writer" }))
+  await new Promise((resolve) => setTimeout(resolve, 800))
+  rmSync(join(folder, "agent-a1.jsonl"))
+}
 if (mode === "hang") { await new Promise((resolve) => setTimeout(resolve, 60000)) }
 if (mode === "plan") {
   console.log(JSON.stringify({ type: "result", subtype: "success", is_error: true, result: "You've hit your weekly limit · resets Mon 12:00am" }))
@@ -259,6 +270,46 @@ describe("the Claude Code harness", () => {
         "--max-turns",
         "6",
       ])
+    })
+  })
+
+  test("a subagent's transcript is copied while the session runs, since the session removes it at its end", async () => {
+    await withFake(async (dir) => {
+      await writeFile(join(dir, "prompt.md"), "x")
+      const harness = claudeHarness(
+        join(dir, "claude"),
+        {
+          PATH: process.env["PATH"],
+          FAKE_MODE: "subagents",
+          CLAUDE_CONFIG_DIR: join(dir, "config"),
+        },
+        50,
+      )
+      const subagents = join(dir, "run", "subagents")
+      const outcome = await Effect.runPromise(
+        harness.run({ ...input(dir), subagentsDirectory: subagents }),
+      )
+      expect(await Bun.file(join(subagents, "agent-a1.jsonl")).exists()).toBe(true)
+      expect(outcome).toMatchObject({
+        _tag: "Finished",
+        metrics: {
+          agents: [
+            { agentId: "a1", type: "holyagent:heavy-writer", output: 700, transcript: true },
+          ],
+          roles: { "holyagent:heavy-writer": { agents: 1, calls: 1, output: 700 } },
+          transcripts: { used: 1 },
+        },
+      })
+    })
+  })
+
+  test("a session with no subagents directory looks for no transcripts", async () => {
+    await withFake(async (dir) => {
+      await writeFile(join(dir, "prompt.md"), "x")
+      const harness = claudeHarness(join(dir, "claude"), { PATH: process.env["PATH"] })
+      const outcome = await Effect.runPromise(harness.run(input(dir)))
+      expect(outcome).toMatchObject({ _tag: "Finished" })
+      expect(outcome._tag === "Finished" ? outcome.metrics.transcripts : "x").toBeUndefined()
     })
   })
 

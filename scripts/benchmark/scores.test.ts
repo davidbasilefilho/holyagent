@@ -25,6 +25,7 @@ import {
   scoreToStars,
   starsToScore,
   VERSUS,
+  stampJudgeKit,
 } from "./scores.ts"
 
 const failure = (
@@ -58,6 +59,31 @@ const anEvaluation = (overrides: Record<string, unknown> = {}) => ({
 
 const decode = (value: unknown) => decodeEvaluation("scores.json", JSON.stringify(value))
 const decoded = (value: unknown) => Effect.runPromise(decode(value))
+
+describe("the judge kit of a score file", () => {
+  const kit = { commit: "0123456789abcdef0123456789abcdef01234567" }
+  const text = JSON.stringify(anEvaluation(), null, 2)
+
+  test("is written into the scores, and decodes back", async () => {
+    const stamped = await Effect.runPromise(stampJudgeKit("scores.json", text, kit))
+    expect(JSON.parse(stamped)).toMatchObject({ judgeKit: kit, evaluator: { id: "blinded-judge" } })
+    expect((await Effect.runPromise(decodeEvaluation("scores.json", stamped))).judgeKit).toEqual(
+      kit,
+    )
+  })
+
+  test("keeps the kit a file already names", async () => {
+    const named = JSON.stringify(anEvaluation({ judgeKit: { commit: "f".repeat(40) } }), null, 2)
+    expect(await Effect.runPromise(stampJudgeKit("scores.json", named, kit))).toBe(named)
+  })
+
+  test("refuses a commit that is not a full hash, and a file that is no evaluation", async () => {
+    expect(
+      (await failure(decode(anEvaluation({ judgeKit: { commit: "abc1234" } })))).message,
+    ).toContain("judgeKit")
+    expect((await failure(stampJudgeKit("scores.json", "{}", kit)))._tag).toBe("RecordInvalid")
+  })
+})
 
 describe("the web rubric", () => {
   test("has 15 distinct criteria, each with a 0, a 500 and a 1000 anchor", () => {

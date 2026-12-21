@@ -23,8 +23,8 @@ import {
 } from "../../../scripts/benchmark/scores.ts"
 import type { Evaluation } from "../../../scripts/benchmark/scores.ts"
 import { Frame } from "../../../scripts/benchmark/types/tui/frames.ts"
-import { CONDITIONS } from "../src/shared/benchmark.ts"
-import type { Condition } from "../src/shared/benchmark.ts"
+import { ARM_CONDITION, CONDITIONS, RUN_CONDITIONS } from "../src/shared/benchmark.ts"
+import type { Condition, RunCondition } from "../src/shared/benchmark.ts"
 import type {
   CaptureFile,
   GateResult,
@@ -32,6 +32,7 @@ import type {
   JudgeScoreRow,
   RoundRow,
   RunFile,
+  RunOrigin,
   RunRow,
   Verdict,
 } from "../src/shared/data.ts"
@@ -74,7 +75,7 @@ export interface Site {
 export const AGENT_URL = "/sites/agent.js"
 
 /** The URL base a run's built site is served under. */
-export const siteBase = (round: string, condition: Condition): string =>
+export const siteBase = (round: string, condition: RunCondition): string =>
   `/sites/${round}/${condition}/`
 
 const RoundMarker = Schema.Struct({ invalid: Schema.String })
@@ -97,8 +98,12 @@ const failed = (path: string) => (error: { readonly message?: string; readonly d
 const seconds = (start: string, end: string) =>
   Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 1000))
 
-const captureUrl = (round: string, condition: Condition, file: string) =>
+const captureUrl = (round: string, condition: RunCondition, file: string) =>
   `/captures/${round}/${condition}/${file.replace(/^captures\//, "")}`
+
+/** Whole seconds of a duration in milliseconds, or `null` when it was not measured. */
+const toSeconds = (ms: number | null | undefined): number | null =>
+  ms === null || ms === undefined ? null : Math.round(ms / 1000)
 
 const hashOf = (value: unknown): string =>
   new Bun.CryptoHasher("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16)
@@ -107,10 +112,10 @@ interface LoadedRun {
   readonly manifest: Manifest
   readonly capture: CaptureReport
   readonly metrics: Metrics | undefined
-  readonly condition: Condition
+  readonly condition: RunCondition
 }
 
-const loadRun = (roundDir: string, condition: Condition) =>
+const loadRun = (roundDir: string, condition: RunCondition) =>
   Effect.gen(function* () {
     const dir = join(roundDir, condition)
     if (!(yield* exists(join(dir, "manifest.json")))) return undefined
@@ -191,7 +196,7 @@ const exportRound = (rounds: string, round: string) =>
           onExcessProperty: "error",
         })(yield* read(markerPath)).pipe(Effect.mapError(failed(markerPath)))
       : undefined
-    const loaded = (yield* Effect.forEach(CONDITIONS, (condition) =>
+    const loaded = (yield* Effect.forEach(RUN_CONDITIONS, (condition) =>
       loadRun(roundDir, condition),
     )).filter((run): run is LoadedRun => run !== undefined)
     const judge = yield* loadJudge(roundDir)
@@ -205,7 +210,7 @@ const exportRound = (rounds: string, round: string) =>
     for (const { condition } of loaded)
       if (yield* exists(join(roundDir, condition, "site/index.html")))
         sites.push({ from: join(round, condition, "site"), base: siteBase(round, condition) })
-    const copy = (condition: Condition, file: string) => {
+    const copy = (condition: RunCondition, file: string) => {
       files.push([
         join(round, condition, file),
         `${round}/${condition}/${file.replace(/^captures\//, "")}`,
@@ -267,8 +272,38 @@ const exportRound = (rounds: string, round: string) =>
                           gaps: metrics.idle.gaps,
                           seconds: Math.round(metrics.idle.totalMs / 1000),
                         },
+                  wallSeconds: toSeconds(metrics.wallMs),
+                  // Older records name the summed result duration `durationMs`.
+                  activeSeconds: toSeconds(metrics.rootActiveMs ?? metrics.durationMs),
+                  waitSeconds: toSeconds(metrics.waitMs),
+                  parts: metrics.parts === undefined ? null : metrics.parts.length,
+                  calls: metrics.calls === undefined ? null : { ...metrics.calls },
+                  denials: metrics.permissionDenials.total,
+                  roles:
+                    metrics.roles === undefined
+                      ? null
+                      : Object.entries(metrics.roles)
+                          .map(([role, spend]) => ({
+                            role,
+                            agents: spend.agents,
+                            calls: spend.calls,
+                            costUsd: spend.costUsd,
+                          }))
+                          .toSorted(
+                            (a, b) =>
+                              (b.costUsd ?? -1) - (a.costUsd ?? -1) || a.role.localeCompare(b.role),
+                          ),
                 },
           costUsd: manifest.costUsd,
+          render:
+            manifest.render === undefined
+              ? null
+              : {
+                  source: manifest.render.source,
+                  version: manifest.render.version,
+                  headless: manifest.render.headless,
+                  detail: manifest.render.detail ?? null,
+                },
           startedAt: manifest.startedAt,
           endedAt: manifest.endedAt,
           durationSeconds: seconds(manifest.startedAt, manifest.endedAt),
@@ -365,7 +400,12 @@ const exportRound = (rounds: string, round: string) =>
         ? readJudgeVerdict(
             yield* read(reportPath),
             judge.blinding,
-            Object.fromEntries(loaded.map((run) => [run.condition, run.manifest.runId])),
+            // The arm has no verdict of its own: a round's verdict is between its two conditions.
+            Object.fromEntries(
+              loaded
+                .filter((run) => run.condition !== ARM_CONDITION)
+                .map((run) => [run.condition, run.manifest.runId]),
+            ),
           )
         : { verdict: undefined, margin: undefined }
     const margin = recorded.margin ?? DEFAULT_MARGIN
@@ -391,7 +431,17 @@ const exportRound = (rounds: string, round: string) =>
               .map(({ id }) => id),
           }
     }
-    const content = { runs, judgeScores, judgeNotes, marker, verdict, margin }
+    // The baseline has no commit: it names the frontend-design skill by the hash it loaded.
+    const origins = loaded.map(({ manifest, condition }): RunOrigin => {
+      const built = manifest.cell.holyagent
+      return {
+        condition,
+        version: built === "none" ? null : built.version,
+        ref: built === "none" ? (manifest.hashes.frontendDesign ?? null) : built.commit,
+      }
+    })
+    const judgeKit = judge?.judgeKit?.commit ?? null
+    const content = { runs, judgeScores, judgeNotes, marker, verdict, margin, judgeKit, origins }
     const row: RoundRow = {
       id: round,
       type: runs[0]?.type ?? "web",
@@ -402,6 +452,8 @@ const exportRound = (rounds: string, round: string) =>
       judge: judge === undefined ? null : { kind: judge.evaluator.kind, id: judge.evaluator.id },
       scores,
       gates: { baseline: summaryOf("baseline"), holyagent: summaryOf("holyagent") },
+      judgeKit,
+      origins,
       holyagent:
         holyRun === undefined || holyRun.manifest.cell.holyagent === "none"
           ? null

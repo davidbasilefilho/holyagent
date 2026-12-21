@@ -16,6 +16,7 @@ import {
 } from "./export.ts"
 import { KIT_FILE, MAX_FRAME_BYTES } from "./judge-kit.ts"
 import { detachedArguments } from "./main.ts"
+import { CRITERION_IDS } from "./rubrics/web-v1.ts"
 
 const withFolder = async (body: (dir: string) => Promise<void>) => {
   const dir = await mkdtemp(join(tmpdir(), "benchmark-export-"))
@@ -154,6 +155,24 @@ describe("detachedArguments", () => {
   })
 })
 
+/** A valid score file of one judged run. */
+const aScores = () => ({
+  schemaVersion: 1,
+  category: "web",
+  rubric: "web-v1",
+  evaluator: { kind: "judge", id: "blinded-judge" },
+  runs: [
+    {
+      runId: "holyagent-web-r1",
+      visions: [1, 2, 3, 4, 5].map((vision) => ({
+        vision,
+        criteria: Object.fromEntries(CRITERION_IDS.map((id) => [id, { score: 500, note: "seen" }])),
+        elementNotes: [],
+      })),
+    },
+  ],
+})
+
 describe("exportRound", () => {
   test("carries the judge's report and its trace, with the frames capped and the recorder's marker files left out", async () => {
     await withFolder(async (dir) => {
@@ -191,6 +210,36 @@ describe("exportRound", () => {
       expect(Bun.file(join(judge, "trace", "recordings", "session-1", "0001.jpg")).size).toBe(
         frame.length,
       )
+    })
+  })
+
+  test("stamps the judge kit's commit into the committed scores, and leaves the runner's copy alone", async () => {
+    await withFolder(async (dir) => {
+      const judge = join(dir, "out", "r", "judge")
+      const commit = "0123456789abcdef0123456789abcdef01234567"
+      const scores = `${JSON.stringify(aScores(), null, 2)}\n`
+      await put(join(judge, "scores.json"), scores)
+      await put(join(judge, "trace", KIT_FILE), JSON.stringify({ commit, browserUse: "1.0.12" }))
+      const to = join(dir, "rounds")
+      await Effect.runPromise(exportRound(join(dir, "out"), "r", to))
+      expect(
+        JSON.parse(await readFile(join(to, "r", "judge", "scores.json"), "utf8")),
+      ).toMatchObject({
+        judgeKit: { commit },
+      })
+      expect(await readFile(join(judge, "scores.json"), "utf8")).toBe(scores)
+    })
+  })
+
+  test("copies scores as they are when the kit recorded no commit", async () => {
+    await withFolder(async (dir) => {
+      const judge = join(dir, "out", "r", "judge")
+      const scores = `${JSON.stringify(aScores(), null, 2)}\n`
+      await put(join(judge, "scores.json"), scores)
+      await put(join(judge, "trace", KIT_FILE), "{}\n")
+      const to = join(dir, "rounds")
+      await Effect.runPromise(exportRound(join(dir, "out"), "r", to))
+      expect(await readFile(join(to, "r", "judge", "scores.json"), "utf8")).toBe(scores)
     })
   })
 })
