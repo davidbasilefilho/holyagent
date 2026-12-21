@@ -10,7 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Merged into dev: #420, #423, #424, #425, #426, #427. Running: round 2026-12-web-5 (holyagent, holyagent-sonnet, baseline; opus high; holyagent at 29f343571), started detached with BENCHMARK_BROWSER set to the container headless shell because the full Chromium crashes inside the session sandbox. Next: when it ends, judge blind with the kit, apply the repeat rule, export, compare against web-4 cost. Follow-up fix: the starter launcher swallows the launch cause, and sessionBrowser hands the full Chromium that dies in the sandbox. Then the second docs stage and the dev to main release PR (needs approval).",
+  "status": "Round 2026-12-web-5 repeat 1 judged blind (judge-web-v6, web-v5): holyagent 859, holyagent-sonnet 839, baseline 819; closest gap 20 < 50, so repeat 2 of each condition is running (detached). Both HolyAgent arms launched no specialist on Opus 5.6 (web-4 on 5.5 launched 30); planned diagnostic: HolyAgent arm on claude-opus-5-5 at the same commit. Writer assignment-0mxxwdyin-l5s1 is fixing the judge kit (composed prompt and blinded materials without runId) and the render browser (cause line, headless shell preference).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
