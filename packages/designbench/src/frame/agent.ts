@@ -11,6 +11,9 @@ import {
   kindOf,
   markBox,
   patternOf,
+  picksOnMenu,
+  picksOnRelease,
+  SECONDARY,
 } from "./protocol.ts"
 import type { Box, FromFrame, Mark, Pick } from "./protocol.ts"
 
@@ -218,11 +221,13 @@ const pickAt = (target: EventTarget | null, x: number, y: number): Pick => {
 // an area at once, unless the press began on a control or something draggable, whose own drag it
 // keeps. Holding a press arms it (a ring closes in on the pointer while it counts): released in
 // place it picks the component under it, or the whole page on empty space; moved, it draws an area,
-// which is how a finger draws one. Alt arms a press at once, a right click picks at once, and
-// Alt+Enter picks the focused element from the keyboard.
+// which is how a finger draws one. The right button needs no hold and keeps no drag of the design's:
+// moved it draws an area from anywhere, released in place it picks at once, and the browser's menu
+// stays shut. Alt arms a press at once, and Alt+Enter picks the focused element from the keyboard.
 
 interface Press {
   readonly id: number
+  readonly button: number
   readonly pointerType: string
   readonly x: number
   readonly y: number
@@ -292,13 +297,14 @@ const pick = (value: Pick) => {
 window.addEventListener(
   "pointerdown",
   (event) => {
-    if (event.button !== 0 || passive) return
+    if ((event.button !== 0 && event.button !== SECONDARY) || passive) return
     if (holding) {
       holding = false
       hideBox()
     }
     const started: Press = {
       id: event.pointerId,
+      button: event.button,
       pointerType: event.pointerType,
       x: event.clientX,
       y: event.clientY,
@@ -313,6 +319,8 @@ window.addEventListener(
       arm(started)
       return
     }
+    // The right button picks or draws from its own release or drag, so nothing waits for a hold.
+    if (event.button === SECONDARY) return
     started.timers = [
       window.setTimeout(() => {
         if (press === started && !started.dragged) showRing(started.x, started.y)
@@ -335,7 +343,7 @@ window.addEventListener(
         // Moving before the hold completes draws an area for a mouse or a pen. For a finger, a
         // control or something draggable it is a scroll or a drag of the design's own.
         const own = press.target instanceof Element && press.target.closest(OWN_DRAG) !== null
-        if (!drawsAreaOnDrag(press.pointerType, own)) {
+        if (!drawsAreaOnDrag(press.pointerType, own, press.button)) {
           settle()
           return
         }
@@ -380,10 +388,11 @@ window.addEventListener(
     const ended = press
     if (ended === null || ended.id !== event.pointerId) return
     settle()
-    if (!ended.armed) return
+    if (!picksOnRelease(ended.button, ended.armed)) return
     event.preventDefault()
     event.stopPropagation()
-    swallowClick = true
+    // Only the left button is followed by a click, which must not reach the design.
+    swallowClick = ended.button !== SECONDARY
     pick(
       ended.dragged
         ? {
@@ -429,14 +438,16 @@ window.addEventListener(
   { capture: true },
 )
 
-// A right click (or a finger's long press, which some browsers report the same way) picks what is
-// under it instead of opening the browser's menu.
+// The browser's menu never opens on the design. A right button already picked or drew from its own
+// press and release, so its menu request (sent on the press or on the release, by platform) only
+// has to be suppressed. A finger's long press, the menu key and Ctrl+click on macOS (a left press
+// the browser reports as a menu request) pick what is under them here, at once.
 window.addEventListener(
   "contextmenu",
   (event) => {
     if (passive) return
     event.preventDefault()
-    if (press?.armed === true) return
+    if (!picksOnMenu(event.button) || press?.armed === true) return
     settle()
     pick(pickAt(event.target, event.clientX, event.clientY))
   },

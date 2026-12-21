@@ -29,7 +29,7 @@ export const evaluationHints = (type: TypeId): EvaluationHints =>
       }
     : {
         notes:
-          "Drag on the design to note an area, or hold on it to note what is under the pointer.",
+          "Drag on the design to note an area, or hold on it to note what is under the pointer. With the right button, a click notes what is under the pointer and a drag notes an area.",
         awaiting: "Drag or hold on the design where the answer belongs",
         whole: "Whole page",
         answerAt: "Answer on the design",
