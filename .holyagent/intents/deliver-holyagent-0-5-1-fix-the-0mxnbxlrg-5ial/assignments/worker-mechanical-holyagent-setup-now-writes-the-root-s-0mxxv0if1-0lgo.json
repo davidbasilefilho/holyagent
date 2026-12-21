@@ -10,7 +10,7 @@
   },
   "slug": "holyagent-setup-now-writes-the-root-s",
   "objective": "`holyagent setup` now writes the root's per-model effort for two more models: ROOT_EFFORTS in packages/core/src/setup/settings.ts went from three entries (claude-opus-5-5 high, claude-fable-5-2 high, claude-sonnet-5-5 xhigh) to five, adding claude-opus-5-6 high and claude-sonnet-5-6 xhigh, because Claude Code 2.1.354 resolves the opus and sonnet aliases to Opus 5.6 and Sonnet 5.6 and the root's effort is keyed by the full model id. About 30 setup and doctor tests still expect the three-entry set (expected modelSettings objects, `+`/`~`/`-`/`=` report lines, counts such as `added 12`, `removed 13`, `removed 10`, key lists such as the one at packages/runtime/tests/setup.test.ts:110). Update those expectations so they describe the five-entry behavior. The failing list is in the test run below; reproduce it with: cd <work tree> && bun test packages/runtime/tests/setup.test.ts packages/runtime/tests/setup-scope.test.ts packages/runtime/tests/setup-cli.test.ts packages/runtime/tests/setup-cloud.test.ts packages/runtime/tests/setup-check.test.ts packages/runtime/tests/hook.test.ts packages/runtime/tests/public-terminal-output.test.ts packages/integrations/claude/tests",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/runtime/tests/setup*.test.ts, packages/runtime/tests/hook.test.ts, packages/runtime/tests/public-terminal-output.test.ts and packages/integrations/claude/tests/*.test.ts expectations that enumerate the root effort models"
   ],
@@ -54,7 +54,45 @@
     "tier": "default",
     "kind": "writer",
     "dispatchedTier": "light",
-    "startedAt": "2026-12-21T22:41:42.974Z"
+    "startedAt": "2026-12-21T22:41:42.974Z",
+    "finishedAt": "2026-12-21T22:49:05.088Z"
+  },
+  "result": "result: the setup, doctor and hook tests now describe the five-entry ROOT_EFFORTS and pass. Two tests in packages/integrations/claude/tests/plugin.test.ts still fail, for a reason outside the test files.\nchanged (all under /home/user/holyagent-models-5-6):\n- packages/runtime/tests/setup.test.ts\n- packages/runtime/tests/setup-scope.test.ts\n- packages/runtime/tests/setup-cli.test.ts\n- packages/runtime/tests/setup-cloud.test.ts\n- packages/runtime/tests/setup-check.test.ts\nThe other modified files in the tree (settings.ts, dist, docs, pricing, routing-evidence.test.ts and others) are not mine.\nchecks:\n- `bun test` on setup, setup-scope, setup-cli, setup-cloud, setup-check, hook and public-terminal-output (all under packages/runtime/tests) -> 308 pass, 0 fail.\n- Before my edits, the full targeted run gave 846 pass and 32 fail. 30 of the failures were the five-entry expectations; the other 2 are the plugin.test.ts ones.\n- `bun test packages/integrations/claude/tests/plugin.test.ts` -> 106 pass, 2 fail. The failures are \"every committed generated file equals a fresh build\" and \"the generated paths hold no file the build does not make\". The generated dist is stale: it still lists the old chunk file names and `dist/` is being rebuilt in the tree. I did not touch it (not a test file, outside my ownership paths). It should clear after the `mise run build` the root runs.\n- I did not rerun the rest of packages/integrations/claude/tests, because only plugin.test.ts failed in the first run.\n- Type-check, lint, format check and the full suite are left to CI.\nblockers: none for my scope.\nquestions: none\nnotes:\n- The two plugin.test.ts failures need the root to run `mise run build` and re-verify.\n- I did not run `bun fmt` or `bun lint` on my edits.\n- packages/runtime/tests/routing-evidence.test.ts is modified in the tree by someone else; I left it alone.\n- The diff is at /tmp/claude-0/s/524566509227/scratchpad/diff.patch. It was taken with `git diff` over packages/runtime/tests and packages/integrations/claude/tests, so it also contains the other worker's routing-evidence.test.ts change.\nevidence:\n1: the seven targeted runtime test files pass (308 pass, 0 fail). Of the integration tests I reran only plugin.test.ts, which has 2 failures from the stale generated dist; that is not a test-expectation problem, and `mise run build` should clear it.\n2: Nothing weakened, deleted or skipped. Every whole-set expectation now names all five models: the `SETTINGS_KEYS` list, the modelSettings `toEqual` objects, the `+`/`~`/`-`/`=` lines, and the counts (added 12 to 14, add 13 to 15, removed 13 to 15, replaced-1 variants to 14). The replace test now covers all five models. In the tests where the user's own modelSettings hold fewer models, I added user entries for the two new models, or expected the setup-added entries, so each test keeps its intent.\n3: Only the five test files above changed. No source, dist or git writes by me.\nchanged-paths: the five test files listed under changed.\nchecks-run: as listed under checks.",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Root reran the setup, plugin, routing-evidence and pricing tests after a rebuild: 1471 pass, 0 fail; the diff only adds the two 5.6 models to whole-set expectations and counts.",
+    "criteria": [
+      {
+        "criterion": "The targeted test files pass with the five-entry ROOT_EFFORTS",
+        "support": "the seven targeted runtime test files pass (308 pass, 0 fail). Of the integration tests I reran only plugin.test.ts, which has 2 failures from the stale generated dist; that is not a test-expectation problem, and `mise run build` should clear it."
+      },
+      {
+        "criterion": "No assertion is weakened, removed or skipped; whole-set expectations name all five models",
+        "support": "Nothing weakened, deleted or skipped. Every whole-set expectation now names all five models: the `SETTINGS_KEYS` list, the modelSettings `toEqual` objects, the `+`/`~`/`-`/`=` lines, and the counts (added 12 to 14, add 13 to 15, removed 13 to 15, replaced-1 variants to 14). The replace test now covers all five models. In the tests where the user's own modelSettings hold fewer models, I added user entries for the two new models, or expected the setup-added entries, so each test keeps its intent."
+      },
+      {
+        "criterion": "Only test files change",
+        "support": "Only the five test files above changed. No source, dist or git writes by me."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "as listed under checks."
+      },
+      {
+        "label": "changed-paths",
+        "support": "the five test files listed under changed."
+      }
+    ]
+  },
+  "usage": {
+    "input": 44,
+    "cacheRead": 1414077,
+    "cacheWrite": 97013,
+    "output": 15228,
+    "calls": 22,
+    "apiEquivalentUsd": 0.681828
   },
   "createdAt": "2026-12-21T22:41:42.974Z"
 }
