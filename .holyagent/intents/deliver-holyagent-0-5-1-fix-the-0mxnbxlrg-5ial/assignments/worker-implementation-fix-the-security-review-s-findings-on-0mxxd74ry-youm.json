@@ -1,0 +1,66 @@
+{
+  "id": "assignment-0mxxd74ry-youm",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "repairer of the council launcher's security findings",
+    "kind": "writer"
+  },
+  "slug": "fix-the-security-review-s-findings-on",
+  "objective": "Fix the security review's findings on the council launcher (branch feat/council-launcher, HEAD 841a59edf): the two blocking ones and the non-blocking ones listed in scope, each with a test that fails without the fix.",
+  "state": "Running",
+  "scope": [
+    "Blocking 1: a repository's .claude/settings.json (apiKeyHelper, env such as ANTHROPIC_BASE_URL) still runs in the Claude member under --safe-mode, which the reviewer reproduced. Pass --setting-sources user on every Claude role (packages/core/src/council/command.ts), and add --disallowedTools 'mcp__*' for review and opine. Test the argument lists.",
+    "Blocking 2: an aborted holyagent-cli (SIGINT, SIGTERM, SIGHUP from a shell timeout, Ctrl-C or a killed harness) leaves the detached member running with no record and no timeout (packages/core/src/state/process.ts:41 and :85, packages/runtime/src/cli/entry-core.ts:58). Trap the signals for council runs as packages/runtime/src/cli/lease.ts:25-60 does and stop the member's process group, then exit with the signal's conventional code. Test with a stub member: signalling the CLI leaves no member process alive.",
+    "Non-blocking to fix: (4) a Pi member gets delegate only when its roles name delegate explicitly, since Pi has no sandbox or prompts; reword docs/council.md:31 and council-run.ts:67 so the no-permission-skipping sentence is accurate for Pi. (5) Codex delegate: pass -c sandbox_workspace_write.exclude_tmpdir_env_var=true and -c sandbox_workspace_write.exclude_slash_tmp=true, cited from the Codex config reference. (6) run review and opine in a clean detached checkout of the base like delegate, not the live project folder, so untracked files such as .env are out of reach; pass the member a trimmed environment (what the harness needs: PATH, HOME, the harness's own config and auth variables, locale, proxy and CA variables), and state in docs/council.md that read-only roles can still read files outside the project with the person's OS permissions and that answers are stored in shared records. (7) resolve the member program without the repository cwd on PATH, as packages/runtime/src/pi/cli-catalog.ts:14 does with strict cwd. (8) refuse a --diff-file that does not start like a unified diff (a 'diff --git' or '--- ' header); cap stdout and stderr while reading rather than after; Pi gets --no-approve and --no-context-files; soften docs/council.md's claim that --ignore-user-config leaves out hooks and instructions to what the vendor text says.",
+    "Finding 3 (a setsid descendant surviving the group kill) may stay: say so in docs/council.md's limits."
+  ],
+  "constraints": [
+    "Merge PRs into dev when merge ready; merging dev into main, publishing and pushing to a base branch wait for the maintainer's yes. Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths.",
+    "Keep the process adaptive and without extra ceremony.",
+    "Validation runs in CI; run locally only the targeted council tests and the tests of the files you touch, plus bun check, bun lint and bun fmt --check through mise, and rebuild generated output with mise run build. Verify each vendor flag against the vendor's current documentation and cite it."
+  ],
+  "criteria": [
+    {
+      "text": "Every Claude role passes --setting-sources user, and review and opine also deny MCP tools; a test fails without it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Signalling the CLI during a run stops the member's process group and leaves no member alive; a stub test proves it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The non-blocking fixes in scope (4, 5, 6, 7, 8) are in place with tests where behavior changed, and docs/council.md states the remaining limits accurately",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Targeted tests, bun check, bun lint and bun fmt --check pass and generated output is rebuilt",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "test output",
+    "vendor docs cited",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs/council.md",
+    "docs/settings.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxxbsm3m-dyu6",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T14:22:58.798Z"
+  },
+  "createdAt": "2026-12-21T14:22:58.798Z"
+}
