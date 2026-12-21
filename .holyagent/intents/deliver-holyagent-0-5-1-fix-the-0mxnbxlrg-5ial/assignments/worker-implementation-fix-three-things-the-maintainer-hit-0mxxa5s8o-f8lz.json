@@ -9,7 +9,7 @@
   },
   "slug": "fix-three-things-the-maintainer-hit",
   "objective": "Fix three things the maintainer hit while rating round web-4 on the designbench site, on branch fix/designbench-area-same-button (PR #399, which already makes the right button pick on a click and draw an area on a drag). His words: (1) \"quando eu dou uma nota ele automaticamente vai pro próximo critério. não devia\"; (2) \"e toda vez que mudar de critério tem que desabilitar a criação de notas, daí o avaliador habilita quando for anotar. pra deixar o botão direito do mouse livre pra interagir com o app antes de anotar. se tiver menu de contexto não vou conseguir usar direito\"; (3) \"I should be able to edit notes as well as have these notes be editable via the viewport notes\".",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "(1) Scoring a group no longer moves to the next group: remove the automatic advance after a fresh score (routes/evaluate.$round.tsx, `advance` near line 253 and its call near line 279); the evaluator moves on with the existing next/step controls.",
     "(2) An annotate toggle in the rating panel: note creation is off whenever a group is opened or changed (including on first load), and the evaluator turns it on to annotate. While off, the frame agent (frame/agent.ts) handles no gesture at all: left and right buttons, holds, drags, Alt and the context menu all reach the app as if no agent were there, so the evaluator can use the app first. While on, the gestures of this branch apply (right click picks, right drag draws, the browser context menu stays suppressed so it never gets in the way). There is a one-way `passive` message today (frame/protocol.ts and agent.ts); make it a two-way switch the page sends on toggle and on group change, decoded like the other messages. Give the toggle a clear label and state (pressed/aria-pressed), a keyboard shortcut only if one fits the existing ones, and keep the terminal-stage evaluation consistent (a terminal frame's area drawing should follow the same toggle). Update the hint text (components/evaluate/hints.ts) to say notes are created after turning annotation on.",
@@ -71,7 +71,61 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T12:59:35.847Z"
+    "startedAt": "2026-12-21T12:59:35.847Z",
+    "finishedAt": "2026-12-21T13:19:50.491Z"
+  },
+  "result": "result: The three rating panel fixes are done and the targeted tests pass (90 pass). The writer worked in the root's CLI worktree because the root re-dispatched the Assignment by id without its work tree; the root moved the diff onto fix/designbench-area-same-button and cleaned that worktree. The root also fixed a race in the new browser test (a posted message was not yet handled before the next gesture; one failure in about 14 runs), after which four parallel runs passed.\nchecks:\n- bun test on annotation-agent, annotation-frame, api, local-first, evaluate-model, terminal-evaluation, conditional-mounting, react-compiler: 90 pass, 0 fail (writer); root rerun on the branch: 90 pass; after the race fix, four parallel runs of the browser, api and local-first tests: 52 pass, 0 fail each.\n- Fail before on a copy of 3f562c5f8: 25 pass, 9 fail, plus api and evaluate-model failing to load (missing editNote, holdGroup).\n- fmt, lint on changed files and bun check clean (writer). Full suite left to CI.\n- Live Chromium run against a local dev server with a faked API (the repo's own Cloudflare dev server does not boot here): Annotate off on load, right click reaches the design; on, right click picks and the menu is prevented; pin click and pencil open the editor and Ctrl+Enter sends PATCH {\"note\"} with scope and position unchanged; scoring stays on \"Group 1 of 5\"; next group turns Annotate off. Terminal frame gating not run live.\nevidence:\n1: Live run stayed on Group 1 of 5 after a score (it moved to Group 2 before holdGroup); tests/evaluate-model.test.ts covers holdGroup and fails to load on the base.\n2: Live run: aria-pressed false on load and after a group change; off, the right click and menu reached the design; on, the menu was prevented and the right click picked. tests/annotation-agent.test.ts runs the built agent in Chromium (nothing until annotate on, right click picks and right drag draws when on, gestures handed back when off); annotation-frame tests decode the annotate message; terminal Alt-drag gated by the toggle in terminal-stage.tsx (unit level only).\n3: Live run: pin click and pencil open the editor and the edit goes out as PATCH with element, region, selector and criterion unchanged; api tests cover PATCH keeping scope and position, 400 on empty or extra fields, 404 for a missing note or another evaluator's note, and signed-out refusals; local-first tests cover the collection edit as PATCH.\n4: Existing score, note create, delete, step and navigation tests pass (90 pass); the live run exercised creation and scoring.\n5: New tests fail on the base copy (9 failures plus 2 files failing to load) and pass after.\n6: hints.ts and docs/benchmark.md describe the toggle, the right button, pin editing and that scoring stays on the group; group lists untouched; one hint assertion updated in terminal-evaluation.test.ts.\nchecks-run: see checks.\nchanged-paths: docs/benchmark.md; packages/designbench src (components/evaluate hints, model, stage, terminal-stage; db api, collections, evaluate; frame agent, protocol; routes api.$, evaluate.$round; server app, evaluations) and tests (annotation-frame, api, evaluate-model, local-first, terminal-evaluation, new annotation-agent).\ndiff-file: designbench-annotate-edit.diff in the session scratch area.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "No auto-advance, Annotate toggle gating every gesture, and note editing in the panel and from pins, shown by tests failing before and passing after and a live Chromium run; root moved the work to the right branch and fixed a test race.",
+    "criteria": [
+      {
+        "criterion": "Giving a score leaves the evaluator on the same group.",
+        "support": "Live run stayed on Group 1 of 5 after a score (it moved to Group 2 before holdGroup); tests/evaluate-model.test.ts covers holdGroup and fails to load on the base."
+      },
+      {
+        "criterion": "Annotation is off on load and after every group change; while off, the frame handles no gesture and the app gets every click, right click and context menu; while on, right click picks, right drag draws and the context menu is suppressed; terminal frames follow the same toggle.",
+        "support": "Live run: aria-pressed false on load and after a group change; off, the right click and menu reached the design; on, the menu was prevented and the right click picked. tests/annotation-agent.test.ts runs the built agent in Chromium (nothing until annotate on, right click picks and right drag draws when on, gestures handed back when off); annotation-frame tests decode the annotate message; terminal Alt-drag gated by the toggle in terminal-stage.tsx (unit level only)."
+      },
+      {
+        "criterion": "A note's text can be edited in the notes panel and by clicking its pin on the design, saved through an owner-only server write decoded with Effect Schema, keeping its scope and position.",
+        "support": "Live run: pin click and pencil open the editor and the edit goes out as PATCH with element, region, selector and criterion unchanged; api tests cover PATCH keeping scope and position, 400 on empty or extra fields, 404 for a missing note or another evaluator's note, and signed-out refusals; local-first tests cover the collection edit as PATCH."
+      },
+      {
+        "criterion": "Existing scoring, note creation, deletion and navigation keep working.",
+        "support": "Existing score, note create, delete, step and navigation tests pass (90 pass); the live run exercised creation and scoring."
+      },
+      {
+        "criterion": "Tests that fail without the change cover the three behaviors; targeted tests pass.",
+        "support": "New tests fail on the base copy (9 failures plus 2 files failing to load) and pass after."
+      },
+      {
+        "criterion": "Hint text and docs describe the toggle and editing, and nothing outside these three fixes changes.",
+        "support": "hints.ts and docs/benchmark.md describe the toggle, the right button, pin editing and that scoring stays on the group; group lists untouched; one hint assertion updated in terminal-evaluation.test.ts."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "see checks."
+      },
+      {
+        "label": "changed-paths",
+        "support": "docs/benchmark.md; packages/designbench src (components/evaluate hints, model, stage, terminal-stage; db api, collections, evaluate; frame agent, protocol; routes api.$, evaluate.$round; server app, evaluations) and tests (annotation-frame, api, evaluate-model, local-first, terminal-evaluation, new annotation-agent)."
+      },
+      {
+        "label": "diff-file",
+        "support": "designbench-annotate-edit.diff in the session scratch area."
+      }
+    ]
+  },
+  "usage": {
+    "input": 172,
+    "cacheRead": 14162912,
+    "cacheWrite": 218871,
+    "output": 71207,
+    "calls": 85,
+    "apiEquivalentUsd": 3.004189
   },
   "createdAt": "2026-12-21T12:57:57.049Z"
 }
