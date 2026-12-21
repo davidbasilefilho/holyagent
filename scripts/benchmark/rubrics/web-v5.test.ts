@@ -82,12 +82,14 @@ describe("the web-v5 rubric", () => {
     expect(section("arrangement")).toMatch(/no sparseness and no visible defect scores 900 to 1000/)
   })
 
-  test("weighs Feel by interaction: 900 to 1000 when complete, a missing entry transition about 100 and a small defect about 50, never a cap", () => {
-    expect(section("feel")).toMatch(/Complete, responsive interaction scores 900 to 1000/)
-    expect(section("feel")).toMatch(/missing entry transition costs about 100/)
-    expect(section("feel")).toMatch(/small interaction defect about 50 each, never a cap/)
-    expect(anchors("motion")?.[500]).not.toMatch(/entry transition/)
-    expect(anchors("motion")?.[1000]).toMatch(/absence costs about 100 on Feel, not a cap/)
+  test("holds Feel at least as strict as web-v3: a route that loads with no entry transition holds Motion at 500, whichever run has one", () => {
+    expect(section("feel")).toMatch(
+      /holds Motion at 500 or below, whether or not the other run has one/,
+    )
+    expect(anchors("motion")?.[500]).toMatch(/a page or route loads with no entry transition$/)
+    expect(anchors("motion")?.[1000]).toMatch(
+      /a short entry transition plays when a page or route loads/,
+    )
   })
 })
 
@@ -116,9 +118,7 @@ describe("the judge-web-v6 prompt", () => {
     expect(text).toMatch(
       /scores Layout 100 to 300, and an empty area beside a dense panel is a minor point and no cap/,
     )
-    expect(text).toMatch(
-      /costs Feel about 100 and a small interaction defect about 50, never a cap/,
-    )
+    expect(text).toMatch(/loads with no entry transition holds Motion at 500 or below/)
     expect(text).toMatch(/mark in each group is the lead between the two runs' scores/)
     expect(text).toMatch(/do not contradict them/)
   })
