@@ -213,7 +213,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./5t6gjp2x.js";
+} from "./z62spt33.js";
 import {
   SetupFailure,
   errorMessage
@@ -10258,7 +10258,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./z1cmxae8.js"));
+var setupCommands = () => promise(() => import("./7wmgmpkj.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

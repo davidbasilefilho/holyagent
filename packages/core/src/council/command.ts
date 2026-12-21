@@ -1,3 +1,5 @@
+import { posix, win32 } from "node:path"
+
 import type { CouncilRole } from "../domain/council.ts"
 import type { IntendedLaunch } from "../domain/route.ts"
 
@@ -261,11 +263,36 @@ const CLAUDE_CLOUD_ENVIRONMENT = {
 } as const
 
 /**
+ * The search path a member is given: its absolute entries outside every excluded folder (the
+ * project and the member's checkout), so a relative entry such as `.` or a folder of the repository
+ * cannot put a committed program, such as the `node` a `#!/usr/bin/env node` shim runs, in the
+ * member's way.
+ */
+const trustedPath = (
+  path: string,
+  excluded: ReadonlyArray<string>,
+  platform: NodeJS.Platform,
+): string => {
+  const api = platform === "win32" ? win32 : posix
+  const inside = (root: string, entry: string) => {
+    const relative = api.relative(api.resolve(root), api.resolve(entry))
+    return (
+      relative === "" ||
+      (relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative))
+    )
+  }
+  return path
+    .split(api.delimiter)
+    .filter((entry) => api.isAbsolute(entry) && !excluded.some((root) => inside(root, entry)))
+    .join(api.delimiter)
+}
+
+/**
  * The environment a member is started with: what its harness needs (the search path, home, temp and
  * locale settings, proxy and CA variables, and the harness's own configuration and login variables)
  * and nothing else, so a token or key of the person's shell that has nothing to do with the member
  * (`GITHUB_TOKEN`, a cloud key, `HOLYAGENT_*`) is out of its reach. Names are matched without
- * regard to case, as Windows does.
+ * regard to case, as Windows does, and `PATH` keeps only its absolute entries outside `excluded`.
  *
  * @example
  *   memberEnvironment("codex", { PATH: "/usr/bin", HOME: "/home/a", GITHUB_TOKEN: "x" })
@@ -274,11 +301,15 @@ const CLAUDE_CLOUD_ENVIRONMENT = {
 export const memberEnvironment = (
   host: IntendedLaunch["host"],
   env: Readonly<Record<string, string | undefined>>,
+  excluded: ReadonlyArray<string> = [],
+  platform: NodeJS.Platform = process.platform,
 ): Record<string, string> => {
   const routed = (flag: keyof typeof CLAUDE_CLOUD_ENVIRONMENT) =>
     Object.entries(env).some(
       ([name, value]) =>
-        name.toUpperCase() === flag && value !== undefined && value !== "" && value !== "0",
+        name.toUpperCase() === flag &&
+        value !== undefined &&
+        !["", "0", "false", "no", "off"].includes(value.trim().toLowerCase()),
     )
   const cloud =
     host === "claude"
@@ -298,7 +329,7 @@ export const memberEnvironment = (
       upper.startsWith("LC_") ||
       prefixes.some((prefix) => upper.startsWith(prefix))
     )
-      kept[name] = value
+      kept[name] = upper === "PATH" ? trustedPath(value, excluded, platform) : value
   }
   return kept
 }

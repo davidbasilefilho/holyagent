@@ -176,6 +176,7 @@ var integrationEnabled = (env, integration, options = {}) => gen(function* () {
 var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} true\` turns it back on`;
 var integrationOffLine = (integration) => hint(integrationOffText(integration));
 
+import { posix as posix2, win32 as win322 } from "path";
 var writesFiles = (role) => role === "delegate";
 var CLAUDE_INSTRUCTION = "Do the task given on standard input and answer with its result.";
 var CLAUDE_READ_TOOLS = "Read,Grep,Glob";
@@ -315,8 +316,16 @@ var CLAUDE_CLOUD_ENVIRONMENT = {
     "CLOUDSDK_"
   ]
 };
-var memberEnvironment = (host, env) => {
-  const routed = (flag) => Object.entries(env).some(([name, value]) => name.toUpperCase() === flag && value !== undefined && value !== "" && value !== "0");
+var trustedPath = (path, excluded, platform) => {
+  const api = platform === "win32" ? win322 : posix2;
+  const inside = (root, entry) => {
+    const relative = api.relative(api.resolve(root), api.resolve(entry));
+    return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
+  };
+  return path.split(api.delimiter).filter((entry) => api.isAbsolute(entry) && !excluded.some((root) => inside(root, entry))).join(api.delimiter);
+};
+var memberEnvironment = (host, env, excluded = [], platform = process.platform) => {
+  const routed = (flag) => Object.entries(env).some(([name, value]) => name.toUpperCase() === flag && value !== undefined && !["", "0", "false", "no", "off"].includes(value.trim().toLowerCase()));
   const cloud = host === "claude" ? Object.keys(CLAUDE_CLOUD_ENVIRONMENT).flatMap((flag) => routed(flag) ? CLAUDE_CLOUD_ENVIRONMENT[flag] : []) : [];
   const prefixes = [...HARNESS_ENVIRONMENT[host], ...cloud];
   const kept = {};
@@ -325,7 +334,7 @@ var memberEnvironment = (host, env) => {
       continue;
     const upper = name.toUpperCase();
     if (COMMON_ENVIRONMENT.has(upper) || upper.startsWith("LC_") || prefixes.some((prefix) => upper.startsWith(prefix)))
-      kept[name] = value;
+      kept[name] = upper === "PATH" ? trustedPath(value, excluded, platform) : value;
   }
   return kept;
 };

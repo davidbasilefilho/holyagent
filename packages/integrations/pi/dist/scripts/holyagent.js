@@ -30758,6 +30758,7 @@ var init_agent_launch = __esm(() => {
   };
 });
 
+import { posix as posix9, win32 as win3213 } from "path";
 var writesFiles = (role) => role === "delegate", CLAUDE_INSTRUCTION = "Do the task given on standard input and answer with its result.", CLAUDE_READ_TOOLS = "Read,Grep,Glob", CLAUDE_DENY_MCP = "mcp__*", PI_READ_TOOLS = "read,grep,find,ls", PI_WRITE_TOOLS = "read,bash,edit,write,grep,find,ls", defaultRoles = (integration) => integration === "pi" ? ["review", "opine"] : ["delegate", "review", "opine"], PLAIN_WORD, launchProblem = (launch) => {
   for (const [name, value] of [
     ["provider", launch.provider],
@@ -30832,8 +30833,15 @@ var writesFiles = (role) => role === "delegate", CLAUDE_INSTRUCTION = "Do the ta
         ]
       };
   }
-}, COMMON_ENVIRONMENT, HARNESS_ENVIRONMENT, CLAUDE_CLOUD_ENVIRONMENT, memberEnvironment = (host, env) => {
-  const routed = (flag) => Object.entries(env).some(([name, value]) => name.toUpperCase() === flag && value !== undefined && value !== "" && value !== "0");
+}, COMMON_ENVIRONMENT, HARNESS_ENVIRONMENT, CLAUDE_CLOUD_ENVIRONMENT, trustedPath = (path, excluded, platform) => {
+  const api = platform === "win32" ? win3213 : posix9;
+  const inside = (root, entry) => {
+    const relative = api.relative(api.resolve(root), api.resolve(entry));
+    return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
+  };
+  return path.split(api.delimiter).filter((entry) => api.isAbsolute(entry) && !excluded.some((root) => inside(root, entry))).join(api.delimiter);
+}, memberEnvironment = (host, env, excluded = [], platform = process.platform) => {
+  const routed = (flag) => Object.entries(env).some(([name, value]) => name.toUpperCase() === flag && value !== undefined && !["", "0", "false", "no", "off"].includes(value.trim().toLowerCase()));
   const cloud = host === "claude" ? Object.keys(CLAUDE_CLOUD_ENVIRONMENT).flatMap((flag) => routed(flag) ? CLAUDE_CLOUD_ENVIRONMENT[flag] : []) : [];
   const prefixes = [...HARNESS_ENVIRONMENT[host], ...cloud];
   const kept = {};
@@ -30842,7 +30850,7 @@ var writesFiles = (role) => role === "delegate", CLAUDE_INSTRUCTION = "Do the ta
       continue;
     const upper = name.toUpperCase();
     if (COMMON_ENVIRONMENT.has(upper) || upper.startsWith("LC_") || prefixes.some((prefix) => upper.startsWith(prefix)))
-      kept[name] = value;
+      kept[name] = upper === "PATH" ? trustedPath(value, excluded, platform) : value;
   }
   return kept;
 };
@@ -31938,7 +31946,7 @@ var DEFAULT_TIMEOUT_SECONDS = 1800, MAX_TIMEOUT_SECONDS = 14400, ASSIGNMENT_RUN_
         cwd: workTree.path,
         root: call.root,
         seconds
-      }).pipe(provide4(shellLive(memberEnvironment(launch.host, call.env))));
+      }).pipe(provide4(shellLive(memberEnvironment(launch.host, call.env, [call.root, workTree.path]))));
       yield* uninterruptible2(call.update((snapshot) => addAssignmentCouncilStep(snapshot.project, assignment.id, stepOf(launch, role, run))));
       return printed(assignment.id, launch, role, run, delegates ? {
         workTree: workTree.path,
@@ -31971,7 +31979,7 @@ var DEFAULT_TIMEOUT_SECONDS = 1800, MAX_TIMEOUT_SECONDS = 14400, ASSIGNMENT_RUN_
         cwd: workTree.path,
         root: call.root,
         seconds
-      }).pipe(provide4(shellLive(memberEnvironment(launch.host, call.env))));
+      }).pipe(provide4(shellLive(memberEnvironment(launch.host, call.env, [call.root, workTree.path]))));
       yield* uninterruptible2(call.update((current) => addIntentCouncilStep(current.project, intent.id, stepOf(launch, "opine", run))));
       return printed(intent.id, launch, "opine", run);
     }));
@@ -43692,7 +43700,7 @@ var init_doctor2 = __esm(() => {
 });
 
 import { Buffer as Buffer2 } from "buffer";
-import { win32 as win3213 } from "path";
+import { win32 as win3214 } from "path";
 var protocolExecutables, probe, encodedProbe, systemPath, localExe, timeout3 = 20000, maxOutput, noControls = (value) => Array.from(value).every((character) => {
   const code = character.charCodeAt(0);
   return code >= 32 && code !== 127;
@@ -43742,10 +43750,10 @@ public static class HolyAgentProtocolAssociation {
   maxOutput = 64 * 1024;
   windowsDefaultExecutables = fn2("windowsDefaultExecutables")(function* (env, _cwd) {
     const system = firstNonEmpty(variable(env, "SystemRoot"), variable(env, "WINDIR"));
-    if (system === undefined || !systemPath.test(system) || !noControls(system) || win3213.normalize(system) !== system.replaceAll("/", "\\"))
+    if (system === undefined || !systemPath.test(system) || !noControls(system) || win3214.normalize(system) !== system.replaceAll("/", "\\"))
       return;
-    const root = win3213.normalize(system);
-    const powershell = win3213.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const root = win3214.normalize(system);
+    const powershell = win3214.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     const shell = yield* Shell;
     const result = yield* shell.run(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedProbe], {
       cwd: root,
@@ -43764,13 +43772,13 @@ public static class HolyAgentProtocolAssociation {
 });
 
 import { constants as constants11 } from "fs";
-import { posix as posix9, win32 as win3214 } from "path";
+import { posix as posix10, win32 as win3215 } from "path";
 var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, envOf = (env, name, windows) => env[name] ?? (windows ? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1] : undefined), localPath2 = (value, windows) => {
   if (Array.from(value).some((char) => (char.codePointAt(0) ?? 0) < 32))
     return;
   if (windows)
-    return /^[a-z]:[/\\]/i.test(value) && !value.includes('"') ? win3214.normalize(value) : undefined;
-  return value.startsWith("/") ? posix9.normalize(value) : undefined;
+    return /^[a-z]:[/\\]/i.test(value) && !value.includes('"') ? win3215.normalize(value) : undefined;
+  return value.startsWith("/") ? posix10.normalize(value) : undefined;
 }, checkFile = (path, executable, windows) => gen2(function* () {
   const fs = yield* fileSystem;
   const metadata = yield* tryPromise2(() => fs.stat(path));
@@ -43784,8 +43792,8 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   const home = envOf(env, windows ? "USERPROFILE" : "HOME", windows) ?? homeDirectory(env);
   if (browser.id === "firefox") {
     if (windows)
-      return localPath2(win3214.join(envOf(env, "APPDATA", true) ?? win3214.join(home, "AppData", "Roaming"), "Mozilla", "Firefox"), true);
-    return localPath2(posix9.join(home, platform === "darwin" ? "Library/Application Support/Firefox" : ".mozilla/firefox"), false);
+      return localPath2(win3215.join(envOf(env, "APPDATA", true) ?? win3215.join(home, "AppData", "Roaming"), "Mozilla", "Firefox"), true);
+    return localPath2(posix10.join(home, platform === "darwin" ? "Library/Application Support/Firefox" : ".mozilla/firefox"), false);
   }
   const profileEnv = windows ? {
     ...env,
@@ -43808,20 +43816,20 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   if (platform === "win32") {
     const user = envOf(env, "USERPROFILE", true) ?? home;
     const programRoots = [
-      envOf(env, "LOCALAPPDATA", true) ?? win3214.join(user, "AppData", "Local"),
+      envOf(env, "LOCALAPPDATA", true) ?? win3215.join(user, "AppData", "Local"),
       ...["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].map((name) => envOf(env, name, true))
     ];
-    return programRoots.flatMap((root) => root !== undefined && localPath2(root, true) !== undefined ? (browser.winInstall ?? []).map((rest) => win3214.join(root, rest)) : []);
+    return programRoots.flatMap((root) => root !== undefined && localPath2(root, true) !== undefined ? (browser.winInstall ?? []).map((rest) => win3215.join(root, rest)) : []);
   }
   if (platform === "darwin" && browser.app !== undefined) {
     const app = browser.app;
-    return ["/Applications", posix9.join(home, "Applications")].filter(posix9.isAbsolute).map((root) => posix9.join(root, `${app}.app`, "Contents/MacOS", browser.macExe ?? app));
+    return ["/Applications", posix10.join(home, "Applications")].filter(posix10.isAbsolute).map((root) => posix10.join(root, `${app}.app`, "Contents/MacOS", browser.macExe ?? app));
   }
   if (platform === "linux")
-    return ["/usr/bin", "/usr/local/bin"].flatMap((root) => (browser.commands ?? []).map((command) => posix9.join(root, command)));
+    return ["/usr/bin", "/usr/local/bin"].flatMap((root) => (browser.commands ?? []).map((command) => posix10.join(root, command)));
   return [];
 }, uniqueWinNames = (browser) => (browser.winExe ?? []).filter((exe) => exe.toLowerCase() !== "launcher.exe" && BROWSERS.filter((candidate) => candidate.winExe?.includes(exe)).length === 1), pathsOnPath = (browser, env, windows) => {
-  const pathApi = windows ? win3214 : posix9;
+  const pathApi = windows ? win3215 : posix10;
   const names = windows ? uniqueWinNames(browser) : browser.commands ?? [];
   return (envOf(env, "PATH", windows) ?? "").split(pathApi.delimiter).flatMap((entry) => {
     const root = localPath2(entry, windows);
@@ -43847,11 +43855,11 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   const fs = yield* fileSystem;
   return yield* try_2(() => fs.readdirSync(directory)).pipe(orElseSucceed2(() => []));
 }), identityKey = (name) => name.toLowerCase().replaceAll(/[^a-z\d]+/g, "-").replace(/^-|-$/g, "").slice(0, 80), registeredBrowser, windowsRegistrations, linuxDesktopRoots = (env) => {
-  const userData = localPath2(env.XDG_DATA_HOME ?? "", false) ?? posix9.join(homeDirectory(env), ".local/share");
+  const userData = localPath2(env.XDG_DATA_HOME ?? "", false) ?? posix10.join(homeDirectory(env), ".local/share");
   const systemData = (env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":");
   return [...new Set([userData, ...systemData])].flatMap((root) => {
     const local = localPath2(root, false);
-    return local === undefined ? [] : [posix9.join(local, "applications")];
+    return local === undefined ? [] : [posix10.join(local, "applications")];
   });
 }, desktopEntry = (value) => /^[\w.-]{1,120}\.desktop$/.test(value), linuxDesktopRegistration, linuxRegistrations, macRegistrations, discoverBrowsers, WEB_SCHEMES, MAC_DEFAULT = `
 ObjC.import("AppKit");
@@ -43868,11 +43876,11 @@ JSON.stringify({ http: handler("http"), https: handler("https") });
 `, MacHandler, MacDefault, canonicalPath = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.realpath(path))), orElseSucceed2(() => {
   return;
 })), matchingBrowser, windowsIdentity = (path) => localPath2(path.replace(/^\\\\\?\\(?=[a-z]:[\\/])/i, ""), true)?.toLowerCase(), posixIdentity = (path) => localPath2(path, false), macBundle = ({ executable }) => {
-  if (executable === undefined || posix9.basename(posix9.dirname(executable)) !== "MacOS")
+  if (executable === undefined || posix10.basename(posix10.dirname(executable)) !== "MacOS")
     return;
-  const contents = posix9.dirname(posix9.dirname(executable));
-  const app = posix9.dirname(contents);
-  return posix9.basename(contents) === "Contents" && app.endsWith(".app") ? app : undefined;
+  const contents = posix10.dirname(posix10.dirname(executable));
+  const app = posix10.dirname(contents);
+  return posix10.basename(contents) === "Contents" && app.endsWith(".app") ? app : undefined;
 }, linuxDefaultExecutables, systemDefaultBrowser, checkBrowserExecutable;
 var init_browser_discovery = __esm(() => {
   init_dist2();
@@ -44004,7 +44012,7 @@ var init_browser_discovery = __esm(() => {
     const local = root === undefined ? undefined : localPath2(root, true);
     if (local === undefined)
       return;
-    const reg = win3214.join(local, "System32", "reg.exe");
+    const reg = win3215.join(local, "System32", "reg.exe");
     if (!(yield* checkFile(reg, true, true)))
       return;
     const shell = yield* Shell;
@@ -44012,7 +44020,7 @@ var init_browser_discovery = __esm(() => {
   });
   registeredBrowser = fn2("registeredBrowser")(function* (key, name, executable, source, platform) {
     const windows = platform === "win32";
-    const path = windows ? win3214 : posix9;
+    const path = windows ? win3215 : posix10;
     const folder = path.dirname(executable);
     const isFile = (file) => checkFile(file, false, windows);
     const isLibrary = (base) => isFile(path.join(folder, base));
@@ -44070,7 +44078,7 @@ var init_browser_discovery = __esm(() => {
           const name = /^\s*\(Default\)\s+REG_SZ\s+([^\p{Cc}]{1,100})$/imu.exec(display)?.[1]?.trim() || client;
           return yield* registeredBrowser(client, name, path, "registry", "win32");
         }
-        return browser.winExe?.some((exe) => exe.toLowerCase() === win3214.basename(path).toLowerCase()) ? { id: browser.id, path } : undefined;
+        return browser.winExe?.some((exe) => exe.toLowerCase() === win3215.basename(path).toLowerCase()) ? { id: browser.id, path } : undefined;
       }), { concurrency: 4 });
       for (const entry of verified) {
         if (entry === undefined)
@@ -44086,9 +44094,9 @@ var init_browser_discovery = __esm(() => {
     const appNames = ["chrome.exe", "firefox.exe", "helium.exe"].filter((exe) => missing.some(({ winExe }) => winExe?.includes(exe)));
     const appResults = yield* forEach2(roots.flatMap(({ hive, view }) => appNames.map((exe) => ({ hive, view, exe }))), ({ hive, view, exe }) => query(`${hive}\\${AppPaths}\\${exe}`, view, true).pipe(map5((stdout) => ({ exe, path: registryExecutable(stdout, env) }))), { concurrency: 4 });
     for (const { exe, path } of appResults) {
-      if (path === undefined || win3214.basename(path).toLowerCase() !== exe || !(yield* checkFile(path, true, true)))
+      if (path === undefined || win3215.basename(path).toLowerCase() !== exe || !(yield* checkFile(path, true, true)))
         continue;
-      const browser = missing.find((candidate) => uniqueWinNames(candidate).includes(exe) || candidate.winInstall?.some((suffix) => path.toLowerCase().endsWith(`\\${win3214.normalize(suffix).toLowerCase()}`)));
+      const browser = missing.find((candidate) => uniqueWinNames(candidate).includes(exe) || candidate.winInstall?.some((suffix) => path.toLowerCase().endsWith(`\\${win3215.normalize(suffix).toLowerCase()}`)));
       if (browser !== undefined && !registered.has(browser.id))
         registered.set(browser.id, path);
     }
@@ -44115,7 +44123,7 @@ var init_browser_discovery = __esm(() => {
     const path = localPath2(binary, false);
     const located = path === undefined && /^[\w.-]+$/.test(binary) ? yield* shell.which(binary, { strict: { cwd: homeDirectory(env) } }) : undefined;
     const executable = path ?? (located?._tag === "Some" ? located.value : undefined);
-    if (executable === undefined || ["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix9.basename(executable)) || !(yield* checkFile(executable, true, false)))
+    if (executable === undefined || ["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix10.basename(executable)) || !(yield* checkFile(executable, true, false)))
       return { present: true };
     return { present: true, executable, name };
   });
@@ -44127,7 +44135,7 @@ var init_browser_discovery = __esm(() => {
         if (seen.has(entry))
           continue;
         seen.add(entry);
-        const { executable, name } = yield* linuxDesktopRegistration(env, posix9.join(root, entry));
+        const { executable, name } = yield* linuxDesktopRegistration(env, posix10.join(root, entry));
         if (executable === undefined || name === undefined)
           continue;
         extra.push({
@@ -44141,22 +44149,22 @@ var init_browser_discovery = __esm(() => {
   macRegistrations = fn2("macRegistrations")(function* (env) {
     const home = homeDirectory(env);
     const extra = [];
-    for (const root of ["/Applications", posix9.join(home, "Applications")].filter(posix9.isAbsolute)) {
+    for (const root of ["/Applications", posix10.join(home, "Applications")].filter(posix10.isAbsolute)) {
       const bundles = (yield* localNames(root)).filter((name) => /^[^/\p{Cc}]{1,120}\.app$/u.test(name)).slice(0, 160);
       for (const bundle of bundles) {
         const name = bundle.slice(0, -4);
         if (identityKey(name) === "" || BROWSERS.some(({ app }) => app === name))
           continue;
-        const contents = posix9.join(root, bundle, "Contents");
-        const resources = posix9.join(contents, "Resources");
-        const macos = posix9.join(contents, "MacOS");
+        const contents = posix10.join(root, bundle, "Contents");
+        const resources = posix10.join(contents, "Resources");
+        const macos = posix10.join(contents, "MacOS");
         const executables = (yield* localNames(macos)).filter((entry) => /^[^/\p{Cc}]{1,120}$/u.test(entry));
-        const executable = posix9.join(macos, executables.find((entry) => entry.toLowerCase() === name.toLowerCase()) ?? name);
+        const executable = posix10.join(macos, executables.find((entry) => entry.toLowerCase() === name.toLowerCase()) ?? name);
         if (!(yield* checkFile(executable, true, false)))
           continue;
-        const gecko = (yield* checkFile(posix9.join(macos, "XUL"), false, false)) && (yield* checkFile(posix9.join(resources, "browser", "omni.ja"), false, false));
-        const frameworks = posix9.join(contents, "Frameworks");
-        const engine = gecko ? undefined : yield* findFirst2((yield* localNames(frameworks)).filter((entry) => /^[^/\p{Cc}]{1,120} Framework\.framework$/u.test(entry) && entry !== "Electron Framework.framework"), (entry) => checkFile(posix9.join(frameworks, entry, "Versions/Current/Helpers/chrome_crashpad_handler"), false, false));
+        const gecko = (yield* checkFile(posix10.join(macos, "XUL"), false, false)) && (yield* checkFile(posix10.join(resources, "browser", "omni.ja"), false, false));
+        const frameworks = posix10.join(contents, "Frameworks");
+        const engine = gecko ? undefined : yield* findFirst2((yield* localNames(frameworks)).filter((entry) => /^[^/\p{Cc}]{1,120} Framework\.framework$/u.test(entry) && entry !== "Electron Framework.framework"), (entry) => checkFile(posix10.join(frameworks, entry, "Versions/Current/Helpers/chrome_crashpad_handler"), false, false));
         if (gecko || engine?._tag === "Some")
           extra.push({
             id: `app-${identityKey(name)}`,
@@ -44172,7 +44180,7 @@ var init_browser_discovery = __esm(() => {
   });
   discoverBrowsers = fn2("discoverBrowsers")(function* (env, platform = process.platform) {
     const windows = platform === "win32";
-    const path = windows ? win3214 : posix9;
+    const path = windows ? win3215 : posix10;
     if (!windows && platform !== "linux" && platform !== "darwin")
       return [];
     const registry = windows ? yield* windowsRegistrations(env) : undefined;
@@ -44271,7 +44279,7 @@ var init_browser_discovery = __esm(() => {
       if (!desktopEntry(desktop))
         return;
       for (const root of linuxDesktopRoots(env)) {
-        const registration = yield* linuxDesktopRegistration(env, posix9.join(root, desktop));
+        const registration = yield* linuxDesktopRegistration(env, posix10.join(root, desktop));
         if (registration.present)
           return registration.executable;
       }
@@ -44345,7 +44353,7 @@ var init_errors11 = __esm(() => {
 });
 
 import { get as get2 } from "http";
-import { posix as posix10, win32 as win3215 } from "path";
+import { posix as posix11, win32 as win3216 } from "path";
 var DEFAULT_PORT = 19988, validPort = (value) => typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 65535, RelayVersion, browseRelaySafe = (port) => callback2((resume) => {
   const request = get2({ host: "127.0.0.1", port, path: "/version", agent: false }, (reply) => {
     if (reply.statusCode !== 200) {
@@ -44383,7 +44391,7 @@ var init_browse_local_relay = __esm(() => {
   checkLocalBrowseRelay = fn2("checkBrowseDesktopRelay")(function* (env, probe, platform = process.platform) {
     const refuse = (message) => new SetupFailure({ message });
     const windows = platform === "win32";
-    const path = windows ? win3215 : posix10;
+    const path = windows ? win3216 : posix11;
     const absolute = (candidate) => {
       if (!path.isAbsolute(candidate))
         return false;
@@ -45393,9 +45401,9 @@ var init_text = __esm(() => {
 
 import { lstat as lstat13, mkdir as mkdir14, mkdtemp as mkdtemp6, readdir as readdir13, rename as rename9, rm as rm21, stat as stat11, writeFile as writeFile8 } from "fs/promises";
 import { userInfo as userInfo3 } from "os";
-import { basename as basename14, dirname as dirname27, join as join58, posix as posix11, win32 as win3216 } from "path";
+import { basename as basename14, dirname as dirname27, join as join58, posix as posix12, win32 as win3217 } from "path";
 import { pathToFileURL } from "url";
-var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs on Node", pathModule = (platform) => platform === "win32" ? win3216 : posix11, cacheHome = (env, platform = process.platform) => {
+var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs on Node", pathModule = (platform) => platform === "win32" ? win3217 : posix12, cacheHome = (env, platform = process.platform) => {
   const home = homeDirectory(env);
   const { join } = pathModule(platform);
   if (platform === "win32")
@@ -45814,7 +45822,7 @@ var init_browser_preferences = __esm(() => {
 
 import { realpath as realpath9, stat as stat12 } from "fs/promises";
 import { release as release3 } from "os";
-import { isAbsolute as isAbsolute18, win32 as win3217 } from "path";
+import { isAbsolute as isAbsolute18, win32 as win3218 } from "path";
 var NAME3 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PROFILE_CHECK_MS = 2000, BrowserId, isBrowserId, isKnownExtension, failure2 = (message) => new SetupFailure({ message }), failed4 = (detail) => ({ ok: false, lines: [`! ${NAME3}: ${detail}`] }), pending = (detail) => ({ ok: true, lines: [hint(`${NAME3}: ${detail}`)] }), terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel = release3()) => {
   if (mode.dryRun)
     return "dry run does not open a browser or start pairing";
@@ -45841,7 +45849,7 @@ var NAME3 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PRO
   if (batch?.ok === false)
     return 127;
   const windowsRoot = Object.entries(env).find(([name, value]) => /^(systemroot|windir)$/i.test(name) && value !== undefined)?.[1];
-  const application = batch?.ok !== true ? resolved : windowsRoot !== undefined && /^[a-z]:[/\\]/i.test(windowsRoot) ? win3217.join(windowsRoot, "System32", "cmd.exe") : undefined;
+  const application = batch?.ok !== true ? resolved : windowsRoot !== undefined && /^[a-z]:[/\\]/i.test(windowsRoot) ? win3218.join(windowsRoot, "System32", "cmd.exe") : undefined;
   if (application === undefined)
     return 127;
   const child = yield* acquireRelease2(try_2({
@@ -52539,11 +52547,11 @@ import {
   dirname as dirname30,
   isAbsolute as isAbsolute20,
   join as join62,
-  posix as posix12,
+  posix as posix13,
   relative as relative9,
   resolve as resolve19,
   sep as sep8,
-  win32 as win3218
+  win32 as win3219
 } from "path";
 var Receipt2, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegationLock, digest = (content) => sha256Hex(content), legacySkillDigests, retiredSkillDigests, fail12 = (detail) => new StartupStageError({ detail }), installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.", updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.", managedCodexUnavailable = "Use the platform-provided CLI. Do not install or update Codex inside a managed environment.", startCodex = (home, alternate) => {
   const prompt = "Restart Codex to use the settings in this profile.";
@@ -52564,7 +52572,7 @@ var Receipt2, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
   if (path.split(platform === "win32" ? /[\\/]/ : "/").some((part) => part === "." || part === ".."))
     return;
   if (platform !== "win32")
-    return posix12.isAbsolute(path) ? posix12.normalize(path) : undefined;
+    return posix13.isAbsolute(path) ? posix13.normalize(path) : undefined;
   const extended = path.startsWith("\\\\?\\");
   if (extended && (path.includes("/") || path.slice(4).includes("\\\\")))
     return;
@@ -52573,7 +52581,7 @@ var Receipt2, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
     return;
   if (drivePath.slice(3).split("\\").some((part) => /[<>:"|?*]|[. ]$/u.test(part)))
     return;
-  return win3218.normalize(drivePath);
+  return win3219.normalize(drivePath);
 }, sameCodexMarketplacePath = (first, second, platform = process.platform) => {
   const a = localMarketplacePath(first, platform);
   const b = localMarketplacePath(second, platform);
@@ -52960,7 +52968,7 @@ var init_setup2 = __esm(() => {
     if (isNone2(ffi))
       return false;
     const { dlopen, FFIType, ptr } = ffi.value;
-    const utf16 = (entry) => Buffer.from(win3218.toNamespacedPath(entry) + "\x00", "utf16le");
+    const utf16 = (entry) => Buffer.from(win3219.toNamespacedPath(entry) + "\x00", "utf16le");
     const originalPath = utf16(path);
     const stagePath = utf16(staged);
     const backupPath = utf16(backup);
@@ -53930,10 +53938,10 @@ var init_schema2 = __esm(() => {
 });
 
 import { constants as constants12 } from "fs";
-import { posix as posix13, win32 as win3219 } from "path";
+import { posix as posix14, win32 as win3220 } from "path";
 var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlbamekndcpllcnffbgeohgkmjh", CODEX_CHROME_STORE, CODEX_EDGE_STORE, desktopPlatforms, decodePlatform, windowsDesktop, windowsDrivePath, powershell = (env) => {
   const root = firstNonEmpty(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
-  return root !== undefined && windowsDrivePath.test(root) ? win3219.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : undefined;
+  return root !== undefined && windowsDrivePath.test(root) ? win3220.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : undefined;
 }, powershellArgs = (command) => ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command], versionText, versionOf = (output) => getOrUndefined(versionText(output.trim())), desktopEvidence = (platform, version) => ({
   platform,
   name: "ChatGPT desktop app",
@@ -53944,7 +53952,7 @@ var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlba
   if (platform === "linux" && firstNonEmpty(env["WSL_DISTRO_NAME"], env["WSL_INTEROP"]) !== undefined)
     return "Use the native desktop outside WSL to connect your browser.";
   return hasDisplay(env, platform) ? undefined : "No local desktop display was detected.";
-}, browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix13.isAbsolute(executable)), profileName, decodeProfileName, UnusedMetadata, ProfileIndex, absoluteProfileRoot = (root, platform) => !/[\p{Cc}"]/u.test(root) && (platform === "win32" ? windowsDrivePath.test(root) : posix13.isAbsolute(root)), existingProfile, readProfiles, storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE, openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]), decodeExtensionSettings, decodeExtensionRegistration, decodeExtensionManifest, versionDirectory, readMetadata, detectLocalExtension, steps2, detectCodexBrowserHandoff, openExistingBrowser = (command, args, options) => gen2(function* () {
+}, browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix14.isAbsolute(executable)), profileName, decodeProfileName, UnusedMetadata, ProfileIndex, absoluteProfileRoot = (root, platform) => !/[\p{Cc}"]/u.test(root) && (platform === "win32" ? windowsDrivePath.test(root) : posix14.isAbsolute(root)), existingProfile, readProfiles, storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE, openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]), decodeExtensionSettings, decodeExtensionRegistration, decodeExtensionManifest, versionDirectory, readMetadata, detectLocalExtension, steps2, detectCodexBrowserHandoff, openExistingBrowser = (command, args, options) => gen2(function* () {
   const fs = yield* fileSystem;
   const stats = yield* tryPromise2(() => fs.stat(command)).pipe(option2);
   if (isNone2(stats) || !stats.value.isFile())
@@ -53982,9 +53990,9 @@ var init_codex_browser_handoff = __esm(() => {
       return result.exitCode === 0 && version !== undefined ? desktopEvidence(platform, version) : undefined;
     }
     if (platform === "darwin") {
-      for (const directory of ["/Applications", posix13.join(home, "Applications")]) {
+      for (const directory of ["/Applications", posix14.join(home, "Applications")]) {
         for (const app of ["ChatGPT.app", "Codex.app"]) {
-          const plist = posix13.join(directory, app, "Contents", "Info.plist");
+          const plist = posix14.join(directory, app, "Contents", "Info.plist");
           const read = (key) => shell.run("/usr/bin/plutil", ["-extract", key, "raw", "-o", "-", plist], input);
           const id = yield* read("CFBundleIdentifier");
           if (id.exitCode !== 0 || id.stdout.trim() !== "com.openai.codex")
@@ -54019,7 +54027,7 @@ var init_codex_browser_handoff = __esm(() => {
   existingProfile = fn2("existingCodexBrowserProfile")(function* (root, directory, platform) {
     if (!absoluteProfileRoot(root, platform) || isNone2(decodeProfileName(directory)))
       return false;
-    const path = platform === "win32" ? win3219 : posix13;
+    const path = platform === "win32" ? win3220 : posix14;
     const fs = yield* fileSystem;
     const folder = path.join(root, directory);
     const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
@@ -54029,7 +54037,7 @@ var init_codex_browser_handoff = __esm(() => {
   readProfiles = fn2("readCodexBrowserProfiles")(function* (root, platform) {
     if (root === undefined || !absoluteProfileRoot(root, platform))
       return [];
-    const path = platform === "win32" ? win3219 : posix13;
+    const path = platform === "win32" ? win3220 : posix14;
     const fs = yield* fileSystem;
     const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
     if (isNone2(rootStats) || !rootStats.value.isDirectory())
@@ -54071,7 +54079,7 @@ var init_codex_browser_handoff = __esm(() => {
     return;
   }));
   detectLocalExtension = fn2("detectLocalCodexBrowserExtension")(function* (profile, store, platform) {
-    const path = platform === "win32" ? win3219 : posix13;
+    const path = platform === "win32" ? win3220 : posix14;
     const profileFolder = path.join(profile.root, profile.directory);
     const id = store === CODEX_EDGE_STORE ? edgeStoreId : chromeStoreId;
     let registration;

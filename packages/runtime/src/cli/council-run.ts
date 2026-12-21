@@ -236,7 +236,11 @@ export const runAssignmentMember = (call: Call) =>
                 cwd: workTree.path,
                 root: call.root,
                 seconds,
-              }).pipe(Effect.provide(shellLive(memberEnvironment(launch.host, call.env))))
+              }).pipe(
+                Effect.provide(
+                  shellLive(memberEnvironment(launch.host, call.env, [call.root, workTree.path])),
+                ),
+              )
               yield* Effect.uninterruptible(
                 call.update((snapshot) =>
                   addAssignmentCouncilStep(
@@ -307,7 +311,11 @@ export const runIntentMember = (
                 cwd: workTree.path,
                 root: call.root,
                 seconds,
-              }).pipe(Effect.provide(shellLive(memberEnvironment(launch.host, call.env))))
+              }).pipe(
+                Effect.provide(
+                  shellLive(memberEnvironment(launch.host, call.env, [call.root, workTree.path])),
+                ),
+              )
               yield* Effect.uninterruptible(
                 call.update((current) =>
                   addIntentCouncilStep(current.project, intent.id, stepOf(launch, "opine", run)),

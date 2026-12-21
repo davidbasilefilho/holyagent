@@ -162,7 +162,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/ynjm2ejw.js";
+} from "./chunks/dfe9g6cj.js";
 import {
   pathProblem,
   toPosix
@@ -194,7 +194,7 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/5t6gjp2x.js";
+} from "./chunks/z62spt33.js";
 import"./chunks/3j0srj4x.js";
 import"./chunks/b3aqvcj9.js";
 import {
@@ -2003,7 +2003,7 @@ var runAssignmentMember = (call) => gen(function* () {
         cwd: workTree.path,
         root: call.root,
         seconds
-      }).pipe(provide(shellLive(memberEnvironment(launch.host, call.env))));
+      }).pipe(provide(shellLive(memberEnvironment(launch.host, call.env, [call.root, workTree.path]))));
       yield* uninterruptible(call.update((snapshot) => addAssignmentCouncilStep(snapshot.project, assignment.id, stepOf(launch, role, run))));
       return printed(assignment.id, launch, role, run, delegates ? {
         workTree: workTree.path,
@@ -2037,7 +2037,7 @@ var runIntentMember = (call, pick) => gen(function* () {
         cwd: workTree.path,
         root: call.root,
         seconds
-      }).pipe(provide(shellLive(memberEnvironment(launch.host, call.env))));
+      }).pipe(provide(shellLive(memberEnvironment(launch.host, call.env, [call.root, workTree.path]))));
       yield* uninterruptible(call.update((current) => addIntentCouncilStep(current.project, intent.id, stepOf(launch, "opine", run))));
       return printed(intent.id, launch, "opine", run);
     }));
@@ -2353,7 +2353,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/z1cmxae8.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/7wmgmpkj.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3801,7 +3801,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/1hpsjrrq.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/zen77g58.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat as stat2 } from "fs/promises";

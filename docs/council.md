@@ -38,7 +38,7 @@ Codex's `workspace-write` sandbox keeps `$TMPDIR` and `/tmp` writable unless the
 
 ## What a member is given
 
-A read-only member reads a clean checkout of `HEAD`, not the live project folder, so an untracked file there (a `.env`, a scratch note) is not in what it can read. It is started with a trimmed environment: the search path, home, temp and locale variables, proxy and CA variables, and the variables of its own harness (`ANTHROPIC_*` and `CLAUDE_CODE_*` for Claude Code, plus the AWS variables when `CLAUDE_CODE_USE_BEDROCK` is set or the Google Cloud and Vertex variables when `CLAUDE_CODE_USE_VERTEX` is set, `CODEX_*` and `OPENAI_*` for Codex, `PI_*` and the provider key variables for Pi), and nothing else, so a token in the person's shell (`GITHUB_TOKEN`, a cloud key) and every `HOLYAGENT_*` variable stay out of it.
+A read-only member reads a clean checkout of `HEAD`, not the live project folder, so an untracked file there (a `.env`, a scratch note) is not in what it can read. It is started with a trimmed environment: the search path (only its absolute entries outside the project and the member's checkout, so a `.` entry or a repository folder cannot put a committed program such as `node` in the member's way), home, temp and locale variables, proxy and CA variables, and the variables of its own harness (`ANTHROPIC_*` and `CLAUDE_CODE_*` for Claude Code, plus the AWS variables when `CLAUDE_CODE_USE_BEDROCK` is set or the Google Cloud and Vertex variables when `CLAUDE_CODE_USE_VERTEX` is set, `CODEX_*` and `OPENAI_*` for Codex, `PI_*` and the provider key variables for Pi), and nothing else, so a token in the person's shell (`GITHUB_TOKEN`, a cloud key) and every `HOLYAGENT_*` variable stay out of it.
 
 ## What each harness is started with
 

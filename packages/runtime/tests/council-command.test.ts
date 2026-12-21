@@ -225,9 +225,46 @@ describe("what a member is started with", () => {
     ).not.toHaveProperty("AWS_SECRET_ACCESS_KEY")
   })
 
+  test("a member's search path keeps only absolute entries outside the project and its checkout", () => {
+    const env = {
+      PATH: [
+        ".",
+        "/repo/bin",
+        "/usr/bin",
+        "",
+        "bin",
+        "/tmp/council-x/node_modules/.bin",
+        "/opt/node/bin",
+      ].join(":"),
+    }
+    expect(memberEnvironment("codex", env, ["/repo", "/tmp/council-x"], "linux").PATH).toBe(
+      "/usr/bin:/opt/node/bin",
+    )
+    expect(
+      memberEnvironment(
+        "codex",
+        { Path: "C:\\repo\\bin;C:\\Windows;.\\tools" },
+        ["C:\\repo"],
+        "win32",
+      ).Path,
+    ).toBe("C:\\Windows")
+  })
+
+  test("a cloud route switched off in words keeps that cloud's login out", () => {
+    for (const off of ["false", "FALSE", "no", "off", " 0 "])
+      expect(
+        memberEnvironment("claude", { ...shellEnvironment, CLAUDE_CODE_USE_BEDROCK: off }),
+      ).not.toHaveProperty("AWS_SECRET_ACCESS_KEY")
+  })
+
   test("names are matched without regard to case and a variable with no value is left out", () => {
     expect(
-      memberEnvironment("codex", { Path: "C:\\bin", home: "C:\\u", GITHUB_TOKEN: undefined }),
+      memberEnvironment(
+        "codex",
+        { Path: "C:\\bin", home: "C:\\u", GITHUB_TOKEN: undefined },
+        [],
+        "win32",
+      ),
     ).toEqual({
       Path: "C:\\bin",
       home: "C:\\u",

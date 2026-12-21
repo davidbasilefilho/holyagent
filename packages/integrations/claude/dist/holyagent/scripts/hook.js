@@ -33420,6 +33420,7 @@ init_dist();
 init_integrations();
 init_load();
 
+import { posix as posix9, win32 as win3213 } from "path";
 var writesFiles = (role) => role === "delegate";
 var CLAUDE_INSTRUCTION = "Do the task given on standard input and answer with its result.";
 var CLAUDE_READ_TOOLS = "Read,Grep,Glob";
@@ -33559,8 +33560,16 @@ var CLAUDE_CLOUD_ENVIRONMENT = {
     "CLOUDSDK_"
   ]
 };
-var memberEnvironment = (host, env) => {
-  const routed = (flag) => Object.entries(env).some(([name, value]) => name.toUpperCase() === flag && value !== undefined && value !== "" && value !== "0");
+var trustedPath = (path, excluded, platform) => {
+  const api = platform === "win32" ? win3213 : posix9;
+  const inside = (root, entry) => {
+    const relative = api.relative(api.resolve(root), api.resolve(entry));
+    return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
+  };
+  return path.split(api.delimiter).filter((entry) => api.isAbsolute(entry) && !excluded.some((root) => inside(root, entry))).join(api.delimiter);
+};
+var memberEnvironment = (host, env, excluded = [], platform = process.platform) => {
+  const routed = (flag) => Object.entries(env).some(([name, value]) => name.toUpperCase() === flag && value !== undefined && !["", "0", "false", "no", "off"].includes(value.trim().toLowerCase()));
   const cloud = host === "claude" ? Object.keys(CLAUDE_CLOUD_ENVIRONMENT).flatMap((flag) => routed(flag) ? CLAUDE_CLOUD_ENVIRONMENT[flag] : []) : [];
   const prefixes = [...HARNESS_ENVIRONMENT[host], ...cloud];
   const kept = {};
@@ -33569,7 +33578,7 @@ var memberEnvironment = (host, env) => {
       continue;
     const upper = name.toUpperCase();
     if (COMMON_ENVIRONMENT.has(upper) || upper.startsWith("LC_") || prefixes.some((prefix) => upper.startsWith(prefix)))
-      kept[name] = value;
+      kept[name] = upper === "PATH" ? trustedPath(value, excluded, platform) : value;
   }
   return kept;
 };
@@ -34651,7 +34660,7 @@ var runIntentMember = (call, pick) => gen2(function* () {
         cwd: workTree.path,
         root: call.root,
         seconds
-      }).pipe(provide4(shellLive(memberEnvironment(launch.host, call.env))));
+      }).pipe(provide4(shellLive(memberEnvironment(launch.host, call.env, [call.root, workTree.path]))));
       yield* uninterruptible2(call.update((current) => addIntentCouncilStep(current.project, intent.id, stepOf(launch, "opine", run))));
       return printed(intent.id, launch, "opine", run);
     }));
