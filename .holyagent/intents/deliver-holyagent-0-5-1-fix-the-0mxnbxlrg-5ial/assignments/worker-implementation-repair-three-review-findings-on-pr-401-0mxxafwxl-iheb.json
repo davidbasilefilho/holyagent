@@ -9,7 +9,7 @@
   },
   "slug": "repair-three-review-findings-on-pr-401",
   "objective": "Repair three review findings on PR #401 (branch feat/delivery-version-control, version-control as a standalone skill in delivery). (A) The standalone copies say the skill authorizes nothing, then tell the model to push a ready branch and open its PR in the same step with no condition; add the condition that pushing the work branch and opening its PR happen when the change was asked to be delivered (an answer, plan or draft is not committed or pushed), in every family's standalone-only text. (B) The shared description (SKILL_DESCRIPTIONS[\"version-control\"] in packages/runtime/src/instructions/skill-catalog.ts) also serves the HolyAgent copies, whose body defers to the root's approval rules and still defines merge readiness: word the description so it is true for both copies (approval as 'the user's approval' or 'explicit approval' rather than 'own words'; do not claim merge readiness belongs only to babysit), or give the HolyAgent copy its own description variant if the code supports one cleanly. (C) docs/decisions.md and R-VCS-SKILL-TRIGGER describe a clean before/after split, but babysit's description loads before opening a PR and at merge too; say the two overlap at opening and merging by design (version-control holds the mechanics, babysit drives the PR to merge) instead of a split. Leave babysit's description as is.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Requirements first, then each family's translation and coverage entries (load the repository's requirements and write-skills skills).",
     "Rebuild with `bunx --no-install mise run build` and update tests that pin the changed strings."
@@ -59,7 +59,53 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T13:05:49.690Z"
+    "startedAt": "2026-12-21T13:05:49.690Z",
+    "finishedAt": "2026-12-21T13:07:19.525Z"
+  },
+  "result": "result: The three review findings are fixed; generated outputs rebuilt; targeted tests pass.\nchecks:\n- mise run build exit 0; mise run fmt clean.\n- Root rerun after the repair: delivery-skills, standalone-variants, standalone-categories, requirements, scripts/standalone-parity, Claude and Pi standalone, Codex assets: 109 tests, 0 fail, 2 skip.\nevidence:\n1: The standalone-only push text in all six families reads \"when the change was asked to be delivered and the branch is ready for review (an answer, a plan or a draft is not committed or pushed, and a user instruction to the contrary outranks it)\"; \"authorizes nothing\" unchanged; family sources and rebuilt copies updated.\n2: SKILL_DESCRIPTIONS[\"version-control\"] says \"need the user's explicit approval\" and that it overlaps babysit at opening and merging, holding the mechanics while babysit drives an open PR to merge; it no longer claims merge readiness is only babysit's; delivery-skills.test.ts pins it.\n3: R-VCS-SKILL-TRIGGER and docs/decisions.md describe the overlap at opening and merging by design; R-VCS-STANDALONE gains the delivery condition; babysit's description untouched.\n4: Build exit 0; the targeted tests pass on the root's rerun (109, 0 fail); coverage.ts unchanged.\nchecks-run: build, fmt and the root's targeted rerun above.\nchanged-paths: requirements version-control SKILL.md, six family version-control SKILL.md files, skill-catalog.ts, delivery-skills.test.ts, docs/decisions.md, rebuilt Claude, Pi and Codex outputs.\ndiff-file: vc-fix.diff in the session scratch area.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Delivery condition in all families, accurate shared description and overlap wording, rebuilt; root reran the targeted tests (109, 0 fail).",
+    "criteria": [
+      {
+        "criterion": "Every family's standalone copy conditions pushing and opening the PR on the change having been asked to be delivered, and still says it authorizes nothing else.",
+        "support": "The standalone-only push text in all six families reads \"when the change was asked to be delivered and the branch is ready for review (an answer, a plan or a draft is not committed or pushed, and a user instruction to the contrary outranks it)\"; \"authorizes nothing\" unchanged; family sources and rebuilt copies updated."
+      },
+      {
+        "criterion": "The version-control description is accurate for both the standalone and the HolyAgent copies on approval and merge readiness.",
+        "support": "SKILL_DESCRIPTIONS[\"version-control\"] says \"need the user's explicit approval\" and that it overlaps babysit at opening and merging, holding the mechanics while babysit drives an open PR to merge; it no longer claims merge readiness is only babysit's; delivery-skills.test.ts pins it."
+      },
+      {
+        "criterion": "docs/decisions.md and R-VCS-SKILL-TRIGGER describe the overlap with babysit as it is.",
+        "support": "R-VCS-SKILL-TRIGGER and docs/decisions.md describe the overlap at opening and merging by design; R-VCS-STANDALONE gains the delivery condition; babysit's description untouched."
+      },
+      {
+        "criterion": "Generated outputs are rebuilt, coverage holds, and the targeted tests pass.",
+        "support": "Build exit 0; the targeted tests pass on the root's rerun (109, 0 fail); coverage.ts unchanged."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "build, fmt and the root's targeted rerun above."
+      },
+      {
+        "label": "changed-paths",
+        "support": "requirements version-control SKILL.md, six family version-control SKILL.md files, skill-catalog.ts, delivery-skills.test.ts, docs/decisions.md, rebuilt Claude, Pi and Codex outputs."
+      },
+      {
+        "label": "diff-file",
+        "support": "vc-fix.diff in the session scratch area."
+      }
+    ]
+  },
+  "usage": {
+    "input": 28,
+    "cacheRead": 669478,
+    "cacheWrite": 52218,
+    "output": 6266,
+    "calls": 13,
+    "apiEquivalentUsd": 0.338536
   },
   "createdAt": "2026-12-21T13:05:49.690Z"
 }
