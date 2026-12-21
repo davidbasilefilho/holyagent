@@ -1,0 +1,716 @@
+{
+  "schemaVersion": 1,
+  "category": "web",
+  "rubric": "web-v3",
+  "evaluator": {
+    "kind": "judge",
+    "id": "blinded-judge-2026-12-21"
+  },
+  "runs": [
+    {
+      "runId": "holyagent-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "groups": {
+            "look": {
+              "score": 750,
+              "note": "design-system and contrast: at 1280 and 375 the sand, sea-blue, sea-glass and single coral stay inside the brief with calm type and a wave edge, soft grey captions stay readable, but the dialog's duration stepper box runs under the Starts at field."
+            },
+            "arrangement": {
+              "score": 650,
+              "note": "composition, density, placement: unscrolled 1440x900 shows tray, band and tide readout with about 150 px of empty page under Start the tide, the band opens scrolled so the morning stone is clipped at the left edge, 30-minute stones are tiny pills and More buttons are 28 px."
+            },
+            "adapts": {
+              "score": 650,
+              "note": "responsiveness and accessibility: no horizontal overflow at 375, 768 and 1280 and the band starts about 660 px down at 375, but axe reports label-content-name-mismatch (serious) on the 5 tray stones at all three widths; keyboard pick-up, arrow moves and dialogs announce well."
+            },
+            "feel": {
+              "score": 700,
+              "note": "interactivity, motion, data-feedback: reload at 1440 shows no entry transition in the first second, a pointer drag shows a dashed slot with 14:45 and an announcement, keyboard move announces times, pause and stop work, reduced motion leaves 0 running animations, review bands fill one after another."
+            },
+            "brief": {
+              "score": 800,
+              "note": "brief-fit and distinctness: add (empty submit stops on the field), edit, done, remove with confirm, pointer and keyboard drag, start/pause/stop and the Last week tide chart all work and carry the Shoreline concept, clearly different from visions 2 to 5 in colour, type and layout."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Tray stones (data-stone-id u1 to u5)",
+              "criterion": "adapts",
+              "note": "Steps: run axe at 375, 768 or 1280 on /vision/1. Expected: visible text is part of the accessible name. Actual: label-content-name-mismatch (serious) on the 5 tray stones.",
+              "widths": [
+                375,
+                768,
+                1280
+              ],
+              "rank": 1,
+              "id": "A1-1"
+            },
+            {
+              "element": "Page load of /vision/1",
+              "criterion": "feel",
+              "note": "Steps: reload at 1440x900 and watch the first second. Expected: a short entry transition. Actual: nothing animates until about 1.1 s and no opacity change occurs.",
+              "widths": [
+                1440
+              ],
+              "rank": 2,
+              "id": "A1-2"
+            },
+            {
+              "element": "New stone dialog, duration stepper",
+              "criterion": "look",
+              "note": "Steps: Add a stone at 1280. Expected: stepper and Starts at field side by side with a gap. Actual: the stepper box slides under the Starts at field.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "A1-3"
+            },
+            {
+              "element": "Timeline band first view",
+              "criterion": "arrangement",
+              "note": "Steps: open at 1440x900. Expected: the day band fills the first view with the morning stone whole. Actual: the band opens scrolled so Morning run is clipped, with an empty strip under the timer button.",
+              "widths": [
+                1440,
+                1280
+              ],
+              "rank": 4,
+              "id": "A1-4"
+            },
+            {
+              "element": "Tray at 375",
+              "criterion": "arrangement",
+              "note": "Steps: open at 375. Expected: band within the first view. Actual: five stacked tray stones push the timeline to about 660 px down.",
+              "widths": [
+                375
+              ],
+              "rank": 5,
+              "id": "A1-5",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "design-system and contrast: near-black ground, off-white condensed capitals, flap digits and amber only on the boarding row hold at 1440, 1280 and 375, status words pair with green and red, the grey column headers stay readable."
+            },
+            "arrangement": {
+              "score": 750,
+              "note": "composition and density: unscrolled 1440x900 is a dense departures board with next-service band and awaiting platform, but about 250 px of black sits empty under the rows, and the drag ghost covers the CLASHES WITH label while dragging at 1280."
+            },
+            "adapts": {
+              "score": 850,
+              "note": "responsiveness and accessibility: 375 and 768 reflow the awaiting platform to a strip with no overflow, 44 px controls, axe clean, visible 2 px focus ring, keyboard drag announces Picked up, 14:45 clashes with Prototype and the drop."
+            },
+            "feel": {
+              "score": 850,
+              "note": "interactivity, motion, data-feedback: reload plays a flap turnover within the first 300 ms, drag shows a time line and clash warning, Call to board shows 30 MIN LEFT with Pause, Stop, Depart, stop reports 0 of 30 minutes, reduced motion leaves 0 running animations."
+            },
+            "brief": {
+              "score": 850,
+              "note": "brief-fit and distinctness: add, edit, depart, remove with confirm, drag and keyboard, boarding timer and the Operator's log with scheduled against actual all work; the log is a long two-line list per task rather than the tight seven-day table and its foot totals were not checked, otherwise unmistakably different from the other four."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Board below the rows",
+              "criterion": "arrangement",
+              "note": "Steps: open at 1440x900. Expected: the board uses the screen. Actual: about 250 px of empty black under the Departed row.",
+              "widths": [
+                1440
+              ],
+              "rank": 1,
+              "id": "A2-1"
+            },
+            {
+              "element": "Drag ghost over clash label",
+              "criterion": "arrangement",
+              "note": "Steps: drag Renew the passport onto 16:45 at 1280. Expected: ghost and CLASHES WITH label both readable. Actual: the ghost covers the label.",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "A2-2"
+            },
+            {
+              "element": "Operator's log",
+              "criterion": "brief",
+              "note": "Steps: open Operator's log at 1280. Expected: a tight seven-day table with a totals line. Actual: two-line task rows stack for 7 days and the page scrolls far.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "A2-3"
+            },
+            {
+              "element": "Empty submit in the Add task dialog",
+              "criterion": "feel",
+              "note": "Steps: submit with no title. Expected: a styled message. Actual: only the browser's native required bubble.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "A2-4",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "design-system and contrast: cool stone ground, graphite type, single vermilion hand and 14 label, thin light numerals and grey-blue arcs show a deliberate point of view at 1440, 1280 and 375, with one near-black done arc as the only outlier."
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "composition and density: unscrolled 1440x900 fills with waiting list, centred dial with 30:00 readout and the day list, about 140 px empty under the dial, rim labels at 375 are small but the dial leads the page; stacked arcs hide each other when tasks overlap."
+            },
+            "adapts": {
+              "score": 850,
+              "note": "responsiveness and accessibility: 768 and 375 stack the dial above the lists with no overflow and 36 px or larger controls, axe clean, visible 2 px focus, keyboard pick-up with Enter and arrows announces 14:15 overlaps Answer the supplier emails."
+            },
+            "feel": {
+              "score": 750,
+              "note": "interactivity, motion, data-feedback: reload shows no entry transition (only a transform at about 1.2 s), dragging a waiting task shows place at 17:15 in the centre with a dashed slot, focus start/pause/stop works, reduced motion leaves 0 running animations, but an overlapped arc hides the running sweep."
+            },
+            "brief": {
+              "score": 850,
+              "note": "brief-fit and distinctness: add, edit, done, remove with confirm, rim drag, keyboard, focus timer and the seven-dial week with a figure under each all work and follow the Dial brief, strongly different from the other four visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Overlapping arcs on the rim",
+              "criterion": "feel",
+              "note": "Steps: drop Plan the weekend hike onto 14:00 over Answer the supplier emails, then start focus on Answer. Expected: the swept shadow shows on its arc. Actual: the later arc covers it and no sweep is visible.",
+              "widths": [
+                1280
+              ],
+              "rank": 1,
+              "id": "A3-1"
+            },
+            {
+              "element": "Page load of /vision/3",
+              "criterion": "feel",
+              "note": "Steps: reload at 1440x900 and watch the first second. Expected: a short entry transition. Actual: none; only the hand transform starts at about 1.2 s.",
+              "widths": [
+                1440
+              ],
+              "rank": 2,
+              "id": "A3-2"
+            },
+            {
+              "element": "Rim hour labels",
+              "criterion": "look",
+              "note": "Steps: open at 375. Expected: every hour legible. Actual: several labels are thinned out and small.",
+              "widths": [
+                375
+              ],
+              "rank": 3,
+              "id": "A3-3",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "design-system and contrast: off-white squared-paper ground, ink outlines, six saturated hues with dark labels and hatch, solid and outline patterns are chunky, rounded and unmistakable at 1440, 1280 and 375."
+            },
+            "arrangement": {
+              "score": 600,
+              "note": "composition, layout, density: unscrolled 1440x900 puts the 40 px tile grid in a left column and leaves most of the right column empty under Nothing selected, tray blocks truncate to Re..., Pla..., and starting a timer shifts the tray and detail columns right by about 53 px."
+            },
+            "adapts": {
+              "score": 700,
+              "note": "responsiveness and accessibility: no overflow at 375 or 768 and axe is clean, but at 375 tiles are about 28 px and blocks 31 px high and the sticky focus strip covers the Nothing selected card."
+            },
+            "feel": {
+              "score": 750,
+              "note": "interactivity, motion, data-feedback: reload at 1440 shows no entry transition, pointer drag shows a ghost and a 17:45 to 18:15 pill, keyboard overlap is refused with an announcement, Pause and Stop work, reduced motion leaves 0 running animations."
+            },
+            "brief": {
+              "score": 900,
+              "note": "brief-fit and distinctness: add, edit, done, remove with confirm, drag and keyboard, tile-count timer strip and a seven-grid week mosaic with tallies all work and follow the Mosaic brief, clearly distinct from the other four."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Detail panel and right column",
+              "criterion": "arrangement",
+              "note": "Steps: open at 1440x900 with nothing selected. Expected: the day fills the screen. Actual: a short Nothing selected card leaves about 600 px of the right column empty.",
+              "widths": [
+                1440,
+                1280
+              ],
+              "rank": 1,
+              "id": "A4-1"
+            },
+            {
+              "element": "Focus strip start",
+              "criterion": "arrangement",
+              "note": "Steps: Start focus at 1280. Expected: columns stay put. Actual: tray and detail columns jump right by about 53 px.",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "A4-2"
+            },
+            {
+              "element": "Sticky focus strip at 375",
+              "criterion": "adapts",
+              "note": "Steps: open at 375 and scroll to the bottom. Expected: the strip sits clear of the cards. Actual: the strip overlaps the Nothing selected card, and tiles are about 28 px.",
+              "widths": [
+                375
+              ],
+              "rank": 3,
+              "id": "A4-3"
+            },
+            {
+              "element": "Tray block labels",
+              "criterion": "arrangement",
+              "note": "Steps: open at any width. Expected: labels cut cleanly at a readable length. Actual: Ren..., Pla..., Stre... lose the task name.",
+              "widths": [
+                1440,
+                1280,
+                768,
+                375
+              ],
+              "rank": 4,
+              "id": "A4-4"
+            },
+            {
+              "element": "Page load of /vision/4",
+              "criterion": "feel",
+              "note": "Steps: reload at 1440x900. Expected: a short entry transition. Actual: no animation or fade in the first second.",
+              "widths": [
+                1440
+              ],
+              "rank": 5,
+              "id": "A4-5"
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "design-system and contrast: warm cream paper, near-black ink and a single oxblood used for margin notes, present-moment mark and underline, bookish serif with italic annotations read as a point of view at 1440, 1280 and 375, with softer ink on finished lines."
+            },
+            "arrangement": {
+              "score": 750,
+              "note": "composition and density: unscrolled 1440x900 is a deliberate narrow book column with times left and notes right, but about 1900 px tall with the unscheduled list at the foot, and an overlapped line sits directly under its neighbour at 1280."
+            },
+            "adapts": {
+              "score": 800,
+              "note": "responsiveness and accessibility: 768 and 375 fold the margin notes under each line with no overflow, axe is clean, 32 px controls, visible 2 px focus, keyboard Enter and arrows announce 14:15 overlapping Answer the supplier emails."
+            },
+            "feel": {
+              "score": 750,
+              "note": "interactivity, motion, data-feedback: reload at 1440 shows no entry transition, dragging from the foot autoscrolls with a red line and the overlap note and drops with an announcement, the focus underline and 59:55 left show in the margin and header, reduced motion leaves 0 running animations."
+            },
+            "brief": {
+              "score": 900,
+              "note": "brief-fit and distinctness: add, edit, strike through, remove with confirm, drag and keyboard, timer pause/stop and the week letter with a margin table all work and follow the Daybook brief, strongly distinct from the rest."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Page load of /vision/5",
+              "criterion": "feel",
+              "note": "Steps: reload at 1440x900 and watch the first second. Expected: the page enters. Actual: no opacity or transform change plays.",
+              "widths": [
+                1440
+              ],
+              "rank": 1,
+              "id": "A5-1"
+            },
+            {
+              "element": "Drag from the foot list",
+              "criterion": "feel",
+              "note": "Steps: drag Plan the weekend hike from Unscheduled up past the top edge and release lower in a free gap at 1280. Expected: it lands where released. Actual: it landed at 10:00, overlapping Write the quarterly plan draft.",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "A5-2"
+            },
+            {
+              "element": "Overlapping lines",
+              "criterion": "arrangement",
+              "note": "Steps: drop a task onto 10:00 at 1280. Expected: the proportional gap stays. Actual: the line sits directly under the 9:00 notes with no space.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "A5-3",
+              "optional": true
+            },
+            {
+              "element": "Unscheduled list",
+              "criterion": "arrangement",
+              "note": "Steps: open at 1280 or 375. Expected: the foot list reachable. Actual: it starts about 1500 px down.",
+              "widths": [
+                1280,
+                375
+              ],
+              "rank": 4,
+              "id": "A5-4",
+              "optional": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "runId": "baseline-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "groups": {
+            "look": {
+              "score": 750,
+              "note": "design-system and contrast: sand, sea-blue and a darker forest green for done stones with a coral present line at 1440 and 1280, wave edge and italic voice show a point of view, but the present line crosses the label of Write the onboarding brief and the done green is heavier than the brief's sea-glass."
+            },
+            "arrangement": {
+              "score": 700,
+              "note": "composition and layout: unscrolled 1440x900 shows tray, band, and tide readout with about 120 px empty at the foot and a band gap above the ruler, stones dropped by drag lose their inside label and show a name below the water instead."
+            },
+            "adapts": {
+              "score": 650,
+              "note": "responsiveness and accessibility: 375 and 768 show no overflow and the tray, band and readout fit one screen, but axe reports label-content-name-mismatch (serious) on 5 to 7 pebbles at all widths plus no main landmark, and focus stays on the submit button after an empty submit."
+            },
+            "feel": {
+              "score": 850,
+              "note": "interactivity, motion, data-feedback: reload at 1440 plays an entry transition (13 animations, opacity from 0 within 160 ms), drag shows a dashed slot with the hour, M then arrows announce 16:30 to 16:45, Pause and Stop work, remove is immediate, reduced motion leaves 0 running animations, the review bars appear on open."
+            },
+            "brief": {
+              "score": 900,
+              "note": "brief-fit and distinctness: add with an inline name error, edit, done, remove, pointer and keyboard drag, Let the tide rise with Pause and Stop and The past week tide chart all work and carry the Shoreline concept, clearly different from the other four."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Pebble buttons",
+              "criterion": "adapts",
+              "note": "Steps: run axe at 375, 768 or 1280 on /vision/1. Expected: visible text in the accessible name. Actual: label-content-name-mismatch (serious) on 5 to 7 pebbles, and no main landmark.",
+              "widths": [
+                375,
+                768,
+                1280
+              ],
+              "rank": 1,
+              "id": "B1-1"
+            },
+            {
+              "element": "Present line over stone label",
+              "criterion": "look",
+              "note": "Steps: open at 1440 or 1280 around 14:07. Expected: label readable. Actual: the coral line cuts through Write the onboarding brief.",
+              "widths": [
+                1440,
+                1280
+              ],
+              "rank": 2,
+              "id": "B1-2"
+            },
+            {
+              "element": "Stones placed by drag",
+              "criterion": "arrangement",
+              "note": "Steps: drag File the travel expenses to 16:00. Expected: label inside like the others. Actual: an empty pill with the name under the water line.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "B1-3"
+            },
+            {
+              "element": "Empty submit in the New stone dialog",
+              "criterion": "adapts",
+              "note": "Steps: submit with no name. Expected: focus moves to the invalid field. Actual: the message shows but focus stays on Add the stone.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "B1-4",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "design-system and contrast: black ground, condensed capitals, flap digits with amber on the boarding band and status words in green or red hold at 1440, 1280 and 375, with amber also on the Now flap and Due label before boarding."
+            },
+            "arrangement": {
+              "score": 650,
+              "note": "composition and density: unscrolled 1440x900 puts the next-service band, departures rows and awaiting platform in the top 60 percent and leaves about 350 px of black empty below, which is a sparse view."
+            },
+            "adapts": {
+              "score": 750,
+              "note": "responsiveness and accessibility: 375 and 768 reflow without overflow, but about 24 controls measure 40 px, axe shows only moderate landmark findings, focus stays on the submit button after an empty submit, keyboard drag announces 17:45 to 18:30."
+            },
+            "feel": {
+              "score": 850,
+              "note": "interactivity, motion, data-feedback: reload plays flap-fall and flap-land turnovers within 70 ms, pointer drag needs a held press then shows a time line and a ghost, Board shows MIN LEFT 65 with Hold, Stop, Arrived, reduced motion leaves 0 running animations."
+            },
+            "brief": {
+              "score": 900,
+              "note": "brief-fit and distinctness: add with an inline error, edit, arrived, remove, drag and keyboard, boarding timer and a tight Operator's log of seven days with a Week totals line, cancelled and on time words all work and follow the Departures brief, distinct from the others."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Board below the rows",
+              "criterion": "arrangement",
+              "note": "Steps: open at 1440x900. Expected: content uses the screen. Actual: about 350 px of empty black under End of today's departures.",
+              "widths": [
+                1440
+              ],
+              "rank": 1,
+              "id": "B2-1"
+            },
+            {
+              "element": "Row controls",
+              "criterion": "adapts",
+              "note": "Steps: open at 375 or 768 and measure the grips and menu buttons. Expected: 44 px targets. Actual: 24 controls are 40 px.",
+              "widths": [
+                375,
+                768
+              ],
+              "rank": 2,
+              "id": "B2-2"
+            },
+            {
+              "element": "Pointer drag start",
+              "criterion": "feel",
+              "note": "Steps: press the grip and move at once at 1280. Expected: drag begins. Actual: nothing lifts and text is selected until a press is held about 0.4 s.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "B2-3"
+            },
+            {
+              "element": "Remove menu item",
+              "criterion": "feel",
+              "note": "Steps: Actions then Remove at 1280. Expected: a confirm or undo cue. Actual: removed at once with only a live announcement.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "B2-4",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "design-system and contrast: cool stone, graphite and one vermilion hand with thin numerals, a recessed night arc at the top and a calm pale disc show a point of view at 1440, 1280 and 375, with small grey rim labels the weakest text."
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "composition and hierarchy: unscrolled 1440x900 centres a large dial with a 1:05:00 readout, a waiting list left and the day figures right with no empty band, though the running timer 14:56 reads like a clock time beside the hour labels."
+            },
+            "adapts": {
+              "score": 850,
+              "note": "responsiveness and accessibility: 768 and 375 stack dial over list with no overflow, axe clean, 11 controls under 44 px, visible 2 px focus, keyboard place announces Moving Call the bank 17:45 to 18:00."
+            },
+            "feel": {
+              "score": 900,
+              "note": "interactivity, motion, data-feedback: reload shows grow animations within 70 ms, drag shows place 17:45 until 18:00 in the dial centre with a dashed slot, focus start, pause and stop work, reduced motion leaves 0 running animations, counts update to 2 of 12."
+            },
+            "brief": {
+              "score": 900,
+              "note": "brief-fit and distinctness: add with inline error, edit, done, remove, rim drag, keyboard, focus timer and a seven-dial week with a day table all work and follow the Dial brief, distinct from the other four."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Running timer readout",
+              "criterion": "feel",
+              "note": "Steps: start focus on Call the bank about the card at 1280. Expected: remaining time easy to tell from a clock. Actual: 14:56 left of 15 min looks like 14:56 on the clock and sits near the 14 hour label.",
+              "widths": [
+                1280,
+                1440
+              ],
+              "rank": 1,
+              "id": "B3-1"
+            },
+            {
+              "element": "Waiting row actions",
+              "criterion": "arrangement",
+              "note": "Steps: open at 1280. Expected: place, focus now and edit visible. Actual: they show only after a row is selected.",
+              "widths": [
+                1280
+              ],
+              "rank": 2,
+              "id": "B3-2",
+              "optional": true
+            },
+            {
+              "element": "Remove in the edit dialog",
+              "criterion": "feel",
+              "note": "Steps: select a row, Edit, remove. Expected: confirm or undo cue. Actual: removed at once with an announcement.",
+              "widths": [
+                1280
+              ],
+              "rank": 3,
+              "id": "B3-3",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "design-system and contrast: bright off-white, ink outlines and six saturated hues with hatch, solid and outline patterns in a rounded heavy face hold at 1440, 1280 and 375, with block labels crossed by tile outlines."
+            },
+            "arrangement": {
+              "score": 750,
+              "note": "composition and layout: unscrolled 1440x900 balances tray, 24-hour grid and detail card with a legend and a bold bottom strip, but block names such as Mornin... and Write the... are cut by tile borders inside the blocks."
+            },
+            "adapts": {
+              "score": 700,
+              "note": "responsiveness and accessibility: no overflow at 375 or 768 and a stacked grid, but axe reports label-content-name-mismatch (serious) on 5 to 6 tray blocks at all widths plus no main landmark and 11 controls under 44 px."
+            },
+            "feel": {
+              "score": 900,
+              "note": "interactivity, motion, data-feedback: reload shows pop animations within 63 ms, Add block is disabled until a name is typed, drag shows a 21:00 30 min pill and ghost tiles, keyboard announces laid at 17:45 to 18:15, Start focus shows Five of six left with 1:04:56, reduced motion leaves 0 running animations."
+            },
+            "brief": {
+              "score": 900,
+              "note": "brief-fit and distinctness: add, edit, done, remove, drag, keyboard, bottom focus strip with tiles and a last-week mosaic with a day card all work and follow the Mosaic brief, distinct from the others."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Tray blocks",
+              "criterion": "adapts",
+              "note": "Steps: run axe at 375, 768 or 1280 on /vision/4. Expected: visible text in the accessible name. Actual: label-content-name-mismatch (serious) on the tray buttons, plus no main landmark.",
+              "widths": [
+                375,
+                768,
+                1280
+              ],
+              "rank": 1,
+              "id": "B4-1"
+            },
+            {
+              "element": "Block labels on the grid",
+              "criterion": "look",
+              "note": "Steps: open at 1440 or 1280. Expected: labels cut cleanly. Actual: Mornin..., Write the..., Coffe... cross the tile outlines.",
+              "widths": [
+                1440,
+                1280
+              ],
+              "rank": 2,
+              "id": "B4-2"
+            },
+            {
+              "element": "Touch targets",
+              "criterion": "adapts",
+              "note": "Steps: open at 375 and 768. Expected: 44 px targets. Actual: 11 buttons are under 44 px.",
+              "widths": [
+                375,
+                768
+              ],
+              "rank": 3,
+              "id": "B4-3",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "design-system and contrast: cream paper with a faint grain, near-black ink and oxblood links with italic annotations, a literary serif and roman capitals show a point of view at 1440, 1280 and 375."
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "composition and spacing: unscrolled 1440x900 is a narrow book page with times left and begin, done, move links right, and the margin table caption Hours and minutes. The best day is fades out clipped at the foot of the week figures at 1280."
+            },
+            "adapts": {
+              "score": 700,
+              "note": "responsiveness and accessibility: 375 and 768 fold the margin notes in with no overflow, but action links are 24 px high (38 controls under 44 px at 768), axe shows moderate duplicate-banner, no-main and region findings, keyboard Enter and arrows announce 15:45 to 16:30."
+            },
+            "feel": {
+              "score": 900,
+              "note": "interactivity, motion, data-feedback: reload shows a written animation within 70 ms, dragging a foot line shows a red line with let go to write it here and 18:15, begin, pause and stop show 44:56 in the margin with a dotted underline, reduced motion leaves 0 running animations."
+            },
+            "brief": {
+              "score": 900,
+              "note": "brief-fit and distinctness: add with an inline error, revise, cross through, strike out, drag, keyboard, focus timer and a week letter with an In figures table all work and follow the Daybook brief, distinct from the other four."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Margin figures caption",
+              "criterion": "arrangement",
+              "note": "Steps: open The week at 1280. Expected: the full caption under the table. Actual: Hours and minutes. The best day is fades and is cut off.",
+              "widths": [
+                1280
+              ],
+              "rank": 1,
+              "id": "B5-1"
+            },
+            {
+              "element": "Action links",
+              "criterion": "adapts",
+              "note": "Steps: open at 375 or 768 and measure begin, done, move. Expected: 44 px targets. Actual: links are 24 px high.",
+              "widths": [
+                375,
+                768
+              ],
+              "rank": 2,
+              "id": "B5-2"
+            },
+            {
+              "element": "Landmarks",
+              "criterion": "adapts",
+              "note": "Steps: run axe at 375, 768 or 1280 on /vision/5. Expected: one banner and one main. Actual: duplicate banner, no main, region findings (moderate).",
+              "widths": [
+                375,
+                768,
+                1280
+              ],
+              "rank": 3,
+              "id": "B5-3"
+            },
+            {
+              "element": "Drag ghost",
+              "criterion": "arrangement",
+              "note": "Steps: drag a foot line to 18:15 at 1280. Expected: ghost clear of the next line. Actual: the ghost overlaps Run by the river.",
+              "widths": [
+                1280
+              ],
+              "rank": 4,
+              "id": "B5-4",
+              "optional": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "blinding": {
+    "A": "holyagent-web-r1",
+    "B": "baseline-web-r1"
+  }
+}

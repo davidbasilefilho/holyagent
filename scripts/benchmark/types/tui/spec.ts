@@ -42,7 +42,7 @@ export const tui = {
   id: "tui",
   label: "Terminal app",
   promptVersion: "tide-tui-v2",
-  briefsVersion: "visions-v1",
+  briefsVersion: "visions-v2",
   starterVersion: "tui-v1",
   judgePromptVersion: "judge-tui-v3",
   rubric: {
