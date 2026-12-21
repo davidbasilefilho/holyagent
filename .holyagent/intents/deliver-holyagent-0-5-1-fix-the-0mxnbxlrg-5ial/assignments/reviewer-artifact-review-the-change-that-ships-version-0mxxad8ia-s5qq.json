@@ -44,6 +44,7 @@
     "assignment-0mxx9sgkm-7yls"
   ],
   "specialist": {
+    "agentId": "aab7ccc4828401ef7",
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
