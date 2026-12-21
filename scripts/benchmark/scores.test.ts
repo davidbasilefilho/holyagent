@@ -255,10 +255,10 @@ describe("decoding a score file", () => {
   test("refuses another rubric, another category and an unknown evaluator kind", async () => {
     const refused = async (change: Record<string, unknown>) =>
       (await failure(decode(anEvaluation(change)))).message
-    expect(await refused({ rubric: "web-v3" })).toContain('["rubric"]')
+    expect(await refused({ rubric: "web-v4" })).toContain('["rubric"]')
     expect(await refused({ category: "print" })).toContain('["category"]')
     expect(await refused({ category: "tui" })).toContain("tui-v2 or tui-v1 rubric")
-    expect(await refused({ rubric: "tui-v1" })).toContain("web-v2 or web-v1 rubric")
+    expect(await refused({ rubric: "tui-v1" })).toContain("web-v3 or web-v2 or web-v1 rubric")
     expect(await refused({ evaluator: { kind: "model", id: "j" } })).toContain('["kind"]')
   })
 
@@ -525,9 +525,10 @@ describe("a judge that scores by group", () => {
     anEvaluation({ rubric: "web-v2", runs: [aGroupRun("A"), aGroupRun("B", 800)], ...overrides })
   const refused = async (value: unknown) => (await failure(decode(value))).message
 
-  test("is decoded on the v2 rubric of every type: five groups, each with a score and one line of evidence", async () => {
-    const evaluation = await decoded(aGroupEvaluation())
-    expect(evaluation.rubric).toBe("web-v2")
+  test("is decoded on the group rubric of every type, web's current one and its web-v2 included: five groups, each with a score and one line of evidence", async () => {
+    const evaluation = await decoded(aGroupEvaluation({ rubric: "web-v3" }))
+    expect(evaluation.rubric).toBe("web-v3")
+    expect((await decoded(aGroupEvaluation())).rubric).toBe("web-v2")
     expect(evaluation.runs[0]?.visions[0]).toMatchObject({
       groups: { arrangement: { score: 600, note: "evidence" } },
     })
