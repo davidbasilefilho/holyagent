@@ -42,6 +42,7 @@
     "assignment-0mxxd74ry-youm"
   ],
   "specialist": {
+    "agentId": "a314034ef5885baaa",
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
