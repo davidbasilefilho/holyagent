@@ -9,7 +9,7 @@
   },
   "slug": "fix-how-holyagent-finds-a-render-target",
   "objective": "Fix how HolyAgent finds a render target before it declares one blocked: in the round web-4 benchmark run the root ran `which chromium chromium-browser google-chrome`, launched only /usr/bin/google-chrome with executablePath, which the session sandbox stopped at `process_singleton_posix.cc: socket() failed: Operation not permitted`, concluded 'headless Chrome cannot start in the sandbox', wrote that into every brief and built and reviewed all five visions with writers and code review and no render, while the baseline in the same sandbox launched Playwright's bundled Chromium with chromium.launch() and captured screenshots. Add the behavior as requirements and translate it into every family.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/runtime/src/instructions/requirements/ (the dev-server skill requirements and, if the root needs its own line, the root file that holds R-VISUAL or R-TURN-FIX)",
     "The same-named files in every family listed in FAMILIES (packages/runtime/src/instructions/families.ts), written per each family's guide.md",
@@ -63,9 +63,62 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "a0890508d7dbd4721",
     "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-21T11:47:22.865Z"
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-21T11:47:22.865Z",
+    "finishedAt": "2026-12-21T11:51:14.748Z"
+  },
+  "result": "result: Added R-RENDER-TRY and R-RENDER-BLOCKER to the dev-server requirements, translated into all six families, covered in coverage.ts, generated outputs rebuilt.\nchecks: root reran `bunx --no-install mise run build` (exit 0) and source-policy plus requirements tests (35 pass, 0 fail).\nevidence:\n1: R-RENDER-TRY in every family's dev-server \"Environment and blocked targets\": documented browser, then Playwright Chromium with no executablePath or HOLYAGENT_CHROMIUM_PATH, then system browsers, each error recorded, one failure never blocks.\n2: R-RENDER-BLOCKER in the same paragraph: blocker to fix, never a swap of the visual route for writers and code review; Unknown with each attempt when all fail; no brief repeats an unshown claim.\n3: All six families carry both; coverage.ts entries; requirements.test.ts passes.\n4: Build exit 0 (root reran it through mise); requirements, skill, generated, parity and policy tests pass.\n5: Only instruction text, coverage.ts and generated outputs changed.\nfiles changed: requirements and six family dev-server skills, coverage.ts, generated plugin, Pi and Codex outputs.\nbuild exit code: 0\ntargeted test results: requirements 26/26, instruction and skill tests 172/172, source-policy passes with mise on PATH.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "All criteria met; root reran the build and the policy test.",
+    "criteria": [
+      {
+        "criterion": "A requirement states that before reporting a web render target blocked, the agent tries the browsers the environment provides in order, each with its exact error recorded: a browser the harness or environment documents, then Playwright's own Chromium (require('playwright') and chromium.launch() with no executablePath, or HOLYAGENT_CHROMIUM_PATH when set), then installed system browsers; one failed attempt never blocks the target",
+        "support": "R-RENDER-TRY in every family's dev-server \"Environment and blocked targets\": documented browser, then Playwright Chromium with no executablePath or HOLYAGENT_CHROMIUM_PATH, then system browsers, each error recorded, one failure never blocks."
+      },
+      {
+        "criterion": "A requirement states that a failed render is a blocker to fix (through the dev-server render target, a launch flag or a different browser) and never a reason to swap the visual route for writers and code review; if every attempt fails, the visual criteria stay Unknown in the report with each attempt and its error, and briefs do not repeat an unverified claim that no browser can start",
+        "support": "R-RENDER-BLOCKER in the same paragraph: blocker to fix, never a swap of the visual route for writers and code review; Unknown with each attempt when all fail; no brief repeats an unshown claim."
+      },
+      {
+        "criterion": "Every family in FAMILIES carries both requirements in its counterpart file, worded per its guide.md, and coverage.ts has an entry for each new id in every family whose phrase is specific to the behavior",
+        "support": "All six families carry both; coverage.ts entries; requirements.test.ts passes."
+      },
+      {
+        "criterion": "`bunx --no-install mise run build` exits 0 and its generated outputs are included; the requirements mirror and id-coverage tests and the skill parity tests pass locally (run the targeted test files, not the full suite)",
+        "support": "Build exit 0 (root reran it through mise); requirements, skill, generated, parity and policy tests pass."
+      },
+      {
+        "criterion": "Only instruction text, coverage and generated outputs change; no runtime code, benchmark code or unrelated requirement changes",
+        "support": "Only instruction text, coverage.ts and generated outputs changed."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "files changed",
+        "support": "requirements and six family dev-server skills, coverage.ts, generated plugin, Pi and Codex outputs."
+      },
+      {
+        "label": "build exit code",
+        "support": "0"
+      },
+      {
+        "label": "targeted test results",
+        "support": "requirements 26/26, instruction and skill tests 172/172, source-policy passes with mise on PATH."
+      }
+    ]
+  },
+  "usage": {
+    "input": 56,
+    "cacheRead": 2096290,
+    "cacheWrite": 105620,
+    "output": 16735,
+    "calls": 28,
+    "apiEquivalentUsd": 0.799571
   },
   "createdAt": "2026-12-21T11:47:22.865Z"
 }
