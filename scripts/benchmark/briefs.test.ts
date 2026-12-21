@@ -7,6 +7,7 @@ import { Effect } from "effect"
 
 import { hashText, loadPrompt, PINNED_HASHES, REPOSITORY_ROOT } from "./assets.ts"
 import {
+  BRIEFS_DIRECTORY,
   BRIEFS_MARKER,
   composePrompt,
   generateBriefs,
@@ -15,6 +16,7 @@ import {
   loadBriefSet,
   loadComposedPrompt,
   PINS_FILE,
+  readPins,
   renderBriefs,
   requirePublished,
 } from "./briefs.ts"
@@ -132,6 +134,35 @@ describe("the committed brief set", () => {
   test("all types read one set, so a vision has the same brief in every type", () => {
     expect(new Set(TYPES.map((id) => typeSpec(id).briefsVersion)).size).toBe(1)
   })
+
+  test("every set in the folder is pinned to its file's hash, so none was edited after it was published, and holds five briefs with different names", async () => {
+    const versions = (await readdir(BRIEFS_DIRECTORY))
+      .filter((file) => file.endsWith(".json") && file !== PINS_FILE)
+      .map((file) => file.replace(/\.json$/, ""))
+      .toSorted()
+    expect(versions).toContain("visions-v1")
+    expect(versions).toContain("visions-v2")
+    expect(Object.keys(await Effect.runPromise(readPins())).toSorted()).toEqual(versions)
+    for (const version of versions) {
+      const loaded = await Effect.runPromise(loadBriefSet(version))
+      expect(loaded.placeholder).toBe(false)
+      expect(new Set(loaded.set.briefs.map((entry) => entry.name)).size).toBe(5)
+    }
+  })
+
+  test("visions-v1 was written by a session and visions-v2 was derived from the visions of web-3", async () => {
+    const v1 = await Effect.runPromise(loadBriefSet("visions-v1"))
+    expect(v1.set.provenance).toHaveProperty("promptHash")
+    const v2 = await Effect.runPromise(loadBriefSet("visions-v2"))
+    const provenance = v2.set.provenance
+    expect(provenance).toHaveProperty("kind", "derived")
+    expect(provenance).not.toHaveProperty("promptHash")
+    if (provenance === undefined || !("kind" in provenance)) throw new Error("not derived")
+    expect(provenance.round).toBe("2026-12-web-3")
+    expect(provenance.sources.map((source) => source.brief)).toEqual(
+      v2.set.briefs.map((entry) => entry.name),
+    )
+  })
 })
 
 describe("reading a brief set", () => {
@@ -178,6 +209,23 @@ describe("reading a brief set", () => {
     })
   })
 
+  const names = draft().briefs.map((entry) => entry.name)
+  const derived = (sources: ReadonlyArray<string>) => ({
+    kind: "derived",
+    round: "2026-12-web-3",
+    sources: sources.map((name, index) => ({ brief: name, vision: `holyagent/${index + 1}` })),
+    refinement: "Taken from earlier visions and rewritten.",
+  })
+
+  test("a derived set decodes without any generation field", async () => {
+    await withRig(async (rig) => {
+      await put(rig, "visions-v9", set({ placeholder: undefined, provenance: derived(names) }))
+      const loaded = await Effect.runPromise(loadBriefSet("visions-v9", rig.directory))
+      expect(loaded.placeholder).toBe(false)
+      await Effect.runPromise(requirePublished(loaded))
+    })
+  })
+
   const bad: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
     ["four briefs", { briefs: draft(4).briefs }],
     ["six briefs", { briefs: draft(6).briefs }],
@@ -189,6 +237,14 @@ describe("reading a brief set", () => {
     ["a repeated name", { briefs: [brief(1), ...draft(4).briefs.map(() => brief(1))] }],
     ["an unknown top-level field", { extra: 1 }],
     ["a version that is not the file's", { version: "visions-v8" }],
+    [
+      "a derived set whose sources are not its briefs, in order",
+      { placeholder: undefined, provenance: derived(["Other", ...names.slice(1)]) },
+    ],
+    [
+      "a derived set with the fields of a generated one",
+      { placeholder: undefined, provenance: { ...derived(names), promptHash: "a".repeat(64) } },
+    ],
     ["a set that is neither placeholder nor records its provenance", { placeholder: undefined }],
   ]
   for (const [name, change] of bad)

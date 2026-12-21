@@ -84,7 +84,7 @@ const Briefs = Schema.Array(Brief).check(
  */
 export const Draft = Schema.Struct({ briefs: Briefs })
 
-/** How a set was made: the prompt and the session that wrote it. */
+/** How a generated set was made: the prompt and the session that wrote it. */
 export const Provenance = Schema.Struct({
   promptVersion: Name,
   promptHash: Sha256,
@@ -97,20 +97,41 @@ export const Provenance = Schema.Struct({
   turns: Count,
   costUsd: Schema.NullOr(Schema.Number.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(0))),
 })
-/** How a set was made. */
+/** How a generated set was made. */
 export type Provenance = typeof Provenance.Type
 
 /**
+ * How a set that no brief session wrote was made: taken from the visions of an earlier round and
+ * refined by hand. It names no prompt, model or session, since none ran, and lists the vision each
+ * brief comes from, in the order of the briefs.
+ */
+export const DerivedProvenance = Schema.Struct({
+  kind: Schema.Literal("derived"),
+  /** The round whose visions the briefs are taken from. */
+  round: Name,
+  /** The vision each brief comes from, as `<condition>/<number>` with its name in that round. */
+  sources: Schema.Array(Schema.Struct({ brief: Line, vision: Line })).check(
+    Schema.isMinLength(VISION_COUNT),
+    Schema.isMaxLength(VISION_COUNT),
+  ),
+  /** What was changed from the visions so the five briefs are mutually distinct. */
+  refinement: Line,
+})
+/** How a derived set was made. */
+export type DerivedProvenance = typeof DerivedProvenance.Type
+
+/**
  * A brief set, the file `briefs/<version>.json`. A set that was written by the neutral session
- * records how in `provenance`; the one committed before that step has run is marked `placeholder`,
- * may be replaced once, and is refused by a round.
+ * records how in `provenance`, as a set derived from an earlier round's visions does; the one
+ * committed before that step has run is marked `placeholder`, may be replaced once, and is refused
+ * by a round.
  */
 export const BriefSet = Schema.Struct({
   schemaVersion: Schema.Literal(1),
   version: Name,
   placeholder: Schema.optionalKey(Schema.Literal(true)),
   briefs: Briefs,
-  provenance: Schema.optionalKey(Provenance),
+  provenance: Schema.optionalKey(Schema.Union([Provenance, DerivedProvenance])),
 }).check(
   Schema.makeFilter((set) => {
     if (set.placeholder === true && set.provenance !== undefined)
@@ -119,6 +140,12 @@ export const BriefSet = Schema.Struct({
       return "a published set records how it was made (provenance)"
     if (new Set(set.briefs.map((brief) => brief.name)).size !== set.briefs.length)
       return "the five briefs have different names"
+    if (
+      set.provenance !== undefined &&
+      "kind" in set.provenance &&
+      set.provenance.sources.some((source, index) => source.brief !== set.briefs[index]?.name)
+    )
+      return "a derived set names, in order, the source of each of its briefs"
     return undefined
   }),
 )

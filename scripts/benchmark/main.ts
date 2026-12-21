@@ -9,7 +9,8 @@
  * scripts/benchmark/main.ts view [--out <folder>] [--port <port>] bun scripts/benchmark/main.ts
  * status --round <id> [--out <folder>] bun scripts/benchmark/main.ts briefs --version <visions-vN>
  * --model <model> --effort <level> [--out <folder>] bun scripts/benchmark/main.ts prompt --type
- * <type> [--judge] bun scripts/benchmark/main.ts judge-kit --round <id> [--out <folder>]
+ * <type> [--judge] bun scripts/benchmark/main.ts judge-kit --round <id> [--out <folder>] bun
+ * scripts/benchmark/main.ts agreement --round <id> [--rounds <folder>]
  */
 import { appendFile, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -20,6 +21,7 @@ import { $ } from "bun"
 import { Console, Effect, Schema } from "effect"
 
 import { liveHost } from "../../packages/runtime/src/pi/browser-launch.ts"
+import { agreementCommand } from "./agreement.ts"
 import {
   buildIdentity,
   ensureFrontendDesign,
@@ -499,13 +501,15 @@ const main = Effect.gen(function* () {
       return yield* judgeKit(rest)
     case "compare":
       return yield* compareCommand(rest)
+    case "agreement":
+      return yield* agreementCommand(rest)
     case "view":
       return yield* view(rest)
     case "status":
       return yield* status(rest)
     default:
       return yield* usage(
-        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | compare | view (see docs/maintain/benchmark.md)",
+        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | compare | agreement --round <id> | view (see docs/maintain/benchmark.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))
