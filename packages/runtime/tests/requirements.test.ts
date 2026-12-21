@@ -75,12 +75,15 @@ describe("requirements tree", () => {
     expect(web?.ids.toSorted()).toEqual([
       "R-WEB-BRIEF-FEATURES",
       "R-WEB-CAPTURE-FRAMES",
+      "R-WEB-DESKTOP-FILL",
       "R-WEB-DESKTOP-WIDTH",
       "R-WEB-DIALOG-FIT",
       "R-WEB-KEYBOARD-DRAG",
       "R-WEB-MARKER-CLEAR",
       "R-WEB-PHONE-CHROME",
+      "R-WEB-ROUTE-ENTRY",
       "R-WEB-SUMMARY-AGREES",
+      "R-WEB-SYSTEM-CHARACTER",
       "R-WEB-TARGET-SIZE",
       "R-WEB-TOUCH-TARGET",
     ])
@@ -99,6 +102,9 @@ describe("requirements tree", () => {
       "Every feature the brief names, motion included, is present in every variant or vision of the page",
       "a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing",
       "(R-DESIGN-WORK-OBJECT)",
+      "the work fills the viewport's height as well as its width",
+      "The design system is judged on its quality as well as its consistency",
+      "A page or route has a short entry transition when it loads or the route changes",
     ])
       expect({ rule, stated: text.includes(rule) }).toEqual({ rule, stated: true })
   })
