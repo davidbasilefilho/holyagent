@@ -1,0 +1,74 @@
+{
+  "id": "assignment-0mxxf2z8h-vouj",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the web-v5 judge rubric",
+    "kind": "writer"
+  },
+  "slug": "version-the-web-judge-once-more-so-its",
+  "objective": "Version the web judge once more so its group scores track the maintainer's web-4 ratings. Read benchmark/rounds/2026-12-web-4/rejudge-web-v4/README.md first: web-v4 (judge-web-v5) lowered agreement from 10 to 8 of 20 cells because it read sparseness as empty area at 1280 px, capping vision 4 (a dense grid beside an empty panel, person 900) at 200 and giving vision 5 (one list with tall gaps between rows, person 100, 'wayyy too sparse') 600. The person's captures are in benchmark/rounds/2026-12-web-4/holyagent/captures (vision-N-1280.png) and the person's file is benchmark/rounds/2026-12-web-4/human/39467981.json; the two judge passes are rejudge-web-v3/ and rejudge-web-v4/. Add rubric scripts/benchmark/rubrics/web-v5.ts and prompt scripts/benchmark/prompts/judge-web-v6.md (embedding its group render verbatim), wired as the web type's current versions in scripts/benchmark/types/web/spec.ts with new pinned hashes, keeping the 15 criterion ids and five groups, earlier versions and recorded rounds unchanged (web-v4 moves into earlierRubrics so its recorded scores still decode). Start from web-v3 and judge-web-v4, the better-agreeing pair, and change only what the evidence supports: (a) Layout judges content density: how much of the content one desktop screen at 1280 px shows, and the space between and around items against their size. Tall gaps between rows or sections, oversized padding that leaves a screen holding a handful of items, and an empty band below the content when the page is shorter than the viewport are sparseness and score 100 to 300 for the Layout group; an empty area beside a dense, well-filled panel is a minor point (about 50 to 100), not a cap, and neither the brief nor the theme excuses sparseness. (b) Use the whole scale: a group that fails its purpose as a person sees it scores 100 to 300, a group with no visible defect 900 to 1000. (c) Feel: complete, responsive interaction scores 900 to 1000; a missing entry transition costs about 100 and small interaction defects about 50 each, never a cap. (d) Look keeps design-system character and stray colours as in web-v3. (e) The versus mark for a group follows the two runs' group scores. Update docs/benchmark.md with a 'web-v5 and judge-web-v6' paragraph naming the cells behind each change, the version references, and the designbench Layout text in packages/designbench/src/shared/groups.ts so a person reads the same meaning.",
+  "state": "Running",
+  "scope": [
+    "Do not edit web-v3.ts, web-v2.ts, judge-web-v4.md, earlier prompts or any recorded round's files: pinned versions stay as they ran.",
+    "Do not run a judge or re-judge a round; the root does that after this lands.",
+    "Ownership is the benchmark scripts, docs/benchmark.md and the designbench shared group texts; nothing else changes."
+  ],
+  "constraints": [
+    "The maintainer: \"web-v3 e rejulgar web-4 e sempre que eu discordar muito tem que reavaliar / e além de usar sempre minhas notas para refinar as skills. é esse o ponto do hillclimb. eu não deveria ter que responder essa pergunta\".",
+    "The maintainer: \"look should also cover the design system quality itself. for example in web 4 vision 4 holyagent has a better design system\".",
+    "The maintainer: \"esse criterio é irrelevante porque não sei qual o brief e o importante é UI/UX\".",
+    "The maintainer: \"you should consider my ratings in look like what I said\".",
+    "The maintainer, on web-4 (his notes): \"boring design system. lifeless\", \"different colors used\", \"wasted space below\", \"wasted space on both baseline and holyagent\", \"wayyy too sparse\", \"also, not dense enough\", \"weird spacing\", \"better on mobile than on desktop\", \"one thing I noticed in all holyagent designs is there is no starting transition, whereas the baselines do\", \"and it should have starting transitions/animations when the route loads\".",
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "Validation runs in CI: run locally only the targeted tests of what you change (rubric, assets, pinned-hash, registry, scores, agreement and judge-kit tests), plus bun check, bun lint and bun fmt --check; leave the full suite to CI.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "The web type's current rubric is web-v5 and its judge prompt judge-web-v6, pinned with new hashes, with the same 15 criterion ids and five groups, web-v4 among the earlier rubrics, and every earlier version and recorded round unchanged.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The rubric and prompt carry points (a) to (e) in words a judge can apply to a capture: Layout by content density (row and section gaps, items per screen, an empty band below the content) with sparseness at 100 to 300 and empty area beside a dense panel as a minor point, full-scale anchors, the Feel weights, Look as in web-v3, and versus marks consistent with the scores.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests pin the new versions and fail without them: the rubric's ids and groups, the prompt embedding the rubric render, the pinned hashes, and the earlier versions still hashing to their pins.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/benchmark.md describes web-v5 and judge-web-v6 and names the web-4 cells that drove each change; the designbench Layout text a person reads matches the rubric's meaning.",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Targeted tests, bun check, bun lint and bun fmt --check pass, and nothing outside the ownership paths changes.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md",
+    "packages/designbench/src/shared"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T15:15:44.225Z"
+  },
+  "createdAt": "2026-12-21T15:15:44.225Z"
+}
