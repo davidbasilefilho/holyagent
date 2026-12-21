@@ -59,8 +59,11 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "a7474b44a949d65f6",
     "model": "sonnet",
-    "effort": "xhigh",
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
     "dispatchedTier": "default",
     "startedAt": "2026-12-21T23:20:09.983Z"
   },
