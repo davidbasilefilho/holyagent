@@ -37,8 +37,8 @@ export const ROLE_DOMAIN: Readonly<Record<RoleTask, Exclude<Domain, "orchestrati
 
 /**
  * What an order entry rests on. `maintainer` is the maintainer's ranking, which wins where the data
- * disagrees; `evidence` cites the row of docs/routing-evidence.md that places the provider. Every
- * entry carries one, so a placement is never an unexplained preference.
+ * disagrees; `evidence` cites the row of docs/reference/routing-evidence.md that places the
+ * provider. Every entry carries one, so a placement is never an unexplained preference.
  */
 export type Basis =
   | {
@@ -68,8 +68,9 @@ const GO_LAST = evidence(
 
 /**
  * The providers of each domain, best first. Where the maintainer's ranking and the collected data
- * disagree, the ranking decides and docs/routing-evidence.md lists the conflict. A provider that is
- * enabled but absent from an order (none today) would follow the named ones in written order.
+ * disagree, the ranking decides and docs/reference/routing-evidence.md lists the conflict. A
+ * provider that is enabled but absent from an order (none today) would follow the named ones in
+ * written order.
  *
  * The maintainer's ranking: (1) Codex's gpt-6.3-astra leads orchestration, then MiniMax M4 above
  * GLM-5.4; (2) MiniMax M4 beats Kimi K3.1 Pro in everything except writing, but not Codex in

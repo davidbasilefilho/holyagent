@@ -332,7 +332,7 @@ const EXISTING_COVERAGE = {
       phrase: "subagentPromptCacheTtl",
     },
     "R-CACHE-COMPACT": { section: "specialist/report.md", phrase: "End with one compact report" },
-    "R-CTX-EFFORT": { carriedBy: "docs/usage.md", phrase: "The root's effort and window" },
+    "R-CTX-EFFORT": { carriedBy: "docs/guide/usage.md", phrase: "The root's effort and window" },
     "R-CTX-ENV": {
       carriedBy: "packages/runtime/src/setup/gaps.ts",
       phrase: "it overrides the effort of every specialist",

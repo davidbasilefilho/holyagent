@@ -70,7 +70,7 @@ const load = async (name: string): Promise<Loaded> => {
 const staleMessage = (header: FixtureHeader, installed: string): string | undefined =>
   header.piVersion === installed && header.package === PI_PACKAGE
     ? undefined
-    : `fixture ${header.name} was recorded for ${header.package} ${header.piVersion}, but ${PI_PACKAGE} ${installed} is installed. Pi's events may have changed: re-record the fixtures with \`${RERECORD_COMMAND}\`, review the diff of packages/integrations/pi/tests/fixtures, and commit it (docs/development.md, Re-recording the Pi fixtures).`
+    : `fixture ${header.name} was recorded for ${header.package} ${header.piVersion}, but ${PI_PACKAGE} ${installed} is installed. Pi's events may have changed: re-record the fixtures with \`${RERECORD_COMMAND}\`, review the diff of packages/integrations/pi/tests/fixtures, and commit it (docs/maintain/development.md, Re-recording the Pi fixtures).`
 
 describe("the recorded Pi version", () => {
   test("every fixture was recorded for the installed Pi host", async () => {

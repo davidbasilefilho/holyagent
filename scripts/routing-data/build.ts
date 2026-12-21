@@ -7,9 +7,10 @@ import type {
 } from "./extract.ts"
 
 /**
- * Joins the extracted sources into the four routing CSVs (docs/routing-data-refresh.md, step 7).
- * Pure: the same inputs give the same text. A value a source does not publish is `missing`, an
- * index whose three components are not all present is `none`, and nothing is estimated.
+ * Joins the extracted sources into the four routing CSVs (docs/maintain/routing-data-refresh.md,
+ * step 7). Pure: the same inputs give the same text. A value a source does not publish is
+ * `missing`, an index whose three components are not all present is `none`, and nothing is
+ * estimated.
  */
 
 /** Everything the extractors read, and the retrieval date to stamp on every row. */

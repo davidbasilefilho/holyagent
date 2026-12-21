@@ -185,7 +185,7 @@ export const reconcileMainIntoDev = (ctx: Context) =>
       }
       if (pushed._tag === "Protected")
         return yield* fail(
-          `GitHub refused the push to dev: ${pushed.detail}. The GitHub App must be an always bypass actor on the dev ruleset (docs/development.md, Reconciling after a squash)`,
+          `GitHub refused the push to dev: ${pushed.detail}. The GitHub App must be an always bypass actor on the dev ruleset (docs/maintain/development.md, Reconciling after a squash)`,
         )
       if (pushed._tag === "Refused") return yield* fail(`Could not push to dev: ${pushed.detail}`)
 
@@ -512,7 +512,7 @@ export const main = (
     const token = env["RECONCILE_TOKEN"] ?? ""
     if (token === "")
       return yield* fail(
-        "RECONCILE_TOKEN is not set. It is the GitHub App installation token the workflow mints; the workflow token cannot push to dev or start the required checks (see docs/development.md, Reconciling after a squash)",
+        "RECONCILE_TOKEN is not set. It is the GitHub App installation token the workflow mints; the workflow token cannot push to dev or start the required checks (see docs/maintain/development.md, Reconciling after a squash)",
       )
     if (!tokenShape.test(token))
       return yield* fail(

@@ -1,6 +1,6 @@
 /**
- * What an artifact type gives the benchmark (docs/benchmark.md, "Adding a type"). A type is one
- * folder, `types/<id>/`, and one line in `types/registry.ts`:
+ * What an artifact type gives the benchmark (docs/maintain/benchmark.md, "Adding a type"). A type
+ * is one folder, `types/<id>/`, and one line in `types/registry.ts`:
  *
  * - `spec.ts` exports its {@link TypeSpec}: data only (versions, rubric, gates, skills, sandbox
  *   hosts, capture sizes), so the schemas, the scores and the results site can read it without

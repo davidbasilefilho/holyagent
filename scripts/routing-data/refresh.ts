@@ -1,8 +1,8 @@
 /**
- * Refreshes the routing dataset (docs/routing-data-refresh.md): reads each component benchmark from
- * its own publisher and the cost from MyPriors in headless Chromium, computes the index by AA's
- * method and writes the four CSVs. Never run by `verify`: it needs the network and Playwright,
- * which is resolved from the environment and is not a dependency.
+ * Refreshes the routing dataset (docs/maintain/routing-data-refresh.md): reads each component
+ * benchmark from its own publisher and the cost from MyPriors in headless Chromium, computes the
+ * index by AA's method and writes the four CSVs. Never run by `verify`: it needs the network and
+ * Playwright, which is resolved from the environment and is not a dependency.
  *
  * The refresh stops without writing a CSV when a page does not answer 200, a source yields no
  * entries, a record does not decode, or a model that has values in the current CSVs has none in the
@@ -303,7 +303,7 @@ export const execute = (args: ReadonlyArray<string>, steps: Steps = { fetch: fet
         `unmatched, not written (add its spelling to MODELS if it is a target): ${row}`,
       )
     yield* Console.log(
-      "Next: check the CSVs by hand and update docs/routing-evidence.md (docs/routing-data-refresh.md, step 8).",
+      "Next: check the CSVs by hand and update docs/reference/routing-evidence.md (docs/maintain/routing-data-refresh.md, step 8).",
     )
   })
 

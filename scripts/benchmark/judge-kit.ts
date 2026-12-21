@@ -1,8 +1,9 @@
 /**
- * The judge kit (docs/benchmark.md, "The judge's browser"): serves the blinded sites of a round,
- * starts one isolated headless Chromium and prints the environment the blind judge drives them with
- * through the browser-use CLI, which leaves a trace of its actions in the round's `judge/trace`.
- * The judge's own scoring is unchanged: the kit only gives it hands and eyes it can replay.
+ * The judge kit (docs/maintain/benchmark.md, "The judge's browser"): serves the blinded sites of a
+ * round, starts one isolated headless Chromium and prints the environment the blind judge drives
+ * them with through the browser-use CLI, which leaves a trace of its actions in the round's
+ * `judge/trace`. The judge's own scoring is unchanged: the kit only gives it hands and eyes it can
+ * replay.
  */
 import { lstatSync, realpathSync } from "node:fs"
 import { cp, lstat, readdir } from "node:fs/promises"

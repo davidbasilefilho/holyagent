@@ -8,9 +8,10 @@ import joinedCsv from "./data/joined.csv" with { type: "text" }
 /**
  * The routing dataset: scores from each Coding Agent Index component's own publisher, computed by
  * the index's method, joined with MyPriors' subscription cost per task. The four CSVs next to this
- * file are the record, written only by `scripts/routing-data/` (docs/routing-data-refresh.md);
- * every row carries its source URL and retrieval date, and a value a source does not publish is
- * `missing`. Nothing here is estimated, interpolated or taken from a proxy curve.
+ * file are the record, written only by `scripts/routing-data/`
+ * (docs/maintain/routing-data-refresh.md); every row carries its source URL and retrieval date, and
+ * a value a source does not publish is `missing`. Nothing here is estimated, interpolated or taken
+ * from a proxy curve.
  */
 
 /** The three components of the AA Coding Agent Index v2.1, spelled as `components.csv` spells them. */

@@ -249,7 +249,7 @@ const requireNoStagedState = (staged: ReadonlyArray<string>) => {
     : Effect.fail(
         new Usage({
           message: `files under ${STATE_DIRECTORY}/ are staged (${state.join(", ")}), which state mode local cannot keep out of a commit`,
-          hint: "Unstage them with `git restore --staged`. The repository tracks state: use local only after removing the tracked state from git, work only in a repository its owner controls, or ask the owner (docs/usage.md).",
+          hint: "Unstage them with `git restore --staged`. The repository tracks state: use local only after removing the tracked state from git, work only in a repository its owner controls, or ask the owner (docs/guide/usage.md).",
         }),
       )
 }

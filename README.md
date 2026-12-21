@@ -1,75 +1,78 @@
+<div align="center">
+
 # HolyAgent
 
-HolyAgent gives your coding agent a workflow for direct fixes and larger deliveries. It carries out small, low-risk work directly and coordinates independent specialists when complexity, risk or review warrants it.
+Your coding agent, working the way a good teammate does.
 
-Describe what you want. For coordinated work, the root records an Intent, gives specialists scoped Assignments, and checks the result against evidence before accepting it.
+[Install](#-how-do-i-install-it) · [Usage](docs/guide/usage.md) · [Decisions](docs/reference/decisions.md)
 
-HolyAgent maintains official support for its integrations with Claude Code, T3 Code through Pi, and Codex. Each host loads the integration through its own mechanisms.
+</div>
 
-## How do I install it?
+HolyAgent gives your coding agent a workflow that fits the work. A small fix is done directly, and a larger delivery gets specialists, reviews and records.
 
-Choose the matching guide in [INSTALL.md](INSTALL.md), including [Claude Code locally or in the cloud](docs/install/claude-code.md), [T3 Code with Pi](docs/install/t3-pi.md), and [native Codex](docs/install/codex-native.md).
+It settles what it can by itself and asks you only what is yours to decide, with the stakes and a recommendation.
 
-For agent-led setup, copy this into your agent:
+## 🚀 How do I install it?
+
+Paste this into your agent. It installs the release you choose from this repository and asks for what it needs.
 
 ```text
-Install HolyAgent. Detect the environment first and follow only the matching route.
+Install HolyAgent from https://github.com/davidbasilefilho/holyagent.
 
-In the HolyAgent checkout, use its local INSTALL.md and keep its guides, helpers and scripts on that checkout's revision. Do not use unrelated checkouts as the source.
+Use the release channel or version I asked for: latest, dev or an
+exact version. If I gave none, ask me and recommend latest. In
+managed Codex Cloud, ask nothing and use latest.
 
-Without the HolyAgent checkout, use the exact published version I requested or resolve the requested npm channel once to an exact version. If I did not request a version or channel, resolve the stable version once with npm view holyagent@latest version. If npm cannot query it, read the latest tag at https://registry.npmjs.org/-/package/holyagent/dist-tags. Confirm the matching official GitHub release tag holyagent-VERSION, replacing VERSION with that exact package version, then use https://github.com/davidbasilefilho/holyagent/blob/holyagent-VERSION/INSTALL.md. If that release has no INSTALL.md, use docs/usage.md#install from the same tag only for a supported target. Install holyagent@VERSION and keep follow-up links and scripts on the same release revision. If the version, tag or supported instructions cannot be verified, report the gap instead of switching branches or channels.
+Resolve the channel once to an exact VERSION with
+npm view holyagent@CHANNEL version.
 
-For an explicitly requested unpublished Codex Cloud candidate, use the supplied full reviewed commit SHA for INSTALL.md, its guide, helper scripts and the candidate package procedure. Do not resolve the package from latest or dev, and do not follow moving branch links. If the pinned route is missing, stop and report what is unavailable.
+Read INSTALL.md at the holyagent-VERSION tag and follow it:
+https://github.com/davidbasilefilho/holyagent/blob/holyagent-VERSION/INSTALL.md
+
+It asks which integrations to set up and which options I decide.
 
 Report what you verified and what remains.
 ```
 
-<details>
-<summary>Managed Codex Cloud</summary>
+HolyAgent maintains official support for [Claude Code](docs/install/claude-code.md), [T3 Code with Pi](docs/install/t3-pi.md) and [native Codex](docs/install/codex-native.md). To install by hand, follow the guide for your host, or read [INSTALL.md](INSTALL.md).
 
-**Experimental and untested; test and fix pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud routes are untested; testing and fixes are welcome as pull requests. An agent following a Cloud route proceeds and reports that the route is untested.
+## ✨ Why HolyAgent?
 
-1. Either add the [one setup line](docs/install/codex-cloud.md#the-setup-script-line) to the **Install script** of your existing personal Cloud environment, or add the full HolyAgent installer there. Follow the [managed Codex Cloud guide](docs/install/codex-cloud.md#personal-account-prepare-the-existing-environment) to choose a package channel and check the preparation log and receipt.
-2. Save and publish or republish the prepared environment. Keep its existing sharing, access and **Start skill** settings.
-3. Verify the CLI, native skill discovery and a named HolyAgent role in a new managed task using that environment. Installing the package or writing a profile does not prove the task loaded it.
+- **It lands.** The work has to merge, so the repository's CI, branch protections, review bar and conventions come before HolyAgent's own defaults.
 
-Agents follow this route without asking questions.
+- **It adapts.** A one-line fix is done directly. Specialists, reviews and written records appear only when the complexity, the risk or independent work earns them.
 
-</details>
+- **Tools for agents, prose for people.** Agents get typed commands and compact output. You get history, code and docs that read as a person wrote them.
 
-## Why HolyAgent?
+- **It delegates when it pays.** The root owns the plan and the final decision. Specialists take bounded Assignments with acceptance criteria and return evidence.
 
-- **Made for agents, written for people.** Agents get typed commands and compact output; you get history, code, docs and reports that read as a person wrote them, short and to the point.
-- **It fits the work you have.** From a one-line fix to a stacked multi-PR delivery, through bug hunts, codebase questions, reviews, refactors, UI work and solo or coursework repositories ([docs/usage.md](docs/usage.md#what-it-fits)).
-- **A root agent with specialists when needed.** The root handles simple tasks directly and owns the plan and final decision. For complex work, specialists take bounded Assignments with acceptance criteria and evidence.
-- **A warm cache, by design.** Prompts put stable material first, and the CLI embeds the timing so the model carries none of that reasoning. See [docs/cache-and-workflows.md](docs/cache-and-workflows.md).
-- **State outside the conversation.** Intents and Assignments live in `.holyagent/`, so a resumed or compacted session picks up exactly where the work stands, through a small, bounded session-start hook ([docs/hooks.md](docs/hooks.md)).
-- **Commits you own.** The internal `holyagent-cli vcs` records commits and pull requests for the project. The Claude integration applies its own authorship rules. [Commit authorship](docs/commit-authorship.md)
-- **Opinionated on purpose.** The root and specialists get distinct tools and model routes, with configurable capabilities ([docs/pi/configuration.md](docs/pi/configuration.md)).
-- **Every rule has a reason.** The standing decisions and their evidence are written down in [docs/decisions.md](docs/decisions.md), and what the plugin installs and configures is explained in [docs/components.md](docs/components.md).
+- **It gets better every round.** Changes are measured against a baseline and climbed, and the ratings and notes you give refine the skills the next round starts from. When your ratings and the judge's part strongly, the judge is re-evaluated before its scores count ([benchmark](docs/maintain/benchmark.md)).
 
-## Development
+- **Commits you own.** Commits and pull requests go out under your identity, and nothing in the author line or the text names an agent ([commit authorship](docs/guide/commit-authorship.md)).
 
-The contributing rules and repository pitfalls are in [AGENTS.md](AGENTS.md). The layout, the tooling, the generated plugin and versioning are in [docs/development.md](docs/development.md).
+### A council, if you want one
+
+A council is optional and off until you turn it on in your global config (`council.enable` in `~/.holyagent/config.json`). Only integrations that are installed and logged in can join.
+
+## 🔧 Development
+
+The contributing rules are in [AGENTS.md](AGENTS.md). The layout, the tooling and versioning are in [docs/maintain/development.md](docs/maintain/development.md), and every other page is in the [docs index](docs/README.md).
 
 ```sh
-bun install --frozen-lockfile   # install native mise first; see docs/development.md
+bun install --frozen-lockfile
 bunx --no-install mise install
-bunx --no-install mise run build    # regenerate the Claude plugin after changing its sources
-bunx --no-install mise run verify   # type-check, lint, format check and tests
+bunx --no-install mise run verify
 ```
 
-`mise.toml` is the source of commands, and the repository uses stable Bun for everything from installs to type checks, lint and formatting (`bun check`, `bun lint`, `bun fmt`). Commits and pull request titles follow Conventional Commits with a leading emoji, as Elysia writes them; the [grammar](docs/development.md#branches-ci-and-releases) is in the development docs.
+## 🙏 Special thanks
 
-## Special thanks
-
-- [HolyClaude](docs/decisions.md), [HolyCodex](https://github.com/davidbasilefilho/holycodex) and [HolyPi](https://github.com/davidbasilefilho/holypi), the projects that helped shape HolyAgent. A long HolyClaude session was audited to inform its design.
+- [HolyClaude](docs/reference/decisions.md), [HolyCodex](https://github.com/davidbasilefilho/holycodex) and [HolyPi](https://github.com/davidbasilefilho/holypi), the projects that shaped HolyAgent.
 - [t3dotgg/tstack](https://github.com/t3dotgg/tstack), for the inspiration.
-- Anthropic's [frontend-design](docs/attributions.md#design-skill-sources) skill, an inspiration for the design skills.
-- [Context7](https://context7.com), [Effect](https://effect.website), [Bun](https://bun.sh), [mise](https://mise.jdx.dev), [hk](https://hk.jdx.dev), [TOON](https://toonformat.dev), and [acorn](https://github.com/acornjs/acorn), the software HolyAgent builds with or needs.
+- Anthropic's [frontend-design](docs/reference/attributions.md#design-skill-sources) skill, for the design skills.
+- [Context7](https://context7.com), [Effect](https://effect.website), [Bun](https://bun.sh), [mise](https://mise.jdx.dev), [hk](https://hk.jdx.dev), [TOON](https://toonformat.dev) and [acorn](https://github.com/acornjs/acorn), the software it builds with.
 
-The full list, with licenses, is in [docs/attributions.md](docs/attributions.md).
+The full list, with licenses, is in [docs/reference/attributions.md](docs/reference/attributions.md).
 
-## License
+## 📄 License
 
 HolyAgent is licensed under the Apache License 2.0. See [LICENSE](LICENSE).

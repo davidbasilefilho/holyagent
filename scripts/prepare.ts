@@ -19,7 +19,7 @@ const main = async (): Promise<number> => {
   const configured = await $`git config --get core.hooksPath`.quiet().nothrow()
   if (configured.exitCode !== 1) {
     console.error(
-      "Cannot install hk over a custom or unreadable core.hooksPath; see docs/development.md#git-hooks.",
+      "Cannot install hk over a custom or unreadable core.hooksPath; see docs/maintain/development.md#git-hooks.",
     )
     return 1
   }
@@ -34,7 +34,7 @@ const main = async (): Promise<number> => {
     })
     if (stat?.isFile() && isLegacyHook(await readFile(file, "utf8"), event)) {
       console.error(
-        `Found a legacy Lefthook launcher at ${file}; back it up before installing hk. See docs/development.md#git-hooks.`,
+        `Found a legacy Lefthook launcher at ${file}; back it up before installing hk. See docs/maintain/development.md#git-hooks.`,
       )
       return 1
     }

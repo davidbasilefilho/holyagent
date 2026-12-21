@@ -60,7 +60,7 @@ const loadAll = async (): Promise<ReadonlyArray<Loaded>> =>
 const staleMessage = (header: T3FixtureHeader, installed: string): string | undefined =>
   header.piVersion === installed && header.package === PI_PACKAGE
     ? undefined
-    : `T3 fixture ${header.name} was built for ${header.package} ${header.piVersion}, but ${PI_PACKAGE} ${installed} is installed. Pi's RPC traffic may have changed: re-record the fixtures with \`${T3_RERECORD_COMMAND}\`, review the diff of packages/integrations/pi/tests/fixtures/t3, and commit it (docs/development.md, Re-recording the Pi fixtures).`
+    : `T3 fixture ${header.name} was built for ${header.package} ${header.piVersion}, but ${PI_PACKAGE} ${installed} is installed. Pi's RPC traffic may have changed: re-record the fixtures with \`${T3_RERECORD_COMMAND}\`, review the diff of packages/integrations/pi/tests/fixtures/t3, and commit it (docs/maintain/development.md, Re-recording the Pi fixtures).`
 
 describe("the T3 fixtures", () => {
   test("every fixture is marked synthesized, with its sources, for the installed Pi host", async () => {
