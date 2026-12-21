@@ -40,7 +40,7 @@ A repository's convention does not waive a rule that needs the user's approval.
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items. Give a command plain paths, one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
 
-Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below): its lint, tests, build and commits pick up whatever lies inside it.
 
 ## State records
 
@@ -50,9 +50,9 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with `&&` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
-Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool, and run each item of a loop as its own plain command. After a refusal, run the steps as plain separate commands and never retry the refused form.
+Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
-Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a `.gitignore` holding `*` when none exists) and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
+Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a `.gitignore` holding `*` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -169,8 +169,6 @@ Rules for everyone who writes or reviews code:
 - Reuse existing code and instructions. Extract a shared piece only when the occurrences enforce the same invariant and sharing makes the result simpler within your ownership paths. Report duplication outside them as a note.
 - Performance: avoid needless work such as repeated I/O, quadratic loops over data that grows, unbounded memory, blocking calls on hot paths and redundant process spawns. Skip micro-optimization that costs readability without a measured or obvious gain.
 - Readability: clear names, small focused units, the simplest structure that works, and comments that explain why, not what.
-
-A reviewer reports and ranks its findings, merge-ready and quality breaches included, as the `reviewing` reference of the `methods` skill says.
 
 User and third-party skills remain available.
 Read the relevant skill file when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.

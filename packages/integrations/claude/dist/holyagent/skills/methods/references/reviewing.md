@@ -13,7 +13,7 @@ End every finding, blocker or optional, with its basis: verified by running some
 
 ## Merge-ready findings
 
-Accidental complexity, speculative abstraction and needless dependencies are findings, as are breaches of the code quality rules, which set their own severity (below); a maintainability concern stays open after tests pass. Flag these test anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
+Accidental complexity, speculative abstraction and needless dependencies are findings, as are breaches of the code quality rules, whose severity Quality findings below gives; a maintainability concern stays open after tests pass. Flag these test anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
 
 - tests coupled to implementation details, which break on a refactor that changes nothing observable;
 - tautological expected values, where the code under test computes the expected value, so the test cannot fail;

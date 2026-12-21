@@ -32,12 +32,22 @@ const roots = async (): Promise<ReadonlyArray<readonly [string, string]>> => [
   ["Codex", CODEX_ROOT_TEXT],
 ]
 
-test("sibling items share one review sized by the cost of a miss, and repairs resume the original writer", async () => {
+test("sibling items share one review sized by the cost of a miss, and the root sends repairs back to the original writer", async () => {
   for (const [surface, text] of await skill("orchestration")) {
     expect(text, surface).toContain("Review sibling items together")
     expect(text, surface).toContain("one independent reviewer then judges the set")
+    expect(text, surface).toContain("gives a verdict per item")
+    expect(text, surface).toContain("depends on every sibling writer Assignment")
     expect(text, surface).toContain("A Critical item keeps its own review")
-    expect(text, surface).toContain("fresh writer takes over only when that writer is gone")
+    expect(text, surface).toContain("Repair is your step after the review or workflow returns")
+    expect(text, surface).toContain("`assignment create --follow-up-of <id>`")
+    expect(text, surface).toContain("when that writer cannot be reached")
+    // Per-item review and repair inside a workflow would contradict the set review and the root's repair.
+    expect(text, surface).not.toContain("run review and repair per item")
+    expect(text, surface).not.toContain("a review and repair round")
+    expect(text, surface).toContain(
+      "except that work that renders is judged on captures at any depth",
+    )
   }
   for (const [surface, text] of await roots())
     expect(text, surface).toContain("sized by what a miss would cost")
@@ -55,6 +65,19 @@ test("a root runs two or more Assignments that belong together as one workflow, 
         ? "Start ready independent work together"
         : "you wake once with the results instead of once per agent",
     )
+  for (const [surface, text] of await roots())
+    expect(text, surface).not.toContain("a review and its repair")
+  // The set shape: pipeline the writers, then one review stage that waits for them all.
+  for (const family of FAMILIES) {
+    const text = await source(family, "skills/orchestration/references/workflow-scripts.md")
+    expect(text, family).toContain(
+      "pipeline the writers, then run the one review stage through `parallel()`",
+    )
+    expect(text, family).toContain(
+      "it waits for the slowest writer, and the reviewer gives a verdict per item",
+    )
+    expect(text, family).toContain("A repair is never a stage of the script")
+  }
 })
 
 test("shell calls are written for an auto-approver, with a fallback for blocked writes outside the project", async () => {
@@ -67,6 +90,18 @@ test("shell calls are written for an auto-approver, with a fallback for blocked 
   for (const family of FAMILIES) {
     const text = await source(family, "shared/records.md")
     for (const phrase of rule) expect(text, `${family}: ${phrase}`).toContain(phrase)
+    // A short list runs as plain commands, a longer one in a script file, and the folder stays out of the checks.
+    expect(text, family).toContain(
+      "put a longer list in a small script file in your scratch folder",
+    )
+    expect(text, family).toContain(
+      "keep it out of the paths your own checks read or remove it before they run",
+    )
+    expect(text, family).not.toContain("run each item of a loop as its own plain command")
+    // The ban on scratch files inside the project names its one exception.
+    expect(await source(family, "shared/writing.md"), family).toContain(
+      "unless writes outside it are blocked (below)",
+    )
   }
   for (const [surface, text] of await roots())
     for (const phrase of rule) expect(text, `${surface}: ${phrase}`).toContain(phrase)
@@ -82,6 +117,10 @@ test("the root runs no probes and builds no tools, and judges the evidence of a 
   for (const [surface, text] of await roots()) {
     expect(text, surface).toContain("Run no probe and build no tool yourself")
     expect(text, surface).toContain("light Worker.operations or Worker.validation")
+    // The captures that dev-server has the root take for direct visual work are exempt.
+    expect(text, surface).toContain(
+      "the captures the `dev-server` skill has you take for direct visual work",
+    )
   }
 })
 
@@ -96,9 +135,12 @@ test("rules only a reviewer uses load with the methods skill, not with every spe
   for (const family of FAMILIES) {
     const reference = await source(family, "skills/methods/references/reviewing.md")
     for (const phrase of reviewerOnly) expect(reference, `${family}: ${phrase}`).toContain(phrase)
-    expect(await source(family, "skills/methods/SKILL.md"), family).toContain(
-      "references/reviewing.md",
-    )
+    const router = await source(family, "skills/methods/SKILL.md")
+    expect(router, family).toContain("references/reviewing.md")
+    expect(router, family).toContain("and for any review the `reviewing` reference as well")
+    // The router reaches every reviewer, so no always-loaded text points there.
+    expect(await source(family, "specialist/code-quality.md"), family).not.toContain("`reviewing`")
+    expect(reference, family).not.toContain("which set their own severity")
     for (const file of ["working.md", "report.md", "code-quality.md", "merge-ready.md"]) {
       const text = await source(family, `specialist/${file}`)
       for (const phrase of reviewerOnly)

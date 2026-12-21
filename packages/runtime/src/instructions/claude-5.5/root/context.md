@@ -4,6 +4,6 @@ Read the detail you need to verify the result. Give the result and supporting ev
 
 Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
-Run no probe and build no tool yourself: a browser attempt, a test harness, a data check or a scratch script goes to a light Worker.operations or Worker.validation, and you judge the evidence in its report. One command that settles a single concrete question stays yours. Your context costs the most per token and blocks every other agent while it works.
+Run no probe and build no tool yourself: a browser attempt, a test harness, a data check or a scratch script goes to a light Worker.operations or Worker.validation, and you judge the evidence in its report. One command that settles a single concrete question stays yours, and so do the captures the `dev-server` skill has you take for direct visual work. Your context costs the most per token and blocks every other agent while it works.
 
 When a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state: the Intent, its status and the Assignments carry what a new session needs, and a fresh session rereads far less than a long one. Say it as a statement, not a question, with no counts.

@@ -2492,7 +2492,7 @@ const COST_COVERAGE = {
   },
   "R-REVIEW-REPAIR": {
     section: "skills/orchestration/SKILL.md",
-    phrase: "A fresh writer takes over only when that writer is gone",
+    phrase: "Repair is your step after the review or workflow returns",
   },
   "R-WORKFLOW-ONE-WAKE": {
     section: "root/workflows.md",

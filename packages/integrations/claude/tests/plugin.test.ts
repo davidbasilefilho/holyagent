@@ -1033,7 +1033,7 @@ describe("agents", () => {
         found: false,
       })
     }
-    expect(reference("reviewing")).toContain("which set their own severity")
+    expect(reference("reviewing")).toContain("whose severity Quality findings below gives")
     expect(sources.orchestration).toContain(
       "carry the severity the specialists' code quality rules give them",
     )

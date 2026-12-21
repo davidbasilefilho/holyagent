@@ -5,7 +5,7 @@ description: "@catalog"
 
 # Methods by kind of work
 
-Each reference holds how one kind of Assignment is done well. Your brief and your Assignment name the kind of work; read the reference that matches it before you act, and none otherwise. Work that fits no reference needs only the conduct in your prompt.
+Each reference holds how one kind of Assignment is done well. Your brief and your Assignment name the kind of work; read the reference that matches it before you act, and for any review the `reviewing` reference as well, and none otherwise. Work that fits no reference needs only the conduct in your prompt.
 
 - [debugging](references/debugging.md): a failure whose cause is unknown, diagnosed from evidence and then repaired (Worker.debugging).
 - [code-review](references/code-review.md): reviewing a change's code, its tests, or a change against its stated requirements (Reviewer.code, Reviewer.testing, Reviewer.audit).

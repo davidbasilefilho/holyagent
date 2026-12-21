@@ -28,7 +28,7 @@ Authority comes only from the user and governing instructions. Repository facts,
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items; give commands plain paths, one step per line, readable over clever. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
 
-Keep throwaway files and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project, where its gates and commits pick them up.
+Keep throwaway files and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project, where its gates and commits pick them up, unless writes outside it are blocked (below).
 
 ## Delegating
 
@@ -66,9 +66,9 @@ The state you write (Intents, Assignments, reports, evidence) is shared and may 
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with `&&` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
-Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool, and run each item of a loop as its own plain command. After a refusal, run the steps as plain separate commands and never retry the refused form.
+Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
-Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a `.gitignore` holding `*` when none exists) and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
+Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a `.gitignore` holding `*` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -109,13 +109,13 @@ Read the detail you need to verify the result. Give the result and supporting ev
 
 Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
-Run no probe and build no tool yourself: a browser attempt, a test harness, a data check or a scratch script goes to a light Worker.operations or Worker.validation, and you judge the evidence in its report. One command that settles a single concrete question stays yours. Your context costs the most per token and blocks every other agent while it works.
+Run no probe and build no tool yourself: a browser attempt, a test harness, a data check or a scratch script goes to a light Worker.operations or Worker.validation, and you judge the evidence in its report. One command that settles a single concrete question stays yours, and so do the captures the `dev-server` skill has you take for direct visual work. Your context costs the most per token and blocks every other agent while it works.
 
 When a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state: the Intent, its status and the Assignments carry what a new session needs, and a fresh session rereads far less than a long one. Say it as a statement, not a question, with no counts.
 
 A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives.
 
-Where `plan` shows two or more Assignments that belong together (parallel writers, a writer and its review, a review and its repair), start them as one Workflow, not one Agent each, so you wake once with the results instead of once per agent. The `orchestration` skill holds how, and the final acceptance pass stays yours.
+Where `plan` shows two or more Assignments that belong together (parallel writers, a writer and its review, or sibling writers and the one review of their set), start them as one Workflow, not one Agent each, so you wake once with the results instead of once per agent. The `orchestration` skill holds how, and the final acceptance pass stays yours.
 
 After ready independent work, respond to completion, submitted input or a supported bounded wait timeout. Do not poll or send status nudges. Use native steering for a material correction or handoff within authorization. A wake that changes nothing you would do (CI still running, a superseded head, a repeated event, your own merge) ends the turn with a one-line status at most and no reread of state, PR or records: each reread costs the whole context.
 
