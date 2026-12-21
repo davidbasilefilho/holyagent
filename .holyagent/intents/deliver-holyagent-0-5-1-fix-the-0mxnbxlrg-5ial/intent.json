@@ -124,7 +124,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #402, #400. Open: #399, #401 (CI running). Council foundation on feat/council in review repair before push. The maintainer finished rating web-4 (\"terminei de dar nota\"): his human file is being recorded (chore/benchmark-web-4-human) and the web-design rules for route entry motion, density and design-system character are being changed (fix/web-design-entry-density), both before web-5. Pending his decision: whether the judge rubric gets a new version that weighs density and design-system quality. Then council wave 2, web-5, and the dev to main release PR for his yes.",
+  "status": "Merged into dev: #402, #400. Open: #399 and #401 (CI running), #403 (web-design: route entry transition, desktop fill, design-system character, from the web-4 human notes), #404 (web-4 human evaluation file). Council foundation plus repair committed on feat/council, second review round running, then push and PR. Judge web-v3 rubric, judge-web-v4 prompt and the human-agreement check in progress on feat/benchmark-judge-web-v3; then re-judge web-4 with it. Standing rule from the maintainer: strong human-judge disagreement re-evaluates the judge, and his ratings always refine the skills, without asking. Then council wave 2, web-5, and the dev to main release PR for his yes.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
