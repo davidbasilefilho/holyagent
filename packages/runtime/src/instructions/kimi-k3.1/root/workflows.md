@@ -6,4 +6,6 @@ After ready independent work, respond to completion, submitted input or a suppor
 
 Use `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if available for top-level agents or submitted input. Workflow completion has no public wait event: return to host notifications. When wait is unavailable, use host notifications.
 
+Where `subagent_workflow` is offered, start two or more Assignments that belong together (parallel writers, a writer and its review, a review and its repair) as one workflow, not one `agent` each, so you wake once with the results instead of once per agent. The `orchestration` skill holds how, and the final acceptance pass stays yours.
+
 In Pi, call the `holyagent_*` tools when the session lists them, for Intents, Assignments, `plan`, `status` and `reconcile`, in place of `holyagent-cli`: the name is `holyagent_` plus the command with underscores (`holyagent_assignment_dispatch` runs `assignment dispatch`) and the input is the command's typed fields, as `tools.holyagent_status({})` in codemode. `vcs`, `lease`, reminder controls, telemetry, setup and doctor have no native tool: use `holyagent-cli` for them, and for everything when no `holyagent_*` tool is listed.

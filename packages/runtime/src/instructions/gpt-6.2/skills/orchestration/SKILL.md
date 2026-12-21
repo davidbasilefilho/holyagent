@@ -27,7 +27,7 @@ Every Assignment goes through `assignment dispatch`:
 
 Fix an evidence gap with a corrected report and close again, or draft a follow-up with `--follow-up-of`.
 
-Use `assignment create`, then `plan`, and start from the route it recommends: it is advice, so size a fan-out to the list and run review and repair per item. Where the host offers a workflow tool, it is the strongest way to orchestrate: when `plan` recommends one, run its two or more Assignments that belong together (parallel writers, writers followed by their independent reviews, a fan-out over a discovered list, or a review and repair round) as one workflow, with the script written inline as Workflow scripts says. Otherwise, or when a route requires it, launch a single specialist and the ready writers `plan` lists directly, each under its own agent type and all started together.
+Use `assignment create`, then `plan`, and start from the route it recommends: it is advice, so size a fan-out to the list and run review and repair per item. Where the host offers a workflow tool, it is the strongest way to orchestrate: when `plan` recommends one, run its two or more Assignments that belong together (parallel writers, writers followed by their independent reviews, a fan-out over a discovered list, or a review and repair round) as one workflow (you wake once with the results instead of once per agent), with the script written inline as Workflow scripts says. Otherwise, or when a route requires it, launch a single specialist and the ready writers `plan` lists directly, each under its own agent type and all started together.
 
 ## Order of work
 
@@ -61,6 +61,8 @@ Pick a specialist whose agent description fits and whose result you can verify, 
   - Exploration, a spike or prototype whose direction is being judged: one read of the change for what would mislead or break it; findings by reading are enough.
   - Routine, ordinary work meant to ship: the whole range with its callers and error paths; each blocker backed by a reproduction or a source trace.
   - Critical, security or trust boundaries, data loss, money, persistent contracts or anything hard to undo: the final head read in full with its surrounding code; each blocker reproduced; an independent reviewer; review rounds until nothing is open.
+- Review sibling items together: variants, endpoints, screens or any items that share criteria. Each writer first runs the applicable design or test checklist on its own item; one independent reviewer then judges the set at the depth above (Exploration for prototypes and variants, Routine for work meant to ship), on the renders (Reviewer.visual) when the work renders and on the code otherwise. A Critical item keeps its own review. The review brief names the depth.
+- Send each supported blocker back to the writer that built the item, resuming it with the host's steering tool, so the repair keeps the context the build paid for. A fresh writer takes over only when that writer is gone and cannot be resumed.
 - Review incrementally, with no cap on rounds. Each round after the first examines the diff since the last reviewed revision plus the open findings. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason), and repeat repair and review until no supported blocker is open.
 
 ## Evidence arbitration

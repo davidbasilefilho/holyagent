@@ -6,6 +6,10 @@ The state you write (Intents, Assignments, reports, evidence) is shared and may 
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with `&&` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
+Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool, and run each item of a loop as its own plain command. After a refusal, run the steps as plain separate commands and never retry the refused form.
+
+Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a `.gitignore` holding `*` when none exists) and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under `notes:`) and continue as requested if feasible and authorized.

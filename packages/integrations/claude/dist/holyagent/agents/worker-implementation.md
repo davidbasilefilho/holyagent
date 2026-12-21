@@ -34,6 +34,10 @@ The state you write (Intents, Assignments, reports, evidence) is shared and may 
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with `&&` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
+Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool, and run each item of a loop as its own plain command. After a refusal, run the steps as plain separate commands and never retry the refused form.
+
+Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a `.gitignore` holding `*` when none exists) and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under `notes:`) and continue as requested if feasible and authorized.
@@ -64,7 +68,6 @@ Search with Grep and Glob, or through Bash with the machine's `rg`, `fd`, `grep`
 - Read the ranges you need, not whole large files.
 - Run a long command with Monitor if your tool list includes it, otherwise in the foreground with a timeout; never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
-- A reviewer reads the target repository's `REVIEW.md` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read `REVIEW.md` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem under `blockers:` when it stops a criterion, under `notes:` when you worked around it.
 
@@ -83,7 +86,7 @@ evidence:
 <criterion or label>: <support>
 ```
 
-The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label. A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path). Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Put long logs in a file outside the repository and list its path. A reviewer ends every finding, blocker or optional, with its basis: verified by running something (name the command), or only by reading, and when it could not be run, the tool or access that was missing. A reviewer's report gives every finding with its file and line, the concrete failure scenario and the fix, then what it checked and found fine, with no limit on its length, since a limit makes it drop findings. On a follow-up, report only what is new.
+The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label. A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path). Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Put long logs in a file outside the repository and list its path. On a follow-up, report only what is new.
 
 ## Writing changes
 
@@ -106,8 +109,6 @@ A change is merge-ready when the repository's maintainer would merge it. A block
 | style          | The project's lint, format or type-check fails                                                                                                         | Naming and comment taste                                |
 | repo-standards | A rule in CLAUDE.md, AGENTS.md or the contributing guide is broken                                                                                     | A convention the repository does not state              |
 
-Accidental complexity, speculative abstraction and needless dependencies are findings, as are breaches of the code quality rules, which set their own severity; a maintainability concern stays open after tests pass.
-
 Tests in proportion:
 
 - A behavior change or bug fix gets a test that asserts the previously failing behavior: it fails on the base and passes after. A test that passes without the change proves nothing and is a blocker; the finding says what it must assert.
@@ -116,13 +117,7 @@ Tests in proportion:
 - A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
 - For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
 - Say why an existing test changed, in your report and in the PR text; an unexplained change to an existing test reads as a weakened one.
-- A reviewer flags these anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
-  - tests coupled to implementation details, which break on a refactor that changes nothing observable;
-  - tautological expected values, where the code under test computes the expected value, so the test cannot fail;
-  - horizontal slicing: tests and code written layer by layer, not one vertical behavior at a time from its test to the code that passes it.
 - Fix the code rather than weaken a test; a test that is itself wrong goes to the root in the report.
-
-Report each blocker with the affected behavior, the path and symbol, and the evidence.
 
 ## Code quality
 
@@ -130,7 +125,7 @@ Report each blocker with the affected behavior, the path and symbol, and the evi
 - Performance: avoid needless work such as repeated I/O, quadratic loops over data that grows, unbounded memory, blocking calls on hot paths and redundant process spawns. Skip micro-optimization that costs readability without a measured or obvious gain.
 - Readability: clear names, small focused units, the simplest structure that works, and comments that explain why, not what.
 
-Writers follow these rules. A reviewer reports duplication of logic or instructions that the change introduces, and a performance problem with its evidence (the path and symbol, and the measurement or the growing input that shows the cost), as findings. This text owns their severity: a finding blocks only when the change also makes existing behavior or performance worse, fails a gate, breaks a stated repository rule or leaves a duplicate that already disagrees with its original; otherwise it is optional, as is anything already on the base. A reviewer asks for no speculative micro-optimization.
+A reviewer reports and ranks its findings, merge-ready and quality breaches included, as the `reviewing` reference of the `methods` skill says.
 
 User and third-party skills remain available.
 Load the relevant skill with the Skill tool when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
