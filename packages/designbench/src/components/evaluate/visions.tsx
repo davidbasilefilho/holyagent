@@ -7,6 +7,7 @@ import { CONDITION_LABELS } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import { HUMAN_GROUP_IDS } from "../../shared/groups.ts"
 import { ConditionMark } from "../outcome.tsx"
+import { useContextOpen } from "../ui/context.ts"
 import { Popover, PopoverClose } from "../ui/popover.tsx"
 import { Segmented } from "../ui/segmented.tsx"
 import { FILTER_LABELS, STATUS_FILTERS, STATUS_LOOK, matches } from "./model.ts"
@@ -57,9 +58,12 @@ export function VisionPicker({
 }) {
   const [filter, setFilter] = useState<StatusFilter>("open")
   const shown = entries.filter((entry) => matches(filter, entry.status))
+  // A right-click on the trigger opens the same list at the pointer.
+  const context = useContextOpen()
 
   return (
     <Popover
+      {...context.popup}
       side="bottom"
       align="start"
       title="Visions"
@@ -67,6 +71,7 @@ export function VisionPicker({
       trigger={
         <button
           type="button"
+          {...context.target}
           className="press inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.875rem] font-semibold whitespace-nowrap text-ink hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-ink/10 data-[popup-open]:bg-ink/8">
           <ConditionMark condition={condition} />
           <span>
