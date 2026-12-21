@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import {
   IconAlertTriangle,
+  IconArchive,
   IconCircleCheck,
   IconCircleDashed,
   IconCircleHalf2,
@@ -120,12 +121,29 @@ export function VerdictBadge({
   return (
     <span
       className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold whitespace-nowrap",
+        "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold tracking-normal whitespace-nowrap",
         verdict === "invalid" ? "bg-fail/10 text-ink" : "bg-ink/6 text-ink",
         className,
       )}>
       {icon[verdict]}
       {VERDICT_WORDS[verdict]}
+    </span>
+  )
+}
+
+/**
+ * The label of a deprecated round: an icon and the word, in the quiet style of the verdict badge so
+ * it never reads as the round's outcome.
+ */
+export function DeprecatedBadge({ className }: { readonly className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-full border border-line-strong px-2.5 text-[0.8125rem] font-semibold whitespace-nowrap text-ink-2",
+        className,
+      )}>
+      <IconArchive aria-hidden size={16} />
+      Deprecated
     </span>
   )
 }
