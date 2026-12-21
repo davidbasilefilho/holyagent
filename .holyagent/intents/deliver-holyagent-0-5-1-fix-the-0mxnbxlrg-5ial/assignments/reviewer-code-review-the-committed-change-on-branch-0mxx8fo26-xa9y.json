@@ -9,7 +9,7 @@
   },
   "slug": "review-the-committed-change-on-branch",
   "objective": "Review the committed change on branch fix/subagent-tiers against dev (git diff e9023fea4 HEAD, leaving out the generated packages/integrations/*/dist* output): a new optional dispatchedTier and raiseReason on the Assignment Specialist record, a raiseTier lifecycle transition and `assignment raise <id> --reason` command, unexplainedRaise and the launch-hook notice, R-FANOUT, the R-ROUTE ending and the extended R-TIERS across six instruction families.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Read-only: /home/user/holyagent-subagent-tiers, the diff e9023fea4..HEAD outside generated dist folders"
   ],
@@ -47,7 +47,45 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T12:09:38.958Z"
+    "startedAt": "2026-12-21T12:09:38.958Z",
+    "finishedAt": "2026-12-21T12:13:18.633Z"
+  },
+  "result": "result: no blocking findings; three optional points (untested reason replacement, direct-work refusal and older-record silence; notice wording for a light-to-default raise; docs/state.md \"both\" wording).\nevidence:\n1: Correctness holds: dispatchedTier recorded at dispatch (lifecycle.ts:70), raise refused unless Running and not direct, repeat replaces, notice only above the dispatched tier with no reason (launch.ts:110-119); 1641 related tests pass.\n2: New tests call public entries with a real state folder and cover notice, no notice with a reason, no notice at or below, refusal for non-Running; gaps named as optional.\n3: Effect, tagged errors, decodeInput with onExcessProperty error, JSDoc, consistent family text and coverage.\nfiles read: the diff outside dist plus lifecycle, launch, args, input and views code.\nfindings with file and line, or none: three optional findings, none blocking.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "No blocking findings; optional points carried into the PR description.",
+    "criteria": [
+      {
+        "criterion": "Correctness: older Assignment records without the new fields still decode; dispatch records dispatchedTier; raise is refused where it should be and replaces a prior reason; the notice fires only for a launch above the dispatched tier with no reason; no path breaks existing launch records or Pi/Codex launches",
+        "support": "Correctness holds: dispatchedTier recorded at dispatch (lifecycle.ts:70), raise refused unless Running and not direct, repeat replaces, notice only above the dispatched tier with no reason (launch.ts:110-119); 1641 related tests pass."
+      },
+      {
+        "criterion": "Tests: the new tests exercise the public entry points with real objects and would fail without the change; any behavior left untested is named",
+        "support": "New tests call public entries with a real state folder and cover notice, no notice with a reason, no notice at or below, refusal for non-Running; gaps named as optional."
+      },
+      {
+        "criterion": "Repository standards (AGENTS.md): Effect and tagged errors, Effect Schema with onExcessProperty error at boundaries, JSDoc on exported items, no try/catch or async in runtime source; instruction text consistent across families and with the requirement lines",
+        "support": "Effect, tagged errors, decodeInput with onExcessProperty error, JSDoc, consistent family text and coverage."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "files read",
+        "support": "the diff outside dist plus lifecycle, launch, args, input and views code."
+      },
+      {
+        "label": "findings with file and line, or none",
+        "support": "three optional findings, none blocking."
+      }
+    ]
+  },
+  "usage": {
+    "input": 38,
+    "cacheRead": 1090910,
+    "cacheWrite": 92252,
+    "output": 11861,
+    "calls": 18,
+    "apiEquivalentUsd": 0.596785
   },
   "createdAt": "2026-12-21T12:09:38.958Z"
 }
