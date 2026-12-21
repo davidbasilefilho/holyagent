@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import {
+  byRoundName,
   compareCommand,
   COMPARISON_FILE,
   describeRepeat,
@@ -633,5 +634,15 @@ describe("the committed rounds", () => {
     expect(text).toContain("HolyAgent timed out")
     expect(text).toContain("HolyAgent has 4 of 5 visions built: vision 5 scored 0")
     expect(text).toContain("tie: gap 9.3 is within the judge's margin of 25")
+  })
+})
+
+describe("round order", () => {
+  test("a two-digit round sorts after a one-digit one, so the newest is last", () => {
+    expect(["2026-12-web-10", "2026-12-web-4", "2026-12-web-9"].toSorted(byRoundName)).toEqual([
+      "2026-12-web-4",
+      "2026-12-web-9",
+      "2026-12-web-10",
+    ])
   })
 })

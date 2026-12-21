@@ -77,6 +77,10 @@ type Known = ReadonlyMap<string, ReadonlySet<string>>
 /** Whether a support says something: emphasis marks, backticks and punctuation alone do not. */
 const HAS_TEXT = /[\p{L}\p{N}]/u
 
+// A criterion number followed by its text restated in parentheses, `1 (the criterion): support`,
+// names the criterion by the number, so a paraphrase inside the parentheses does not hide it.
+const NUMBERED_RESTATEMENT = /^\s*((?:criteri(?:on|a)\s+)?#?\d+)\s*\(.*\)\s*$/is
+
 /**
  * The declared keys an entry belongs to and its support: the entry is `<key>: <support>`, where the
  * key matches declared criteria or labels after normalizing. A key may itself hold colons, so every
@@ -87,10 +91,6 @@ const HAS_TEXT = /[\p{L}\p{N}]/u
  * nothing exactly may still belong to what `fallback` makes of the text before one of its colons,
  * the first colon first.
  */
-// A criterion number followed by its text restated in parentheses, `1 (the criterion): support`,
-// names the criterion by the number, so a paraphrase inside the parentheses does not hide it.
-const NUMBERED_RESTATEMENT = /^\s*((?:criteri(?:on|a)\s+)?#?\d+)\s*\(.*\)\s*$/is
-
 const ownerOf = (
   entry: string,
   known: Known,

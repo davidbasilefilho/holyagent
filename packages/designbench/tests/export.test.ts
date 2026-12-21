@@ -495,3 +495,30 @@ describe("a round's verdict", () => {
     expect(verdictByMargin({ baseline: null, holyagent: 760 })).toBeUndefined()
   })
 })
+
+describe("the persisted rows", () => {
+  // The browser restores rows stored under SCHEMA_VERSION before the network answers, so a row
+  // shape that changes without a bump renders stale rows that lack the new fields and throws.
+  const keyPaths = (value: unknown, at = ""): Array<string> =>
+    value === null || typeof value !== "object" || Array.isArray(value)
+      ? [at]
+      : Object.entries(value).flatMap(([key, inner]) => keyPaths(inner, `${at}.${key}`))
+
+  test("a change to the row shape comes with a new schema version", async () => {
+    const { SCHEMA_VERSION } = await import("../src/db/collections.ts")
+    const bundle = await Effect.runPromise(buildBundle(rounds))
+    const paths = [
+      ...keyPaths(bundle.rounds[0], "round"),
+      ...keyPaths(
+        bundle.runs.find((run) => run.metrics !== null),
+        "run",
+      ),
+    ]
+    const shape = new Bun.CryptoHasher("sha256")
+      .update([...new Set(paths)].toSorted().join("\n"))
+      .digest("hex")
+      .slice(0, 12)
+    // A new shape takes a new version: update both together.
+    expect({ version: SCHEMA_VERSION, shape }).toEqual({ version: 5, shape: "5be41a18c827" })
+  })
+})

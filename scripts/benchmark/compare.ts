@@ -75,12 +75,22 @@ export interface RoundRecord {
 const io = <A>(path: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new BenchmarkFile({ path, cause }) })
 
+/**
+ * Orders round folders by name with their numbers read as numbers, so `2026-12-web-10` follows
+ * `2026-12-web-9` and the newest round is the last one.
+ *
+ * @example
+ *   ;["2026-12-web-10", "2026-12-web-9"].toSorted(byRoundName) // ["2026-12-web-9", "2026-12-web-10"]
+ */
+export const byRoundName = (a: string, b: string): number =>
+  a.localeCompare(b, "en", { numeric: true })
+
 const subfolders = (path: string) =>
   io(path, async () =>
     (await readdir(path, { withFileTypes: true }))
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
-      .toSorted(),
+      .toSorted(byRoundName),
   )
 
 /** Reads the margin the judge's report names ("the 25-point margin"), if it names one. */
