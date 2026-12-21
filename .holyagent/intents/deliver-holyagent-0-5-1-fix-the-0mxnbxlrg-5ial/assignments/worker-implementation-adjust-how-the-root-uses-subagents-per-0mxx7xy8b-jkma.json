@@ -9,7 +9,7 @@
   },
   "slug": "adjust-how-the-root-uses-subagents-per",
   "objective": "Adjust how the root uses subagents, per the maintainer's decision: (1) add R-FANOUT and change the end of R-ROUTE (option 1, several agents on the same open question); (2) stop silent tier escalation: in benchmark round web-4 `assignment dispatch` printed holyagent:default-writer (sonnet, xhigh) for each of the five vision builds, and the root launched holyagent:heavy-writer (opus, high) for all five with no stated or recorded reason, while no light agent ran at all (15 subagents: 5 heavy, 10 default, 0 light; opus was $42.44 of $58.29). Make a move above the dispatched tier need a recorded reason, and make the launch path surface an unexplained change.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/runtime/src/instructions/requirements/skills/orchestration/SKILL.md (R-ROUTE, R-TIERS, new R-FANOUT) and every family's skills/orchestration/SKILL.md, per each family's guide.md",
     "packages/runtime/src/instructions/coverage.ts",
@@ -80,7 +80,65 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-21T11:55:52.332Z"
+    "startedAt": "2026-12-21T11:55:52.332Z",
+    "finishedAt": "2026-12-21T12:08:32.642Z"
+  },
+  "result": "result: R-FANOUT added, R-ROUTE ending changed, R-TIERS extended; dispatch records dispatchedTier, `assignment raise <id> --reason` records a raise reason, and the launch hook notes a launch above the dispatched tier with no reason (context only); all families and generated outputs updated.\nevidence:\n1: R-FANOUT and the R-ROUTE ending in requirements/skills/orchestration/SKILL.md; R-BATCH-MECHANICAL, R-ADAPT-SIZE and R-PARALLEL unchanged.\n2: R-TIERS states the printed agent and tier are the launch default; a higher tier needs a heavy case or a default attempt that fell short, recorded before launch, never caution; light-route work goes to light agents.\n3: agent-launch.ts notice and launch.ts unexplainedRaise; launch-record.test.ts \"a launch above the tier dispatch printed\" failed before (16 pass, 2 fail) and passes after (18/18).\n4: All six families carry the texts; coverage.ts updated; requirements and instructions tests pass.\n5: build exit 0; targeted runtime 506 pass, integrations pass after the plugin test wording update; full suite left to CI.\n6: Only orchestration requirements, launch record and notice, docs, tests and generated outputs changed (plus one native catalog line classifying the new command as CLI-only).\nfiles changed: listed in the specialist report.\nbuild exit code: 0\ntargeted test results: 506 runtime pass, 108 plugin pass, 168 final rerun pass.\nthe failing-then-passing test: launch-record.test.ts, a launch above the tier dispatch printed.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "All six criteria met; optional schema fields keep older records decoding.",
+    "criteria": [
+      {
+        "criterion": "R-FANOUT exists in the orchestration requirements with this meaning: run several agents on the same open-ended question (an unknown cause, a design direction, research with no known path) only when their attempts are independent and take different approaches; size the count to the distinct approaches, never a fixed number; pick or merge the results on evidence. R-ROUTE ends with: fan bounded pieces out to lightweight specialists in parallel (R-PARALLEL); several agents on one open question follow R-FANOUT. R-BATCH-MECHANICAL, R-ADAPT-SIZE and R-PARALLEL are unchanged",
+        "support": "R-FANOUT and the R-ROUTE ending in requirements/skills/orchestration/SKILL.md; R-BATCH-MECHANICAL, R-ADAPT-SIZE and R-PARALLEL unchanged."
+      },
+      {
+        "criterion": "A requirement (R-TIERS extended or a new id) says the agent and tier `assignment dispatch` prints are the launch default; launching a higher tier needs a reason from the heavy cases R-TIERS lists or a default attempt that fell short, recorded on the Assignment before the launch, and never caution alone; work that fits the light route (gate runs, captures, checks against stated requirements, bounded lookups and mechanical edits) goes to light agents",
+        "support": "R-TIERS states the printed agent and tier are the launch default; a higher tier needs a heavy case or a default attempt that fell short, recorded before launch, never caution; light-route work goes to light agents."
+      },
+      {
+        "criterion": "The launch path detects when the launched subagent type differs from the Assignment's dispatched agent: the record keeps both, and when the launch moves to a higher tier with no recorded reason the hook output tells the root so (context only, no block), with a regression test that fails before the change and passes after",
+        "support": "agent-launch.ts notice and launch.ts unexplainedRaise; launch-record.test.ts \"a launch above the tier dispatch printed\" failed before (16 pass, 2 fail) and passes after (18/18)."
+      },
+      {
+        "criterion": "Every family in FAMILIES carries the changed and new requirements in its orchestration skill, worded per its guide.md, and coverage.ts covers each new id in every family",
+        "support": "All six families carry the texts; coverage.ts updated; requirements and instructions tests pass."
+      },
+      {
+        "criterion": "`bunx --no-install mise run build` exits 0 with generated outputs included; targeted tests pass (requirements mirror and coverage, agent-launch tests, skill parity); the full suite is left to CI",
+        "support": "build exit 0; targeted runtime 506 pass, integrations pass after the plugin test wording update; full suite left to CI."
+      },
+      {
+        "criterion": "No unrelated requirement, routing data or benchmark code changes; the dev-server render requirements of PR #397 are not touched",
+        "support": "Only orchestration requirements, launch record and notice, docs, tests and generated outputs changed (plus one native catalog line classifying the new command as CLI-only)."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "files changed",
+        "support": "listed in the specialist report."
+      },
+      {
+        "label": "build exit code",
+        "support": "0"
+      },
+      {
+        "label": "targeted test results",
+        "support": "506 runtime pass, 108 plugin pass, 168 final rerun pass."
+      },
+      {
+        "label": "the failing-then-passing test",
+        "support": "launch-record.test.ts, a launch above the tier dispatch printed."
+      }
+    ]
+  },
+  "usage": {
+    "input": 154,
+    "cacheRead": 9933176,
+    "cacheWrite": 184086,
+    "output": 47159,
+    "calls": 76,
+    "apiEquivalentUsd": 2.20156
   },
   "createdAt": "2026-12-21T11:55:52.332Z"
 }
