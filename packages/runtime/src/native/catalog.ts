@@ -161,6 +161,11 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     reason:
       "Doctor --fix changes installation settings without an equivalent native approval contract.",
   },
+  "render detect": {
+    kind: "unsupported",
+    reason:
+      "Probing for a browser starts the programs the environment names, which a native call has no approval contract for; run `holyagent-cli render detect`.",
+  },
   "browser-server": {
     kind: "unsupported",
     reason: "A long-lived stdio server is not a model tool call.",

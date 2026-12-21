@@ -60,6 +60,13 @@ export type RoleTask = typeof RoleTask.Type
 export const caseInsensitive = <const L extends ReadonlyArray<string>>(
   names: Schema.Literals<L>,
   what: string,
+  /**
+   * Reads a text that is no name by case alone: the name it stands for, or the reason it cannot be
+   * read (an ambiguous short form), which replaces the generic refusal.
+   */
+  reading: (
+    given: string,
+  ) => { readonly name: L[number] } | { readonly refusal: string } | undefined = () => undefined,
 ) =>
   Schema.String.pipe(
     Schema.decodeTo(names, {
@@ -67,26 +74,50 @@ export const caseInsensitive = <const L extends ReadonlyArray<string>>(
         const found = names.literals.find(
           (name) => name.toLowerCase() === given.trim().toLowerCase(),
         )
-        return found === undefined
-          ? Effect.fail(
-              new SchemaIssue.InvalidValue(
-                {
-                  message: `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`,
-                },
-                given,
-              ),
-            )
-          : Effect.succeed(found)
+        if (found !== undefined) return Effect.succeed(found)
+        const read = reading(given)
+        if (read !== undefined && "name" in read) return Effect.succeed(read.name)
+        return Effect.fail(
+          new SchemaIssue.InvalidValue(
+            {
+              message:
+                read?.refusal ??
+                `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`,
+            },
+            given,
+          ),
+        )
       }),
       encode: SchemaGetter.transform((name: L[number]) => name),
     }),
   )
 
 /**
- * A `Role.task` id as it is given: any case (see {@link caseInsensitive}), decoded to
- * {@link RoleTask}.
+ * Reads a role given as the task alone (`implementation` for `Worker.implementation`) when exactly
+ * one specialist has that task; a task several roles share (`visual`, `lookup`) is refused with the
+ * specialists it could mean. Nothing for a text that is no task name, and for a full id, which
+ * {@link caseInsensitive} reads by case.
+ *
+ * @example
+ *   roleTaskReading("implementation") // { name: "Worker.implementation" }
  */
-export const RoleTaskName = caseInsensitive(RoleTask, "Role")
+export const roleTaskReading = (
+  given: string,
+): { readonly name: RoleTask } | { readonly refusal: string } | undefined => {
+  const task = given.trim().toLowerCase()
+  const fits = RoleTask.literals.filter((name) => name.slice(name.indexOf(".") + 1) === task)
+  const [only] = fits
+  if (only === undefined) return undefined
+  return fits.length === 1
+    ? { name: only }
+    : { refusal: `Role "${given}" fits ${fits.join(" and ")}; give the full Role.task` }
+}
+
+/**
+ * A `Role.task` id as it is given: any case (see {@link caseInsensitive}), or the task alone when
+ * one specialist has it (see {@link roleTaskReading}), decoded to {@link RoleTask}.
+ */
+export const RoleTaskName = caseInsensitive(RoleTask, "Role", roleTaskReading)
 
 /** Model alias a specialist is pinned to. */
 export const Model = Schema.Literals(["haiku", "sonnet"])

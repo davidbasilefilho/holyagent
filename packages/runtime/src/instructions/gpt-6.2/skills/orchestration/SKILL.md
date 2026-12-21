@@ -21,9 +21,9 @@ Start an Assignment before its work begins and close it when its report or end i
 
 Every Assignment goes through `assignment dispatch`:
 
-1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. State with `--role`, in one phrase of your own such as "security reviewer for the setup undo paths", the role the agent will have. It writes the brief and returns a `prompt` value alongside the agent, model and effort. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.
+1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. Several ready Assignments start in one call with a repeated `--id` or `--file <path>` of dispatch inputs, one launch each. State with `--role`, in one phrase of your own such as "security reviewer for the setup undo paths", the role the agent will have. It writes the brief and returns a `prompt` value alongside the agent, model and effort. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.
 2. Launch a single specialist with the host's agent tool. A launcher that records a spawn says so in its result; otherwise run `assignment record <id> --agent <agent-id>`, with the host prefix `holyagent-cli help assignment` names (`--failed` on launch failure).
-3. Close with `assignment close <id> --outcome <o> --report-file <path>`. Use the original report file, or save the notice's report text verbatim if no file exists. Add `--accept "<rationale>"` once its evidence holds.
+3. Close with `assignment close <id> --outcome <o> --report-file <path>` (in Claude Code `--from-agent` reads the agent's own final report instead, so nothing is retyped). Use the original report file, or save the notice's report text verbatim if no file exists. Add `--accept "<rationale>"` once its evidence holds.
 
 Fix an evidence gap with a corrected report and close again, or draft a follow-up with `--follow-up-of`.
 

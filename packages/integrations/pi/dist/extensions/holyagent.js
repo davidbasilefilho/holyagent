@@ -13302,16 +13302,31 @@ var RoleTask = Literals([
   "Reviewer.security",
   "Reviewer.artifact"
 ]);
-var caseInsensitive = (names, what) => String6.pipe(decodeTo2(names, {
+var caseInsensitive = (names, what, reading = () => {
+  return;
+}) => String6.pipe(decodeTo2(names, {
   decode: transformEffect((given) => {
     const found = names.literals.find((name) => name.toLowerCase() === given.trim().toLowerCase());
-    return found === undefined ? fail5(new InvalidValue({
-      message: `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
-    }, given)) : succeed6(found);
+    if (found !== undefined)
+      return succeed6(found);
+    const read = reading(given);
+    if (read !== undefined && "name" in read)
+      return succeed6(read.name);
+    return fail5(new InvalidValue({
+      message: read?.refusal ?? `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
+    }, given));
   }),
   encode: transform((name) => name)
 }));
-var RoleTaskName = caseInsensitive(RoleTask, "Role");
+var roleTaskReading = (given) => {
+  const task = given.trim().toLowerCase();
+  const fits = RoleTask.literals.filter((name) => name.slice(name.indexOf(".") + 1) === task);
+  const [only] = fits;
+  if (only === undefined)
+    return;
+  return fits.length === 1 ? { name: only } : { refusal: `Role "${given}" fits ${fits.join(" and ")}; give the full Role.task` };
+};
+var RoleTaskName = caseInsensitive(RoleTask, "Role", roleTaskReading);
 var Model = Literals(["haiku", "sonnet"]);
 var Tier = Literals(["light", "default", "heavy"]);
 var AgentModel = Literals(["haiku", "sonnet", "opus"]);
@@ -16365,8 +16380,9 @@ var spawn = (program, args, options) => callback2((resume) => {
   child.stderr?.on("data", keep(stderr));
   child.stdin?.on("error", () => {});
   child.once("error", (cause) => resume(die3(cause)));
-  child.once(options.discard === true ? "exit" : "close", (code) => resume(succeed6({
+  child.once(options.discard === true ? "exit" : "close", (code, signal) => resume(succeed6({
     code: code ?? -1,
+    ...signal === null ? {} : { signal },
     stdout: Buffer.concat(stdout),
     stderr: Buffer.concat(stderr).toString("utf8"),
     ...truncated ? { truncated: true } : {}
@@ -19243,8 +19259,76 @@ var activeCooldowns = (directory, now) => gen2(function* () {
 });
 
 init_dist();
+import { readdir as readdir6, rm as rm9 } from "node:fs/promises";
+import { join as join13 } from "node:path";
+var LaunchNote = Struct({
+  assignmentId: AssignmentId,
+  agentId: AgentId,
+  model: AgentModel,
+  effort: LaunchEffort,
+  tier: optionalKey2(Tier),
+  kind: optionalKey2(AgentKind)
+});
+var launchesFolder = (directory) => localFile(directory, "launches");
+var noteFile = (directory, assignmentId) => join13(launchesFolder(directory), `${assignmentId}.json`);
+var writeLaunchNote = (directory, note) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(LaunchNote, note)), flatMap2((text) => commitFile(noteFile(directory, note.assignmentId), text).pipe(retry2({ schedule: spaced("25 millis"), times: 3 }))));
+var pendingLaunches = (directory) => gen2(function* () {
+  const folder = launchesFolder(directory);
+  const names = yield* io(folder, () => readdir6(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
+  const read = [];
+  for (const name of names.filter((item) => item.endsWith(".json")).toSorted()) {
+    const text = yield* readText(join13(folder, name)).pipe(orElseSucceed2(() => {
+      return;
+    }));
+    if (text === undefined)
+      continue;
+    const note = yield* decodeUnknownEffect2(fromJsonString2(LaunchNote), {
+      onExcessProperty: "error"
+    })(text).pipe(orElseSucceed2(() => {
+      return;
+    }));
+    if (note !== undefined && `${note.assignmentId}.json` === name)
+      read.push({ note, text });
+  }
+  return read;
+});
+var overlayLaunches = (project, registry, pending) => gen2(function* () {
+  let current = project;
+  let bound = registry;
+  const recorded = [];
+  for (const { note } of pending) {
+    const done = yield* record2(current, bound, note.assignmentId, {
+      launched: true,
+      agentId: note.agentId,
+      model: note.model,
+      effort: note.effort,
+      ...note.tier === undefined ? {} : { tier: note.tier },
+      ...note.kind === undefined ? {} : { kind: note.kind }
+    }).pipe(match4({
+      onFailure: () => {
+        return;
+      },
+      onSuccess: (result) => result
+    }));
+    if (done === undefined)
+      continue;
+    current = {
+      ...current,
+      assignments: current.assignments.map((row) => row.id === done.assignment.id ? done.assignment : row)
+    };
+    bound = done.registry;
+    recorded.push(done.assignment);
+  }
+  return { project: current, registry: bound, recorded, seen: pending };
+});
+var discardLaunchNotes = (directory, seen) => forEach2(seen, ({ note, text }) => {
+  const file = noteFile(directory, note.assignmentId);
+  return readText(file).pipe(flatMap2((now) => now === text ? io(file, () => rm9(file, { force: true })) : void_3), ignore2);
+}, { discard: true });
+
+init_dist();
 import { lstat as lstat7, realpath as realpath5 } from "node:fs/promises";
-import { basename as basename4, dirname as dirname7, isAbsolute as isAbsolute5, join as join13, resolve as resolve6, sep as sep3 } from "node:path";
+import { basename as basename4, dirname as dirname7, isAbsolute as isAbsolute5, join as join14, resolve as resolve6, sep as sep3 } from "node:path";
 var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) => {
   if (!hasCode(error.cause, "ENOENT"))
     return fail5(new InvalidDraft({
@@ -19259,7 +19343,7 @@ var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) 
       return fail5(new InvalidDraft({
         message: `Cannot inspect operational target ${path}: ${problem.message}`
       }));
-    return canonical2(dirname7(path)).pipe(map5((parent) => join13(parent, basename4(path))));
+    return canonical2(dirname7(path)).pipe(map5((parent) => join14(parent, basename4(path))));
   }));
 }));
 var comparable2 = (path) => resolve6(path).split(sep3).join("/").toLowerCase();
@@ -19305,8 +19389,8 @@ var validateOperationalResources = (resources, worktrees, gitDirectory) => gen2(
 });
 
 init_dist();
-import { readdir as readdir6, rm as rm9 } from "node:fs/promises";
-import { join as join14 } from "node:path";
+import { readdir as readdir7, rm as rm10 } from "node:fs/promises";
+import { join as join15 } from "node:path";
 var ProviderQuota = Struct({
   provider: String6,
   at: String6,
@@ -19377,16 +19461,16 @@ var parseQuotaReset = (provider, headers, now) => {
   };
 };
 var quotaFolder = (directory) => localFile(directory, "quota");
-var quotaFile = (directory, provider) => join14(quotaFolder(directory), `${provider.replace(/[^A-Za-z0-9._-]/g, "_")}.json`);
+var quotaFile = (directory, provider) => join15(quotaFolder(directory), `${provider.replace(/[^A-Za-z0-9._-]/g, "_")}.json`);
 var writeProviderQuota = (directory, quota) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(ProviderQuota, quota)), flatMap2((text) => commitFile(quotaFile(directory, quota.provider), text)));
 var activeQuotas = (directory, now) => gen2(function* () {
   const folder = quotaFolder(directory);
-  const names = yield* io(folder, () => readdir6(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), orElseSucceed2(() => []));
+  const names = yield* io(folder, () => readdir7(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), orElseSucceed2(() => []));
   const found = yield* forEach2(names.filter((name) => name.endsWith(".json")).toSorted(), (name) => {
-    const file = join14(folder, name);
+    const file = join15(folder, name);
     return readText(file).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(ProviderQuota), {
       onExcessProperty: "error"
-    })(text)), flatMap2((entry) => entry === undefined || Date.parse(entry.resetAt) > now.getTime() ? succeed6(entry) : io(file, () => rm9(file, { force: true })).pipe(as2(undefined))), orElseSucceed2(() => {
+    })(text)), flatMap2((entry) => entry === undefined || Date.parse(entry.resetAt) > now.getTime() ? succeed6(entry) : io(file, () => rm10(file, { force: true })).pipe(as2(undefined))), orElseSucceed2(() => {
       return;
     }));
   });
@@ -19394,24 +19478,24 @@ var activeQuotas = (directory, now) => gen2(function* () {
 });
 
 init_dist();
-import { readdir as readdir7, readFile as readFile6, stat as stat5 } from "node:fs/promises";
-import { join as join16 } from "node:path";
+import { readdir as readdir8, readFile as readFile6, stat as stat5 } from "node:fs/promises";
+import { join as join17 } from "node:path";
 
 import { homedir as homedir2 } from "node:os";
-import { join as join15 } from "node:path";
+import { join as join16 } from "node:path";
 var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== "");
 var nativeEnvValue = (env, key, platform = process.platform) => env[key] ?? (platform === "win32" ? Object.entries(env).find(([name]) => name.toUpperCase() === key.toUpperCase())?.[1] : undefined);
 var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
 var homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback();
 var nativeUserHome = (env, fallback = homedir2) => (process.platform === "win32" ? firstNonEmpty2(nativeEnvValue(env, "USERPROFILE"), nativeEnvValue(env, "HOME")) : firstNonEmpty2(env.HOME)) ?? fallback();
-var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join15(nativeUserHome(env, home), ".claude");
+var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join16(nativeUserHome(env, home), ".claude");
 var userFiles = (env) => {
   const home = homeDirectory2(env);
   const claudeDir = claudeConfigDirectory(env);
   return {
     claudeDir,
-    settings: join15(claudeDir, "settings.json"),
-    ctx7Credentials: join15(home, ".config", "context7", "credentials.json")
+    settings: join16(claudeDir, "settings.json"),
+    ctx7Credentials: join16(home, ".config", "context7", "credentials.json")
   };
 };
 
@@ -19491,32 +19575,105 @@ var measureClaudeTranscript = (text, price) => {
     ...unpriced === 0 ? {} : { unpricedCalls: unpriced }
   };
 };
+var Block = Struct({
+  type: String6,
+  text: optional2(String6),
+  name: optional2(String6),
+  input: optional2(Unknown2)
+});
+var ContentLine = Struct({
+  type: String6,
+  isApiErrorMessage: optional2(Boolean3),
+  message: optional2(Struct({
+    id: optional2(String6),
+    content: optional2(Union2([String6, ArraySchema(Block)]))
+  }))
+});
+var decodeContent = decodeUnknownOption2(fromJsonString2(ContentLine));
+var HANDBACK_TOOL = "SubagentHandback";
+var handbackMessage = decodeUnknownOption2(Struct({ message: String6 }));
+var isNewMessage = (content) => typeof content === "string" || (content ?? []).some(({ type }) => type === "text");
+var finalClaudeReport = (text) => {
+  const lines = text.split(`
+`);
+  let id;
+  let started = false;
+  const texts = [];
+  let handback;
+  let working = false;
+  for (let at = lines.length - 1;at >= 0; at--) {
+    const line = lines[at] ?? "";
+    const assistant = line.includes('"assistant"');
+    if (!assistant && (started || !line.includes('"user"')))
+      continue;
+    const decoded = decodeContent(line);
+    if (decoded._tag === "None")
+      continue;
+    if (decoded.value.type === "user") {
+      if (!started && isNewMessage(decoded.value.message?.content))
+        return;
+      continue;
+    }
+    if (decoded.value.type !== "assistant")
+      continue;
+    if (!started && decoded.value.isApiErrorMessage === true)
+      return;
+    const { message } = decoded.value;
+    const content = message?.content;
+    const blocks = typeof content === "string" ? [{ type: "text", text: content }] : content ?? [];
+    if (!started && !blocks.some(({ type }) => type === "text" || type === "tool_use"))
+      continue;
+    if (started && (message?.id === undefined || message.id !== id))
+      break;
+    started = true;
+    id = message?.id;
+    for (const block of blocks.toReversed()) {
+      if (block.type === "text" && block.text !== undefined)
+        texts.unshift(block.text);
+      else if (block.type === "tool_use") {
+        const given = block.name === HANDBACK_TOOL ? handbackMessage(block.input) : undefined;
+        if (given?._tag === "Some")
+          handback ??= given.value.message;
+        else
+          working = true;
+      }
+    }
+    if (id === undefined)
+      break;
+  }
+  if (handback !== undefined)
+    return handback.trim() === "" ? undefined : handback;
+  const joined = texts.join(`
+
+`).trim();
+  return working || joined === "" ? undefined : joined;
+};
 var MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
 var MAX_SEARCHED_SESSIONS = 5000;
 var SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 var isFile = (path) => tryPromise2(() => stat5(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false));
-var names = (folder) => tryPromise2(() => readdir7(folder)).pipe(orElseSucceed2(() => []));
+var names = (folder) => tryPromise2(() => readdir8(folder)).pipe(orElseSucceed2(() => []));
 var claudeAgentTranscript = (env, agentId) => gen2(function* () {
   if (!SAFE_ID.test(agentId))
     return;
-  const projects = join16(claudeConfigDirectory(env), "projects");
+  const projects = join17(claudeConfigDirectory(env), "projects");
   const file = `agent-${agentId}.jsonl`;
   const folders = yield* names(projects);
   const current = env.CLAUDE_CODE_SESSION_ID?.trim();
   if (current !== undefined && SAFE_ID.test(current))
     for (const folder of folders) {
-      const path = join16(projects, folder, current, "subagents", file);
+      const path = join17(projects, folder, current, "subagents", file);
       if (yield* isFile(path))
         return path;
     }
   let searched = 0;
   for (const folder of folders) {
-    const sessions = (yield* names(join16(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
+    const sessions = (yield* names(join17(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
     searched += sessions.length;
     if (searched > MAX_SEARCHED_SESSIONS)
       return;
     const found = yield* forEach2(sessions, (session) => {
-      const path = join16(projects, folder, session, "subagents", file);
+      const path = join17(projects, folder, session, "subagents", file);
       return isFile(path).pipe(map5((there) => there ? path : undefined));
     }, { concurrency: 16 });
     const hit = found.find((path) => path !== undefined);
@@ -19538,15 +19695,25 @@ var measureClaudeAgent = (env, agentId) => gen2(function* () {
   const text = yield* tryPromise2(() => readFile6(path, "utf8"));
   return measureClaudeTranscript(text, yield* pricer);
 }).pipe(catchCause2(() => succeed6(undefined)));
+var claudeAgentReport = (env, agentId) => gen2(function* () {
+  const path = yield* claudeAgentTranscript(env, agentId);
+  if (path === undefined)
+    return { missing: "unavailable" };
+  const size = (yield* tryPromise2(() => stat5(path))).size;
+  if (size > MAX_TRANSCRIPT_BYTES)
+    return { missing: "unavailable" };
+  const report = finalClaudeReport(yield* tryPromise2(() => readFile6(path, "utf8")));
+  return report === undefined ? { missing: "unfinished" } : { report };
+}).pipe(catchCause2(() => succeed6({ missing: "unavailable" })));
 
 init_dist();
-import { isAbsolute as isAbsolute6, join as join17, resolve as resolve7 } from "node:path";
+import { isAbsolute as isAbsolute6, join as join18, resolve as resolve7 } from "node:path";
 var artifactFile = (context, root, directory, kind, id) => spawn("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
   cwd: root,
   env: gitEnvironment(context.env)
 }).pipe(catchDefect2(() => succeed6({ code: -1, stdout: new Uint8Array, stderr: "" })), map5(({ code, stdout }) => {
   const common = new TextDecoder().decode(stdout).trim();
-  return code === 0 && isAbsolute6(common) ? join17(resolve7(common), "holyagent", kind, `${id}.md`) : localFile(directory, `${kind}/${id}.md`);
+  return code === 0 && isAbsolute6(common) ? join18(resolve7(common), "holyagent", kind, `${id}.md`) : localFile(directory, `${kind}/${id}.md`);
 }));
 
 init_dist();
@@ -19722,74 +19889,6 @@ var PullRecord = Struct({
   created: Boolean3,
   recordedAt: Timestamp
 });
-
-init_dist();
-import { readdir as readdir8, rm as rm10 } from "node:fs/promises";
-import { join as join18 } from "node:path";
-var LaunchNote = Struct({
-  assignmentId: AssignmentId,
-  agentId: AgentId,
-  model: AgentModel,
-  effort: LaunchEffort,
-  tier: optionalKey2(Tier),
-  kind: optionalKey2(AgentKind)
-});
-var launchesFolder = (directory) => localFile(directory, "launches");
-var noteFile = (directory, assignmentId) => join18(launchesFolder(directory), `${assignmentId}.json`);
-var writeLaunchNote = (directory, note) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(LaunchNote, note)), flatMap2((text) => commitFile(noteFile(directory, note.assignmentId), text).pipe(retry2({ schedule: spaced("25 millis"), times: 3 }))));
-var pendingLaunches = (directory) => gen2(function* () {
-  const folder = launchesFolder(directory);
-  const names = yield* io(folder, () => readdir8(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
-  const read = [];
-  for (const name of names.filter((item) => item.endsWith(".json")).toSorted()) {
-    const text = yield* readText(join18(folder, name)).pipe(orElseSucceed2(() => {
-      return;
-    }));
-    if (text === undefined)
-      continue;
-    const note = yield* decodeUnknownEffect2(fromJsonString2(LaunchNote), {
-      onExcessProperty: "error"
-    })(text).pipe(orElseSucceed2(() => {
-      return;
-    }));
-    if (note !== undefined && `${note.assignmentId}.json` === name)
-      read.push({ note, text });
-  }
-  return read;
-});
-var overlayLaunches = (project, registry, pending) => gen2(function* () {
-  let current = project;
-  let bound = registry;
-  const recorded = [];
-  for (const { note } of pending) {
-    const done = yield* record2(current, bound, note.assignmentId, {
-      launched: true,
-      agentId: note.agentId,
-      model: note.model,
-      effort: note.effort,
-      ...note.tier === undefined ? {} : { tier: note.tier },
-      ...note.kind === undefined ? {} : { kind: note.kind }
-    }).pipe(match4({
-      onFailure: () => {
-        return;
-      },
-      onSuccess: (result) => result
-    }));
-    if (done === undefined)
-      continue;
-    current = {
-      ...current,
-      assignments: current.assignments.map((row) => row.id === done.assignment.id ? done.assignment : row)
-    };
-    bound = done.registry;
-    recorded.push(done.assignment);
-  }
-  return { project: current, registry: bound, recorded, seen: pending };
-});
-var discardLaunchNotes = (directory, seen) => forEach2(seen, ({ note, text }) => {
-  const file = noteFile(directory, note.assignmentId);
-  return readText(file).pipe(flatMap2((now) => now === text ? io(file, () => rm10(file, { force: true })) : void_3), ignore2);
-}, { discard: true });
 
 init_dist();
 import { lstat as lstat8, mkdir as mkdir8, readdir as readdir9, readFile as readFile7, rename as rename8, rm as rm11, rmdir as rmdir2 } from "node:fs/promises";
@@ -20113,6 +20212,7 @@ class Shell extends Service()("holyagent/Shell") {
           exitCode: result.code,
           stdout: new TextDecoder().decode(result.stdout),
           stderr: result.stderr,
+          ...result.signal === undefined ? {} : { signal: result.signal },
           ...result.truncated === true ? { truncated: true } : {}
         })), catchDefect2((error) => succeed6({ exitCode: 127, stdout: "", stderr: String(error) })));
       }
@@ -21271,7 +21371,8 @@ var schemas = {
     outcome: Literals(["success", "failure", "errored", "interrupted", "stopped"]),
     accept: optionalKey2(String6),
     report: optionalKey2(String6),
-    reportJson: optionalKey2(JsonReport)
+    reportJson: optionalKey2(JsonReport),
+    fromAgent: optionalKey2(Boolean3)
   }),
   accept: Struct({
     id: AssignmentId,
@@ -21482,15 +21583,35 @@ var record3 = (context, input) => gen2(function* () {
   })).pipe(map5(({ assignment }) => assignment)));
 });
 var spentBy = (context, found) => context.host !== "claude" || found.usage !== undefined || found.specialist?.agentId === undefined ? succeed6(undefined) : measureClaudeAgent(context.env, found.specialist.agentId);
+var agentsReport = (context, id, required) => withState(context, "assignment.show", "ifPresent", ({ directory, read }) => gen2(function* () {
+  const found = yield* read(directory).pipe(flatMap2(({ project }) => findAssignment(project, id)));
+  const refuse = (reason) => required ? fail5(new InvalidDraft({
+    message: `--from-agent cannot read the report of ${id}: ${reason}. Pass the report with --report-file`
+  })) : succeed6(undefined);
+  if (context.host !== "claude")
+    return yield* refuse(`only a Claude Code agent's transcript is read, and this is the ${context.host} host`);
+  const agentId = found.specialist?.agentId;
+  if (agentId === undefined)
+    return yield* refuse(found.specialist?.direct === true ? "it ran as the root's direct work, which has no agent" : "no agent is recorded for it (the launch hook or `assignment record` records one)");
+  const returned = yield* claudeAgentReport(context.env, agentId);
+  if ("report" in returned)
+    return returned.report;
+  return yield* refuse(returned.missing === "unfinished" ? `agent ${agentId} has returned no final report yet` : `agent ${agentId} has no readable transcript here (a workflow's agent has none)`);
+}));
 var close2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.close, homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env));
   if (request.report !== undefined && request.reportJson !== undefined)
     return yield* new InvalidDraft({ message: "Provide report or reportJson, not both" });
+  if (request.fromAgent === true && (request.report !== undefined || request.reportJson !== undefined))
+    return yield* new InvalidDraft({
+      message: "Provide the report or fromAgent, not both"
+    });
+  const fromAgent = request.fromAgent === true ? yield* agentsReport(context, request.id, request.outcome === "success") : undefined;
   if (request.accept !== undefined && (request.outcome !== "success" || request.reportJson !== undefined && request.reportJson.status !== "done"))
     return yield* new InvalidDraft({
       message: `--accept needs a report with status done, but the report says ${request.reportJson?.status ?? request.outcome}`
     });
-  const report = request.reportJson === undefined ? request.report ?? "" : renderJsonReport(request.reportJson);
+  const report = request.reportJson === undefined ? request.report ?? (fromAgent === undefined ? "" : homeAsTildeIn({ report: fromAgent }, ["report"], context.env).report) : renderJsonReport(request.reportJson);
   if (request.outcome === "success" && report.trim() === "")
     return yield* new InvalidDraft({ message: "Successful work needs a report" });
   const outcome = request.outcome === "success" ? "Succeeded" : request.outcome === "interrupted" || request.outcome === "stopped" ? "Cancelled" : "Failed";
@@ -42179,6 +42300,10 @@ var CAPABILITIES2 = {
   doctor: {
     kind: "unsupported",
     reason: "Doctor --fix changes installation settings without an equivalent native approval contract."
+  },
+  "render detect": {
+    kind: "unsupported",
+    reason: "Probing for a browser starts the programs the environment names, which a native call has no approval contract for; run `holyagent-cli render detect`."
   },
   "browser-server": {
     kind: "unsupported",

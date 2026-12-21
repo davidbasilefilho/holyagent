@@ -7110,16 +7110,31 @@ var RoleTask = Literals([
   "Reviewer.security",
   "Reviewer.artifact"
 ]);
-var caseInsensitive = (names, what) => String5.pipe(decodeTo2(names, {
+var caseInsensitive = (names, what, reading = () => {
+  return;
+}) => String5.pipe(decodeTo2(names, {
   decode: transformEffect((given) => {
     const found = names.literals.find((name) => name.toLowerCase() === given.trim().toLowerCase());
-    return found === undefined ? fail5(new InvalidValue({
-      message: `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
-    }, given)) : succeed5(found);
+    if (found !== undefined)
+      return succeed5(found);
+    const read = reading(given);
+    if (read !== undefined && "name" in read)
+      return succeed5(read.name);
+    return fail5(new InvalidValue({
+      message: read?.refusal ?? `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
+    }, given));
   }),
   encode: transform((name) => name)
 }));
-var RoleTaskName = caseInsensitive(RoleTask, "Role");
+var roleTaskReading = (given) => {
+  const task = given.trim().toLowerCase();
+  const fits = RoleTask.literals.filter((name) => name.slice(name.indexOf(".") + 1) === task);
+  const [only] = fits;
+  if (only === undefined)
+    return;
+  return fits.length === 1 ? { name: only } : { refusal: `Role "${given}" fits ${fits.join(" and ")}; give the full Role.task` };
+};
+var RoleTaskName = caseInsensitive(RoleTask, "Role", roleTaskReading);
 var Model = Literals(["haiku", "sonnet"]);
 var Tier = Literals(["light", "default", "heavy"]);
 var AgentModel = Literals(["haiku", "sonnet", "opus"]);
