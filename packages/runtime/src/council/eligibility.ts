@@ -5,7 +5,7 @@ import type { MemberStatus } from "@holyagent/core/council/members.ts"
 import { CouncilRole } from "@holyagent/core/domain/council.ts"
 import { Effect, Option } from "effect"
 
-import { providerReadiness } from "../pi/readiness.ts"
+import { outputDetail, providerReadiness } from "../pi/readiness.ts"
 import { homeDirectory } from "../setup/environment.ts"
 import { INTEGRATION_LABELS } from "../setup/integration.ts"
 import { projectRoots } from "../setup/scope.ts"
@@ -77,7 +77,7 @@ const notLoggedIn = (
     if (Option.isNone(answer)) return silent
     if (answer.value.exitCode === 0) return undefined
     return answer.value.exitCode === 127
-      ? `${command} could not be started: ${answer.value.stderr.trim() || "no error was printed"}`
+      ? `${command} could not be started: ${outputDetail(answer.value, "no error was printed")}`
       : `not logged in (\`${command} ${args.join(" ")}\` exited ${answer.value.exitCode}): run \`${login}\``
   })
 

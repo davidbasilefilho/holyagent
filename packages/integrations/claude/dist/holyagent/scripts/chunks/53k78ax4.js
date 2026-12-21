@@ -19,14 +19,14 @@ import {
   CouncilRole,
   loadConfig,
   hint
-} from "./82h6bpjx.js";
+} from "./s33qzk6d.js";
 import {
   projectRoots
-} from "./affdfgyb.js";
+} from "./h483w37e.js";
 import {
   PROVIDERS2,
   providerProfile
-} from "./ryv4xej9.js";
+} from "./jw6j1g1b.js";
 import {
   runCommand,
   which
@@ -251,7 +251,7 @@ var notLoggedIn = (integration, config, env) => gen(function* () {
     return silent;
   if (answer.value.exitCode === 0)
     return;
-  return answer.value.exitCode === 127 ? `${command} could not be started: ${answer.value.stderr.trim() || "no error was printed"}` : `not logged in (\`${command} ${args.join(" ")}\` exited ${answer.value.exitCode}): run \`${login}\``;
+  return answer.value.exitCode === 127 ? `${command} could not be started: ${outputDetail(answer.value, "no error was printed")}` : `not logged in (\`${command} ${args.join(" ")}\` exited ${answer.value.exitCode}): run \`${login}\``;
 });
 var eligibility = (integration, options) => gen(function* () {
   const label = INTEGRATION_LABELS[integration];

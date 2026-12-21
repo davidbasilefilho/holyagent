@@ -43,6 +43,8 @@ describe("a council step", () => {
     // A step that is still running has no end yet.
     const { finishedAt: _, ...running } = step({ outcome: "stopped" })
     expect(decodeStep(running)).not.toHaveProperty("finishedAt")
+    // An instant step ends when it starts.
+    expect(decodeStep(step({ finishedAt: NOW }))).toHaveProperty("finishedAt", NOW)
   })
 
   test.each([
@@ -53,6 +55,10 @@ describe("a council step", () => {
     ["an empty result", { result: "" }],
     ["a field it does not have", { cost: 1 }],
     ["a start that is no time", { startedAt: "yesterday" }],
+    ["an empty provider", { launch: { ...step().launch, provider: "" } }],
+    ["an empty model", { launch: { ...step().launch, model: " " } }],
+    ["an empty effort", { launch: { ...step().launch, effort: "" } }],
+    ["an end before the start", { finishedAt: "2026-01-02T11:59:59.000Z" }],
   ])("refuses %s", (_, over) => {
     expect(() => decodeStep(step(over))).toThrow()
   })

@@ -48,7 +48,7 @@ import {
   CODEX_CLOUD_SETUP_COMMAND,
   cloudFix,
   CACHE_TTLS
-} from "./82h6bpjx.js";
+} from "./s33qzk6d.js";
 import"./256sfbhc.js";
 import"./qyx90ddz.js";
 import {
@@ -72,12 +72,12 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./y9v95d33.js";
+} from "./nnkwfzbb.js";
 import"./wvcssewc.js";
 import {
   inCloudSession,
   enabledPiProviders
-} from "./ryv4xej9.js";
+} from "./jw6j1g1b.js";
 import {
   isBun,
   sha256Hex,
@@ -105,7 +105,7 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./9whhynab.js";
+} from "./53k78ax4.js";
 import {
   SetupFailure,
   errorMessage,
@@ -116,7 +116,7 @@ import {
   installedScope,
   scopeNotices,
   describeScope
-} from "./affdfgyb.js";
+} from "./h483w37e.js";
 import {
   FORM_CHOICES,
   hasDisplay,
@@ -148,7 +148,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./9by6602c.js";
+} from "./xh63y0k8.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -184,7 +184,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./tdaa63vz.js";
+} from "./t60zyw75.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
 import {
@@ -5590,7 +5590,9 @@ var councilChoice = fn("councilChoice")(function* (args, usage) {
     return enable === undefined ? {} : { enable };
   const members = [];
   for (const entry of list.split(",").map((word) => word.trim())) {
-    const [integration = "", roles] = entry.split(":");
+    const [integration = "", roles, ...extra] = entry.split(":");
+    if (extra.length > 0)
+      return yield* fail(`Invalid value for --council-members: ${JSON.stringify(entry)} has more than one ":"; write <integration>[:<role>+<role>]`);
     if (!INTEGRATIONS2.includes(integration))
       return yield* fail(`Invalid value for --council-members: ${JSON.stringify(entry)} names no integration; use ${INTEGRATIONS2.join(", ")}`);
     const named = roles === undefined ? undefined : roles.split("+").map((word) => word.trim());

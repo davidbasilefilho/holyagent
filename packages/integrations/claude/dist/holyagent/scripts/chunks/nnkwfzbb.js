@@ -166,9 +166,10 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./82h6bpjx.js";
+} from "./s33qzk6d.js";
 import {
-  CODEX_ROUTES
+  CODEX_ROUTES,
+  screenRoute
 } from "./256sfbhc.js";
 import {
   pathProblem,
@@ -193,7 +194,7 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./ryv4xej9.js";
+} from "./jw6j1g1b.js";
 import {
   isBun,
   spawnProcess,
@@ -212,7 +213,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./9whhynab.js";
+} from "./53k78ax4.js";
 import {
   SetupFailure,
   errorMessage
@@ -221,7 +222,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./affdfgyb.js";
+} from "./h483w37e.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -260,7 +261,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./9by6602c.js";
+} from "./xh63y0k8.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -5496,6 +5497,7 @@ var reviewRowOf = (roleTask) => roleTask.startsWith("Reviewer.") ? roleTask : ro
 var rowOf = (target) => target.role === "opine" ? "root" : target.role === "delegate" ? target.roleTask : reviewRowOf(target.roleTask);
 var memberLaunch = (config, member, target) => {
   const key = rowOf(target);
+  const screens = target.role === "delegate" && target.screen === true;
   switch (member) {
     case "claude": {
       const row = key === "root" ? { model: TIER_MODELS.heavy, effort: BASE_AGENT_EFFORT } : (() => {
@@ -5505,7 +5507,7 @@ var memberLaunch = (config, member, target) => {
       return { host: "claude", provider: "anthropic", ...row, profile: "normal" };
     }
     case "pi": {
-      const route = routeModel(config, key);
+      const route = routeModel(config, key, { screen: screens });
       return {
         host: "pi",
         provider: route.provider,
@@ -5515,7 +5517,7 @@ var memberLaunch = (config, member, target) => {
       };
     }
     case "codex": {
-      const row = CODEX_ROUTES[key];
+      const row = screens ? screenRoute(CODEX_ROUTES[key]) : CODEX_ROUTES[key];
       return {
         host: "codex",
         provider: CODEX_MEMBER_PROVIDER,
@@ -5535,7 +5537,7 @@ var councilRows = (config, members, assignments) => members.flatMap(({ member, r
     model: launch.model,
     effort: launch.effort
   });
-  return role === "opine" ? [row(memberLaunch(config, member, { role }))] : assignments.map(({ id, roleTask }) => row(memberLaunch(config, member, { role, roleTask }), id));
+  return role === "opine" ? [row(memberLaunch(config, member, { role }))] : assignments.map(({ id, roleTask, screen }) => row(memberLaunch(config, member, { role, roleTask, screen }), id));
 }));
 var councilReport = (config, statuses, assignments) => ({
   members: councilRows(config, statuses.filter(({ eligible }) => eligible), assignments),
@@ -6292,14 +6294,18 @@ var dispatch = (context, input) => gen(function* () {
     if ("over" in result)
       return yield* result.over;
     const council = yield* councilFor(context, root, [
-      { id: result.assignment.id, roleTask: result.assignment.roleTask }
+      {
+        id: result.assignment.id,
+        roleTask: result.assignment.roleTask,
+        screen: result.assignment.screen
+      }
     ]);
     if (chosen !== undefined)
       yield* recordThreadRun(directory, result.assignment.id, {
         provider: chosen.provider,
         model: chosen.model.startsWith(`${chosen.provider}/`) ? chosen.model.slice(chosen.provider.length + 1) : chosen.model
       }, chosen.effort, new Date(at), chosen.thread?.reason ?? "the configured providers no longer include its earlier route").pipe(ignore);
-    return { ...result, council };
+    return council === undefined ? result : { ...result, council };
   }));
 });
 var start = (context, input) => gen(function* () {
@@ -8990,7 +8996,7 @@ var schemas5 = {
 };
 var plan = (context, input) => gen(function* () {
   yield* decode(schemas5.plan, input);
-  return yield* withState(context, "plan", "ifPresent", ({ root, directory }) => gen(function* () {
+  const found = yield* withState(context, "plan", "ifPresent", ({ root, directory }) => gen(function* () {
     const snapshot = yield* readOpenState(directory);
     const intent = yield* resolveIntent(snapshot);
     const raw = context.env.HOLYAGENT_ROUTING_PROFILE?.trim();
@@ -9010,10 +9016,21 @@ var plan = (context, input) => gen(function* () {
       assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id)
     }, execution, workTreeKey(root));
     if (recommended === undefined)
-      return { action: "none", reason: "no Ready Assignment can start now" };
-    const council = yield* councilFor(context, root, snapshot.project.assignments.filter((row) => recommended.assignmentIds.includes(row.id)));
-    return { ...recommended, council };
+      return {
+        root,
+        recommended: { action: "none", reason: "no Ready Assignment can start now" },
+        assignments: undefined
+      };
+    return {
+      root,
+      recommended,
+      assignments: snapshot.project.assignments.filter((row) => recommended.assignmentIds.includes(row.id))
+    };
   }));
+  if (found.assignments === undefined)
+    return found.recommended;
+  const council = yield* councilFor(context, found.root, found.assignments);
+  return council === undefined ? found.recommended : { ...found.recommended, council };
 });
 var status = (context, input) => gen(function* () {
   yield* decode(schemas5.status, input);
@@ -9987,7 +10004,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./wxy0qwx1.js"));
+var loadSettings = () => promise(() => import("./nkhsmczr.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10239,7 +10256,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./edv3zzs6.js"));
+var setupCommands = () => promise(() => import("./dqjw9n79.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

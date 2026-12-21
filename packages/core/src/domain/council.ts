@@ -50,11 +50,19 @@ export const CouncilStep = Schema.Struct({
   outcome: CouncilOutcome,
   result: Text,
 }).check(
-  Schema.makeFilter((step) =>
-    step.launch.host === step.member
-      ? undefined
-      : `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`,
-  ),
+  Schema.makeFilter((step) => {
+    if (step.launch.host !== step.member)
+      return `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`
+    if (
+      [step.launch.provider, step.launch.model, step.launch.effort].some(
+        (word) => word.trim() === "",
+      )
+    )
+      return "launch needs a provider, a model and an effort"
+    return step.finishedAt !== undefined && Date.parse(step.finishedAt) < Date.parse(step.startedAt)
+      ? `finishedAt ${step.finishedAt} is before startedAt ${step.startedAt}`
+      : undefined
+  }),
 )
 /** One recorded council step. */
 export type CouncilStep = typeof CouncilStep.Type

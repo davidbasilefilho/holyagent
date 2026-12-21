@@ -8,7 +8,7 @@ import {
   memberLaunch,
   reviewRowOf,
 } from "@holyagent/core/council/members.ts"
-import { CODEX_ROUTES } from "@holyagent/core/pi/codex/routes.ts"
+import { CODEX_ROUTES, screenRoute } from "@holyagent/core/pi/codex/routes.ts"
 import { Effect, Schema } from "effect"
 
 import { councilDoctorLines } from "../src/council/doctor.ts"
@@ -102,6 +102,33 @@ describe("a member's model", () => {
 })
 
 describe("the council list", () => {
+  test("a screen Assignment's delegate runs on the screen route, and its review does not", async () => {
+    const base = await config()
+    const screen = { roleTask: "Explorer.map", screen: true } as const
+    expect(memberLaunch(base, "codex", { role: "delegate", ...screen })).toMatchObject({
+      model: screenRoute(CODEX_ROUTES["Explorer.map"]).model,
+      effort: "medium",
+    })
+    expect(screenRoute(CODEX_ROUTES["Explorer.map"]).model).not.toBe(
+      CODEX_ROUTES["Explorer.map"].model,
+    )
+    expect(memberLaunch(base, "codex", { role: "review", ...screen }).model).toBe(
+      CODEX_ROUTES["Reviewer.code"].model,
+    )
+    const rows = councilRows(
+      base,
+      [{ member: "codex", roles: ["delegate"] }],
+      [
+        { id: "assignment-a", roleTask: "Explorer.map", screen: true },
+        { id: "assignment-b", roleTask: "Explorer.map" },
+      ],
+    )
+    expect(rows.map(({ model }) => model)).toEqual([
+      screenRoute(CODEX_ROUTES["Explorer.map"]).model,
+      CODEX_ROUTES["Explorer.map"].model,
+    ])
+  })
+
   const members = [
     { member: "codex", roles: ["delegate", "review", "opine"] },
     { member: "pi", roles: ["opine"] },
@@ -227,6 +254,19 @@ describe("who can be a member", () => {
     expect(found.eligible === false && found.reason).toContain(
       "could not be started: permission denied",
     )
+  })
+
+  test("what a program that cannot start printed is cut to the length Pi's errors use", async () => {
+    const shell = fakeShell({
+      commands: ["codex"],
+      respond: () => ({ exitCode: 127, stderr: "x".repeat(5000) }),
+    })
+    const found = await Effect.runPromise(
+      eligibility("codex", await options()).pipe(Effect.provide(shell.layer)),
+    )
+    const reason = found.eligible === false ? found.reason : ""
+    expect(reason).toContain("x".repeat(400))
+    expect(reason).not.toContain("x".repeat(401))
   })
 
   test("Pi is logged in when its provider is ready, and skipped with the login fix or the fault otherwise", async () => {

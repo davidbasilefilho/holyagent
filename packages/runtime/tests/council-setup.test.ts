@@ -196,6 +196,7 @@ describe("setup --council and --council-members", () => {
       ["--council", "maybe"],
       ["--council-members", "gemini"],
       ["--council-members", "codex:merge"],
+      ["--council-members", "codex:review:opine"],
     ]) {
       const result = await setup(argv)
       expect({ argv, code: result.code }).toEqual({ argv, code: 2 })

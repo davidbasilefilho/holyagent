@@ -41,7 +41,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/82h6bpjx.js";
+} from "./chunks/s33qzk6d.js";
 import"./chunks/256sfbhc.js";
 import"./chunks/qyx90ddz.js";
 import {
@@ -155,7 +155,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/y9v95d33.js";
+} from "./chunks/nnkwfzbb.js";
 import {
   pathProblem,
   toPosix
@@ -163,7 +163,7 @@ import {
 import {
   inCloudSession,
   providerEnv
-} from "./chunks/ryv4xej9.js";
+} from "./chunks/jw6j1g1b.js";
 import {
   isSemver,
   readJson2,
@@ -180,12 +180,12 @@ import {
   outputDetail,
   shellLive,
   memberStatuses
-} from "./chunks/9whhynab.js";
+} from "./chunks/53k78ax4.js";
 import"./chunks/3j0srj4x.js";
-import"./chunks/affdfgyb.js";
+import"./chunks/h483w37e.js";
 import {
   detectForm
-} from "./chunks/9by6602c.js";
+} from "./chunks/xh63y0k8.js";
 import"./chunks/y5x3ygdc.js";
 import {
   savedRemoteProblem,
@@ -1499,7 +1499,7 @@ var coreCommand = (name) => (call) => gen(function* () {
         effort: "effort" in started.launch ? started.launch.effort : undefined,
         workTree,
         ..."kind" in started.launch ? { routing: started.launch } : {},
-        ...councilOutput(started.council)
+        ...councilOutput("council" in started ? started.council : undefined)
       });
       return new WithTrailer({ id: started.assignment.id, state: started.assignment.state, ...directive }, "prompt", started.prompt);
     }
@@ -1612,7 +1612,7 @@ var coreCommand = (name) => (call) => gen(function* () {
           afterwards: result.fallback.afterwards
         }) : undefined,
         reason: result.reason,
-        ...councilOutput(result.council)
+        ...councilOutput("council" in result ? result.council : undefined)
       });
     }
     case "status": {
@@ -1982,7 +1982,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/edv3zzs6.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/dqjw9n79.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3417,7 +3417,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/jbe3chyn.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/e30dg7c8.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat } from "fs/promises";
@@ -3877,7 +3877,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname4, join as join4 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/xc5bt1wy.js")),
+  promise(() => import("./chunks/rqx51xjr.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/atw0rdcr.js"));

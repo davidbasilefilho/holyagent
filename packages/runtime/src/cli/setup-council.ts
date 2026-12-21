@@ -50,7 +50,11 @@ export const councilChoice = Effect.fn("councilChoice")(function* (args: Args, u
   if (list === undefined) return (enable === undefined ? {} : { enable }) satisfies CouncilChoice
   const members: Array<{ integration: string; roles?: ReadonlyArray<string> }> = []
   for (const entry of list.split(",").map((word) => word.trim())) {
-    const [integration = "", roles] = entry.split(":")
+    const [integration = "", roles, ...extra] = entry.split(":")
+    if (extra.length > 0)
+      return yield* fail(
+        `Invalid value for --council-members: ${JSON.stringify(entry)} has more than one ":"; write <integration>[:<role>+<role>]`,
+      )
     if (!(INTEGRATIONS as ReadonlyArray<string>).includes(integration))
       return yield* fail(
         `Invalid value for --council-members: ${JSON.stringify(entry)} names no integration; use ${INTEGRATIONS.join(", ")}`,

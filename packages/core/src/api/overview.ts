@@ -43,7 +43,7 @@ export const schemas = {
 export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
   Effect.gen(function* () {
     yield* decode(schemas.plan, input)
-    return yield* withState(context, "plan", "ifPresent", ({ root, directory }) =>
+    const found = yield* withState(context, "plan", "ifPresent", ({ root, directory }) =>
       Effect.gen(function* () {
         const snapshot = yield* readOpenState(directory)
         const intent = yield* resolveIntent(snapshot)
@@ -82,16 +82,26 @@ export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
           workTreeKey(root),
         )
         if (recommended === undefined)
-          return { action: "none" as const, reason: "no Ready Assignment can start now" }
-        // The council is the user's opt-in; its members are listed apart from the routing.
-        const council = yield* councilFor(
-          context,
+          return {
+            root,
+            recommended: { action: "none" as const, reason: "no Ready Assignment can start now" },
+            assignments: undefined,
+          }
+        return {
           root,
-          snapshot.project.assignments.filter((row) => recommended.assignmentIds.includes(row.id)),
-        )
-        return { ...recommended, council }
+          recommended,
+          assignments: snapshot.project.assignments.filter((row) =>
+            recommended.assignmentIds.includes(row.id),
+          ),
+        }
       }),
     )
+    if (found.assignments === undefined) return found.recommended
+    // The council is the user's opt-in; its members are listed apart from the routing. Its login
+    // checks can take seconds, so they run after the state read, which a state write fails while it
+    // is held open.
+    const council = yield* councilFor(context, found.root, found.assignments)
+    return council === undefined ? found.recommended : { ...found.recommended, council }
   })
 
 /**

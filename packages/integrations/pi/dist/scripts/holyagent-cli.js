@@ -11342,7 +11342,13 @@ var init_council = __esm(() => {
     finishedAt: optionalKey2(Timestamp),
     outcome: CouncilOutcome,
     result: Text
-  }).check(makeFilter2((step) => step.launch.host === step.member ? undefined : `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`));
+  }).check(makeFilter2((step) => {
+    if (step.launch.host !== step.member)
+      return `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`;
+    if ([step.launch.provider, step.launch.model, step.launch.effort].some((word) => word.trim() === ""))
+      return "launch needs a provider, a model and an effort";
+    return step.finishedAt !== undefined && Date.parse(step.finishedAt) < Date.parse(step.startedAt) ? `finishedAt ${step.finishedAt} is before startedAt ${step.startedAt}` : undefined;
+  }));
 });
 
 var THINKING_RANK, stepDown = (thinking, levels) => {
@@ -20568,6 +20574,7 @@ var init_context = __esm(() => {
 
 var CODEX_MEMBER_PROVIDER = "openai", reviewRowOf = (roleTask) => roleTask.startsWith("Reviewer.") ? roleTask : roleTask === "Worker.visual" ? "Reviewer.visual" : "Reviewer.code", rowOf = (target) => target.role === "opine" ? "root" : target.role === "delegate" ? target.roleTask : reviewRowOf(target.roleTask), memberLaunch = (config, member, target) => {
   const key = rowOf(target);
+  const screens = target.role === "delegate" && target.screen === true;
   switch (member) {
     case "claude": {
       const row = key === "root" ? { model: TIER_MODELS.heavy, effort: BASE_AGENT_EFFORT } : (() => {
@@ -20577,7 +20584,7 @@ var CODEX_MEMBER_PROVIDER = "openai", reviewRowOf = (roleTask) => roleTask.start
       return { host: "claude", provider: "anthropic", ...row, profile: "normal" };
     }
     case "pi": {
-      const route = routeModel(config, key);
+      const route = routeModel(config, key, { screen: screens });
       return {
         host: "pi",
         provider: route.provider,
@@ -20587,7 +20594,7 @@ var CODEX_MEMBER_PROVIDER = "openai", reviewRowOf = (roleTask) => roleTask.start
       };
     }
     case "codex": {
-      const row = CODEX_ROUTES[key];
+      const row = screens ? screenRoute(CODEX_ROUTES[key]) : CODEX_ROUTES[key];
       return {
         host: "codex",
         provider: CODEX_MEMBER_PROVIDER,
@@ -20606,7 +20613,7 @@ var CODEX_MEMBER_PROVIDER = "openai", reviewRowOf = (roleTask) => roleTask.start
     model: launch.model,
     effort: launch.effort
   });
-  return role === "opine" ? [row(memberLaunch(config, member, { role }))] : assignments.map(({ id, roleTask }) => row(memberLaunch(config, member, { role, roleTask }), id));
+  return role === "opine" ? [row(memberLaunch(config, member, { role }))] : assignments.map(({ id, roleTask, screen }) => row(memberLaunch(config, member, { role, roleTask, screen }), id));
 })), councilReport = (config, statuses, assignments) => ({
   members: councilRows(config, statuses.filter(({ eligible }) => eligible), assignments),
   skipped: statuses.flatMap((status) => status.eligible ? [] : [{ member: status.member, reason: status.reason }])
@@ -21301,14 +21308,18 @@ var Draft, Reference2, WorkTreeField, schemas, MissingAsset, now, servedGoal = (
     if ("over" in result)
       return yield* result.over;
     const council = yield* councilFor(context, root, [
-      { id: result.assignment.id, roleTask: result.assignment.roleTask }
+      {
+        id: result.assignment.id,
+        roleTask: result.assignment.roleTask,
+        screen: result.assignment.screen
+      }
     ]);
     if (chosen !== undefined)
       yield* recordThreadRun(directory, result.assignment.id, {
         provider: chosen.provider,
         model: chosen.model.startsWith(`${chosen.provider}/`) ? chosen.model.slice(chosen.provider.length + 1) : chosen.model
       }, chosen.effort, new Date(at), chosen.thread?.reason ?? "the configured providers no longer include its earlier route").pipe(ignore2);
-    return { ...result, council };
+    return council === undefined ? result : { ...result, council };
   }));
 }), start = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.start, input);
@@ -27478,7 +27489,7 @@ var init_plan = __esm(() => {
 
 var SettingScope, schemas5, plan = (context, input) => gen2(function* () {
   yield* decode4(schemas5.plan, input);
-  return yield* withState(context, "plan", "ifPresent", ({ root, directory }) => gen2(function* () {
+  const found = yield* withState(context, "plan", "ifPresent", ({ root, directory }) => gen2(function* () {
     const snapshot = yield* readOpenState(directory);
     const intent = yield* resolveIntent(snapshot);
     const raw = context.env.HOLYAGENT_ROUTING_PROFILE?.trim();
@@ -27498,10 +27509,21 @@ var SettingScope, schemas5, plan = (context, input) => gen2(function* () {
       assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id)
     }, execution, workTreeKey(root));
     if (recommended === undefined)
-      return { action: "none", reason: "no Ready Assignment can start now" };
-    const council = yield* councilFor(context, root, snapshot.project.assignments.filter((row) => recommended.assignmentIds.includes(row.id)));
-    return { ...recommended, council };
+      return {
+        root,
+        recommended: { action: "none", reason: "no Ready Assignment can start now" },
+        assignments: undefined
+      };
+    return {
+      root,
+      recommended,
+      assignments: snapshot.project.assignments.filter((row) => recommended.assignmentIds.includes(row.id))
+    };
   }));
+  if (found.assignments === undefined)
+    return found.recommended;
+  const council = yield* councilFor(context, found.root, found.assignments);
+  return council === undefined ? found.recommended : { ...found.recommended, council };
 }), status = (context, input) => gen2(function* () {
   yield* decode4(schemas5.status, input);
   return yield* withState(context, "status", "ifPresent", ({ root, directory }) => gen2(function* () {
@@ -30312,7 +30334,7 @@ var LOGIN_COMMANDS, PROBE_TIMEOUT = "20 seconds", notLoggedIn = (integration, co
     return silent;
   if (answer.value.exitCode === 0)
     return;
-  return answer.value.exitCode === 127 ? `${command} could not be started: ${answer.value.stderr.trim() || "no error was printed"}` : `not logged in (\`${command} ${args.join(" ")}\` exited ${answer.value.exitCode}): run \`${login}\``;
+  return answer.value.exitCode === 127 ? `${command} could not be started: ${outputDetail(answer.value, "no error was printed")}` : `not logged in (\`${command} ${args.join(" ")}\` exited ${answer.value.exitCode}): run \`${login}\``;
 }), eligibility = (integration, options) => gen2(function* () {
   const label = INTEGRATION_LABELS[integration];
   if (integration === options.root)
@@ -45360,7 +45382,9 @@ var init_setup_council = __esm(() => {
       return enable === undefined ? {} : { enable };
     const members = [];
     for (const entry of list.split(",").map((word) => word.trim())) {
-      const [integration = "", roles] = entry.split(":");
+      const [integration = "", roles, ...extra] = entry.split(":");
+      if (extra.length > 0)
+        return yield* fail(`Invalid value for --council-members: ${JSON.stringify(entry)} has more than one ":"; write <integration>[:<role>+<role>]`);
       if (!INTEGRATIONS.includes(integration))
         return yield* fail(`Invalid value for --council-members: ${JSON.stringify(entry)} names no integration; use ${INTEGRATIONS.join(", ")}`);
       const named = roles === undefined ? undefined : roles.split("+").map((word) => word.trim());
@@ -50018,7 +50042,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
         effort: "effort" in started.launch ? started.launch.effort : undefined,
         workTree,
         ..."kind" in started.launch ? { routing: started.launch } : {},
-        ...councilOutput(started.council)
+        ...councilOutput("council" in started ? started.council : undefined)
       });
       return new WithTrailer({ id: started.assignment.id, state: started.assignment.state, ...directive }, "prompt", started.prompt);
     }
@@ -50131,7 +50155,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
           afterwards: result.fallback.afterwards
         }) : undefined,
         reason: result.reason,
-        ...councilOutput(result.council)
+        ...councilOutput("council" in result ? result.council : undefined)
       });
     }
     case "status": {

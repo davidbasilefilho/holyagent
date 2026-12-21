@@ -8,7 +8,7 @@ import {
   routeFor,
   TIER_MODELS,
 } from "../domain/route.ts"
-import { CODEX_ROUTES } from "../pi/codex/routes.ts"
+import { CODEX_ROUTES, screenRoute } from "../pi/codex/routes.ts"
 import { routeModel } from "../pi/provider.ts"
 
 /** The provider name a Codex member's launch records: Codex runs OpenAI's models. */
@@ -36,7 +36,12 @@ export type MemberStatus =
 
 /** What a member is asked to do: an Assignment's work or review of it, or an opinion on direction. */
 export type CouncilTarget =
-  | { readonly role: "delegate" | "review"; readonly roleTask: RoleTask }
+  | {
+      readonly role: "delegate" | "review"
+      readonly roleTask: RoleTask
+      /** Whether the Assignment carries the screen capability; a delegate runs on the screen route. */
+      readonly screen?: boolean | undefined
+    }
   | { readonly role: "opine" }
 
 /**
@@ -74,6 +79,8 @@ export const memberLaunch = (
   target: CouncilTarget,
 ): IntendedLaunch => {
   const key = rowOf(target)
+  // Only the Assignment's own work takes the screen route: a review runs on the reviewer's row.
+  const screens = target.role === "delegate" && target.screen === true
   switch (member) {
     case "claude": {
       const row =
@@ -86,7 +93,7 @@ export const memberLaunch = (
       return { host: "claude", provider: "anthropic", ...row, profile: "normal" }
     }
     case "pi": {
-      const route = routeModel(config, key)
+      const route = routeModel(config, key, { screen: screens })
       return {
         host: "pi",
         provider: route.provider,
@@ -96,7 +103,7 @@ export const memberLaunch = (
       }
     }
     case "codex": {
-      const row = CODEX_ROUTES[key]
+      const row = screens ? screenRoute(CODEX_ROUTES[key]) : CODEX_ROUTES[key]
       return {
         host: "codex",
         provider: CODEX_MEMBER_PROVIDER,
@@ -106,6 +113,13 @@ export const memberLaunch = (
       }
     }
   }
+}
+
+/** What the council needs of an Assignment to resolve a member's launch for it. */
+export interface CouncilAssignment {
+  readonly id: string
+  readonly roleTask: RoleTask
+  readonly screen?: boolean | undefined
 }
 
 /** One resolved member launch, as a row of the plan's and dispatch's `council` list. */
@@ -130,7 +144,7 @@ export const councilRows = (
     readonly member: Integration
     readonly roles: ReadonlyArray<CouncilRole>
   }>,
-  assignments: ReadonlyArray<{ readonly id: string; readonly roleTask: RoleTask }>,
+  assignments: ReadonlyArray<CouncilAssignment>,
 ): ReadonlyArray<CouncilRow> =>
   members.flatMap(({ member, roles }) =>
     roles.flatMap((role): ReadonlyArray<CouncilRow> => {
@@ -144,8 +158,8 @@ export const councilRows = (
       })
       return role === "opine"
         ? [row(memberLaunch(config, member, { role }))]
-        : assignments.map(({ id, roleTask }) =>
-            row(memberLaunch(config, member, { role, roleTask }), id),
+        : assignments.map(({ id, roleTask, screen }) =>
+            row(memberLaunch(config, member, { role, roleTask, screen }), id),
           )
     }),
   )
@@ -165,7 +179,7 @@ export interface CouncilReport {
 export const councilReport = (
   config: Config,
   statuses: ReadonlyArray<MemberStatus>,
-  assignments: ReadonlyArray<{ readonly id: string; readonly roleTask: RoleTask }>,
+  assignments: ReadonlyArray<CouncilAssignment>,
 ): CouncilReport => ({
   members: councilRows(
     config,

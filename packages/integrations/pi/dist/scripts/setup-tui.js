@@ -7203,7 +7203,13 @@ var CouncilStep = Struct({
   finishedAt: optionalKey2(Timestamp),
   outcome: CouncilOutcome,
   result: Text
-}).check(makeFilter2((step) => step.launch.host === step.member ? undefined : `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`));
+}).check(makeFilter2((step) => {
+  if (step.launch.host !== step.member)
+    return `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`;
+  if ([step.launch.provider, step.launch.model, step.launch.effort].some((word) => word.trim() === ""))
+    return "launch needs a provider, a model and an effort";
+  return step.finishedAt !== undefined && Date.parse(step.finishedAt) < Date.parse(step.startedAt) ? `finishedAt ${step.finishedAt} is before startedAt ${step.startedAt}` : undefined;
+}));
 
 var THINKING_RANK = {
   off: 0,

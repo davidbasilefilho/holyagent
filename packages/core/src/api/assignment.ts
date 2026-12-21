@@ -423,7 +423,11 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
           if ("over" in result) return yield* result.over
           // The council is the user's opt-in; its members are listed apart from the routing.
           const council = yield* councilFor(context, root, [
-            { id: result.assignment.id, roleTask: result.assignment.roleTask },
+            {
+              id: result.assignment.id,
+              roleTask: result.assignment.roleTask,
+              screen: result.assignment.screen,
+            },
           ])
           // The route the thread now runs on is what its next dispatch starts from. A failed
           // write forgets the route, never the dispatch.
@@ -442,7 +446,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               chosen.thread?.reason ??
                 "the configured providers no longer include its earlier route",
             ).pipe(Effect.ignore)
-          return { ...result, council }
+          return council === undefined ? result : { ...result, council }
         }),
     )
   })

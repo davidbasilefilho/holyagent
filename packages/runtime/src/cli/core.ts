@@ -237,7 +237,7 @@ export const coreCommand = (name: string) => (call: Call) =>
           effort: "effort" in started.launch ? started.launch.effort : undefined,
           workTree,
           ...("kind" in started.launch ? { routing: started.launch } : {}),
-          ...councilOutput(started.council),
+          ...councilOutput("council" in started ? started.council : undefined),
         })
         return new WithTrailer(
           { id: started.assignment.id, state: started.assignment.state, ...directive },
@@ -410,7 +410,7 @@ export const coreCommand = (name: string) => (call: Call) =>
                 })
               : undefined,
           reason: result.reason,
-          ...councilOutput(result.council),
+          ...councilOutput("council" in result ? result.council : undefined),
         })
       }
       case "status": {

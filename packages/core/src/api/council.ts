@@ -1,8 +1,7 @@
 import { Effect } from "effect"
 
 import { loadConfig } from "../config/load.ts"
-import { type CouncilReport, councilReport } from "../council/members.ts"
-import type { RoleTask } from "../domain/route.ts"
+import { type CouncilAssignment, type CouncilReport, councilReport } from "../council/members.ts"
 import { stateDirectory } from "../state/layout.ts"
 import type { Context } from "./context.ts"
 
@@ -16,7 +15,7 @@ import type { Context } from "./context.ts"
 export const councilFor = (
   context: Context,
   root: string,
-  assignments: ReadonlyArray<{ readonly id: string; readonly roleTask: RoleTask }>,
+  assignments: ReadonlyArray<CouncilAssignment>,
 ): Effect.Effect<CouncilReport | undefined> =>
   Effect.gen(function* () {
     const { council } = context

@@ -3,10 +3,14 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:f
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 
+import { makeContext } from "@holyagent/core"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
+import { executeNative } from "../src/native/catalog.ts"
+import { encodeRecord } from "../src/toon.ts"
+import { cleanup, GIT_ENV, initRepo, seed, sh } from "./vcs-fixtures.ts"
 
 let base: string
 let root: string
@@ -186,4 +190,71 @@ describe.skipIf(process.platform === "win32")("the council in plan and dispatch"
     expect(Object.keys(dispatched).filter((key) => key.startsWith("council"))).toEqual([])
     expect(await calls()).toEqual([])
   })
+})
+
+describe.skipIf(process.platform === "win32")("the council in the native tools", () => {
+  const native = async (command: string, input: unknown, council?: "wired") => {
+    const context = await Effect.runPromise(
+      makeContext({
+        cwd: root,
+        env: { HOME: home, HOLYAGENT_HOME: home, HOLYAGENT_TELEMETRY: "off" },
+        host: "claude",
+        authorize: () => true,
+        ...(council === undefined ? {} : { council: () => Effect.succeed([]) }),
+      }),
+    )
+    return encodeRecord(await Effect.runPromise(executeNative(context, command, input)))
+  }
+
+  test.each([
+    ["no login check", undefined],
+    ["the council off", "wired" as const],
+  ])("plan and dispatch print no council key with %s", async (_, council) => {
+    await fields(["intent", "create"], { objective: "Council fixture" })
+    await fields(["assignment", "create"], draft)
+    // A top-level key, since the scratch paths in the output spell the word too.
+    expect(await native("plan", {}, council)).not.toMatch(/^council/m)
+    expect(await native("assignment dispatch", draft, council)).not.toMatch(/^council/m)
+  })
+})
+
+describe.skipIf(process.platform === "win32")("the council in plan under the state branch", () => {
+  afterEach(cleanup)
+
+  test("a state write while the login checks run does not fail plan", async () => {
+    const repo = await initRepo()
+    await seed(repo, { "a.txt": "a\n" })
+    await sh(repo, ["git", "config", "holyagent.stateMode", "branch"])
+    await userConfig({ council: { enable: true, members: [{ integration: "codex" }] } })
+    // The login check says it started, then takes its time: a state write lands meanwhile.
+    const started = join(base, "started")
+    const file = join(bin, "codex")
+    await writeFile(file, `#!/bin/sh\ntouch '${started}'\nsleep 2\nexit 0\n`)
+    await chmod(file, 0o755)
+    const holy = (args: ReadonlyArray<string>, input?: unknown) =>
+      Effect.runPromise(
+        run(args, {
+          cwd: repo,
+          env: {
+            ...GIT_ENV,
+            HOME: home,
+            HOLYAGENT_HOME: home,
+            HOLYAGENT_HOST: "claude",
+            PATH: [bin, process.env.PATH ?? ""].join(delimiter),
+          },
+          stdin: Effect.succeed(input === undefined ? "" : JSON.stringify(input)),
+        }),
+      )
+    expect((await holy(["intent", "create"], { objective: "Council fixture" })).code).toBe(0)
+    expect((await holy(["assignment", "create"], draft)).code).toBe(0)
+
+    const planned = holy(["plan"])
+    while (!(await Bun.file(started).exists())) await Bun.sleep(20)
+    expect((await holy(["assignment", "create"], { ...draft, objective: "Another" })).code).toBe(0)
+
+    const result = await planned
+    expect(result.stderr).not.toContain("state changed during the read")
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain("council")
+  }, 30_000)
 })
