@@ -137,7 +137,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "scripts/benchmark/assets.ts": { count: 1, reason: PACKAGE_JSON },
   "scripts/benchmark/harness.ts": { count: 4, reason: TOOL_OUTPUT },
   "scripts/benchmark/main.ts": { count: 2, reason: LEAF },
-  "scripts/benchmark/metrics.ts": { count: 8, reason: TOOL_OUTPUT },
+  "scripts/benchmark/metrics.ts": { count: 11, reason: TOOL_OUTPUT },
   "scripts/benchmark/preflight.ts": { count: 5, reason: TOOL_OUTPUT },
   "scripts/benchmark/store.ts": { count: 1, reason: PARTIAL },
   "scripts/benchmark/types/tui/replay.ts": { count: 1, reason: LEAF },
