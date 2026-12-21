@@ -1,0 +1,74 @@
+{
+  "id": "assignment-0mxxdg6sa-mjo6",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the web-v4 judge rubric",
+    "kind": "writer"
+  },
+  "slug": "version-the-web-judge-again-so-its-group",
+  "objective": "Version the web judge again so its group scores track the maintainer's web-4 ratings where web-v3 still parts strongly (benchmark/rounds/2026-12-web-4/rejudge-web-v3/README.md lists the 10 cells; the person's file is benchmark/rounds/2026-12-web-4/human/39467981.json, the web-v3 pass is rejudge-web-v3/report.md and scores.json). Add rubric scripts/benchmark/rubrics/web-v4.ts beside web-v3.ts and prompt scripts/benchmark/prompts/judge-web-v5.md beside judge-web-v4.md (embedding the new rubric's group render verbatim), wired as the web type's current versions in scripts/benchmark/types/web/spec.ts with new pinned hashes, keeping the 15 criterion ids and five groups so person and judge files still line up, and update by-group mapping, tests and docs/benchmark.md (a 'web-v4 and judge-web-v5' paragraph saying what changed and why, from the cells below). What the person's ratings show, and what the new version must make the judge do: (a) Use the whole scale. The person rates 100 to 1000 and the judge stayed between 600 and 850; anchors must say that a group that fails its purpose as a person sees it scores 100 to 300 and that work with no visible defect in the group scores 900 to 1000, so scores are not pulled to the middle. (b) Layout: a sparse view, a narrow column or wasted space at desktop width scores 300 or below for the Layout group however well the parts are made ('wayyy too sparse' got 100, 'weird spacing' 300), and the judge never excuses sparseness or a narrow column because the brief or theme suggests it: the person does not see the brief and judges UI and UX ('esse criterio é irrelevante porque não sei qual o brief e o importante é UI/UX'). Judge the desktop layout at the width the person sees in designbench, 1280 px, as the main desktop view; the unscrolled 1440 by 900 first view stays as a second check, and empty space visible only at 1440 weighs less than at 1280 (the person gave vision 4 900 for Layout where the judge docked it for a column empty only at 1440). (c) Feel: the person rated Feel 900 to 1000 when interaction was complete and smooth, even where he noted the missing entry transition; a missing entry transition is one noted defect that lowers Feel by about 100, not a cap, and interaction quality (feedback, drag, keyboard, states) decides the rest. (d) Look: the design system's character still counts ('boring design system. lifeless' 500, 'different colors used' 800 with a stray colour), and a sparse page does not lift Look. (e) Comparisons: the versus mark for a group follows the group scores of the two runs as a person would see them, so the judge's lead and the versus mark do not contradict each other. Keep the judge's checks, browser procedure and evidence requirements from judge-web-v4 unless one of (a) to (e) changes them.",
+  "state": "Running",
+  "scope": [
+    "Do not edit web-v3.ts, web-v2.ts, judge-web-v4.md, earlier prompts or any recorded round's files: pinned versions stay as they ran.",
+    "Do not run a judge or re-judge a round; the root does that after this lands.",
+    "Ownership is the benchmark scripts, docs/benchmark.md and the designbench shared group texts; nothing else changes."
+  ],
+  "constraints": [
+    "The maintainer: \"web-v3 e rejulgar web-4 e sempre que eu discordar muito tem que reavaliar / e além de usar sempre minhas notas para refinar as skills. é esse o ponto do hillclimb. eu não deveria ter que responder essa pergunta\".",
+    "The maintainer: \"look should also cover the design system quality itself. for example in web 4 vision 4 holyagent has a better design system\".",
+    "The maintainer: \"esse criterio é irrelevante porque não sei qual o brief e o importante é UI/UX\".",
+    "The maintainer: \"you should consider my ratings in look like what I said\".",
+    "The maintainer, on web-4 (his notes): \"boring design system. lifeless\", \"different colors used\", \"wasted space below\", \"wasted space on both baseline and holyagent\", \"wayyy too sparse\", \"also, not dense enough\", \"weird spacing\", \"better on mobile than on desktop\", \"one thing I noticed in all holyagent designs is there is no starting transition, whereas the baselines do\", \"and it should have starting transitions/animations when the route loads\".",
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "Validation runs in CI: run locally only the targeted tests of what you change (rubric, assets, pinned-hash, registry, scores, agreement and judge-kit tests), plus bun check, bun lint and bun fmt --check; leave the full suite to CI.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "The web type's current rubric is web-v4 and its judge prompt judge-web-v5, pinned with new hashes, with the same 15 criterion ids and five groups, and every earlier version and recorded round unchanged.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The rubric and prompt carry points (a) to (e) in words a judge can apply to a capture: full-scale anchors, a sparse or narrow desktop layout at 1280 px capped at 300 with no excuse from the brief, 1440-only space weighed less, a missing entry transition as one defect of about 100 in Feel, design-system character in Look, and versus marks consistent with the group scores.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests pin the new versions and fail without them: the rubric's ids and groups, the prompt embedding the rubric render, the pinned hashes, and the earlier versions still hashing to their pins.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/benchmark.md describes web-v4 and judge-web-v5 and names the web-4 cells that drove each change; the designbench group texts a person reads match the rubric where they describe the same thing.",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Targeted tests, bun check, bun lint and bun fmt --check pass, and nothing outside the ownership paths changes.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md",
+    "packages/designbench/src/shared"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T14:30:01.307Z"
+  },
+  "createdAt": "2026-12-21T14:30:01.307Z"
+}
