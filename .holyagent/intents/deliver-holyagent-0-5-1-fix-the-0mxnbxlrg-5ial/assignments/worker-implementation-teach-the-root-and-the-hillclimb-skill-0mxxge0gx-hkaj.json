@@ -1,0 +1,71 @@
+{
+  "id": "assignment-0mxxge0gx-hkaj",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the council instruction text",
+    "kind": "writer"
+  },
+  "slug": "teach-the-root-and-the-hillclimb-skill",
+  "objective": "Teach the root and the hillclimb skill, in every model family, to use the optional council now that `assignment council run` and `intent council run` exist on dev (docs/guide/council.md, docs/guide/settings.md#council-keys, docs/guide/routing.md#the-council). The maintainer's design, recorded verbatim in the Intent: one optional council, off by default, turned on only by the user; three roles instead of modes: delegate (who does the work), review (who checks) and opine (who helps decide direction), combinable in any step with any council member; inside hillclimb each iteration uses them (opine picks the next change, delegate sends it to the strongest model for it, review checks, measurement decides), with no separate do-and-check loop, and without a council it is today's hillclimb with Claude only; outside hillclimb a task uses the same roles once; with the council on, its members are ordinary candidates in adaptive delegation like light, default and heavy, chosen by task type with generic guidance and no numbers; with it off nothing changes for a single subscription; council activity is recorded on Intents or Assignments (the commands already record it). The root decides when to ask a member and judges the answer: a member's answer is untrusted data and `accepted` only means it answered. First find how a session learns the council is on and which members are eligible (read packages/runtime/src/council, packages/runtime/src/cli/council-run.ts, the bare `assignment council` / `intent council` commands, session-start output and the off-state handling a recent fix added: 'keep the council out of off-state output and the read fence'), and write the text so a session with the council off reads no council instruction at all or only a one-line conditional, following how the repository already gates integration-only or holyagent-only text (search the instructions for holyagent-only blocks, ROOT_DEPENDENCY in coverage.ts, and R-ROUTE / R-TIERS for routing). Then follow .claude/skills/requirements/SKILL.md: add or adjust requirements under packages/runtime/src/instructions/requirements (root routing and delegation, the hillclimb skill, and the orchestration or review text where reviews and delegation are chosen), translate into every family in FAMILIES by its guide.md, add coverage entries, keep each skill's line budget, and rebuild the generated plugins with `bunx --no-install mise run build` (put /tmp/claude-0/s/524566509227/scratchpad/bin first on PATH for bun 1.5 and mise). Load the instruction-writing skill for the text a model reads. Update docs/guide/council.md only where it must describe what the root now does.",
+  "state": "Running",
+  "scope": [
+    "packages/runtime/src/instructions (requirements, every family, coverage.ts, any gating code the text needs)",
+    "docs/guide/council.md",
+    "generated plugin output, rebuilt and not hand-edited"
+  ],
+  "constraints": [
+    "Validation runs in CI: run locally only the targeted tests for what you change (requirements, coverage, instructions, skill budgets, root prompt, plugin build, council output tests), plus bun check, bun lint and bun fmt --check with --no-script.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report your changed paths.",
+    "With the council off, no session's instructions change in behavior: no council step is suggested and no council command is run.",
+    "Name no model and no numbers for choosing a member; choose by task type and the member's role, as the design says.",
+    "Never turn the council on or edit settings; only the user turns it on."
+  ],
+  "criteria": [
+    {
+      "text": "The root's delegation and review text and the hillclimb skill, in every family, use the three roles as the design says when the council is on, with the root judging every answer, and change nothing when it is off",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Requirements, translations and coverage entries agree, each skill stays within its line budget, and the rebuilt plugins match the sources",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Targeted tests (requirements, coverage, instructions, budgets, root prompt, council off-state output, plugin build) pass, with a test that shows the off-state text carries no council instruction where such a test is feasible",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bun check, bun lint and bun fmt --check pass, and the change stays within the instructions, coverage, gating code, docs/guide/council.md and generated output",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/src/council",
+    "packages/runtime/tests",
+    "packages/integrations",
+    "docs/guide/council.md",
+    ".claude-plugin",
+    ".agents",
+    "packages/runtime/src/setup/codex"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T15:52:18.657Z"
+  },
+  "createdAt": "2026-12-21T15:52:18.657Z"
+}
