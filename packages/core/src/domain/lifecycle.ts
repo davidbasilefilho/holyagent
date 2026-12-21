@@ -67,6 +67,7 @@ export const dispatch = (
       specialist: {
         model: directive.model,
         effort: directive.effort,
+        dispatchedTier: routeFor(assignment.roleTask).tier,
         ...(config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch }),
         startedAt: now,
         ...(workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }),
@@ -184,6 +185,45 @@ export const record = (project: Project, registry: Registry, assignmentId: strin
       },
     }
     return { assignment: recorded, assignments: [recorded], registry: bound } satisfies Change & {
+      assignment: Assignment
+    }
+  })
+
+/** Why a launch moves above the tier dispatch printed, as `assignment raise` records it. */
+export const TierRaise = Schema.Struct({ reason: Text })
+/** A decoded tier raise. */
+export type TierRaise = typeof TierRaise.Type
+
+/**
+ * Records why the Running Assignment's specialist launches above the tier `assignment dispatch`
+ * printed: one of the heavy cases or a default attempt that fell short. It is bookkeeping for the
+ * root, which gives the reason before the launch; a repeat replaces the earlier reason. Direct work
+ * has no launch, and an Assignment that is not Running has nothing to launch.
+ *
+ * @example
+ *   raiseTier(project, id, {
+ *     reason: "a design with trade-offs across the CLI and the state schema",
+ *   })
+ */
+export const raiseTier = (project: Project, assignmentId: string, input: TierRaise) =>
+  Effect.gen(function* () {
+    const { reason } = yield* decodeInput(TierRaise, input)
+    const assignment = yield* findAssignment(project, assignmentId)
+    if (
+      assignment.state !== "Running" ||
+      assignment.specialist === undefined ||
+      assignment.specialist.direct === true
+    )
+      return yield* new InvalidTransition({
+        id: assignment.id,
+        state: assignment.specialist?.direct === true ? "Running as direct work" : assignment.state,
+        action: "record a tier reason for",
+      })
+    const raised: Assignment = {
+      ...assignment,
+      specialist: { ...assignment.specialist, raiseReason: reason },
+    }
+    return { assignment: raised, assignments: [raised] } satisfies Change & {
       assignment: Assignment
     }
   })

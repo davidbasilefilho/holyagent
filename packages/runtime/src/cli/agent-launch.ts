@@ -1,4 +1,4 @@
-import { agentTypeName, launchProfile } from "@holyagent/core/domain/launch.ts"
+import { agentTypeName, launchProfile, unexplainedRaise } from "@holyagent/core/domain/launch.ts"
 import { Effect } from "effect"
 
 import { InvalidTransition } from "../domain/errors.ts"
@@ -22,7 +22,8 @@ export const PLUGIN_NAMESPACE = "holyagent"
  * hook both come through here, so they cannot differ. With `launchedAs` (the hook's case) the agent
  * type that was launched must be one the Assignment's route allows, and the record keeps what the
  * launch really ran as: the base agent's tier and kind from that type, the model of the tier (opus
- * included) and the effort the launch passed, else the agent file's own.
+ * included) and the effort the launch passed, else the agent file's own. The tier dispatch printed
+ * stays on the record beside it.
  */
 export const launchTransition = (
   snapshot: Snapshot,
@@ -163,7 +164,12 @@ export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | un
       ...(specialist.tier === undefined ? {} : { tier: specialist.tier }),
       ...(specialist.kind === undefined ? {} : { kind: specialist.kind }),
     })
-    return `holyagent: recorded agent ${agentId} for ${id}.`
+    const recorded = `holyagent: recorded agent ${agentId} for ${id}.`
+    // Context only: the launch stands, and the root decides whether it was warranted.
+    const raised = unexplainedRaise(specialist)
+    return raised === undefined
+      ? recorded
+      : `${recorded} It launched on the ${raised.to} tier, above the ${raised.from} agent dispatch printed, and no reason is recorded. Launch above the dispatched tier only for a heavy case or a default attempt that fell short, never from caution alone: record the reason with \`holyagent-cli assignment raise ${id} --reason "<why>"\`, or stop it and launch the dispatched agent.`
   })
   return (launch.waitMs === undefined ? attempt : attempt.pipe(Effect.timeout(launch.waitMs))).pipe(
     Effect.catch((error) => {

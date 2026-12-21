@@ -66,6 +66,7 @@ import {
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor,
+  raiseTier,
   isLiveLease,
   leaseDirectory,
   releaseOwnLeasesSync,
@@ -152,7 +153,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/m680kn39.js";
+} from "./chunks/kkjfff04.js";
 import {
   pathProblem,
   toPosix
@@ -429,6 +430,8 @@ var assignmentView = (assignment) => present2({
   screen: assignment.screen,
   agent: runnerOf(assignment) ?? undefined,
   launch: launchView(assignment),
+  dispatchedTier: assignment.specialist?.dispatchedTier,
+  raiseReason: assignment.specialist?.raiseReason,
   startedAt: assignment.specialist?.startedAt,
   finishedAt: assignment.specialist?.finishedAt,
   result: assignment.result,
@@ -1655,6 +1658,7 @@ var reportsNotes = (words) => words.journal === undefined ? [] : [
 var RECORD_USAGE = "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)";
 var CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]";
 var LIST_USAGE = "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]";
+var RAISE_USAGE = "assignment raise <id> --reason <text>";
 var REPORTS_USAGE = "assignment reports <journal.jsonl>";
 var ASSIGNMENT_COMMANDS = [
   {
@@ -1727,6 +1731,29 @@ var ASSIGNMENT_COMMANDS = [
     positionals: 1,
     core: true,
     run: coreCommand("assignment record")
+  },
+  {
+    path: ["assignment", "raise"],
+    usage: RAISE_USAGE,
+    summary: "Record why a Running Assignment launches above the tier dispatch printed, before the launch",
+    notes: [
+      "the agent and tier dispatch prints are the launch default: a higher tier needs one of the heavy cases (a design with trade-offs across components, a subtle cross-cutting bug the default tier could not resolve, a review where a miss is costly) or a default attempt that fell short, never caution alone",
+      "the reason is kept on the Assignment beside the dispatched and the launched tier; without it the launch hook says so when the launch is above the dispatched tier. It only informs and blocks nothing; a repeat replaces the reason",
+      "only a Running Assignment with a specialist can take one; direct work has no launch"
+    ],
+    flags: { reason: "string" },
+    positionals: 1,
+    run: (call) => gen(function* () {
+      const reason = yield* requiredFlag(call.args, "reason", RAISE_USAGE);
+      const id = call.args.positionals[0] ?? "";
+      const { assignment } = yield* call.update((snapshot) => raiseTier(snapshot.project, id, { reason }));
+      return present2({
+        id: assignment.id,
+        state: assignment.state,
+        dispatchedTier: assignment.specialist?.dispatchedTier,
+        raiseReason: assignment.specialist?.raiseReason
+      });
+    })
   },
   {
     path: ["assignment", "close"],
@@ -1830,7 +1857,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/f0xbsfzn.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/e54vz0tj.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1853,7 +1880,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/tw57w9ph.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/34qcbmha.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3719,7 +3746,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/1hrcm85b.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/hap1wryh.js"));
+var meterModule = () => promise(() => import("./chunks/vtsv036s.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

@@ -39,6 +39,7 @@ Launch directly, with the host's agent tool, a single specialist and the ready w
 - Size a fan-out over a discovered list to the list: join list items that share ownership paths into one Assignment (the other overlap rules above govern the rest).
 - Repeat a round of work until a condition holds, never for a fixed count (discovery until a round finds nothing new). Read each round's reports before deciding the next one, since its Assignments come from them.
 - Give long mechanical work (paging, exporting) to specialists in independent batches; each Assignment names the file its results go to, outside the scratchpad and `.holyagent/`, and you read that file.
+- Run several agents on the same open-ended question (an unknown cause, a design direction, research with no known path) only when their attempts are independent and take different approaches, since attempts that share an approach repeat each other's miss. Size the count to the distinct approaches the question offers, never to a fixed number, and pick or merge the results on evidence.
 
 ## Gates without CI and project limits
 
@@ -51,7 +52,7 @@ Pick the base agent by what the task needs and how hard it is, and one whose res
 
 Pass `effort` with each launch by how open-ended the task is: `low` for a lookup or an edit at listed sites, `medium` for bounded work with a clear path, `high` for ordinary implementation, review and debugging, and `xhigh` or `max` only for open-ended work (an unknown cause, a retry after a failed attempt, a review of security-relevant code). Effort and tier are separate: raise effort when the approach is clear but the work is wide, and the tier when the model's ability is what falls short.
 
-The agent and effort `assignment dispatch` prints are a starting point, not a rule: change the tier or the effort when the task calls for it, and fan bounded pieces out to `light` agents in parallel.
+The agent `assignment dispatch` prints is the launch default, and its effort is where to start. Set the effort as above, move the tier only as the tier list below says, and fan bounded pieces out to `light` agents in parallel. Several agents on one open question follow the fan-out bullet under Order of work.
 
 A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
 
@@ -67,6 +68,8 @@ The tier sets the model and fits a kind of work:
 - `light` takes bounded work whose result is easy to check: finding a fact or a file, a specified mechanical edit at listed sites (a rename or codemod, data, list or count corrections, conflicts in tests or generated files), a gate run, a build, a screenshot capture, a check of work against stated requirements.
 - `default` takes ordinary work that needs judgment: implementing a feature, integrating components, debugging an unknown cause, code, test, security and artifact reviews, research across sources, tracing a behavior, visual work.
 - `heavy` is for work that really needs it: a design with trade-offs across several components, a subtle cross-cutting bug that `default` could not resolve, a review where a miss would be costly. Start on `default` and move up when the evidence shows it falls short, not out of caution.
+
+The agent and tier `assignment dispatch` prints are the launch default. Launch above that tier only for a heavy case above or a `default` attempt that fell short, never from caution alone, and record the reason before the launch with `holyagent-cli assignment raise <id> --reason "<why>"`; when a launch goes up with none recorded, the launch hook tells you, so record it or relaunch the printed agent. Work that fits `light` goes to `light` agents (a tier below the printed one needs no reason): gate runs, captures, checks against stated requirements, bounded lookups and mechanical edits.
 
 ## Review
 

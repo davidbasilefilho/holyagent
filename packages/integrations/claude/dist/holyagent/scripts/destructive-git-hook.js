@@ -7846,6 +7846,8 @@ var Specialist = Struct({
   effort: LaunchEffort,
   tier: optionalKey2(Tier),
   kind: optionalKey2(AgentKind),
+  dispatchedTier: optionalKey2(Tier),
+  raiseReason: optionalKey2(Text),
   intendedLaunch: optionalKey2(IntendedLaunch),
   startedAt: Timestamp,
   finishedAt: optionalKey2(Timestamp),
@@ -8232,6 +8234,7 @@ var record2 = (project, registry, assignmentId, input) => gen2(function* () {
   };
   return { assignment: recorded, assignments: [recorded], registry: bound };
 });
+var TierRaise = Struct({ reason: Text });
 var Closing = Struct({
   outcome: Outcome,
   result: Text,

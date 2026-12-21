@@ -18449,6 +18449,8 @@ var Specialist = Struct({
   effort: LaunchEffort,
   tier: optionalKey2(Tier),
   kind: optionalKey2(AgentKind),
+  dispatchedTier: optionalKey2(Tier),
+  raiseReason: optionalKey2(Text),
   intendedLaunch: optionalKey2(IntendedLaunch),
   startedAt: Timestamp,
   finishedAt: optionalKey2(Timestamp),
@@ -19328,6 +19330,7 @@ var dispatch = (project, assignmentId, now, config, workTree, site = {}) => gen2
     specialist: {
       model: directive.model,
       effort: directive.effort,
+      dispatchedTier: routeFor(assignment.roleTask).tier,
       ...config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch },
       startedAt: now,
       ...workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }
@@ -19413,6 +19416,7 @@ var record2 = (project, registry, assignmentId, input) => gen2(function* () {
   };
   return { assignment: recorded, assignments: [recorded], registry: bound };
 });
+var TierRaise = Struct({ reason: Text });
 var Closing = Struct({
   outcome: Outcome,
   result: Text,
@@ -24412,6 +24416,12 @@ var launchProfile = (route, facts, known) => {
     model: tier === undefined ? route.model : TIER_MODELS[tier],
     effort: passed ?? (name === undefined ? route.effort : fileEffort)
   };
+};
+var unexplainedRaise = (specialist) => {
+  const { tier, dispatchedTier, raiseReason } = specialist;
+  if (tier === undefined || dispatchedTier === undefined || raiseReason !== undefined)
+    return;
+  return Tier.literals.indexOf(tier) > Tier.literals.indexOf(dispatchedTier) ? { from: dispatchedTier, to: tier } : undefined;
 };
 
 var BEFORE = String.raw`(?<![\w.~-])`;
@@ -32496,7 +32506,9 @@ var recordedLaunch = (launch) => {
       ...specialist.tier === undefined ? {} : { tier: specialist.tier },
       ...specialist.kind === undefined ? {} : { kind: specialist.kind }
     });
-    return `holyagent: recorded agent ${agentId} for ${id}.`;
+    const recorded = `holyagent: recorded agent ${agentId} for ${id}.`;
+    const raised = unexplainedRaise(specialist);
+    return raised === undefined ? recorded : `${recorded} It launched on the ${raised.to} tier, above the ${raised.from} agent dispatch printed, and no reason is recorded. Launch above the dispatched tier only for a heavy case or a default attempt that fell short, never from caution alone: record the reason with \`holyagent-cli assignment raise ${id} --reason "<why>"\`, or stop it and launch the dispatched agent.`;
   });
   return (launch.waitMs === undefined ? attempt : attempt.pipe(timeout2(launch.waitMs))).pipe(catch_2((error) => {
     const { tag } = describeFailure(error);
@@ -33556,6 +33568,8 @@ var assignmentView = (assignment) => present4({
   screen: assignment.screen,
   agent: runnerOf(assignment) ?? undefined,
   launch: launchView(assignment),
+  dispatchedTier: assignment.specialist?.dispatchedTier,
+  raiseReason: assignment.specialist?.raiseReason,
   startedAt: assignment.specialist?.startedAt,
   finishedAt: assignment.specialist?.finishedAt,
   result: assignment.result,
@@ -41754,7 +41768,7 @@ var HOOK_COMMANDS = [
     return recordStarted.pipe(andThen2(rootFileReadable(call.env)), flatMap2((readable) => start(rootCore(payload, call.env, !readable))));
   }),
   hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when a newer version of the plugin is installed than the one the session started with (the newest version folder beside the plugin folder in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per newer version; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root whose version did not change", (payload, call) => rootRulesReply(payload, call.env).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
-  hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so; on failure ask the root to record it; nothing for any other launch", (payload, call) => recordedLaunch({
+  hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so, adding that no reason is recorded when the tier is above the one dispatch printed; on failure ask the root to record it; nothing for any other launch", (payload, call) => recordedLaunch({
     prompt: payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined,
     type: payload.tool_input?.subagent_type,
     effort: payload.tool_input?.effort,

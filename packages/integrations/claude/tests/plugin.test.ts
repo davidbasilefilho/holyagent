@@ -1602,7 +1602,11 @@ describe("agents", () => {
       "Pass `effort` with each launch by how open-ended the task is",
       "`xhigh` or `max` only for open-ended work",
       "Effort and tier are separate",
-      "The agent and effort `assignment dispatch` prints are a starting point, not a rule",
+      "The agent `assignment dispatch` prints is the launch default",
+      "Launch above that tier only for a heavy case above or a `default` attempt that fell short, never from caution alone",
+      '`holyagent-cli assignment raise <id> --reason "<why>"`',
+      "Work that fits `light` goes to `light` agents",
+      "Run several agents on the same open-ended question",
     ])
       expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
     // The guidance names kinds of work, not benchmark scores, percentages or model numbers.
