@@ -10,7 +10,7 @@
   },
   "slug": "second-review-round-of-the-council",
   "objective": "Second review round of the council foundation (branch feat/council, worktree /home/user/holyagent-council): review only the repair commit b8a6f66ee (range 1efb4523b..b8a6f66ee) against the open findings of round one. Delta diff without generated bundles: council-delta.diff in the session scratch folder named in the launch message; round one's report is report-crev.md there. Findings ledger: B1 (council: null in native off-state output) and B2 (login checks inside the branch-mode read fence) are reported fixed; non-blocking 3, 4, 5 and 8 are reported fixed; 1, 2, 6, 7, 9 and 10 were left as they are by decision.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Is each of B1, B2, 3, 4, 5 and 8 fixed on the head, with a test that would fail without the fix?",
     "Did the repair introduce a new defect (plan or dispatch output with the council on, the screen route for review rows, outputDetail appending stdout, the stricter CouncilStep decode refusing a record the CLI itself writes)?"
@@ -40,7 +40,33 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T13:40:52.506Z"
+    "startedAt": "2026-12-21T13:40:52.506Z",
+    "finishedAt": "2026-12-21T13:41:48.548Z"
+  },
+  "result": "result: B1, B2, 3, 4, 5 and 8 are all fixed on b8a6f66ee, each with a test. I found no new blocking defect in the repair, and one non-blocking nit.\n\nchanged: none (read only; tree clean at b8a6f66ee)\nchecks: `bun test packages/runtime/tests/council-config.test.ts packages/runtime/tests/council-members.test.ts packages/runtime/tests/council-output.test.ts packages/runtime/tests/council-records.test.ts packages/runtime/tests/council-setup.test.ts` -> exit 0, 84 pass, 0 fail. Full suite, type-check, lint, format and generated bundles are left to CI. I did not run the new tests against the base commit, so \"would fail without the fix\" below is read from the code, except where marked.\nblockers: none\nquestions: none\n\nfindings:\n- B1 (`council: null` in native off-state output): fixed.\n  - `packages/core/src/api/overview.ts:93` and `packages/core/src/api/assignment.ts:449` now add `council` only when it is defined.\n  - The new test is in `packages/runtime/tests/council-output.test.ts`, in the \"native tools\" describe block. It runs `executeNative` for `plan` and `assignment dispatch` through `encodeRecord`, once with no council wired and once with the council off, and asserts there is no top-level `^council` line.\n  - It would fail on the base: round one showed `council: null` on exactly this path.\n- B2 (login checks inside the read fence): fixed.\n  - `plan` in `packages/core/src/api/overview.ts` now returns `{root, recommended, assignments}` from the `withState` callback and calls `councilFor` after it returns (lines 88-93). The `none` case returns early and runs no login checks.\n  - Dispatch needed no change, because it has no fence.\n  - The test is in `council-output.test.ts`: a `codex` stub that sleeps 2 s, state mode `branch`, and a concurrent `assignment create` that must succeed. Then `plan` must exit 0 with no \"state changed during the read\" on stderr and with `council` in stdout.\n  - It would fail on the base: round one reproduced the failure with the same setup. The test waits on a `started` marker file rather than a fixed sleep, so it is not timing-flaky in that direction.\n- 3 (the screen flag): fixed.\n  - `memberLaunch` takes `screen` only for the `delegate` role, in `packages/core/src/council/members.ts`. The Pi member passes `routeModel(config, key, {screen})` and the Codex member uses `screenRoute(...)`. Claude is unchanged, and the root's own integration already handles screen in its own route.\n  - Both plan (`overview.ts`, the assignment rows keep `screen`) and dispatch pass the flag.\n  - The review row correctly ignores it. The test in `council-members.test.ts` covers delegate, review and a mixed pair of rows. It compares models against `screenRoute(...)`, which is partly derived, but it also asserts the screen model differs from the normal one and that the effort is `\"medium\"`.\n  - Pi's screen route is not covered by a test; only Codex is. Non-blocking.\n- 4 (uncapped stderr for exit 127): fixed. `packages/runtime/src/council/eligibility.ts` now uses `outputDetail`, which caps at 400 characters. The test feeds 5000 characters and asserts that 400 appear and 401 do not.\n- 5 (extra `:` segments in `--council-members`): fixed. `packages/runtime/src/cli/setup-council.ts:53` refuses `codex:review:opine` with exit code 2, and the case is added to the refusal table in `council-setup.test.ts`.\n- 8 (`CouncilStep` too lenient): fixed. `packages/core/src/domain/council.ts` now refuses an empty or blank provider, model or effort, and a `finishedAt` before `startedAt`. The tests in `council-records.test.ts` cover each, and an instant step (`finishedAt` equal to `startedAt`) still decodes.\n\nNew-defect checks on the repair:\n- Plan and dispatch output with the council on: `council` is still present when the report is defined, so the output is unchanged. When it is undefined the key is absent. The CLI sites use `\"council\" in started` and `\"council\" in result` (`packages/runtime/src/cli/core.ts` lines 240 and 413), which is correct for the now-absent key. I found no other reader of `.council` on these results.\n- Screen route for review rows: no regression. Only `delegate` rows take the screen route.\n- `outputDetail` appends stdout as well as stderr. For exit 127 the message can now include stdout, still capped at 400 characters, and the Pi path already behaves this way. Not a defect.\n- The stricter `CouncilStep` decode refusing a record the CLI writes: no. The CLI takes the step as caller-supplied JSON (`packages/runtime/src/cli/agent-input.ts`, `council-step.ts`) and stamps no timestamps itself. The launch it records is the one `memberLaunch` returns, which is never empty. A step that starts and ends at the same instant is accepted.\n\nNon-blocking, new:\n- The Pi screen route in `memberLaunch` is untested. It is a one-line pass-through to `routeModel`'s existing `screen` option.\n\nnotes: The earlier non-blocking points 1, 2, 6, 7, 9 and 10 stay as decided. I did not re-review them.\n\nevidence:\n1: B1, B2, 3, 4, 5 and 8 are each fixed, with file, line and test as listed above. I found no new blocking defect. The five council test files pass (84 pass, 0 fail) on b8a6f66ee. I did not run the new tests against the base commit.\nfindings: see the findings section above.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "All six ledger findings fixed with tests on b8a6f66ee; no new blocking defect; one untested pass-through noted.",
+    "criteria": [
+      {
+        "criterion": "Each ledger finding is marked fixed or open with evidence, and every new blocking defect in the repair is reported with file, line and evidence, or none is found.",
+        "support": "B1, B2, 3, 4, 5 and 8 are each fixed, with file, line and test as listed above. I found no new blocking defect. The five council test files pass (84 pass, 0 fail) on b8a6f66ee. I did not run the new tests against the base commit."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "findings",
+        "support": "see the findings section above."
+      }
+    ]
+  },
+  "usage": {
+    "input": 10,
+    "cacheRead": 195870,
+    "cacheWrite": 42796,
+    "output": 3351,
+    "calls": 5,
+    "apiEquivalentUsd": 0.224301
   },
   "createdAt": "2026-12-21T13:40:52.506Z"
 }
