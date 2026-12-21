@@ -4,6 +4,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 import type { ReactNode } from "react"
 
 import { BrandMark } from "../components/brand.tsx"
+import { useResume } from "../components/evaluate/start.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import { SessionControl } from "../components/session-control.tsx"
 import { PageSkeleton } from "../components/skeleton.tsx"
@@ -69,6 +70,8 @@ function Header() {
   const { rounds } = useBenchmark()
   const hideInvalid = useHideInvalid()
   const latest = latestOf(visibleRounds(rounds, true)) ?? latestOf(rounds)
+  // The header link resumes the latest round where the evaluator stopped, like the round controls.
+  const resume = useResume(latest?.id ?? "latest")
   const links = [
     { to: "/rounds", label: "Rounds", icon: IconListNumbers },
     { to: "/compare", label: "Compare", icon: IconArrowsLeftRight },
@@ -96,6 +99,7 @@ function Header() {
             <OriginLink
               to="/evaluate/$round"
               params={{ round: latest?.id ?? "latest" }}
+              search={{ vision: resume.vision }}
               className={NAV}
               aria-label="Evaluate">
               <IconChecklist aria-hidden size={18} className="sm:hidden" />
