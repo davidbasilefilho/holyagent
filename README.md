@@ -46,7 +46,7 @@ HolyAgent maintains official support for [Claude Code](docs/install/claude-code.
 
 - **It delegates when it pays.** The root owns the plan and the final decision. Specialists take bounded Assignments with acceptance criteria and return evidence.
 
-- **It gets better every round.** Changes are measured against a baseline and climbed, and the ratings and notes you give refine the skills the next round starts from.
+- **It gets better every round.** Changes are measured against a baseline and climbed, and the ratings and notes you give refine the skills the next round starts from. When your ratings and the judge's part strongly, the judge is re-evaluated before its scores count ([benchmark](docs/maintain/benchmark.md)).
 
 - **Commits you own.** Commits and pull requests go out under your identity, and nothing in the author line or the text names an agent ([commit authorship](docs/guide/commit-authorship.md)).
 
