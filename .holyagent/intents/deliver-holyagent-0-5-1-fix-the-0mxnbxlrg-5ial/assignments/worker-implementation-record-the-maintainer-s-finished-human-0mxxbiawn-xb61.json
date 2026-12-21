@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxxbiawn-xb61",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer recording the maintainer's web-4 human evaluation",
+    "kind": "writer"
+  },
+  "slug": "record-the-maintainer-s-finished-human",
+  "objective": "Record the maintainer's finished human evaluation of round 2026-12-web-4 as the file the designbench export would produce for him, under the round folder (benchmark/rounds/2026-12-web-4/human/<evaluator>.json, evaluator 39467981, as docs/benchmark.md and scripts/benchmark/scores.ts define the human file). His scores and notes, read from the site's database, are in w4human/rows.json in the session scratch folder named in the launch message. Build the file through the repository's own code (the export builder in packages/designbench/src/server/evaluations.ts and the schema in scripts/benchmark/scores.ts), not by hand, so it matches what GET /api/export/<round> returns: four groups (Look, Layout `arrangement`, Adapts, Feel), no Brief group and no brief-fit or distinctness criteria (his Brief scores are left out, as the site now does), each group with its versus mark, the notes with their criterion, element, widths and region. Then make sure the designbench data export (packages/designbench/scripts/export-data.ts) and any round summary or docs that list human evaluations read the new file, and say what they show (his run mean and per-group means).",
+  "state": "Running",
+  "scope": [
+    "Use a throwaway script outside the repository to call the builder; commit only the resulting data file and any doc line the repository keeps for recorded human evaluations.",
+    "If the builder cannot be called outside the worker, encode the file with the scores.ts schema and decode it back with decodeEvaluation to prove it is valid."
+  ],
+  "constraints": [
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "The maintainer: \"esse criterio é irrelevante porque não sei qual o brief e o importante é UI/UX\" (the Brief group is not his to score).",
+    "Validation runs in CI: run locally only the targeted tests of what you change (scores and export tests), plus bun check, bun lint and bun fmt --check; leave the full suite to CI.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "benchmark/rounds/2026-12-web-4/human/39467981.json exists, decodes with decodeEvaluation, holds his 20 group scores with versus marks and his 10 notes, and no Brief group or brief criteria.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The file was produced by the repository's export code or proven equivalent by decoding, and the designbench data export reads it without error.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Targeted tests, bun check, bun lint and bun fmt --check pass, and nothing else changes.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "benchmark/rounds/2026-12-web-4/human",
+    "docs/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T13:35:40.727Z"
+  },
+  "createdAt": "2026-12-21T13:35:40.727Z"
+}
