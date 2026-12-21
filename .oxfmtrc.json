@@ -7,7 +7,9 @@
   "jsdoc": true,
   "ignorePatterns": [
     "/.claude-plugin/marketplace.json",
+    "/.agents/plugins/marketplace.json",
     "/packages/integrations/claude/dist/**",
+    "/packages/integrations/codex/dist/**",
     "/packages/integrations/pi/dist/**",
     "/packages/integrations/pi/dist-standalone/**",
     "/packages/integrations/claude/src/wrapper.sh",
