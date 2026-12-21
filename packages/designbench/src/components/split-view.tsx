@@ -82,7 +82,7 @@ export function SplitView({
   }
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div aria-hidden className="flex items-baseline justify-between gap-4 t-label">
+      <div aria-hidden className="flex items-center justify-between gap-4 t-label">
         <span className="inline-flex min-w-0 items-center gap-1">
           <IconArrowLeft size={14} className="shrink-0 text-ink-3" />
           <span className="truncate">{before.label}</span>

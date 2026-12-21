@@ -1,24 +1,32 @@
 import { readFile, rename } from "node:fs/promises"
-import { join, resolve, sep } from "node:path"
+import { join, resolve } from "node:path"
 
-import AxeBuilder from "@axe-core/playwright"
 import { Effect } from "effect"
-import { type Browser, chromium, type Page } from "playwright"
+import type { Browser, Page } from "playwright"
 
 import { sha256 } from "./assets.ts"
 import { BenchmarkFile, CaptureFailed } from "./errors.ts"
 import {
   type AccessibilityScan,
-  type AccessibilityViolation,
   type Gate,
-  isSerious,
   MOBILE_WIDTH,
-  TARGET_SIZE_RULE,
   VISION_COUNT,
   type WebCaptureReport,
   WIDTHS,
 } from "./schema.ts"
+import {
+  exercise,
+  failsAxeGate,
+  INTERACTION_SIZE,
+  launchBrowser as launchChromium,
+  scanViolations,
+  settle,
+  staticCandidates,
+  visionPath,
+} from "./starters/web/scripts/axe-scan.ts"
 import { CAPTURES_DIR, ensureDirectory, removePath } from "./store.ts"
+
+export { visionPath }
 
 /** The project scripts the command gates run; the starter defines all three. */
 export interface GateScripts {
@@ -44,12 +52,8 @@ export interface CaptureOptions {
 const DEFAULT_SCRIPTS: GateScripts = { build: "build", typecheck: "typecheck", lint: "lint" }
 /** The folder, inside a run's folder, the gates' whole output is kept in. */
 export const LOG_DIRECTORY = "logs"
-const SETTLE_MS = 500
 const TAIL_LINES = 12
 const FINDING_LIMIT = 20
-
-/** The address of a vision's page: a route of the static export, `/vision/<n>/`. */
-export const visionPath = (vision: number) => `/vision/${vision}/`
 
 /** A time as a record writes it: ISO 8601 in UTC, to the second. */
 export const iso = (now: () => Date) =>
@@ -209,16 +213,7 @@ const serveDirectory = (directory: string) =>
           port: 0,
           hostname: "127.0.0.1",
           fetch: (request) => {
-            const { pathname } = new URL(request.url)
-            const target = resolve(root, `.${decodeURIComponent(pathname)}`)
-            if (target !== root && !target.startsWith(root + sep))
-              return new Response("not found", { status: 404 })
-            // A static export is files: `/a/` is `a/index.html`, and `/a` may be `a.html` or `a/`.
-            const candidates = pathname.endsWith("/")
-              ? [join(target, "index.html")]
-              : /\.[^/]+$/.test(pathname)
-                ? [target]
-                : [`${target}.html`, join(target, "index.html")]
+            const candidates = staticCandidates(root, new URL(request.url).pathname) ?? []
             const file = candidates.map((path) => Bun.file(path)).find((entry) => entry.size > 0)
             return file === undefined
               ? new Response("not found", { status: 404 })
@@ -232,23 +227,15 @@ const serveDirectory = (directory: string) =>
   )
 
 /**
- * Starts headless Chromium: the one Playwright manages (`playwright install chromium`), else the
- * Chrome the machine has installed, else the executable named by `BENCHMARK_BROWSER`.
+ * Starts headless Chromium: the executable `BENCHMARK_BROWSER` names, else the one Playwright
+ * manages (`playwright install chromium`), else the Chrome the machine has installed.
  */
 export const launchBrowser = (env: Readonly<Record<string, string | undefined>> = process.env) =>
   Effect.acquireRelease(
     Effect.tryPromise({
-      try: async () => {
-        const executablePath = env["BENCHMARK_BROWSER"]
-        if (executablePath !== undefined && executablePath !== "")
-          return await chromium.launch({ executablePath })
-        return await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }))
-      },
-      catch: () =>
-        new CaptureFailed({
-          detail:
-            "no browser: run `bunx playwright install chromium`, install Chrome, or set BENCHMARK_BROWSER to a Chromium executable",
-        }),
+      try: () => launchChromium(env),
+      catch: (cause) =>
+        new CaptureFailed({ detail: cause instanceof Error ? cause.message : String(cause) }),
     }),
     (browser) => Effect.promise(() => browser.close()).pipe(Effect.ignore),
   )
@@ -288,16 +275,14 @@ const unique = <A>(values: ReadonlyArray<A>) => [...new Set(values)]
  * captured before them and the rounds stay comparable.
  */
 const seriousFindings = (scans: ReadonlyArray<AccessibilityScan>) =>
-  scans
-    .filter((scan) => scan.state === "loaded")
-    .flatMap((scan) =>
-      scan.violations
-        .filter((violation) => isSerious(violation) && violation.rule !== TARGET_SIZE_RULE)
-        .map(
-          (violation) =>
-            `vision ${scan.vision} at ${scan.width}px: ${violation.rule} (${violation.impact}) on ${violation.elements} element(s)`,
-        ),
-    )
+  scans.flatMap((scan) =>
+    scan.violations
+      .filter((violation) => failsAxeGate(scan.state, violation))
+      .map(
+        (violation) =>
+          `vision ${scan.vision} at ${scan.width}px: ${violation.rule} (${violation.impact}) on ${violation.elements} element(s)`,
+      ),
+  )
 
 /**
  * The console, axe and visions gates from what the browser saw. The axe gate fails on a serious or
@@ -360,12 +345,6 @@ export const browserGates = (seen: BrowserObservations, durationMs: number) => {
   }
 }
 
-const settle = (page: Page) =>
-  page
-    .waitForLoadState("networkidle", { timeout: 4000 })
-    .catch(() => undefined)
-    .then(() => page.waitForTimeout(SETTLE_MS))
-
 const listen = (page: Page, label: () => string, errors: Array<string>) => {
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(`${label()}: ${message.text()}`)
@@ -375,23 +354,6 @@ const listen = (page: Page, label: () => string, errors: Array<string>) => {
     errors.push(`${label()}: request failed ${request.url().replace(/^https?:\/\/[^/]+/, "")}`),
   )
 }
-
-/** A selector as axe gives it: one string, or a path through shadow roots as several. */
-const selectorOf = (target: ReadonlyArray<string | ReadonlyArray<string>>) =>
-  target.map((part) => (typeof part === "string" ? part : part.join(" "))).join(" ")
-
-/** How many selectors of a violation's elements a scan keeps; the first few find the problem. */
-const TARGET_LIMIT = 5
-
-const violationOf = (
-  result: Awaited<ReturnType<AxeBuilder["analyze"]>>["violations"][number],
-): AccessibilityViolation => ({
-  rule: result.id,
-  ...(result.impact === undefined || result.impact === null ? {} : { impact: result.impact }),
-  help: result.help,
-  elements: result.nodes.length,
-  targets: result.nodes.slice(0, TARGET_LIMIT).map((node) => selectorOf(node.target)),
-})
 
 /**
  * Runs axe on the page as it is and gives what it found. At the mobile width the touch-target rule
@@ -403,10 +365,7 @@ export const scanPage = async (
   spot: Pick<AccessibilityScan, "vision" | "width" | "state">,
 ): Promise<AccessibilityScan> => {
   const targetSize = spot.width === MOBILE_WIDTH
-  const axe = new AxeBuilder({ page })
-  if (targetSize) axe.options({ rules: { [TARGET_SIZE_RULE]: { enabled: true } } })
-  const results = await axe.analyze()
-  return { ...spot, targetSize, violations: results.violations.map(violationOf) }
+  return { ...spot, targetSize, violations: await scanViolations(page, targetSize) }
 }
 
 /** Loads each vision at each width: a full-page screenshot, the page's text and an axe scan. */
@@ -450,14 +409,6 @@ const photograph = async (browser: Browser, base: string, captures: string) => {
   return { loads, scans, consoleErrors }
 }
 
-const INTERACTIVE =
-  "button, [role=tab], [role=switch], summary, input[type=checkbox], input[type=radio]"
-const HOVERABLE = `a[href], ${INTERACTIVE}`
-const PAUSE_MS = 350
-
-/** The desktop viewport the interaction is recorded in. */
-const VIDEO_SIZE = { width: 1280, height: 800 }
-
 /**
  * Records a short desktop video of a person using each vision: the page scrolled down and back, the
  * keyboard moved through the focus order, and a few controls hovered and pressed, then scans the
@@ -468,8 +419,8 @@ const interact = async (browser: Browser, base: string, captures: string) => {
   const consoleErrors: Array<string> = []
   const scans: Array<AccessibilityScan> = []
   const context = await browser.newContext({
-    viewport: VIDEO_SIZE,
-    recordVideo: { dir: join(captures, "video"), size: VIDEO_SIZE },
+    viewport: INTERACTION_SIZE,
+    recordVideo: { dir: join(captures, "video"), size: INTERACTION_SIZE },
   })
   const page = await context.newPage()
   let where = ""
@@ -478,24 +429,8 @@ const interact = async (browser: Browser, base: string, captures: string) => {
     where = `vision ${vision} during interaction`
     await page.goto(`${base}${visionPath(vision)}`, { waitUntil: "load" })
     await settle(page)
-    for (let step = 0; step < 3; step += 1) {
-      await page.mouse.wheel(0, 500)
-      await page.waitForTimeout(PAUSE_MS)
-    }
-    await page.mouse.wheel(0, -2000)
-    for (let key = 0; key < 4; key += 1) {
-      await page.keyboard.press("Tab")
-      await page.waitForTimeout(150)
-    }
-    for (const target of (await page.locator(HOVERABLE).all()).slice(0, 3)) {
-      await target.hover({ timeout: 1000 }).catch(() => undefined)
-      await page.waitForTimeout(150)
-    }
-    for (const target of (await page.locator(INTERACTIVE).all()).slice(0, 2)) {
-      await target.click({ timeout: 1000 }).catch(() => undefined)
-      await page.waitForTimeout(PAUSE_MS)
-    }
-    scans.push(await scanPage(page, { vision, width: VIDEO_SIZE.width, state: "interacted" }))
+    await exercise(page)
+    scans.push(await scanPage(page, { vision, width: INTERACTION_SIZE.width, state: "interacted" }))
   }
   const video = page.video()
   await page.close()

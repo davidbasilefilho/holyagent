@@ -4,25 +4,18 @@ import { createFileRoute, useNavigate, stripSearchParams } from "@tanstack/react
 import { Fragment, useState, ViewTransition } from "react"
 
 import { Delta, differenceOf } from "../components/delta.tsx"
-import { OriginLink } from "../components/origin-link.tsx"
-import {
-  ConditionMark,
-  ConditionName,
-  DuelCell,
-  GateMark,
-  SHOWN_CONDITIONS,
-  VerdictBadge,
-  verdictReason,
-} from "../components/outcome.tsx"
+import { HideInvalid } from "../components/hide-invalid.tsx"
+import { ConditionName, GateMark, SHOWN_CONDITIONS } from "../components/outcome.tsx"
 import { Page, PageHead, Section } from "../components/page.tsx"
 import { RoundPicker } from "../components/round-picker.tsx"
 import { SizePicker } from "../components/round/captures.tsx"
 import { Block } from "../components/skeleton.tsx"
 import { SplitView } from "../components/split-view.tsx"
 import { TerminalFrame, TerminalViewport } from "../components/terminal.tsx"
+import { Trend } from "../components/trend.tsx"
 import { Callout } from "../components/ui/card.tsx"
 import { Segmented } from "../components/ui/segmented.tsx"
-import { STRETCH, Table, TableHead, Td, Th, Tr } from "../components/ui/table.tsx"
+import { Table, TableHead, Td, Th, Tr } from "../components/ui/table.tsx"
 import { useBenchmark } from "../db/hooks.ts"
 import { frameOf, pictureOf } from "../lib/captures.ts"
 import { cn } from "../lib/cn.ts"
@@ -30,6 +23,7 @@ import { useHideInvalid } from "../lib/preferences.ts"
 import { comparisonOf, latestOf, parseRounds, visibleRounds } from "../lib/rounds.ts"
 import { meanLines } from "../lib/rubric.ts"
 import { oneOfNumber } from "../lib/search.ts"
+import { gateChanges } from "../lib/trend.ts"
 import { CONDITION_LABELS, VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
 import type { RoundRow, RunRow } from "../shared/data.ts"
@@ -105,6 +99,7 @@ function ComparePage() {
     ),
   )
   const [noun, nouns] = by === "group" ? ["Group", "Groups"] : ["Criterion", "Criteria"]
+  const changes = gateChanges(compared, runs, SHOWN_CONDITIONS)
   const key = compared.map((round) => round.id).join(",")
 
   return (
@@ -112,6 +107,7 @@ function ComparePage() {
       <PageHead
         title="Compare"
         lead="Pick one round to see it against the round before it, or several to follow them in order."
+        actions={<HideInvalid />}
       />
       <div className="sticky top-14 z-20 -mx-4 flex flex-col gap-2 bg-bg/90 px-4 py-3 backdrop-blur-md sm:-mx-8 sm:px-8">
         {ready ? (
@@ -152,63 +148,37 @@ function ComparePage() {
 
       <ViewTransition key={key} enter="vt-swap" exit="vt-swap" default="none">
         <div className="flex flex-col gap-14">
-          <Section id="outcomes" title="Outcome of each round">
-            <Table label="Outcome of each compared round">
-              <TableHead>
-                <Th>Round</Th>
-                <Th>HolyAgent and baseline</Th>
-                <Th className="max-md:hidden">Verdict</Th>
-                {SHOWN_CONDITIONS.map((condition) => (
-                  <Th key={condition} align="end" className="max-sm:hidden">
-                    <span className="inline-flex items-center gap-1.5">
-                      <ConditionMark condition={condition} />
-                      {CONDITION_LABELS[condition]} change
-                    </span>
-                  </Th>
-                ))}
-              </TableHead>
-              <tbody>
-                {compared.map((round, index) => {
-                  const before = compared[index - 1]
+          <Section id="outcomes" title="How the run means moved">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-12">
+              <Trend
+                rounds={compared}
+                series={SHOWN_CONDITIONS.map((condition) => ({
+                  condition,
+                  values: compared.map((round) => round.scores[condition]),
+                }))}
+              />
+              <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-6 lg:grid-cols-1">
+                {SHOWN_CONDITIONS.map((condition) => {
+                  const values = compared.map((round) => round.scores[condition])
                   return (
-                    <Tr key={round.id} interactive>
-                      <Td lead>
-                        <OriginLink
-                          to="/rounds/$round"
-                          params={{ round: round.id }}
-                          data-stretch=""
-                          className={cn("font-semibold whitespace-nowrap", STRETCH)}>
-                          {round.id}
-                        </OriginLink>
-                      </Td>
-                      <Td className="w-[32%] max-sm:basis-full">
-                        <DuelCell round={round} />
-                      </Td>
-                      <Td className="max-md:hidden">
-                        <div className="flex flex-col items-start gap-1.5">
-                          <VerdictBadge verdict={round.verdict} />
-                          <span className="t-label font-normal">{verdictReason(round)}</span>
-                        </div>
-                      </Td>
-                      {SHOWN_CONDITIONS.map((condition) => (
-                        <Td
-                          key={condition}
-                          align="end"
-                          label={`${CONDITION_LABELS[condition]} change`}>
-                          <Delta
-                            delta={
-                              before === undefined
-                                ? null
-                                : differenceOf(before.scores[condition], round.scores[condition])
-                            }
-                          />
-                        </Td>
-                      ))}
-                    </Tr>
+                    <div key={condition} className="flex flex-col gap-2">
+                      <dt>
+                        <ConditionName condition={condition} />
+                      </dt>
+                      <dd className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <span className="t-num text-[2.25rem] leading-none font-semibold tracking-tight">
+                          {values.at(-1) ?? "none"}
+                        </span>
+                        <Delta
+                          delta={differenceOf(values[0], values.at(-1))}
+                          className={cn(values.length < 2 && "hidden")}
+                        />
+                      </dd>
+                    </div>
                   )
                 })}
-              </tbody>
-            </Table>
+              </dl>
+            </div>
           </Section>
 
           <Section id="criteria" title={`${nouns}, mean of the five visions`}>
@@ -236,9 +206,12 @@ function ComparePage() {
                           key={condition}
                           label={CONDITION_LABELS[condition]}
                           className="max-sm:basis-full">
-                          <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                          <span className="grid max-w-60 grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-x-4">
                             <Trail values={values} />
-                            <Delta delta={differenceOf(values[0], values.at(-1))} />
+                            <Delta
+                              delta={differenceOf(values[0], values.at(-1))}
+                              className="justify-self-end"
+                            />
                           </span>
                         </Td>
                       )
@@ -249,45 +222,45 @@ function ComparePage() {
             </Table>
           </Section>
 
-          <Section id="gates" title="Gates">
-            <Table label="Gates across the compared rounds">
-              <TableHead>
-                <Th>Gate</Th>
-                {compared.map((round) => (
-                  <Th key={round.id}>{round.id}</Th>
-                ))}
-              </TableHead>
-              <tbody>
-                {typeInfo(type).gates.map((gate) => (
-                  <Tr key={gate.id}>
-                    <Td lead className="font-semibold">
-                      {gate.label}
-                    </Td>
-                    {compared.map((round) => (
-                      <Td key={round.id} label={round.id} className="max-sm:basis-full">
-                        <span className="flex flex-wrap gap-x-4 gap-y-1">
-                          {SHOWN_CONDITIONS.map((condition) => (
-                            <span
-                              key={condition}
-                              className="inline-flex items-center gap-1.5 text-[0.8125rem] whitespace-nowrap text-ink-2">
-                              <ConditionMark condition={condition} />
-                              {CONDITION_LABELS[condition]}
-                              <GateMark
-                                compact
-                                status={
-                                  runIn(runs, round.id, condition)?.gates[gate.id]?.status ??
-                                  "skipped"
-                                }
+          <Section id="gates" title="Gates that changed">
+            <p className={cn("t-body text-ink-2", changes.length > 0 && "hidden")}>
+              No gate came out differently between these rounds.
+            </p>
+            <div className={cn(changes.length === 0 && "hidden")}>
+              <Table label="Gates that changed between the compared rounds">
+                <TableHead>
+                  <Th>Gate</Th>
+                  <Th>Build</Th>
+                  <Th>Result in each round, oldest first</Th>
+                </TableHead>
+                <tbody>
+                  {changes.map((change) => (
+                    <Tr key={`${change.gate}-${change.condition}`}>
+                      <Td lead className="font-semibold">
+                        {change.gate}
+                      </Td>
+                      <Td label="Build">
+                        <ConditionName condition={change.condition} />
+                      </Td>
+                      <Td label="Result" className="max-sm:basis-full">
+                        <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                          {change.results.map((status, index) => (
+                            <Fragment key={index}>
+                              <IconArrowRight
+                                aria-label="then"
+                                size={13}
+                                className={cn("text-ink-3", index === 0 && "hidden")}
                               />
-                            </span>
+                              <GateMark status={status} />
+                            </Fragment>
                           ))}
                         </span>
                       </Td>
-                    ))}
-                  </Tr>
-                ))}
-              </tbody>
-            </Table>
+                    </Tr>
+                  ))}
+                </tbody>
+              </Table>
+            </div>
           </Section>
 
           <Section

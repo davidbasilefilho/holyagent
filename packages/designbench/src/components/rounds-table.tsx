@@ -23,6 +23,37 @@ import {
 import { STRETCH, Table, TableHead, Td, Th, Tr } from "./ui/table.tsx"
 
 /**
+ * The box that picks a round for a comparison. It fills its table cell, which is the target, so a
+ * click anywhere near the box ticks it; a box of just its own 20 px let a near miss fall through to
+ * the row's link, which opened the round, or onto bare cell, which did nothing.
+ */
+export function RoundBox({
+  round,
+  picked,
+  onChange,
+}: {
+  readonly round: string
+  readonly picked: boolean
+  readonly onChange: (picked: boolean) => void
+}) {
+  return (
+    <Checkbox.Root
+      checked={picked}
+      onCheckedChange={onChange}
+      aria-label={`Pick ${round} to compare`}
+      className="group absolute inset-0 flex cursor-pointer items-center justify-center outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+      <span className="press flex size-5 items-center justify-center rounded-[5px] border border-line-strong bg-surface group-hover:border-ink-3 group-data-[checked]:border-accent group-data-[checked]:bg-accent">
+        <Checkbox.Indicator
+          keepMounted
+          className="text-accent-ink transition-[opacity,transform] duration-[var(--dur-1)] data-[unchecked]:scale-50 data-[unchecked]:opacity-0">
+          <IconCheck aria-hidden size={14} stroke={3} />
+        </Checkbox.Indicator>
+      </span>
+    </Checkbox.Root>
+  )
+}
+
+/**
  * The rounds as one table: each round's both conditions side by side, its verdict with the reason,
  * and its gates. A row opens the round, and its own control opens the round's evaluation.
  * Deprecated rounds are labelled and listed after the current ones. With `selectable`, each row
@@ -70,22 +101,18 @@ export function RoundsTable({
           const picked = selected.includes(round.id)
           return (
             <Tr key={round.id} interactive selected={picked}>
-              <Td className={cn("relative z-[1] w-12 max-sm:w-5", !selectable && "hidden")}>
-                <Checkbox.Root
-                  checked={picked}
-                  onCheckedChange={(on) => onToggle?.(round.id, on)}
-                  aria-label={`Pick ${round.id} to compare`}
-                  className="press flex size-5 cursor-pointer items-center justify-center rounded-[5px] border border-line-strong bg-surface hover:border-ink-3 data-[checked]:border-accent data-[checked]:bg-accent">
-                  <Checkbox.Indicator
-                    keepMounted
-                    className="text-accent-ink transition-[opacity,transform] duration-[var(--dur-1)] data-[unchecked]:scale-50 data-[unchecked]:opacity-0">
-                    <IconCheck aria-hidden size={14} stroke={3} />
-                  </Checkbox.Indicator>
-                </Checkbox.Root>
-              </Td>
               <Td
-                lead={!selectable}
-                className={cn(selectable && "max-sm:basis-[calc(100%-2.5rem)]")}>
+                className={cn(
+                  "relative z-[1] w-12 max-sm:absolute max-sm:top-1 max-sm:right-1 max-sm:size-11",
+                  !selectable && "hidden",
+                )}>
+                <RoundBox
+                  round={round.id}
+                  picked={picked}
+                  onChange={(on) => onToggle?.(round.id, on)}
+                />
+              </Td>
+              <Td lead={!selectable} className={cn(selectable && "max-sm:basis-full max-sm:pr-10")}>
                 <div className="flex flex-col gap-1">
                   <OriginLink
                     to="/rounds/$round"
