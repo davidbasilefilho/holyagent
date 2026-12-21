@@ -128,7 +128,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #414 route entry+exit, #415 judge web-v5, #417 turn sums. Open, waiting on CI then merge: #416 visions-v3 briefs, #418 council instructions. Running: gates writer (tide-v3, axe in Done list), designbench UI worker (plus round card commits, run table detail, menu friction, navbar), metrics writer (fix/benchmark-metrics: denials, wall vs active time, calls per role, cache TTL split, per-part cost). Cost analysis of web-4 delivered; proposals P1-P10 and the repeats question wait for the maintainer. Next: design-skills change after #418 merges (adds friction removal); transcript copy and render-environment record after the gates PR; round web-5 once gates PR and #416 are on dev; dev->main release PR needs his yes.",
+  "status": "Merged into dev: #414, #415, #416, #417. Open: #418 council (CI), #419 gates tide-v3 + check:a11y, #420 benchmark metrics, #421 designbench UI. Cost work moved to intent-0mxxjinfi-17k0. Next: design-skills change after #418; transcript copy, render-environment record, judge commit and the repeats rule after #419; round web-5 once #419 is on dev; dev->main release PR needs the maintainer yes.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
