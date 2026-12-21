@@ -1,0 +1,53 @@
+{
+  "id": "assignment-0mxxad8ia-s5qq",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Reviewer.artifact",
+  "role": {
+    "name": "artifact reviewer",
+    "kind": "reader",
+    "focus": "the standalone version-control skill"
+  },
+  "slug": "review-the-change-that-ships-version",
+  "objective": "Review the change that ships version-control as a standalone skill in the delivery plugin (PR #401, branch feat/delivery-version-control, range afd256158..HEAD). Diff without generated bundles: b1-review.diff in the session scratch folder named in the launch message. Judge the instruction text a model reads: the standalone copies (generated at packages/integrations/claude/dist/delivery/skills/version-control/SKILL.md and packages/integrations/pi/dist-standalone/skills/version-control/SKILL.md, plus the Codex standalone catalog) and the HolyAgent copies (packages/integrations/claude/dist/holyagent/skills/version-control/SKILL.md), from the sources under packages/runtime/src/instructions.",
+  "state": "Running",
+  "scope": [
+    "Does the standalone copy read whole and correct without HolyAgent: no dangling reference to a root, CLI, Intent, Assignment, holyagent/state or a section the markers removed, and nothing it says depends on text that was cut?",
+    "Does it authorize nothing on its own: merging, force-pushing and pushing to the base, default or a protected branch need the user's own words; the merge method is the repository's, else squash?",
+    "Do the version-control and babysit descriptions trigger on distinct situations (before versus after a pull request opens) without leaving a gap, and does the merge-ready pointer to babysit resolve inside the delivery plugin?",
+    "Are the HolyAgent copies unchanged in meaning?",
+    "Load the instruction-writing skill for the criteria on text a model reads."
+  ],
+  "constraints": [
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "Validation runs in CI; run at most targeted tests if a finding needs proof.",
+    "Read only; report findings with file and line, each marked blocking or non-blocking with its reason."
+  ],
+  "criteria": [
+    {
+      "text": "Every blocking defect in the standalone and HolyAgent version-control text is reported with file, line and evidence, or none is found.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The review covers authorization wording, dangling references, description triggers and the merge-ready pointer, and says what it did not check.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxx9sgkm-7yls"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T13:03:44.722Z"
+  },
+  "createdAt": "2026-12-21T13:03:44.722Z"
+}
