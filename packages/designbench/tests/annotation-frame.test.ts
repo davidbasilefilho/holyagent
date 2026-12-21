@@ -1,16 +1,43 @@
 import { describe, expect, test } from "bun:test"
 
-import { CHANNEL, drawsAreaOnDrag, isFromFrame, isToFrame, markBox } from "../src/frame/protocol.ts"
+import {
+  CHANNEL,
+  drawsAreaOnDrag,
+  isFromFrame,
+  isToFrame,
+  markBox,
+  picksOnMenu,
+  picksOnRelease,
+  SECONDARY,
+} from "../src/frame/protocol.ts"
 
 describe("pressing on the design and dragging", () => {
   test("draws an area at once for a mouse or a pen, so no hold is needed first", () => {
-    expect(drawsAreaOnDrag("mouse", false)).toBe(true)
-    expect(drawsAreaOnDrag("pen", false)).toBe(true)
+    expect(drawsAreaOnDrag("mouse", false, 0)).toBe(true)
+    expect(drawsAreaOnDrag("pen", false, 0)).toBe(true)
   })
 
   test("leaves the design's own controls and a finger's scroll alone", () => {
-    expect(drawsAreaOnDrag("mouse", true)).toBe(false)
-    expect(drawsAreaOnDrag("touch", false)).toBe(false)
+    expect(drawsAreaOnDrag("mouse", true, 0)).toBe(false)
+    expect(drawsAreaOnDrag("touch", false, 0)).toBe(false)
+  })
+
+  test("draws an area with the right button too, even from a control, which has no right drag", () => {
+    expect(drawsAreaOnDrag("mouse", false, SECONDARY)).toBe(true)
+    expect(drawsAreaOnDrag("mouse", true, SECONDARY)).toBe(true)
+  })
+})
+
+describe("releasing a press", () => {
+  test("a right button released in place picks at once, a left one only after the hold armed it", () => {
+    expect(picksOnRelease(SECONDARY, false)).toBe(true)
+    expect(picksOnRelease(0, false)).toBe(false)
+    expect(picksOnRelease(0, true)).toBe(true)
+  })
+
+  test("the menu event of a right button never picks again, while a long press or the menu key still does", () => {
+    expect(picksOnMenu(SECONDARY)).toBe(false)
+    expect(picksOnMenu(0)).toBe(true)
   })
 })
 
@@ -22,10 +49,23 @@ describe("keeping two designs at the same scroll", () => {
     expect(isFromFrame({ channel: CHANNEL, type: "scroll", x: "0", y: 1 })).toBe(false)
     expect(isFromFrame({ channel: "someone-else", type: "scroll", x: 0, y: 1 })).toBe(false)
   })
+})
 
-  test("the baseline beside the design is told to stop annotating", () => {
-    expect(isToFrame({ channel: CHANNEL, type: "passive" })).toBe(true)
-    expect(isFromFrame({ channel: CHANNEL, type: "passive" })).toBe(false)
+describe("switching annotating on and off", () => {
+  test("the page sends the switch, with its state, and the design never sends it", () => {
+    expect(isToFrame({ channel: CHANNEL, type: "annotate", on: true })).toBe(true)
+    expect(isToFrame({ channel: CHANNEL, type: "annotate", on: false })).toBe(true)
+    expect(isToFrame({ channel: CHANNEL, type: "annotate" })).toBe(false)
+    expect(isToFrame({ channel: CHANNEL, type: "annotate", on: "yes" })).toBe(false)
+    expect(isToFrame({ channel: "someone-else", type: "annotate", on: true })).toBe(false)
+    expect(isFromFrame({ channel: CHANNEL, type: "annotate", on: true })).toBe(false)
+  })
+
+  test("the design tells the page which note's pin was clicked, by a note id and nothing else", () => {
+    expect(isFromFrame({ channel: CHANNEL, type: "pin", id: "n1" })).toBe(true)
+    expect(isFromFrame({ channel: CHANNEL, type: "pin" })).toBe(false)
+    expect(isFromFrame({ channel: CHANNEL, type: "pin", id: 1 })).toBe(false)
+    expect(isToFrame({ channel: CHANNEL, type: "pin", id: "n1" })).toBe(false)
   })
 })
 

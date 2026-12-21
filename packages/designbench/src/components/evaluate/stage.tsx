@@ -19,9 +19,10 @@ export interface Insets {
 
 /**
  * The link to the design in the frame: what it picked, and the way to talk back to it. Marks are
- * sent again each time the design (re)loads, so a reload or a new vision shows them too. A
- * `passive` frame (the baseline beside the design) is told to stop annotating when it loads, and
- * its picks are ignored; `onScroll` hears where either kind is scrolled to.
+ * sent again each time the design (re)loads, so a reload or a new vision shows them too. A design
+ * loads with annotating off and is told the switch each time it loads or `annotating` changes; the
+ * baseline beside the design never turns it on, and a pick or pin from a frame that is not
+ * annotating is ignored. `onScroll` hears where either kind is scrolled to.
  */
 export const useFrame = ({
   marks,
@@ -29,14 +30,17 @@ export const useFrame = ({
   onEscape,
   onScroll,
   onReady,
-  passive = false,
+  onPin,
+  annotating = false,
 }: {
   readonly marks: ReadonlyArray<Mark>
   readonly onPick: (pick: Pick) => void
   readonly onEscape: () => void
   readonly onScroll?: (x: number, y: number) => void
   readonly onReady?: () => void
-  readonly passive?: boolean
+  /** Called with the id of the saved note whose pin was clicked on the design. */
+  readonly onPin?: (id: string) => void
+  readonly annotating?: boolean
 }) => {
   const ref = useRef<HTMLIFrameElement | null>(null)
   const [loads, setLoads] = useState(0)
@@ -50,17 +54,24 @@ export const useFrame = ({
       if (!isFromFrame(event.data)) return
       if (event.data.type === "ready") {
         setLoads((count) => count + 1)
-        if (passive) post({ type: "passive" })
         onReady?.()
       }
       if (event.data.type === "scroll") onScroll?.(event.data.x, event.data.y)
-      if (passive) return
+      if (!annotating) return
       if (event.data.type === "pick") onPick(event.data.pick)
       if (event.data.type === "escape") onEscape()
+      if (event.data.type === "pin") onPin?.(event.data.id)
     }
     window.addEventListener("message", listen)
     return () => window.removeEventListener("message", listen)
-  }, [onPick, onEscape, onScroll, onReady, passive])
+  }, [onPick, onEscape, onScroll, onReady, onPin, annotating])
+
+  useEffect(() => {
+    ref.current?.contentWindow?.postMessage(
+      { type: "annotate", on: annotating, channel: CHANNEL },
+      "*",
+    )
+  }, [annotating, loads])
 
   useEffect(() => {
     ref.current?.contentWindow?.postMessage({ type: "marks", marks, channel: CHANNEL }, "*")
