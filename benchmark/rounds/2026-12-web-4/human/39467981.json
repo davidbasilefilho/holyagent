@@ -1,0 +1,502 @@
+{
+  "schemaVersion": 1,
+  "category": "web",
+  "rubric": "web-v1",
+  "evaluator": {
+    "kind": "human",
+    "id": "davidbasilefilho"
+  },
+  "runs": [
+    {
+      "runId": "holyagent-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 500,
+              "note": ""
+            },
+            "contrast": {
+              "score": 500,
+              "note": ""
+            },
+            "composition": {
+              "score": 500,
+              "note": ""
+            },
+            "layout": {
+              "score": 500,
+              "note": ""
+            },
+            "spacing": {
+              "score": 500,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 500,
+              "note": ""
+            },
+            "placement": {
+              "score": 500,
+              "note": ""
+            },
+            "density": {
+              "score": 500,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 500,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 500,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 700,
+              "note": ""
+            },
+            "motion": {
+              "score": 700,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 700,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 500,
+              "versus": "worse"
+            },
+            "arrangement": {
+              "score": 500,
+              "versus": "equal"
+            },
+            "adapts": {
+              "score": 500,
+              "versus": "worse"
+            },
+            "feel": {
+              "score": 700,
+              "versus": "worse"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Whole page",
+              "criterion": "arrangement",
+              "note": "wasted space on both baseline and holyagent",
+              "widths": [
+                1280
+              ],
+              "id": "nmxx9qih7"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "look",
+              "note": "boring design system. lifeless",
+              "widths": [
+                1280
+              ],
+              "id": "nmxxa9qsl"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "arrangement",
+              "note": "also, not dense enough",
+              "widths": [
+                1280
+              ],
+              "id": "nmxxaa49w"
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": ""
+            },
+            "contrast": {
+              "score": 800,
+              "note": ""
+            },
+            "composition": {
+              "score": 300,
+              "note": ""
+            },
+            "layout": {
+              "score": 300,
+              "note": ""
+            },
+            "spacing": {
+              "score": 300,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 300,
+              "note": ""
+            },
+            "placement": {
+              "score": 300,
+              "note": ""
+            },
+            "density": {
+              "score": 300,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 1000,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 1000,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 1000,
+              "note": ""
+            },
+            "motion": {
+              "score": 1000,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 1000,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 800,
+              "versus": "worse"
+            },
+            "arrangement": {
+              "score": 300,
+              "versus": "worse"
+            },
+            "adapts": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 1000,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Area",
+              "criterion": "arrangement",
+              "note": "weird spacing",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 8,
+                "y": 8,
+                "width": 1269,
+                "height": 113
+              },
+              "id": "nmxx9tknz"
+            },
+            {
+              "element": "Area",
+              "criterion": "look",
+              "note": "different colors used",
+              "widths": [
+                1280
+              ],
+              "region": {
+                "x": 10,
+                "y": 232,
+                "width": 1273,
+                "height": 485
+              },
+              "id": "nmxx9vj2d"
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": ""
+            },
+            "contrast": {
+              "score": 900,
+              "note": ""
+            },
+            "composition": {
+              "score": 500,
+              "note": ""
+            },
+            "layout": {
+              "score": 500,
+              "note": ""
+            },
+            "spacing": {
+              "score": 500,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 500,
+              "note": ""
+            },
+            "placement": {
+              "score": 500,
+              "note": ""
+            },
+            "density": {
+              "score": 500,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 1000,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 1000,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 900,
+              "note": ""
+            },
+            "motion": {
+              "score": 900,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 900,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 900,
+              "versus": "worse"
+            },
+            "arrangement": {
+              "score": 500,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 900,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Whole page",
+              "criterion": "arrangement",
+              "note": "wasted space below",
+              "widths": [
+                1280
+              ],
+              "id": "nmxx9zwu9"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "feel",
+              "note": "one thing I noticed in all holyagent designs is there is no starting transition, whereas the baselines do",
+              "widths": [
+                1280
+              ],
+              "id": "nmxxa10fs"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "feel",
+              "note": "and it should have starting transitions/animations when the route loads",
+              "widths": [
+                1280
+              ],
+              "id": "nmxxa4ime"
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 1000,
+              "note": ""
+            },
+            "contrast": {
+              "score": 1000,
+              "note": ""
+            },
+            "composition": {
+              "score": 900,
+              "note": ""
+            },
+            "layout": {
+              "score": 900,
+              "note": ""
+            },
+            "spacing": {
+              "score": 900,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 900,
+              "note": ""
+            },
+            "placement": {
+              "score": 900,
+              "note": ""
+            },
+            "density": {
+              "score": 900,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 1000,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 1000,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 1000,
+              "note": ""
+            },
+            "motion": {
+              "score": 1000,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 1000,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "arrangement": {
+              "score": 900,
+              "versus": "better"
+            },
+            "adapts": {
+              "score": 1000,
+              "versus": "better"
+            },
+            "feel": {
+              "score": 1000,
+              "versus": "better"
+            }
+          },
+          "elementNotes": []
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 400,
+              "note": ""
+            },
+            "contrast": {
+              "score": 400,
+              "note": ""
+            },
+            "composition": {
+              "score": 100,
+              "note": ""
+            },
+            "layout": {
+              "score": 100,
+              "note": ""
+            },
+            "spacing": {
+              "score": 100,
+              "note": ""
+            },
+            "hierarchy": {
+              "score": 100,
+              "note": ""
+            },
+            "placement": {
+              "score": 100,
+              "note": ""
+            },
+            "density": {
+              "score": 100,
+              "note": ""
+            },
+            "responsiveness": {
+              "score": 700,
+              "note": ""
+            },
+            "accessibility": {
+              "score": 700,
+              "note": ""
+            },
+            "interactivity": {
+              "score": 1000,
+              "note": ""
+            },
+            "motion": {
+              "score": 1000,
+              "note": ""
+            },
+            "data-feedback": {
+              "score": 1000,
+              "note": ""
+            }
+          },
+          "groups": {
+            "look": {
+              "score": 400,
+              "versus": "worse"
+            },
+            "arrangement": {
+              "score": 100,
+              "versus": "equal"
+            },
+            "adapts": {
+              "score": 700,
+              "versus": "worse"
+            },
+            "feel": {
+              "score": 1000,
+              "versus": "better"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Whole page",
+              "criterion": "arrangement",
+              "note": "wayyy too sparse",
+              "widths": [
+                1280
+              ],
+              "id": "nmxxbcrsq"
+            },
+            {
+              "element": "Whole page",
+              "criterion": "adapts",
+              "note": "better on mobile than on desktop",
+              "widths": [
+                375
+              ],
+              "id": "nmxxbdcw0"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
