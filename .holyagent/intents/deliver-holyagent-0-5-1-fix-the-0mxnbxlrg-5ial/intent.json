@@ -111,7 +111,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Web-4 merged into dev as b9fc8bbc5 (#396): HolyAgent 763, baseline 801; verified cause is that the HolyAgent run never rendered (tried only the system Chrome, stopped by the sandbox at socket(); the baseline rendered with Playwright Chromium). The post-web-4 proposal is delivered and waits for the maintainer's decisions (ideas 1-4, council, other-subscription audit, JSON Schemas, reconcile regenerating chunks, round 4 defects with a render-fallback requirement, standalone A5/B1/D). Release PR dev to main waits for the maintainer.",
+  "status": "Merged into dev: #396 (round web-4) and #397 (render-target fallback, R-RENDER-TRY and R-RENDER-BLOCKER, squash e9023fea4). In progress: assignment-0mxx7xy8b-jkma on fix/subagent-tiers (worktree holyagent-subagent-tiers) for post-web-4 decision 1 (R-FANOUT, R-ROUTE ending) and tier use (escalation needs a recorded reason, launch hook notes an unexplained tier change, light work to light); merge origin/dev and rebuild before its PR. Remaining post-web-4 decisions arrive one at a time from the maintainer. Release PR dev to main waits for the maintainer.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
