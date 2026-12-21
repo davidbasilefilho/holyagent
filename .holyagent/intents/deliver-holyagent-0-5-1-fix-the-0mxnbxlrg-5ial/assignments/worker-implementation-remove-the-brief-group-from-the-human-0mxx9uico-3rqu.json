@@ -1,0 +1,69 @@
+{
+  "id": "assignment-0mxx9uico-3rqu",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the human rating groups on designbench",
+    "kind": "writer"
+  },
+  "slug": "remove-the-brief-group-from-the-human",
+  "objective": "Remove the Brief group from the human evaluation on the designbench site, keeping it for the judge. The maintainer, rating round web-4 at \"Group 5 of 5\", criterion Brief: \"esse criterio é irrelevante porque não sei qual o brief e o importante é UI/UX\". A person rating on the site does not see the brief, so they score four groups (Look, Layout, Adapts, Feel); the judge, which has the brief, keeps scoring all five, and the judge views keep showing Brief.",
+  "state": "Running",
+  "scope": [
+    "packages/designbench/src/shared/groups.ts defines GROUPS (kept equal to GROUPS in scripts/benchmark/scores.ts by a test, which the judge export uses). Give the person's flow its own list of groups (for example a flag on Group or a HUMAN group list) instead of changing the judge's groups, and use it in the evaluation route (routes/evaluate.$round.tsx: step count \"of N\", navigation, the group list), progress and completeness (shared/evaluation.ts, server/evaluations.ts: first unscored group, missing-groups detail, totals and the aggregate comparison with the baseline), and the rubric shown to a person (lib/rubric.ts) where it is for the person.",
+    "A person's saved rows under the brief group (already stored in D1) must not break anything: they are ignored in progress, completeness and aggregates, and an evaluation with the four person groups scored counts as complete. The judge's rows and views (components/round/judge.tsx, compare) are unchanged.",
+    "Check the docs for the human evaluation (docs/benchmark.md or packages/designbench docs) and say four groups where they say five for a person."
+  ],
+  "constraints": [
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "Validation runs in CI: locally, run only the targeted designbench tests of what you change, showing a new test fails before the change and passes after; leave the full suite and repo-wide checks to CI. Run `bunx --no-install mise run fmt` on changed files.",
+    "Follow AGENTS.md (Effect and Effect Schema in server code, JSDoc on exported symbols, Elysia-style naming and tests). The browser copy in groups.ts carries no Effect, as its header says.",
+    "Make no commits, pushes or branch changes and no edits under .git or .holyagent; report every changed path, because the root commits.",
+    "Bun 1.5 and mise may be missing from PATH; the launch message names the folder that holds them."
+  ],
+  "criteria": [
+    {
+      "text": "A person rates four groups (Look, Layout, Adapts, Feel): the panel shows \"of 4\", navigation and progress skip Brief, and four scored groups make an evaluation complete.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The judge keeps all five groups in its scores, export and views, and GROUPS stays equal to scripts/benchmark/scores.ts.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Stored person rows under the brief group are ignored by progress, completeness and aggregates without errors.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Tests that fail without the change cover the person's group list, completeness with four groups and an old brief row being ignored; targeted tests pass.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Docs for the human evaluation match, and nothing outside this change is touched.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "."
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T12:49:11.016Z"
+  },
+  "createdAt": "2026-12-21T12:49:11.016Z"
+}
