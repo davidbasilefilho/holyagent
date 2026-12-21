@@ -1,0 +1,63 @@
+{
+  "id": "assignment-0mxxopcf8-dego",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "role": {
+    "name": "code reviewer",
+    "kind": "reader",
+    "focus": "the benchmark measurement and arms wave"
+  },
+  "slug": "independently-review-the-range",
+  "objective": "Independently review the range f627f6362ad5497ada93a9b9e961b07439d34c72..HEAD on branch feat/benchmark-wave (git diff f627f6362ad5497ada93a9b9e961b07439d34c72 HEAD) for correctness bugs, regressions and missing tests. The range holds three commits: the benchmark wave (agent transcripts copied into the run and priced per role, render environment and judge kit commit recorded, designbench run facts, the repeat rule at a score gap under 50, a holyagent-sonnet condition), a fix so acceptance reads '1 (restated criterion): support' as criterion 1, and a search rule that uses Grep and Glob only when the session lists them.",
+  "state": "Running",
+  "scope": [
+    "scripts/benchmark",
+    "packages/designbench",
+    "packages/core/src/api/report.ts",
+    "packages/runtime/src/instructions (search rule and its coverage entry)",
+    "docs/maintain/benchmark.md"
+  ],
+  "constraints": [
+    "Validation runs in CI; specialists run only targeted tests locally.",
+    "Read-only: make no edits and no version-control writes.",
+    "Keep the process adaptive and without extra ceremony."
+  ],
+  "criteria": [
+    {
+      "text": "Each finding names file and line, the failing input or state, and what goes wrong, and is checked against the code",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Existing behavior of the round, metrics, compare output and designbench for older rounds without the new fields is checked for regressions",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Changed behavior lacking a test that would fail without it is listed",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Host-written files decoded with onExcessProperty ignore are judged against AGENTS.md's Schema rule, with a verdict on whether the exception is justified",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxxnnc6y-iipw"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T19:45:04.293Z"
+  },
+  "createdAt": "2026-12-21T19:45:04.293Z"
+}
