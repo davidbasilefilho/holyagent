@@ -22337,6 +22337,7 @@ var CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
 var CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
 var cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
 var CACHE_TTLS = ["1h", "5m"];
+var DEFAULT_CACHE_TTL = "5m";
 var COMPACT_WINDOW = 400000;
 var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
 var COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
@@ -22551,7 +22552,7 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
   const recorded = yield* readRecorded(env, file);
   const plan = [
     ...recorded,
-    ...userSettingsDefaults("1h", { gitInstructions: "apply" }).filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
+    ...userSettingsDefaults(DEFAULT_CACHE_TTL, { gitInstructions: "apply" }).filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
   ];
   const removals = [];
   for (const { path, value } of plan) {
@@ -22575,7 +22576,7 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
 });
 var missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false, channel) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
 });
 var tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined;
 var compactionOverride = fn2("compactionOverride")(function* (file) {
@@ -26885,7 +26886,7 @@ var doctor = fn2("doctor")(function* (env, options) {
   const settingsFixes = target !== undefined && options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({
     env,
     file: target.file,
-    subagentCacheTtl: "1h",
+    subagentCacheTtl: DEFAULT_CACHE_TTL,
     recommend: false,
     reapplyEffort: false,
     cloud,
@@ -26927,7 +26928,7 @@ var projectScopes = fn2("turnOffProjectScopes")(function* (env, options) {
 });
 var turnOffIntegration = fn2("turnOffIntegration")(function* (env, integration, options) {
   const undone = yield* setup(env, {
-    subagentCacheTtl: "1h",
+    subagentCacheTtl: DEFAULT_CACHE_TTL,
     dryRun: options.dryRun,
     skipCtx7: true,
     undo: true,
@@ -43086,6 +43087,27 @@ var STOP_GRACE_MS = 2000;
 var HOST_ENV = "HOLYAGENT_HOST";
 var WORKFLOWS_ENV = "HOLYAGENT_WORKFLOWS";
 var CACHE_RETENTION_ENV = "PI_CACHE_RETENTION";
+var SUBAGENT_CACHE_RETENTION_ENV = "HOLYAGENT_SUBAGENT_CACHE_RETENTION";
+var shortenCacheTtl = (payload) => {
+  let changed = false;
+  const walk = (value) => {
+    if (Array.isArray(value))
+      return value.map(walk);
+    if (typeof value !== "object" || value === null)
+      return value;
+    const entries = Object.entries(value).flatMap(([key, inner]) => {
+      if (key === "cache_control" && typeof inner === "object" && inner !== null && "ttl" in inner) {
+        changed = true;
+        const { ttl: _ttl, ...rest } = inner;
+        return [[key, rest]];
+      }
+      return [[key, walk(inner)]];
+    });
+    return Object.fromEntries(entries);
+  };
+  const shortened = walk(payload);
+  return changed ? shortened : undefined;
+};
 var AGENT_TOOL = "Agent";
 var WORKFLOW_TOOL = "SubagentWorkflow";
 var CODEMODE_TOOL_NAME = "codemode";
@@ -43936,7 +43958,11 @@ var createExtension = ({
       taken.pending = undefined;
     const result = (collected) => {
       if (!child && collected?.environment !== undefined)
-        applyEnvironment(env, { ...collected.environment, [CACHE_RETENTION_ENV]: "long" }, true);
+        applyEnvironment(env, {
+          ...collected.environment,
+          [CACHE_RETENTION_ENV]: "long",
+          ...env[CACHE_RETENTION_ENV] === undefined ? { [SUBAGENT_CACHE_RETENTION_ENV]: "short" } : {}
+        }, true);
       const family = activePiFamily(ctx.model, taken?.uniformCodex === true ? child ? "gpt-6" : taken.codex?.rootFamily : undefined);
       const own = child ? family === undefined ? event.systemPrompt : familyAgentPrompt(event.systemPrompt, childAgent(pi.getSessionName()) ?? "", family, packageRoot) : undefined;
       const filled = own === undefined ? undefined : fill(own);
@@ -43962,6 +43988,7 @@ ${note}`;
       held[slot] = undefined;
     return message === undefined ? undefined : { message };
   };
+  pi.on("before_provider_request", (event) => isChild() && env[SUBAGENT_CACHE_RETENTION_ENV] === "short" ? shortenCacheTtl(event.payload) : undefined);
   pi.on("before_agent_start", noticeOnce("setupNotice"));
   pi.on("before_agent_start", noticeOnce("readiness"));
   let announcedVersion;
@@ -44089,6 +44116,7 @@ export {
   ROLE_FLAG,
   SESSION_DEADLINE_MS,
   STOP_GRACE_MS,
+  SUBAGENT_CACHE_RETENTION_ENV,
   WORKFLOWS_ENV,
   WORKFLOW_TOOL,
   applyEnvironment,
@@ -44115,6 +44143,7 @@ export {
   runtimeArgs,
   sanitizeWorkflowName,
   scriptArgs,
+  shortenCacheTtl,
   workflowCallLine,
   workflowRenderers
 };
