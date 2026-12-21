@@ -56,6 +56,14 @@ export const NoteWrite = Schema.Struct({
   note: ElementNote,
 })
 
+/**
+ * The body of `PATCH /api/notes/:id`: the new words of a saved note. Nothing else of the note can
+ * change this way, so its scope, element and position stay as they were saved.
+ */
+export const NoteEdit = Schema.Struct({
+  note: Schema.String.check(Schema.isNonEmpty()),
+})
+
 /** The body of `PUT /api/statuses/:id`: where one vision of one run stands for its evaluator. */
 export const StatusWrite = Schema.Struct({
   round: Name,
@@ -354,6 +362,29 @@ export const putNote = (
     const row = stored[0]
     if (row === undefined)
       return yield* new ServerFailure({ detail: "the note is missing after the write" })
+    return yield* toNoteRow(row)
+  })
+
+/** Changes the words of one note of the evaluator, keeping what it is about and where it sits. */
+export const editNote = (
+  db: Db,
+  evaluator: string,
+  id: string,
+  body: unknown,
+): Effect.Effect<NoteRow, BadRequest | NotFound | ServerFailure> =>
+  Effect.gen(function* () {
+    const { note } = yield* decode(NoteEdit, body)
+    const changed = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .update(humanNotes)
+          .set({ note, updatedAt: new Date() })
+          .where(and(eq(humanNotes.id, id), eq(humanNotes.evaluator, evaluator)))
+          .returning(),
+      catch: failure("could not edit the note"),
+    })
+    const row = changed[0]
+    if (row === undefined) return yield* new NotFound({ detail: "no such note" })
     return yield* toNoteRow(row)
   })
 

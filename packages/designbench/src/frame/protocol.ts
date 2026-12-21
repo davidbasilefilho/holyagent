@@ -61,8 +61,9 @@ export const markBox = (mark: Mark, found: Box | undefined): Box | undefined => 
 /**
  * What the page tells the design: the saved notes to draw, to drop the picked box once the note is
  * saved or dismissed, to scroll one saved note into view, to scroll to where the other design in a
- * side-by-side comparison is, and to stop annotating (the baseline beside the design being
- * evaluated is only looked at).
+ * side-by-side comparison is, and to switch annotating on or off. A design starts with annotating
+ * off, so it is used as it is until the page turns it on; the baseline beside the design being
+ * evaluated is only looked at and is never turned on.
  */
 export type ToFrame =
   | {
@@ -78,13 +79,14 @@ export type ToFrame =
       readonly x: number
       readonly y: number
     }
-  | { readonly channel: typeof CHANNEL; readonly type: "passive" }
+  | { readonly channel: typeof CHANNEL; readonly type: "annotate"; readonly on: boolean }
 
 /** What the design tells the page. */
 export type FromFrame =
   | { readonly channel: typeof CHANNEL; readonly type: "ready" }
   | { readonly channel: typeof CHANNEL; readonly type: "pick"; readonly pick: Pick }
   | { readonly channel: typeof CHANNEL; readonly type: "escape" }
+  | { readonly channel: typeof CHANNEL; readonly type: "pin"; readonly id: string }
   | {
       readonly channel: typeof CHANNEL
       readonly type: "scroll"
@@ -134,27 +136,28 @@ export const isPick = (value: unknown): value is Pick =>
 
 /**
  * Whether a message is one of the design's: its channel, its type, and for a pick a {@link Pick} of
- * the right shape.
+ * the right shape and for a pin click the id of a saved note.
  */
 export const isFromFrame = (data: unknown): data is FromFrame => {
   if (!isRecord(data) || data["channel"] !== CHANNEL) return false
   if (data["type"] === "ready" || data["type"] === "escape") return true
   if (data["type"] === "scroll") return isNumber(data["x"]) && isNumber(data["y"])
+  if (data["type"] === "pin") return isText(data["id"])
   return data["type"] === "pick" && isPick(data["pick"])
 }
 
-/** Whether a message is one of the page's, by its channel and type. */
+/**
+ * Whether a message is one of the page's, by its channel and type; `annotate` also needs its
+ * switch.
+ */
 export const isToFrame = (data: unknown): data is ToFrame => {
-  const message = data as Partial<ToFrame> | null
+  if (!isRecord(data) || data["channel"] !== CHANNEL) return false
+  if (data["type"] === "annotate") return typeof data["on"] === "boolean"
   return (
-    typeof message === "object" &&
-    message !== null &&
-    message.channel === CHANNEL &&
-    (message.type === "marks" ||
-      message.type === "clear" ||
-      message.type === "reveal" ||
-      message.type === "scroll" ||
-      message.type === "passive")
+    data["type"] === "marks" ||
+    data["type"] === "clear" ||
+    data["type"] === "reveal" ||
+    data["type"] === "scroll"
   )
 }
 

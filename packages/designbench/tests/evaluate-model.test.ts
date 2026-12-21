@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test"
 
-import { EVALUATE_ORDER, nextOpen, visionEntries } from "../src/components/evaluate/model.ts"
+import {
+  EVALUATE_ORDER,
+  holdGroup,
+  nextOpen,
+  visionEntries,
+} from "../src/components/evaluate/model.ts"
 import { mayScore, progressOf, scoredGroups, statusOf } from "../src/shared/evaluation.ts"
 import type { ScoreRow } from "../src/shared/evaluation.ts"
 import { GROUP_IDS } from "../src/shared/groups.ts"
@@ -74,5 +79,16 @@ describe("how far a vision is", () => {
     expect(mayScore("arrangement", new Set())).toBe(false)
     expect(mayScore("arrangement", new Set(["look"]))).toBe(true)
     expect(mayScore("motion", new Set(GROUP_IDS))).toBe(false)
+  })
+})
+
+describe("scoring a group", () => {
+  test("names the group in the address when it does not, so the score leaves the evaluator on it", () => {
+    expect(holdGroup(undefined, "look")).toEqual({ group: "look" })
+    expect(holdGroup("arrangement", "look")).toEqual({ group: "look" })
+  })
+
+  test("adds nothing when the address already names the group", () => {
+    expect(holdGroup("look", "look")).toBeUndefined()
   })
 })

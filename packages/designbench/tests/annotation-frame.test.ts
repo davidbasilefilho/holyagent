@@ -49,10 +49,23 @@ describe("keeping two designs at the same scroll", () => {
     expect(isFromFrame({ channel: CHANNEL, type: "scroll", x: "0", y: 1 })).toBe(false)
     expect(isFromFrame({ channel: "someone-else", type: "scroll", x: 0, y: 1 })).toBe(false)
   })
+})
 
-  test("the baseline beside the design is told to stop annotating", () => {
-    expect(isToFrame({ channel: CHANNEL, type: "passive" })).toBe(true)
-    expect(isFromFrame({ channel: CHANNEL, type: "passive" })).toBe(false)
+describe("switching annotating on and off", () => {
+  test("the page sends the switch, with its state, and the design never sends it", () => {
+    expect(isToFrame({ channel: CHANNEL, type: "annotate", on: true })).toBe(true)
+    expect(isToFrame({ channel: CHANNEL, type: "annotate", on: false })).toBe(true)
+    expect(isToFrame({ channel: CHANNEL, type: "annotate" })).toBe(false)
+    expect(isToFrame({ channel: CHANNEL, type: "annotate", on: "yes" })).toBe(false)
+    expect(isToFrame({ channel: "someone-else", type: "annotate", on: true })).toBe(false)
+    expect(isFromFrame({ channel: CHANNEL, type: "annotate", on: true })).toBe(false)
+  })
+
+  test("the design tells the page which note's pin was clicked, by a note id and nothing else", () => {
+    expect(isFromFrame({ channel: CHANNEL, type: "pin", id: "n1" })).toBe(true)
+    expect(isFromFrame({ channel: CHANNEL, type: "pin" })).toBe(false)
+    expect(isFromFrame({ channel: CHANNEL, type: "pin", id: 1 })).toBe(false)
+    expect(isToFrame({ channel: CHANNEL, type: "pin", id: "n1" })).toBe(false)
   })
 })
 

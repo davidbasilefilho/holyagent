@@ -68,6 +68,7 @@ root.innerHTML = `<style>
   .pin { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 12px; display: grid;
     place-items: center; background: ${ACCENT}; color: #fff; font: 700 12px/1 system-ui, sans-serif;
     box-shadow: 0 2px 6px rgb(0 0 0 / .3); }
+  .marks.on .pin { pointer-events: auto; cursor: pointer; }
   .mark.flash { animation: flash 900ms cubic-bezier(.16,1,.3,1); }
   @keyframes flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, ${ACCENT} 60%, transparent); }
     100% { box-shadow: 0 0 0 16px transparent; } }
@@ -88,8 +89,10 @@ const ring = root.querySelector<HTMLDivElement>(".ring")
 let marks: ReadonlyArray<Mark> = []
 // While a pick waits for its note, its box stays drawn so the person sees what the note is about.
 let holding = false
-// The baseline shown beside the design is only looked at: the page tells it to stop annotating.
-let passive = false
+// The design is used as it is until the page turns annotating on, and again when it turns it off:
+// while off, no gesture, key or menu of the design's is handled here. The baseline shown beside the
+// design is never turned on.
+let annotating = false
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight })
 
@@ -287,6 +290,9 @@ const settle = () => {
   document.documentElement.style.cursor = ""
 }
 
+/** Whether an event is on the overlay's own pins, which are the script's and not the design's. */
+const onLayer = (event: Event): boolean => event.target === host
+
 const pick = (value: Pick) => {
   holding = true
   if (value.region !== undefined) showBox(value.region, value.element)
@@ -297,7 +303,7 @@ const pick = (value: Pick) => {
 window.addEventListener(
   "pointerdown",
   (event) => {
-    if ((event.button !== 0 && event.button !== SECONDARY) || passive) return
+    if ((event.button !== 0 && event.button !== SECONDARY) || !annotating || onLayer(event)) return
     if (holding) {
       holding = false
       hideBox()
@@ -355,7 +361,7 @@ window.addEventListener(
       if (press.dragged) showBox(areaBetween(press, { x: event.clientX, y: event.clientY }), "Area")
       return
     }
-    if (holding || passive) return
+    if (holding || !annotating || onLayer(event)) return
     if (event.altKey) showTarget(event.target)
     else hideBox()
   },
@@ -408,7 +414,7 @@ window.addEventListener(
 )
 
 window.addEventListener("pointercancel", () => {
-  if (press?.armed !== true) settle()
+  if (annotating && press?.armed !== true) settle()
 })
 
 window.addEventListener(
@@ -445,9 +451,9 @@ window.addEventListener(
 window.addEventListener(
   "contextmenu",
   (event) => {
-    if (passive) return
+    if (!annotating) return
     event.preventDefault()
-    if (!picksOnMenu(event.button) || press?.armed === true) return
+    if (onLayer(event) || !picksOnMenu(event.button) || press?.armed === true) return
     settle()
     pick(pickAt(event.target, event.clientX, event.clientY))
   },
@@ -455,7 +461,7 @@ window.addEventListener(
 )
 
 window.addEventListener("keydown", (event) => {
-  if (passive) return
+  if (!annotating) return
   if (event.key === "Escape") {
     holding = false
     hideBox()
@@ -474,13 +480,26 @@ window.addEventListener("keydown", (event) => {
   }
 })
 window.addEventListener("keyup", (event) => {
-  if (event.key === "Alt") {
+  if (annotating && event.key === "Alt") {
     document.documentElement.style.cursor = ""
     if (!holding) hideBox()
   }
 })
 
 // ---- Saved notes ----
+
+// A click on a saved note's pin asks the page to open that note for editing. The shadow root is
+// closed, so the window only sees the layer's host; the root's own listener sees which pin it was.
+root.addEventListener("click", (event) => {
+  if (!annotating) return
+  const id =
+    event.target instanceof HTMLElement
+      ? event.target.closest<HTMLElement>(".mark")?.dataset["id"]
+      : undefined
+  if (id === undefined) return
+  event.stopPropagation()
+  send({ type: "pin", id })
+})
 
 const drawMarks = () => {
   if (marksLayer === null) return
@@ -518,11 +537,16 @@ window.addEventListener("message", (event) => {
     holding = false
     hideBox()
   }
-  if (message.type === "passive") {
-    passive = true
-    holding = false
-    settle()
-    hideBox()
+  if (message.type === "annotate") {
+    annotating = message.on
+    marksLayer?.classList.toggle("on", annotating)
+    if (!annotating) {
+      // Hand the design back as it was: no pick waits, no press counts, no crosshair stays.
+      holding = false
+      swallowClick = false
+      settle()
+      hideBox()
+    }
   }
   if (message.type === "scroll") {
     // The page asks for the position the other design is at; the scroll this causes is not sent
