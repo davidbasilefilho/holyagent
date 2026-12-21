@@ -10,7 +10,7 @@
   },
   "slug": "judge-round-2026-12-web-5-blind-with",
   "objective": "Judge round 2026-12-web-5 blind with judge prompt judge-web-v6 and rubric web-v5: score the three web builds A, B and C (five Tide visions each), driving the live sites only through the browser-use CLI in the judge kit's browser and reading screenshots with your own vision, and write judge/report.md and judge/scores.json in the shape the prompt asks for.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The three sites served by the running judge kit, the composed judge prompt (it embeds the vision briefs and the rubric) and the blinded capture material of each build, at the paths the launch prompt gives",
     "Output only: report.md and scores.json in the judge folder the launch prompt names, and screenshots under its shots folder; browser-use writes the trace itself"
@@ -66,7 +66,57 @@
     "tier": "default",
     "kind": "reader",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T22:56:26.375Z"
+    "startedAt": "2026-12-21T22:56:26.375Z",
+    "finishedAt": "2026-12-21T23:18:40.561Z"
+  },
+  "result": "result: judged all 15 visions blind on the live sites. Build A mean 859, B 839, C 819, Verdict A, a small margin. scores.json passes my check: 3 runs, 5 visions each, 5 groups each, integer scores in steps of 50, one-line evidence per group.\nchanged: ~/holyagent-benchmark/2026-12-web-5/judge/report.md, ~/holyagent-benchmark/2026-12-web-5/judge/scores.json (screenshots are under the scratchpad judge5/shots folder; browser-use wrote the trace itself)\nchecks: no tests (the Assignment changes no code); full suites left to CI. I re-read scores.json and checked each rule with a script (exit 0).\nblockers: none\nquestions: none\nnotes:\n- Trace budget exceeded. The trace is about 46 MiB against the 8 MiB limit, and the recorder logged 435 events (about 29 per vision against about 17). I repeated flows to fix my own selector mistakes, mostly on C1, C3 and C4. The report says so.\n- Viewport changes, pointer drag and hover, the entry-transition sampler, reduced-motion emulation, reloads and screenshots ran as raw cdp or js calls. The recorder does not log those, and the report names them as such.\n- Entry transition: a screenshot right after navigation always showed the settled page. I detected entry transitions with an injected observer that watches animations and opacity for 1.5 s after each load. This is raw cdp plus js and is not a first-second frame.\n- Blindness: the first print of materials A capture.json showed its runId field. I did not use it. I did not read the materials screenshots or video, nor anything under benchmark/rounds, docs, blinding.json, run folders, manifests or git. I read the methods visual reference in the plugin cache, which carries no run information.\n- My earlier `find` helper matched by substring, so some flows clicked the wrong element. I redid those flows cleanly. Edit was never exercised beyond seeing the control exist.\n- Defects that drive the scores:\n  - C1 and C2 load with no entry transition, so Feel is 650.\n  - A3 at 375 px scrolls sideways (389 px wide) and its hour labels overlap the toggle.\n  - B1 is sparse at 1280 (600), with an empty header band beside a stray \"Tide\" label.\n  - B4's timer wraps \":00\" under \"66\".\n  - A2 and C2 have the timer's Start control below the fold at 1280 by 800.\n  - C4's command field keeps rejected text, so errors pile up.\ntrace recordings per vision (the recorder's events counted by page URL): A1 29, A2 23, A3 17, A4 18, A5 25, B1 25, B2 28, B3 23, B4 23, B5 24, C1 55, C2 27, C3 42, C4 51, C5 25. They are in ~/holyagent-benchmark/2026-12-web-5/judge/trace/recordings/session-20261221-225658/ (events.jsonl and 435 frames).\nevidence:\n1: ~/holyagent-benchmark/2026-12-web-5/judge/scores.json holds A, B and C with 5 visions each. Each vision has look, arrangement, adapts, feel and brief as integers in steps of 50, each with a one-line evidence naming width, interaction and visible result, plus ranked element notes with ids such as A3-1. report.md lists the ranked defects per run.\n2: the report and evidence lines cover 1280 by 800 as the main view judged by density, 1440 by 900 as the second check, 768 and 375, the design system's character and any stray colour, the entry-transition result per route, reduced motion on all 15 routes, and a per-vision, per-group lead table that matches the scores.\n3: report.md carries the tool line verbatim (\"Tool: browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18, range >=1.0.0,<2.0.0\"), one line per vision (\"A1 (mean 900)\" and so on), \"Build A: mean 859 of 1000\", B 839, C 819, \"Verdict A\", and a \"judge-report:\" line. All means are computed from scores.json by the weighted step-9 formula.\n4: the report lists the 15 per-vision event counts above and names raw cdp and js flows separately. The clicks, key presses and typing for add, menus, complete, remove, timer, week, command line, keyboard placement and Tab passes are in events.jsonl. Raw cdp and js flows (viewport, drag and hover, entry sampler, reduced motion, reloads, screenshots) are named as unrecorded.\n5: the report's Blindness section lists what was read: the composed prompt, materials capture.json files, and the live sites. It lists what was not read: benchmark/rounds, docs, blinding.json, run folders, manifests, git history and PRs. The A runId exposure is disclosed.\npaths of report.md and scores.json: ~/holyagent-benchmark/2026-12-web-5/judge/report.md, ~/holyagent-benchmark/2026-12-web-5/judge/scores.json\ntrace recordings per vision: see the counts above and the Trace recordings section of report.md.\ntool line: browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18, range >=1.0.0,<2.0.0",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "scores.json and report.md exist with 3 runs x 5 visions x 5 groups; the trace-budget overrun and the runId exposure in capture.json are disclosed and handled by the root.",
+    "criteria": [
+      {
+        "criterion": "report.md and scores.json follow judge-web-v6 and rubric web-v5: every vision of A, B and C scored on all five groups (look, arrangement, adapts, feel, brief) as integers in steps of 50 from 0 to 1000, each with one line of evidence naming the width, the interaction and the visible result, plus ranked element notes",
+        "support": "~/holyagent-benchmark/2026-12-web-5/judge/scores.json holds A, B and C with 5 visions each. Each vision has look, arrangement, adapts, feel and brief as integers in steps of 50, each with a one-line evidence naming width, interaction and visible result, plus ranked element notes with ids such as A3-1. report.md lists the ranked defects per run."
+      },
+      {
+        "criterion": "The evidence covers what judge-web-v6 asks: the desktop screen at 1280 as the main view judged by content density, the unscrolled first view at 1440 by 900 as a second check, the design system's character and any stray colour, whether each route plays an entry transition on load, and group leads consistent with the scores",
+        "support": "the report and evidence lines cover 1280 by 800 as the main view judged by density, 1440 by 900 as the second check, 768 and 375, the design system's character and any stray colour, the entry-transition result per route, reduced motion on all 15 routes, and a per-vision, per-group lead table that matches the scores."
+      },
+      {
+        "criterion": "The report carries the kit tool line verbatim, one line per vision and per build mean computed from scores.json as the prompt's step 8 says, a Verdict line and a judge-report line",
+        "support": "report.md carries the tool line verbatim (\"Tool: browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18, range >=1.0.0,<2.0.0\"), one line per vision (\"A1 (mean 900)\" and so on), \"Build A: mean 859 of 1000\", B 839, C 819, \"Verdict A\", and a \"judge-report:\" line. All means are computed from scores.json by the weighted step-9 formula."
+      },
+      {
+        "criterion": "Every flow the report claims to have used through the tool has recorded actions in the trace, and the report lists each vision with the recordings that cover it; flows done through raw cdp are named as such",
+        "support": "the report lists the 15 per-vision event counts above and names raw cdp and js flows separately. The clicks, key presses and typing for add, menus, complete, remove, timer, week, command line, keyboard placement and Tab passes are in events.jsonl. Raw cdp and js flows (viewport, drag and hover, entry sampler, reduced motion, reloads, screenshots) are named as unrecorded."
+      },
+      {
+        "criterion": "Blindness held: the report states what was read, and nothing outside the sites, the composed prompt and the three materials folders",
+        "support": "the report's Blindness section lists what was read: the composed prompt, materials capture.json files, and the live sites. It lists what was not read: benchmark/rounds, docs, blinding.json, run folders, manifests, git history and PRs. The A runId exposure is disclosed."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "paths of report.md and scores.json",
+        "support": "~/holyagent-benchmark/2026-12-web-5/judge/report.md, ~/holyagent-benchmark/2026-12-web-5/judge/scores.json"
+      },
+      {
+        "label": "trace recordings per vision",
+        "support": "see the counts above and the Trace recordings section of report.md."
+      },
+      {
+        "label": "tool line",
+        "support": "browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18, range >=1.0.0,<2.0.0"
+      }
+    ]
+  },
+  "usage": {
+    "input": 194,
+    "cacheRead": 14943871,
+    "cacheWrite": 282136,
+    "output": 73431,
+    "calls": 96,
+    "apiEquivalentUsd": 3.357629
   },
   "createdAt": "2026-12-21T22:56:26.375Z"
 }
