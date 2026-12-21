@@ -1,0 +1,69 @@
+{
+  "id": "intent-0mxxjinfi-17k0",
+  "slug": "cut-holyagent-s-api-equivalent-cost",
+  "objective": "Cut HolyAgent's API-equivalent cost, latency and turn count across HolyAgent as a whole, without removing what makes it HolyAgent, through proposals P1-P10 of the web-4 cost analysis, and run a second run per condition when a round's gap is under 50 points.",
+  "requirements": [
+    "Implement all proposals P1-P10 of the web-4 cost analysis (maintainer's answer: \"Todas, P1–P10 (Recommended)\").",
+    "Repeats: a second run of both conditions when a round's gap is under 50 points (maintainer's answer: \"2ª execução se a diferença < 50 (Recommended)\"), replacing his earlier \"two runs per category per round, no repeats\".",
+    "Fix the measurement (\"tem que arrumar a medida também\").",
+    "Before acting on a proposal, say it first and separate what was his decision (\"mas daí se for alguma decisão que eu fiz me fale\", \"daí toda proposta fala antes, mas separando o que fui eu que decidi\")."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "0.5.1",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "de qualquer jeito uma api equivalent maior que a outra geralmente é pior. tem que melhorar isso, a latência e o número de turns",
+        "source": "user",
+        "kind": "metric"
+      },
+      {
+        "id": "c2",
+        "text": "como resolver sem tirar o que faz o holyagent ser o holyagent*",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "daí tem que propor como fazer isso para generalizar para o holyagent inteiro",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "On the next web round, the HolyAgent run's API-equivalent cost, wall time and turns move toward the baseline's from web-4's +$22.10, +23.4 min and +125 turns, measured by the fixed metrics (PR #420)",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric"
+      },
+      {
+        "id": "c5",
+        "text": "The judge's and the maintainer's scores for HolyAgent do not fall against the baseline compared with web-4",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "metric"
+      },
+      {
+        "id": "c6",
+        "text": "Root ownership, Intents and Assignments, scoped specialists with tier routing, independent review where risk warrants it, evidence-based acceptance and the design skills' visual checks all stay",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c7",
+        "text": "Each change is stated for any task and any harness family, not tuned to the design benchmark",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      }
+    ],
+    "issued": 7,
+    "assumptions": [
+      "The next web round (web-5) is the trial that measures the change; savings estimated from web-4 are not results until it runs."
+    ]
+  },
+  "createdAt": "2026-12-21T17:19:53.886Z"
+}
