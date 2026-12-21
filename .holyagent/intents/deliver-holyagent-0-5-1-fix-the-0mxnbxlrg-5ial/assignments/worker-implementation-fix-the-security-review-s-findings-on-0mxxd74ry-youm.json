@@ -9,7 +9,7 @@
   },
   "slug": "fix-the-security-review-s-findings-on",
   "objective": "Fix the security review's findings on the council launcher (branch feat/council-launcher, HEAD 841a59edf): the two blocking ones and the non-blocking ones listed in scope, each with a test that fails without the fix.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Blocking 1: a repository's .claude/settings.json (apiKeyHelper, env such as ANTHROPIC_BASE_URL) still runs in the Claude member under --safe-mode, which the reviewer reproduced. Pass --setting-sources user on every Claude role (packages/core/src/council/command.ts), and add --disallowedTools 'mcp__*' for review and opine. Test the argument lists.",
     "Blocking 2: an aborted holyagent-cli (SIGINT, SIGTERM, SIGHUP from a shell timeout, Ctrl-C or a killed harness) leaves the detached member running with no record and no timeout (packages/core/src/state/process.ts:41 and :85, packages/runtime/src/cli/entry-core.ts:58). Trap the signals for council runs as packages/runtime/src/cli/lease.ts:25-60 does and stop the member's process group, then exit with the signal's conventional code. Test with a stub member: signalling the CLI leaves no member process alive.",
@@ -61,7 +61,53 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T14:22:58.798Z"
+    "startedAt": "2026-12-21T14:22:58.798Z",
+    "finishedAt": "2026-12-21T14:35:53.690Z"
+  },
+  "result": "result: Both blocking findings and non-blocking items 4 to 8 are fixed with tests; finding 3 is stated as a limit in docs/council.md. Targeted tests, bun check, bun lint, bun fmt --check and mise run build pass. The one source-policy failure is the baseline entry for setup/council.ts, already fixed on feat/council (bfca9bb64).\nchanged: packages/core/src/council/command.ts, packages/core/src/config/schema.ts, packages/core/src/config/settings.ts, packages/core/src/setup/shell.ts, packages/core/src/state/process.ts, packages/runtime/src/council/run.ts, packages/runtime/src/council/eligibility.ts, packages/runtime/src/cli/council-run.ts, packages/runtime/tests/council-command.test.ts, packages/runtime/tests/council-run.test.ts, packages/core/tests/process-output.test.ts (new), docs/council.md, docs/settings.md, generated dist rebuilt\nevidence:\n1: council-command.test.ts \"every Claude Code role loads only the user's settings\" and \"only the read-only Claude Code roles deny the MCP tools\"; council-run.test.ts asserts --setting-sources user and --disallowedTools mcp__* in a real stub run; flags in packages/core/src/council/command.ts.\n2: council-run.test.ts \"a signal while a member runs\" sends SIGINT, SIGTERM and SIGHUP to the real CLI with a stub member that has its own child; expects exits 130, 143 and 129, both pids dead, the temporary checkout gone and no record. With endingOnSignals disabled the SIGTERM case failed; restored, all pass.\n3: Item 4 Pi default roles review and opine (tests in both files); item 5 Codex tmp exclusions (delegate argument tests); item 6 clean HEAD checkout for read-only roles and memberEnvironment trimming (tests); item 7 program lookup only outside the project (test); item 8 diff-file must be a unified diff, per-stream output cap with truncation flag (process-output.test.ts), Pi --no-context-files and --no-approve. docs/council.md Limits states finding 3 (setsid survivors), reading outside the project, shared records and the output cap.\n4: bun check, bun lint, bun fmt --check exit 0; mise run build exit 0; targeted tests 140 pass in the council, process-output, shell and lease-cli files.\ntest output: 140 pass, 0 fail in the targeted set; 272 pass and 1 baseline fail (source-policy) across every council test file.\nvendor docs cited: code.claude.com/docs/en/cli-reference (--setting-sources, --disallowedTools \"mcp__*\"); pi.dev/docs/latest/cli (--no-context-files, --no-approve); openai/codex codex-rs/core/config.schema.json (sandbox_workspace_write.exclude_tmpdir_env_var, exclude_slash_tmp).\ndiff-file: council-fix2.diff\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "both blocking security findings fixed with tests that fail without them (signal case shown failing), items 4-8 fixed with tests, finding 3 documented; gates pass",
+    "criteria": [
+      {
+        "criterion": "Every Claude role passes --setting-sources user, and review and opine also deny MCP tools; a test fails without it",
+        "support": "council-command.test.ts \"every Claude Code role loads only the user's settings\" and \"only the read-only Claude Code roles deny the MCP tools\"; council-run.test.ts asserts --setting-sources user and --disallowedTools mcp__* in a real stub run; flags in packages/core/src/council/command.ts."
+      },
+      {
+        "criterion": "Signalling the CLI during a run stops the member's process group and leaves no member alive; a stub test proves it",
+        "support": "council-run.test.ts \"a signal while a member runs\" sends SIGINT, SIGTERM and SIGHUP to the real CLI with a stub member that has its own child; expects exits 130, 143 and 129, both pids dead, the temporary checkout gone and no record. With endingOnSignals disabled the SIGTERM case failed; restored, all pass."
+      },
+      {
+        "criterion": "The non-blocking fixes in scope (4, 5, 6, 7, 8) are in place with tests where behavior changed, and docs/council.md states the remaining limits accurately",
+        "support": "Item 4 Pi default roles review and opine (tests in both files); item 5 Codex tmp exclusions (delegate argument tests); item 6 clean HEAD checkout for read-only roles and memberEnvironment trimming (tests); item 7 program lookup only outside the project (test); item 8 diff-file must be a unified diff, per-stream output cap with truncation flag (process-output.test.ts), Pi --no-context-files and --no-approve. docs/council.md Limits states finding 3 (setsid survivors), reading outside the project, shared records and the output cap."
+      },
+      {
+        "criterion": "Targeted tests, bun check, bun lint and bun fmt --check pass and generated output is rebuilt",
+        "support": "bun check, bun lint, bun fmt --check exit 0; mise run build exit 0; targeted tests 140 pass in the council, process-output, shell and lease-cli files."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "test output",
+        "support": "140 pass, 0 fail in the targeted set; 272 pass and 1 baseline fail (source-policy) across every council test file."
+      },
+      {
+        "label": "vendor docs cited",
+        "support": "code.claude.com/docs/en/cli-reference (--setting-sources, --disallowedTools \"mcp__*\"); pi.dev/docs/latest/cli (--no-context-files, --no-approve); openai/codex codex-rs/core/config.schema.json (sandbox_workspace_write.exclude_tmpdir_env_var, exclude_slash_tmp)."
+      },
+      {
+        "label": "diff-file",
+        "support": "council-fix2.diff"
+      }
+    ]
+  },
+  "usage": {
+    "input": 126,
+    "cacheRead": 8023126,
+    "cacheWrite": 160428,
+    "output": 58314,
+    "calls": 63,
+    "apiEquivalentUsd": 2.027417
   },
   "createdAt": "2026-12-21T14:22:58.798Z"
 }
