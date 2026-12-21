@@ -1,0 +1,102 @@
+{
+  "id": "assignment-0mxxnnc6y-iipw",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "benchmark tooling implementer",
+    "kind": "writer",
+    "focus": "the measurement and arms wave"
+  },
+  "slug": "finish-the-benchmark-measurement-and",
+  "objective": "Finish the benchmark measurement and arms wave so the next web round (web-5) measures cost, latency and turns completely and can test default-tier builders. Background: docs/maintain/benchmark.md describes the round; the web-4 analysis found that subagent transcripts are deleted before metrics read them (only meta.json remains), that the render browser that was or was not found is not recorded, that the judge kit's commit is not shown beside the scores, that one run per condition leaves no error bar, and that 3 reviewer calls failed with Grep not available.",
+  "state": "Running",
+  "scope": [
+    "Copy each subagent transcript (~/.claude/projects/<workspace>/<session>/subagents/agent-<id>.jsonl, the output_file of each launch) into the run folder before the workspace cleanup, and have metrics read per-agent usage (input, cache, output tokens and API-equivalent cost per role) from those copies instead of the stream's message_start usage",
+    "Record the render environment in each run record: the browser executable found, its version, and whether a headless launch succeeded",
+    "Record the judge kit's commit with the judged scores, and show it in designbench as 'judge @ <short commit> / <condition label and version> @ <short commit>' wherever a round's scores are shown",
+    "In designbench's run table and its 'How the run went' section, show waitMs and turns summed over every resume, beside wallMs, rootActiveMs, calls per role and permission denials that metrics already compute; make that section more detailed with those numbers",
+    "Repeats rule the maintainer chose: a second run of each condition when the judged score gap between the conditions is under 50 points. Make the tooling state it after judging (for example the compare or scores output says whether repeat 2 is needed and the command to run it, reusing the existing --repeats and reuse logic), and document it in docs/maintain/benchmark.md",
+    "Sonnet-builder arm (P10): a HolyAgent condition variant whose visual builders run on the default tier (Sonnet) instead of Opus, recorded as its own condition so results compare it with holyagent and baseline; find how the tier is set (HolyAgent settings, the dispatch tier, or the condition setup in scripts/benchmark/conditions.ts) and use the least invasive way",
+    "Investigate why reviewers hit 'Grep not available' in web-4 (search the round's records under the benchmark results and the agent definitions in packages/integrations/claude/src/agents.ts and the condition's allowed tools in scripts/benchmark/conditions.ts); fix it when the cause is in this repository, otherwise report the cause with evidence"
+  ],
+  "constraints": [
+    "Validation runs in CI; specialists run only targeted tests locally.",
+    "Where the repository has CI, leave the full test suite, builds and repo-wide validation to CI; run locally only the targeted test files for what you changed, showing a fix fails before and passes after.",
+    "Keep the process adaptive and without extra ceremony.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Subagent transcripts are copied into the run folder before cleanup and metrics compute per-agent and per-role usage and API-equivalent cost from them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each run record holds the render environment: browser executable, version and whether a headless launch succeeded",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The judge kit commit is stored with judged scores and designbench shows 'judge @ commit / condition @ commit'",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Designbench run table and 'How the run went' show waitMs and summed turns with wallMs, rootActiveMs, calls per role and denials",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "After judging, the tooling says whether a second run is needed (score gap under 50) and how to run it, and docs/maintain/benchmark.md states the rule",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A Sonnet-builder HolyAgent condition exists, runs visual builders on the default tier and is recorded and compared as its own condition",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Grep-not-available cause is identified with evidence and fixed if it lies in this repository",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every behavior change has a targeted test that fails without it, and existing benchmark and designbench tests still pass",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Code follows AGENTS.md: Effect and tagged errors, Schema at data boundaries with onExcessProperty error, JSDoc on exports, Bun APIs, no new dependencies",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Changes stay within the benchmark scripts, designbench, its docs and the files the Grep fix needs",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "packages/designbench",
+    "docs/maintain/benchmark.md",
+    "packages/integrations/claude/src/agents.ts",
+    "scripts/source-policy.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T19:15:31.066Z"
+  },
+  "createdAt": "2026-12-21T19:15:31.066Z"
+}
