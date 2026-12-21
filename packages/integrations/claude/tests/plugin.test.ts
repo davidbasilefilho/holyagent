@@ -338,6 +338,7 @@ describe("the generated plugin is in step with its sources", () => {
     expect(step).toContain('"git", "add", "-A", "--"')
     expect(paths).toEqual([
       ...GENERATED_PATHS,
+      "packages/integrations/codex/dist",
       "packages/integrations/pi/dist",
       "packages/integrations/pi/dist-standalone",
     ])

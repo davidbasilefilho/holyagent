@@ -240,9 +240,11 @@ jobs:
           # Porcelain output lists modified, deleted and untracked build outputs.
           status="$(git status --porcelain --ignored -- \
             .claude-plugin/marketplace.json \
+            .agents/plugins/marketplace.json \
             packages/runtime/src/setup/codex/catalog.generated.json \
             packages/runtime/src/setup/codex/standalone.generated.json \
             packages/integrations/claude/dist \
+            packages/integrations/codex/dist \
             packages/integrations/pi/dist \
             packages/integrations/pi/dist-standalone)"
           if [ -n "$status" ]; then

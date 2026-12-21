@@ -6253,6 +6253,19 @@ var entry = (name, source, category) => ({
   policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
   category
 });
+var standalonePluginFiles = (assetVersion) => SKILL_CATEGORIES.flatMap(({ name, description }) => [
+  {
+    path: `${name}/.codex-plugin/plugin.json`,
+    content: json({
+      name,
+      version: assetVersion,
+      description,
+      skills: "./skills/",
+      interface: { displayName: name.charAt(0).toUpperCase() + name.slice(1) }
+    })
+  },
+  ...codexStandaloneFiles.filter(({ path }) => path.startsWith(`${name}/`))
+]);
 var holyagentFiles = (assetVersion) => [
   {
     path: `${plugin}/.codex-plugin/plugin.json`,
@@ -6293,19 +6306,10 @@ var codexMarketplaceFiles = (assetVersion = CODEX_ASSET_VERSION) => [
   },
   ...holyagentFiles(assetVersion),
   { path: `${plugin}/${CODEX_SETUP_SKILL.path}`, content: CODEX_SETUP_SKILL.content },
-  ...SKILL_CATEGORIES.flatMap(({ name, description }) => [
-    {
-      path: `plugins/${name}/.codex-plugin/plugin.json`,
-      content: json({
-        name,
-        version: assetVersion,
-        description,
-        skills: "./skills/",
-        interface: { displayName: name.charAt(0).toUpperCase() + name.slice(1) }
-      })
-    },
-    ...codexStandaloneFiles.filter(({ path }) => path.startsWith(`${name}/`)).map(({ path, content }) => ({ path: `plugins/${path}`, content }))
-  ])
+  ...standalonePluginFiles(assetVersion).map(({ path, content }) => ({
+    path: `plugins/${path}`,
+    content
+  }))
 ];
 var codexTwoCategoryMarketplaceFiles = (assetVersion = CODEX_ASSET_VERSION) => {
   const earlier = ["design", "iteration"];
