@@ -1,0 +1,73 @@
+{
+  "id": "assignment-0mxxbojt2-hje7",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the web-v3 judge rubric and the human-agreement check",
+    "kind": "writer"
+  },
+  "slug": "version-the-web-judge-so-it-scores-what",
+  "objective": "Version the web judge so it scores what the maintainer's web-4 human evaluation showed it misses, and make strong human-judge disagreement a checked, standing step. (1) A new web rubric version (scripts/benchmark/rubrics/web-v3.ts beside web-v2.ts) and judge prompt (scripts/benchmark/prompts/judge-web-v4.md beside judge-web-v3.md, embedding the new rubric's render()), wired as the web type's current versions in scripts/benchmark/types/web/spec.ts with new pinnedHashes, the by-group mapping and the score schemas, keeping the criterion ids and the five groups so human and judge files still line up. What changes: Layout (composition, layout, spacing, density, placement) penalizes empty bands the design does not justify below or around the content and sparse views at desktop sizes, checked on the unscrolled view at 1440 by 900 as well as for width; Look (design-system, contrast) scores the design system's quality and character (a distinctive, lively palette and type with intent, every colour in one set, no stray colours) and not token consistency alone, so a consistent but lifeless system scores low; Feel (motion) checks for a short entry transition when a page or route loads (absent is a defect when the baseline has one or the brief asks for motion). (2) A human-agreement check: a benchmark command (wired like the others in scripts/benchmark/main.ts and mise) that reads a round's human files (benchmark/rounds/<round>/human/*.json) and its judge/scores.json and lists every group cell where the person and the judge part strongly: a group score 300 or more apart (1.5 stars), or opposite comparisons with the baseline (the person's versus mark against the sign of the judge's HolyAgent-minus-baseline group score). It exits non-zero when any cell parts strongly and prints the agreement count. (3) docs/benchmark.md: the procedure that when a round's human evaluation parts strongly from the judge, the judge is re-evaluated (a new rubric and prompt version, and the round re-judged with it), and the person's notes feed the design requirements; add round 2026-12-web-4's rows to the 'Requirements from judged rounds' table for R-WEB-ROUTE-ENTRY, R-WEB-DESKTOP-FILL and R-WEB-SYSTEM-CHARACTER (from the human notes, in PR #403), and describe web-v3 and judge-web-v4.",
+  "state": "Running",
+  "scope": [
+    "Do not edit web-v2.ts, judge-web-v3.md or any recorded round's files: pinned versions stay as they ran.",
+    "The web-4 human file is on branch chore/benchmark-web-4-human (PR #404), not on this branch: the agreement command's test builds its own small human and judge fixtures; do not copy the real file.",
+    "Re-judging round web-4 with the new version is a separate step after this lands; do not run a judge."
+  ],
+  "constraints": [
+    "The maintainer: \"web-v3 e rejulgar web-4 e sempre que eu discordar muito tem que reavaliar / e além de usar sempre minhas notas para refinar as skills. é esse o ponto do hillclimb. eu não deveria ter que responder essa pergunta\".",
+    "The maintainer: \"look should also cover the design system quality itself. for example in web 4 vision 4 holyagent has a better design system\".",
+    "The maintainer, on web-4 (his notes): \"boring design system. lifeless\", \"different colors used\", \"wasted space below\", \"wayyy too sparse\", \"also, not dense enough\", \"one thing I noticed in all holyagent designs is there is no starting transition, whereas the baselines do\".",
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "Validation runs in CI: run locally only the targeted tests of what you change (the benchmark rubric, assets, pinned-hash, judge-kit and new command tests), plus bun check, bun lint and bun fmt --check; leave the full suite to CI.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "The web type's current rubric is web-v3 and its judge prompt judge-web-v4, pinned with new hashes, with the same criterion ids and five groups, and the earlier versions unchanged.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The new rubric and prompt score empty bands and sparse desktop views in Layout, design-system quality and character with stray colours in Look, and the route entry transition in Feel, in words a judge can apply to a capture.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The agreement command lists cells 300 or more apart or with opposite comparisons, prints the agreement count and exits non-zero on any strong disagreement, shown by tests on fixtures that fail without it.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/benchmark.md describes the re-evaluation procedure, web-v3 and judge-web-v4, and the web-4 requirement rows.",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Targeted tests, bun check, bun lint and bun fmt --check pass, and nothing outside the benchmark scripts, docs and mise wiring changes.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md",
+    "mise.toml",
+    "packages/designbench/src/shared"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T13:40:32.198Z"
+  },
+  "createdAt": "2026-12-21T13:40:32.198Z"
+}
