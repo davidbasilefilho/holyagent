@@ -15,12 +15,18 @@ import {
   userConfigFile
 } from "./gq0c3gpt.js";
 import {
-  hint
-} from "./d92zd4nm.js";
-import {
   INTEGRATIONS2,
+  CouncilRole,
+  loadConfig,
+  hint
+} from "./82h6bpjx.js";
+import {
   projectRoots
-} from "./k3xyqmjp.js";
+} from "./affdfgyb.js";
+import {
+  PROVIDERS2,
+  providerProfile
+} from "./ryv4xej9.js";
 import {
   runCommand,
   which
@@ -40,7 +46,10 @@ import {
 import {
   isNone,
   isSome,
+  getOrElse,
+  TaggedError,
   succeed2,
+  forEach,
   tryPromise,
   succeed3,
   sync3,
@@ -49,6 +58,7 @@ import {
   map3,
   catch_,
   orElseSucceed,
+  timeoutOption,
   provide,
   fn
 } from "./zftm66hn.js";
@@ -166,6 +176,38 @@ var integrationEnabled = (env, integration, options = {}) => gen(function* () {
 });
 var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} true\` turns it back on`;
 var integrationOffLine = (integration) => hint(integrationOffText(integration));
+var DETAIL_CHARS = 400;
+
+class ProviderNotReady extends TaggedError("ProviderNotReady") {
+  get message() {
+    return `Provider ${this.provider} is not ready. ${this.fix}.`;
+  }
+}
+
+class ProviderInvalid extends TaggedError("ProviderInvalid") {
+  get message() {
+    return `Provider ${this.provider} is invalid: ${this.detail}`;
+  }
+}
+var outputDetail = ({ stdout, stderr }, fallback) => [stderr.trim(), stdout.trim()].filter(Boolean).join(`
+`).slice(0, DETAIL_CHARS) || fallback;
+var providerReadiness = (run, config, provider) => {
+  const { id, loginFix } = provider === undefined ? providerProfile(config) : PROVIDERS2[provider];
+  return run("pi", ["auth", "check", "--provider", id, "--json"]).pipe(map3((result) => {
+    switch (result.exitCode) {
+      case 0:
+        return { status: "ready", provider: id };
+      case 1:
+        return { status: "not_ready", provider: id, fix: loginFix };
+      default:
+        return {
+          status: "invalid",
+          provider: id,
+          detail: outputDetail(result, `pi auth check exited with code ${result.exitCode}`)
+        };
+    }
+  }));
+};
 var shellLive = (env) => {
   const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory(env), bunInstall: env.BUN_INSTALL });
   return succeed2(Shell, Shell.of({
@@ -179,4 +221,60 @@ var shellLive = (env) => {
     }).pipe(catch_((message) => succeed3({ exitCode: 127, stdout: "", stderr: message })))
   }));
 };
-export { managedCtx7Prefix, managedCtx7Bin, findManagedCtx7, lookupCtx7, CTX7_MISE_UNVERIFIED, INTEGRATION_LABELS, integrationSwitch, switchOf, integrationEnabled, integrationOffLine, shellLive };
+var LOGIN_COMMANDS = {
+  claude: { command: "claude", args: ["auth", "status"], login: "claude auth login" },
+  codex: { command: "codex", args: ["login", "status"], login: "codex login" }
+};
+var PROBE_TIMEOUT = "20 seconds";
+var notLoggedIn = (integration, config, env) => gen(function* () {
+  const shell = yield* Shell;
+  const run = (command, args) => shell.run(command, args, { cwd: homeDirectory(env), stdin: "closed" }).pipe(timeoutOption(PROBE_TIMEOUT));
+  const label = INTEGRATION_LABELS[integration];
+  const silent = `${label} did not answer its login check within ${PROBE_TIMEOUT}`;
+  const program = integration === "pi" ? "pi" : LOGIN_COMMANDS[integration].command;
+  if (isNone(yield* shell.which(program, { includeBunBin: true })))
+    return `${program} was not found on PATH`;
+  if (integration === "pi") {
+    const readiness = yield* providerReadiness((command, args) => run(command, args).pipe(map3(getOrElse(() => ({ exitCode: 127, stdout: "", stderr: silent })))), config);
+    switch (readiness.status) {
+      case "ready":
+        return;
+      case "not_ready":
+        return `not logged in to Pi's ${readiness.provider} provider: ${readiness.fix}`;
+      case "invalid":
+        return `Pi's ${readiness.provider} provider is not usable: ${readiness.detail}`;
+    }
+  }
+  const { command, args, login } = LOGIN_COMMANDS[integration];
+  const answer = yield* run(command, args);
+  if (isNone(answer))
+    return silent;
+  if (answer.value.exitCode === 0)
+    return;
+  return answer.value.exitCode === 127 ? `${command} could not be started: ${answer.value.stderr.trim() || "no error was printed"}` : `not logged in (\`${command} ${args.join(" ")}\` exited ${answer.value.exitCode}): run \`${login}\``;
+});
+var eligibility = (integration, options) => gen(function* () {
+  const label = INTEGRATION_LABELS[integration];
+  if (integration === options.root)
+    return { eligible: false, reason: `${label} is the integration this session's root runs in` };
+  if (!options.config[integration].enable)
+    return {
+      eligible: false,
+      reason: `${label} is switched off (${integration}.enable is false)`
+    };
+  const problem = yield* notLoggedIn(integration, options.config, options.env);
+  return problem === undefined ? { eligible: true } : { eligible: false, reason: problem };
+});
+var memberStatuses = (options) => forEach(options.config.council.members, (member) => eligibility(member.integration, options).pipe(map3((found) => {
+  const roles = member.roles ?? CouncilRole.literals;
+  return found.eligible ? { member: member.integration, roles, eligible: true } : { member: member.integration, roles, eligible: false, reason: found.reason };
+})), { concurrency: "unbounded" });
+var candidates = (options) => forEach(INTEGRATIONS2, (integration) => eligibility(integration, options).pipe(map3((found) => ({ integration, ...found }))), { concurrency: "unbounded" });
+var sessionRoot = (env) => INTEGRATIONS2.find((integration) => integration === env["HOLYAGENT_HOST"]?.trim());
+var councilConfig = (env, cwd) => gen(function* () {
+  const roots = yield* projectRoots(cwd);
+  return yield* loadConfig({ projectDirectories: roots.map(stateDirectory), env });
+}).pipe(orElseSucceed(() => {
+  return;
+}));
+export { managedCtx7Prefix, managedCtx7Bin, findManagedCtx7, lookupCtx7, CTX7_MISE_UNVERIFIED, INTEGRATION_LABELS, integrationSwitch, switchOf, integrationEnabled, integrationOffLine, DETAIL_CHARS, outputDetail, shellLive, memberStatuses, candidates, sessionRoot, councilConfig };

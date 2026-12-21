@@ -12,7 +12,7 @@ import {
   isJsonObject,
   readJsonObject,
   PLUGIN_ID
-} from "./d92zd4nm.js";
+} from "./82h6bpjx.js";
 import {
   tryPromise,
   succeed3,
@@ -24,8 +24,6 @@ import {
   orElseSucceed,
   fn
 } from "./zftm66hn.js";
-
-var INTEGRATIONS2 = ["claude", "pi", "codex"];
 
 import { dirname, isAbsolute, join, relative, resolve, sep } from "path";
 var SCOPES = ["user", "project", "local"];
@@ -192,4 +190,4 @@ var describeScope = (resolved) => {
   }
 };
 
-export { INTEGRATIONS2, SCOPES, refuseLinks, settingsFile, projectRoots, projectSettingsFiles, installedScope, scopeNotices, describeScope };
+export { SCOPES, refuseLinks, settingsFile, projectRoots, projectSettingsFiles, installedScope, scopeNotices, describeScope };

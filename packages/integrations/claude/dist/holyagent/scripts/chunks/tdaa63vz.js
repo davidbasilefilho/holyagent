@@ -7,7 +7,7 @@ import {
   COMPACTION_KEYS,
   compactionAnswered,
   missingSettingKeys
-} from "./d92zd4nm.js";
+} from "./82h6bpjx.js";
 import {
   mainScript
 } from "./061m7dgz.js";
@@ -33,13 +33,13 @@ import {
 import {
   managedCtx7Bin,
   integrationEnabled
-} from "./yetmqmm3.js";
+} from "./9whhynab.js";
 import {
   projectSettingsFiles
-} from "./k3xyqmjp.js";
+} from "./affdfgyb.js";
 import {
   inCloudSession
-} from "./t89eyzan.js";
+} from "./ryv4xej9.js";
 import {
   HARNESSES,
   telemetryFolder,
@@ -93,6 +93,7 @@ var setupLacks = (env, cwd) => {
 };
 var TELEMETRY_QUESTION = "telemetry";
 var CHANNEL_QUESTION = "release channel";
+var COUNCIL_QUESTION = "council";
 var EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL";
 var setupGaps = (env, cwd) => gen(function* () {
   if (!(yield* integrationEnabled(env, "claude")))
@@ -181,4 +182,4 @@ var discoverTelemetryRepository = (env) => gen(function* () {
   return { _tag: "Found", login, slug, url, isPrivate: visibility === "true", machines };
 }).pipe(provide(Shell.live(env)));
 
-export { telemetryDecided, TELEMETRY_QUESTION, CHANNEL_QUESTION, setupGaps, effortOverride, REPOSITORY_NAME, gh, LOGIN, discoverTelemetryRepository };
+export { telemetryDecided, TELEMETRY_QUESTION, CHANNEL_QUESTION, COUNCIL_QUESTION, setupGaps, effortOverride, REPOSITORY_NAME, gh, LOGIN, discoverTelemetryRepository };

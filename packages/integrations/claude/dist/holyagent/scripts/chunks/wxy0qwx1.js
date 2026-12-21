@@ -6,24 +6,8 @@ import {
 import"./y8d856sd.js";
 import"./3j0srj4x.js";
 import {
-  isJsonObject,
-  readJsonObjectSnapshot,
-  writeJsonObjectIfUnchanged
-} from "./d92zd4nm.js";
-import"./x93axmbp.js";
-import {
-  CONFIG_FILE,
-  stateDirectory
-} from "./gq0c3gpt.js";
-import {
-  INTEGRATIONS2,
-  refuseLinks
-} from "./k3xyqmjp.js";
-import {
-  booleanFromText
-} from "./5vwrnpyk.js";
-import {
   SettingRefused,
+  INTEGRATIONS2,
   CAPABILITIES,
   ConfigFile,
   defaultConfig,
@@ -34,8 +18,22 @@ import {
   withoutUserOnly,
   readConfigLayers,
   mergeConfigLayers,
-  decodeConfigFile
-} from "./5cvx52b6.js";
+  decodeConfigFile,
+  isJsonObject,
+  readJsonObjectSnapshot,
+  writeJsonObjectIfUnchanged
+} from "./82h6bpjx.js";
+import"./x93axmbp.js";
+import {
+  CONFIG_FILE,
+  stateDirectory
+} from "./gq0c3gpt.js";
+import {
+  refuseLinks
+} from "./affdfgyb.js";
+import {
+  booleanFromText
+} from "./5vwrnpyk.js";
 import"./1rnb10q8.js";
 import"./256sfbhc.js";
 import"./qyx90ddz.js";
@@ -63,6 +61,7 @@ var SETTING_GROUPS = [
   { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
   { name: "vcs", title: "Version control: commit and state settings" },
   { name: "intents", title: "Intents: whether they need a ship timing" },
+  { name: "council", title: "Council: other integrations' models, used only when you turn it on" },
   { name: "routing", title: "Routing evidence and the declared model candidates" }
 ];
 var HIDDEN = new Set(["vcs.api"]);
@@ -160,6 +159,14 @@ var DESCRIPTIONS = [
   [
     "intents.requireShip",
     "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default"
+  ],
+  [
+    "council.enable",
+    "Whether the council is on: other integrations' models (Claude Code, Codex, Pi) run in their own harness to do delegated work, review it or give an opinion; false by default, and only your own config decides it"
+  ],
+  [
+    "council.members",
+    'The integrations that may take part, as a JSON list of {"integration": "claude"|"pi"|"codex", "roles"?: ["delegate", "review", "opine"]} (no roles means all three), one entry per integration; a member counts only while its integration is enabled and logged in and it is not the integration the root runs in, and its model is what that integration has configured for the role'
   ],
   [
     "claude.enable",

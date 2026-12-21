@@ -1,4 +1,5 @@
 import { assignment, intent } from "@holyagent/core"
+import { CouncilStep } from "@holyagent/core/domain/council.ts"
 import { Effect, Schema } from "effect"
 
 import { CriterionInput, IMMUTABLE_ASSIGNMENT_FIELDS } from "../domain/assignment.ts"
@@ -6,6 +7,7 @@ import { AssignmentId, IntentId } from "../domain/ids.ts"
 import { IMMUTABLE_INTENT_FIELDS } from "../domain/intent.ts"
 import { Text } from "../domain/primitives.ts"
 import { type FlagArgs, type FlagShape, readFlags } from "./args.ts"
+import { COUNCIL_FLAG_NOTES, COUNCIL_STEP_FLAGS } from "./council-step.ts"
 import { Usage } from "./errors.ts"
 
 /** A typed input or explicit report file supplied alongside the existing command arguments. */
@@ -58,7 +60,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
       "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
       "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE,
-      "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --goal, --baseline.",
+      "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
       ...GOAL_NOTES,
     ],
   },
@@ -69,7 +71,22 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
       "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
       "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
       "Only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against. A Running or finished one is refused (stop it and plan a follow-up with --follow-up-of), and so is one planned against an older revision, which can no longer be dispatched.",
-      "Never edited, and refused with the reason: --id, --role-task, --intent-id, --intent-revision, --slug, --state, --specialist, --result, --acceptance, --snooze, --created-at.",
+      "Never edited, and refused with the reason: --id, --role-task, --intent-id, --intent-revision, --slug, --state, --specialist, --result, --acceptance, --snooze, --council, --created-at.",
+    ],
+  },
+  "assignment council": {
+    usage: `assignment council <id> ${COUNCIL_STEP_FLAGS}`,
+    notes: [
+      ...COUNCIL_FLAG_NOTES,
+      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment edit refuses --council",
+    ],
+  },
+  "intent council": {
+    usage: `intent council [id] ${COUNCIL_STEP_FLAGS}`,
+    notes: [
+      ...COUNCIL_FLAG_NOTES,
+      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step belongs to the Assignment it served (assignment council). Only an open Intent takes one",
+      "this is the only way an Intent's council list grows; intent update refuses --council",
     ],
   },
   "intent baseline": {
@@ -640,6 +657,55 @@ const reportInput = (command: string, argv: ReadonlyArray<string>, usage: string
     }
   })
 
+const COUNCIL_FLAG_SHAPE = {
+  member: one,
+  role: one,
+  provider: one,
+  model: one,
+  effort: one,
+  profile: one,
+  "started-at": one,
+  "finished-at": one,
+  outcome: one,
+  result: one,
+} as const
+
+/** The council step that `assignment council` and `intent council` take, from their flags. */
+const councilInput = (command: string, argv: ReadonlyArray<string>, usage: string) =>
+  Effect.gen(function* () {
+    const args = yield* readAgentFlags(argv, COUNCIL_FLAG_SHAPE, usage)
+    const [id, ...extra] = args.positionals
+    if (extra.length > 0 || (command === "assignment council" && id === undefined))
+      return yield* invalid(
+        usage,
+        command === "assignment council"
+          ? "Supply exactly one Assignment id"
+          : "Unexpected positional arguments. Give at most one Intent id.",
+      )
+    const required = (flag: string) => {
+      const given = value(args, flag)
+      return given === undefined ? invalid(usage, `Missing --${flag}`) : Effect.succeed(given)
+    }
+    const member = yield* required("member")
+    const finishedAt = value(args, "finished-at")
+    const step = {
+      member,
+      role: yield* required("role"),
+      launch: {
+        host: member,
+        provider: yield* required("provider"),
+        model: yield* required("model"),
+        effort: yield* required("effort"),
+        profile: value(args, "profile") ?? "normal",
+      },
+      startedAt: yield* required("started-at"),
+      ...(finishedAt === undefined ? {} : { finishedAt }),
+      outcome: yield* required("outcome"),
+      result: yield* required("result"),
+    }
+    return { argv: id === undefined ? [] : [id], input: yield* decode(CouncilStep, step, usage) }
+  })
+
 /** Converts the machine CLI's typed flags to existing operation inputs without touching stdin. */
 export const adaptAgentInput = (
   path: ReadonlyArray<string>,
@@ -649,6 +715,8 @@ export const adaptAgentInput = (
   const help = agentInputHelp(path)
   if (help === undefined) return Effect.succeed({ argv })
   if (command === "intent baseline") return baselineInput(argv, help.usage)
+  if (command === "assignment council" || command === "intent council")
+    return councilInput(command, argv, help.usage)
   if (path[0] === "intent") return intentInput(command, argv, help.usage)
   if (command === "assignment edit") return assignmentEditInput(argv, help.usage)
   if (path[1] === "create" || path[1] === "dispatch")

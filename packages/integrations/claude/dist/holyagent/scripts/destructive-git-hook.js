@@ -7546,132 +7546,12 @@ var isInstant = (text) => {
 var Timestamp = String5.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
 var TextList = ArraySchema(Text);
 
-var CriterionId = String5.check(isPattern2(/^c[1-9]\d*$/));
-var CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
-var AdditionWhy = Literals(["checkable", "guardrail"]);
-var GoalCriterion = Struct({
-  id: CriterionId,
-  text: Text,
-  source: Literals(["user", "addition"]),
-  why: optionalKey2(AdditionWhy),
-  kind: CriterionKind,
-  threshold: optionalKey2(Text)
-}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
-var Baseline = Struct({
-  summary: Text,
-  evidence: Text,
-  sha: optionalKey2(Text),
-  revision: Revision,
-  at: Timestamp
-});
-var Goal = Struct({
-  criteria: ArraySchema(GoalCriterion),
-  issued: Int.check(isGreaterThanOrEqualTo2(0)),
-  assumptions: TextList,
-  baseline: optionalKey2(Baseline)
-}).check(makeFilter2((goal) => {
-  const numbers = goal.criteria.map((criterion) => Number(criterion.id.slice(1)));
-  if (new Set(numbers).size !== numbers.length)
-    return "goal criteria have distinct ids";
-  if (numbers.some((number) => number > goal.issued))
-    return "a goal criterion id is within the ids issued";
-  return;
-}));
-var CriterionInput = Struct({
-  text: Text,
-  kind: optionalKey2(CriterionKind),
-  threshold: optionalKey2(Text)
-});
-var AdditionInput = Struct({
-  ...CriterionInput.fields,
-  why: optionalKey2(AdditionWhy)
-});
-var CriterionEdit = Struct({
-  id: CriterionId,
-  text: optionalKey2(Text),
-  kind: optionalKey2(CriterionKind),
-  threshold: optionalKey2(Text)
-});
-var GoalDraftFields = {
-  criteria: optionalKey2(ArraySchema(CriterionInput)),
-  additions: optionalKey2(ArraySchema(AdditionInput)),
-  assumptions: optionalKey2(TextList)
-};
-var GoalUpdateFields = {
-  ...GoalDraftFields,
-  editCriteria: optionalKey2(ArraySchema(CriterionEdit)),
-  removeCriteria: optionalKey2(ArraySchema(CriterionId))
-};
-var BaselineInput = Struct({
-  summary: Text,
-  evidence: Text,
-  sha: optionalKey2(Text)
-});
-
-var Position = Int.check(isGreaterThanOrEqualTo2(1));
-var ItemRef = Union2([Position, Text]);
-var listEdit = (item) => Struct({
-  add: optionalKey2(ArraySchema(item)),
-  remove: optionalKey2(ArraySchema(ItemRef)),
-  replace: optionalKey2(ArraySchema(Struct({ at: Position, with: item })))
-});
-var immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey2(Unknown2)]));
-
-import { sep } from "path";
-var UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
-var pathProblem = (path) => {
-  if (path.startsWith("/"))
-    return "absolute path";
-  if (UNSAFE_CHARACTERS.test(path))
-    return "character that is not portable";
-  for (const segment of path.split("/")) {
-    if (segment === "")
-      return "empty segment";
-    if (segment === "." || segment === "..")
-      return `"${segment}" segment`;
-    if (segment.endsWith(".") || segment.endsWith(" "))
-      return "trailing dot or space";
-  }
-  return;
-};
-var PortablePath = String5.check(makeFilter2((path) => pathProblem(path) ?? undefined));
-var WHOLE_TREE = ".";
-var ownershipProblem = (path) => {
-  if (path === WHOLE_TREE)
-    return;
-  const problem = pathProblem(path);
-  return problem === "absolute path" ? "absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it" : problem;
-};
-var OwnershipPath = String5.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
-var pathsOverlap = (a, b) => {
-  if (a === WHOLE_TREE || b === WHOLE_TREE)
-    return true;
-  const left = a.toLowerCase();
-  const right = b.toLowerCase();
-  return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
-};
-var toPosix = (path, separator = sep) => separator === "/" ? path : path.replaceAll(separator, "/");
-var fromGitPath = (path, separator = sep) => separator === "/" ? path : path.replaceAll("/", separator);
+var INTEGRATIONS = ["claude", "pi", "codex"];
 
 var findAssignment = (project, id) => {
   const found = project.assignments.find((assignment) => assignment.id === id);
   return found === undefined ? fail5(new UnknownRecord({ kind: "assignment", id })) : succeed6(found);
 };
-
-var MAX_SNOOZE_STOPS = 100;
-var Snooze = Struct({
-  stops: Int.check(isBetween({ minimum: 1, maximum: MAX_SNOOZE_STOPS })),
-  userAnswer: Text,
-  at: Timestamp
-});
-var Parked = Struct({
-  reason: Text,
-  userAnswer: Text,
-  at: Timestamp
-});
-var SnoozeInput = Struct({ stops: Snooze.fields.stops, userAnswer: Text });
-var ParkInput = Struct({ reason: Text, userAnswer: Text });
-var DAY_MS = 24 * 60 * 60 * 1000;
 
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
@@ -7794,6 +7674,140 @@ var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
 var ROUTES = RoleTask.literals.map(routeFor);
 var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
 
+var CouncilRole = Literals(["delegate", "review", "opine"]);
+var CouncilOutcome = Literals(["accepted", "rejected", "failed", "stopped"]);
+var CouncilStep = Struct({
+  member: Literals(INTEGRATIONS),
+  role: CouncilRole,
+  launch: IntendedLaunch,
+  startedAt: Timestamp,
+  finishedAt: optionalKey2(Timestamp),
+  outcome: CouncilOutcome,
+  result: Text
+}).check(makeFilter2((step) => step.launch.host === step.member ? undefined : `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`));
+
+var CriterionId = String5.check(isPattern2(/^c[1-9]\d*$/));
+var CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
+var AdditionWhy = Literals(["checkable", "guardrail"]);
+var GoalCriterion = Struct({
+  id: CriterionId,
+  text: Text,
+  source: Literals(["user", "addition"]),
+  why: optionalKey2(AdditionWhy),
+  kind: CriterionKind,
+  threshold: optionalKey2(Text)
+}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
+var Baseline = Struct({
+  summary: Text,
+  evidence: Text,
+  sha: optionalKey2(Text),
+  revision: Revision,
+  at: Timestamp
+});
+var Goal = Struct({
+  criteria: ArraySchema(GoalCriterion),
+  issued: Int.check(isGreaterThanOrEqualTo2(0)),
+  assumptions: TextList,
+  baseline: optionalKey2(Baseline)
+}).check(makeFilter2((goal) => {
+  const numbers = goal.criteria.map((criterion) => Number(criterion.id.slice(1)));
+  if (new Set(numbers).size !== numbers.length)
+    return "goal criteria have distinct ids";
+  if (numbers.some((number) => number > goal.issued))
+    return "a goal criterion id is within the ids issued";
+  return;
+}));
+var CriterionInput = Struct({
+  text: Text,
+  kind: optionalKey2(CriterionKind),
+  threshold: optionalKey2(Text)
+});
+var AdditionInput = Struct({
+  ...CriterionInput.fields,
+  why: optionalKey2(AdditionWhy)
+});
+var CriterionEdit = Struct({
+  id: CriterionId,
+  text: optionalKey2(Text),
+  kind: optionalKey2(CriterionKind),
+  threshold: optionalKey2(Text)
+});
+var GoalDraftFields = {
+  criteria: optionalKey2(ArraySchema(CriterionInput)),
+  additions: optionalKey2(ArraySchema(AdditionInput)),
+  assumptions: optionalKey2(TextList)
+};
+var GoalUpdateFields = {
+  ...GoalDraftFields,
+  editCriteria: optionalKey2(ArraySchema(CriterionEdit)),
+  removeCriteria: optionalKey2(ArraySchema(CriterionId))
+};
+var BaselineInput = Struct({
+  summary: Text,
+  evidence: Text,
+  sha: optionalKey2(Text)
+});
+
+var Position = Int.check(isGreaterThanOrEqualTo2(1));
+var ItemRef = Union2([Position, Text]);
+var listEdit = (item) => Struct({
+  add: optionalKey2(ArraySchema(item)),
+  remove: optionalKey2(ArraySchema(ItemRef)),
+  replace: optionalKey2(ArraySchema(Struct({ at: Position, with: item })))
+});
+var immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey2(Unknown2)]));
+
+import { sep } from "path";
+var UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
+var pathProblem = (path) => {
+  if (path.startsWith("/"))
+    return "absolute path";
+  if (UNSAFE_CHARACTERS.test(path))
+    return "character that is not portable";
+  for (const segment of path.split("/")) {
+    if (segment === "")
+      return "empty segment";
+    if (segment === "." || segment === "..")
+      return `"${segment}" segment`;
+    if (segment.endsWith(".") || segment.endsWith(" "))
+      return "trailing dot or space";
+  }
+  return;
+};
+var PortablePath = String5.check(makeFilter2((path) => pathProblem(path) ?? undefined));
+var WHOLE_TREE = ".";
+var ownershipProblem = (path) => {
+  if (path === WHOLE_TREE)
+    return;
+  const problem = pathProblem(path);
+  return problem === "absolute path" ? "absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it" : problem;
+};
+var OwnershipPath = String5.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
+var pathsOverlap = (a, b) => {
+  if (a === WHOLE_TREE || b === WHOLE_TREE)
+    return true;
+  const left = a.toLowerCase();
+  const right = b.toLowerCase();
+  return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
+};
+var toPosix = (path, separator = sep) => separator === "/" ? path : path.replaceAll(separator, "/");
+var fromGitPath = (path, separator = sep) => separator === "/" ? path : path.replaceAll("/", separator);
+
+var MAX_SNOOZE_STOPS = 100;
+var Snooze = Struct({
+  stops: Int.check(isBetween({ minimum: 1, maximum: MAX_SNOOZE_STOPS })),
+  userAnswer: Text,
+  at: Timestamp
+});
+var Parked = Struct({
+  reason: Text,
+  userAnswer: Text,
+  at: Timestamp
+});
+var SnoozeInput = Struct({ stops: Snooze.fields.stops, userAnswer: Text });
+var ParkInput = Struct({ reason: Text, userAnswer: Text });
+var DAY_MS = 24 * 60 * 60 * 1000;
+
 var AssignmentRole = Struct({
   name: Text,
   kind: AgentKind,
@@ -7907,6 +7921,7 @@ var fields = {
   acceptance: optionalKey2(Acceptance),
   usage: optionalKey2(AgentUsage),
   snooze: optionalKey2(Snooze),
+  council: optionalKey2(ArraySchema(CouncilStep)),
   createdAt: Timestamp
 };
 var coherenceProblem = (row) => {
@@ -7939,6 +7954,7 @@ var IMMUTABLE_ASSIGNMENT_FIELDS = {
   acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
   usage: "it is measured from the agent's transcript when the Assignment closes",
   snooze: "the reminder snooze changes only through assignment snooze",
+  council: "council steps are added only through assignment council",
   createdAt: "the creation time is a record of history"
 };
 var AssignmentEdit = Struct({
@@ -8109,6 +8125,7 @@ var Intent = Struct({
   goal: optionalKey2(Goal),
   snooze: optionalKey2(Snooze),
   parked: optionalKey2(Parked),
+  council: optionalKey2(ArraySchema(CouncilStep)),
   createdAt: Timestamp
 }).check(makeFilter2((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
 var IntentDraft = Struct({
@@ -8127,6 +8144,7 @@ var IMMUTABLE_INTENT_FIELDS = {
   createdAt: "the creation time is a record of history",
   snooze: "the reminder snooze changes only through intent snooze",
   parked: "parking changes only through intent park and intent resume",
+  council: "council steps are added only through intent council",
   goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
   baseline: "the baseline is recorded once per revision by intent baseline"
 };

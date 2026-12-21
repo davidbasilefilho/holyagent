@@ -17,6 +17,7 @@ import {
   setStateMode,
 } from "../state/tree.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
+import { councilFor } from "./council.ts"
 import { requiresShip } from "./intent.ts"
 
 /** Where a state setting is written: the user's entry for the project (default) or this clone. */
@@ -72,16 +73,23 @@ export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
                 context.host === "pi" ? false : context.execution.workflowsAvailable,
             }
           : context.execution
-        return (
-          recommend(
-            {
-              intents: [intent],
-              assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id),
-            },
-            execution,
-            workTreeKey(root),
-          ) ?? { action: "none" as const, reason: "no Ready Assignment can start now" }
+        const recommended = recommend(
+          {
+            intents: [intent],
+            assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id),
+          },
+          execution,
+          workTreeKey(root),
         )
+        if (recommended === undefined)
+          return { action: "none" as const, reason: "no Ready Assignment can start now" }
+        // The council is the user's opt-in; its members are listed apart from the routing.
+        const council = yield* councilFor(
+          context,
+          root,
+          snapshot.project.assignments.filter((row) => recommended.assignmentIds.includes(row.id)),
+        )
+        return { ...recommended, council }
       }),
     )
   })

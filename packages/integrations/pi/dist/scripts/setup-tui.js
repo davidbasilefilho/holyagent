@@ -6689,6 +6689,21 @@ function isBase64(annotations) {
     ...annotations
   });
 }
+function makeIsGreaterThanOrEqualTo(options) {
+  const gte = isGreaterThanOrEqualTo(options.order);
+  const formatter = options.formatter ?? format;
+  return (minimum, annotations) => {
+    return makeFilter2((input) => gte(input, minimum), {
+      expected: `a value greater than or equal to ${formatter(minimum)}`,
+      arbitraryConstraint: {
+        order: options.order,
+        minimum
+      },
+      ...options.annotate?.(minimum),
+      ...annotations
+    });
+  };
+}
 function makeIsBetween(deriveOptions) {
   const greaterThanOrEqualTo = isGreaterThanOrEqualTo(deriveOptions.order);
   const greaterThan = isGreaterThan(deriveOptions.order);
@@ -6722,6 +6737,20 @@ function encodeNumberPayload(number) {
   }
   return number;
 }
+var isGreaterThanOrEqualTo2 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
+  order: Number2,
+  annotate: (minimum) => ({
+    representation: {
+      id: "effect/schema/isGreaterThanOrEqualTo",
+      payload: {
+        minimum: encodeNumberPayload(minimum)
+      }
+    },
+    toJsonSchema: () => ({
+      minimum
+    })
+  })
+});
 var isBetween = /* @__PURE__ */ makeIsBetween({
   order: Number2,
   annotate: (options) => {
@@ -6885,6 +6914,163 @@ import { RGBA } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 
+var INTEGRATIONS = ["claude", "pi", "codex"];
+
+var SHIP_WORDS = ["future", "whenever"];
+var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
+var isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value);
+var Ship = String5.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
+
+class UnknownRecord extends TaggedError2("UnknownRecord") {
+  get message() {
+    return `Unknown ${this.kind} ${this.id}`;
+  }
+}
+
+class DuplicateRecord extends TaggedError2("DuplicateRecord") {
+  get message() {
+    return `A ${this.kind} with id ${this.id} already exists`;
+  }
+}
+
+class InvalidPath extends TaggedError2("InvalidPath") {
+  get message() {
+    return `Invalid path "${this.path}": ${this.reason}`;
+  }
+}
+
+class InvalidDraft extends TaggedError2("InvalidDraft") {
+}
+
+class MissingOwnership extends TaggedError2("MissingOwnership") {
+  get message() {
+    return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
+  }
+}
+
+class StaleRevision extends TaggedError2("StaleRevision") {
+  get message() {
+    return `Stale intent revision ${this.given}; the live revision is ${this.live}`;
+  }
+}
+
+class IntentClosed extends TaggedError2("IntentClosed") {
+  get message() {
+    return `Intent ${this.intentId} is closed; reopen it first`;
+  }
+}
+
+class IntentHasOpenWork extends TaggedError2("IntentHasOpenWork") {
+  get message() {
+    return `Intent ${this.intentId} has Running (${this.running.join(", ")}) or unaccepted (${this.unaccepted.join(", ")}) Assignments; settle them or give a reason to drop them`;
+  }
+}
+
+class InvalidTransition extends TaggedError2("InvalidTransition") {
+  get message() {
+    return `Cannot ${this.action} ${this.id} while it is ${this.state}`;
+  }
+}
+
+class DirectStartRefused extends TaggedError2("DirectStartRefused") {
+  get message() {
+    return `${this.id} cannot be started as direct work: ${this.reason}`;
+  }
+}
+
+class OwnershipConflict extends TaggedError2("OwnershipConflict") {
+  get message() {
+    return `${this.id} cannot start: ${this.runningId} is Running and owns an overlapping path (${this.path})`;
+  }
+}
+
+class OverBudget extends TaggedError2("OverBudget") {
+  get message() {
+    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
+  }
+}
+
+class DependencyNotAccepted extends TaggedError2("DependencyNotAccepted") {
+  get message() {
+    return `${this.id} cannot start: dependency ${this.dependency} ${this.reason}`;
+  }
+}
+
+class InsufficientAcceptance extends TaggedError2("InsufficientAcceptance") {
+  get message() {
+    return `Acceptance of ${this.id} rejected: ${this.detail}`;
+  }
+}
+
+class SpecialistMismatch extends TaggedError2("SpecialistMismatch") {
+  get message() {
+    return `Specialist ${this.agentId}: ${this.detail}`;
+  }
+}
+
+class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
+  get message() {
+    return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`;
+  }
+}
+
+class CriterionLocked extends TaggedError2("CriterionLocked") {
+  get message() {
+    return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
+  }
+}
+
+class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
+  get message() {
+    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+  }
+}
+
+class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
+  get message() {
+    return `The addition "${this.text}" needs a why: checkable or guardrail`;
+  }
+}
+
+class UnknownCriterion extends TaggedError2("UnknownCriterion") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
+  }
+}
+
+class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
+  get message() {
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
+  }
+}
+
+class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+  }
+}
+
+class ShipRequired extends TaggedError2("ShipRequired") {
+  get message() {
+    return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
+  }
+}
+
+var Text = String5.check(isPattern2(/\S/));
+var Revision = Int.check(isGreaterThanOrEqualTo2(1));
+var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
+var isInstant = (text) => {
+  const match = INSTANT.exec(text);
+  if (match === null || Number.isNaN(Date.parse(text)))
+    return false;
+  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
+  const date = new Date(text);
+  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
+};
+var Timestamp = String5.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
+var TextList = ArraySchema(Text);
+
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
   "map",
@@ -7006,6 +7192,18 @@ var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
 var ROUTES = RoleTask.literals.map(routeFor);
 var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
 var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
+
+var CouncilRole = Literals(["delegate", "review", "opine"]);
+var CouncilOutcome = Literals(["accepted", "rejected", "failed", "stopped"]);
+var CouncilStep = Struct({
+  member: Literals(INTEGRATIONS),
+  role: CouncilRole,
+  launch: IntendedLaunch,
+  startedAt: Timestamp,
+  finishedAt: optionalKey2(Timestamp),
+  outcome: CouncilOutcome,
+  result: Text
+}).check(makeFilter2((step) => step.launch.host === step.member ? undefined : `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`));
 
 var THINKING_RANK = {
   off: 0,
@@ -7881,6 +8079,17 @@ var VcsSettings = Struct({
 var IntentSettings = Struct({
   requireShip: defaulted(Boolean3, false)
 });
+var CouncilMember = Struct({
+  integration: Literals(INTEGRATIONS),
+  roles: optionalKey2(NonEmptyArray(CouncilRole).check(makeFilter2((roles) => new Set(roles).size === roles.length ? undefined : "a role is named once")))
+});
+var CouncilSettings = Struct({
+  enable: defaulted(Boolean3, false),
+  members: defaulted(ArraySchema(CouncilMember).check(makeFilter2((members) => {
+    const repeated = members.find((member, at) => members.findIndex((other) => other.integration === member.integration) !== at);
+    return repeated === undefined ? undefined : `the council names ${repeated.integration} more than once`;
+  })), [])
+});
 var PiProvider = Literals([
   "kimi-coding-global",
   "openai-codex",
@@ -8039,6 +8248,7 @@ var Config = Struct({
   releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
   intents: defaulted(IntentSettings, {}),
+  council: defaulted(CouncilSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,

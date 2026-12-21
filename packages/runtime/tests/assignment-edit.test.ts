@@ -238,6 +238,7 @@ describe("editAssignment: fields that never change", () => {
     acceptance: { revision: 1 },
     usage: { input: 1, cacheRead: 0, cacheWrite: 0, output: 1, calls: 1 },
     snooze: { until: NOW },
+    council: [],
     createdAt: NOW,
   }
 

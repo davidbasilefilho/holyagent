@@ -69,6 +69,40 @@ import {
   userConfigFile
 } from "./gq0c3gpt.js";
 import {
+  Ship,
+  UnknownRecord,
+  DuplicateRecord,
+  InvalidPath,
+  InvalidDraft,
+  MissingOwnership,
+  StaleRevision,
+  IntentClosed,
+  IntentHasOpenWork,
+  InvalidTransition,
+  DirectStartRefused,
+  OwnershipConflict,
+  OverBudget,
+  DependencyNotAccepted,
+  InsufficientAcceptance,
+  SpecialistMismatch,
+  SpecialistNotRecorded,
+  CriterionLocked,
+  CriteriaChangeNotMaterial,
+  AdditionWithoutWhy,
+  UnknownCriterion,
+  BaselineAlreadyRecorded,
+  NoGoalCriteria,
+  ShipRequired,
+  decodeInput,
+  Text,
+  Revision,
+  Timestamp,
+  TextList,
+  findIntent,
+  findAssignment,
+  requireOpen,
+  requireLive,
+  CouncilStep,
   ROLE_DOMAIN,
   providersFor,
   REVIEWS,
@@ -98,9 +132,7 @@ import {
   isUserOnly,
   readConfigFile,
   loadConfigWithSource,
-  loadConfig
-} from "./5cvx52b6.js";
-import {
+  loadConfig,
   savedChannel,
   added,
   present,
@@ -134,7 +166,10 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./d92zd4nm.js";
+} from "./82h6bpjx.js";
+import {
+  CODEX_ROUTES
+} from "./256sfbhc.js";
 import {
   pathProblem,
   WHOLE_TREE,
@@ -146,6 +181,9 @@ import {
   fromGitPath
 } from "./wvcssewc.js";
 import {
+  looksLikeAgent,
+  inCloudSession,
+  parseIdent,
   PROVIDERS2,
   providerProfile,
   routeModel,
@@ -154,7 +192,37 @@ import {
   rootModelSettings,
   ROOT_MODEL_KEYS,
   subagentModel,
-  enabledPiProviders,
+  enabledPiProviders
+} from "./ryv4xej9.js";
+import {
+  isBun,
+  spawnProcess,
+  mainScript
+} from "./061m7dgz.js";
+import {
+  Usage
+} from "./y0m3562v.js";
+import {
+  managedCtx7Prefix,
+  findManagedCtx7,
+  lookupCtx7,
+  CTX7_MISE_UNVERIFIED,
+  INTEGRATION_LABELS,
+  integrationSwitch,
+  switchOf,
+  integrationEnabled,
+  integrationOffLine
+} from "./9whhynab.js";
+import {
+  SetupFailure,
+  errorMessage
+} from "./3j0srj4x.js";
+import {
+  SCOPES,
+  refuseLinks,
+  settingsFile
+} from "./affdfgyb.js";
+import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
   describeForm,
@@ -192,35 +260,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./3gereycj.js";
-import {
-  isBun,
-  spawnProcess,
-  mainScript
-} from "./061m7dgz.js";
-import {
-  Usage
-} from "./y0m3562v.js";
-import {
-  managedCtx7Prefix,
-  findManagedCtx7,
-  lookupCtx7,
-  CTX7_MISE_UNVERIFIED,
-  INTEGRATION_LABELS,
-  integrationSwitch,
-  switchOf,
-  integrationEnabled,
-  integrationOffLine
-} from "./yetmqmm3.js";
-import {
-  SetupFailure,
-  errorMessage
-} from "./3j0srj4x.js";
-import {
-  SCOPES,
-  refuseLinks,
-  settingsFile
-} from "./k3xyqmjp.js";
+} from "./9by6602c.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -229,11 +269,6 @@ import {
 import {
   decode2
 } from "./h695rwq9.js";
-import {
-  looksLikeAgent,
-  inCloudSession,
-  parseIdent
-} from "./t89eyzan.js";
 import {
   harnessOf,
   telemetryFolder
@@ -360,176 +395,11 @@ var nextIntBetween = (min, max, options) => {
   });
 };
 
-var SHIP_WORDS = ["future", "whenever"];
-var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
-var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
-var isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value);
-var Ship = String2.check(makeFilter((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
-var parts = (release) => release.split(".").map(Number);
-var compareShip = (a, b) => {
-  const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
-  if (rank(a) !== rank(b))
-    return rank(a) - rank(b);
-  if (a === undefined || b === undefined || rank(a) !== 0)
-    return 0;
-  const [left, right] = [parts(a), parts(b)];
-  return left.reduce((order, part, at) => order === 0 ? part - (right[at] ?? 0) : order, 0) || 0;
-};
-
-class UnknownRecord extends TaggedError("UnknownRecord") {
-  get message() {
-    return `Unknown ${this.kind} ${this.id}`;
-  }
-}
-
-class DuplicateRecord extends TaggedError("DuplicateRecord") {
-  get message() {
-    return `A ${this.kind} with id ${this.id} already exists`;
-  }
-}
-
-class InvalidPath extends TaggedError("InvalidPath") {
-  get message() {
-    return `Invalid path "${this.path}": ${this.reason}`;
-  }
-}
-
-class InvalidDraft extends TaggedError("InvalidDraft") {
-}
-
-class MissingOwnership extends TaggedError("MissingOwnership") {
-  get message() {
-    return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
-  }
-}
-
-class StaleRevision extends TaggedError("StaleRevision") {
-  get message() {
-    return `Stale intent revision ${this.given}; the live revision is ${this.live}`;
-  }
-}
-
-class IntentClosed extends TaggedError("IntentClosed") {
-  get message() {
-    return `Intent ${this.intentId} is closed; reopen it first`;
-  }
-}
-
-class IntentHasOpenWork extends TaggedError("IntentHasOpenWork") {
-  get message() {
-    return `Intent ${this.intentId} has Running (${this.running.join(", ")}) or unaccepted (${this.unaccepted.join(", ")}) Assignments; settle them or give a reason to drop them`;
-  }
-}
-
-class InvalidTransition extends TaggedError("InvalidTransition") {
-  get message() {
-    return `Cannot ${this.action} ${this.id} while it is ${this.state}`;
-  }
-}
-
-class DirectStartRefused extends TaggedError("DirectStartRefused") {
-  get message() {
-    return `${this.id} cannot be started as direct work: ${this.reason}`;
-  }
-}
-
-class OwnershipConflict extends TaggedError("OwnershipConflict") {
-  get message() {
-    return `${this.id} cannot start: ${this.runningId} is Running and owns an overlapping path (${this.path})`;
-  }
-}
-
-class OverBudget extends TaggedError("OverBudget") {
-  get message() {
-    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
-  }
-}
-
-class DependencyNotAccepted extends TaggedError("DependencyNotAccepted") {
-  get message() {
-    return `${this.id} cannot start: dependency ${this.dependency} ${this.reason}`;
-  }
-}
-
-class InsufficientAcceptance extends TaggedError("InsufficientAcceptance") {
-  get message() {
-    return `Acceptance of ${this.id} rejected: ${this.detail}`;
-  }
-}
-
-class SpecialistMismatch extends TaggedError("SpecialistMismatch") {
-  get message() {
-    return `Specialist ${this.agentId}: ${this.detail}`;
-  }
-}
-
-class SpecialistNotRecorded extends TaggedError("SpecialistNotRecorded") {
-  get message() {
-    return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`;
-  }
-}
-
-class CriterionLocked extends TaggedError("CriterionLocked") {
-  get message() {
-    return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
-  }
-}
-
-class CriteriaChangeNotMaterial extends TaggedError("CriteriaChangeNotMaterial") {
-  get message() {
-    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
-  }
-}
-
-class AdditionWithoutWhy extends TaggedError("AdditionWithoutWhy") {
-  get message() {
-    return `The addition "${this.text}" needs a why: checkable or guardrail`;
-  }
-}
-
-class UnknownCriterion extends TaggedError("UnknownCriterion") {
-  get message() {
-    return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
-  }
-}
-
-class BaselineAlreadyRecorded extends TaggedError("BaselineAlreadyRecorded") {
-  get message() {
-    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
-  }
-}
-
-class NoGoalCriteria extends TaggedError("NoGoalCriteria") {
-  get message() {
-    return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
-  }
-}
-
-class ShipRequired extends TaggedError("ShipRequired") {
-  get message() {
-    return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
-  }
-}
-
 var MARKER = /^\[(?:non-)?blocking\]\s*/i;
 var DIMENSION = /\s*\((?:behavior|regressions|tests|scope|style|repo-standards)\)$/i;
 var TRAILING = /[\s.,;:!?*_`]+$/;
 var LEADING = /^(?:[\s*_`>\u2022+-]+|\d+[.)]\s+|\[[ xX]\](?=\s))+/;
 var normalizedKey = (text) => text.replace(LEADING, "").replace(MARKER, "").replace(/\s+/g, " ").replace(TRAILING, "").replace(DIMENSION, "").replace(TRAILING, "").replace(/[-_\s]+/g, " ").toLowerCase();
-
-var Text = String2.check(isPattern(/\S/));
-var Revision = Int.check(isGreaterThanOrEqualTo(1));
-var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
-var isInstant = (text) => {
-  const match = INSTANT.exec(text);
-  if (match === null || Number.isNaN(Date.parse(text)))
-    return false;
-  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
-  const date = new Date(text);
-  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
-};
-var Timestamp = String2.check(makeFilter((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
-var TextList = ArraySchema(Text);
 
 var CriterionId = String2.check(isPattern(/^c[1-9]\d*$/));
 var CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
@@ -673,19 +543,6 @@ var changeGoal = (intentId, current, change, material) => gen(function* () {
     ...current?.baseline === undefined || changesCriteria ? {} : { baseline: current.baseline }
   };
 });
-
-var decodeInput = (schema, input) => decodeUnknownEffect(schema, { onExcessProperty: "error" })(input).pipe(mapError((error) => new InvalidDraft({ message: error.message })));
-
-var findIntent = (project, id) => {
-  const found = project.intents.find((intent) => intent.id === id);
-  return found === undefined ? fail3(new UnknownRecord({ kind: "intent", id })) : succeed3(found);
-};
-var findAssignment = (project, id) => {
-  const found = project.assignments.find((assignment) => assignment.id === id);
-  return found === undefined ? fail3(new UnknownRecord({ kind: "assignment", id })) : succeed3(found);
-};
-var requireOpen = (intent) => intent.state === "Open" ? void_ : fail3(new IntentClosed({ intentId: intent.id }));
-var requireLive = (intent, revision) => revision === intent.revision ? void_ : fail3(new StaleRevision({ given: revision, live: intent.revision }));
 
 var AcceptanceInput = Struct({
   rationale: Text,
@@ -1058,6 +915,7 @@ var fields = {
   acceptance: optionalKey(Acceptance),
   usage: optionalKey(AgentUsage),
   snooze: optionalKey(Snooze),
+  council: optionalKey(ArraySchema(CouncilStep)),
   createdAt: Timestamp
 };
 var coherenceProblem = (row) => {
@@ -1170,6 +1028,7 @@ var IMMUTABLE_ASSIGNMENT_FIELDS = {
   acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
   usage: "it is measured from the agent's transcript when the Assignment closes",
   snooze: "the reminder snooze changes only through assignment snooze",
+  council: "council steps are added only through assignment council",
   createdAt: "the creation time is a record of history"
 };
 var AssignmentEdit = Struct({
@@ -4922,6 +4781,7 @@ var Intent = Struct({
   goal: optionalKey(Goal),
   snooze: optionalKey(Snooze),
   parked: optionalKey(Parked),
+  council: optionalKey(ArraySchema(CouncilStep)),
   createdAt: Timestamp
 }).check(makeFilter((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
 var IntentDraft = Struct({
@@ -4958,6 +4818,7 @@ var IMMUTABLE_INTENT_FIELDS = {
   createdAt: "the creation time is a record of history",
   snooze: "the reminder snooze changes only through intent snooze",
   parked: "parking changes only through intent park and intent resume",
+  council: "council steps are added only through intent council",
   goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
   baseline: "the baseline is recorded once per revision by intent baseline"
 };
@@ -5629,6 +5490,72 @@ var resolveIntent = (snapshot) => {
   const chosen = open.find((item) => item.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
   return chosen === undefined ? fail3(new NoActiveIntent2({ open: open.map(({ id, objective }) => ({ id, objective })) })) : succeed3(chosen);
 };
+
+var CODEX_MEMBER_PROVIDER = "openai";
+var reviewRowOf = (roleTask) => roleTask.startsWith("Reviewer.") ? roleTask : roleTask === "Worker.visual" ? "Reviewer.visual" : "Reviewer.code";
+var rowOf = (target) => target.role === "opine" ? "root" : target.role === "delegate" ? target.roleTask : reviewRowOf(target.roleTask);
+var memberLaunch = (config, member, target) => {
+  const key = rowOf(target);
+  switch (member) {
+    case "claude": {
+      const row = key === "root" ? { model: TIER_MODELS.heavy, effort: BASE_AGENT_EFFORT } : (() => {
+        const route = routeFor(key);
+        return { model: route.model, effort: route.effort };
+      })();
+      return { host: "claude", provider: "anthropic", ...row, profile: "normal" };
+    }
+    case "pi": {
+      const route = routeModel(config, key);
+      return {
+        host: "pi",
+        provider: route.provider,
+        model: route.model,
+        effort: route.thinking,
+        profile: config.pi.profile ?? "normal"
+      };
+    }
+    case "codex": {
+      const row = CODEX_ROUTES[key];
+      return {
+        host: "codex",
+        provider: CODEX_MEMBER_PROVIDER,
+        model: row.model,
+        effort: row.thinking,
+        profile: "normal"
+      };
+    }
+  }
+};
+var councilRows = (config, members, assignments) => members.flatMap(({ member, roles }) => roles.flatMap((role) => {
+  const row = (launch, assignment) => ({
+    member,
+    role,
+    ...assignment === undefined ? {} : { assignment },
+    provider: launch.provider,
+    model: launch.model,
+    effort: launch.effort
+  });
+  return role === "opine" ? [row(memberLaunch(config, member, { role }))] : assignments.map(({ id, roleTask }) => row(memberLaunch(config, member, { role, roleTask }), id));
+}));
+var councilReport = (config, statuses, assignments) => ({
+  members: councilRows(config, statuses.filter(({ eligible }) => eligible), assignments),
+  skipped: statuses.flatMap((status) => status.eligible ? [] : [{ member: status.member, reason: status.reason }])
+});
+
+var councilFor = (context, root, assignments) => gen(function* () {
+  const { council } = context;
+  if (council === undefined)
+    return;
+  const config = yield* loadConfig({
+    projectDirectories: [stateDirectory(root)],
+    env: context.env
+  }).pipe(orElseSucceed(() => {
+    return;
+  }));
+  if (config === undefined || !config.council.enable)
+    return;
+  return councilReport(config, yield* council(config), assignments);
+});
 
 var oneLine = (text) => text.replace(/\s+/g, " ").trim();
 var REPORT_FIELDS = Struct({
@@ -6364,12 +6291,15 @@ var dispatch = (context, input) => gen(function* () {
     }));
     if ("over" in result)
       return yield* result.over;
+    const council = yield* councilFor(context, root, [
+      { id: result.assignment.id, roleTask: result.assignment.roleTask }
+    ]);
     if (chosen !== undefined)
       yield* recordThreadRun(directory, result.assignment.id, {
         provider: chosen.provider,
         model: chosen.model.startsWith(`${chosen.provider}/`) ? chosen.model.slice(chosen.provider.length + 1) : chosen.model
       }, chosen.effort, new Date(at), chosen.thread?.reason ?? "the configured providers no longer include its earlier route").pipe(ignore);
-    return result;
+    return { ...result, council };
   }));
 });
 var start = (context, input) => gen(function* () {
@@ -9075,10 +9005,14 @@ var plan = (context, input) => gen(function* () {
       profileRouting: true,
       workflowsAvailable: context.host === "pi" ? false : context.execution.workflowsAvailable
     } : context.execution;
-    return recommend({
+    const recommended = recommend({
       intents: [intent],
       assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id)
-    }, execution, workTreeKey(root)) ?? { action: "none", reason: "no Ready Assignment can start now" };
+    }, execution, workTreeKey(root));
+    if (recommended === undefined)
+      return { action: "none", reason: "no Ready Assignment can start now" };
+    const council = yield* councilFor(context, root, snapshot.project.assignments.filter((row) => recommended.assignmentIds.includes(row.id)));
+    return { ...recommended, council };
   }));
 });
 var status = (context, input) => gen(function* () {
@@ -9790,6 +9724,7 @@ var makeContext = (options) => gen(function* () {
     authorize: options.authorize,
     execution,
     ...options.piModels === undefined ? {} : { piModels: options.piModels },
+    ...options.council === undefined ? {} : { council: options.council },
     ...options.firstPass === undefined ? {} : { firstPass: options.firstPass }
   };
 });
@@ -10052,7 +9987,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./g24zmhdt.js"));
+var loadSettings = () => promise(() => import("./wxy0qwx1.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10304,7 +10239,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./7t51e2nq.js"));
+var setupCommands = () => promise(() => import("./edv3zzs6.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10571,4 +10506,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, compareShip, InvalidDraft, normalizedKey, Text, Revision, Timestamp, CriterionKind, AdditionWhy, decodeInput, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readOpenState, updateState, decode, withState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readOpenState, updateState, decode, withState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

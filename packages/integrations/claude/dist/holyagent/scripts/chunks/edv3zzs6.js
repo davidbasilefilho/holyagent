@@ -20,16 +20,15 @@ import {
   userConfigFile
 } from "./gq0c3gpt.js";
 import {
+  INTEGRATIONS2,
+  CouncilRole,
   BROWSE_PACKAGE,
   CAPABILITIES,
   formContent,
   unavailableIn,
-  PiProvider
-} from "./5cvx52b6.js";
-import"./256sfbhc.js";
-import {
   RELEASE_CHANNEL_RULE,
   ReleaseChannel,
+  PiProvider,
   savedChannel,
   pluginRef,
   releaseCore,
@@ -49,7 +48,8 @@ import {
   CODEX_CLOUD_SETUP_COMMAND,
   cloudFix,
   CACHE_TTLS
-} from "./d92zd4nm.js";
+} from "./82h6bpjx.js";
+import"./256sfbhc.js";
 import"./qyx90ddz.js";
 import {
   DEFAULT_CONFIG,
@@ -72,10 +72,52 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./qm5hqk43.js";
+} from "./y9v95d33.js";
 import"./wvcssewc.js";
 import {
-  enabledPiProviders,
+  inCloudSession,
+  enabledPiProviders
+} from "./ryv4xej9.js";
+import {
+  isBun,
+  sha256Hex,
+  stripAnsi,
+  parseToml,
+  globMatch,
+  semverOrder,
+  isSemver,
+  resolveModule,
+  readText2,
+  readJson2,
+  writeFileAt,
+  spawnProcess,
+  mainScript,
+  importBunFfi
+} from "./061m7dgz.js";
+import {
+  Usage
+} from "./y0m3562v.js";
+import {
+  INTEGRATION_LABELS,
+  integrationSwitch,
+  integrationEnabled,
+  shellLive,
+  memberStatuses,
+  sessionRoot,
+  councilConfig
+} from "./9whhynab.js";
+import {
+  SetupFailure,
+  errorMessage,
+  errorDetail
+} from "./3j0srj4x.js";
+import {
+  SCOPES,
+  installedScope,
+  scopeNotices,
+  describeScope
+} from "./affdfgyb.js";
+import {
   FORM_CHOICES,
   hasDisplay,
   inCi,
@@ -106,43 +148,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./3gereycj.js";
-import {
-  isBun,
-  sha256Hex,
-  stripAnsi,
-  parseToml,
-  globMatch,
-  semverOrder,
-  isSemver,
-  resolveModule,
-  readText2,
-  readJson2,
-  writeFileAt,
-  spawnProcess,
-  mainScript,
-  importBunFfi
-} from "./061m7dgz.js";
-import {
-  Usage
-} from "./y0m3562v.js";
-import {
-  INTEGRATION_LABELS,
-  integrationSwitch,
-  integrationEnabled,
-  shellLive
-} from "./yetmqmm3.js";
-import {
-  SetupFailure,
-  errorMessage,
-  errorDetail
-} from "./3j0srj4x.js";
-import {
-  SCOPES,
-  installedScope,
-  scopeNotices,
-  describeScope
-} from "./k3xyqmjp.js";
+} from "./9by6602c.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -178,11 +184,8 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./wcbzrkqh.js";
+} from "./tdaa63vz.js";
 import"./n3heep2r.js";
-import {
-  inCloudSession
-} from "./t89eyzan.js";
 import"./0sncb949.js";
 import {
   HARNESSES,
@@ -271,6 +274,18 @@ import {
 } from "./zftm66hn.js";
 
 import { join as join9 } from "path";
+var councilDoctorLines = (env, cwd) => gen(function* () {
+  const config = yield* councilConfig(env, cwd);
+  if (config === undefined || !config.council.enable)
+    return [];
+  if (config.council.members.length === 0)
+    return [
+      hint('council: on, but council.members names no integration, so no model of another integration is used; `holyagent settings set council.members \'[{"integration":"codex"}]\'` adds one')
+    ];
+  const statuses = yield* memberStatuses({ config, env, root: sessionRoot(env) });
+  return statuses.map((status) => status.eligible ? pass(`council ${status.member}`, `can take part as ${status.roles.join(", ")}`) : hint(`council ${status.member}: skipped, ${status.reason}`));
+});
+
 import { realpath, stat as stat2 } from "fs/promises";
 import { release } from "os";
 import { isAbsolute, win32 as win325 } from "path";
@@ -5560,6 +5575,60 @@ var channelStep = fn("channelStep")(function* (step) {
   })));
 });
 
+var COUNCIL_USAGE = " [--council true|false] [--council-members <list>]";
+var COUNCIL_FLAGS = { council: "string", "council-members": "string" };
+var COUNCIL_NOTE = "council: --council true|false turns the council on or off (council.enable in your own config, false by default) and --council-members <list> names the integrations that may take part (council.members): a comma-separated list of `<claude|pi|codex>[:<role>+<role>]`, the roles being delegate, review and opine and none meaning all three, such as `codex,pi:review+opine`; it replaces the saved list, and one integration appears once. The council is optional and only your own config decides it, never a repository's: a member runs in its own harness on its own subscription, and counts only while its integration is enabled and logged in and is not the integration the root runs in. A flag left out changes nothing; `setup status` asks the question once, only when a member could take part";
+var hasCouncilChoice = (choice) => choice.enable !== undefined || choice.members !== undefined;
+var councilChoice = fn("councilChoice")(function* (args, usage) {
+  const fail = (message) => new Usage({ message, hint: `Usage: holyagent ${usage}` });
+  const given = stringFlag(args, "council");
+  const enable = given === undefined ? undefined : booleanFromText(given);
+  if (given !== undefined && enable === undefined)
+    return yield* fail(`Invalid value for --council: ${given}`);
+  const list = stringFlag(args, "council-members");
+  if (list === undefined)
+    return enable === undefined ? {} : { enable };
+  const members = [];
+  for (const entry of list.split(",").map((word) => word.trim())) {
+    const [integration = "", roles] = entry.split(":");
+    if (!INTEGRATIONS2.includes(integration))
+      return yield* fail(`Invalid value for --council-members: ${JSON.stringify(entry)} names no integration; use ${INTEGRATIONS2.join(", ")}`);
+    const named = roles === undefined ? undefined : roles.split("+").map((word) => word.trim());
+    const unknown = named?.find((word) => !CouncilRole.literals.includes(word));
+    if (unknown !== undefined)
+      return yield* fail(`Invalid value for --council-members: ${JSON.stringify(unknown)} is no role; use ${CouncilRole.literals.join(", ")}`);
+    members.push({ integration, ...named === undefined ? {} : { roles: named } });
+  }
+  return { ...enable === undefined ? {} : { enable }, members };
+});
+var councilStep = fn("councilStep")(function* (step) {
+  const { env, choice, dryRun } = step;
+  if (!hasCouncilChoice(choice))
+    return { lines: [], ok: true };
+  const settings = [
+    ...choice.enable === undefined ? [] : [["council.enable", choice.enable]],
+    ...choice.members === undefined ? [] : [["council.members", choice.members]]
+  ];
+  if (dryRun)
+    return {
+      lines: settings.map(([path, value]) => hint(`${path}: would save ${JSON.stringify(value)}`)),
+      ok: true
+    };
+  return yield* gen(function* () {
+    const core = yield* loadSettings();
+    const lines = [];
+    for (const [path, value] of settings) {
+      const key = yield* core.requireSetting(path);
+      const changed = yield* core.setSetting({ env, root: undefined }, "user", key, value);
+      lines.push((changed.changed ? added : present)(`${path}: ${changed.changed ? "saved" : "already"} ${JSON.stringify(value)}`));
+    }
+    return { lines, ok: true };
+  }).pipe(catch_((error) => succeed3({
+    lines: [`! council: could not save the answer: ${errorMessage(error)}`],
+    ok: false
+  })));
+});
+
 var CacheTtlFlag = Literals(CACHE_TTLS);
 var ScopeFlag = Literals(SCOPES);
 var FormFlag = Literals(FORM_CHOICES);
@@ -5601,9 +5670,9 @@ var TELEMETRY_NOTES = [
   "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default; in a cloud run, dev and an exact version also make the settings load that release's plugin (see --cloud). Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)"
 ];
 var TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or a telemetry choice is already made (telemetry.enable, telemetry.autosync or a remote); when gh is installed and signed in it first looks for the account's private holyagent-telemetry repository and for other machines recorded there, and then confirms them in one line and asks only what is missing; --no-tui, --non-interactive and --dry-run never ask";
-var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> true|false] [--form headless|normal] [--worktrees true|false] [--device-access true|false] [--no-tui]" + TELEMETRY_USAGE;
+var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> true|false] [--form headless|normal] [--worktrees true|false] [--device-access true|false] [--no-tui]" + TELEMETRY_USAGE + COUNCIL_USAGE;
 var INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");
-var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]" + TELEMETRY_USAGE;
+var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]" + TELEMETRY_USAGE + COUNCIL_USAGE;
 var PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
 var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]" + TELEMETRY_USAGE;
 var PublicManifest = Struct({ name: Literal("holyagent"), version: String2 });
@@ -5892,6 +5961,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       "in a terminal, when Pi is in use and the config loads with pi.enable true (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
       "in graphical Pi setup, open browser-use to enable or disable it and mark compatible detected browsers. If nothing was saved, only a compatible detected system default is selected. Apply saves the selection. Setup runs the pinned Browse CLI with the HolyAgent package runner after review and closing the screen. Pairing requires entering the one-time code in the selected browser profile. Dry-run and non-interactive setup do not run Browse",
       ...TELEMETRY_NOTES,
+      COUNCIL_NOTE,
       TELEMETRY_ASK_NOTE,
       "--worktrees true|false and --device-access true|false make a choice without the screen and apply directly, leaving the other choice true, and so does a capability flag; --no-tui keeps the screen out and does not authorize simulator downloads on its own; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults"
     ],
@@ -5908,7 +5978,8 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       "no-tui": "boolean",
       form: "string",
       ...CAPABILITY_FLAGS,
-      ...TELEMETRY_FLAGS
+      ...TELEMETRY_FLAGS,
+      ...COUNCIL_FLAGS
     },
     stateless: true,
     positionals: 0,
@@ -5935,6 +6006,12 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       const claude = yield* claudeChoices(args, usage);
       const telemetry = yield* telemetryChoices(args, usage);
       const channel = yield* channelChoice(args, usage);
+      const council = yield* councilChoice(args, usage);
+      if (booleanFlag(args, "undo") && hasCouncilChoice(council))
+        return yield* new Usage({
+          message: "--undo takes no council flag",
+          hint: `Usage: holyagent ${usage}`
+        });
       if (booleanFlag(args, "undo") && hasTelemetryChoices(telemetry))
         return yield* new Usage({
           message: "--undo takes no telemetry flag",
@@ -5967,7 +6044,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
         undo: booleanFlag(args, "undo") && resolved.scope === "user",
         cloud: cloudRun,
         remind: telemetryHarness === "claude" && !t3Workflow && !cloudRun && !booleanFlag(args, "undo")
-      }).pipe(flatMap((applied) => booleanFlag(args, "undo") ? succeed3(applied) : map3(channelOnce(), (step) => withChannelStep(applied, step))));
+      }).pipe(flatMap((applied) => booleanFlag(args, "undo") ? succeed3(applied) : map3(channelOnce(), (step) => withChannelStep(applied, step))), flatMap((applied) => map3(councilStep({ env, choice: council, dryRun: booleanFlag(args, "dry-run") }), (step) => withChannelStep(applied, step))));
       const flagged = {
         worktrees: yield* switchFlag(args, "worktrees", usage),
         deviceAccess: yield* switchFlag(args, "device-access", usage)
@@ -6226,6 +6303,7 @@ var SETUP_COMMANDS = [
       "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is true; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
       "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
       "a `FAIL effort:` line names where CLAUDE_CODE_EFFORT_LEVEL is set (the environment, or the env of the user, project or local settings of the folder), because it overrides the effort of every specialist, which the routes set; --fix leaves it for you to unset",
+      "with the council on (council.enable in your own config) there is one `council <integration>` line for each configured member: `ok` with the roles it may take, or a `~` line with why it is skipped (it is the root's integration, switched off or not logged in), which fails nothing",
       "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation"
     ],
     flags: { scope: "string", fix: "boolean", form: "string" },
@@ -6247,6 +6325,7 @@ var SETUP_COMMANDS = [
       const pluginLine = plugin === undefined ? [] : [(plugin.ok ? pass : fail)("plugin", plugin.text)];
       const effort = t3Workflow ? undefined : yield* effortOverride(env, cwd);
       const effortLine = effort === undefined ? [] : [fail("effort", effort)];
+      const councilLines = yield* councilDoctorLines(env, cwd);
       return printed({
         ...report,
         ok: report.ok && plugin?.ok !== false && effort === undefined,
@@ -6255,7 +6334,8 @@ var SETUP_COMMANDS = [
           ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
           ...report.lines,
           ...pluginLine,
-          ...effortLine
+          ...effortLine,
+          ...councilLines
         ]
       });
     }).pipe(provide(shellLive(env)))
@@ -6361,7 +6441,8 @@ var PUBLIC_SETUP_COMMANDS = [
       cloud: "boolean",
       "no-tui": "boolean",
       "non-interactive": "boolean",
-      ...TELEMETRY_FLAGS
+      ...TELEMETRY_FLAGS,
+      ...COUNCIL_FLAGS
     },
     notes: [
       "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
@@ -6373,6 +6454,7 @@ var PUBLIC_SETUP_COMMANDS = [
       "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
       "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
       ...TELEMETRY_NOTES,
+      COUNCIL_NOTE,
       "/holyagent:setup asks the three telemetry questions once, in a first setup, and passes the answers as these flags; a claude.ai environment's setup script appends them to its line.",
       "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
       "An integration can be switched off with `holyagent settings set claude.enable false` (also pi.enable and codex.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again."

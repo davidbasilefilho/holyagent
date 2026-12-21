@@ -11134,6 +11134,217 @@ var init_errors2 = __esm(() => {
   };
 });
 
+var INTEGRATIONS;
+var init_integrations = __esm(() => {
+  INTEGRATIONS = ["claude", "pi", "codex"];
+});
+
+var SHIP_WORDS, RELEASE, SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)", isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value), Ship, parts2 = (release) => release.split(".").map(Number), compareShip = (a, b) => {
+  const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
+  if (rank(a) !== rank(b))
+    return rank(a) - rank(b);
+  if (a === undefined || b === undefined || rank(a) !== 0)
+    return 0;
+  const [left, right] = [parts2(a), parts2(b)];
+  return left.reduce((order, part, at) => order === 0 ? part - (right[at] ?? 0) : order, 0) || 0;
+};
+var init_ship = __esm(() => {
+  init_dist();
+  SHIP_WORDS = ["future", "whenever"];
+  RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+  Ship = String6.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
+});
+
+var UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired;
+var init_errors3 = __esm(() => {
+  init_dist();
+  init_ship();
+  UnknownRecord = class UnknownRecord extends TaggedError2("UnknownRecord") {
+    get message() {
+      return `Unknown ${this.kind} ${this.id}`;
+    }
+  };
+  DuplicateRecord = class DuplicateRecord extends TaggedError2("DuplicateRecord") {
+    get message() {
+      return `A ${this.kind} with id ${this.id} already exists`;
+    }
+  };
+  InvalidPath = class InvalidPath extends TaggedError2("InvalidPath") {
+    get message() {
+      return `Invalid path "${this.path}": ${this.reason}`;
+    }
+  };
+  InvalidDraft = class InvalidDraft extends TaggedError2("InvalidDraft") {
+  };
+  MissingOwnership = class MissingOwnership extends TaggedError2("MissingOwnership") {
+    get message() {
+      return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
+    }
+  };
+  StaleRevision = class StaleRevision extends TaggedError2("StaleRevision") {
+    get message() {
+      return `Stale intent revision ${this.given}; the live revision is ${this.live}`;
+    }
+  };
+  IntentClosed = class IntentClosed extends TaggedError2("IntentClosed") {
+    get message() {
+      return `Intent ${this.intentId} is closed; reopen it first`;
+    }
+  };
+  IntentHasOpenWork = class IntentHasOpenWork extends TaggedError2("IntentHasOpenWork") {
+    get message() {
+      return `Intent ${this.intentId} has Running (${this.running.join(", ")}) or unaccepted (${this.unaccepted.join(", ")}) Assignments; settle them or give a reason to drop them`;
+    }
+  };
+  InvalidTransition = class InvalidTransition extends TaggedError2("InvalidTransition") {
+    get message() {
+      return `Cannot ${this.action} ${this.id} while it is ${this.state}`;
+    }
+  };
+  DirectStartRefused = class DirectStartRefused extends TaggedError2("DirectStartRefused") {
+    get message() {
+      return `${this.id} cannot be started as direct work: ${this.reason}`;
+    }
+  };
+  OwnershipConflict = class OwnershipConflict extends TaggedError2("OwnershipConflict") {
+    get message() {
+      return `${this.id} cannot start: ${this.runningId} is Running and owns an overlapping path (${this.path})`;
+    }
+  };
+  OverBudget = class OverBudget extends TaggedError2("OverBudget") {
+    get message() {
+      return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
+    }
+  };
+  DependencyNotAccepted = class DependencyNotAccepted extends TaggedError2("DependencyNotAccepted") {
+    get message() {
+      return `${this.id} cannot start: dependency ${this.dependency} ${this.reason}`;
+    }
+  };
+  InsufficientAcceptance = class InsufficientAcceptance extends TaggedError2("InsufficientAcceptance") {
+    get message() {
+      return `Acceptance of ${this.id} rejected: ${this.detail}`;
+    }
+  };
+  SpecialistMismatch = class SpecialistMismatch extends TaggedError2("SpecialistMismatch") {
+    get message() {
+      return `Specialist ${this.agentId}: ${this.detail}`;
+    }
+  };
+  SpecialistNotRecorded = class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
+    get message() {
+      return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`;
+    }
+  };
+  CriterionLocked = class CriterionLocked extends TaggedError2("CriterionLocked") {
+    get message() {
+      return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
+    }
+  };
+  CriteriaChangeNotMaterial = class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
+    get message() {
+      return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+    }
+  };
+  AdditionWithoutWhy = class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
+    get message() {
+      return `The addition "${this.text}" needs a why: checkable or guardrail`;
+    }
+  };
+  UnknownCriterion = class UnknownCriterion extends TaggedError2("UnknownCriterion") {
+    get message() {
+      return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
+    }
+  };
+  BaselineAlreadyRecorded = class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
+    get message() {
+      return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
+    }
+  };
+  NoGoalCriteria = class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
+    get message() {
+      return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+    }
+  };
+  ShipRequired = class ShipRequired extends TaggedError2("ShipRequired") {
+    get message() {
+      return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
+    }
+  };
+});
+
+var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
+var init_input = __esm(() => {
+  init_dist();
+  init_errors3();
+});
+
+var Text, Revision, INSTANT, isInstant = (text) => {
+  const match = INSTANT.exec(text);
+  if (match === null || Number.isNaN(Date.parse(text)))
+    return false;
+  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
+  const date = new Date(text);
+  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
+}, Timestamp, TextList;
+var init_primitives = __esm(() => {
+  init_dist();
+  Text = String6.check(isPattern2(/\S/));
+  Revision = Int.check(isGreaterThanOrEqualTo2(1));
+  INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
+  Timestamp = String6.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
+  TextList = ArraySchema(Text);
+});
+
+var findIntent = (project, id) => {
+  const found = project.intents.find((intent) => intent.id === id);
+  return found === undefined ? fail5(new UnknownRecord({ kind: "intent", id })) : succeed6(found);
+}, findAssignment = (project, id) => {
+  const found = project.assignments.find((assignment) => assignment.id === id);
+  return found === undefined ? fail5(new UnknownRecord({ kind: "assignment", id })) : succeed6(found);
+}, requireOpen = (intent) => intent.state === "Open" ? void_3 : fail5(new IntentClosed({ intentId: intent.id })), requireLive = (intent, revision) => revision === intent.revision ? void_3 : fail5(new StaleRevision({ given: revision, live: intent.revision }));
+var init_project = __esm(() => {
+  init_dist();
+  init_errors3();
+});
+
+var CouncilRole, CouncilOutcome, CouncilStep, addAssignmentCouncilStep = (project, assignmentId, input) => gen2(function* () {
+  const step = yield* decodeInput(CouncilStep, input);
+  const current = yield* findAssignment(project, assignmentId);
+  const assignment = { ...current, council: [...current.council ?? [], step] };
+  return { assignment, assignments: [assignment] };
+}), addIntentCouncilStep = (project, intentId, input) => gen2(function* () {
+  const step = yield* decodeInput(CouncilStep, input);
+  const current = yield* findIntent(project, intentId);
+  yield* requireOpen(current);
+  if (step.role !== "opine")
+    return yield* new InvalidDraft({
+      message: `An Intent records opine steps, which help set direction; a ${step.role} step belongs to the Assignment it served (assignment council)`
+    });
+  const intent = { ...current, council: [...current.council ?? [], step] };
+  return { intent, intents: [intent] };
+});
+var init_council = __esm(() => {
+  init_dist();
+  init_integrations();
+  init_errors3();
+  init_input();
+  init_primitives();
+  init_project();
+  init_route();
+  CouncilRole = Literals(["delegate", "review", "opine"]);
+  CouncilOutcome = Literals(["accepted", "rejected", "failed", "stopped"]);
+  CouncilStep = Struct({
+    member: Literals(INTEGRATIONS),
+    role: CouncilRole,
+    launch: IntendedLaunch,
+    startedAt: Timestamp,
+    finishedAt: optionalKey2(Timestamp),
+    outcome: CouncilOutcome,
+    result: Text
+  }).check(makeFilter2((step) => step.launch.host === step.member ? undefined : `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`));
+});
+
 var THINKING_RANK, stepDown = (thinking, levels) => {
   const below = levels.filter((level) => THINKING_RANK[level] < THINKING_RANK[thinking]);
   return below.at(-1) ?? levels[0] ?? thinking;
@@ -11603,7 +11814,7 @@ var init_pi_packages = __esm(() => {
   };
 });
 
-var CARET, RELEASE, numbers = (text) => text.split(".").map(Number), sharedParts = ([major = 0, minor = 0]) => major > 0 ? 1 : minor > 0 ? 2 : 3, commandSpecifier = (range) => {
+var CARET, RELEASE2, numbers = (text) => text.split(".").map(Number), sharedParts = ([major = 0, minor = 0]) => major > 0 ? 1 : minor > 0 ? 2 : 3, commandSpecifier = (range) => {
   const version = CARET.exec(range)?.[1];
   if (version === undefined)
     return range;
@@ -11611,7 +11822,7 @@ var CARET, RELEASE, numbers = (text) => text.split(".").map(Number), sharedParts
   const shared = sharedParts(floor);
   return floor.slice(shared).some((part) => part !== 0) ? range : floor.slice(0, shared).join(".");
 }, inRange = (version, range) => {
-  if (!RELEASE.test(version))
+  if (!RELEASE2.test(version))
     return false;
   const caret = CARET.exec(range)?.[1];
   const text = caret ?? range;
@@ -11627,7 +11838,7 @@ var CARET, RELEASE, numbers = (text) => text.split(".").map(Number), sharedParts
 };
 var init_version_range = __esm(() => {
   CARET = /^\^(\d+\.\d+\.\d+)$/;
-  RELEASE = /^\d+\.\d+\.\d+$/;
+  RELEASE2 = /^\d+\.\d+\.\d+$/;
 });
 
 var PI_PACKAGE_VERSIONS, piPackageSpecifier = (name) => commandSpecifier(PI_PACKAGE_VERSIONS[name]), piPackageSource = (name) => `npm:${name}@${piPackageSpecifier(name)}`;
@@ -12133,7 +12344,7 @@ var init_sync_interval = __esm(() => {
   SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux, macOS and Windows: ${SYNC_INTERVALS.join(", ")}`;
 });
 
-var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
+var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, CouncilMember, CouncilSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
   provider: optionalKey2(PiProvider),
   model: optionalKey2(ModelId),
   thinking: optionalKey2(Thinking)
@@ -12156,6 +12367,7 @@ var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(v
 }, PiSection, DeclaredCandidate, RoutingBenchmark, RoutingSettings, ClaudeSection, CodexSection, Config, ConfigFile, defaultConfig;
 var init_schema = __esm(() => {
   init_dist();
+  init_council();
   init_route();
   init_routes();
   init_domains();
@@ -12166,6 +12378,7 @@ var init_schema = __esm(() => {
   init_evidence();
   init_mode();
   init_capabilities();
+  init_integrations();
   init_machine_name();
   init_release_channel();
   init_sync_interval();
@@ -12177,6 +12390,17 @@ var init_schema = __esm(() => {
   });
   IntentSettings = Struct({
     requireShip: defaulted(Boolean3, false)
+  });
+  CouncilMember = Struct({
+    integration: Literals(INTEGRATIONS),
+    roles: optionalKey2(NonEmptyArray(CouncilRole).check(makeFilter2((roles) => new Set(roles).size === roles.length ? undefined : "a role is named once")))
+  });
+  CouncilSettings = Struct({
+    enable: defaulted(Boolean3, false),
+    members: defaulted(ArraySchema(CouncilMember).check(makeFilter2((members) => {
+      const repeated = members.find((member, at) => members.findIndex((other) => other.integration === member.integration) !== at);
+      return repeated === undefined ? undefined : `the council names ${repeated.integration} more than once`;
+    })), [])
   });
   PiProvider = Literals([
     "kimi-coding-global",
@@ -12309,6 +12533,7 @@ var init_schema = __esm(() => {
     releaseChannel: optionalKey2(ReleaseChannel),
     vcs: defaulted(VcsSettings, {}),
     intents: defaulted(IntentSettings, {}),
+    council: defaulted(CouncilSettings, {}),
     telemetry: defaulted(TelemetrySettings, {}),
     pi: PiSection,
     claude: ClaudeSection,
@@ -12389,143 +12614,10 @@ var init_load = __esm(() => {
     ["pi", "telemetry"],
     ["codex", "telemetry"],
     ["claude", "enable"],
-    ["codex", "enable"]
+    ["codex", "enable"],
+    ["council"]
   ];
   JsonValue = fromJsonString2(Unknown2);
-});
-
-var SHIP_WORDS, RELEASE2, SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)", isShip = (value) => RELEASE2.test(value) || SHIP_WORDS.includes(value), Ship, parts2 = (release) => release.split(".").map(Number), compareShip = (a, b) => {
-  const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
-  if (rank(a) !== rank(b))
-    return rank(a) - rank(b);
-  if (a === undefined || b === undefined || rank(a) !== 0)
-    return 0;
-  const [left, right] = [parts2(a), parts2(b)];
-  return left.reduce((order, part, at) => order === 0 ? part - (right[at] ?? 0) : order, 0) || 0;
-};
-var init_ship = __esm(() => {
-  init_dist();
-  SHIP_WORDS = ["future", "whenever"];
-  RELEASE2 = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
-  Ship = String6.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
-});
-
-var UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired;
-var init_errors3 = __esm(() => {
-  init_dist();
-  init_ship();
-  UnknownRecord = class UnknownRecord extends TaggedError2("UnknownRecord") {
-    get message() {
-      return `Unknown ${this.kind} ${this.id}`;
-    }
-  };
-  DuplicateRecord = class DuplicateRecord extends TaggedError2("DuplicateRecord") {
-    get message() {
-      return `A ${this.kind} with id ${this.id} already exists`;
-    }
-  };
-  InvalidPath = class InvalidPath extends TaggedError2("InvalidPath") {
-    get message() {
-      return `Invalid path "${this.path}": ${this.reason}`;
-    }
-  };
-  InvalidDraft = class InvalidDraft extends TaggedError2("InvalidDraft") {
-  };
-  MissingOwnership = class MissingOwnership extends TaggedError2("MissingOwnership") {
-    get message() {
-      return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
-    }
-  };
-  StaleRevision = class StaleRevision extends TaggedError2("StaleRevision") {
-    get message() {
-      return `Stale intent revision ${this.given}; the live revision is ${this.live}`;
-    }
-  };
-  IntentClosed = class IntentClosed extends TaggedError2("IntentClosed") {
-    get message() {
-      return `Intent ${this.intentId} is closed; reopen it first`;
-    }
-  };
-  IntentHasOpenWork = class IntentHasOpenWork extends TaggedError2("IntentHasOpenWork") {
-    get message() {
-      return `Intent ${this.intentId} has Running (${this.running.join(", ")}) or unaccepted (${this.unaccepted.join(", ")}) Assignments; settle them or give a reason to drop them`;
-    }
-  };
-  InvalidTransition = class InvalidTransition extends TaggedError2("InvalidTransition") {
-    get message() {
-      return `Cannot ${this.action} ${this.id} while it is ${this.state}`;
-    }
-  };
-  DirectStartRefused = class DirectStartRefused extends TaggedError2("DirectStartRefused") {
-    get message() {
-      return `${this.id} cannot be started as direct work: ${this.reason}`;
-    }
-  };
-  OwnershipConflict = class OwnershipConflict extends TaggedError2("OwnershipConflict") {
-    get message() {
-      return `${this.id} cannot start: ${this.runningId} is Running and owns an overlapping path (${this.path})`;
-    }
-  };
-  OverBudget = class OverBudget extends TaggedError2("OverBudget") {
-    get message() {
-      return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
-    }
-  };
-  DependencyNotAccepted = class DependencyNotAccepted extends TaggedError2("DependencyNotAccepted") {
-    get message() {
-      return `${this.id} cannot start: dependency ${this.dependency} ${this.reason}`;
-    }
-  };
-  InsufficientAcceptance = class InsufficientAcceptance extends TaggedError2("InsufficientAcceptance") {
-    get message() {
-      return `Acceptance of ${this.id} rejected: ${this.detail}`;
-    }
-  };
-  SpecialistMismatch = class SpecialistMismatch extends TaggedError2("SpecialistMismatch") {
-    get message() {
-      return `Specialist ${this.agentId}: ${this.detail}`;
-    }
-  };
-  SpecialistNotRecorded = class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
-    get message() {
-      return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`;
-    }
-  };
-  CriterionLocked = class CriterionLocked extends TaggedError2("CriterionLocked") {
-    get message() {
-      return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
-    }
-  };
-  CriteriaChangeNotMaterial = class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
-    get message() {
-      return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
-    }
-  };
-  AdditionWithoutWhy = class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
-    get message() {
-      return `The addition "${this.text}" needs a why: checkable or guardrail`;
-    }
-  };
-  UnknownCriterion = class UnknownCriterion extends TaggedError2("UnknownCriterion") {
-    get message() {
-      return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
-    }
-  };
-  BaselineAlreadyRecorded = class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
-    get message() {
-      return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
-    }
-  };
-  NoGoalCriteria = class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
-    get message() {
-      return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
-    }
-  };
-  ShipRequired = class ShipRequired extends TaggedError2("ShipRequired") {
-    get message() {
-      return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
-    }
-  };
 });
 
 var MARKER, DIMENSION, TRAILING, LEADING, normalizedKey = (text) => text.replace(LEADING, "").replace(MARKER, "").replace(/\s+/g, " ").replace(TRAILING, "").replace(DIMENSION, "").replace(TRAILING, "").replace(/[-_\s]+/g, " ").toLowerCase();
@@ -12534,23 +12626,6 @@ var init_key = __esm(() => {
   DIMENSION = /\s*\((?:behavior|regressions|tests|scope|style|repo-standards)\)$/i;
   TRAILING = /[\s.,;:!?*_`]+$/;
   LEADING = /^(?:[\s*_`>\u2022+-]+|\d+[.)]\s+|\[[ xX]\](?=\s))+/;
-});
-
-var Text, Revision, INSTANT, isInstant = (text) => {
-  const match = INSTANT.exec(text);
-  if (match === null || Number.isNaN(Date.parse(text)))
-    return false;
-  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
-  const date = new Date(text);
-  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
-}, Timestamp, TextList;
-var init_primitives = __esm(() => {
-  init_dist();
-  Text = String6.check(isPattern2(/\S/));
-  Revision = Int.check(isGreaterThanOrEqualTo2(1));
-  INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
-  Timestamp = String6.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
-  TextList = ArraySchema(Text);
 });
 
 var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, Baseline, Goal, CriterionInput, AdditionInput, CriterionEdit, GoalDraftFields, GoalUpdateFields, BaselineInput, criterionOf = (id, input, source) => ({
@@ -12699,24 +12774,6 @@ var init_goal = __esm(() => {
     evidence: Text,
     sha: optionalKey2(Text)
   });
-});
-
-var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
-var init_input = __esm(() => {
-  init_dist();
-  init_errors3();
-});
-
-var findIntent = (project, id) => {
-  const found = project.intents.find((intent) => intent.id === id);
-  return found === undefined ? fail5(new UnknownRecord({ kind: "intent", id })) : succeed6(found);
-}, findAssignment = (project, id) => {
-  const found = project.assignments.find((assignment) => assignment.id === id);
-  return found === undefined ? fail5(new UnknownRecord({ kind: "assignment", id })) : succeed6(found);
-}, requireOpen = (intent) => intent.state === "Open" ? void_3 : fail5(new IntentClosed({ intentId: intent.id })), requireLive = (intent, revision) => revision === intent.revision ? void_3 : fail5(new StaleRevision({ given: revision, live: intent.revision }));
-var init_project = __esm(() => {
-  init_dist();
-  init_errors3();
 });
 
 var AcceptanceInput, coverageProblem = (assignment, intent, input) => {
@@ -13324,6 +13381,7 @@ var Dimension, Criterion, CriterionInput2, Acceptance, Specialist, AssignmentSta
 });
 var init_assignment = __esm(() => {
   init_dist();
+  init_council();
   init_errors3();
   init_goal();
   init_ids();
@@ -13430,6 +13488,7 @@ var init_assignment = __esm(() => {
     acceptance: optionalKey2(Acceptance),
     usage: optionalKey2(AgentUsage),
     snooze: optionalKey2(Snooze),
+    council: optionalKey2(ArraySchema(CouncilStep)),
     createdAt: Timestamp
   };
   Assignment = Struct(fields).check(makeFilter2((row) => coherenceProblem(row)));
@@ -13445,6 +13504,7 @@ var init_assignment = __esm(() => {
     acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
     usage: "it is measured from the agent's transcript when the Assignment closes",
     snooze: "the reminder snooze changes only through assignment snooze",
+    council: "council steps are added only through assignment council",
     createdAt: "the creation time is a record of history"
   };
   AssignmentEdit = Struct({
@@ -18283,6 +18343,7 @@ var IntentState, Intent, IntentDraft, createIntent = (project, input) => gen2(fu
 var init_intent = __esm(() => {
   init_dist();
   init_assignment();
+  init_council();
   init_errors3();
   init_goal();
   init_ids();
@@ -18308,6 +18369,7 @@ var init_intent = __esm(() => {
     goal: optionalKey2(Goal),
     snooze: optionalKey2(Snooze),
     parked: optionalKey2(Parked),
+    council: optionalKey2(ArraySchema(CouncilStep)),
     createdAt: Timestamp
   }).check(makeFilter2((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
   IntentDraft = Struct({
@@ -18326,6 +18388,7 @@ var init_intent = __esm(() => {
     createdAt: "the creation time is a record of history",
     snooze: "the reminder snooze changes only through intent snooze",
     parked: "parking changes only through intent park and intent resume",
+    council: "council steps are added only through intent council",
     goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
     baseline: "the baseline is recorded once per revision by intent baseline"
   };
@@ -20503,6 +20566,78 @@ var init_context = __esm(() => {
   };
 });
 
+var CODEX_MEMBER_PROVIDER = "openai", reviewRowOf = (roleTask) => roleTask.startsWith("Reviewer.") ? roleTask : roleTask === "Worker.visual" ? "Reviewer.visual" : "Reviewer.code", rowOf = (target) => target.role === "opine" ? "root" : target.role === "delegate" ? target.roleTask : reviewRowOf(target.roleTask), memberLaunch = (config, member, target) => {
+  const key = rowOf(target);
+  switch (member) {
+    case "claude": {
+      const row = key === "root" ? { model: TIER_MODELS.heavy, effort: BASE_AGENT_EFFORT } : (() => {
+        const route = routeFor(key);
+        return { model: route.model, effort: route.effort };
+      })();
+      return { host: "claude", provider: "anthropic", ...row, profile: "normal" };
+    }
+    case "pi": {
+      const route = routeModel(config, key);
+      return {
+        host: "pi",
+        provider: route.provider,
+        model: route.model,
+        effort: route.thinking,
+        profile: config.pi.profile ?? "normal"
+      };
+    }
+    case "codex": {
+      const row = CODEX_ROUTES[key];
+      return {
+        host: "codex",
+        provider: CODEX_MEMBER_PROVIDER,
+        model: row.model,
+        effort: row.thinking,
+        profile: "normal"
+      };
+    }
+  }
+}, councilRows = (config, members, assignments) => members.flatMap(({ member, roles }) => roles.flatMap((role) => {
+  const row = (launch, assignment) => ({
+    member,
+    role,
+    ...assignment === undefined ? {} : { assignment },
+    provider: launch.provider,
+    model: launch.model,
+    effort: launch.effort
+  });
+  return role === "opine" ? [row(memberLaunch(config, member, { role }))] : assignments.map(({ id, roleTask }) => row(memberLaunch(config, member, { role, roleTask }), id));
+})), councilReport = (config, statuses, assignments) => ({
+  members: councilRows(config, statuses.filter(({ eligible }) => eligible), assignments),
+  skipped: statuses.flatMap((status) => status.eligible ? [] : [{ member: status.member, reason: status.reason }])
+});
+var init_members = __esm(() => {
+  init_route();
+  init_routes();
+  init_provider();
+});
+
+var councilFor = (context, root, assignments) => gen2(function* () {
+  const { council } = context;
+  if (council === undefined)
+    return;
+  const config = yield* loadConfig({
+    projectDirectories: [stateDirectory(root)],
+    env: context.env
+  }).pipe(orElseSucceed2(() => {
+    return;
+  }));
+  if (config === undefined || !config.council.enable)
+    return;
+  return councilReport(config, yield* council(config), assignments);
+});
+var init_council2 = __esm(() => {
+  init_dist();
+  init_load();
+  init_members();
+  init_layout();
+});
+
 var oneLine2 = (text) => text.replace(/\s+/g, " ").trim(), REPORT_FIELDS, JsonReport, section = (heading, lines) => lines.length === 0 ? [] : [`${heading}:`, ...lines.map((line) => `- ${oneLine2(line)}`)], KNOWN, extraLines = (report) => Object.entries(report).filter(([name]) => !KNOWN.has(name)).map(([name, value]) => `${name}: ${oneLine2(typeof value === "string" ? value : JSON.stringify(value) ?? "")}`), renderJsonReport = (report) => [
   `status: ${report.status}`,
   ...section("changed", report.changed_paths),
@@ -21165,12 +21300,15 @@ var Draft, Reference2, WorkTreeField, schemas, MissingAsset, now, servedGoal = (
     }));
     if ("over" in result)
       return yield* result.over;
+    const council = yield* councilFor(context, root, [
+      { id: result.assignment.id, roleTask: result.assignment.roleTask }
+    ]);
     if (chosen !== undefined)
       yield* recordThreadRun(directory, result.assignment.id, {
         provider: chosen.provider,
         model: chosen.model.startsWith(`${chosen.provider}/`) ? chosen.model.slice(chosen.provider.length + 1) : chosen.model
       }, chosen.effort, new Date(at), chosen.thread?.reason ?? "the configured providers no longer include its earlier route").pipe(ignore2);
-    return result;
+    return { ...result, council };
   }));
 }), start = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.start, input);
@@ -21349,6 +21487,7 @@ var init_assignment2 = __esm(() => {
   init_claude_agent();
   init_artifacts();
   init_context();
+  init_council2();
   init_jsonreport();
   init_report();
   Draft = Struct({
@@ -22330,11 +22469,6 @@ var init_form = __esm(() => {
     source: "default",
     reason: "no form was asked for"
   };
-});
-
-var INTEGRATIONS;
-var init_integrations = __esm(() => {
-  INTEGRATIONS = ["claude", "pi", "codex"];
 });
 
 var added = (text) => `+ ${text}`, present = (text) => `= ${text}`, skipped = (text) => `- ${text}`, hint = (text) => `~ ${text}`, failed2 = (what, result) => {
@@ -27359,10 +27493,14 @@ var SettingScope, schemas5, plan = (context, input) => gen2(function* () {
       profileRouting: true,
       workflowsAvailable: context.host === "pi" ? false : context.execution.workflowsAvailable
     } : context.execution;
-    return recommend({
+    const recommended = recommend({
       intents: [intent],
       assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id)
-    }, execution, workTreeKey(root)) ?? { action: "none", reason: "no Ready Assignment can start now" };
+    }, execution, workTreeKey(root));
+    if (recommended === undefined)
+      return { action: "none", reason: "no Ready Assignment can start now" };
+    const council = yield* councilFor(context, root, snapshot.project.assignments.filter((row) => recommended.assignmentIds.includes(row.id)));
+    return { ...recommended, council };
   }));
 }), status = (context, input) => gen2(function* () {
   yield* decode4(schemas5.status, input);
@@ -27406,6 +27544,7 @@ var init_overview = __esm(() => {
   init_store();
   init_tree();
   init_context();
+  init_council2();
   init_intent2();
   SettingScope = Literals(["user", "clone"]);
   schemas5 = {
@@ -29811,6 +29950,7 @@ var setting = (raw) => raw?.trim() || undefined, WorkflowSettings, disables = (p
     authorize: options.authorize,
     execution,
     ...options.piModels === undefined ? {} : { piModels: options.piModels },
+    ...options.council === undefined ? {} : { council: options.council },
     ...options.firstPass === undefined ? {} : { firstPass: options.firstPass }
   };
 });
@@ -30073,8 +30213,53 @@ var init_tree2 = __esm(() => {
   init_tree();
 });
 
+var init_provider2 = __esm(() => {
+  init_provider();
+});
+
+var DETAIL_CHARS = 400, ProviderNotReady, ProviderInvalid, outputDetail = ({ stdout, stderr }, fallback) => [stderr.trim(), stdout.trim()].filter(Boolean).join(`
+`).slice(0, DETAIL_CHARS) || fallback, providerReadiness = (run, config, provider) => {
+  const { id, loginFix } = provider === undefined ? providerProfile(config) : PROVIDERS[provider];
+  return run("pi", ["auth", "check", "--provider", id, "--json"]).pipe(map5((result) => {
+    switch (result.exitCode) {
+      case 0:
+        return { status: "ready", provider: id };
+      case 1:
+        return { status: "not_ready", provider: id, fix: loginFix };
+      default:
+        return {
+          status: "invalid",
+          provider: id,
+          detail: outputDetail(result, `pi auth check exited with code ${result.exitCode}`)
+        };
+    }
+  }));
+};
+var init_readiness2 = __esm(() => {
+  init_dist();
+  init_provider2();
+  ProviderNotReady = class ProviderNotReady extends TaggedError2("ProviderNotReady") {
+    get message() {
+      return `Provider ${this.provider} is not ready. ${this.fix}.`;
+    }
+  };
+  ProviderInvalid = class ProviderInvalid extends TaggedError2("ProviderInvalid") {
+    get message() {
+      return `Provider ${this.provider} is invalid: ${this.detail}`;
+    }
+  };
+});
+
 var init_environment3 = __esm(() => {
   init_environment2();
+});
+
+var init_integration2 = __esm(() => {
+  init_integration();
+});
+
+var init_scope2 = __esm(() => {
+  init_scope();
 });
 
 var shellLive = (env) => {
@@ -30096,6 +30281,73 @@ var init_shell2 = __esm(() => {
   init_platform();
   init_shell();
   init_environment3();
+});
+
+var init_layout2 = __esm(() => {
+  init_layout();
+});
+
+var LOGIN_COMMANDS, PROBE_TIMEOUT = "20 seconds", notLoggedIn = (integration, config, env) => gen2(function* () {
+  const shell = yield* Shell;
+  const run = (command, args) => shell.run(command, args, { cwd: homeDirectory2(env), stdin: "closed" }).pipe(timeoutOption2(PROBE_TIMEOUT));
+  const label = INTEGRATION_LABELS[integration];
+  const silent = `${label} did not answer its login check within ${PROBE_TIMEOUT}`;
+  const program = integration === "pi" ? "pi" : LOGIN_COMMANDS[integration].command;
+  if (isNone2(yield* shell.which(program, { includeBunBin: true })))
+    return `${program} was not found on PATH`;
+  if (integration === "pi") {
+    const readiness = yield* providerReadiness((command, args) => run(command, args).pipe(map5(getOrElse(() => ({ exitCode: 127, stdout: "", stderr: silent })))), config);
+    switch (readiness.status) {
+      case "ready":
+        return;
+      case "not_ready":
+        return `not logged in to Pi's ${readiness.provider} provider: ${readiness.fix}`;
+      case "invalid":
+        return `Pi's ${readiness.provider} provider is not usable: ${readiness.detail}`;
+    }
+  }
+  const { command, args, login } = LOGIN_COMMANDS[integration];
+  const answer = yield* run(command, args);
+  if (isNone2(answer))
+    return silent;
+  if (answer.value.exitCode === 0)
+    return;
+  return answer.value.exitCode === 127 ? `${command} could not be started: ${answer.value.stderr.trim() || "no error was printed"}` : `not logged in (\`${command} ${args.join(" ")}\` exited ${answer.value.exitCode}): run \`${login}\``;
+}), eligibility = (integration, options) => gen2(function* () {
+  const label = INTEGRATION_LABELS[integration];
+  if (integration === options.root)
+    return { eligible: false, reason: `${label} is the integration this session's root runs in` };
+  if (!options.config[integration].enable)
+    return {
+      eligible: false,
+      reason: `${label} is switched off (${integration}.enable is false)`
+    };
+  const problem = yield* notLoggedIn(integration, options.config, options.env);
+  return problem === undefined ? { eligible: true } : { eligible: false, reason: problem };
+}), memberStatuses = (options) => forEach2(options.config.council.members, (member) => eligibility(member.integration, options).pipe(map5((found) => {
+  const roles = member.roles ?? CouncilRole.literals;
+  return found.eligible ? { member: member.integration, roles, eligible: true } : { member: member.integration, roles, eligible: false, reason: found.reason };
+})), { concurrency: "unbounded" }), candidates = (options) => forEach2(INTEGRATIONS, (integration) => eligibility(integration, options).pipe(map5((found) => ({ integration, ...found }))), { concurrency: "unbounded" }), sessionRoot = (env) => INTEGRATIONS.find((integration) => integration === env["HOLYAGENT_HOST"]?.trim()), councilConfig = (env, cwd) => gen2(function* () {
+  const roots = yield* projectRoots(cwd);
+  return yield* loadConfig({ projectDirectories: roots.map(stateDirectory), env });
+}).pipe(orElseSucceed2(() => {
+  return;
+}));
+var init_eligibility = __esm(() => {
+  init_integrations();
+  init_load();
+  init_council();
+  init_dist();
+  init_readiness2();
+  init_environment3();
+  init_integration2();
+  init_scope2();
+  init_shell2();
+  init_layout2();
+  LOGIN_COMMANDS = {
+    claude: { command: "claude", args: ["auth", "status"], login: "claude auth login" },
+    codex: { command: "codex", args: ["login", "status"], login: "codex login" }
+  };
 });
 
 var init_form2 = __esm(() => {
@@ -31280,19 +31532,11 @@ var init_channel2 = __esm(() => {
   init_channel();
 });
 
-var init_integration2 = __esm(() => {
-  init_integration();
-});
-
 var init_json_file2 = __esm(() => {
   init_json_file();
 });
 
-var init_scope2 = __esm(() => {
-  init_scope();
-});
-
-var TELEMETRY_QUESTION = "telemetry", CHANNEL_QUESTION = "release channel", EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL", setupGaps = (env, cwd) => gen2(function* () {
+var TELEMETRY_QUESTION = "telemetry", CHANNEL_QUESTION = "release channel", COUNCIL_QUESTION = "council", EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL", setupGaps = (env, cwd) => gen2(function* () {
   if (!(yield* integrationEnabled(env, "claude")))
     return { lacks: [], questions: [] };
   const lacks = yield* setupLacks(env, cwd);
@@ -31788,6 +32032,7 @@ var init_settings6 = __esm(() => {
     { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
     { name: "vcs", title: "Version control: commit and state settings" },
     { name: "intents", title: "Intents: whether they need a ship timing" },
+    { name: "council", title: "Council: other integrations' models, used only when you turn it on" },
     { name: "routing", title: "Routing evidence and the declared model candidates" }
   ];
   HIDDEN = new Set(["vcs.api"]);
@@ -31827,6 +32072,14 @@ var init_settings6 = __esm(() => {
     [
       "intents.requireShip",
       "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default"
+    ],
+    [
+      "council.enable",
+      "Whether the council is on: other integrations' models (Claude Code, Codex, Pi) run in their own harness to do delegated work, review it or give an opinion; false by default, and only your own config decides it"
+    ],
+    [
+      "council.members",
+      'The integrations that may take part, as a JSON list of {"integration": "claude"|"pi"|"codex", "roles"?: ["delegate", "review", "opine"]} (no roles means all three), one entry per integration; a member counts only while its integration is enabled and logged in and it is not the integration the root runs in, and its model is what that integration has configured for the role'
     ],
     [
       "claude.enable",
@@ -31925,6 +32178,25 @@ var init_approval = __esm(() => {
   init_dist();
   init_args();
   init_errors7();
+});
+
+var init_report2 = () => {};
+
+var councilDoctorLines = (env, cwd) => gen2(function* () {
+  const config = yield* councilConfig(env, cwd);
+  if (config === undefined || !config.council.enable)
+    return [];
+  if (config.council.members.length === 0)
+    return [
+      hint('council: on, but council.members names no integration, so no model of another integration is used; `holyagent settings set council.members \'[{"integration":"codex"}]\'` adds one')
+    ];
+  const statuses = yield* memberStatuses({ config, env, root: sessionRoot(env) });
+  return statuses.map((status) => status.eligible ? pass(`council ${status.member}`, `can take part as ${status.roles.join(", ")}`) : hint(`council ${status.member}: skipped, ${status.reason}`));
+});
+var init_doctor2 = __esm(() => {
+  init_dist();
+  init_report2();
+  init_eligibility();
 });
 
 import { Buffer as Buffer2 } from "buffer";
@@ -32683,8 +32955,6 @@ var init_load2 = __esm(() => {
 var init_browse2 = __esm(() => {
   init_browse();
 });
-
-var init_report2 = () => {};
 
 var TUI_BUNDLE = "setup-tui.js", TUI_MANIFEST_NAME = "holyagent-setup-tui";
 
@@ -45067,6 +45337,69 @@ var init_setup_channel = __esm(() => {
   });
 });
 
+var COUNCIL_USAGE2 = " [--council true|false] [--council-members <list>]", COUNCIL_FLAGS, COUNCIL_NOTE = "council: --council true|false turns the council on or off (council.enable in your own config, false by default) and --council-members <list> names the integrations that may take part (council.members): a comma-separated list of `<claude|pi|codex>[:<role>+<role>]`, the roles being delegate, review and opine and none meaning all three, such as `codex,pi:review+opine`; it replaces the saved list, and one integration appears once. The council is optional and only your own config decides it, never a repository's: a member runs in its own harness on its own subscription, and counts only while its integration is enabled and logged in and is not the integration the root runs in. A flag left out changes nothing; `setup status` asks the question once, only when a member could take part", hasCouncilChoice = (choice) => choice.enable !== undefined || choice.members !== undefined, councilChoice, councilStep;
+var init_setup_council = __esm(() => {
+  init_boolean();
+  init_integrations();
+  init_settings_lazy();
+  init_council();
+  init_dist();
+  init_errors9();
+  init_report2();
+  init_args();
+  init_errors7();
+  COUNCIL_FLAGS = { council: "string", "council-members": "string" };
+  councilChoice = fn2("councilChoice")(function* (args, usage) {
+    const fail = (message) => new Usage({ message, hint: `Usage: holyagent ${usage}` });
+    const given = stringFlag(args, "council");
+    const enable = given === undefined ? undefined : booleanFromText(given);
+    if (given !== undefined && enable === undefined)
+      return yield* fail(`Invalid value for --council: ${given}`);
+    const list = stringFlag(args, "council-members");
+    if (list === undefined)
+      return enable === undefined ? {} : { enable };
+    const members = [];
+    for (const entry of list.split(",").map((word) => word.trim())) {
+      const [integration = "", roles] = entry.split(":");
+      if (!INTEGRATIONS.includes(integration))
+        return yield* fail(`Invalid value for --council-members: ${JSON.stringify(entry)} names no integration; use ${INTEGRATIONS.join(", ")}`);
+      const named = roles === undefined ? undefined : roles.split("+").map((word) => word.trim());
+      const unknown = named?.find((word) => !CouncilRole.literals.includes(word));
+      if (unknown !== undefined)
+        return yield* fail(`Invalid value for --council-members: ${JSON.stringify(unknown)} is no role; use ${CouncilRole.literals.join(", ")}`);
+      members.push({ integration, ...named === undefined ? {} : { roles: named } });
+    }
+    return { ...enable === undefined ? {} : { enable }, members };
+  });
+  councilStep = fn2("councilStep")(function* (step) {
+    const { env, choice, dryRun } = step;
+    if (!hasCouncilChoice(choice))
+      return { lines: [], ok: true };
+    const settings = [
+      ...choice.enable === undefined ? [] : [["council.enable", choice.enable]],
+      ...choice.members === undefined ? [] : [["council.members", choice.members]]
+    ];
+    if (dryRun)
+      return {
+        lines: settings.map(([path, value]) => hint(`${path}: would save ${JSON.stringify(value)}`)),
+        ok: true
+      };
+    return yield* gen2(function* () {
+      const core = yield* loadSettings();
+      const lines = [];
+      for (const [path, value] of settings) {
+        const key = yield* core.requireSetting(path);
+        const changed = yield* core.setSetting({ env, root: undefined }, "user", key, value);
+        lines.push((changed.changed ? added : present)(`${path}: ${changed.changed ? "saved" : "already"} ${JSON.stringify(value)}`));
+      }
+      return { lines, ok: true };
+    }).pipe(catch_2((error) => succeed6({
+      lines: [`! council: could not save the answer: ${errorMessage(error)}`],
+      ok: false
+    })));
+  });
+});
+
 var exports_setup2 = {};
 __export(exports_setup2, {
   PUBLIC_SETUP_COMMANDS: () => PUBLIC_SETUP_COMMANDS,
@@ -45178,6 +45511,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
       "in a terminal, when Pi is in use and the config loads with pi.enable true (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
       "in graphical Pi setup, open browser-use to enable or disable it and mark compatible detected browsers. If nothing was saved, only a compatible detected system default is selected. Apply saves the selection. Setup runs the pinned Browse CLI with the HolyAgent package runner after review and closing the screen. Pairing requires entering the one-time code in the selected browser profile. Dry-run and non-interactive setup do not run Browse",
       ...TELEMETRY_NOTES,
+      COUNCIL_NOTE,
       TELEMETRY_ASK_NOTE,
       "--worktrees true|false and --device-access true|false make a choice without the screen and apply directly, leaving the other choice true, and so does a capability flag; --no-tui keeps the screen out and does not authorize simulator downloads on its own; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults"
     ],
@@ -45194,7 +45528,8 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
       "no-tui": "boolean",
       form: "string",
       ...CAPABILITY_FLAGS,
-      ...TELEMETRY_FLAGS
+      ...TELEMETRY_FLAGS,
+      ...COUNCIL_FLAGS
     },
     stateless: true,
     positionals: 0,
@@ -45221,6 +45556,12 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
       const claude = yield* claudeChoices(args, usage);
       const telemetry = yield* telemetryChoices(args, usage);
       const channel = yield* channelChoice(args, usage);
+      const council = yield* councilChoice(args, usage);
+      if (booleanFlag(args, "undo") && hasCouncilChoice(council))
+        return yield* new Usage({
+          message: "--undo takes no council flag",
+          hint: `Usage: holyagent ${usage}`
+        });
       if (booleanFlag(args, "undo") && hasTelemetryChoices(telemetry))
         return yield* new Usage({
           message: "--undo takes no telemetry flag",
@@ -45253,7 +45594,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
         undo: booleanFlag(args, "undo") && resolved.scope === "user",
         cloud: cloudRun,
         remind: telemetryHarness === "claude" && !t3Workflow && !cloudRun && !booleanFlag(args, "undo")
-      }).pipe(flatMap2((applied) => booleanFlag(args, "undo") ? succeed6(applied) : map5(channelOnce(), (step) => withChannelStep(applied, step))));
+      }).pipe(flatMap2((applied) => booleanFlag(args, "undo") ? succeed6(applied) : map5(channelOnce(), (step) => withChannelStep(applied, step))), flatMap2((applied) => map5(councilStep({ env, choice: council, dryRun: booleanFlag(args, "dry-run") }), (step) => withChannelStep(applied, step))));
       const flagged = {
         worktrees: yield* switchFlag(args, "worktrees", usage),
         deviceAccess: yield* switchFlag(args, "device-access", usage)
@@ -45588,6 +45929,7 @@ var init_setup3 = __esm(() => {
   init_platform();
   init_pi_host();
   init_capabilities3();
+  init_doctor2();
   init_directive2();
   init_browse_handoff();
   init_channel2();
@@ -45617,6 +45959,7 @@ var init_setup3 = __esm(() => {
   init_errors7();
   init_settings8();
   init_setup_channel();
+  init_setup_council();
   CacheTtlFlag = Literals(CACHE_TTLS);
   ScopeFlag = Literals(SCOPES);
   FormFlag = Literals(FORM_CHOICES);
@@ -45642,9 +45985,9 @@ var init_setup3 = __esm(() => {
     "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
     "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default; in a cloud run, dev and an exact version also make the settings load that release's plugin (see --cloud). Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)"
   ];
-  SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> true|false] [--form headless|normal] [--worktrees true|false] [--device-access true|false] [--no-tui]" + TELEMETRY_USAGE;
+  SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> true|false] [--form headless|normal] [--worktrees true|false] [--device-access true|false] [--no-tui]" + TELEMETRY_USAGE + COUNCIL_USAGE2;
   INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");
-  CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]" + TELEMETRY_USAGE;
+  CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]" + TELEMETRY_USAGE + COUNCIL_USAGE2;
   PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
   CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]" + TELEMETRY_USAGE;
   PublicManifest = Struct({ name: Literal2("holyagent"), version: String6 });
@@ -45849,6 +46192,7 @@ var init_setup3 = __esm(() => {
         "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is true; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
         "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
         "a `FAIL effort:` line names where CLAUDE_CODE_EFFORT_LEVEL is set (the environment, or the env of the user, project or local settings of the folder), because it overrides the effort of every specialist, which the routes set; --fix leaves it for you to unset",
+        "with the council on (council.enable in your own config) there is one `council <integration>` line for each configured member: `ok` with the roles it may take, or a `~` line with why it is skipped (it is the root's integration, switched off or not logged in), which fails nothing",
         "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation"
       ],
       flags: { scope: "string", fix: "boolean", form: "string" },
@@ -45870,6 +46214,7 @@ var init_setup3 = __esm(() => {
         const pluginLine = plugin === undefined ? [] : [(plugin.ok ? pass : fail8)("plugin", plugin.text)];
         const effort = t3Workflow ? undefined : yield* effortOverride(env, cwd);
         const effortLine = effort === undefined ? [] : [fail8("effort", effort)];
+        const councilLines = yield* councilDoctorLines(env, cwd);
         return printed2({
           ...report,
           ok: report.ok && plugin?.ok !== false && effort === undefined,
@@ -45878,7 +46223,8 @@ var init_setup3 = __esm(() => {
             ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
             ...report.lines,
             ...pluginLine,
-            ...effortLine
+            ...effortLine,
+            ...councilLines
           ]
         });
       }).pipe(provide4(shellLive(env)))
@@ -45900,7 +46246,8 @@ var init_setup3 = __esm(() => {
         cloud: "boolean",
         "no-tui": "boolean",
         "non-interactive": "boolean",
-        ...TELEMETRY_FLAGS
+        ...TELEMETRY_FLAGS,
+        ...COUNCIL_FLAGS
       },
       notes: [
         "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
@@ -45912,6 +46259,7 @@ var init_setup3 = __esm(() => {
         "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
         "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
         ...TELEMETRY_NOTES,
+        COUNCIL_NOTE,
         "/holyagent:setup asks the three telemetry questions once, in a first setup, and passes the answers as these flags; a claude.ai environment's setup script appends them to its line.",
         "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
         "An integration can be switched off with `holyagent settings set claude.enable false` (also pi.enable and codex.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again."
@@ -46388,6 +46736,20 @@ var init_settings8 = __esm(() => {
   ];
 });
 
+import { readFileSync as readFileSync11 } from "fs";
+var decodeConfig2, councilDecided = (env) => try_2(() => readFileSync11(userConfigFile(env), "utf8")).pipe(map5((text) => getOrUndefined(decodeConfig2(text))?.council?.enable !== undefined), orElseSucceed2(() => false));
+var init_council3 = __esm(() => {
+  init_dist();
+  init_user_file();
+  decodeConfig2 = decodeUnknownOption2(fromJsonString2(Struct({
+    council: optionalKey2(Struct({ enable: optionalKey2(Boolean3) }))
+  })));
+});
+
+var init_council4 = __esm(() => {
+  init_council3();
+});
+
 var exports_status = {};
 __export(exports_status, {
   setupStatus: () => setupStatus
@@ -46479,12 +46841,61 @@ var MACHINES = (count) => count === 1 ? "another machine" : `${count} other mach
     "latest and dev run whatever is published under that tag at that start, so a new release reaches the next session unreviewed, while an exact version never changes",
     "claude.ai syncs the plugin separately, so the plugin and the CLI the line runs can be different releases"
   ]
-}), setupStatus = (env, cwd) => gen2(function* () {
+}), ROLE_WORDS = "delegate (does an Assignment's work), review (checks work) and opine (helps decide direction)", councilItem = (eligible, notOffered) => {
+  const labels = eligible.map((integration) => INTEGRATION_LABELS[integration]);
+  return {
+    known: [
+      `the council is optional and off: it lets the root use the models of other integrations, each run in its own harness on that integration's own subscription, for ${ROLE_WORDS}; a member never becomes root and never dispatches`,
+      `can take part now (enabled, logged in and not this session's root): ${eligible.join(", ")}`,
+      ...notOffered.map(({ integration, reason }) => `not offered, ${INTEGRATION_LABELS[integration]}: ${reason}`),
+      "a member's model is what its integration has configured for the equivalent role: no model is chosen here"
+    ],
+    questions: [
+      {
+        ask: "Should the root be able to use the models of other integrations as a council? It is optional, and nothing runs on another subscription unless the user asks.",
+        answers: [
+          "No, keep it off (recommended): --council false",
+          "Yes, turn it on: --council true, with the members the next question names"
+        ]
+      },
+      {
+        ask: `Which may take part, and for which roles? Ask only after a yes. ${ROLE_WORDS}`,
+        answers: [
+          `${eligible.length === 1 ? labels[0] : `All of ${labels.join(" and ")}`}, every role: --council-members ${eligible.join(",")}`,
+          ...eligible.length > 1 ? eligible.map((integration) => `Only ${INTEGRATION_LABELS[integration]}, every role: --council-members ${integration}`) : [],
+          "A narrower set of roles (the user names them): --council-members <integration>:<role>+<role>,... such as codex:review+opine"
+        ]
+      }
+    ],
+    tell: [
+      "a member runs on its own subscription, so use is billed or limited there, not here",
+      "only the user's own config decides the council: no repository can turn it on, and the answers are saved as council.enable and council.members in the user's config"
+    ]
+  };
+}, councilStatus = (env, cwd) => gen2(function* () {
+  const config = yield* councilConfig(env, cwd);
+  if (config === undefined)
+    return {};
+  const root = sessionRoot(env) ?? "claude";
+  if (yield* councilDecided(env)) {
+    if (!config.council.enable)
+      return {};
+    const skipped = (yield* memberStatuses({ config, env, root })).flatMap((status) => status.eligible ? [] : [{ member: status.member, reason: status.reason }]);
+    return skipped.length === 0 ? {} : { skipped };
+  }
+  const found = yield* candidates({ config, env, root });
+  const eligible = found.flatMap((one) => one.eligible ? [one.integration] : []);
+  return eligible.length === 0 ? {} : {
+    question: councilItem(eligible, found.flatMap((one) => one.eligible ? [] : [{ integration: one.integration, reason: one.reason }]))
+  };
+}).pipe(provide4(shellLive(env))), setupStatus = (env, cwd) => gen2(function* () {
   const { lacks, questions } = yield* setupGaps(env, cwd);
   const effort = yield* effortOverride(env, cwd);
   const cloud = inCloudSession(env);
   const telemetry = questions.includes(TELEMETRY_QUESTION) ? telemetryItem(yield* discoverTelemetryRepository(env), cloud) : undefined;
   const channel = questions.includes(CHANNEL_QUESTION) ? channelItem() : undefined;
+  const { question: council, skipped: councilSkipped } = yield* councilStatus(env, cwd);
+  const asked = council === undefined ? questions : [...questions, COUNCIL_QUESTION];
   const repair = lacks.length === 0 ? undefined : `missing ${lacks.join(", ")}: run \`setup --keep-effort\` with no questions, before the user's task`;
   const apply = [
     "ask each open question with the question tool, one at a time, recommended answer first, and only what is open here",
@@ -46494,21 +46905,27 @@ var MACHINES = (count) => count === 1 ? "another machine" : `${count} other mach
     ] : []
   ];
   return {
-    open: [...lacks, ...questions, ...effort === undefined ? [] : ["effort override"]],
+    open: [...lacks, ...asked, ...effort === undefined ? [] : ["effort override"]],
     ...effort === undefined ? {} : { effort },
     ...repair === undefined ? {} : { repair },
     ...telemetry === undefined ? {} : { telemetry },
     ...channel === undefined ? {} : { channel },
-    ...questions.length === 0 ? {} : { apply }
+    ...council === undefined ? {} : { council },
+    ...councilSkipped === undefined ? {} : { councilSkipped },
+    ...asked.length === 0 ? {} : { apply }
   };
 });
 var init_status = __esm(() => {
   init_dist();
+  init_eligibility();
   init_discover();
   init_gh();
   init_identity2();
+  init_council4();
   init_gaps();
+  init_integration2();
   init_settings7();
+  init_shell2();
   SYNC = {
     ask: "Sync the records with the remote in the background (a job on this machine, every 30 minutes by default)?",
     answers: [
@@ -48873,6 +49290,17 @@ var reconcileRows = (rows, words) => {
 };
 var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
 var oneLine4 = (text) => text.replace(/\s+/g, " ").trim();
+var councilView = (steps) => steps?.map((step) => present4({
+  member: step.member,
+  role: step.role,
+  provider: step.launch.provider,
+  model: step.launch.model,
+  effort: step.launch.effort,
+  outcome: step.outcome,
+  startedAt: step.startedAt,
+  finishedAt: step.finishedAt,
+  result: step.result
+}));
 var intentChange = (intent, changed) => present4({
   id: intent.id,
   revision: intent.revision,
@@ -48894,6 +49322,7 @@ var intentView = (intent, links, spend) => present4({
   closeReason: intent.closeReason,
   snooze: intent.snooze,
   parked: intent.parked,
+  council: councilView(intent.council),
   spend: spend === undefined ? undefined : usageView(spend),
   branches: links === undefined ? undefined : branchesOf(links, intent.id),
   pulls: links === undefined ? undefined : pullsOf(links, intent.id).map(({ number, url, branch, base }) => present4({ number, url, branch, base }))
@@ -48943,6 +49372,7 @@ var assignmentView = (assignment) => present4({
   result: assignment.result,
   spend: assignment.usage === undefined ? undefined : usageView(assignment.usage),
   snooze: assignment.snooze,
+  council: councilView(assignment.council),
   acceptance: assignment.acceptance === undefined ? undefined : present4({
     revision: assignment.acceptance.revision,
     carriedFrom: assignment.acceptance.carriedFrom,
@@ -49101,6 +49531,7 @@ var VCS_COMMANDS = [
   }
 ];
 
+init_council();
 init_lifecycle();
 init_dist();
 init_host2();
@@ -49201,6 +49632,7 @@ init_args();
 
 init_src();
 init_dist();
+init_eligibility();
 init_directive2();
 init_host2();
 init_route2();
@@ -49224,25 +49656,8 @@ init_environment3();
 init_shell2();
 
 init_dist();
-
-init_provider();
-
-init_dist();
-var DETAIL_CHARS = 400;
-
-class ProviderNotReady extends TaggedError2("ProviderNotReady") {
-  get message() {
-    return `Provider ${this.provider} is not ready. ${this.fix}.`;
-  }
-}
-
-class ProviderInvalid extends TaggedError2("ProviderInvalid") {
-  get message() {
-    return `Provider ${this.provider} is invalid: ${this.detail}`;
-  }
-}
-var outputDetail = ({ stdout, stderr }, fallback) => [stderr.trim(), stdout.trim()].filter(Boolean).join(`
-`).slice(0, DETAIL_CHARS) || fallback;
+init_provider2();
+init_readiness2();
 
 class CatalogUnavailable extends TaggedError2("CatalogUnavailable") {
   get message() {
@@ -49304,6 +49719,7 @@ var listModelCatalog = (run) => run("pi", ["--list-models"]).pipe(flatMap2((resu
   }));
 }));
 
+init_provider2();
 var cliPiModelCatalog = (cwd, env) => (config) => gen2(function* () {
   if ((config.pi.providers?.length ?? 0) < 2 || !config.pi.enable)
     return;
@@ -49412,6 +49828,7 @@ var ARGUMENTS_DEFAULT = /\$\{@:-([^}]*)\}/g;
 var firstPassPrompt = (roleTask) => FIRST_PASS[roleTask]?.body.replace(ARGUMENTS_DEFAULT, (_match, fallback) => fallback);
 
 init_form2();
+init_shell2();
 
 init_mode();
 
@@ -49492,6 +49909,7 @@ var workTreeOf = (call, fromInput) => {
     hint: "Give the work tree once."
   })) : succeed6(fromFlag ?? fromInput);
 };
+var councilOutput = (report) => report === undefined ? {} : { council: report.members, councilSkipped: report.skipped };
 var coreCommand = (name) => (call) => gen2(function* () {
   const needsHost = [
     "assignment dispatch",
@@ -49511,7 +49929,8 @@ var coreCommand = (name) => (call) => gen2(function* () {
     host,
     authorize: () => true,
     firstPass,
-    ...host === "pi" && name === "assignment dispatch" ? { piModels: cliPiModelCatalog(call.cwd, call.env) } : {}
+    ...host === "pi" && name === "assignment dispatch" ? { piModels: cliPiModelCatalog(call.cwd, call.env) } : {},
+    council: (config) => memberStatuses({ config, env: call.env, root: host }).pipe(provide4(shellLive(call.env)))
   }) : {
     cwd: call.cwd,
     env: call.env,
@@ -49598,7 +50017,8 @@ var coreCommand = (name) => (call) => gen2(function* () {
         model: "model" in started.launch ? started.launch.model : undefined,
         effort: "effort" in started.launch ? started.launch.effort : undefined,
         workTree,
-        ..."kind" in started.launch ? { routing: started.launch } : {}
+        ..."kind" in started.launch ? { routing: started.launch } : {},
+        ...councilOutput(started.council)
       });
       return new WithTrailer({ id: started.assignment.id, state: started.assignment.state, ...directive }, "prompt", started.prompt);
     }
@@ -49710,7 +50130,8 @@ var coreCommand = (name) => (call) => gen2(function* () {
           parallel: result.fallback.assignmentIds.length > 1 ? true : undefined,
           afterwards: result.fallback.afterwards
         }) : undefined,
-        reason: result.reason
+        reason: result.reason,
+        ...councilOutput(result.council)
       });
     }
     case "status": {
@@ -49780,6 +50201,18 @@ var coreCommand = (name) => (call) => gen2(function* () {
   }
 });
 
+var COUNCIL_STEP_SHAPE = "{member: claude|pi|codex, role: delegate|review|opine, launch: {host: <member>, provider, model, effort, profile: normal|fast, evidenceRevision?}, startedAt: <UTC time>, finishedAt?: <UTC time>, outcome: accepted|rejected|failed|stopped, result: text}";
+var COUNCIL_STEP_NOTES = [
+  "a council step is one run of a member, which is another integration's model run in its own harness (never root, never a dispatcher): member is that integration, role what it did (delegate does the work, review checks it, opine helps decide direction), launch the model and effort it was asked to run (launch.host is the member; take the values from the council list of plan or dispatch), outcome how the root judged it (accepted, rejected, failed or stopped) and result what came back or why it failed",
+  "the step is appended to the record and nothing else of it changes; unknown fields are refused. Times are UTC, such as 2026-01-02T03:04:05.000Z"
+];
+var COUNCIL_OUTPUT_NOTE = "with the council on (council.enable in your own config), `council` lists a row for each member that can take part and each role it may take: member, role, assignment (none for opine), provider, model and effort, which are what that member's integration has configured for the equivalent role (delegate the Assignment's own row, review the matching Reviewer row, opine the root row), and `councilSkipped` lists each configured member left out, with the reason (it is the root's integration, switched off or not logged in). Both lists are apart from the routing of this host; a member runs in its own harness, and the root records each run with `assignment council` or `intent council`";
+var COUNCIL_STEP_FLAGS = "--member <claude|pi|codex> --role <delegate|review|opine> --provider <name> --model <name> --effort <level> [--profile <normal|fast>] --started-at <UTC time> [--finished-at <UTC time>] --outcome <accepted|rejected|failed|stopped> --result <text>";
+var COUNCIL_FLAG_NOTES = [
+  "a council step is one run of a member, which is another integration's model run in its own harness (never root, never a dispatcher): --member is that integration, --role what it did (delegate does the work, review checks it, opine helps decide direction), --provider, --model and --effort the launch it was asked to run (take them from the council list of plan or dispatch; the launch's host is the member, and --profile is normal unless the run used fast), --outcome how you judged it and --result what came back or why it failed",
+  "the step is appended to the record and nothing else of it changes. Times are UTC, such as 2026-01-02T03:04:05.000Z; leave out --finished-at for a run that has not ended"
+];
+
 var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
 var DRAFT_NOTES = [
   "required: roleTask, objective and criteria; unknown fields are refused",
@@ -49796,11 +50229,12 @@ var EDIT_NOTES = [
   "only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against, so a Running or finished one is refused (stop it and plan a follow-up with followUpOf), and so is one planned against an older revision, which can no longer be dispatched",
   "every field and list item is edited on its own, several in one call, applied together or not at all; give only what changes. A list takes add (appended in order), remove (a number is a position counted from 1, a string is the item's exact text) and replace (the item at a position); positions refer to the list as it was before the call. An edit that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused",
   "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
-  "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
+  "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze, council and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
 ];
 var WORK_TREE_NOTE = "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the command's own work tree is used";
 var DISPATCH_NOTES = [
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
+  COUNCIL_OUTPUT_NOTE,
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
 var launchRoute = (words) => words.workflowTool === undefined ? `to the ${words.agentTool} tool` : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`;
@@ -49835,6 +50269,7 @@ var RECORD_USAGE = "assignment record <id> (--agent <agentId> [--type <agentType
 var CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]";
 var LIST_USAGE = "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]";
 var RAISE_USAGE = "assignment raise <id> --reason <text>";
+var COUNCIL_USAGE = "assignment council <id> [--input <json>]";
 var REPORTS_USAGE = "assignment reports <journal.jsonl>";
 var ASSIGNMENT_COMMANDS = [
   {
@@ -49928,6 +50363,28 @@ var ASSIGNMENT_COMMANDS = [
         state: assignment.state,
         dispatchedTier: assignment.specialist?.dispatchedTier,
         raiseReason: assignment.specialist?.raiseReason
+      });
+    })
+  },
+  {
+    path: ["assignment", "council"],
+    usage: COUNCIL_USAGE,
+    summary: "Record one run of a council member (delegate, review or opine) on an Assignment, from the step it was asked to run",
+    input: COUNCIL_STEP_SHAPE,
+    notes: [
+      ...COUNCIL_STEP_NOTES,
+      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment edit refuses it"
+    ],
+    flags: { input: "string" },
+    positionals: 1,
+    run: (call) => gen2(function* () {
+      const step = yield* call.input(CouncilStep);
+      const id = call.args.positionals[0] ?? "";
+      const { assignment } = yield* call.update((snapshot) => addAssignmentCouncilStep(snapshot.project, id, step));
+      return present4({
+        id: assignment.id,
+        state: assignment.state,
+        council: councilView(assignment.council)
       });
     })
   },
@@ -51021,7 +51478,7 @@ init_gaps();
 
 init_delivery();
 
-init_layout();
+init_layout2();
 
 init_legacy();
 
@@ -51706,6 +52163,7 @@ var Payload = Struct({
   session_crons: optionalKey2(Unknown2)
 });
 
+init_council();
 init_links();
 init_reminder();
 init_dist();
@@ -51739,6 +52197,7 @@ var resolveIntent2 = (snapshot) => {
 };
 var nowIso2 = currentTimeMillis2.pipe(map5((ms) => new Date(ms).toISOString()));
 var SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's words>";
+var COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]";
 var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer <the user's words>";
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
 var DROP_USAGE = "intent drop --user-request <the user's words>";
@@ -51807,7 +52266,7 @@ var INTENT_COMMANDS = [
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
       "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
       "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
-      "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
+      "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, council (intent council), goal and baseline (intent baseline)",
       "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
       SHIP_NOTE,
       ...GOAL_NOTES
@@ -51954,6 +52413,33 @@ var INTENT_COMMANDS = [
     positionals: 1,
     core: true,
     run: coreCommand("intent use")
+  },
+  {
+    path: ["intent", "council"],
+    usage: COUNCIL_INTENT_USAGE,
+    summary: "Record one opine run of a council member that helped set direction on the Intent named, else the one in use",
+    input: COUNCIL_STEP_SHAPE,
+    notes: [
+      ...COUNCIL_STEP_NOTES,
+      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step belongs to the Assignment it served (assignment council). Only an open Intent takes one",
+      "this is the only way an Intent's council list grows; intent update refuses it"
+    ],
+    flags: { input: "string" },
+    positionals: 1,
+    optional: true,
+    run: (call) => gen2(function* () {
+      const step = yield* call.input(CouncilStep);
+      const id = call.args.positionals[0];
+      const { intent } = yield* call.update((snapshot) => gen2(function* () {
+        const target = id === undefined ? yield* resolveIntent2(snapshot) : yield* findIntent(snapshot.project, id);
+        return yield* addIntentCouncilStep(snapshot.project, target.id, step);
+      }));
+      return present4({
+        id: intent.id,
+        state: intent.state,
+        council: councilView(intent.council)
+      });
+    })
   }
 ];
 var ASSIGNMENT_SNOOZE_COMMANDS = [
@@ -59638,7 +60124,11 @@ var MIGRATE_COMMANDS = [
 ];
 
 init_host2();
-var planNotes = (words) => words.workflowTool === undefined ? [
+var planNotes = (words) => [
+  ...planActionNotes(words),
+  COUNCIL_OUTPUT_NOTE
+];
+var planActionNotes = (words) => words.workflowTool === undefined ? [
   "`subagent` launches the `assignments` directly, together when `parallel` is true. Use `assignment dispatch` for each agent and prompt",
   ...words.launchNote === undefined ? [] : [words.launchNote]
 ] : [
@@ -60326,6 +60816,7 @@ var mainWith = (runner, commands, interactiveSetup = false, surface = "host", in
 init_result_file();
 
 init_src();
+init_council();
 init_dist();
 
 init_ids();
@@ -60366,7 +60857,7 @@ var usages = {
       "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
       "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE2,
-      "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --goal, --baseline.",
+      "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
       ...GOAL_NOTES2
     ]
   },
@@ -60376,7 +60867,22 @@ var usages = {
       "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
       "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
       "Only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against. A Running or finished one is refused (stop it and plan a follow-up with --follow-up-of), and so is one planned against an older revision, which can no longer be dispatched.",
-      "Never edited, and refused with the reason: --id, --role-task, --intent-id, --intent-revision, --slug, --state, --specialist, --result, --acceptance, --snooze, --created-at."
+      "Never edited, and refused with the reason: --id, --role-task, --intent-id, --intent-revision, --slug, --state, --specialist, --result, --acceptance, --snooze, --council, --created-at."
+    ]
+  },
+  "assignment council": {
+    usage: `assignment council <id> ${COUNCIL_STEP_FLAGS}`,
+    notes: [
+      ...COUNCIL_FLAG_NOTES,
+      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment edit refuses --council"
+    ]
+  },
+  "intent council": {
+    usage: `intent council [id] ${COUNCIL_STEP_FLAGS}`,
+    notes: [
+      ...COUNCIL_FLAG_NOTES,
+      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step belongs to the Assignment it served (assignment council). Only an open Intent takes one",
+      "this is the only way an Intent's council list grows; intent update refuses --council"
     ]
   },
   "intent baseline": {
@@ -60790,6 +61296,46 @@ var reportInput = (command, argv, usage) => gen2(function* () {
     ...file === undefined ? {} : { reportFile: file }
   };
 });
+var COUNCIL_FLAG_SHAPE = {
+  member: one,
+  role: one,
+  provider: one,
+  model: one,
+  effort: one,
+  profile: one,
+  "started-at": one,
+  "finished-at": one,
+  outcome: one,
+  result: one
+};
+var councilInput = (command, argv, usage) => gen2(function* () {
+  const args = yield* readAgentFlags(argv, COUNCIL_FLAG_SHAPE, usage);
+  const [id, ...extra] = args.positionals;
+  if (extra.length > 0 || command === "assignment council" && id === undefined)
+    return yield* invalid4(usage, command === "assignment council" ? "Supply exactly one Assignment id" : "Unexpected positional arguments. Give at most one Intent id.");
+  const required = (flag) => {
+    const given = value2(args, flag);
+    return given === undefined ? invalid4(usage, `Missing --${flag}`) : succeed6(given);
+  };
+  const member = yield* required("member");
+  const finishedAt = value2(args, "finished-at");
+  const step = {
+    member,
+    role: yield* required("role"),
+    launch: {
+      host: member,
+      provider: yield* required("provider"),
+      model: yield* required("model"),
+      effort: yield* required("effort"),
+      profile: value2(args, "profile") ?? "normal"
+    },
+    startedAt: yield* required("started-at"),
+    ...finishedAt === undefined ? {} : { finishedAt },
+    outcome: yield* required("outcome"),
+    result: yield* required("result")
+  };
+  return { argv: id === undefined ? [] : [id], input: yield* decode6(CouncilStep, step, usage) };
+});
 var adaptAgentInput = (path, argv) => {
   const command = path.join(" ");
   const help = agentInputHelp(path);
@@ -60797,6 +61343,8 @@ var adaptAgentInput = (path, argv) => {
     return succeed6({ argv });
   if (command === "intent baseline")
     return baselineInput(argv, help.usage);
+  if (command === "assignment council" || command === "intent council")
+    return councilInput(command, argv, help.usage);
   if (path[0] === "intent")
     return intentInput(command, argv, help.usage);
   if (command === "assignment edit")
@@ -60922,6 +61470,7 @@ var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ?
 
 init_errors();
 
+init_layout2();
 init_tree2();
 init_toon();
 

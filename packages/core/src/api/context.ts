@@ -1,6 +1,7 @@
 import { Data, Effect, type Schema } from "effect"
 
 import type { Config } from "../config/schema.ts"
+import type { MemberStatus } from "../council/members.ts"
 import type { ExecutionConfig } from "../domain/directive.ts"
 import type { AgentHost } from "../domain/host.ts"
 import { decodeInput } from "../domain/input.ts"
@@ -62,6 +63,12 @@ export interface Context {
   readonly host: AgentHost
   readonly execution: ExecutionConfig
   readonly piModels?: (config: Config) => Effect.Effect<PiRoutingAvailability | undefined>
+  /**
+   * Which of the configured council members can take part now: each integration's login is checked
+   * by the host adapter, which runs the other integrations' commands. Absent, the plan and dispatch
+   * print no council, since a member counts only while it is known to be logged in.
+   */
+  readonly council?: (config: Config) => Effect.Effect<ReadonlyArray<MemberStatus>>
   readonly authorize: (capability: Capability) => boolean
   /** Host-provided prompt text assets; missing Pi first-pass templates fail closed. */
   readonly firstPass?: Readonly<Partial<Record<RoleTask, string>>>

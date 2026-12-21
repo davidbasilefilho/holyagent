@@ -24,6 +24,7 @@ export interface ContextOptions {
   /** Current workflow-tool exposure when the host can establish it. */
   readonly workflowsAvailable?: boolean
   readonly piModels?: Context["piModels"]
+  readonly council?: Context["council"]
   /** Skip launch-only settings for operations that do not choose a model. */
   readonly deferRouting?: true
 }
@@ -131,6 +132,7 @@ export const makeContext = (options: ContextOptions) =>
       authorize: options.authorize,
       execution,
       ...(options.piModels === undefined ? {} : { piModels: options.piModels }),
+      ...(options.council === undefined ? {} : { council: options.council }),
       ...(options.firstPass === undefined ? {} : { firstPass: options.firstPass }),
     } satisfies Context
   })

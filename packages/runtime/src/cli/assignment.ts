@@ -1,3 +1,4 @@
+import { addAssignmentCouncilStep, CouncilStep } from "@holyagent/core/domain/council.ts"
 import { raiseTier } from "@holyagent/core/domain/lifecycle.ts"
 import { Effect } from "effect"
 
@@ -6,8 +7,9 @@ import { RoleTask } from "../domain/route.ts"
 import { launchTransition } from "./agent-launch.ts"
 import { requiredFlag } from "./args.ts"
 import { coreCommand } from "./core.ts"
+import { COUNCIL_OUTPUT_NOTE, COUNCIL_STEP_NOTES, COUNCIL_STEP_SHAPE } from "./council-step.ts"
 import type { Call, Command } from "./types.ts"
-import { present } from "./views.ts"
+import { councilView, present } from "./views.ts"
 
 // The launch transition lives apart from the command table so the Pi extension, which runs on
 // Node inside Pi, records launches without loading the commands.
@@ -34,7 +36,7 @@ const EDIT_NOTES: ReadonlyArray<string> = [
   "only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against, so a Running or finished one is refused (stop it and plan a follow-up with followUpOf), and so is one planned against an older revision, which can no longer be dispatched",
   "every field and list item is edited on its own, several in one call, applied together or not at all; give only what changes. A list takes add (appended in order), remove (a number is a position counted from 1, a string is the item's exact text) and replace (the item at a position); positions refer to the list as it was before the call. An edit that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused",
   "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
-  "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment",
+  "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze, council and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment",
 ]
 
 const WORK_TREE_NOTE =
@@ -42,6 +44,7 @@ const WORK_TREE_NOTE =
 
 const DISPATCH_NOTES: ReadonlyArray<string> = [
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
+  COUNCIL_OUTPUT_NOTE,
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored",
 ]
 
@@ -101,6 +104,8 @@ const LIST_USAGE =
   "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]"
 
 const RAISE_USAGE = "assignment raise <id> --reason <text>"
+
+const COUNCIL_USAGE = "assignment council <id> [--input <json>]"
 
 const REPORTS_USAGE = "assignment reports <journal.jsonl>"
 
@@ -215,6 +220,32 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
           state: assignment.state,
           dispatchedTier: assignment.specialist?.dispatchedTier,
           raiseReason: assignment.specialist?.raiseReason,
+        })
+      }),
+  },
+  {
+    path: ["assignment", "council"],
+    usage: COUNCIL_USAGE,
+    summary:
+      "Record one run of a council member (delegate, review or opine) on an Assignment, from the step it was asked to run",
+    input: COUNCIL_STEP_SHAPE,
+    notes: [
+      ...COUNCIL_STEP_NOTES,
+      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment edit refuses it",
+    ],
+    flags: { input: "string" },
+    positionals: 1,
+    run: (call) =>
+      Effect.gen(function* () {
+        const step = yield* call.input(CouncilStep)
+        const id = call.args.positionals[0] ?? ""
+        const { assignment } = yield* call.update((snapshot) =>
+          addAssignmentCouncilStep(snapshot.project, id, step),
+        )
+        return present({
+          id: assignment.id,
+          state: assignment.state,
+          council: councilView(assignment.council),
         })
       }),
   },

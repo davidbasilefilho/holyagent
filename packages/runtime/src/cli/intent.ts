@@ -1,3 +1,4 @@
+import { addIntentCouncilStep, CouncilStep } from "@holyagent/core/domain/council.ts"
 import { droppableBranches, pullsOf } from "@holyagent/core/domain/links.ts"
 import {
   MAX_SNOOZE_STOPS,
@@ -15,9 +16,10 @@ import { readOpenState, type Snapshot } from "../state/store.ts"
 import { gitMaybe } from "../vcs/git.ts"
 import { type Parsed, requiredFlag, userAnswerFlag } from "./args.ts"
 import { coreCommand } from "./core.ts"
+import { COUNCIL_STEP_NOTES, COUNCIL_STEP_SHAPE } from "./council-step.ts"
 import { NoActiveIntent, Usage } from "./errors.ts"
 import type { Command } from "./types.ts"
-import { assignmentView, byId, intentView, oneLine, present } from "./views.ts"
+import { assignmentView, byId, councilView, intentView, oneLine, present } from "./views.ts"
 
 /**
  * The repository's default branch where Git knows it: the one `origin/HEAD` names and
@@ -76,6 +78,7 @@ export const resolveIntent = (snapshot: Snapshot): Effect.Effect<Intent, NoActiv
 const nowIso = Clock.currentTimeMillis.pipe(Effect.map((ms) => new Date(ms).toISOString()))
 
 const SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's words>"
+const COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]"
 const ASSIGNMENT_SNOOZE_USAGE =
   "assignment snooze <id> --stops <n> --user-answer <the user's words>"
 const PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>"
@@ -176,7 +179,7 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
       "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
       "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
-      "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
+      "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, council (intent council), goal and baseline (intent baseline)",
       "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
       SHIP_NOTE,
       ...GOAL_NOTES,
@@ -361,6 +364,40 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     positionals: 1,
     core: true,
     run: coreCommand("intent use"),
+  },
+  {
+    path: ["intent", "council"],
+    usage: COUNCIL_INTENT_USAGE,
+    summary:
+      "Record one opine run of a council member that helped set direction on the Intent named, else the one in use",
+    input: COUNCIL_STEP_SHAPE,
+    notes: [
+      ...COUNCIL_STEP_NOTES,
+      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step belongs to the Assignment it served (assignment council). Only an open Intent takes one",
+      "this is the only way an Intent's council list grows; intent update refuses it",
+    ],
+    flags: { input: "string" },
+    positionals: 1,
+    optional: true,
+    run: (call) =>
+      Effect.gen(function* () {
+        const step = yield* call.input(CouncilStep)
+        const id = call.args.positionals[0]
+        const { intent } = yield* call.update((snapshot) =>
+          Effect.gen(function* () {
+            const target =
+              id === undefined
+                ? yield* resolveIntent(snapshot)
+                : yield* findIntent(snapshot.project, id)
+            return yield* addIntentCouncilStep(snapshot.project, target.id, step)
+          }),
+        )
+        return present({
+          id: intent.id,
+          state: intent.state,
+          council: councilView(intent.council),
+        })
+      }),
   },
 ]
 
