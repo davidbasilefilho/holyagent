@@ -47,8 +47,9 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   cloudFix,
-  CACHE_TTLS
-} from "./qnp2bf0h.js";
+  CACHE_TTLS,
+  DEFAULT_CACHE_TTL
+} from "./m5kd3qzm.js";
 import"./256sfbhc.js";
 import"./qyx90ddz.js";
 import {
@@ -72,12 +73,12 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./fa11a1x0.js";
+} from "./x7d1m0cf.js";
 import"./m1vq54ez.js";
 import {
   inCloudSession,
   enabledPiProviders
-} from "./h58d8n3a.js";
+} from "./qyc8v8fx.js";
 import {
   isBun,
   sha256Hex,
@@ -104,7 +105,7 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./y4s5rsh9.js";
+} from "./agx0bd8m.js";
 import {
   SetupFailure,
   errorMessage,
@@ -115,7 +116,7 @@ import {
   installedScope,
   scopeNotices,
   describeScope
-} from "./g3za84bf.js";
+} from "./1mt5sjfn.js";
 import {
   FORM_CHOICES,
   hasDisplay,
@@ -147,7 +148,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./r1wfrdmw.js";
+} from "./zez0pj3s.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -184,7 +185,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./v7pfkbse.js";
+} from "./fp5q1qwt.js";
 import {
   shellLive
 } from "./t5cjad16.js";
@@ -6008,7 +6009,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       if (resolved instanceof SetupFailure) {
         return yield* finish({ lines: [`! scope: ${resolved.message}`], ok: false });
       }
-      const subagentCacheTtl = yield* choiceFlag(CacheTtlFlag, "subagent-cache-ttl", stringFlag(args, "subagent-cache-ttl") ?? "1h", usage);
+      const subagentCacheTtl = yield* choiceFlag(CacheTtlFlag, "subagent-cache-ttl", stringFlag(args, "subagent-cache-ttl") ?? DEFAULT_CACHE_TTL, usage);
       const claude = yield* claudeChoices(args, usage);
       const telemetry = yield* telemetryChoices(args, usage);
       const channel = yield* channelChoice(args, usage);
@@ -6456,7 +6457,7 @@ var PUBLIC_SETUP_COMMANDS = [
       "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
       `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session. On the latest channel, or with none chosen, that is no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself from main. With --channel dev (or a saved dev channel) it writes extraKnownMarketplaces.holyagent as the GitHub repository at ref dev and enabledPlugins holyagent@holyagent true and holyagent@synced false, so the session loads the dev plugin and not the copy claude.ai syncs; with an exact version the ref is that release's tag, holyagent-<version>. A value you set stays, \`--undo\` removes only what setup recorded writing, and the cloud setup line carries \`--channel\`, so the run saves the channel first. \`holyagent doctor\` and the SessionStart line report a cloud session whose loaded plugin is not that channel's release; if the synced copy is still the one that loads, turn it off in the claude.ai plugin settings. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it runs latest, or the release you chose with --channel, from the home directory; its \`|| true\` keeps a failed run from stopping the session, so the run records its outcome in ~/.holyagent/cloud-setup.json and the SessionStart line reports a failed or missing run); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not, and Claude Code reads the compaction window once at start, so a cloud session that sets none compacts at the model's default window until the script has run; its SessionStart line says so. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
       "Claude Code's built-in git instructions stay in force, and setup never asks about them: HolyAgent's root follows them where they agree with its own rules and governs only where they differ. --git-instructions apply writes includeGitInstructions false where unset, for a user who wants them dropped; --git-instructions keep writes nothing. Either answer is recorded.",
-      "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
+      "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 5m. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
       "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
       "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
       ...TELEMETRY_NOTES,

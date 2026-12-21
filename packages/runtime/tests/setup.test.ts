@@ -21,7 +21,7 @@ const APPLY_GIT = { gitInstructions: "apply" } as const
 
 /** No answer to a Claude Code choice: setup's default, which keeps Claude Code's git instructions. */
 const BOTH: SetupOptions = {
-  subagentCacheTtl: "1h",
+  subagentCacheTtl: "5m",
   claude: {},
   dryRun: false,
   skipCtx7: false,
@@ -130,7 +130,7 @@ describe("holyagent setup", () => {
     const settings = await readJson(settingsFile())
     expect(settings).not.toHaveProperty(GIT_KEY)
     expect(settings.agent).toBe("holyagent:holyagent")
-    expect(settings.subagentPromptCacheTtl).toBe("1h")
+    expect(settings.subagentPromptCacheTtl).toBe("5m")
     expect(settings.enabledPlugins).toEqual({ "holyagent@holyagent": true })
     expect(settings).not.toHaveProperty("permissions")
     expect(settings.modelSettings).toEqual({
@@ -404,10 +404,10 @@ describe("holyagent setup", () => {
       doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
     )
     expect(fixed.ok).toBe(true)
-    expect(fixed.lines).toContain('+ subagentPromptCacheTtl: added "1h"')
+    expect(fixed.lines).toContain('+ subagentPromptCacheTtl: added "5m"')
     expect(fixed.lines.some((line) => line.includes("replaced"))).toBe(false)
     const settings = await readJson(settingsFile())
-    expect(settings.subagentPromptCacheTtl).toBe("1h")
+    expect(settings.subagentPromptCacheTtl).toBe("5m")
     expect(settings.modelSettings).toEqual({
       "claude-opus-5-5": { effortLevel: "max" },
       "claude-fable-5-2": { autoCompactWindow: 300000 },
@@ -429,7 +429,7 @@ describe("holyagent setup", () => {
     expect(kept.ok).toBe(true)
     expect(kept.lines.some((line) => line.includes("replaced"))).toBe(false)
     expect(kept.lines.some((line) => line.includes("claude-opus-5-5.effortLevel"))).toBe(false)
-    expect(kept.lines).toContain('+ subagentPromptCacheTtl: added "1h"')
+    expect(kept.lines).toContain('+ subagentPromptCacheTtl: added "5m"')
     expect(kept.lines).toContain('+ modelSettings.claude-sonnet-5-5.effortLevel: added "xhigh"')
     expect((await readJson(settingsFile())).modelSettings).toEqual({
       ...own,
@@ -487,7 +487,7 @@ describe("holyagent setup", () => {
       JSON.stringify({
         theme: "dark",
         includeGitInstructions: true,
-        subagentPromptCacheTtl: "5m",
+        subagentPromptCacheTtl: "1h",
         attribution: { commit: "Co-Authored-By: me" },
         permissions: { deny: ["Bash(rm:*)"], allow: ["Read"] },
         enabledPlugins: { "other@market": true },
@@ -502,23 +502,23 @@ describe("holyagent setup", () => {
     expect(settings).toMatchObject({
       theme: "dark",
       includeGitInstructions: true,
-      subagentPromptCacheTtl: "5m",
+      subagentPromptCacheTtl: "1h",
       attribution: { commit: "Co-Authored-By: me", pr: "", sessionUrl: false },
       permissions: { deny: ["Bash(rm:*)"], allow: ["Read"] },
       enabledPlugins: { "other@market": true, "holyagent@holyagent": true },
     })
     expect(report.lines.some((line) => line.includes(GIT_KEY))).toBe(false)
-    expect(report.lines).toContain('~ subagentPromptCacheTtl: kept "5m" (recommended "1h")')
+    expect(report.lines).toContain('~ subagentPromptCacheTtl: kept "1h" (recommended "5m")')
   })
 
-  test("--subagent-cache-ttl 5m sets that value", async () => {
+  test("--subagent-cache-ttl 1h sets that value", async () => {
     const shell = fakeShell({ commands: ["bun"] })
     await Effect.runPromise(
-      setup(env(), { ...BOTH, subagentCacheTtl: "5m", skipCtx7: true }).pipe(
+      setup(env(), { ...BOTH, subagentCacheTtl: "1h", skipCtx7: true }).pipe(
         Effect.provide(shell.layer),
       ),
     )
-    expect((await readJson(settingsFile())).subagentPromptCacheTtl).toBe("5m")
+    expect((await readJson(settingsFile())).subagentPromptCacheTtl).toBe("1h")
   })
 
   test("reads the user settings from CLAUDE_CONFIG_DIR when it is set", async () => {
@@ -726,7 +726,7 @@ describe("holyagent doctor", () => {
       doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
     )
     expect(fixed.ok).toBe(true)
-    expect((await readJson(settingsFile())).subagentPromptCacheTtl).toBe("1h")
+    expect((await readJson(settingsFile())).subagentPromptCacheTtl).toBe("5m")
   })
 
   test("a modelSettings entry of the user's own passes the check and stays as it is", async () => {

@@ -2352,6 +2352,7 @@ describe("the host and process variables", () => {
       ...rootEnv,
       ...providerEnv(DEFAULTS),
       PI_CACHE_RETENTION: "long",
+      HOLYAGENT_SUBAGENT_CACHE_RETENTION: "short",
     })
     // The worker cap, and Billion Context's guardrails off while the bash tool runs on just-bash.
     expect(Object.keys(rootEnv)).toEqual([
@@ -2386,6 +2387,51 @@ describe("the host and process variables", () => {
     })
     expect(env["PI_CODEMODE_MAX_WORKERS"]).toBe("9")
     expect(env["PI_CACHE_RETENTION"]).toBe("none")
+  })
+
+  test("a specialist's request loses the one-hour cache while the root's keeps it", async () => {
+    const payload = {
+      system: [{ type: "text", text: "s", cache_control: { type: "ephemeral", ttl: "1h" } }],
+      messages: [
+        {
+          role: "user",
+          content: [{ type: "text", text: "u", cache_control: { type: "ephemeral", ttl: "1h" } }],
+        },
+      ],
+    }
+    const short = {
+      system: [{ type: "text", text: "s", cache_control: { type: "ephemeral" } }],
+      messages: [
+        {
+          role: "user",
+          content: [{ type: "text", text: "u", cache_control: { type: "ephemeral" } }],
+        },
+      ],
+    }
+    const send = async (options: Parameters<typeof run>[1]) => {
+      const { api } = await run(healthy("/missing"), options)
+      return api.emit("before_provider_request", { payload })
+    }
+    expect(
+      await send({
+        sessionName: "worker-debugging#a1b2c3d4",
+        env: { PI_CACHE_RETENTION: "long", HOLYAGENT_SUBAGENT_CACHE_RETENTION: "short" },
+      }),
+    ).toEqual([short])
+    expect(await send({})).toEqual([undefined])
+    // The user's own retention reaches every session, and the specialists' own setting wins.
+    expect(
+      await send({
+        sessionName: "worker-debugging#a1b2c3d4",
+        env: { PI_CACHE_RETENTION: "long" },
+      }),
+    ).toEqual([undefined])
+    expect(
+      await send({
+        sessionName: "worker-debugging#a1b2c3d4",
+        env: { PI_CACHE_RETENTION: "long", HOLYAGENT_SUBAGENT_CACHE_RETENTION: "long" },
+      }),
+    ).toEqual([undefined])
   })
 
   test("with pi.enable false the config sets nothing, though the host is still pi", async () => {

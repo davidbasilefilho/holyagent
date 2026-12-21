@@ -22,7 +22,7 @@ import {
   isJsonObject,
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged
-} from "./qnp2bf0h.js";
+} from "./m5kd3qzm.js";
 import"./1fqyyp3y.js";
 import {
   CONFIG_FILE,
@@ -30,7 +30,7 @@ import {
 } from "./s7tryzkx.js";
 import {
   refuseLinks
-} from "./g3za84bf.js";
+} from "./1mt5sjfn.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";

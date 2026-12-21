@@ -144,6 +144,14 @@ export const CACHE_TTLS = ["1h", "5m"] as const
 export type CacheTtl = (typeof CACHE_TTLS)[number]
 
 /**
+ * The lifetime setup writes for `subagentPromptCacheTtl` when the user chose none: five minutes,
+ * because a specialist calls the model back to back and the root, which waits between wakes, keeps
+ * the long one. `1h` costs more at each cache write and pays only for a specialist that is resumed
+ * after a pause of more than five minutes.
+ */
+export const DEFAULT_CACHE_TTL: CacheTtl = "5m"
+
+/**
  * HolyAgent's default compaction window in tokens, written as the top-level `autoCompactWindow`.
  * With {@link COMPACT_PERCENT} it reproduces the window, effective window and threshold of Claude
  * Code's Auto experiment (400000, 380000 and 367000 tokens) in every session.
@@ -689,7 +697,7 @@ export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options
   const recorded = yield* readRecorded(env, file)
   const plan: ReadonlyArray<Recorded> = [
     ...recorded,
-    ...userSettingsDefaults("1h", { gitInstructions: "apply" })
+    ...userSettingsDefaults(DEFAULT_CACHE_TTL, { gitInstructions: "apply" })
       .filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join(".")))
       .map(({ path }) => ({ path, value: undefined })),
   ]
@@ -741,7 +749,10 @@ export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (
   const existing = yield* readJsonObject(file)
   return applyDefaults(
     existing,
-    withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared, channel)),
+    withoutChosenEffort(
+      existing,
+      userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel),
+    ),
   )
     .entries.filter((entry) => entry.status === "added")
     .map((entry) => entry.path)
