@@ -4,7 +4,7 @@ This applies only where the session offers a workflow tool. Write the script inl
 
 - It opens with a literal `export const meta = { name, description }`: no variables, calls or interpolation.
 - It calls `agent()` once per Assignment with the `prompt` value from `assignment dispatch` and `{ agentType, model, effort, label: "<Assignment id>" }`: the `agentType`, and the model and effort routing settles, the same within a phase. It passes no `schema`, so the call returns the specialist's own report.
-- It runs the Assignments through `pipeline()`, one item per entry: a writer and its review, as `plan` pairs them, are one item with two stages, `pipeline(entries, writer, (report, entry) => review)`, so the review starts when its writer ends and no other item holds it up. Use `parallel()` only for a stage that needs every earlier agent done.
+- It runs the Assignments through `pipeline()`, one item per entry: a writer and its review, as `plan` pairs them, are one item with two stages, `pipeline(entries, writer, (report, entry) => review)`, so the review starts when its writer ends and no other item holds it up. A sibling set that one reviewer judges together (the Review rules) is the other shape: pipeline the writers, then run the one review stage through `parallel()`, since it needs every earlier agent done; it waits for the slowest writer, and the reviewer gives a verdict per item. Use `parallel()` only for such a stage.
 - It uses nothing that could hang or exhaust memory.
 - It returns only `{ done: [ids] }`, the Assignments whose agent returned a report; the reports stay out of the workflow result and your context.
 
@@ -45,6 +45,6 @@ return { done }
 
 The example's literal agent types are for a worker-implementation writer and a reviewer-code review; write each actual specialist as a literal in its call. An Assignment with no review keeps the writer stage alone.
 
-Put in the script only the Assignments `assignment dispatch` dispatched; a writer it held `OverBudget`, and the review of its work, wait for a later workflow. A script with a `while`, `do` or uncounted `for` loop is refused, so a loop that repeats until a condition holds runs one round per workflow: read the returned ids, then the report files `assignment reports` writes, before creating the next round's Assignments.
+Put in the script only the Assignments `assignment dispatch` dispatched; a writer it held `OverBudget`, and the review of its work, wait for a later workflow. A script with a `while`, `do` or uncounted `for` loop is refused, so a loop that repeats until a condition holds runs one round per workflow: read the returned ids, then the report files `assignment reports` writes, before creating the next round's Assignments. A repair is never a stage of the script: the root resumes the writer once the review returns (the Review rules), so the script resumes no agent.
 
 After launch, record each entry as `assignment record <id> --agent <run-id>/<id>` with the host prefix from `holyagent-cli help assignment`. The completion notice identifies the journal; `assignment reports <journal>` writes reports by label. Close each Assignment with `--report-file`. Once the run completes, an Assignment it does not list returned no result and has no running agent; close it errored without further confirmation.

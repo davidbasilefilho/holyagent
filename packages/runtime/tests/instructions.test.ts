@@ -147,6 +147,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "library-documentation.md",
       "operations.md",
       "research.md",
+      "reviewing.md",
       "security-review.md",
       "visual.md",
     ])
