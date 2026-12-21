@@ -45,7 +45,9 @@ afterEach(() => remove())
 
 type OnOutput = (output: string, io: Bun.Terminal) => void
 
-const pty = async (cmd: ReadonlyArray<string>, onOutput?: OnOutput) => {
+// A scripted run of several screens takes about 5 s alone and longer beside the rest of the suite,
+// so it passes a longer limit than a single command needs.
+const pty = async (cmd: ReadonlyArray<string>, onOutput?: OnOutput, timeout = 10_000) => {
   let output = ""
   const decoder = new TextDecoder()
   await using terminal = new Bun.Terminal({
@@ -60,7 +62,7 @@ const pty = async (cmd: ReadonlyArray<string>, onOutput?: OnOutput) => {
     cwd: directory,
     env,
     terminal,
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(timeout),
   })
   const code = await child.exited
   await Bun.sleep(25)
@@ -279,6 +281,7 @@ test.skipIf(!posix)(
         offset = out.length
         io.write(step[1])
       },
+      30_000,
     )
     expect(stage).toBe(steps.length)
     expect(result.code).toBe(0)
@@ -293,7 +296,7 @@ test.skipIf(!posix)(
     expect(await Bun.file(reportPath ?? "").text()).toContain("Setup finished.")
     expect(await readdir(dirname(dirname(reportPath ?? "")))).toHaveLength(1)
   },
-  15_000,
+  40_000,
 )
 
 test("typical Pi and Codex outcomes keep configuration and next actions out of warnings", () => {
