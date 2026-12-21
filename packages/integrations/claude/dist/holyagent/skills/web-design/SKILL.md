@@ -96,9 +96,7 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - Judge the design system on its quality as well as its consistency: a palette and type with a distinctive, lively character chosen for this brief, not a safe default that reads as lifeless. Every color on the page belongs to one set. Check it by listing the palette and comparing each color in the captures against it; a stray color outside the set is a defect.
 - Body text measure is 65 to 75 characters, and a line never spans a wide screen. A serif body face tolerates a somewhat longer measure but wants extra leading compared with a sans. (default)
 - Set section spacing in one place and keep selector specificity flat, so a class rule and an element rule never override each other's padding or margin. Symptom: uneven or doubled gaps between sections.
-- The layout holds from phone width to desktop with no horizontal scroll or clipped content.
-- At desktop widths the layout uses the available width instead of a narrow column with large empty margins. Narrow-column check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
-- At desktop widths the work also fills the viewport's height: no large empty band below or around the content that the design does not justify, and a product UI shows enough at once to work from, not a sparse view. Density check: at a desktop viewport of 1440 by 900, measure where the content ends against the viewport height and report an empty band or a sparse view that the design does not justify.
+- The layout holds from phone width to desktop with no horizontal scroll or clipped content. At desktop widths the layout uses the available width instead of a narrow column with large empty margins, and the work also fills the viewport's height: no large empty band below or around the content, and a product UI shows enough at once to work from, not a sparse view. Check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport, and at 1440 by 900 where the content ends against its height; report a narrow column that leaves empty space the design does not justify, an empty band or a sparse view.
 
 ### Actions and hierarchy
 
@@ -126,8 +124,7 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 ### Motion
 
-- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds. It animates transform and opacity only, can be interrupted and is off under reduced motion. It is the page's one load moment, not an entrance animation on every section. Capture a frame partway through it and again with reduced motion on.
-- Spend unprompted motion on one moment, such as a single load sequence or reveal, and do not scatter it: entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible, and every animation can be interrupted.
+- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds, interruptible and off under reduced motion; capture a frame partway through it and again with reduced motion on. It is the page's one load moment: spend other unprompted motion sparingly too, since entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible, and every animation can be interrupted.
 - Only transform and opacity animate, plus a clip or mask that reveals a resize, never a blanket "all properties" transition and never an animated width or height. (behavior check)
 
 ### Themed browser surfaces
