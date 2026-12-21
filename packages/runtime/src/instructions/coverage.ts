@@ -1160,6 +1160,14 @@ const CONSOLIDATED = {
     section: "skills/dev-server/SKILL.md",
     phrase: "Your final pass decides visual acceptance",
   },
+  "R-RENDER-TRY": {
+    section: "skills/dev-server/SKILL.md",
+    phrase: "`chromium.launch()` with no `executablePath`, or `HOLYAGENT_CHROMIUM_PATH` when set",
+  },
+  "R-RENDER-BLOCKER": {
+    section: "skills/dev-server/SKILL.md",
+    phrase: "never a reason to swap the visual route for writers and code review",
+  },
   "R-DOCLOOKUP": {
     section: "skills/methods/references/library-documentation.md",
     phrase: "run `holyagent doctor --fix` to install it, then continue",
