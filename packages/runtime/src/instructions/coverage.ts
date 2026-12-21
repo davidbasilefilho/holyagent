@@ -1311,6 +1311,18 @@ const webDesign = (family: Family): Record<string, Coverage> => {
       section,
       phrase: "measure the main content's width against the viewport",
     },
+    "R-WEB-DESKTOP-FILL": {
+      section,
+      phrase: "the work also fills the viewport's height",
+    },
+    "R-WEB-SYSTEM-CHARACTER": {
+      section,
+      phrase: "Judge the design system on its quality as well as its consistency",
+    },
+    "R-WEB-ROUTE-ENTRY": {
+      section,
+      phrase: "A page or route has a short entry transition when it loads or the route changes",
+    },
     "R-WEB-SUMMARY-AGREES": {
       section,
       phrase: "A summary count or total agrees with what the view shows",
