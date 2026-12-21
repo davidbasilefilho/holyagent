@@ -10,7 +10,7 @@
   },
   "slug": "review-the-change-that-ships-version",
   "objective": "Review the change that ships version-control as a standalone skill in the delivery plugin (PR #401, branch feat/delivery-version-control, range afd256158..HEAD). Diff without generated bundles: b1-review.diff in the session scratch folder named in the launch message. Judge the instruction text a model reads: the standalone copies (generated at packages/integrations/claude/dist/delivery/skills/version-control/SKILL.md and packages/integrations/pi/dist-standalone/skills/version-control/SKILL.md, plus the Codex standalone catalog) and the HolyAgent copies (packages/integrations/claude/dist/holyagent/skills/version-control/SKILL.md), from the sources under packages/runtime/src/instructions.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Does the standalone copy read whole and correct without HolyAgent: no dangling reference to a root, CLI, Intent, Assignment, holyagent/state or a section the markers removed, and nothing it says depends on text that was cut?",
     "Does it authorize nothing on its own: merging, force-pushing and pushing to the base, default or a protected branch need the user's own words; the merge method is the repository's, else squash?",
@@ -48,7 +48,37 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T13:03:44.722Z"
+    "startedAt": "2026-12-21T13:03:44.722Z",
+    "finishedAt": "2026-12-21T13:05:48.147Z"
+  },
+  "result": "result: No blocking defect in the standalone or HolyAgent version-control text; four non-blocking findings.\nchecks:\n- bun test packages/runtime/tests/delivery-skills.test.ts packages/runtime/tests/standalone-variants.test.ts: exit 0, 34 pass.\n- grep of the generated Claude and Pi standalone copies for root, Assignment, Intent, holyagent, vcs, Precedence, identity rules, specialist, worker, CLI: no HolyAgent reference left.\nfindings (non-blocking):\n1. Trigger overlap: babysit's description (unchanged) loads before opening a PR and at merge; version-control's loads on opening, updating and merging too, so the \"before versus after a PR opens\" split in docs/decisions.md and R-VCS-SKILL-TRIGGER is not what the descriptions say. No gap; loading both is harmless.\n2. The shared description changes the HolyAgent copies: it says approval needs \"the user's own words\" while the HolyAgent body defers to the root's approval rules (which also accept a question-tool answer), and it says merge-ready is babysit's while the HolyAgent body still defines merge readiness.\n3. Standalone copies say \"It authorizes nothing\" but then tell the model to push a ready branch and open its PR in the same step, with no condition that delivery was asked for (Claude, Pi, Codex copies).\n4. Merging line \"with the PR title as the Conventional summary so the base keeps one commit per PR\" holds only for squash; baseline wording.\nevidence:\n1: No blocking defect found; non-blocking findings 1-4 with file, line and basis; checked by reading, grep and the two test files (34 pass).\n2: Covered authorization wording, dangling references, description triggers and the merge-ready pointer (resolves in Claude, Pi and Codex delivery); not checked: host loading behavior and the GLM, MiniMax and GPT-6 generated copies.\nfindings: see findings 1-4.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Independent review found no blocking defect; findings 2 and 3 and the docs wording of 1 go to a follow-up repair.",
+    "criteria": [
+      {
+        "criterion": "Every blocking defect in the standalone and HolyAgent version-control text is reported with file, line and evidence, or none is found.",
+        "support": "No blocking defect found; non-blocking findings 1-4 with file, line and basis; checked by reading, grep and the two test files (34 pass)."
+      },
+      {
+        "criterion": "The review covers authorization wording, dangling references, description triggers and the merge-ready pointer, and says what it did not check.",
+        "support": "Covered authorization wording, dangling references, description triggers and the merge-ready pointer (resolves in Claude, Pi and Codex delivery); not checked: host loading behavior and the GLM, MiniMax and GPT-6 generated copies."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "findings",
+        "support": "see findings 1-4."
+      }
+    ]
+  },
+  "usage": {
+    "input": 22,
+    "cacheRead": 714474,
+    "cacheWrite": 118718,
+    "output": 11267,
+    "calls": 10,
+    "apiEquivalentUsd": 0.659033
   },
   "createdAt": "2026-12-21T13:03:44.722Z"
 }
