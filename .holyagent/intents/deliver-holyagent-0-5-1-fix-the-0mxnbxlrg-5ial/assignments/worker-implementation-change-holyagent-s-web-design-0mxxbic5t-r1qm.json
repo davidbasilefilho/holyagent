@@ -1,0 +1,72 @@
+{
+  "id": "assignment-0mxxbic5t-r1qm",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the web-design rules from the web-4 human evaluation",
+    "kind": "writer"
+  },
+  "slug": "change-holyagent-s-web-design",
+  "objective": "Change HolyAgent's web-design instructions so the next build answers the maintainer's web-4 human evaluation. Three behaviors, starting in the requirements tree (packages/runtime/src/instructions/requirements/skills/web-design/SKILL.md) and translated into every family in FAMILIES with coverage entries, per the repository's requirements skill (.claude/skills/requirements/SKILL.md): (1) Route entry motion: a page or route has a short entry transition when it loads (for example a fade or rise of the main content, transform and opacity only, interruptible, off under reduced motion). Today every family's web-design skill says a product UI has 'no page-load choreography' (line 15 of each family's skills/web-design/SKILL.md), which is why every HolyAgent design shipped without one while the baselines had one; replace that clause, and keep the existing rule that unprompted motion is spent on one moment rather than scattered. (2) Density: at desktop widths the work fills the viewport's height as well as its width; no large empty band below or around the content that the design does not justify, and a product UI shows enough at once (not sparse), verified at a desktop viewport the way R-WEB-DESKTOP-WIDTH verifies width; extend that requirement or add a sibling. (3) A design system with character: the visual system is judged on its quality, not only its consistency: a distinctive, lively palette and type with intent, one consistent set of colours (no stray colours outside the system), not a safe, lifeless default. Add the matching capture or check lines where the skill lists them.",
+  "state": "Running",
+  "scope": [
+    "Write each requirement as the requirements skill says (id-led, plain behavior, one owner) and translate per each family's guide.md; update REQUIREMENT_COVERAGE for every family.",
+    "Run `bunx --no-install mise run instructions:scaffold` only if you add a file, and `bunx --no-install mise run build` after the instruction sources change, committing nothing yourself.",
+    "Leave the judge rubrics and prompts (scripts/benchmark) unchanged; this change is about the instructions a build reads."
+  ],
+  "constraints": [
+    "The maintainer, on web-4 (his notes): \"one thing I noticed in all holyagent designs is there is no starting transition, whereas the baselines do\" and \"and it should have starting transitions/animations when the route loads\".",
+    "The maintainer, on web-4 layout (his notes): \"wasted space on both baseline and holyagent\", \"also, not dense enough\", \"wasted space below\", \"wayyy too sparse\", \"better on mobile than on desktop\".",
+    "The maintainer, on web-4 look (his notes and words): \"boring design system. lifeless\", \"different colors used\", \"look should also cover the design system quality itself. for example in web 4 vision 4 holyagent has a better design system\".",
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "Validation runs in CI: run locally only the targeted tests of what you change (the instructions mirror, coverage and standalone parity tests), plus bun check, bun lint and bun fmt --check; leave the full suite to CI.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Every family's web-design skill asks for a short route entry transition (transform and opacity, interruptible, off under reduced motion) and no longer says there is no page-load choreography, from a requirement in the requirements tree.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every family's web-design skill asks that desktop layouts fill the viewport's height and stay dense, with a check at a desktop viewport, from a requirement.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every family's web-design skill judges the design system on quality and character as well as consistency, with no stray colours, from a requirement.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Coverage entries exist for every new or changed id in every family, the mirror, coverage and standalone parity tests pass, and the generated plugins are rebuilt.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bun check, bun lint and bun fmt --check pass, and nothing outside the web-design instructions, coverage and generated output changes.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations",
+    "packages/runtime/tests"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T13:35:42.353Z"
+  },
+  "createdAt": "2026-12-21T13:35:42.353Z"
+}
