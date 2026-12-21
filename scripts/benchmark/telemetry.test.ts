@@ -222,6 +222,38 @@ describe("the aggregate of runs", () => {
     expect(aggregate.iterations[1]?.stream.messages).toBe(4)
   })
 
+  test("a run's wall time, active time, wait and calls are carried and summed over the runs", () => {
+    const measured = (wallMs: number) => ({
+      ...holyagent(10),
+      telemetry: buildRunTelemetry({
+        runId: "holyagent-web-r1",
+        condition: "holyagent",
+        build: undefined,
+        startedAtMs: START,
+        metrics: aMetrics({
+          wallMs,
+          rootActiveMs: wallMs / 4,
+          waitMs: (wallMs * 3) / 4,
+          calls: { root: 3, subagent: 20 },
+        }),
+        phases,
+        records,
+      }),
+    })
+    expect(measured(4000).telemetry.stream).toMatchObject({
+      wallMs: 4000,
+      rootActiveMs: 1000,
+      waitMs: 3000,
+      calls: { root: 3, subagent: 20 },
+    })
+    expect(aggregateRuns([measured(4000), measured(8000)]).stream).toMatchObject({
+      wallMs: 12_000,
+      rootActiveMs: 3000,
+      waitMs: 9000,
+      calls: { root: 6, subagent: 40 },
+    })
+  })
+
   test("a baseline adds its stream and no HolyAgent iteration; a run with no telemetry is missing", () => {
     const aggregate = aggregateRuns([baseline, { telemetry: undefined, records: [] }])
     expect(aggregate).toMatchObject({
