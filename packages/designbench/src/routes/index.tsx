@@ -10,6 +10,7 @@ import {
 import { createFileRoute } from "@tanstack/react-router"
 import { startTransition, useState, ViewTransition } from "react"
 
+import { HideInvalid } from "../components/hide-invalid.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import {
   ConditionName,
@@ -65,7 +66,7 @@ const STEPS = [
 function LatestOutcome({ round }: { readonly round: RoundRow }) {
   return (
     <Card className="flex flex-col gap-6 p-6 sm:p-7">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <span className="t-label">Latest round</span>
           <OriginLink
@@ -208,7 +209,7 @@ function LandingPage() {
         <BothBuilds round={latest} runs={runs} />
       )}
 
-      <Section id="history" title="Round by round">
+      <Section id="history" title="Round by round" aside={<HideInvalid />}>
         <RoundsTable rounds={shown} selectable={false} />
       </Section>
 
