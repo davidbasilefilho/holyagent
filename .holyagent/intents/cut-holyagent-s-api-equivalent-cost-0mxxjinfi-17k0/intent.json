@@ -10,6 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
+  "status": "Running: CLI writer (P4 render detect, P6 close from agent, P8 batch dispatch and synonyms), cache writer (P2 5-minute specialist cache). Ready to dispatch after #418 merges: instruction writer (P1, P3, P5, P7, P9) and design-skills writer. After #419: benchmark repeats rule and P10 Sonnet-builder arm. Trial: round web-5.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
