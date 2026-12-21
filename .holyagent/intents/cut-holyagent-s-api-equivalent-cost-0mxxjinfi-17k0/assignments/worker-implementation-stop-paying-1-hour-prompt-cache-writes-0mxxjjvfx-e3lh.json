@@ -72,6 +72,7 @@
     "c3"
   ],
   "specialist": {
+    "agentId": "a77ff1291b6465354",
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
