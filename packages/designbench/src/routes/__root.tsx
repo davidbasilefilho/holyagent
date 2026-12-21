@@ -8,12 +8,10 @@ import { useResume } from "../components/evaluate/start.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import { SessionControl } from "../components/session-control.tsx"
 import { PageSkeleton } from "../components/skeleton.tsx"
-import { Switch } from "../components/ui/switch.tsx"
 import { Toasts } from "../components/ui/toast.tsx"
 import { Hint, HintProvider } from "../components/ui/tooltip.tsx"
 import { useBenchmark } from "../db/hooks.ts"
 import { DbProvider } from "../db/provider.tsx"
-import { setHideInvalid, useHideInvalid } from "../lib/preferences.ts"
 import { latestOf, visibleRounds } from "../lib/rounds.ts"
 
 import appCss from "../styles.css?url"
@@ -59,8 +57,13 @@ function Shell({ children }: { readonly children: ReactNode }) {
   )
 }
 
+// The current page is a filled pill inside the button's own bounds: nothing is drawn outside it, so
+// there is no edge to crowd the header's border or its tooltip.
 const NAV =
-  "press relative inline-flex h-10 items-center gap-2 rounded-lg px-2.5 text-[0.875rem] font-semibold text-ink-2 hover:bg-ink/6 hover:text-ink active:bg-ink/10 aria-[current=page]:text-ink aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-2.5 aria-[current=page]:after:-bottom-[9px] aria-[current=page]:after:h-0.5 aria-[current=page]:after:bg-ink sm:px-3"
+  "press inline-flex h-10 items-center gap-2 rounded-lg px-2.5 text-[0.875rem] font-semibold text-ink-2 hover:bg-ink/6 hover:text-ink active:bg-ink/10 aria-[current=page]:bg-ink/8 aria-[current=page]:text-ink aria-[current=page]:hover:bg-ink/10 aria-[current=page]:active:bg-ink/12 sm:px-3"
+
+// The tooltip clears the header's bottom edge, which sits 8px below the buttons.
+const NAV_TIP_OFFSET = 14
 
 /**
  * The header: the name, the three places of the site, the invalid-round preference and who is
@@ -68,7 +71,6 @@ const NAV =
  */
 function Header() {
   const { rounds } = useBenchmark()
-  const hideInvalid = useHideInvalid()
   const latest = latestOf(visibleRounds(rounds, true)) ?? latestOf(rounds)
   // The header link resumes the latest round where the evaluator stopped, like the round controls.
   const resume = useResume(latest?.id ?? "latest")
@@ -88,14 +90,14 @@ function Header() {
         </OriginLink>
         <nav aria-label="Main" className="flex flex-1 items-center gap-0.5">
           {links.map(({ to, label, icon: Icon }) => (
-            <Hint key={to} label={label} side="bottom">
+            <Hint key={to} label={label} side="bottom" offset={NAV_TIP_OFFSET}>
               <OriginLink to={to} className={NAV} aria-label={label}>
                 <Icon aria-hidden size={18} className="sm:hidden" />
                 <span className="hidden sm:inline">{label}</span>
               </OriginLink>
             </Hint>
           ))}
-          <Hint label="Evaluate" side="bottom">
+          <Hint label="Evaluate" side="bottom" offset={NAV_TIP_OFFSET}>
             <OriginLink
               to="/evaluate/$round"
               params={{ round: latest?.id ?? "latest" }}
@@ -107,10 +109,6 @@ function Header() {
             </OriginLink>
           </Hint>
         </nav>
-        <Switch checked={hideInvalid} onCheckedChange={setHideInvalid}>
-          <span className="hidden md:inline">Hide invalid rounds</span>
-          <span className="sr-only md:hidden">Hide invalid rounds</span>
-        </Switch>
         <SessionControl />
       </div>
     </header>

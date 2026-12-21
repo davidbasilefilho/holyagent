@@ -22,3 +22,22 @@ export const formatCost = (usd: number | null): string =>
 
 /** The first seven characters of a commit. */
 export const shortCommit = (commit: string): string => commit.slice(0, 7)
+
+/**
+ * A name or version with the short commit it was built from, the one way the site writes a
+ * component's origin.
+ *
+ * @example
+ *   atCommit("0.5.1", "e053301abc") // "0.5.1 @ e053301"
+ */
+export const atCommit = (name: string, commit: string): string => `${name} @ ${shortCommit(commit)}`
+
+const COMPACT = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 2 })
+
+/**
+ * A token count in the short form a table reads: `1.39M`, `118M`, `820`.
+ *
+ * @example
+ *   formatTokens(1386079) // "1.39M"
+ */
+export const formatTokens = (count: number): string => COMPACT.format(count)

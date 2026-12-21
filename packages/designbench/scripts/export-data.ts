@@ -3,6 +3,8 @@ import { extname, join, relative, resolve } from "node:path"
 
 import { Console, Data, Effect, Schema } from "effect"
 
+import { decodeMetrics } from "../../../scripts/benchmark/metrics.ts"
+import type { Metrics } from "../../../scripts/benchmark/metrics.ts"
 import {
   captureType,
   decodeCapture,
@@ -104,6 +106,7 @@ const hashOf = (value: unknown): string =>
 interface LoadedRun {
   readonly manifest: Manifest
   readonly capture: CaptureReport
+  readonly metrics: Metrics | undefined
   readonly condition: Condition
 }
 
@@ -119,7 +122,14 @@ const loadRun = (roundDir: string, condition: Condition) =>
     const capture = yield* decodeCapture(capturePath, yield* read(capturePath)).pipe(
       Effect.mapError(failed(capturePath)),
     )
-    return { manifest, capture, condition } satisfies LoadedRun
+    // Runs recorded before the measurements were kept have no `metrics.json`.
+    const metricsPath = join(dir, "metrics.json")
+    const metrics = (yield* exists(metricsPath))
+      ? yield* decodeMetrics(metricsPath, yield* read(metricsPath)).pipe(
+          Effect.mapError(failed(metricsPath)),
+        )
+      : undefined
+    return { manifest, capture, metrics, condition } satisfies LoadedRun
   })
 
 const loadJudge = (roundDir: string) =>
@@ -201,7 +211,7 @@ const exportRound = (rounds: string, round: string) =>
         `${round}/${condition}/${file.replace(/^captures\//, "")}`,
       ])
     }
-    const runs = yield* Effect.forEach(loaded, ({ manifest, capture, condition }) =>
+    const runs = yield* Effect.forEach(loaded, ({ manifest, capture, metrics, condition }) =>
       Effect.gen(function* () {
         const scored = meanOf(judge, manifest.runId)
         const gates = gatesOf(capture)
@@ -239,7 +249,25 @@ const exportRound = (rounds: string, round: string) =>
           model: manifest.cell.model,
           effort: manifest.cell.effort,
           exit: { status: manifest.exit.status, detail: manifest.exit.detail ?? null },
-          turns: manifest.turns,
+          turns: metrics?.turns ?? manifest.turns,
+          tokens: { ...manifest.tokens },
+          metrics:
+            metrics === undefined
+              ? null
+              : {
+                  wakes: metrics.wakes,
+                  subagents: {
+                    spawned: metrics.subagents.spawned,
+                    failed: metrics.subagents.failed,
+                  },
+                  idle:
+                    metrics.idle === undefined
+                      ? null
+                      : {
+                          gaps: metrics.idle.gaps,
+                          seconds: Math.round(metrics.idle.totalMs / 1000),
+                        },
+                },
           costUsd: manifest.costUsd,
           startedAt: manifest.startedAt,
           endedAt: manifest.endedAt,

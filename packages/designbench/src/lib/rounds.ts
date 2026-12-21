@@ -69,3 +69,24 @@ export const parseRounds = (value: unknown): ReadonlyArray<string> =>
         .map((id) => id.trim())
         .filter((id) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(id))
     : []
+
+/**
+ * What the picked rounds will compare, in one line for the bar above the rounds table: a prompt
+ * with nothing picked, the pair a single round makes with the one before it, or the count of
+ * several. `compared` is {@link comparisonOf} of the same picks.
+ *
+ * @example
+ *   pickedWords([], []) // "Tick a round to compare it with the one before it, or several to compare them."
+ */
+export const pickedWords = (
+  picked: ReadonlyArray<string>,
+  compared: ReadonlyArray<RoundRow>,
+): string => {
+  if (picked.length === 0)
+    return "Tick a round to compare it with the one before it, or several to compare them."
+  if (picked.length > 1) return `${compared.length} rounds, oldest first.`
+  const [only, previous] = compared.toReversed()
+  return compared.length === 2
+    ? `${only?.id} against ${previous?.id}, the round before it.`
+    : `${picked[0]} has no earlier round to compare with.`
+}
