@@ -1001,11 +1001,16 @@ describe("agents", () => {
       "Skip micro-optimization that costs readability without a measured or obvious gain",
       "comments that explain why, not what",
       "Report duplication outside them as a note",
-      "A reviewer reports duplication of logic or instructions that the change introduces, and a performance problem with its evidence",
-      "a finding blocks only when the change also makes existing behavior or performance worse, fails a gate, breaks a stated repository rule or leaves a duplicate that already disagrees with its original",
-      "otherwise it is optional, as is anything already on the base",
     ])
       expect({ part, found: rules.includes(part) }).toEqual({ part, found: true })
+    // How a reviewer ranks a quality finding loads with the methods skill, not with every specialist.
+    const findings = reference("reviewing")
+    for (const part of [
+      "duplication of logic or instructions that the change introduces, and a performance problem with its evidence",
+      "A finding blocks only when the change also makes existing behavior or performance worse, fails a gate, breaks a stated repository rule or leaves a duplicate that already disagrees with its original",
+      "otherwise it is optional, as is anything already on the base",
+    ])
+      expect({ part, found: findings.includes(part) }).toEqual({ part, found: true })
   })
 
   test("the code quality text owns the severity of duplication and performance findings, and the other texts do not restate it", () => {
@@ -1028,7 +1033,7 @@ describe("agents", () => {
         found: false,
       })
     }
-    expect(sources.mergeReady).toContain("which set their own severity")
+    expect(reference("reviewing")).toContain("whose severity Quality findings below gives")
     expect(sources.orchestration).toContain(
       "carry the severity the specialists' code quality rules give them",
     )
@@ -1036,12 +1041,10 @@ describe("agents", () => {
       const text = agent(name)?.content ?? ""
       expect({
         agent: name,
-        copies: text.split("a finding blocks only when").length - 1,
-      }).toEqual({
-        agent: name,
-        copies: judgesCode(name) ? 1 : 0,
-      })
+        copies: text.toLowerCase().split("a finding blocks only when").length - 1,
+      }).toEqual({ agent: name, copies: 0 })
     }
+    expect(reference("reviewing").toLowerCase().split("a finding blocks only when")).toHaveLength(2)
   })
 
   test("the root text says what to do with an Assignment that assignment reports does not list", () => {
@@ -1483,10 +1486,14 @@ describe("agents", () => {
     expect(reference("code-review")).toContain("git hash-object -t tree /dev/null")
     expect(reference("security-review")).toContain("the code-review reference says how to read one")
     expect(reference("code-review")).toContain("throwaway script under `/tmp`")
+    // The review report rules load with the methods skill: every reviewer reads the router, which
+    // names the reference, and no specialist carries the text in its always-loaded prompt.
+    expect(reference("reviewing")).toContain(
+      "every finding with its file and line, the concrete failure scenario and the fix, then what you checked and found fine, with no limit on the report's length",
+    )
+    expect(ownedSkill("methods")?.content).toContain("(references/reviewing.md)")
     for (const name of SPECIALISTS)
-      expect(agent(name)?.content).toContain(
-        "every finding with its file and line, the concrete failure scenario and the fix, then what it checked and found fine, with no limit on its length",
-      )
+      expect(agent(name)?.content).not.toContain("with no limit on its length")
   })
 
   test("the root briefs a review with diff file and range and sends long logs to a file", () => {

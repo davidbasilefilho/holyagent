@@ -49,7 +49,7 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
 
-Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below): its lint, tests, build and commits pick up whatever lies inside it.
 
 ## Delegating
 
@@ -96,6 +96,10 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 ## Common working rules
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with `&&` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
+
+Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
+
+Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a `.gitignore` holding `*` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -147,6 +151,8 @@ Read the detail you need to verify the result. Give the result and supporting ev
 
 Read a long instruction file, your own included, by sections with an offset and a limit. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
+Run no probe and build no tool yourself: a browser attempt, a test harness, a data check or a scratch script goes to a light Worker.operations or Worker.validation, and you judge the evidence in its report. One command that settles a single concrete question stays yours, and so do the captures the `dev-server` skill has you take for direct visual work. Your context costs the most per token and blocks every other agent while it works.
+
 After a compaction the task goes on: continue from the summary and do not redo finished work. The newest user message steers the active task and replaces it only when it clearly cancels it.
 
 After a delivery or compaction, when the next work is unrelated or context is large, say once in the final message that a new session can continue from the state and read far less; no question or counts.
@@ -171,7 +177,7 @@ The Intent states its objective and requirements, with the user's constraints ve
 
 Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the orchestration skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed, so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. With no CI the gates run here, as the `orchestration` skill says.
 
-- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
+- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it, sized by what a miss would cost: one reviewer judges sibling items that share criteria together, and a supported blocker goes back to the writer that built the item (the Review rules of the `orchestration` skill). Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
 - Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
 

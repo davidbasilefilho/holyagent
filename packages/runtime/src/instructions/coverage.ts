@@ -1501,8 +1501,8 @@ const ORCHESTRATION_COVERAGE = {
     phrase: "A whole-codebase audit names an explicit range",
   },
   "R-S-REVIEW-REPORT": {
-    section: "specialist/report.md",
-    phrase: "with no limit on its length",
+    section: "skills/methods/references/reviewing.md",
+    phrase: "with no limit on the report's length",
   },
   "R-CTX-SECTIONS": {
     section: "root/context.md",
@@ -1549,7 +1549,7 @@ const ORCHESTRATION_COVERAGE = {
     phrase: "tools, access or checks that were missing",
   },
   "R-S-FINDING-BASIS": {
-    section: "specialist/report.md",
+    section: "skills/methods/references/reviewing.md",
     phrase: "verified by running something",
   },
   "R-VISUAL-AVOID": {
@@ -2304,8 +2304,8 @@ const SKILL_MOVES_SHARED = {
     phrase: "Set each review's depth by what a miss would cost",
   },
   "R-S-REVIEW-FILE": {
-    section: "specialist/working.md",
-    phrase: "reads the target repository's `REVIEW.md` when it has one",
+    section: "skills/methods/references/reviewing.md",
+    phrase: "Read the target repository's `REVIEW.md` when it has one",
   },
   "R-TEST-CHECK": {
     section: "specialist/merge-ready.md",
@@ -2484,6 +2484,50 @@ const COUNCIL_COVERAGE = {
 } as const satisfies Record<string, Coverage>
 
 /**
+ * The rules that cut the cost of a run (review sized by the cost of a miss, one workflow wake,
+ * shell calls an auto-approver can read, a root that runs no probes, reviewer-only rules loaded
+ * with the methods skill), each carried by a phrase every family's file holds.
+ */
+const COST_COVERAGE = {
+  "R-REVIEW-SIBLINGS": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "Review sibling items together",
+  },
+  "R-REVIEW-REPAIR": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "Repair is your step after the review or workflow returns",
+  },
+  "R-WORKFLOW-ONE-WAKE": {
+    section: "root/workflows.md",
+    phrase: "so you wake once with the results instead of once per agent",
+  },
+  "R-ROOT-NO-PROBE": {
+    section: "root/context.md",
+    phrase: "Run no probe and build no tool yourself",
+  },
+  "R-SHELL-READABLE": {
+    section: "shared/records.md",
+    phrase: "so an auto-approver can read it",
+  },
+  "R-SCRATCH-INSIDE": {
+    section: "shared/records.md",
+    phrase: "one git-ignored folder inside the project",
+  },
+  "R-METHODS-REVIEWING": {
+    section: "skills/methods/SKILL.md",
+    phrase: "references/reviewing.md",
+  },
+  "R-REVIEW-MERGE-FINDINGS": {
+    section: "skills/methods/references/reviewing.md",
+    phrase: "horizontal slicing",
+  },
+  "R-QUALITY-FINDINGS": {
+    section: "skills/methods/references/reviewing.md",
+    phrase: "duplication of logic or instructions that the change introduces",
+  },
+} as const satisfies Record<string, Coverage>
+
+/**
  * Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6, and MiniMax M4
  * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from.
  */
@@ -2511,6 +2555,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...reminder("claude-5.5"),
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
+    ...COST_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["claude-5.5"],
@@ -2534,6 +2579,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...reminder("gpt-6"),
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
+    ...COST_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["gpt-6"],
@@ -2557,6 +2603,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...reminder("gpt-6.2"),
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
+    ...COST_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["gpt-6.2"],
@@ -2585,6 +2632,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...reminder("kimi-k3.1"),
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
+    ...COST_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
@@ -2599,6 +2647,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...reminder("minimax-m4"),
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
+    ...COST_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
@@ -2613,6 +2662,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...reminder("glm-5.4"),
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
+    ...COST_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],

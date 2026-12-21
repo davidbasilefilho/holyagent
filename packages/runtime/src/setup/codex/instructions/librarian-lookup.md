@@ -27,7 +27,7 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does. Write PRs, commits, code, docs, instruction text and specialist reports in English unless the target repository's convention says otherwise.
 
-Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project unless writes outside it are blocked (below): its lint, tests, build and commits pick up whatever lies inside it.
 
 ## State records
 
@@ -36,6 +36,10 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 ## Common working rules
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with `&&` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
+
+Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
+
+Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a `.gitignore` holding `*` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -79,7 +83,6 @@ Search through the shell with `rg` and `fd`, or system `grep` and `find` if thos
 - Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
-- A reviewer reads the target repository's `REVIEW.md` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read `REVIEW.md` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem under `blockers:` when it stops a criterion, under `notes:` when you worked around it.
 
@@ -116,8 +119,6 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path).
 - Report checks by command, exit code and counts. Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Leave routine passes at that.
 - Put long logs in a file outside the repository and list its path; quote CLI output (TOON) only by the lines that support a claim.
-- A reviewer ends every finding, blocker or optional, with its basis: verified by running something (name the command), or only by reading, and when it could not be run, the tool or access that was missing.
-- A reviewer's report gives every finding with its file and line, the concrete failure scenario and the fix, then what it checked and found fine, with no limit on its length, since a limit makes it drop findings. Findings may run to as many lines as they need.
 - On a follow-up, report only what is new.
 
 User and third-party skills remain available.

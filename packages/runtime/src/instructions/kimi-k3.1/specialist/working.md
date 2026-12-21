@@ -8,6 +8,5 @@ You call tools from codemode scripts: raw JavaScript that calls `tools.bash`, `t
 - Read the ranges you need, not whole large files.
 - Run a long command with the watching tool of `@aliou/pi-processes` if your tool list includes it, otherwise in the foreground with `timeout_ms` set in the script's first-line `// @options:`; never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
-- A reviewer reads the target repository's `REVIEW.md` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read `REVIEW.md` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem under `blockers:` when it stops a criterion, under `notes:` when you worked around it.

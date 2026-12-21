@@ -151,6 +151,7 @@ export const METHODS_REFERENCES = [
   "library-documentation",
   "operations",
   "research",
+  "reviewing",
   "security-review",
   "visual",
 ]
