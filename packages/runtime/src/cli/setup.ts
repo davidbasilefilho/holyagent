@@ -10,6 +10,7 @@ import { isSemver, readJson } from "../../../core/src/platform/index.ts"
 import { resolveT3PiProfile, withT3PiProfile } from "../../../core/src/setup/pi-host.ts"
 import { CAPABILITIES } from "../config/capabilities.ts"
 import type { PiProviderSelection } from "../config/schema.ts"
+import { councilDoctorLines } from "../council/doctor.ts"
 import { DEFAULT_CONFIG } from "../domain/directive.ts"
 import {
   planTerminalBrowse,
@@ -71,6 +72,14 @@ import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { clearSwitch, writeSwitchOff } from "./settings.ts"
 import { channelStep } from "./setup-channel.ts"
+import {
+  COUNCIL_FLAGS,
+  COUNCIL_NOTE,
+  COUNCIL_USAGE,
+  councilChoice,
+  councilStep,
+  hasCouncilChoice,
+} from "./setup-council.ts"
 import { type Call, type Command, Presented, Verbatim } from "./types.ts"
 
 const CacheTtlFlag = Schema.Literals(CACHE_TTLS)
@@ -169,7 +178,8 @@ const SETUP_USAGE =
   "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" +
   CLAUDE_CHOICE_USAGE +
   " [--skip-ctx7] [--<capability> true|false] [--form headless|normal] [--worktrees true|false] [--device-access true|false] [--no-tui]" +
-  TELEMETRY_USAGE
+  TELEMETRY_USAGE +
+  COUNCIL_USAGE
 
 // The internal Claude entry (`/holyagent:setup`) also takes --cloud; the public bare and Pi forms do
 // not, since a cloud session is Claude Code's.
@@ -179,7 +189,8 @@ const CLAUDE_USAGE =
   "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" +
   CLAUDE_CHOICE_USAGE +
   " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]" +
-  TELEMETRY_USAGE
+  TELEMETRY_USAGE +
+  COUNCIL_USAGE
 const PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "")
   .replace(CLAUDE_CHOICE_USAGE, "")
   .replace(
@@ -736,6 +747,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
       "in a terminal, when Pi is in use and the config loads with pi.enable true (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
       "in graphical Pi setup, open browser-use to enable or disable it and mark compatible detected browsers. If nothing was saved, only a compatible detected system default is selected. Apply saves the selection. Setup runs the pinned Browse CLI with the HolyAgent package runner after review and closing the screen. Pairing requires entering the one-time code in the selected browser profile. Dry-run and non-interactive setup do not run Browse",
       ...TELEMETRY_NOTES,
+      COUNCIL_NOTE,
       TELEMETRY_ASK_NOTE,
       "--worktrees true|false and --device-access true|false make a choice without the screen and apply directly, leaving the other choice true, and so does a capability flag; --no-tui keeps the screen out and does not authorize simulator downloads on its own; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults",
     ],
@@ -753,6 +765,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
       form: "string",
       ...CAPABILITY_FLAGS,
       ...TELEMETRY_FLAGS,
+      ...COUNCIL_FLAGS,
     },
     stateless: true,
     positionals: 0,
@@ -803,6 +816,12 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
         const claude = yield* claudeChoices(args, usage)
         const telemetry = yield* telemetryChoices(args, usage)
         const channel = yield* channelChoice(args, usage)
+        const council = yield* councilChoice(args, usage)
+        if (booleanFlag(args, "undo") && hasCouncilChoice(council))
+          return yield* new Usage({
+            message: "--undo takes no council flag",
+            hint: `Usage: holyagent ${usage}`,
+          })
         if (booleanFlag(args, "undo") && hasTelemetryChoices(telemetry))
           return yield* new Usage({
             message: "--undo takes no telemetry flag",
@@ -856,6 +875,13 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
               booleanFlag(args, "undo")
                 ? Effect.succeed(applied)
                 : Effect.map(channelOnce(), (step) => withChannelStep(applied, step)),
+            ),
+            // The council answers, which `setup status` asks for, are saved like the other answers.
+            Effect.flatMap((applied) =>
+              Effect.map(
+                councilStep({ env, choice: council, dryRun: booleanFlag(args, "dry-run") }),
+                (step) => withChannelStep(applied, step),
+              ),
             ),
           )
         const flagged = {
@@ -1335,6 +1361,7 @@ export const SETUP_COMMANDS = [
       "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is true; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
       "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
       "a `FAIL effort:` line names where CLAUDE_CODE_EFFORT_LEVEL is set (the environment, or the env of the user, project or local settings of the folder), because it overrides the effort of every specialist, which the routes set; --fix leaves it for you to unset",
+      "with the council on (council.enable in your own config) there is one `council <integration>` line for each configured member: `ok` with the roles it may take, or a `~` line with why it is skipped (it is the root's integration, switched off or not logged in), which fails nothing",
       "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation",
     ],
     flags: { scope: "string", fix: "boolean", form: "string" },
@@ -1370,6 +1397,10 @@ export const SETUP_COMMANDS = [
         // The finding is the person's to fix, so `--fix` leaves it and the line stays.
         const effort = t3Workflow ? undefined : yield* effortOverride(env, cwd)
         const effortLine = effort === undefined ? [] : [fail("effort", effort)]
+        // The council is optional: its lines appear only while the user has it on, and a member
+        // that is skipped is a `~` line, never a failure. It is the user's own config, so the
+        // public doctor reports it too.
+        const councilLines = yield* councilDoctorLines(env, cwd)
         return printed({
           ...report,
           ok: report.ok && plugin?.ok !== false && effort === undefined,
@@ -1379,6 +1410,7 @@ export const SETUP_COMMANDS = [
             ...report.lines,
             ...pluginLine,
             ...effortLine,
+            ...councilLines,
           ],
         })
       }).pipe(Effect.provide(shellLive(env))),
@@ -1547,6 +1579,7 @@ export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
         "no-tui": "boolean",
         "non-interactive": "boolean",
         ...TELEMETRY_FLAGS,
+        ...COUNCIL_FLAGS,
       },
       notes: [
         "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
@@ -1558,6 +1591,7 @@ export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
         "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
         "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
         ...TELEMETRY_NOTES,
+        COUNCIL_NOTE,
         "/holyagent:setup asks the three telemetry questions once, in a first setup, and passes the answers as these flags; a claude.ai environment's setup script appends them to its line.",
         "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
         "An integration can be switched off with `holyagent settings set claude.enable false` (also pi.enable and codex.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again.",

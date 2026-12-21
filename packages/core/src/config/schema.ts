@@ -1,5 +1,6 @@
 import { Effect, Schema, SchemaGetter } from "effect"
 
+import { CouncilRole } from "../domain/council.ts"
 import { RoleTask } from "../domain/route.ts"
 import { CODEX_ROUTES } from "../pi/codex/routes.ts"
 import { orchestrationOrder } from "../pi/domains.ts"
@@ -10,6 +11,7 @@ import { ZAI_ROUTES } from "../pi/zai/routes.ts"
 import { EvidenceDataset } from "../routing/evidence.ts"
 import { StateMode } from "../state/mode.ts"
 import { CAPABILITIES, type CapabilityFeature } from "./capabilities.ts"
+import { INTEGRATIONS } from "./integrations.ts"
 import { isMachineName, MACHINE_NAME } from "./machine-name.ts"
 import { ReleaseChannel } from "./release-channel.ts"
 import { DEFAULT_SYNC_INTERVAL, isSyncInterval, SYNC_INTERVAL_RULE } from "./sync-interval.ts"
@@ -51,6 +53,57 @@ export const IntentSettings = Schema.Struct({
 })
 /** The `intents` section of `.holyagent/config.json`. */
 export type IntentSettings = typeof IntentSettings.Type
+
+/**
+ * One member of the council: an integration whose models the root may use through that
+ * integration's own harness, and the roles it may take (`delegate`, `review`, `opine`; absent means
+ * all three, and a list that is given is not empty and names each role once). It names no model:
+ * the model of a member is what that integration has configured for the role.
+ */
+export const CouncilMember = Schema.Struct({
+  integration: Schema.Literals(INTEGRATIONS),
+  roles: Schema.optionalKey(
+    Schema.NonEmptyArray(CouncilRole).check(
+      Schema.makeFilter((roles) =>
+        new Set(roles).size === roles.length ? undefined : "a role is named once",
+      ),
+    ),
+  ),
+})
+/** One configured council member. */
+export type CouncilMember = typeof CouncilMember.Type
+
+/**
+ * The `council` section: the user's optional use of other integrations' models, each run in its own
+ * harness, for work they delegate, reviews and opinions. Off until the user turns it on, and the
+ * user's own config alone decides all of it (a repository has no control over the council; see
+ * `USER_ONLY` in `load.ts`). With it on, only the members listed here that are enabled, logged in
+ * and not the integration the root runs in take part.
+ */
+export const CouncilSettings = Schema.Struct({
+  /**
+   * Whether the council is on. Off by default: nothing that needs another subscription runs
+   * unasked.
+   */
+  enable: defaulted(Schema.Boolean, false),
+  /** The integrations that may take part and the roles each may take; one entry per integration. */
+  members: defaulted(
+    Schema.Array(CouncilMember).check(
+      Schema.makeFilter((members) => {
+        const repeated = members.find(
+          (member, at) =>
+            members.findIndex((other) => other.integration === member.integration) !== at,
+        )
+        return repeated === undefined
+          ? undefined
+          : `the council names ${repeated.integration} more than once`
+      }),
+    ),
+    [],
+  ),
+})
+/** The `council` section. */
+export type CouncilSettings = typeof CouncilSettings.Type
 
 /**
  * The model providers the `pi` section can select. `kimi-coding-global`, the default, is Pi's
@@ -474,6 +527,7 @@ export const Config = Schema.Struct({
   releaseChannel: Schema.optionalKey(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
   intents: defaulted(IntentSettings, {}),
+  council: defaulted(CouncilSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,

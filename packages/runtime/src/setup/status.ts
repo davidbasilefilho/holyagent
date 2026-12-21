@@ -1,10 +1,20 @@
 import { Effect } from "effect"
 
+import { candidates, councilConfig, memberStatuses, sessionRoot } from "../council/eligibility.ts"
 import { type Discovery, discoverTelemetryRepository } from "../telemetry/discover.ts"
 import { REPOSITORY_NAME } from "../telemetry/gh.ts"
 import { inCloudSession } from "../vcs/identity.ts"
-import { CHANNEL_QUESTION, effortOverride, setupGaps, TELEMETRY_QUESTION } from "./gaps.ts"
+import { councilDecided } from "./council.ts"
+import {
+  CHANNEL_QUESTION,
+  COUNCIL_QUESTION,
+  effortOverride,
+  setupGaps,
+  TELEMETRY_QUESTION,
+} from "./gaps.ts"
+import { INTEGRATION_LABELS, type Integration } from "./integration.ts"
 import { cloudSetupLine } from "./settings.ts"
+import { shellLive } from "./shell.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -139,6 +149,88 @@ const channelItem = (): Item => ({
   ],
 })
 
+/** The words of the roles in the council question. */
+const ROLE_WORDS =
+  "delegate (does an Assignment's work), review (checks work) and opine (helps decide direction)"
+
+const councilItem = (
+  eligible: ReadonlyArray<Integration>,
+  notOffered: ReadonlyArray<{ readonly integration: Integration; readonly reason: string }>,
+): Item => {
+  const labels = eligible.map((integration) => INTEGRATION_LABELS[integration])
+  return {
+    known: [
+      `the council is optional and off: it lets the root use the models of other integrations, each run in its own harness on that integration's own subscription, for ${ROLE_WORDS}; a member never becomes root and never dispatches`,
+      `can take part now (enabled, logged in and not this session's root): ${eligible.join(", ")}`,
+      ...notOffered.map(
+        ({ integration, reason }) => `not offered, ${INTEGRATION_LABELS[integration]}: ${reason}`,
+      ),
+      "a member's model is what its integration has configured for the equivalent role: no model is chosen here",
+    ],
+    questions: [
+      {
+        ask: "Should the root be able to use the models of other integrations as a council? It is optional, and nothing runs on another subscription unless the user asks.",
+        answers: [
+          "No, keep it off (recommended): --council false",
+          "Yes, turn it on: --council true, with the members the next question names",
+        ],
+      },
+      {
+        ask: `Which may take part, and for which roles? Ask only after a yes. ${ROLE_WORDS}`,
+        answers: [
+          `${eligible.length === 1 ? labels[0] : `All of ${labels.join(" and ")}`}, every role: --council-members ${eligible.join(",")}`,
+          ...(eligible.length > 1
+            ? eligible.map(
+                (integration) =>
+                  `Only ${INTEGRATION_LABELS[integration]}, every role: --council-members ${integration}`,
+              )
+            : []),
+          "A narrower set of roles (the user names them): --council-members <integration>:<role>+<role>,... such as codex:review+opine",
+        ],
+      },
+    ],
+    tell: [
+      "a member runs on its own subscription, so use is billed or limited there, not here",
+      "only the user's own config decides the council: no repository can turn it on, and the answers are saved as council.enable and council.members in the user's config",
+    ],
+  }
+}
+
+/**
+ * The council question and the members it skips. The question is raised only while no answer is
+ * saved (`councilDecided`) and at least one integration could take part now: enabled, logged in
+ * (each login is checked by running that integration's own status command, so this is where setup
+ * status runs processes the SessionStart check never does) and not the integration this session's
+ * root runs in. With none, nothing is asked. Once the council is on, a configured member that
+ * cannot take part is reported with its reason, and skipped.
+ */
+const councilStatus = (env: Env, cwd: string) =>
+  Effect.gen(function* () {
+    const config = yield* councilConfig(env, cwd)
+    if (config === undefined) return {}
+    const root = sessionRoot(env) ?? "claude"
+    if (yield* councilDecided(env)) {
+      // Answered: nothing is asked, and no process runs unless the council is on with members.
+      if (!config.council.enable) return {}
+      const skipped = (yield* memberStatuses({ config, env, root })).flatMap((status) =>
+        status.eligible ? [] : [{ member: status.member, reason: status.reason }],
+      )
+      return skipped.length === 0 ? {} : { skipped }
+    }
+    const found = yield* candidates({ config, env, root })
+    const eligible = found.flatMap((one) => (one.eligible ? [one.integration] : []))
+    return eligible.length === 0
+      ? {}
+      : {
+          question: councilItem(
+            eligible,
+            found.flatMap((one) =>
+              one.eligible ? [] : [{ integration: one.integration, reason: one.reason }],
+            ),
+          ),
+        }
+  }).pipe(Effect.provide(shellLive(env)))
+
 /**
  * What `setup status` reports: the open items of the one detector (see `setupGaps`), and for each
  * open question what is known, the questions with the flag that applies each answer, and the facts
@@ -156,6 +248,8 @@ export const setupStatus = (env: Env, cwd: string) =>
       ? telemetryItem(yield* discoverTelemetryRepository(env), cloud)
       : undefined
     const channel = questions.includes(CHANNEL_QUESTION) ? channelItem() : undefined
+    const { question: council, skipped: councilSkipped } = yield* councilStatus(env, cwd)
+    const asked = council === undefined ? questions : [...questions, COUNCIL_QUESTION]
     const repair =
       lacks.length === 0
         ? undefined
@@ -170,11 +264,13 @@ export const setupStatus = (env: Env, cwd: string) =>
         : []),
     ]
     return {
-      open: [...lacks, ...questions, ...(effort === undefined ? [] : ["effort override"])],
+      open: [...lacks, ...asked, ...(effort === undefined ? [] : ["effort override"])],
       ...(effort === undefined ? {} : { effort }),
       ...(repair === undefined ? {} : { repair }),
       ...(telemetry === undefined ? {} : { telemetry }),
       ...(channel === undefined ? {} : { channel }),
-      ...(questions.length === 0 ? {} : { apply }),
+      ...(council === undefined ? {} : { council }),
+      ...(councilSkipped === undefined ? {} : { councilSkipped }),
+      ...(asked.length === 0 ? {} : { apply }),
     }
   })

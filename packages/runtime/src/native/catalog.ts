@@ -61,6 +61,12 @@ const reminderResume = {
     "Resuming a parked Intent takes no user answer, but the reminder controls (snooze, park and resume) stay together in the CLI; the native tools expose none of them.",
 } as const
 
+const councilRecord = {
+  kind: "unsupported",
+  reason:
+    "Council steps are recorded only through the CLI, beside the run of the member in its own harness; run `holyagent-cli assignment council` or `holyagent-cli intent council`.",
+} as const
+
 /** Every CLI identity is classified, with unknown operations denied. */
 export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent create": supported(
@@ -101,6 +107,8 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "assignment show": supported(assignment.schemas.show, assignment.show),
   "assignment list": supported(assignment.schemas.list, assignment.list),
   "assignment snooze": reminderApproval,
+  "assignment council": councilRecord,
+  "intent council": councilRecord,
   "assignment raise": {
     kind: "unsupported",
     reason:

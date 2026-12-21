@@ -9,8 +9,10 @@ import {
   stateMode,
   status,
 } from "@holyagent/core"
+import type { CouncilReport } from "@holyagent/core/council/members.ts"
 import { Effect, Schema } from "effect"
 
+import { memberStatuses } from "../council/eligibility.ts"
 import { AssignmentState, runnerOf } from "../domain/assignment.ts"
 import { DEFAULT_CONFIG } from "../domain/directive.ts"
 import { InvalidDraft } from "../domain/errors.ts"
@@ -22,6 +24,7 @@ import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
 import { cliPiModelCatalog } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
 import { detectForm } from "../setup/form.ts"
+import { shellLive } from "../setup/shell.ts"
 import { StateMode } from "../state/mode.ts"
 import { booleanFlag, choiceFlag, requiredFlag, stringFlag } from "./args.ts"
 import { agentHostOf } from "./config.ts"
@@ -81,6 +84,14 @@ const workTreeOf = (call: Call, fromInput: string | undefined) => {
     : Effect.succeed(fromFlag ?? fromInput)
 }
 
+/**
+ * The council's part of a plan or dispatch result: the resolved launch of each member that can take
+ * part, and the members that are skipped with the reason. Both are their own lists, apart from the
+ * routing of the session's host. Nothing when the council is off.
+ */
+const councilOutput = (report: CouncilReport | undefined) =>
+  report === undefined ? {} : { council: report.members, councilSkipped: report.skipped }
+
 /** Adapts parsed CLI values to shared core operations and renders the existing views. */
 export const coreCommand = (name: string) => (call: Call) =>
   Effect.gen(function* () {
@@ -108,6 +119,11 @@ export const coreCommand = (name: string) => (call: Call) =>
           ...(host === "pi" && name === "assignment dispatch"
             ? { piModels: cliPiModelCatalog(call.cwd, call.env) }
             : {}),
+          // The login checks of the other integrations run only when the council is on.
+          council: (config) =>
+            memberStatuses({ config, env: call.env, root: host }).pipe(
+              Effect.provide(shellLive(call.env)),
+            ),
         })
       : {
           cwd: call.cwd,
@@ -221,6 +237,7 @@ export const coreCommand = (name: string) => (call: Call) =>
           effort: "effort" in started.launch ? started.launch.effort : undefined,
           workTree,
           ...("kind" in started.launch ? { routing: started.launch } : {}),
+          ...councilOutput("council" in started ? started.council : undefined),
         })
         return new WithTrailer(
           { id: started.assignment.id, state: started.assignment.state, ...directive },
@@ -393,6 +410,7 @@ export const coreCommand = (name: string) => (call: Call) =>
                 })
               : undefined,
           reason: result.reason,
+          ...councilOutput("council" in result ? result.council : undefined),
         })
       }
       case "status": {

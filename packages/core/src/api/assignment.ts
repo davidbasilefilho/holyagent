@@ -57,6 +57,7 @@ import { operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
 import { measureClaudeAgent } from "../usage/claude-agent.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
+import { councilFor } from "./council.ts"
 import { JsonReport, renderJsonReport } from "./jsonreport.ts"
 import {
   acceptanceFrom,
@@ -420,6 +421,14 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
           )
           // The refusal comes after the kept draft is committed.
           if ("over" in result) return yield* result.over
+          // The council is the user's opt-in; its members are listed apart from the routing.
+          const council = yield* councilFor(context, root, [
+            {
+              id: result.assignment.id,
+              roleTask: result.assignment.roleTask,
+              screen: result.assignment.screen,
+            },
+          ])
           // The route the thread now runs on is what its next dispatch starts from. A failed
           // write forgets the route, never the dispatch.
           if (chosen !== undefined)
@@ -437,7 +446,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               chosen.thread?.reason ??
                 "the configured providers no longer include its earlier route",
             ).pipe(Effect.ignore)
-          return result
+          return council === undefined ? result : { ...result, council }
         }),
     )
   })

@@ -18,6 +18,16 @@ export const TELEMETRY_QUESTION = "telemetry"
 /** The name of the release channel question in {@link FoundGaps.questions}. */
 export const CHANNEL_QUESTION = "release channel"
 
+/**
+ * The name of the council question in the open items of `setup status`. Unlike the other questions
+ * it is not in {@link FoundGaps.questions}, which the SessionStart hook finds without running a
+ * process: whether a member could take part depends on logins that only a command can check, so
+ * `setup status` raises it (see `setupStatus`), and only while no answer is saved
+ * (`councilDecided`). Nothing about the council is raised at session start, since it is optional
+ * and the user has to ask for it first.
+ */
+export const COUNCIL_QUESTION = "council"
+
 /** The Claude Code variable that overrides the effort of every specialist. */
 export const EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL"
 
