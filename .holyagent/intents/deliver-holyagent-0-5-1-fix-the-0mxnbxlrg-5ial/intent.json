@@ -111,7 +111,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #396 (round web-4) and #397 (render-target fallback, R-RENDER-TRY and R-RENDER-BLOCKER, squash e9023fea4). In progress: assignment-0mxx7xy8b-jkma on fix/subagent-tiers (worktree holyagent-subagent-tiers) for post-web-4 decision 1 (R-FANOUT, R-ROUTE ending) and tier use (escalation needs a recorded reason, launch hook notes an unexplained tier change, light work to light); merge origin/dev and rebuild before its PR. Remaining post-web-4 decisions arrive one at a time from the maintainer. Release PR dev to main waits for the maintainer.",
+  "status": "Merged into dev: #396 (round web-4), #397 (render-target fallback, R-RENDER-TRY and R-RENDER-BLOCKER) and #398 (R-FANOUT, R-ROUTE ending, dispatched tier kept unless `assignment raise --reason` records why, launch hook notes an unexplained raise; squash afd256158). Installed 0.5.1 plugin cannot decode records with dispatchedTier (CorruptRecord) until the next release ships; use the CLI from dev source meanwhile. Next: remaining post-web-4 decisions arrive one at a time from the maintainer (council lock and member models, ChatGPT via Pi, JSON Schemas, reconcile regenerating chunks, round 4 defects to requirements, B1, D, ideas 2 and 4). A5 (publish the Codex standalone marketplace) waits for the maintainer's own words. Release PR dev to main waits for the maintainer's yes. No open PRs.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
