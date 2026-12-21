@@ -128,7 +128,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged this period: #403, #408, #409. Open PRs to dev: #405 council base (help-text fix pushed), #410 web-v3 re-judge of web-4, #411 README/install/docs, #412 setup TUI test time limit. Committed, not pushed: feat/council-launcher (launcher plus security repair; round-2 security review running; PR after #405) and feat/benchmark-judge-web-v5 (web-v4 rubric and judge-web-v5; PR after #410). Running: blind re-judge of web-4 on judge-web-v5 through the judge kit. Next: agreement on the re-judge (iterate the judge again if still strong), merge green PRs, council instructions in six families, round web-5 on visions-v2, then the dev to main release PR, which waits for the maintainer.",
+  "status": "Merged to dev: #403, #405, #408, #409, #410, #411, #412. Open: #413 council launcher (CI pending; merge when green). Judge calibration: web-v4/judge-web-v5 re-judge of web-4 gave 8 of 20 cells (web-v3 had 10), recorded on feat/benchmark-judge-web-v5 (local); writer assignment-0mxxf2z8h-vouj is drafting web-v5/judge-web-v6 (Layout by content density, lighter Feel), then re-judge, agreement and PR. Next: council instruction text in the six families, second docs stage (root and scripts layout), round web-5 on visions-v2. The dev to main release PR waits for the maintainer.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
