@@ -174,6 +174,49 @@ export const WORKFLOWS_ENV = "HOLYAGENT_WORKFLOWS"
  */
 export const CACHE_RETENTION_ENV = "PI_CACHE_RETENTION"
 
+/**
+ * The environment variable that sets the cache retention of the specialists when HolyAgent chose
+ * the root's retention: `short` (the default, 5 minutes on Anthropic) or `long`. Specialists call
+ * the model back to back, so an hour of retention only costs them the dearer cache write, while the
+ * root waits between wakes and keeps the long retention. Pi's retention variable is shared by the
+ * whole process, so the extension applies this one to each specialist's own requests. A value the
+ * user sets wins, and a `PI_CACHE_RETENTION` the user set applies to every session unchanged.
+ */
+export const SUBAGENT_CACHE_RETENTION_ENV = "HOLYAGENT_SUBAGENT_CACHE_RETENTION"
+
+/**
+ * Drops the one-hour lifetime from every `cache_control` block of an Anthropic Messages payload,
+ * which leaves the five-minute default, and returns the new payload; `undefined` when the payload
+ * has no such block, so the request goes out as it is.
+ *
+ * @example
+ *   shortenCacheTtl({ system: [{ cache_control: { type: "ephemeral", ttl: "1h" } }] })
+ *   // { system: [{ cache_control: { type: "ephemeral" } }] }
+ */
+export const shortenCacheTtl = (payload: unknown): unknown => {
+  let changed = false
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk)
+    if (typeof value !== "object" || value === null) return value
+    const entries = Object.entries(value).flatMap(([key, inner]): Array<[string, unknown]> => {
+      if (
+        key === "cache_control" &&
+        typeof inner === "object" &&
+        inner !== null &&
+        "ttl" in inner
+      ) {
+        changed = true
+        const { ttl: _ttl, ...rest } = inner
+        return [[key, rest]]
+      }
+      return [[key, walk(inner)]]
+    })
+    return Object.fromEntries(entries)
+  }
+  const shortened = walk(payload)
+  return changed ? shortened : undefined
+}
+
 /** The name of the package's tool that launches a specialist. */
 export const AGENT_TOOL = "Agent"
 
@@ -2105,7 +2148,18 @@ export const createExtension =
           collected: Collected | undefined,
         ): BeforeAgentStartEventResult | undefined => {
           if (!child && collected?.environment !== undefined)
-            applyEnvironment(env, { ...collected.environment, [CACHE_RETENTION_ENV]: "long" }, true)
+            applyEnvironment(
+              env,
+              {
+                ...collected.environment,
+                [CACHE_RETENTION_ENV]: "long",
+                // Only when the user left the retention to HolyAgent do the specialists get their own.
+                ...(env[CACHE_RETENTION_ENV] === undefined
+                  ? { [SUBAGENT_CACHE_RETENTION_ENV]: "short" }
+                  : {}),
+              },
+              true,
+            )
           // Select from the live model, including a model the user picked after session start.
           // Without a live model, only the root can fall back to its configured model.
           const family = activePiFamily(
@@ -2170,6 +2224,13 @@ export const createExtension =
         if (held !== undefined) held[slot] = undefined
         return message === undefined ? undefined : { message }
       }
+    // A specialist keeps the five-minute cache while the root keeps the long one: both share the
+    // process's retention variable, so the child's own requests lose the hour.
+    pi.on("before_provider_request", (event) =>
+      isChild() && env[SUBAGENT_CACHE_RETENTION_ENV] === "short"
+        ? shortenCacheTtl(event.payload)
+        : undefined,
+    )
     pi.on("before_agent_start", noticeOnce("setupNotice"))
     pi.on("before_agent_start", noticeOnce("readiness"))
     // Pi loads the extension once per process and an install replaces the package in place, so the
