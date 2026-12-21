@@ -128,7 +128,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Open PR #428 (Opus 5.6 / Sonnet 5.6 root efforts, 5.6 prices, OpenAI threshold reader); merge into dev when CI is green. Round 2026-12-web-5 running (baseline arm last); it runs on Opus 5.6 (host 2.1.354) and both HolyAgent arms launched no specialist, so the sonnet-builders arm tested nothing. Then: judge blind, repeat rule, export, compare; browser-launcher follow-up PR; dev->main release PR waits for the maintainer.",
+  "status": "#428 merged into dev (96ff797: 5.6 root efforts, 5.6 prices, OpenAI and MiniMax reader fixes). Round 2026-12-web-5 done (all three arms on Opus 5.6); blind judge running. Both HolyAgent arms launched no specialist (web-4 launched 30): cause to separate (Opus 5.6, #426 cuts, tide-v3). Then: unblind, repeat rule, export, compare; browser-launcher follow-up PR; dev->main release PR waits for the maintainer.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
