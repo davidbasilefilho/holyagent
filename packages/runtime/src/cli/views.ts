@@ -4,6 +4,7 @@ import {
   roleOfAssignment,
   runnerOf,
 } from "../domain/assignment.ts"
+import type { CouncilStep } from "../domain/council.ts"
 import type { Intent } from "../domain/intent.ts"
 import { branchesOf, type Links, pullsOf } from "../domain/links.ts"
 import { type AgentUsage, usageView } from "../domain/usage.ts"
@@ -19,6 +20,25 @@ export const present = (record: Readonly<Record<string, unknown>>): Record<strin
 
 /** Text on one line: runs of whitespace become a single space. */
 export const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim()
+
+/**
+ * The council steps of a record, one row each in the order they were recorded: the member, its
+ * role, the model and effort it was asked to run, how it ended and what came back.
+ */
+export const councilView = (steps: ReadonlyArray<CouncilStep> | undefined) =>
+  steps?.map((step) =>
+    present({
+      member: step.member,
+      role: step.role,
+      provider: step.launch.provider,
+      model: step.launch.model,
+      effort: step.launch.effort,
+      outcome: step.outcome,
+      startedAt: step.startedAt,
+      finishedAt: step.finishedAt,
+      result: step.result,
+    }),
+  )
 
 /**
  * What an edit of an Intent changed, as the model reads it after `intent update`: the record's id,
@@ -60,6 +80,7 @@ export const intentView = (
     closeReason: intent.closeReason,
     snooze: intent.snooze,
     parked: intent.parked,
+    council: councilView(intent.council),
     spend: spend === undefined ? undefined : usageView(spend),
     branches: links === undefined ? undefined : branchesOf(links, intent.id),
     pulls:
@@ -132,6 +153,7 @@ export const assignmentView = (assignment: Assignment) =>
     result: assignment.result,
     spend: assignment.usage === undefined ? undefined : usageView(assignment.usage),
     snooze: assignment.snooze,
+    council: councilView(assignment.council),
     acceptance:
       assignment.acceptance === undefined
         ? undefined

@@ -2,6 +2,7 @@ import { isAbsolute } from "node:path"
 
 import { Effect, Schema } from "effect"
 
+import { CouncilStep } from "./council.ts"
 import {
   DuplicateRecord,
   InvalidDraft,
@@ -211,6 +212,12 @@ const fields = {
   usage: Schema.optionalKey(AgentUsage),
   /** The user's approved snooze of the end-of-work reminder; absent when there is none. */
   snooze: Schema.optionalKey(Snooze),
+  /**
+   * The runs of council members (other integrations' models) around this Assignment, oldest first;
+   * absent when none ran, and in records from before the council. Steps are added only by
+   * `assignment council`.
+   */
+  council: Schema.optionalKey(Schema.Array(CouncilStep)),
   createdAt: Timestamp,
 }
 
@@ -414,6 +421,7 @@ export const IMMUTABLE_ASSIGNMENT_FIELDS = {
   acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
   usage: "it is measured from the agent's transcript when the Assignment closes",
   snooze: "the reminder snooze changes only through assignment snooze",
+  council: "council steps are added only through assignment council",
   createdAt: "the creation time is a record of history",
 } as const
 

@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect"
 
 import { type Assignment, settle } from "./assignment.ts"
+import { CouncilStep } from "./council.ts"
 import {
   BaselineAlreadyRecorded,
   DuplicateRecord,
@@ -54,6 +55,12 @@ export const Intent = Schema.Struct({
   snooze: Schema.optionalKey(Snooze),
   /** The user's approval to leave the Intent open with no reminder until resumed. */
   parked: Schema.optionalKey(Parked),
+  /**
+   * The council's `opine` steps that helped set direction outside an Assignment, oldest first;
+   * absent when none ran, and in records from before the council. Steps are added only by `intent
+   * council`.
+   */
+  council: Schema.optionalKey(Schema.Array(CouncilStep)),
   createdAt: Timestamp,
 }).check(
   Schema.makeFilter((intent) =>
@@ -115,6 +122,7 @@ export const IMMUTABLE_INTENT_FIELDS = {
   createdAt: "the creation time is a record of history",
   snooze: "the reminder snooze changes only through intent snooze",
   parked: "parking changes only through intent park and intent resume",
+  council: "council steps are added only through intent council",
   goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
   baseline: "the baseline is recorded once per revision by intent baseline",
 } as const

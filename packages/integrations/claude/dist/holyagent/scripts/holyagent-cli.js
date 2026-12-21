@@ -30,23 +30,25 @@ import {
   localFile
 } from "./chunks/gq0c3gpt.js";
 import {
-  StateMode
-} from "./chunks/5cvx52b6.js";
-import"./chunks/256sfbhc.js";
-import"./chunks/d92zd4nm.js";
-import"./chunks/qyx90ddz.js";
-import {
-  currentTimeMillis,
   compareShip,
   InvalidDraft,
-  normalizedKey,
+  decodeInput,
   Text,
   Revision,
   Timestamp,
+  findIntent,
+  CouncilStep,
+  addAssignmentCouncilStep,
+  addIntentCouncilStep,
+  StateMode
+} from "./chunks/s33qzk6d.js";
+import"./chunks/256sfbhc.js";
+import"./chunks/qyx90ddz.js";
+import {
+  currentTimeMillis,
+  normalizedKey,
   CriterionKind,
   AdditionWhy,
-  decodeInput,
-  findIntent,
   IntentId,
   AssignmentId,
   MAX_SNOOZE_STOPS,
@@ -153,15 +155,15 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/sa85hq52.js";
+} from "./chunks/jyv6ffng.js";
 import {
   pathProblem,
   toPosix
 } from "./chunks/wvcssewc.js";
 import {
-  providerEnv,
-  detectForm
-} from "./chunks/3gereycj.js";
+  inCloudSession,
+  providerEnv
+} from "./chunks/jw6j1g1b.js";
 import {
   isSemver,
   readJson2,
@@ -173,9 +175,17 @@ import {
 import {
   Usage
 } from "./chunks/y0m3562v.js";
-import"./chunks/yetmqmm3.js";
+import {
+  DETAIL_CHARS,
+  outputDetail,
+  shellLive,
+  memberStatuses
+} from "./chunks/53k78ax4.js";
 import"./chunks/3j0srj4x.js";
-import"./chunks/k3xyqmjp.js";
+import"./chunks/h483w37e.js";
+import {
+  detectForm
+} from "./chunks/xh63y0k8.js";
 import"./chunks/y5x3ygdc.js";
 import {
   savedRemoteProblem,
@@ -189,9 +199,6 @@ import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
 } from "./chunks/2d3zhevm.js";
-import {
-  inCloudSession
-} from "./chunks/t89eyzan.js";
 import"./chunks/0sncb949.js";
 import {
   harnessOf,
@@ -367,6 +374,17 @@ var reconcileRows = (rows, words) => {
 };
 var present2 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
 var oneLine2 = (text) => text.replace(/\s+/g, " ").trim();
+var councilView = (steps) => steps?.map((step) => present2({
+  member: step.member,
+  role: step.role,
+  provider: step.launch.provider,
+  model: step.launch.model,
+  effort: step.launch.effort,
+  outcome: step.outcome,
+  startedAt: step.startedAt,
+  finishedAt: step.finishedAt,
+  result: step.result
+}));
 var intentChange = (intent, changed) => present2({
   id: intent.id,
   revision: intent.revision,
@@ -388,6 +406,7 @@ var intentView = (intent, links, spend) => present2({
   closeReason: intent.closeReason,
   snooze: intent.snooze,
   parked: intent.parked,
+  council: councilView(intent.council),
   spend: spend === undefined ? undefined : usageView(spend),
   branches: links === undefined ? undefined : branchesOf(links, intent.id),
   pulls: links === undefined ? undefined : pullsOf(links, intent.id).map(({ number, url, branch, base }) => present2({ number, url, branch, base }))
@@ -437,6 +456,7 @@ var assignmentView = (assignment) => present2({
   result: assignment.result,
   spend: assignment.usage === undefined ? undefined : usageView(assignment.usage),
   snooze: assignment.snooze,
+  council: councilView(assignment.council),
   acceptance: assignment.acceptance === undefined ? undefined : present2({
     revision: assignment.acceptance.revision,
     carriedFrom: assignment.acceptance.carriedFrom,
@@ -587,6 +607,18 @@ var VCS_COMMANDS = [
     }).pipe(provide(call.vcs))
   }
 ];
+var COUNCIL_STEP_SHAPE = "{member: claude|pi|codex, role: delegate|review|opine, launch: {host: <member>, provider, model, effort, profile: normal|fast, evidenceRevision?}, startedAt: <UTC time>, finishedAt?: <UTC time>, outcome: accepted|rejected|failed|stopped, result: text}";
+var COUNCIL_STEP_NOTES = [
+  "a council step is one run of a member, which is another integration's model run in its own harness (never root, never a dispatcher): member is that integration, role what it did (delegate does the work, review checks it, opine helps decide direction), launch the model and effort it was asked to run (launch.host is the member; take the values from the council list of plan or dispatch), outcome how the root judged it (accepted, rejected, failed or stopped) and result what came back or why it failed",
+  "the step is appended to the record and nothing else of it changes; unknown fields are refused. Times are UTC, such as 2026-01-02T03:04:05.000Z"
+];
+var COUNCIL_OUTPUT_NOTE = "with the council on (council.enable in your own config), `council` lists a row for each member that can take part and each role it may take: member, role, assignment (none for opine), provider, model and effort, which are what that member's integration has configured for the equivalent role (delegate the Assignment's own row, review the matching Reviewer row, opine the root row), and `councilSkipped` lists each configured member left out, with the reason (it is the root's integration, switched off or not logged in). Both lists are apart from the routing of this host; a member runs in its own harness, and the root records each run with `assignment council` or `intent council`";
+var COUNCIL_STEP_FLAGS = "--member <claude|pi|codex> --role <delegate|review|opine> --provider <name> --model <name> --effort <level> [--profile <normal|fast>] --started-at <UTC time> [--finished-at <UTC time>] --outcome <accepted|rejected|failed|stopped> --result <text>";
+var COUNCIL_FLAG_NOTES = [
+  "a council step is one run of a member, which is another integration's model run in its own harness (never root, never a dispatcher): --member is that integration, --role what it did (delegate does the work, review checks it, opine helps decide direction), --provider, --model and --effort the launch it was asked to run (take them from the council list of plan or dispatch; the launch's host is the member, and --profile is normal unless the run used fast), --outcome how you judged it and --result what came back or why it failed",
+  "the step is appended to the record and nothing else of it changes. Times are UTC, such as 2026-01-02T03:04:05.000Z; leave out --finished-at for a run that has not ended"
+];
+
 var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]";
 var DRAFT_NOTES = [
   "--role states the role the agent will have, in your own words: `--role 'security reviewer for the setup undo paths'`. It reads as a name, then ` for ` and a focus when there is one. --role-task still routes the work; without --role the role is derived from it.",
@@ -617,7 +649,7 @@ var usages = {
       "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
       "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       SHIP_NOTE,
-      "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --goal, --baseline.",
+      "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --council, --goal, --baseline.",
       ...GOAL_NOTES
     ]
   },
@@ -627,7 +659,22 @@ var usages = {
       "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
       "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
       "Only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against. A Running or finished one is refused (stop it and plan a follow-up with --follow-up-of), and so is one planned against an older revision, which can no longer be dispatched.",
-      "Never edited, and refused with the reason: --id, --role-task, --intent-id, --intent-revision, --slug, --state, --specialist, --result, --acceptance, --snooze, --created-at."
+      "Never edited, and refused with the reason: --id, --role-task, --intent-id, --intent-revision, --slug, --state, --specialist, --result, --acceptance, --snooze, --council, --created-at."
+    ]
+  },
+  "assignment council": {
+    usage: `assignment council <id> ${COUNCIL_STEP_FLAGS}`,
+    notes: [
+      ...COUNCIL_FLAG_NOTES,
+      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment edit refuses --council"
+    ]
+  },
+  "intent council": {
+    usage: `intent council [id] ${COUNCIL_STEP_FLAGS}`,
+    notes: [
+      ...COUNCIL_FLAG_NOTES,
+      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step is recorded on the Assignment it served. Only an open Intent takes one",
+      "this is the only way an Intent's council list grows; intent update refuses --council"
     ]
   },
   "intent baseline": {
@@ -1041,6 +1088,46 @@ var reportInput = (command, argv, usage) => gen(function* () {
     ...file === undefined ? {} : { reportFile: file }
   };
 });
+var COUNCIL_FLAG_SHAPE = {
+  member: one,
+  role: one,
+  provider: one,
+  model: one,
+  effort: one,
+  profile: one,
+  "started-at": one,
+  "finished-at": one,
+  outcome: one,
+  result: one
+};
+var councilInput = (command, argv, usage) => gen(function* () {
+  const args = yield* readAgentFlags(argv, COUNCIL_FLAG_SHAPE, usage);
+  const [id, ...extra] = args.positionals;
+  if (extra.length > 0 || command === "assignment council" && id === undefined)
+    return yield* invalid(usage, command === "assignment council" ? "Supply exactly one Assignment id" : "Unexpected positional arguments. Give at most one Intent id.");
+  const required = (flag) => {
+    const given = value(args, flag);
+    return given === undefined ? invalid(usage, `Missing --${flag}`) : succeed3(given);
+  };
+  const member = yield* required("member");
+  const finishedAt = value(args, "finished-at");
+  const step = {
+    member,
+    role: yield* required("role"),
+    launch: {
+      host: member,
+      provider: yield* required("provider"),
+      model: yield* required("model"),
+      effort: yield* required("effort"),
+      profile: value(args, "profile") ?? "normal"
+    },
+    startedAt: yield* required("started-at"),
+    ...finishedAt === undefined ? {} : { finishedAt },
+    outcome: yield* required("outcome"),
+    result: yield* required("result")
+  };
+  return { argv: id === undefined ? [] : [id], input: yield* decode2(CouncilStep, step, usage) };
+});
 var adaptAgentInput = (path, argv) => {
   const command = path.join(" ");
   const help = agentInputHelp(path);
@@ -1048,6 +1135,8 @@ var adaptAgentInput = (path, argv) => {
     return succeed3({ argv });
   if (command === "intent baseline")
     return baselineInput(argv, help.usage);
+  if (command === "assignment council" || command === "intent council")
+    return councilInput(command, argv, help.usage);
   if (path[0] === "intent")
     return intentInput(command, argv, help.usage);
   if (command === "assignment edit")
@@ -1064,21 +1153,6 @@ var createStateModeNotice = (context) => gen(function* () {
   const only = yield* list2(context, {}).pipe(map3((found) => found.intents.length <= 1), orElseSucceed(() => false));
   return only ? CREATE_STATE_MODE_NOTICE : undefined;
 });
-var DETAIL_CHARS = 400;
-
-class ProviderNotReady extends TaggedError("ProviderNotReady") {
-  get message() {
-    return `Provider ${this.provider} is not ready. ${this.fix}.`;
-  }
-}
-
-class ProviderInvalid extends TaggedError("ProviderInvalid") {
-  get message() {
-    return `Provider ${this.provider} is invalid: ${this.detail}`;
-  }
-}
-var outputDetail = ({ stdout, stderr }, fallback) => [stderr.trim(), stdout.trim()].filter(Boolean).join(`
-`).slice(0, DETAIL_CHARS) || fallback;
 
 class CatalogUnavailable extends TaggedError("CatalogUnavailable") {
   get message() {
@@ -1316,6 +1390,7 @@ var workTreeOf = (call, fromInput) => {
     hint: "Give the work tree once."
   })) : succeed3(fromFlag ?? fromInput);
 };
+var councilOutput = (report) => report === undefined ? {} : { council: report.members, councilSkipped: report.skipped };
 var coreCommand = (name) => (call) => gen(function* () {
   const needsHost = [
     "assignment dispatch",
@@ -1335,7 +1410,8 @@ var coreCommand = (name) => (call) => gen(function* () {
     host,
     authorize: () => true,
     firstPass,
-    ...host === "pi" && name === "assignment dispatch" ? { piModels: cliPiModelCatalog(call.cwd, call.env) } : {}
+    ...host === "pi" && name === "assignment dispatch" ? { piModels: cliPiModelCatalog(call.cwd, call.env) } : {},
+    council: (config) => memberStatuses({ config, env: call.env, root: host }).pipe(provide(shellLive(call.env)))
   }) : {
     cwd: call.cwd,
     env: call.env,
@@ -1422,7 +1498,8 @@ var coreCommand = (name) => (call) => gen(function* () {
         model: "model" in started.launch ? started.launch.model : undefined,
         effort: "effort" in started.launch ? started.launch.effort : undefined,
         workTree,
-        ..."kind" in started.launch ? { routing: started.launch } : {}
+        ..."kind" in started.launch ? { routing: started.launch } : {},
+        ...councilOutput("council" in started ? started.council : undefined)
       });
       return new WithTrailer({ id: started.assignment.id, state: started.assignment.state, ...directive }, "prompt", started.prompt);
     }
@@ -1534,7 +1611,8 @@ var coreCommand = (name) => (call) => gen(function* () {
           parallel: result.fallback.assignmentIds.length > 1 ? true : undefined,
           afterwards: result.fallback.afterwards
         }) : undefined,
-        reason: result.reason
+        reason: result.reason,
+        ...councilOutput("council" in result ? result.council : undefined)
       });
     }
     case "status": {
@@ -1620,11 +1698,12 @@ var EDIT_NOTES = [
   "only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against, so a Running or finished one is refused (stop it and plan a follow-up with followUpOf), and so is one planned against an older revision, which can no longer be dispatched",
   "every field and list item is edited on its own, several in one call, applied together or not at all; give only what changes. A list takes add (appended in order), remove (a number is a position counted from 1, a string is the item's exact text) and replace (the item at a position); positions refer to the list as it was before the call. An edit that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused",
   "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
-  "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
+  "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze, council and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
 ];
 var WORK_TREE_NOTE = "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the command's own work tree is used";
 var DISPATCH_NOTES = [
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
+  COUNCIL_OUTPUT_NOTE,
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
 var launchRoute = (words) => words.workflowTool === undefined ? `to the ${words.agentTool} tool` : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`;
@@ -1659,6 +1738,7 @@ var RECORD_USAGE = "assignment record <id> (--agent <agentId> [--type <agentType
 var CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]";
 var LIST_USAGE = "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]";
 var RAISE_USAGE = "assignment raise <id> --reason <text>";
+var COUNCIL_USAGE = "assignment council <id> [--input <json>]";
 var REPORTS_USAGE = "assignment reports <journal.jsonl>";
 var ASSIGNMENT_COMMANDS = [
   {
@@ -1752,6 +1832,28 @@ var ASSIGNMENT_COMMANDS = [
         state: assignment.state,
         dispatchedTier: assignment.specialist?.dispatchedTier,
         raiseReason: assignment.specialist?.raiseReason
+      });
+    })
+  },
+  {
+    path: ["assignment", "council"],
+    usage: COUNCIL_USAGE,
+    summary: "Record one run of a council member (delegate, review or opine) on an Assignment, from the step it was asked to run",
+    input: COUNCIL_STEP_SHAPE,
+    notes: [
+      ...COUNCIL_STEP_NOTES,
+      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment edit refuses it"
+    ],
+    flags: { input: "string" },
+    positionals: 1,
+    run: (call) => gen(function* () {
+      const step = yield* call.input(CouncilStep);
+      const id = call.args.positionals[0] ?? "";
+      const { assignment } = yield* call.update((snapshot) => addAssignmentCouncilStep(snapshot.project, id, step));
+      return present2({
+        id: assignment.id,
+        state: assignment.state,
+        council: councilView(assignment.council)
       });
     })
   },
@@ -1880,7 +1982,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/2sxnz0n0.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/rqxfbs5j.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2871,6 +2973,7 @@ var resolveIntent = (snapshot) => {
 };
 var nowIso = currentTimeMillis.pipe(map3((ms) => new Date(ms).toISOString()));
 var SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's words>";
+var COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]";
 var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer <the user's words>";
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
 var DROP_USAGE = "intent drop --user-request <the user's words>";
@@ -2939,7 +3042,7 @@ var INTENT_COMMANDS = [
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
       "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
       "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
-      "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
+      "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, council (intent council), goal and baseline (intent baseline)",
       "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
       SHIP_NOTE2,
       ...GOAL_NOTES2
@@ -3086,6 +3189,33 @@ var INTENT_COMMANDS = [
     positionals: 1,
     core: true,
     run: coreCommand("intent use")
+  },
+  {
+    path: ["intent", "council"],
+    usage: COUNCIL_INTENT_USAGE,
+    summary: "Record one opine run of a council member that helped set direction on the Intent named, else the one in use",
+    input: COUNCIL_STEP_SHAPE,
+    notes: [
+      ...COUNCIL_STEP_NOTES,
+      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step is recorded on the Assignment it served. Only an open Intent takes one",
+      "this is the only way an Intent's council list grows; intent update refuses it"
+    ],
+    flags: { input: "string" },
+    positionals: 1,
+    optional: true,
+    run: (call) => gen(function* () {
+      const step = yield* call.input(CouncilStep);
+      const id = call.args.positionals[0];
+      const { intent } = yield* call.update((snapshot) => gen(function* () {
+        const target = id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
+        return yield* addIntentCouncilStep(snapshot.project, target.id, step);
+      }));
+      return present2({
+        id: intent.id,
+        state: intent.state,
+        council: councilView(intent.council)
+      });
+    })
   }
 ];
 var ASSIGNMENT_SNOOZE_COMMANDS = [
@@ -3227,7 +3357,11 @@ var MIGRATE_COMMANDS = [
   }
 ];
 
-var planNotes = (words) => words.workflowTool === undefined ? [
+var planNotes = (words) => [
+  ...planActionNotes(words),
+  COUNCIL_OUTPUT_NOTE
+];
+var planActionNotes = (words) => words.workflowTool === undefined ? [
   "`subagent` launches the `assignments` directly, together when `parallel` is true. Use `assignment dispatch` for each agent and prompt",
   ...words.launchNote === undefined ? [] : [words.launchNote]
 ] : [
@@ -3283,7 +3417,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/vhqhjya9.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/e30dg7c8.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat } from "fs/promises";
@@ -3743,7 +3877,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname4, join as join4 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/1hrcm85b.js")),
+  promise(() => import("./chunks/rqx51xjr.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/n68bxfmm.js"));

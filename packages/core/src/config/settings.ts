@@ -97,6 +97,7 @@ export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
   { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
   { name: "vcs", title: "Version control: commit and state settings" },
   { name: "intents", title: "Intents: whether they need a ship timing" },
+  { name: "council", title: "Council: other integrations' models, used only when you turn it on" },
   { name: "routing", title: "Routing evidence and the declared model candidates" },
 ]
 
@@ -207,6 +208,14 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   [
     "intents.requireShip",
     "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default",
+  ],
+  [
+    "council.enable",
+    "Whether the council is on: other integrations' models (Claude Code, Codex, Pi) run in their own harness to do delegated work, review it or give an opinion; false by default, and only your own config decides it",
+  ],
+  [
+    "council.members",
+    'The integrations that may take part, as a JSON list of {"integration": "claude"|"pi"|"codex", "roles"?: ["delegate", "review", "opine"]} (no roles means all three), one entry per integration; a member counts only while its integration is enabled and logged in and it is not the integration the root runs in, and its model is what that integration has configured for the role',
   ],
   [
     "claude.enable",
