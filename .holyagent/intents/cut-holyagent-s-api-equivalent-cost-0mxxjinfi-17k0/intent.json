@@ -10,7 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Running: CLI writer (P4 render detect, P6 close from agent, P8 batch dispatch and synonyms), cache writer (P2 5-minute specialist cache). Ready to dispatch after #418 merges: instruction writer (P1, P3, P5, P7, P9) and design-skills writer. After #419: benchmark repeats rule and P10 Sonnet-builder arm. Trial: round web-5.",
+  "status": "Approved P1-P10 and the repeats rule (2nd run when the gap < 50). Merged: #417 turn sums, #418 council, #419 gates in prompt. Open: #420 benchmark metrics (test count fixed), #421 designbench UI, #422 install follows channel. Running: CLI cost (P4/P6/P8), cache TTL (P2), instruction cost (P1/P3/P5/P7/P9), design-skills UX. Next: benchmark wave (repeats rule, P10 Sonnet arm, transcripts, render env, judge commit, Grep) after #420/#421 merge, then round web-5 against the web-4 cost baseline.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
