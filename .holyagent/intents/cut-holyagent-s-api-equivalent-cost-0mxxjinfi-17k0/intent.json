@@ -63,7 +63,13 @@
     "issued": 7,
     "assumptions": [
       "The next web round (web-5) is the trial that measures the change; savings estimated from web-4 are not results until it runs."
-    ]
+    ],
+    "baseline": {
+      "summary": "Round 2026-12-web-4 at e05330150: HolyAgent $58.29 API-equivalent, 64.0 min wall (24.9 active), 220 turns, 907 model calls, judge 763, human 665; baseline $36.19, 40.6 min (12.9 active), 95 turns, 477 calls, judge 801. 71% of the extra cost was the five-vision review and repair round with no render.",
+      "evidence": "benchmark/rounds/2026-12-web-4",
+      "revision": 1,
+      "at": "2026-12-21T17:20:00.548Z"
+    }
   },
   "createdAt": "2026-12-21T17:19:53.886Z"
 }
