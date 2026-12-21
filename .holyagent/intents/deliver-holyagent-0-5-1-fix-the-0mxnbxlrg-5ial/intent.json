@@ -116,7 +116,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #396, #397, #398. Building today's confirmed decisions before the release: the council (config with global-only enable, members, eligibility, setup question, member model from the configured role route, delegate/review/opine roles in and out of hillclimb, cross-harness launch with read-only review and opine and delegate in its own worktree, CouncilStep records), A5 (publish the Codex standalone marketplace) and B1 (version-control in the standalone delivery plugin). Then round web-5 to check render and tiers, then the release PR dev to main for the maintainer's yes. Undecided and not built: ideas 2 and 4, JSON Schemas, reconcile rebuild, round 4 defects 2 to 4. bun-stack-prefs is fixed after 0.5.1 in the skills repository. Installed 0.5.1 plugin cannot decode records with dispatchedTier; use the CLI from dev source (worktree holyagent-dev-cli).",
+  "status": "Merged into dev: #396, #397, #398. Open: #399 (designbench right-button area drag, CI running). In progress: designbench human groups without Brief (writer finishing the export of four-group person files), A5 Codex marketplace, B1 version-control in delivery, council foundation (council settings user-only per the maintainer). Next for the council: cross-harness launcher with security review, instruction text. Then round web-5, then the release PR dev to main for the maintainer's yes. Undecided and not built: ideas 2 and 4, JSON Schemas, reconcile rebuild, round 4 defects 2 to 4. Installed 0.5.1 plugin cannot decode records with dispatchedTier; use the CLI from dev source (worktree holyagent-dev-cli).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
