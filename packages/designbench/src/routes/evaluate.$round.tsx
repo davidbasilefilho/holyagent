@@ -11,6 +11,8 @@ import {
   IconLayoutColumns,
   IconLayoutSidebarRightCollapse,
   IconLayoutSidebarRightExpand,
+  IconPencil,
+  IconPointer,
   IconTrash,
 } from "@tabler/icons-react"
 import { useHotkeys } from "@tanstack/react-hotkeys"
@@ -20,7 +22,13 @@ import { Activity, useRef, useState, ViewTransition } from "react"
 import { Critique } from "../components/evaluate/critique.tsx"
 import type { Passage } from "../components/evaluate/critique.tsx"
 import { evaluationHints } from "../components/evaluate/hints.ts"
-import { judgedLines, judgedPoints, nextOpen, visionEntries } from "../components/evaluate/model.ts"
+import {
+  holdGroup,
+  judgedLines,
+  judgedPoints,
+  nextOpen,
+  visionEntries,
+} from "../components/evaluate/model.ts"
 import { KIND_ICONS, NotePopover } from "../components/evaluate/note-popover.tsx"
 import type { NoteDraft } from "../components/evaluate/note-popover.tsx"
 import { ProgressSheet } from "../components/evaluate/progress.tsx"
@@ -96,8 +104,6 @@ export const Route = createFileRoute("/evaluate/$round")({
   component: EvaluatePage,
 })
 
-/** How long a group stays in view once it is scored before the next one slides in. */
-const ADVANCE_MS = 480
 /** The gap around the floating tools, and the room the toolbar takes above the design. */
 const GAP = 12
 const TOOLBAR = 64
@@ -139,6 +145,11 @@ function EvaluatePage() {
   const [about, setAbout] = useState<Reply | undefined>(undefined)
   const [anchor, setAnchor] = useState<Anchor | undefined>(undefined)
   const [awaiting, setAwaiting] = useState<Passage | undefined>(undefined)
+  // Where annotating is on: a group of a vision of a round. Any other group is off, so every group
+  // opens with the design free for the evaluator to use before they note anything.
+  const [annotatingAt, setAnnotatingAt] = useState<string | undefined>(undefined)
+  // The saved note being edited in the panel.
+  const [editing, setEditing] = useState<string | undefined>(undefined)
   // Where the design in view is scrolled to, so a baseline opened later starts at the same place.
   const scrolled = useRef({ x: 0, y: 0 })
 
@@ -174,6 +185,7 @@ function EvaluatePage() {
   const index = asked === -1 ? limit : Math.min(asked, limit)
   const group = HUMAN_GROUPS[index] ?? GROUPS[0]
   const next = nextOpen(entries, EVALUATED, search.vision)
+  const annotating = annotatingAt === `${id}:${search.vision}:${group.id}`
 
   const target: Target | undefined =
     run === undefined
@@ -256,42 +268,43 @@ function EvaluatePage() {
     go({ group: HUMAN_GROUP_IDS[bounded] ?? group.id })
   }
 
-  /** Moves on to the next group after a short pause, unless the evaluator has moved on by then. */
-  const advance = () => {
-    if (index >= HUMAN_GROUP_IDS.length - 1) return
-    const from = group.id
-    const to = HUMAN_GROUP_IDS[index + 1] ?? from
-    window.setTimeout(() => {
-      stepping("forward")
-      void navigate({
-        search: (current) =>
-          current.group === undefined || current.group === from
-            ? { ...current, group: to }
-            : current,
-        replace: true,
-      })
-    }, ADVANCE_MS)
+  /**
+   * Keeps the group in view once it is scored: without `group` in the address the page follows the
+   * first unscored group, which a score moves on.
+   */
+  const stay = () => {
+    const held = holdGroup(search.group, group.id)
+    if (held !== undefined) go(held)
   }
 
   const rate = (value: number) => {
     if (target === undefined || !canWrite) return
+    stay()
     evaluator.setStars(target, value, writer)
   }
 
   const compare = (value: Versus) => {
     if (target === undefined || !canWrite || stars === null) return
-    const fresh = versus === undefined
+    stay()
     evaluator.setVersus(target, value, writer)
-    // A first mark completes the group: it stays in view for a moment, then the next one slides in.
-    if (fresh) advance()
   }
 
-  useHotkeys(
-    (["0", "1", "2", "3", "4", "5"] as const).map((key) => ({
+  /** Turns note creation on or off for this group; off hands the design back untouched. */
+  const annotate = (on: boolean) => {
+    if (on && !canWrite) return
+    setAnnotatingAt(on ? `${id}:${search.vision}:${group.id}` : undefined)
+    if (on) return
+    setNoteOpen(false)
+    setAwaiting(undefined)
+  }
+
+  useHotkeys([
+    ...(["0", "1", "2", "3", "4", "5"] as const).map((key) => ({
       hotkey: key,
       callback: () => rate(Number(key)),
     })),
-  )
+    { hotkey: "A", callback: () => annotate(!annotating) },
+  ])
 
   /** Opens the note form for what was picked, where the gesture ended; a reader is told why not. */
   const beginNote = (pick: Pick, at: Anchor) => {
@@ -310,8 +323,22 @@ function EvaluatePage() {
     setNoteOpen(true)
   }
 
+  /** Opens the note of a pin clicked on the design for editing in the panel, in its own group. */
+  const editPin = (noteId: string) => {
+    const note = mine.find((row) => row.id === noteId)
+    if (note === undefined) return
+    const owner = HUMAN_GROUP_IDS.findIndex((candidate) => candidate === groupOf(note.criterion))
+    setNoteOpen(false)
+    setEditing(noteId)
+    setPanelOpen(true)
+    setSheetUp(true)
+    if (owner !== -1 && owner !== index) step(owner)
+  }
+
   const frame = useFrame({
     marks,
+    annotating,
+    onPin: editPin,
     onPick: (pick: Pick) => {
       const rect = frame.ref.current?.getBoundingClientRect()
       const scale = rect === undefined ? 1 : rect.width / frameWidth
@@ -335,7 +362,6 @@ function EvaluatePage() {
   })
   const other = useFrame({
     marks: [],
-    passive: true,
     onPick: () => undefined,
     onEscape: () => undefined,
     onScroll: (x: number, y: number) => {
@@ -478,6 +504,7 @@ function EvaluatePage() {
             baselineHeading={baselinePick}
             marks={areaMarks}
             draft={noteOpen ? draft?.pick.region : undefined}
+            annotating={annotating}
             onArea={(area: Area, at) =>
               beginNote(
                 {
@@ -783,6 +810,7 @@ function EvaluatePage() {
                 onReply={reply}
                 onPoint={(passage) => {
                   setAwaiting(passage)
+                  annotate(true)
                   setSheetUp(false)
                 }}
               />
@@ -793,17 +821,35 @@ function EvaluatePage() {
                     Notes
                     <span className="ml-2 font-normal t-num text-ink-3">{here.length}</span>
                   </h3>
-                  <Hint label={`Add a note on the ${hints.whole.toLowerCase()}`}>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Add a note on the ${hints.whole.toLowerCase()}`}
-                      disabled={!canWrite}
-                      onClick={(event) => wholePage(event.currentTarget)}
-                      className="-mr-1.5">
-                      <IconFilePlus aria-hidden size={18} />
-                    </Button>
-                  </Hint>
+                  <div className="-mr-1.5 flex items-center gap-1">
+                    <Hint
+                      label={
+                        annotating
+                          ? "Turn annotation off to use the design again"
+                          : "Turn annotation on to note the design"
+                      }>
+                      <Button
+                        variant={annotating ? "primary" : "quiet"}
+                        size="sm"
+                        aria-pressed={annotating}
+                        aria-keyshortcuts="A"
+                        disabled={!canWrite}
+                        onClick={() => annotate(!annotating)}>
+                        <IconPointer aria-hidden size={16} />
+                        Annotate
+                      </Button>
+                    </Hint>
+                    <Hint label={`Add a note on the ${hints.whole.toLowerCase()}`}>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Add a note on the ${hints.whole.toLowerCase()}`}
+                        disabled={!canWrite}
+                        onClick={(event) => wholePage(event.currentTarget)}>
+                        <IconFilePlus aria-hidden size={18} />
+                      </Button>
+                    </Hint>
+                  </div>
                 </div>
                 <p className={cn("t-body text-ink-2", here.length > 0 && "hidden")}>
                   {hints.notes}
@@ -815,6 +861,13 @@ function EvaluatePage() {
                         note={note}
                         number={mine.indexOf(note) + 1}
                         disabled={!canWrite}
+                        editing={editing === note.id}
+                        onEdit={() => setEditing(note.id)}
+                        onSave={(text) => {
+                          evaluator.editNote(note.id, text)
+                          setEditing(undefined)
+                        }}
+                        onCancel={() => setEditing(undefined)}
                         onReveal={() => frame.post({ type: "reveal", id: note.id })}
                         onRemove={() => evaluator.removeNote(note.id)}
                       />
@@ -850,17 +903,84 @@ function EvaluatePage() {
   )
 }
 
-/** One saved note: its pin number on the design, what it is on, its words, and a way to delete it. */
+/** The words of a saved note as a form: Ctrl or Cmd with Enter saves, Escape puts it back. */
+function NoteEditor({
+  note,
+  onSave,
+  onCancel,
+}: {
+  readonly note: NoteRow
+  readonly onSave: (text: string) => void
+  readonly onCancel: () => void
+}) {
+  const [text, setText] = useState(note.note)
+  const save = () => {
+    const words = text.trim()
+    if (words !== "") onSave(words)
+  }
+  return (
+    <form
+      className="relative z-[1] flex flex-col gap-2 py-1"
+      onSubmit={(event) => {
+        event.preventDefault()
+        save()
+      }}>
+      <label className="sr-only" htmlFor={`edit-${note.id}`}>
+        Edit the note on {note.element}
+      </label>
+      <textarea
+        id={`edit-${note.id}`}
+        autoFocus
+        ref={(field) => field?.setSelectionRange(field.value.length, field.value.length)}
+        rows={3}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault()
+            onCancel()
+          }
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault()
+            save()
+          }
+        }}
+        className="field-sizing-content min-h-20 w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 t-body text-ink outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25"
+      />
+      <div className="flex items-center justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" variant="primary" size="sm" disabled={text.trim() === ""}>
+          Save note
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+/**
+ * One saved note: its pin number on the design, what it is on, its words, and a way to edit or
+ * delete it. While `editing`, its words are a form in place.
+ */
 function SavedNote({
   note,
   number,
   disabled,
+  editing,
+  onEdit,
+  onSave,
+  onCancel,
   onReveal,
   onRemove,
 }: {
   readonly note: NoteRow
   readonly number: number
   readonly disabled: boolean
+  readonly editing: boolean
+  readonly onEdit: () => void
+  readonly onSave: (text: string) => void
+  readonly onCancel: () => void
   readonly onReveal: () => void
   readonly onRemove: () => void
 }) {
@@ -883,7 +1003,9 @@ function SavedNote({
           <Icon aria-hidden size={14} className="shrink-0 text-ink-2" />
           <span className="truncate">{note.element}</span>
         </button>
-        <p className="t-body">{note.note}</p>
+        <p className={cn("t-body", editing && "hidden")}>{note.note}</p>
+        {/* mount-exception: each edit starts from the saved words, with focus in the field */}
+        {editing ? <NoteEditor note={note} onSave={onSave} onCancel={onCancel} /> : null}
         <p
           className={cn(
             "line-clamp-2 t-label font-normal text-ink-3",
@@ -892,6 +1014,15 @@ function SavedNote({
           Answers “{note.about?.quote}”
         </p>
       </div>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        disabled={disabled || editing}
+        aria-label={`Edit the note on ${note.element}`}
+        onClick={onEdit}
+        className="relative z-[1] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100">
+        <IconPencil aria-hidden size={16} />
+      </Button>
       <Popover
         title="Delete this note?"
         side="left"

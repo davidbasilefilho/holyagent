@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 
+import { Effect } from "effect"
+
 import { ROOT_SECTIONS } from "../../../integrations/claude/src/agents.ts"
 import { PI_ROOT_CORE, PI_ROOT_PLACEHOLDER } from "../../src/hooks/pi-context.ts"
-import { INSTRUCTIONS_PATH } from "../../src/instructions/skills.ts"
+import { forVariant, INSTRUCTIONS_PATH } from "../../src/instructions/skills.ts"
 import { CAPABILITIES, inventory } from "../../src/native/catalog.ts"
 import { PI_ROOT_PROMPT, PI_ROOT_PROMPTS, PI_ROOT_SECTIONS } from "../../src/pi/root-prompt.ts"
 
@@ -38,11 +40,10 @@ describe("the Pi root prompt", () => {
       expect(prompt).toContain(
         "`version-control` skill before the first branch or worktree, commit",
       )
+      // The source carries both the HolyAgent and the standalone copy, so read the HolyAgent one.
+      const source = join(ROOT_FOLDER, "..", "..", family, "skills", "version-control", "SKILL.md")
       expect(
-        readFileSync(
-          join(ROOT_FOLDER, "..", "..", family, "skills", "version-control", "SKILL.md"),
-          "utf8",
-        ),
+        Effect.runSync(forVariant(readFileSync(source, "utf8"), "holyagent", source)),
       ).toContain("exact paths for authorized direct edits or accepted Assignments")
       expect(prompt).toContain("A validated vulnerability introduced or worsened")
       expect(prompt).not.toMatch(

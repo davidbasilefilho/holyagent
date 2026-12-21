@@ -32,7 +32,7 @@ describe("the Pi standalone skills package", () => {
     expect(PI_FAMILY).toBe("kimi-k3.1")
   })
 
-  test("ships all nine standalone skills and a description that names all four themes", () => {
+  test("ships all ten standalone skills and a description that names all four themes", () => {
     const skills = generated.flatMap(
       ({ path }) => /\/skills\/([^/]+)\/SKILL\.md$/.exec(path)?.[1] ?? [],
     )
@@ -46,6 +46,7 @@ describe("the Pi standalone skills package", () => {
         "mobile-design",
         "tui-design",
         "user-busy",
+        "version-control",
         "web-design",
       ].toSorted(),
     )

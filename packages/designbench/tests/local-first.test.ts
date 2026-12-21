@@ -8,7 +8,7 @@ import { createApiClient, WriteFailed } from "../src/db/api.ts"
 import { createCollections } from "../src/db/collections.ts"
 import type { RoundRow } from "../src/shared/data.ts"
 import { scoreKey } from "../src/shared/evaluation.ts"
-import type { ScoreRow } from "../src/shared/evaluation.ts"
+import type { NoteRow, ScoreRow } from "../src/shared/evaluation.ts"
 
 /** The browser database handle of the persistence package, over `bun:sqlite` instead of OPFS. */
 const memoryDatabase = () => {
@@ -39,18 +39,21 @@ const round = (id: string): RoundRow => ({
 const site = (state: {
   rounds: Array<RoundRow>
   scores: Array<ScoreRow>
+  notes?: Array<NoteRow>
   refuse?: { status: number; error: string }
   offline?: boolean
   hold?: boolean
 }) => {
   const requests: Array<string> = []
   const respond = async (input: string, init?: RequestInit): Promise<Response> => {
-    requests.push(`${init?.method ?? "GET"} ${input}`)
+    requests.push(
+      `${init?.method ?? "GET"} ${input}${typeof init?.body === "string" ? ` ${init.body}` : ""}`,
+    )
     if (state.offline) throw new TypeError("offline")
     if (state.hold) return new Promise<Response>(() => {})
     if (input === "/data/rounds.json") return Response.json(state.rounds)
     if (input.startsWith("/data/")) return Response.json([])
-    if (input === "/api/notes") return Response.json([])
+    if (input === "/api/notes") return Response.json(state.notes ?? [])
     if (input === "/api/scores" && (init?.method ?? "GET") === "GET")
       return Response.json(state.scores)
     if ((init?.method ?? "GET") === "GET") return Response.json({})
@@ -204,6 +207,39 @@ describe("the evaluator's writes are optimistic", () => {
     expect(visit.collections.humanScores.get(row(400).id)?.score).toBe(1000)
     await transaction.when("settled").catch(() => undefined)
     expect(visit.collections.humanScores.get(row(400).id)?.score).toBe(400)
+    visit.restore()
+  })
+
+  test("an edit to a note shows at once and goes out as its new words alone", async () => {
+    const saved: NoteRow = {
+      id: "39467981:2026-12-web-2:holyagent:1:n1",
+      noteId: "n1",
+      evaluator: "39467981",
+      round: "2026-12-web-2",
+      condition: "holyagent",
+      runId: "holyagent-web-r1",
+      vision: 1,
+      criterion: "look",
+      element: 'Button "Start"',
+      note: "Too small.",
+      widths: [1280],
+      region: { x: 1, y: 2, width: 3, height: 4 },
+      selector: "button",
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const network = site({ rounds: [], scores: [], notes: [saved] })
+    const visit = collectionsOver(memoryDatabase(), network.respond)
+    await readyOrTimeout(visit.collections.humanNotes, 3000)
+    const transaction = visit.collections.humanNotes.update(saved.id, (draft) => {
+      draft.note = "Too small to hit."
+    })
+    expect(visit.collections.humanNotes.get(saved.id)?.note).toBe("Too small to hit.")
+    await transaction.when("settled")
+    const written = network.requests.filter((request) => !request.startsWith("GET "))
+    expect(written).toEqual([
+      `PATCH /api/notes/${encodeURIComponent(saved.id)} {"note":"Too small to hit."}`,
+    ])
     visit.restore()
   })
 

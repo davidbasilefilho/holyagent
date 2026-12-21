@@ -2065,10 +2065,10 @@ const REVISED: Readonly<
 }
 
 /**
- * The standalone copies of the dev-server, user-busy and instruction-writing skills, by family. The
- * first two read the same in every family; the writing guidance names the host's own settings in
- * the words of each family's text. Their text is marked standalone-only in the family's source, so
- * the source file carries it and the HolyAgent plugin copy does not.
+ * The standalone copies of the dev-server, user-busy, version-control and instruction-writing
+ * skills, by family. The first three read the same in every family; the writing guidance names the
+ * host's own settings in the words of each family's text. Their text is marked standalone-only in
+ * the family's source, so the source file carries it and the HolyAgent plugin copy does not.
  */
 const standaloneSkills = (family: string, writing: string): Record<string, Coverage> => {
   const source = (skill: string): string =>
@@ -2079,6 +2079,10 @@ const standaloneSkills = (family: string, writing: string): Record<string, Cover
       phrase: "Capture and inspect from that target, and tell anyone else who inspects the work",
     },
     "R-BUSY-STANDALONE": { carriedBy: source("user-busy"), phrase: "The host's and the user's" },
+    "R-VCS-STANDALONE": {
+      carriedBy: source("version-control"),
+      phrase: "merge-ready as the `babysit` skill defines it",
+    },
     "R-WRITING-STANDALONE": { carriedBy: source("instruction-writing"), phrase: writing },
   }
 }
@@ -2126,10 +2130,10 @@ const WRITING_COVERAGE = {
 const ROLE_COVERAGE = {} as const satisfies Record<string, Coverage>
 
 /**
- * Where the requirements of the root-internal version-control, orchestration, asking-questions and
- * catch-up skills are carried, with the root rules that name those skills. The skills hold detail
- * the root needs only at the moment each names, so it stays out of the root text every turn reads.
- * The destructive-Git rule rides here too: its root text names the catch-up drop.
+ * Where the requirements of the version-control, orchestration, asking-questions and catch-up
+ * skills are carried, with the root rules that name those skills. The skills hold detail the root
+ * needs only at the moment each names, so it stays out of the root text every turn reads. The
+ * destructive-Git rule rides here too: its root text names the catch-up drop.
  */
 const SKILL_MOVES_SHARED = {
   "R-CRITERIA": {
