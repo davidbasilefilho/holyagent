@@ -124,7 +124,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #402, #400. Open: #399 and #401 (CI running), #403 (web-design: route entry transition, desktop fill, design-system character, from the web-4 human notes), #404 (web-4 human evaluation file). Council foundation plus repair committed on feat/council, second review round running, then push and PR. Judge web-v3 rubric, judge-web-v4 prompt and the human-agreement check in progress on feat/benchmark-judge-web-v3; then re-judge web-4 with it. Standing rule from the maintainer: strong human-judge disagreement re-evaluates the judge, and his ratings always refine the skills, without asking. Then council wave 2, web-5, and the dev to main release PR for his yes.",
+  "status": "Merged into dev: #402, #400, #401 (version-control in the delivery plugin), #399 (designbench annotate toggle, one-button pick and draw, note editing). Open: #403 (web-design entry transition, desktop fill, system character), #404 (web-4 human file), #405 (council foundation, two review rounds clean). Running: judge web-v3 rubric, judge-web-v4 prompt and agreement check (feat/benchmark-judge-web-v3), then re-judge web-4; council launcher (feat/council-launcher, from #405), then Reviewer.security and the council instruction text. Standing rule: strong human-judge disagreement re-evaluates the judge; his ratings always refine the skills, without asking. Then web-5 and the dev to main release PR for the maintainer's yes.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
