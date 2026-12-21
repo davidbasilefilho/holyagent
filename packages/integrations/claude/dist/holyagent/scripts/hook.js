@@ -26480,6 +26480,7 @@ var show = (context, input) => gen2(function* () {
   const request = yield* decode5(schemas.show, input);
   return yield* withState(context, "assignment.show", "ifPresent", ({ directory, read }) => read(directory).pipe(flatMap2(({ project }) => findAssignment(project, request.id))));
 });
+var launchPending = (context, id) => withState(context, "assignment.show", "ifPresent", ({ directory }) => pendingLaunches(directory).pipe(map5((notes) => notes.some(({ note }) => note.assignmentId === id))));
 var list = (context, input) => gen2(function* () {
   const request = yield* decode5(schemas.list, input);
   return yield* withState(context, "assignment.list", "ifPresent", ({ directory, read }) => gen2(function* () {
@@ -34474,7 +34475,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
       const effort = rawEffort === undefined ? undefined : yield* choiceFlag(LaunchEffort, "effort", rawEffort, "assignment record <id> --agent <agentId> --effort low|medium|high|xhigh|max");
       if (agent !== undefined && type === undefined && effort === undefined) {
         const known = yield* show(context, { id });
-        if (known.state === "Running" && known.specialist?.agentId === agent)
+        if (known.state === "Running" && known.specialist?.agentId === agent && !(yield* launchPending(context, id)))
           return present4({ id, state: known.state, agent, alreadyRecorded: true });
       }
       const found = yield* record3(context, agent === undefined ? { id, failed: true } : {

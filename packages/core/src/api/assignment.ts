@@ -48,6 +48,7 @@ import {
 import { readThreadAffinity, recordThreadRun } from "../state/affinity.ts"
 import { activeCooldowns } from "../state/cooldowns.ts"
 import { commitFile, io } from "../state/files.ts"
+import { pendingLaunches } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { workTreeKey } from "../state/local.ts"
 import { validateOperationalResources } from "../state/operational.ts"
@@ -748,6 +749,17 @@ export const show = (context: Context, input: typeof schemas.show.Encoded) =>
       read(directory).pipe(Effect.flatMap(({ project }) => findAssignment(project, request.id))),
     )
   })
+
+/**
+ * True when a launch note for the Assignment still waits to be written into its record: every read
+ * lays the note over the record, so only this tells a recorded agent from one the hook noted.
+ */
+export const launchPending = (context: Context, id: string) =>
+  withState(context, "assignment.show", "ifPresent", ({ directory }) =>
+    pendingLaunches(directory).pipe(
+      Effect.map((notes) => notes.some(({ note }) => note.assignmentId === id)),
+    ),
+  )
 
 /** Lists Assignments in the active Intent or all Intents. */
 export const list = (context: Context, input: typeof schemas.list.Encoded) =>

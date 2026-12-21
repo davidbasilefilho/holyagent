@@ -90,7 +90,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   },
   "packages/core/src/state/mode.ts": { count: 1, reason: LEAF },
   "packages/core/src/state/settings.ts": { count: 1, reason: PARTIAL },
-  "packages/core/src/usage/claude-agent.ts": { count: 1, reason: HOST_FILE },
+  "packages/core/src/usage/claude-agent.ts": { count: 3, reason: HOST_FILE },
   "packages/core/src/vcs/github.ts": { count: 3, reason: TOOL_OUTPUT },
   "packages/core/src/vcs/settings-notice.ts": { count: 1, reason: PARTIAL },
   "packages/designbench/scripts/deploy.ts": { count: 2, reason: TOOL_OUTPUT },

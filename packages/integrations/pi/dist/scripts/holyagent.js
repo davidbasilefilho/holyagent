@@ -18790,8 +18790,79 @@ var init_cooldowns = __esm(() => {
   MAX_COOLDOWN_MINUTES = 6 * 60;
 });
 
+import { readdir as readdir6, rm as rm9 } from "fs/promises";
+import { join as join15 } from "path";
+var LaunchNote, launchesFolder = (directory) => localFile(directory, "launches"), noteFile = (directory, assignmentId) => join15(launchesFolder(directory), `${assignmentId}.json`), writeLaunchNote = (directory, note) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(LaunchNote, note)), flatMap2((text) => commitFile(noteFile(directory, note.assignmentId), text).pipe(retry2({ schedule: spaced("25 millis"), times: 3 })))), pendingLaunches = (directory) => gen2(function* () {
+  const folder = launchesFolder(directory);
+  const names = yield* io(folder, () => readdir6(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
+  const read = [];
+  for (const name of names.filter((item) => item.endsWith(".json")).toSorted()) {
+    const text = yield* readText2(join15(folder, name)).pipe(orElseSucceed2(() => {
+      return;
+    }));
+    if (text === undefined)
+      continue;
+    const note = yield* decodeUnknownEffect2(fromJsonString2(LaunchNote), {
+      onExcessProperty: "error"
+    })(text).pipe(orElseSucceed2(() => {
+      return;
+    }));
+    if (note !== undefined && `${note.assignmentId}.json` === name)
+      read.push({ note, text });
+  }
+  return read;
+}), overlayLaunches = (project, registry, pending) => gen2(function* () {
+  let current = project;
+  let bound = registry;
+  const recorded = [];
+  for (const { note } of pending) {
+    const done = yield* record2(current, bound, note.assignmentId, {
+      launched: true,
+      agentId: note.agentId,
+      model: note.model,
+      effort: note.effort,
+      ...note.tier === undefined ? {} : { tier: note.tier },
+      ...note.kind === undefined ? {} : { kind: note.kind }
+    }).pipe(match4({
+      onFailure: () => {
+        return;
+      },
+      onSuccess: (result) => result
+    }));
+    if (done === undefined)
+      continue;
+    current = {
+      ...current,
+      assignments: current.assignments.map((row) => row.id === done.assignment.id ? done.assignment : row)
+    };
+    bound = done.registry;
+    recorded.push(done.assignment);
+  }
+  return { project: current, registry: bound, recorded, seen: pending };
+}), discardLaunchNotes = (directory, seen) => forEach2(seen, ({ note, text }) => {
+  const file = noteFile(directory, note.assignmentId);
+  return readText2(file).pipe(flatMap2((now) => now === text ? io(file, () => rm9(file, { force: true })) : void_3), ignore2);
+}, { discard: true });
+var init_launches = __esm(() => {
+  init_dist2();
+  init_ids();
+  init_lifecycle();
+  init_route();
+  init_files2();
+  init_layout();
+  init_local();
+  LaunchNote = Struct({
+    assignmentId: AssignmentId,
+    agentId: AgentId,
+    model: AgentModel,
+    effort: LaunchEffort,
+    tier: optionalKey2(Tier),
+    kind: optionalKey2(AgentKind)
+  });
+});
+
 import { lstat as lstat7, realpath as realpath5 } from "fs/promises";
-import { basename as basename5, dirname as dirname10, isAbsolute as isAbsolute7, join as join15, resolve as resolve7, sep as sep3 } from "path";
+import { basename as basename5, dirname as dirname10, isAbsolute as isAbsolute7, join as join16, resolve as resolve7, sep as sep3 } from "path";
 var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) => {
   if (!hasCode(error.cause, "ENOENT"))
     return fail5(new InvalidDraft({
@@ -18806,7 +18877,7 @@ var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) 
       return fail5(new InvalidDraft({
         message: `Cannot inspect operational target ${path}: ${problem.message}`
       }));
-    return canonical2(dirname10(path)).pipe(map5((parent) => join15(parent, basename5(path))));
+    return canonical2(dirname10(path)).pipe(map5((parent) => join16(parent, basename5(path))));
   }));
 })), comparable2 = (path) => resolve7(path).split(sep3).join("/").toLowerCase(), contains = (parent, child) => child === parent || child.startsWith(parent.endsWith("/") ? parent : `${parent}/`), overlaps = (a, b) => contains(a, b) || contains(b, a), worksIn = (root, target) => contains(root, target) && !target.slice(root.length).split("/").some((part) => part === ".git" || part === ".holyagent"), respelled = (root, target, resolved) => gen2(function* () {
   const real = comparable2(root);
@@ -18850,16 +18921,16 @@ var init_operational = __esm(() => {
   init_files2();
 });
 
-import { readdir as readdir6, rm as rm9 } from "fs/promises";
-import { join as join16 } from "path";
+import { readdir as readdir7, rm as rm10 } from "fs/promises";
+import { join as join17 } from "path";
 var ProviderQuota, RESET_HEADERS, quotaFolder = (directory) => localFile(directory, "quota"), activeQuotas = (directory, now) => gen2(function* () {
   const folder = quotaFolder(directory);
-  const names = yield* io(folder, () => readdir6(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), orElseSucceed2(() => []));
+  const names = yield* io(folder, () => readdir7(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), orElseSucceed2(() => []));
   const found = yield* forEach2(names.filter((name) => name.endsWith(".json")).toSorted(), (name) => {
-    const file = join16(folder, name);
+    const file = join17(folder, name);
     return readText2(file).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(ProviderQuota), {
       onExcessProperty: "error"
-    })(text)), flatMap2((entry) => entry === undefined || Date.parse(entry.resetAt) > now.getTime() ? succeed6(entry) : io(file, () => rm9(file, { force: true })).pipe(as2(undefined))), orElseSucceed2(() => {
+    })(text)), flatMap2((entry) => entry === undefined || Date.parse(entry.resetAt) > now.getTime() ? succeed6(entry) : io(file, () => rm10(file, { force: true })).pipe(as2(undefined))), orElseSucceed2(() => {
       return;
     }));
   });
@@ -19914,8 +19985,8 @@ var init_prices = __esm(() => {
   PRICE_ROWS = runSync2(decodePriceRows(api_prices_default));
 });
 
-import { readdir as readdir7, readFile as readFile7, stat as stat6 } from "fs/promises";
-import { join as join17 } from "path";
+import { readdir as readdir8, readFile as readFile7, stat as stat6 } from "fs/promises";
+import { join as join18 } from "path";
 var Tokens, Name, Line, decodeLine, SYNTHETIC = "<synthetic>", count = (value) => typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0, measureClaudeTranscript = (text, price) => {
   const calls = new Map;
   for (const line of text.split(`
@@ -20023,27 +20094,27 @@ var Tokens, Name, Line, decodeLine, SYNTHETIC = "<synthetic>", count = (value) =
 
 `).trim();
   return working || joined === "" ? undefined : joined;
-}, MAX_TRANSCRIPT_BYTES, MAX_SEARCHED_SESSIONS = 5000, SAFE_ID, isFile = (path) => tryPromise2(() => stat6(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names = (folder) => tryPromise2(() => readdir7(folder)).pipe(orElseSucceed2(() => [])), claudeAgentTranscript = (env, agentId) => gen2(function* () {
+}, MAX_TRANSCRIPT_BYTES, MAX_SEARCHED_SESSIONS = 5000, SAFE_ID, isFile = (path) => tryPromise2(() => stat6(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names = (folder) => tryPromise2(() => readdir8(folder)).pipe(orElseSucceed2(() => [])), claudeAgentTranscript = (env, agentId) => gen2(function* () {
   if (!SAFE_ID.test(agentId))
     return;
-  const projects = join17(claudeConfigDirectory(env), "projects");
+  const projects = join18(claudeConfigDirectory(env), "projects");
   const file = `agent-${agentId}.jsonl`;
   const folders = yield* names(projects);
   const current = env.CLAUDE_CODE_SESSION_ID?.trim();
   if (current !== undefined && SAFE_ID.test(current))
     for (const folder of folders) {
-      const path = join17(projects, folder, current, "subagents", file);
+      const path = join18(projects, folder, current, "subagents", file);
       if (yield* isFile(path))
         return path;
     }
   let searched = 0;
   for (const folder of folders) {
-    const sessions = (yield* names(join17(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
+    const sessions = (yield* names(join18(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
     searched += sessions.length;
     if (searched > MAX_SEARCHED_SESSIONS)
       return;
     const found = yield* forEach2(sessions, (session) => {
-      const path = join17(projects, folder, session, "subagents", file);
+      const path = join18(projects, folder, session, "subagents", file);
       return isFile(path).pipe(map5((there) => there ? path : undefined));
     }, { concurrency: 16 });
     const hit = found.find((path) => path !== undefined);
@@ -20117,13 +20188,13 @@ var init_claude_agent = __esm(() => {
   }));
 });
 
-import { isAbsolute as isAbsolute8, join as join18, resolve as resolve8 } from "path";
+import { isAbsolute as isAbsolute8, join as join19, resolve as resolve8 } from "path";
 var artifactFile = (context, root, directory, kind, id) => spawn("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
   cwd: root,
   env: gitEnvironment(context.env)
 }).pipe(catchDefect2(() => succeed6({ code: -1, stdout: new Uint8Array, stderr: "" })), map5(({ code, stdout }) => {
   const common = new TextDecoder().decode(stdout).trim();
-  return code === 0 && isAbsolute8(common) ? join18(resolve8(common), "holyagent", kind, `${id}.md`) : localFile(directory, `${kind}/${id}.md`);
+  return code === 0 && isAbsolute8(common) ? join19(resolve8(common), "holyagent", kind, `${id}.md`) : localFile(directory, `${kind}/${id}.md`);
 }));
 var init_artifacts = __esm(() => {
   init_dist2();
@@ -20345,77 +20416,6 @@ var init_links = __esm(() => {
     recordedAt: Timestamp
   });
   SHARED_BRANCHES = ["main", "master", "dev"];
-});
-
-import { readdir as readdir8, rm as rm10 } from "fs/promises";
-import { join as join19 } from "path";
-var LaunchNote, launchesFolder = (directory) => localFile(directory, "launches"), noteFile = (directory, assignmentId) => join19(launchesFolder(directory), `${assignmentId}.json`), writeLaunchNote = (directory, note) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(LaunchNote, note)), flatMap2((text) => commitFile(noteFile(directory, note.assignmentId), text).pipe(retry2({ schedule: spaced("25 millis"), times: 3 })))), pendingLaunches = (directory) => gen2(function* () {
-  const folder = launchesFolder(directory);
-  const names = yield* io(folder, () => readdir8(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
-  const read = [];
-  for (const name of names.filter((item) => item.endsWith(".json")).toSorted()) {
-    const text = yield* readText2(join19(folder, name)).pipe(orElseSucceed2(() => {
-      return;
-    }));
-    if (text === undefined)
-      continue;
-    const note = yield* decodeUnknownEffect2(fromJsonString2(LaunchNote), {
-      onExcessProperty: "error"
-    })(text).pipe(orElseSucceed2(() => {
-      return;
-    }));
-    if (note !== undefined && `${note.assignmentId}.json` === name)
-      read.push({ note, text });
-  }
-  return read;
-}), overlayLaunches = (project, registry, pending) => gen2(function* () {
-  let current = project;
-  let bound = registry;
-  const recorded = [];
-  for (const { note } of pending) {
-    const done = yield* record2(current, bound, note.assignmentId, {
-      launched: true,
-      agentId: note.agentId,
-      model: note.model,
-      effort: note.effort,
-      ...note.tier === undefined ? {} : { tier: note.tier },
-      ...note.kind === undefined ? {} : { kind: note.kind }
-    }).pipe(match4({
-      onFailure: () => {
-        return;
-      },
-      onSuccess: (result) => result
-    }));
-    if (done === undefined)
-      continue;
-    current = {
-      ...current,
-      assignments: current.assignments.map((row) => row.id === done.assignment.id ? done.assignment : row)
-    };
-    bound = done.registry;
-    recorded.push(done.assignment);
-  }
-  return { project: current, registry: bound, recorded, seen: pending };
-}), discardLaunchNotes = (directory, seen) => forEach2(seen, ({ note, text }) => {
-  const file = noteFile(directory, note.assignmentId);
-  return readText2(file).pipe(flatMap2((now) => now === text ? io(file, () => rm10(file, { force: true })) : void_3), ignore2);
-}, { discard: true });
-var init_launches = __esm(() => {
-  init_dist2();
-  init_ids();
-  init_lifecycle();
-  init_route();
-  init_files2();
-  init_layout();
-  init_local();
-  LaunchNote = Struct({
-    assignmentId: AssignmentId,
-    agentId: AgentId,
-    model: AgentModel,
-    effort: LaunchEffort,
-    tier: optionalKey2(Tier),
-    kind: optionalKey2(AgentKind)
-  });
 });
 
 import { lstat as lstat8, mkdir as mkdir9, readdir as readdir9, readFile as readFile8, rename as rename8, rm as rm11, rmdir as rmdir2 } from "fs/promises";
@@ -21781,7 +21781,7 @@ var Draft, Reference2, WorkTreeField, schemas, MissingAsset, now, servedGoal = (
 }), show = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.show, input);
   return yield* withState(context, "assignment.show", "ifPresent", ({ directory, read }) => read(directory).pipe(flatMap2(({ project }) => findAssignment(project, request.id))));
-}), list = (context, input) => gen2(function* () {
+}), launchPending = (context, id) => withState(context, "assignment.show", "ifPresent", ({ directory }) => pendingLaunches(directory).pipe(map5((notes) => notes.some(({ note }) => note.assignmentId === id)))), list = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.list, input);
   return yield* withState(context, "assignment.list", "ifPresent", ({ directory, read }) => gen2(function* () {
     const snapshot = yield* read(directory);
@@ -21871,6 +21871,7 @@ var init_assignment2 = __esm(() => {
   init_affinity();
   init_cooldowns();
   init_files2();
+  init_launches();
   init_layout();
   init_local();
   init_operational();
@@ -31703,7 +31704,7 @@ var settingNotes = (changed, scope, setting, value) => ({
       const effort = rawEffort === undefined ? undefined : yield* choiceFlag(LaunchEffort, "effort", rawEffort, "assignment record <id> --agent <agentId> --effort low|medium|high|xhigh|max");
       if (agent !== undefined && type === undefined && effort === undefined) {
         const known = yield* show(context, { id });
-        if (known.state === "Running" && known.specialist?.agentId === agent)
+        if (known.state === "Running" && known.specialist?.agentId === agent && !(yield* launchPending(context, id)))
           return present4({ id, state: known.state, agent, alreadyRecorded: true });
       }
       const found = yield* record3(context, agent === undefined ? { id, failed: true } : {

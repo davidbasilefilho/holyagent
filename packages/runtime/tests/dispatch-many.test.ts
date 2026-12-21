@@ -271,7 +271,7 @@ describe("synonyms", () => {
 })
 
 describe("a launch the hook recorded", () => {
-  test("needs no record step: recording the same agent changes nothing", async () => {
+  test("needs no record step: recording the same agent writes the hook's note in, then changes nothing", async () => {
     await intent()
     const created = data(
       await agent(
@@ -296,6 +296,11 @@ describe("a launch the hook recorded", () => {
       }),
     )
     expect(note).toContain("recorded agent agent-hook")
+
+    // The first call writes the note the hook left into the record, keeping its type and effort.
+    const first = data(await agent("assignment", "record", id, "--agent=agent-hook"))
+    expect(first["alreadyRecorded"]).toBeUndefined()
+    expect(JSON.stringify(data(await agent("assignment", "show", id, "--full")))).toContain("heavy")
 
     const again = data(await agent("assignment", "record", id, "--agent=agent-hook"))
 

@@ -331,11 +331,15 @@ export const coreCommand = (name: string) => (call: Call) =>
                 rawEffort,
                 "assignment record <id> --agent <agentId> --effort low|medium|high|xhigh|max",
               )
-        // The launch hook may have bound this agent already (every read sees its note). Recording
-        // it again with nothing to add writes nothing, so say so and leave the state alone.
+        // An agent already written into the record, with nothing to add, writes nothing. A note the
+        // launch hook left is still written in, since every read lays it over the record.
         if (agent !== undefined && type === undefined && effort === undefined) {
           const known = yield* assignment.show(context, { id })
-          if (known.state === "Running" && known.specialist?.agentId === agent)
+          if (
+            known.state === "Running" &&
+            known.specialist?.agentId === agent &&
+            !(yield* assignment.launchPending(context, id))
+          )
             return present({ id, state: known.state, agent, alreadyRecorded: true })
         }
         const found = yield* assignment.record(

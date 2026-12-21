@@ -116,6 +116,7 @@ import {
   close,
   accept,
   show,
+  launchPending,
   list,
   reports,
   schemas2,
@@ -163,7 +164,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/3bftbcsg.js";
+} from "./chunks/fa11a1x0.js";
 import {
   pathProblem,
   toPosix
@@ -1653,7 +1654,7 @@ var coreCommand = (name) => (call) => gen(function* () {
       const effort = rawEffort === undefined ? undefined : yield* choiceFlag(LaunchEffort, "effort", rawEffort, "assignment record <id> --agent <agentId> --effort low|medium|high|xhigh|max");
       if (agent !== undefined && type === undefined && effort === undefined) {
         const known = yield* show(context, { id });
-        if (known.state === "Running" && known.specialist?.agentId === agent)
+        if (known.state === "Running" && known.specialist?.agentId === agent && !(yield* launchPending(context, id)))
           return present2({ id, state: known.state, agent, alreadyRecorded: true });
       }
       const found = yield* record(context, agent === undefined ? { id, failed: true } : {
@@ -2481,7 +2482,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/sem4er7s.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/zmkxhkrz.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({

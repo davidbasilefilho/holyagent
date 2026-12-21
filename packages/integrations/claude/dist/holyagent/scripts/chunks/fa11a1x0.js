@@ -4539,8 +4539,74 @@ var activeCooldowns = (directory, now) => gen(function* () {
   return found.filter((entry) => entry !== undefined).toSorted((left, right) => left.at.localeCompare(right.at));
 });
 
+import { readdir as readdir6, rm as rm7 } from "fs/promises";
+import { join as join9 } from "path";
+var LaunchNote = Struct({
+  assignmentId: AssignmentId,
+  agentId: AgentId,
+  model: AgentModel,
+  effort: LaunchEffort,
+  tier: optionalKey(Tier),
+  kind: optionalKey(AgentKind)
+});
+var launchesFolder = (directory) => localFile(directory, "launches");
+var noteFile = (directory, assignmentId) => join9(launchesFolder(directory), `${assignmentId}.json`);
+var pendingLaunches = (directory) => gen(function* () {
+  const folder = launchesFolder(directory);
+  const names = yield* io(folder, () => readdir6(folder)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
+  const read = [];
+  for (const name of names.filter((item) => item.endsWith(".json")).toSorted()) {
+    const text = yield* readText(join9(folder, name)).pipe(orElseSucceed(() => {
+      return;
+    }));
+    if (text === undefined)
+      continue;
+    const note = yield* decodeUnknownEffect(fromJsonString(LaunchNote), {
+      onExcessProperty: "error"
+    })(text).pipe(orElseSucceed(() => {
+      return;
+    }));
+    if (note !== undefined && `${note.assignmentId}.json` === name)
+      read.push({ note, text });
+  }
+  return read;
+});
+var overlayLaunches = (project, registry, pending) => gen(function* () {
+  let current = project;
+  let bound = registry;
+  const recorded = [];
+  for (const { note } of pending) {
+    const done = yield* record2(current, bound, note.assignmentId, {
+      launched: true,
+      agentId: note.agentId,
+      model: note.model,
+      effort: note.effort,
+      ...note.tier === undefined ? {} : { tier: note.tier },
+      ...note.kind === undefined ? {} : { kind: note.kind }
+    }).pipe(match2({
+      onFailure: () => {
+        return;
+      },
+      onSuccess: (result) => result
+    }));
+    if (done === undefined)
+      continue;
+    current = {
+      ...current,
+      assignments: current.assignments.map((row) => row.id === done.assignment.id ? done.assignment : row)
+    };
+    bound = done.registry;
+    recorded.push(done.assignment);
+  }
+  return { project: current, registry: bound, recorded, seen: pending };
+});
+var discardLaunchNotes = (directory, seen) => forEach(seen, ({ note, text }) => {
+  const file = noteFile(directory, note.assignmentId);
+  return readText(file).pipe(flatMap((now) => now === text ? io(file, () => rm7(file, { force: true })) : void_), ignore);
+}, { discard: true });
+
 import { lstat as lstat6, realpath as realpath4 } from "fs/promises";
-import { basename as basename4, dirname as dirname6, isAbsolute as isAbsolute5, join as join9, resolve as resolve4, sep as sep2 } from "path";
+import { basename as basename4, dirname as dirname6, isAbsolute as isAbsolute5, join as join10, resolve as resolve4, sep as sep2 } from "path";
 var canonical2 = (path) => io(path, () => realpath4(path)).pipe(catch_((error) => {
   if (!hasCode(error.cause, "ENOENT"))
     return fail3(new InvalidDraft({
@@ -4555,7 +4621,7 @@ var canonical2 = (path) => io(path, () => realpath4(path)).pipe(catch_((error) =
       return fail3(new InvalidDraft({
         message: `Cannot inspect operational target ${path}: ${problem.message}`
       }));
-    return canonical2(dirname6(path)).pipe(map3((parent) => join9(parent, basename4(path))));
+    return canonical2(dirname6(path)).pipe(map3((parent) => join10(parent, basename4(path))));
   }));
 }));
 var comparable2 = (path) => resolve4(path).split(sep2).join("/").toLowerCase();
@@ -4600,8 +4666,8 @@ var validateOperationalResources = (resources, worktrees, gitDirectory) => gen(f
   }
 });
 
-import { readdir as readdir6, rm as rm7 } from "fs/promises";
-import { join as join10 } from "path";
+import { readdir as readdir7, rm as rm8 } from "fs/promises";
+import { join as join11 } from "path";
 var ProviderQuota = Struct({
   provider: String2,
   at: String2,
@@ -4621,20 +4687,20 @@ var RESET_HEADERS = new Set([
 var quotaFolder = (directory) => localFile(directory, "quota");
 var activeQuotas = (directory, now) => gen(function* () {
   const folder = quotaFolder(directory);
-  const names = yield* io(folder, () => readdir6(folder)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])), orElseSucceed(() => []));
+  const names = yield* io(folder, () => readdir7(folder)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])), orElseSucceed(() => []));
   const found = yield* forEach(names.filter((name) => name.endsWith(".json")).toSorted(), (name) => {
-    const file = join10(folder, name);
+    const file = join11(folder, name);
     return readText(file).pipe(flatMap((text) => text === undefined ? succeed3(undefined) : decodeUnknownEffect(fromJsonString(ProviderQuota), {
       onExcessProperty: "error"
-    })(text)), flatMap((entry) => entry === undefined || Date.parse(entry.resetAt) > now.getTime() ? succeed3(entry) : io(file, () => rm7(file, { force: true })).pipe(as(undefined))), orElseSucceed(() => {
+    })(text)), flatMap((entry) => entry === undefined || Date.parse(entry.resetAt) > now.getTime() ? succeed3(entry) : io(file, () => rm8(file, { force: true })).pipe(as(undefined))), orElseSucceed(() => {
       return;
     }));
   });
   return found.filter((entry) => entry !== undefined);
 });
 
-import { readdir as readdir7, readFile as readFile4, stat as stat4 } from "fs/promises";
-import { join as join11 } from "path";
+import { readdir as readdir8, readFile as readFile4, stat as stat4 } from "fs/promises";
+import { join as join12 } from "path";
 var Tokens = optional(NullOr(Number2));
 var Name = optional(NullOr(String2));
 var Line = Struct({
@@ -4788,28 +4854,28 @@ var MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
 var MAX_SEARCHED_SESSIONS = 5000;
 var SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 var isFile = (path) => tryPromise(() => stat4(path)).pipe(map3((found) => found.isFile()), orElseSucceed(() => false));
-var names = (folder) => tryPromise(() => readdir7(folder)).pipe(orElseSucceed(() => []));
+var names = (folder) => tryPromise(() => readdir8(folder)).pipe(orElseSucceed(() => []));
 var claudeAgentTranscript = (env, agentId) => gen(function* () {
   if (!SAFE_ID.test(agentId))
     return;
-  const projects = join11(claudeConfigDirectory(env), "projects");
+  const projects = join12(claudeConfigDirectory(env), "projects");
   const file = `agent-${agentId}.jsonl`;
   const folders = yield* names(projects);
   const current = env.CLAUDE_CODE_SESSION_ID?.trim();
   if (current !== undefined && SAFE_ID.test(current))
     for (const folder of folders) {
-      const path = join11(projects, folder, current, "subagents", file);
+      const path = join12(projects, folder, current, "subagents", file);
       if (yield* isFile(path))
         return path;
     }
   let searched = 0;
   for (const folder of folders) {
-    const sessions = (yield* names(join11(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
+    const sessions = (yield* names(join12(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
     searched += sessions.length;
     if (searched > MAX_SEARCHED_SESSIONS)
       return;
     const found = yield* forEach(sessions, (session) => {
-      const path = join11(projects, folder, session, "subagents", file);
+      const path = join12(projects, folder, session, "subagents", file);
       return isFile(path).pipe(map3((there) => there ? path : undefined));
     }, { concurrency: 16 });
     const hit = found.find((path) => path !== undefined);
@@ -4842,13 +4908,13 @@ var claudeAgentReport = (env, agentId) => gen(function* () {
   return report === undefined ? { missing: "unfinished" } : { report };
 }).pipe(catchCause(() => succeed3({ missing: "unavailable" })));
 
-import { isAbsolute as isAbsolute6, join as join12, resolve as resolve5 } from "path";
+import { isAbsolute as isAbsolute6, join as join13, resolve as resolve5 } from "path";
 var artifactFile = (context, root, directory, kind, id) => spawn("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
   cwd: root,
   env: gitEnvironment(context.env)
 }).pipe(catchDefect(() => succeed3({ code: -1, stdout: new Uint8Array, stderr: "" })), map3(({ code, stdout }) => {
   const common = new TextDecoder().decode(stdout).trim();
-  return code === 0 && isAbsolute6(common) ? join12(resolve5(common), "holyagent", kind, `${id}.md`) : localFile(directory, `${kind}/${id}.md`);
+  return code === 0 && isAbsolute6(common) ? join13(resolve5(common), "holyagent", kind, `${id}.md`) : localFile(directory, `${kind}/${id}.md`);
 }));
 
 import { join as join16, relative as relative2, sep as sep3 } from "path";
@@ -5052,72 +5118,6 @@ var droppableBranches = (links, intentId, known = []) => {
   ]);
   return [...new Set([...branchesOf(links, intentId), ...own.map(({ branch }) => branch)])].filter((branch) => !kept.has(branch));
 };
-
-import { readdir as readdir8, rm as rm8 } from "fs/promises";
-import { join as join13 } from "path";
-var LaunchNote = Struct({
-  assignmentId: AssignmentId,
-  agentId: AgentId,
-  model: AgentModel,
-  effort: LaunchEffort,
-  tier: optionalKey(Tier),
-  kind: optionalKey(AgentKind)
-});
-var launchesFolder = (directory) => localFile(directory, "launches");
-var noteFile = (directory, assignmentId) => join13(launchesFolder(directory), `${assignmentId}.json`);
-var pendingLaunches = (directory) => gen(function* () {
-  const folder = launchesFolder(directory);
-  const names = yield* io(folder, () => readdir8(folder)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
-  const read = [];
-  for (const name of names.filter((item) => item.endsWith(".json")).toSorted()) {
-    const text = yield* readText(join13(folder, name)).pipe(orElseSucceed(() => {
-      return;
-    }));
-    if (text === undefined)
-      continue;
-    const note = yield* decodeUnknownEffect(fromJsonString(LaunchNote), {
-      onExcessProperty: "error"
-    })(text).pipe(orElseSucceed(() => {
-      return;
-    }));
-    if (note !== undefined && `${note.assignmentId}.json` === name)
-      read.push({ note, text });
-  }
-  return read;
-});
-var overlayLaunches = (project, registry, pending) => gen(function* () {
-  let current = project;
-  let bound = registry;
-  const recorded = [];
-  for (const { note } of pending) {
-    const done = yield* record2(current, bound, note.assignmentId, {
-      launched: true,
-      agentId: note.agentId,
-      model: note.model,
-      effort: note.effort,
-      ...note.tier === undefined ? {} : { tier: note.tier },
-      ...note.kind === undefined ? {} : { kind: note.kind }
-    }).pipe(match2({
-      onFailure: () => {
-        return;
-      },
-      onSuccess: (result) => result
-    }));
-    if (done === undefined)
-      continue;
-    current = {
-      ...current,
-      assignments: current.assignments.map((row) => row.id === done.assignment.id ? done.assignment : row)
-    };
-    bound = done.registry;
-    recorded.push(done.assignment);
-  }
-  return { project: current, registry: bound, recorded, seen: pending };
-});
-var discardLaunchNotes = (directory, seen) => forEach(seen, ({ note, text }) => {
-  const file = noteFile(directory, note.assignmentId);
-  return readText(file).pipe(flatMap((now) => now === text ? io(file, () => rm8(file, { force: true })) : void_), ignore);
-}, { discard: true });
 
 import { lstat as lstat7, mkdir as mkdir6, readdir as readdir9, readFile as readFile5, rename as rename6, rm as rm9, rmdir as rmdir2 } from "fs/promises";
 import { dirname as dirname7, join as join14 } from "path";
@@ -6499,6 +6499,7 @@ var show = (context, input) => gen(function* () {
   const request = yield* decode(schemas.show, input);
   return yield* withState(context, "assignment.show", "ifPresent", ({ directory, read }) => read(directory).pipe(flatMap(({ project }) => findAssignment(project, request.id))));
 });
+var launchPending = (context, id) => withState(context, "assignment.show", "ifPresent", ({ directory }) => pendingLaunches(directory).pipe(map3((notes) => notes.some(({ note }) => note.assignmentId === id))));
 var list = (context, input) => gen(function* () {
   const request = yield* decode(schemas.list, input);
   return yield* withState(context, "assignment.list", "ifPresent", ({ directory, read }) => gen(function* () {
@@ -10364,7 +10365,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./sem4er7s.js"));
+var setupCommands = () => promise(() => import("./zmkxhkrz.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10631,4 +10632,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readState, readOpenState, updateState, decode, withState, memberLaunch, renderPrompt, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readState, readOpenState, updateState, decode, withState, memberLaunch, renderPrompt, schemas, create, edit, dispatch, start, record, close, accept, show, launchPending, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
