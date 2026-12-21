@@ -38,7 +38,15 @@ describe("the type registry", () => {
     expect(isTypeId("tui")).toBe(true)
     expect(isTypeId("desktop")).toBe(true)
     expect(isTypeId("mobile")).toBe(false)
-    expect(RUBRICS).toEqual(["web-v2", "web-v1", "tui-v2", "tui-v1", "desktop-v2", "desktop-v1"])
+    expect(RUBRICS).toEqual([
+      "web-v3",
+      "web-v2",
+      "web-v1",
+      "tui-v2",
+      "tui-v1",
+      "desktop-v2",
+      "desktop-v1",
+    ])
   })
 
   test("the web spec runs the briefed prompts on the starter and gates rounds 1 to 3 ran with", () => {
@@ -46,7 +54,7 @@ describe("the type registry", () => {
     expect([web.promptVersion, web.starterVersion, web.judgePromptVersion]).toEqual([
       "tide-v2",
       "web-v1",
-      "judge-web-v3",
+      "judge-web-v4",
     ])
     expect(web.briefsVersion).toBe("visions-v1")
     expect(web.gates.map((gate) => gate.id)).toEqual([...GATES])
@@ -157,12 +165,13 @@ describe("the type registry", () => {
           const prompt = await Effect.runPromise(loadPrompt(version))
           expect(prompt.hash).toBe(spec.pinnedHashes[version] ?? "")
         }
-        expect(spec.earlierRubrics.map((rubric) => rubric.version)).toEqual([`${spec.id}-v1`])
+        // Web's v2 rubric scores by group, since judge-web-v3 ran on it; assets.test.ts holds its prompt.
+        expect(spec.earlierRubrics.map((rubric) => rubric.version)).toEqual(
+          spec.id === "web" ? ["web-v2", "web-v1"] : [`${spec.id}-v1`],
+        )
         const earlier = await Effect.runPromise(loadPrompt(`judge-${spec.id}-v2`))
-        for (const rubric of spec.earlierRubrics) {
-          expect(rubric.scoredBy).toBe("criterion")
+        for (const rubric of spec.earlierRubrics.filter(({ scoredBy }) => scoredBy === "criterion"))
           expect(earlier.text).toContain(rubric.render(GROUPS))
-        }
       })
 
       test("its judge prompt asks for one score and one line of evidence for each of the five groups, not for each criterion", async () => {

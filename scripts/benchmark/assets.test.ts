@@ -43,11 +43,24 @@ describe("the versioned inputs", () => {
   })
 
   test("the judge prompt still hashes to what its version pinned and embeds the rubric it names", async () => {
-    expect(JUDGE_PROMPT_VERSION).toBe("judge-web-v3")
+    expect(JUDGE_PROMPT_VERSION).toBe("judge-web-v4")
     const prompt = await Effect.runPromise(loadPrompt(JUDGE_PROMPT_VERSION))
     expect(prompt.hash).toBe(PINNED_HASHES[JUDGE_PROMPT_VERSION] ?? "")
     expect(prompt.hash).toMatch(/^[0-9a-f]{64}$/)
     expect(prompt.text).toContain(web.rubric.render(GROUPS))
+  })
+
+  test("the earlier judge prompts still hash to their pins and embed the rubric they ran on", async () => {
+    const [web2, web1] = web.earlierRubrics
+    for (const [version, rubric] of [
+      ["judge-web-v3", web2],
+      ["judge-web-v2", web1],
+      ["judge-web-v1", web1],
+    ] as const) {
+      const prompt = await Effect.runPromise(loadPrompt(version))
+      expect(prompt.hash).toBe(PINNED_HASHES[version] ?? "")
+      expect(prompt.text).toContain(rubric?.render(GROUPS) ?? "missing")
+    }
   })
 
   test("the judge prompt asks for 0 to 1000 per vision and group, with one evidence line, in judge/scores.json", async () => {
