@@ -5,7 +5,9 @@ import { useState } from "react"
 import { useSession } from "../db/hooks.ts"
 import { useDb } from "../db/provider.tsx"
 import { Button } from "./ui/button.tsx"
+import { useContextOpen } from "./ui/context.ts"
 import { Popover } from "./ui/popover.tsx"
+import { useToasts } from "./ui/toast.tsx"
 
 /** The sign-in answer of Better Auth: the GitHub address to send the browser to. */
 interface SignInAnswer {
@@ -21,11 +23,12 @@ export function SessionControl() {
   const session = useSession()
   const { queryClient } = useDb()
   const [working, setWorking] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const toasts = useToasts()
+  // A right-click on the button opens the same panel at the pointer.
+  const context = useContextOpen()
 
   const signIn = async () => {
     setWorking(true)
-    setFailed(false)
     const response = await fetch("/api/auth/sign-in/social", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -34,7 +37,10 @@ export function SessionControl() {
     const answer = (await response?.json().catch(() => ({}))) as SignInAnswer | undefined
     if (answer?.url === undefined) {
       setWorking(false)
-      setFailed(true)
+      toasts.add({
+        title: "Sign-in did not start",
+        description: "Try again in a moment.",
+      })
       return
     }
     window.location.href = answer.url
@@ -60,12 +66,27 @@ export function SessionControl() {
       : session.role === "collaborator"
         ? `You can evaluate as a collaborator on ${repository}.`
         : "This account reads only."
+  // Signing in is the one thing a signed-out visitor can do here, so the button does it directly,
+  // with no panel to open first; the panel stays for what needs explaining.
+  if (!signedIn && session.configured)
+    return (
+      <Button variant="ghost" size="sm" disabled={working} onClick={() => void signIn()}>
+        <IconBrandGithub aria-hidden size={18} />
+        <span className="hidden sm:inline">Sign in</span>
+        <span className="sr-only sm:hidden">Sign in with GitHub</span>
+      </Button>
+    )
   return (
     <Popover
+      {...context.popup}
       align="end"
       title={signedIn ? name : "Evaluate with GitHub"}
       trigger={
-        <Button variant="ghost" size="sm" aria-label={signedIn ? `Account, ${name}` : "Sign in"}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={signedIn ? `Account, ${name}` : "Sign in"}
+          {...context.target}>
           {signedIn ? (
             <IconUserCircle aria-hidden size={18} />
           ) : (
@@ -77,9 +98,7 @@ export function SessionControl() {
       <p className="t-body text-ink-2">
         {signedIn
           ? role
-          : session.configured
-            ? `Reading is open to everyone. Collaborators on ${repository} sign in to score and annotate.`
-            : "GitHub sign-in is not set up on this deployment, so nobody can evaluate yet."}
+          : "GitHub sign-in is not set up on this deployment, so nobody can evaluate yet."}
       </p>
       <div className="mt-4 flex items-center gap-2">
         <Button
@@ -97,9 +116,6 @@ export function SessionControl() {
           {signedIn ? "Sign out" : "Sign in with GitHub"}
         </Button>
       </div>
-      <p role="status" className="mt-2 t-body text-fail empty:hidden">
-        {failed ? "Sign-in did not start. Try again in a moment." : ""}
-      </p>
     </Popover>
   )
 }
