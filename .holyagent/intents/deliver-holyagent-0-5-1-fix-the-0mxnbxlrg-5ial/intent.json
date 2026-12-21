@@ -128,7 +128,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged #404 (web-4 human file). Open PRs to dev, CI running: #403 web-design entry/density, #405 council foundation, #406 visions-v2 briefs, #407 judge web-v3 + agreement, #408 designbench human scores/deprecated/evaluate. Running: blind re-judge of web-4 with judge-web-v4 (then agreement check, commit on #407, wire visions-v2), council launcher. Next: merge green PRs, council security review and instruction text, web-5 on visions-v2 and web-v3, then dev->main release PR for the maintainer's yes.",
+  "status": "Merged this period: #403 web-design density, #409 sweep test. Open PRs to dev: #405 council base, #408 designbench rounds, #410 web-v3 re-judge of web-4 (10 of 20 cells agree, 10 strong), #411 README/install/docs layout. Running: council launcher security repair (branch feat/council-launcher, PR after #405) and judge web-v4/judge-web-v5 writer (branch feat/benchmark-judge-web-v5 on #410). Next: merge green PRs, re-judge web-4 with judge-web-v5 and run agreement, council instructions in six families, round web-5 on visions-v2, then the dev to main release PR, which waits for the maintainer.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
