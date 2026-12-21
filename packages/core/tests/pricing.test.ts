@@ -383,6 +383,7 @@ For \`gpt-4o-mini\` and \`gpt-4.1-mini\` with the non-preview web search tool, s
 | **Model** | **Input** \\$ / M tokens | **Output** \\$ / M tokens | **Prompt caching Read** \\$ / M tokens |
 | :- | :-: | :-: | :-: |
 | **MiniMax-M4** | \\$0.80 | \\$3.10 | \\$0.05 |
+| **MiniMax-M4** US Hosting (by partners) | \\$1.20 | \\$4.65 | \\$0.075 |
 
 ### Third-Party Models
 
@@ -474,6 +475,11 @@ For \`gpt-4o-mini\` and \`gpt-4.1-mini\` with the non-preview web search tool, s
     )
     const openai = await run(openaiRows(page, "2026-12-21"))
     expect(openai[1]).toMatchObject({ tier: "long", abovePromptTokens: 272_000 })
+  })
+
+  test("a MiniMax row for another endpoint of a model is left out", async () => {
+    const minimax = await run(minimaxRows(MINIMAX_PAGE, "2026-12-21"))
+    expect(minimax.map((row) => row.model)).toEqual(["minimax-m4"])
   })
 
   test("a refresh writes a table that decodes and prices the page's models", async () => {

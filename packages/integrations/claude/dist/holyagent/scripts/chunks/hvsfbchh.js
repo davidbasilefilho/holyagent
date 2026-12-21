@@ -4885,7 +4885,7 @@ var claudeAgentTranscript = (env, agentId) => gen(function* () {
   }
   return;
 });
-var pricer = tryPromise(() => import("./0gpn8y1m.js")).pipe(map3((prices) => prices.requestCost), orElseSucceed(() => {
+var pricer = tryPromise(() => import("./xb95h3pe.js")).pipe(map3((prices) => prices.requestCost), orElseSucceed(() => {
   return;
 }));
 var measureClaudeAgent = (env, agentId) => gen(function* () {
@@ -10369,7 +10369,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./xsdcrpnj.js"));
+var setupCommands = () => promise(() => import("./5k2e35x2.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

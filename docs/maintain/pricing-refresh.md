@@ -36,7 +36,7 @@ Columns (every price is USD per million tokens except `web_search_per_1k`):
 
 - A cache write is priced as 5 minute except its `cacheWrite1h` part. OpenAI lists 30 minute and 12 hour writes and a harness does not say which applies, so an OpenAI cache write is `partial`.
 - Fast mode on a model with no fast price, or `inference_geo: "us"` where the page gives no multiplier, is `unpriced`.
-- Not read: Batch, Flex, OpenAI's Fast and Ultrafast tables and regional processing, Anthropic Managed Agents, tool charges other than web search, and long-context prices of the fast tier. A request that needs one of them is unpriced, not priced at the standard rate.
+- Not read: Batch, Flex, OpenAI's Fast and Ultrafast tables and regional processing, MiniMax's US Hosting (by partners) rows (another endpoint of the same model), Anthropic Managed Agents, tool charges other than web search, and long-context prices of the fast tier. A request that needs one of them is unpriced, not priced at the standard rate.
 - Not covered: Kimi (Moonshot). Its pricing page renders its table with a script, so the Markdown rendering the refresh reads holds no prices, and Kimi models are `unpriced`.
 
 ## One command

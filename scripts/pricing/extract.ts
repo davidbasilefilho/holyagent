@@ -458,6 +458,10 @@ export const minimaxRows = (
       return yield* fail(`no "Official Models" table with the header ${MINIMAX_HEADER.join(" | ")}`)
     const rows: Array<PriceRow> = []
     for (const [name = "", input = "", output = "", cached = ""] of table.rows) {
+      // A row whose name continues past the bold model name ("**MiniMax-M4** US Hosting (by
+      // partners)") prices another endpoint of that model, which the table does not model.
+      const bold = /^\*\*([^*]+)\*\*\s*(.*)$/.exec(name.trim())
+      if (bold !== null && (bold[2] ?? "") !== "") continue
       const model = canonicalModel(name.replaceAll("**", ""))
       const prices = [minimaxPrice(input), minimaxPrice(output), minimaxPrice(cached)]
       if (model === "" || prices.some((price) => price === undefined))

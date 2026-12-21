@@ -17978,8 +17978,6 @@ zai,glm-4.7,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,m
 zai,glm-4.6,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-4.6""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
 minimax,minimax-m4,standard,none,0.8,missing,missing,missing,missing,0.05,3.1,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4"""
 minimax,minimax-m4-highspeed,standard,none,1.6,missing,missing,missing,missing,0.1,6.2,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4-Highspeed"""
-minimax,minimax-m4 us hosting (by partners),standard,none,1.2,missing,missing,missing,missing,0.075,4.65,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4 US Hosting (by partners)"""
-minimax,minimax-m4-highspeed us hosting (by partners),standard,none,2.4,missing,missing,missing,missing,0.15,9.3,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4-Highspeed US Hosting (by partners)"""
 minimax,minimax-m3.1-flash,standard,none,0.15,missing,missing,missing,missing,0.015,0.6,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M3.1-Flash"""
 `;
 var init_api_prices = () => {};
