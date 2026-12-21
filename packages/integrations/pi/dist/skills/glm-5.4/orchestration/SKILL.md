@@ -31,9 +31,9 @@ Start an Assignment before its work begins and close it when its report or end i
 
 Dispatch every Assignment in these steps:
 
-1. Run `assignment dispatch` with the draft's typed flags (`--role`: the role the agent will have) or `--id <id>` for Ready work. It writes the brief and returns the agent, model and effort and a `prompt` value. Pass that value verbatim. Keep the brief out of context and use absolute package file paths in it.
+1. Run `assignment dispatch` with the draft's typed flags (`--role`: the role the agent will have) or `--id <id>` for Ready work. Several ready Assignments start in one call with a repeated `--id` or `--file <path>` of dispatch inputs, one launch each. It writes the brief and returns the agent, model and effort and a `prompt` value. Pass that value verbatim. Keep the brief out of context and use absolute package file paths in it.
 2. Launch a single specialist with `agent`. Use `subagent_workflow` to coordinate several Assignments when the route supports it. The launcher records a spawn and says so in its result; otherwise run `assignment record <id> --agent pi:<agent-id>` (`--failed` on launch failure).
-3. On the completion notice, use `assignment close <id> --outcome <o> --report-file <path>` with the original report file. Save a text-only notice verbatim first. Add `--accept "<rationale>"` once its evidence holds.
+3. On the completion notice, use `assignment close <id> --outcome <o> --report-file <path>` (in Claude Code `--from-agent` reads the agent's own final report instead, so nothing is retyped) with the original report file. Save a text-only notice verbatim first. Add `--accept "<rationale>"` once its evidence holds.
 
 Fix an evidence gap with a corrected report and close again, or draft a follow-up with `--follow-up-of`.
 

@@ -8,6 +8,7 @@ import { ASSIGNMENT_SNOOZE_COMMANDS, INTENT_COMMANDS } from "./intent.ts"
 import { LEASE_COMMANDS } from "./lease.ts"
 import { MIGRATE_COMMANDS } from "./migrate.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
+import { RENDER_COMMANDS } from "./render.ts"
 import { SETTINGS_COMMANDS } from "./settings.ts"
 import { SETUP_STATUS } from "./setup-status.ts"
 import { STATE_COMMANDS } from "./state.ts"
@@ -29,6 +30,7 @@ export const AGENT_COMMANDS: ReadonlyArray<Command> = [
   ...LEASE_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
+  ...RENDER_COMMANDS,
   ...MIGRATE_COMMANDS,
   ...SETTINGS_COMMANDS,
   ...STATE_COMMANDS,

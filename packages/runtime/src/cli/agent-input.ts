@@ -9,12 +9,17 @@ import { Text } from "../domain/primitives.ts"
 import { type FlagArgs, type FlagShape, readFlags } from "./args.ts"
 import { COUNCIL_FLAG_NOTES, COUNCIL_STEP_FLAGS } from "./council-step.ts"
 import { Usage } from "./errors.ts"
+import { readOutcome, readRoleTask } from "./synonyms.ts"
 
 /** A typed input or explicit report file supplied alongside the existing command arguments. */
 export interface AgentInput {
   readonly argv: ReadonlyArray<string>
   readonly input?: unknown
   readonly reportFile?: string
+  /** The flag that named `reportFile`, for the messages about it; `--report-file` when absent. */
+  readonly fileFlag?: string
+  /** What the adapter read in a different form than given (a synonym); printed with the result. */
+  readonly hints?: ReadonlyArray<string>
 }
 
 /** Help overrides for commands that carry complex data as flags on the agent surface. */
@@ -103,18 +108,20 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
     ],
   },
   "assignment dispatch": {
-    usage: `assignment dispatch (--id <id> | ${DRAFT_FLAGS}) [--work-tree <path>]`,
+    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>]`,
     notes: [
-      "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree.",
+      "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree. Repeat --id to start several in one call.",
+      '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
       "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in.",
       ...DRAFT_NOTES,
     ],
   },
   "assignment close": {
     usage:
-      "assignment close <id> --outcome <outcome> [--accept <rationale>] [--report-file <path>] [--report-json]",
+      "assignment close <id> --outcome <outcome> [--accept <rationale>] (--report-file <path> | --from-agent) [--report-json]",
     notes: [
-      "Outcomes: success, failure, errored, interrupted, stopped. Success requires --report-file. --report-json reads a structured report from that file.",
+      "Outcomes: success, failure, errored, interrupted, stopped. Success requires --report-file or --from-agent. --report-json reads a structured report from that file. A word that means an outcome (`accepted`, `done`, `cancelled`) is read as it and the result says so.",
+      "--from-agent reads the agent's own final report from its transcript (Claude Code only), so the report is never retyped; it is the report the agent returned, which --accept then matches against the criteria. It needs the agent id of the Assignment (recorded by the launch hook or `assignment record`) and refuses when the transcript is missing or the agent has not returned a final report.",
       "With --accept, supply the specialist's result and the evidence for each blocking criterion and required label. Keep their text intact.",
     ],
   },
@@ -442,22 +449,45 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       argv,
       {
         ...draftFlags,
-        ...(dispatching ? { id: one, "work-tree": one } : { "id-only": toggle }),
+        ...(dispatching ? { id: many, file: one, "work-tree": one } : { "id-only": toggle }),
       },
       usage,
     )
     yield* withoutPositionals(args, usage)
-    const id = value(args, "id")
+    const ids = args.values["id"]
+    const file = value(args, "file")
     const workTree = value(args, "work-tree")
     const withTree = (input: object) => (workTree === undefined ? input : { ...input, workTree })
-    if (id !== undefined) {
-      const others = Object.keys(args.values).filter((name) => name !== "work-tree")
-      if (others.length !== 1 || args.switches.size !== 0)
+    if (ids !== undefined || file !== undefined) {
+      const named = file === undefined ? "id" : "file"
+      const others = Object.keys(args.values).filter(
+        (name) => name !== "work-tree" && name !== named,
+      )
+      if (
+        others.length > 0 ||
+        args.switches.size !== 0 ||
+        (ids !== undefined && file !== undefined)
+      )
         return yield* invalid(
           usage,
-          "Use --id on its own (with --work-tree if needed) to dispatch an existing Assignment",
+          "Use --id (repeatable) or --file on its own (with --work-tree if needed) to dispatch existing Assignments",
         )
-      return { argv: [], input: withTree({ id: yield* decode(AssignmentId, id, usage) }) }
+      if (file !== undefined) {
+        if (file.trim() === "" || file === "-" || file.includes("\0"))
+          return yield* invalid(usage, "--file expects a local file path")
+        // The file is read by the engine, which hands it to the command as its JSON input; the
+        // work tree goes by flag because the file's items are each their own input.
+        return {
+          argv: workTree === undefined ? [] : [`--work-tree=${workTree}`],
+          reportFile: file,
+          fileFlag: "--file",
+        }
+      }
+      const found = yield* Effect.forEach(ids ?? [], (given) =>
+        decode(AssignmentId, given, usage).pipe(Effect.map((id) => withTree({ id }))),
+      )
+      // One id stays the single dispatch it always was; several are one call that dispatches all.
+      return { argv: [], input: found.length === 1 ? found[0] : found }
     }
     const roleTask = value(args, "role-task")
     const objective = value(args, "objective")
@@ -509,9 +539,11 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       ...(revision === undefined ? {} : { intentRevision: Number(revision) }),
       ...(args.switches.has("screen") ? { screen: true } : {}),
     }
+    const hint = readRoleTask(roleTask)?.hint
     return {
       argv: args.switches.has("id-only") ? ["--id-only"] : [],
       input: withTree(yield* decode(assignment.schemas.create, draft, usage)),
+      ...(hint === undefined ? {} : { hints: [hint] }),
     }
   })
 
@@ -610,7 +642,13 @@ const reportInput = (command: string, argv: ReadonlyArray<string>, usage: string
     const args = yield* readAgentFlags(
       argv,
       close
-        ? { outcome: one, accept: one, "report-file": one, "report-json": toggle }
+        ? {
+            outcome: one,
+            accept: one,
+            "report-file": one,
+            "report-json": toggle,
+            "from-agent": toggle,
+          }
         : { rationale: one, "report-file": one, "carry-forward": toggle },
       usage,
     )
@@ -624,12 +662,23 @@ const reportInput = (command: string, argv: ReadonlyArray<string>, usage: string
     if (close) {
       const outcomeArg = value(args, "outcome")
       if (outcomeArg === undefined) return yield* invalid(usage, "Missing --outcome")
-      const outcome = yield* decode(assignment.schemas.close.fields.outcome, outcomeArg, usage)
+      const read = readOutcome(outcomeArg)
+      const outcome = yield* decode(
+        assignment.schemas.close.fields.outcome,
+        read?.value ?? outcomeArg,
+        usage,
+      )
       const json = args.switches.has("report-json")
-      if (file === undefined && (outcome === "success" || json))
+      const fromAgent = args.switches.has("from-agent")
+      if (fromAgent && (file !== undefined || json))
         return yield* invalid(
           usage,
-          "Supply --report-file for a successful result or --report-json",
+          "--from-agent reads the report from the agent itself: give it without --report-file or --report-json",
+        )
+      if (file === undefined && !fromAgent && (outcome === "success" || json))
+        return yield* invalid(
+          usage,
+          "Supply --report-file or --from-agent for a successful result, or --report-json",
         )
       const acceptance = value(args, "accept")
       if (acceptance !== undefined) yield* decode(Text, acceptance, usage)
@@ -639,8 +688,10 @@ const reportInput = (command: string, argv: ReadonlyArray<string>, usage: string
           `--outcome=${outcome}`,
           ...(acceptance === undefined ? [] : [`--accept=${acceptance}`]),
           ...(json ? ["--report-json"] : []),
+          ...(fromAgent ? ["--from-agent"] : []),
         ],
         ...(file === undefined ? {} : { reportFile: file }),
+        ...(read?.hint === undefined ? {} : { hints: [read.hint] }),
       }
     }
     const rationaleArg = value(args, "rationale")

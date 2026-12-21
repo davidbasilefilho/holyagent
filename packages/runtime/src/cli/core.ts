@@ -28,9 +28,10 @@ import { shellLive } from "../setup/shell.ts"
 import { StateMode } from "../state/mode.ts"
 import { booleanFlag, choiceFlag, requiredFlag, stringFlag } from "./args.ts"
 import { agentHostOf } from "./config.ts"
-import { Usage } from "./errors.ts"
+import { describeFailure, Usage } from "./errors.ts"
 import { reconcileRows, statusFrom } from "./status-views.ts"
 import { cloudCheckoutNotice } from "./status.ts"
+import { OUTCOMES, readOutcome } from "./synonyms.ts"
 import { Bare, type Call, WithTrailer } from "./types.ts"
 import {
   assignmentRow,
@@ -206,12 +207,42 @@ export const coreCommand = (name: string) => (call: Call) =>
             }
       }
       case "assignment dispatch": {
-        const given = yield* call
+        const dispatchOne = (given: unknown) =>
+          Effect.gen(function* () {
+            const asked = yield* workTreeOf(call, (given as { workTree?: string }).workTree)
+            const input = {
+              ...(given as object),
+              ...(asked === undefined ? {} : { workTree: asked }),
+            }
+            const started = yield* assignment.dispatch(context, input as never)
+            // The checkout the brief sends the specialist to is the one dispatch ran in, so the root
+            // sees it here and can dispatch again from the writer's own worktree when it is wrong.
+            const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`
+            const directive = present({
+              agent: started.agent,
+              model: "model" in started.launch ? started.launch.model : undefined,
+              effort: "effort" in started.launch ? started.launch.effort : undefined,
+              workTree,
+              ...("kind" in started.launch ? { routing: started.launch } : {}),
+              ...councilOutput("council" in started ? started.council : undefined),
+            })
+            return {
+              fields: { id: started.assignment.id, state: started.assignment.state, ...directive },
+              prompt: started.prompt,
+            }
+          })
+        const single = (given: unknown) =>
+          dispatchOne(given).pipe(
+            Effect.map(({ fields, prompt }) => new WithTrailer(fields, "prompt", prompt)),
+          )
+        const items = yield* call
           .inputBy(
             (raw) =>
-              (typeof raw === "object" && raw !== null && "id" in raw
-                ? assignment.schemas.dispatch.members[0]
-                : assignment.schemas.dispatch.members[1]) as Schema.Decoder<unknown>,
+              (Array.isArray(raw)
+                ? Schema.NonEmptyArray(Schema.Unknown)
+                : typeof raw === "object" && raw !== null && "id" in raw
+                  ? assignment.schemas.dispatch.members[0]
+                  : assignment.schemas.dispatch.members[1]) as Schema.Decoder<unknown>,
           )
           .pipe(
             Effect.mapError((error) =>
@@ -225,25 +256,48 @@ export const coreCommand = (name: string) => (call: Call) =>
                 : error,
             ),
           )
-        const asked = yield* workTreeOf(call, (given as { workTree?: string }).workTree)
-        const input = { ...(given as object), ...(asked === undefined ? {} : { workTree: asked }) }
-        const started = yield* assignment.dispatch(context, input as never)
-        // The checkout the brief sends the specialist to is the one dispatch ran in, so the root
-        // sees it here and can dispatch again from the writer's own worktree when it is wrong.
-        const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`
-        const directive = present({
-          agent: started.agent,
-          model: "model" in started.launch ? started.launch.model : undefined,
-          effort: "effort" in started.launch ? started.launch.effort : undefined,
-          workTree,
-          ...("kind" in started.launch ? { routing: started.launch } : {}),
-          ...councilOutput("council" in started ? started.council : undefined),
-        })
-        return new WithTrailer(
-          { id: started.assignment.id, state: started.assignment.state, ...directive },
-          "prompt",
-          started.prompt,
+        if (!Array.isArray(items)) return yield* single(items)
+        // Every item is checked before the first starts, so a misspelt one leaves nothing half done.
+        const drafts = yield* Effect.forEach(items, (item, index) =>
+          Schema.decodeUnknownEffect(
+            typeof item === "object" && item !== null && "id" in item
+              ? assignment.schemas.dispatch.members[0]
+              : assignment.schemas.dispatch.members[1],
+            { onExcessProperty: "error" },
+          )(item).pipe(
+            Effect.mapError(
+              (error) =>
+                new InvalidDraft({ message: `Dispatch item ${index + 1}: ${error.message}` }),
+            ),
+          ),
         )
+        // Several in one call, in order, since each start checks the ownership and the budget
+        // against the ones running before it. One that cannot start is reported and the rest go
+        // on, because the ones already started are Running and their launches must be printed.
+        const launches: Array<Record<string, unknown>> = []
+        const failed: Array<Record<string, unknown>> = []
+        let firstFailure: unknown
+        for (const [index, decoded] of drafts.entries()) {
+          const done = yield* Effect.result(dispatchOne(decoded))
+          if (done._tag === "Success") {
+            launches.push({ ...done.success.fields, prompt: done.success.prompt })
+            continue
+          }
+          firstFailure ??= done.failure
+          const { tag, message } = describeFailure(done.failure, wordsFor(host))
+          failed.push({
+            item: index + 1,
+            ...("id" in decoded ? { id: decoded.id } : {}),
+            tag,
+            message,
+          })
+        }
+        if (launches.length === 0) return yield* Effect.fail(firstFailure)
+        return present({
+          dispatched: launches.length,
+          launches,
+          failed: failed.length === 0 ? undefined : failed,
+        })
       }
       case "assignment start": {
         const workTree = yield* workTreeOf(call, undefined)
@@ -277,6 +331,13 @@ export const coreCommand = (name: string) => (call: Call) =>
                 rawEffort,
                 "assignment record <id> --agent <agentId> --effort low|medium|high|xhigh|max",
               )
+        // The launch hook may have bound this agent already (every read sees its note). Recording
+        // it again with nothing to add writes nothing, so say so and leave the state alone.
+        if (agent !== undefined && type === undefined && effort === undefined) {
+          const known = yield* assignment.show(context, { id })
+          if (known.state === "Running" && known.specialist?.agentId === agent)
+            return present({ id, state: known.state, agent, alreadyRecorded: true })
+        }
         const found = yield* assignment.record(
           context,
           agent === undefined
@@ -291,19 +352,31 @@ export const coreCommand = (name: string) => (call: Call) =>
         return present({ id, state: found.state, agent: found.specialist?.agentId })
       }
       case "assignment close": {
-        const outcome = yield* choiceFlag(
-          Schema.Literals(["success", "failure", "errored", "interrupted", "stopped"]),
+        const given = yield* requiredFlag(
+          call.args,
           "outcome",
-          yield* requiredFlag(call.args, "outcome", "assignment close <id> --outcome <outcome>"),
+          "assignment close <id> --outcome <outcome>",
+        )
+        const outcome = yield* choiceFlag(
+          Schema.Literals(OUTCOMES),
+          "outcome",
+          readOutcome(given)?.value ?? given,
           "assignment close <id> --outcome <outcome>",
         )
         const accept = stringFlag(call.args, "accept")
         const jsonMode = booleanFlag(call.args, "report-json")
-        const report = jsonMode
-          ? undefined
-          : outcome === "success"
-            ? yield* call.text
-            : yield* call.text.pipe(Effect.orElseSucceed(() => ""))
+        const fromAgent = booleanFlag(call.args, "from-agent")
+        if (fromAgent && jsonMode)
+          return yield* new Usage({
+            message: "--from-agent and --report-json both name where the report comes from",
+            hint: "Give one of them.",
+          })
+        const report =
+          jsonMode || fromAgent
+            ? undefined
+            : outcome === "success"
+              ? yield* call.text
+              : yield* call.text.pipe(Effect.orElseSucceed(() => ""))
         const json = jsonMode
           ? outcome === "success"
             ? yield* call.input(Schema.Unknown)
@@ -315,6 +388,7 @@ export const coreCommand = (name: string) => (call: Call) =>
           ...(accept === undefined ? {} : { accept }),
           ...(report === undefined ? {} : { report }),
           ...(json === undefined ? {} : { reportJson: json as never }),
+          ...(fromAgent ? { fromAgent } : {}),
         })
         return { id, state: found.state, accepted: found.acceptance !== undefined }
       }

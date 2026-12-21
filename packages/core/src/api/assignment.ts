@@ -54,7 +54,7 @@ import { validateOperationalResources } from "../state/operational.ts"
 import { activeQuotas } from "../state/quota.ts"
 import type { Snapshot } from "../state/store.ts"
 import { operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
-import { measureClaudeAgent } from "../usage/claude-agent.ts"
+import { claudeAgentReport, measureClaudeAgent } from "../usage/claude-agent.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
 import { councilFor } from "./council.ts"
@@ -106,6 +106,8 @@ export const schemas = {
     accept: Schema.optionalKey(Schema.String),
     report: Schema.optionalKey(Schema.String),
     reportJson: Schema.optionalKey(JsonReport),
+    /** Take the report from the agent's own transcript instead of from `report`. */
+    fromAgent: Schema.optionalKey(Schema.Boolean),
   }),
   accept: Schema.Struct({
     id: AssignmentId,
@@ -569,6 +571,47 @@ const spentBy = (context: Context, found: Assignment) =>
     ? Effect.succeed(undefined)
     : measureClaudeAgent(context.env, found.specialist.agentId)
 
+/**
+ * The final report of the Assignment's agent, read from its transcript so the root never copies it.
+ * A success needs one and is refused with the reason when there is none; any other outcome takes
+ * the report when it is there and none when it is not, since a stopped or errored agent often has
+ * nothing to return.
+ */
+const agentsReport = (context: Context, id: string, required: boolean) =>
+  withState(context, "assignment.show", "ifPresent", ({ directory, read }) =>
+    Effect.gen(function* () {
+      const found = yield* read(directory).pipe(
+        Effect.flatMap(({ project }) => findAssignment(project, id)),
+      )
+      const refuse = (reason: string) =>
+        required
+          ? Effect.fail(
+              new InvalidDraft({
+                message: `--from-agent cannot read the report of ${id}: ${reason}. Pass the report with --report-file`,
+              }),
+            )
+          : Effect.succeed(undefined)
+      if (context.host !== "claude")
+        return yield* refuse(
+          `only a Claude Code agent's transcript is read, and this is the ${context.host} host`,
+        )
+      const agentId = found.specialist?.agentId
+      if (agentId === undefined)
+        return yield* refuse(
+          found.specialist?.direct === true
+            ? "it ran as the root's direct work, which has no agent"
+            : "no agent is recorded for it (the launch hook or `assignment record` records one)",
+        )
+      const returned = yield* claudeAgentReport(context.env, agentId)
+      if ("report" in returned) return returned.report
+      return yield* refuse(
+        returned.missing === "unfinished"
+          ? `agent ${agentId} has returned no final report yet`
+          : `agent ${agentId} has no readable transcript here (a workflow's agent has none)`,
+      )
+    }),
+  )
+
 /** Closes an Assignment, optionally validating report evidence and accepting it. */
 export const close = (context: Context, input: typeof schemas.close.Encoded) =>
   Effect.gen(function* () {
@@ -582,6 +625,17 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
     if (request.report !== undefined && request.reportJson !== undefined)
       return yield* new InvalidDraft({ message: "Provide report or reportJson, not both" })
     if (
+      request.fromAgent === true &&
+      (request.report !== undefined || request.reportJson !== undefined)
+    )
+      return yield* new InvalidDraft({
+        message: "Provide the report or fromAgent, not both",
+      })
+    const fromAgent =
+      request.fromAgent === true
+        ? yield* agentsReport(context, request.id, request.outcome === "success")
+        : undefined
+    if (
       request.accept !== undefined &&
       (request.outcome !== "success" ||
         (request.reportJson !== undefined && request.reportJson.status !== "done"))
@@ -591,7 +645,10 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
       })
     const report =
       request.reportJson === undefined
-        ? (request.report ?? "")
+        ? (request.report ??
+          (fromAgent === undefined
+            ? ""
+            : homeAsTildeIn({ report: fromAgent }, ["report"], context.env).report))
         : renderJsonReport(request.reportJson)
     if (request.outcome === "success" && report.trim() === "")
       return yield* new InvalidDraft({ message: "Successful work needs a report" })

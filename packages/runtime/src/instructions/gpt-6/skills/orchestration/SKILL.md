@@ -30,9 +30,9 @@ Start an Assignment before its work begins and close it when its report or end i
 
 Every Assignment goes through `assignment dispatch`: <!-- O2: three outcome steps, since their order is fixed. -->
 
-1. Run `assignment dispatch` with the draft's typed flags (`--role` states the role the agent will have) or `--id <id>` for a Ready Assignment. It writes the brief and returns the agent, model and effort and a `prompt` value. Pass that value verbatim and keep the brief out of your context. Use absolute paths for package files named in the brief.
+1. Run `assignment dispatch` with the draft's typed flags (`--role` states the role the agent will have) or `--id <id>` for a Ready Assignment. Several ready Assignments start in one call with a repeated `--id` or `--file <path>` of dispatch inputs, one launch each. It writes the brief and returns the agent, model and effort and a `prompt` value. Pass that value verbatim and keep the brief out of your context. Use absolute paths for package files named in the brief.
 2. Use the host's agent tool for a single specialist. Use an inline workflow when it helps coordinate several Assignments and supports the route. A launcher that records a spawn says so in its result; otherwise run `assignment record <id> --agent <agent-id>`, with the host prefix `holyagent-cli help assignment` names (`--failed` on launch failure).
-3. Close with `assignment close <id> --outcome <o> --report-file <path>` using the specialist's original file. For a workflow, get the file from `assignment reports`. If the notice carries only text, save it verbatim first. Add `--accept "<rationale>"` once its evidence holds.
+3. Close with `assignment close <id> --outcome <o> --report-file <path>` (in Claude Code `--from-agent` reads the agent's own final report instead, so nothing is retyped) using the specialist's original file. For a workflow, get the file from `assignment reports`. If the notice carries only text, save it verbatim first. Add `--accept "<rationale>"` once its evidence holds.
 
 Fix an evidence gap with a corrected report and close again, or draft a follow-up with `--follow-up-of`.
 

@@ -6906,8 +6906,9 @@ var spawn = (program, args, options) => callback2((resume) => {
   child.stderr?.on("data", keep(stderr));
   child.stdin?.on("error", () => {});
   child.once("error", (cause) => resume(die3(cause)));
-  child.once(options.discard === true ? "exit" : "close", (code) => resume(succeed6({
+  child.once(options.discard === true ? "exit" : "close", (code, signal) => resume(succeed6({
     code: code ?? -1,
+    ...signal === null ? {} : { signal },
     stdout: Buffer.concat(stdout),
     stderr: Buffer.concat(stderr).toString("utf8"),
     ...truncated ? { truncated: true } : {}
@@ -7130,6 +7131,7 @@ class Shell extends Service()("holyagent/Shell") {
           exitCode: result.code,
           stdout: new TextDecoder().decode(result.stdout),
           stderr: result.stderr,
+          ...result.signal === undefined ? {} : { signal: result.signal },
           ...result.truncated === true ? { truncated: true } : {}
         })), catchDefect2((error) => succeed6({ exitCode: 127, stdout: "", stderr: String(error) })));
       }
@@ -7304,16 +7306,31 @@ var RoleTask = Literals([
   "Reviewer.security",
   "Reviewer.artifact"
 ]);
-var caseInsensitive = (names, what) => String5.pipe(decodeTo2(names, {
+var caseInsensitive = (names, what, reading = () => {
+  return;
+}) => String5.pipe(decodeTo2(names, {
   decode: transformEffect((given) => {
     const found = names.literals.find((name) => name.toLowerCase() === given.trim().toLowerCase());
-    return found === undefined ? fail5(new InvalidValue({
-      message: `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
-    }, given)) : succeed6(found);
+    if (found !== undefined)
+      return succeed6(found);
+    const read = reading(given);
+    if (read !== undefined && "name" in read)
+      return succeed6(read.name);
+    return fail5(new InvalidValue({
+      message: read?.refusal ?? `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
+    }, given));
   }),
   encode: transform((name) => name)
 }));
-var RoleTaskName = caseInsensitive(RoleTask, "Role");
+var roleTaskReading = (given) => {
+  const task = given.trim().toLowerCase();
+  const fits = RoleTask.literals.filter((name) => name.slice(name.indexOf(".") + 1) === task);
+  const [only] = fits;
+  if (only === undefined)
+    return;
+  return fits.length === 1 ? { name: only } : { refusal: `Role "${given}" fits ${fits.join(" and ")}; give the full Role.task` };
+};
+var RoleTaskName = caseInsensitive(RoleTask, "Role", roleTaskReading);
 var Model = Literals(["haiku", "sonnet"]);
 var Tier = Literals(["light", "default", "heavy"]);
 var AgentModel = Literals(["haiku", "sonnet", "opus"]);

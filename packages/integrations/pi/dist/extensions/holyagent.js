@@ -13302,16 +13302,31 @@ var RoleTask = Literals([
   "Reviewer.security",
   "Reviewer.artifact"
 ]);
-var caseInsensitive = (names, what) => String6.pipe(decodeTo2(names, {
+var caseInsensitive = (names, what, reading = () => {
+  return;
+}) => String6.pipe(decodeTo2(names, {
   decode: transformEffect((given) => {
     const found = names.literals.find((name) => name.toLowerCase() === given.trim().toLowerCase());
-    return found === undefined ? fail5(new InvalidValue({
-      message: `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
-    }, given)) : succeed6(found);
+    if (found !== undefined)
+      return succeed6(found);
+    const read = reading(given);
+    if (read !== undefined && "name" in read)
+      return succeed6(read.name);
+    return fail5(new InvalidValue({
+      message: read?.refusal ?? `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
+    }, given));
   }),
   encode: transform((name) => name)
 }));
-var RoleTaskName = caseInsensitive(RoleTask, "Role");
+var roleTaskReading = (given) => {
+  const task = given.trim().toLowerCase();
+  const fits = RoleTask.literals.filter((name) => name.slice(name.indexOf(".") + 1) === task);
+  const [only] = fits;
+  if (only === undefined)
+    return;
+  return fits.length === 1 ? { name: only } : { refusal: `Role "${given}" fits ${fits.join(" and ")}; give the full Role.task` };
+};
+var RoleTaskName = caseInsensitive(RoleTask, "Role", roleTaskReading);
 var Model = Literals(["haiku", "sonnet"]);
 var Tier = Literals(["light", "default", "heavy"]);
 var AgentModel = Literals(["haiku", "sonnet", "opus"]);
@@ -16365,8 +16380,9 @@ var spawn = (program, args, options) => callback2((resume) => {
   child.stderr?.on("data", keep(stderr));
   child.stdin?.on("error", () => {});
   child.once("error", (cause) => resume(die3(cause)));
-  child.once(options.discard === true ? "exit" : "close", (code) => resume(succeed6({
+  child.once(options.discard === true ? "exit" : "close", (code, signal) => resume(succeed6({
     code: code ?? -1,
+    ...signal === null ? {} : { signal },
     stdout: Buffer.concat(stdout),
     stderr: Buffer.concat(stderr).toString("utf8"),
     ...truncated ? { truncated: true } : {}
@@ -19491,6 +19507,66 @@ var measureClaudeTranscript = (text, price) => {
     ...unpriced === 0 ? {} : { unpricedCalls: unpriced }
   };
 };
+var Block = Struct({
+  type: String6,
+  text: optional2(String6),
+  name: optional2(String6),
+  input: optional2(Unknown2)
+});
+var ContentLine = Struct({
+  type: String6,
+  message: optional2(Struct({
+    id: optional2(String6),
+    content: optional2(Union2([String6, ArraySchema(Block)]))
+  }))
+});
+var decodeContent = decodeUnknownOption2(fromJsonString2(ContentLine));
+var HANDBACK_TOOL = "SubagentHandback";
+var finalClaudeReport = (text) => {
+  const lines = text.split(`
+`);
+  let id;
+  let started = false;
+  const texts = [];
+  let handback;
+  let working = false;
+  for (let at = lines.length - 1;at >= 0; at--) {
+    const line = lines[at] ?? "";
+    if (!line.includes('"assistant"'))
+      continue;
+    const decoded = decodeContent(line);
+    if (decoded._tag === "None" || decoded.value.type !== "assistant")
+      continue;
+    const { message } = decoded.value;
+    const content = message?.content;
+    const blocks = typeof content === "string" ? [{ type: "text", text: content }] : content ?? [];
+    if (!started && !blocks.some(({ type }) => type === "text" || type === "tool_use"))
+      continue;
+    if (started && (message?.id === undefined || message.id !== id))
+      break;
+    started = true;
+    id = message?.id;
+    for (const block of blocks.toReversed()) {
+      if (block.type === "text" && block.text !== undefined)
+        texts.unshift(block.text);
+      else if (block.type === "tool_use") {
+        const given = block.input?.message;
+        if (block.name === HANDBACK_TOOL && typeof given === "string")
+          handback ??= given;
+        else
+          working = true;
+      }
+    }
+    if (id === undefined)
+      break;
+  }
+  if (handback !== undefined)
+    return handback.trim() === "" ? undefined : handback;
+  const joined = texts.join(`
+
+`).trim();
+  return working || joined === "" ? undefined : joined;
+};
 var MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
 var MAX_SEARCHED_SESSIONS = 5000;
 var SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -19538,6 +19614,16 @@ var measureClaudeAgent = (env, agentId) => gen2(function* () {
   const text = yield* tryPromise2(() => readFile6(path, "utf8"));
   return measureClaudeTranscript(text, yield* pricer);
 }).pipe(catchCause2(() => succeed6(undefined)));
+var claudeAgentReport = (env, agentId) => gen2(function* () {
+  const path = yield* claudeAgentTranscript(env, agentId);
+  if (path === undefined)
+    return { missing: "unavailable" };
+  const size = (yield* tryPromise2(() => stat5(path))).size;
+  if (size > MAX_TRANSCRIPT_BYTES)
+    return { missing: "unavailable" };
+  const report = finalClaudeReport(yield* tryPromise2(() => readFile6(path, "utf8")));
+  return report === undefined ? { missing: "unfinished" } : { report };
+}).pipe(catchCause2(() => succeed6({ missing: "unavailable" })));
 
 init_dist();
 import { isAbsolute as isAbsolute6, join as join17, resolve as resolve7 } from "node:path";
@@ -20113,6 +20199,7 @@ class Shell extends Service()("holyagent/Shell") {
           exitCode: result.code,
           stdout: new TextDecoder().decode(result.stdout),
           stderr: result.stderr,
+          ...result.signal === undefined ? {} : { signal: result.signal },
           ...result.truncated === true ? { truncated: true } : {}
         })), catchDefect2((error) => succeed6({ exitCode: 127, stdout: "", stderr: String(error) })));
       }
@@ -21271,7 +21358,8 @@ var schemas = {
     outcome: Literals(["success", "failure", "errored", "interrupted", "stopped"]),
     accept: optionalKey2(String6),
     report: optionalKey2(String6),
-    reportJson: optionalKey2(JsonReport)
+    reportJson: optionalKey2(JsonReport),
+    fromAgent: optionalKey2(Boolean3)
   }),
   accept: Struct({
     id: AssignmentId,
@@ -21482,15 +21570,35 @@ var record3 = (context, input) => gen2(function* () {
   })).pipe(map5(({ assignment }) => assignment)));
 });
 var spentBy = (context, found) => context.host !== "claude" || found.usage !== undefined || found.specialist?.agentId === undefined ? succeed6(undefined) : measureClaudeAgent(context.env, found.specialist.agentId);
+var agentsReport = (context, id, required) => withState(context, "assignment.show", "ifPresent", ({ directory, read }) => gen2(function* () {
+  const found = yield* read(directory).pipe(flatMap2(({ project }) => findAssignment(project, id)));
+  const refuse = (reason) => required ? fail5(new InvalidDraft({
+    message: `--from-agent cannot read the report of ${id}: ${reason}. Pass the report with --report-file`
+  })) : succeed6(undefined);
+  if (context.host !== "claude")
+    return yield* refuse(`only a Claude Code agent's transcript is read, and this is the ${context.host} host`);
+  const agentId = found.specialist?.agentId;
+  if (agentId === undefined)
+    return yield* refuse(found.specialist?.direct === true ? "it ran as the root's direct work, which has no agent" : "no agent is recorded for it (the launch hook or `assignment record` records one)");
+  const returned = yield* claudeAgentReport(context.env, agentId);
+  if ("report" in returned)
+    return returned.report;
+  return yield* refuse(returned.missing === "unfinished" ? `agent ${agentId} has returned no final report yet` : `agent ${agentId} has no readable transcript here (a workflow's agent has none)`);
+}));
 var close2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.close, homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env));
   if (request.report !== undefined && request.reportJson !== undefined)
     return yield* new InvalidDraft({ message: "Provide report or reportJson, not both" });
+  if (request.fromAgent === true && (request.report !== undefined || request.reportJson !== undefined))
+    return yield* new InvalidDraft({
+      message: "Provide the report or fromAgent, not both"
+    });
+  const fromAgent = request.fromAgent === true ? yield* agentsReport(context, request.id, request.outcome === "success") : undefined;
   if (request.accept !== undefined && (request.outcome !== "success" || request.reportJson !== undefined && request.reportJson.status !== "done"))
     return yield* new InvalidDraft({
       message: `--accept needs a report with status done, but the report says ${request.reportJson?.status ?? request.outcome}`
     });
-  const report = request.reportJson === undefined ? request.report ?? "" : renderJsonReport(request.reportJson);
+  const report = request.reportJson === undefined ? request.report ?? (fromAgent === undefined ? "" : homeAsTildeIn({ report: fromAgent }, ["report"], context.env).report) : renderJsonReport(request.reportJson);
   if (request.outcome === "success" && report.trim() === "")
     return yield* new InvalidDraft({ message: "Successful work needs a report" });
   const outcome = request.outcome === "success" ? "Succeeded" : request.outcome === "interrupted" || request.outcome === "stopped" ? "Cancelled" : "Failed";

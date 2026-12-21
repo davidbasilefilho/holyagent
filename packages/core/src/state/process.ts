@@ -41,6 +41,8 @@ export const spawn = (
 ) =>
   Effect.callback<{
     readonly code: number
+    /** The signal that ended the process, when one did (its `code` is then -1). */
+    readonly signal?: NodeJS.Signals
     readonly stdout: Uint8Array
     readonly stderr: string
     readonly truncated?: true
@@ -72,10 +74,11 @@ export const spawn = (
     child.stderr?.on("data", keep(stderr))
     child.stdin?.on("error", () => {})
     child.once("error", (cause) => resume(Effect.die(cause)))
-    child.once(options.discard === true ? "exit" : "close", (code) =>
+    child.once(options.discard === true ? "exit" : "close", (code, signal) =>
       resume(
         Effect.succeed({
           code: code ?? -1,
+          ...(signal === null ? {} : { signal }),
           stdout: Buffer.concat(stdout),
           stderr: Buffer.concat(stderr).toString("utf8"),
           ...(truncated ? { truncated: true as const } : {}),
