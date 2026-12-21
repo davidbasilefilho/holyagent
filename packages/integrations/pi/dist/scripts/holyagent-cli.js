@@ -36710,9 +36710,10 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 ### Motion
 
-- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds.
-- The entry transition animates transform and opacity only, can be interrupted and is off under reduced motion.
-- The entry transition is the page's one load moment, not an entrance animation on every section. Capture a frame partway through it and again with reduced motion on.
+- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds. It goes on every route where it makes sense: one that brings in a new main view, not a redirect, a change of filter or tab within the same view, or a view a person reopens many times a minute, where it would only slow the task.
+- On a route change the outgoing main content gets a short matching exit, the reverse of the entry (for example fading out or sinking slightly), before or as the incoming content enters, so navigation reads as one continuous move. The first page load has only the entry.
+- The entry and exit transitions animate transform and opacity only, can be interrupted and is off under reduced motion.
+- The entry transition is the page's one load moment, not an entrance animation on every section. Capture a frame partway through the load, one partway through a route change and again with reduced motion on.
 - Spend unprompted motion on one moment, such as a single load sequence or reveal, and do not scatter it: entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible.
 - Only transform and opacity animate, plus a clip or mask that reveals a resize, never a blanket "all properties" transition and never an animated width or height. (behavior check)
 - Animations can be interrupted.
@@ -36745,10 +36746,11 @@ Capture at phone, tablet and desktop widths. At each width capture:
 - reduced motion on;
 - 200% text zoom.
 
-Also capture a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit, plus these seven:
+Also capture a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit, plus these eight:
 
 - the unscrolled view at a desktop viewport of 1440 by 900;
 - a frame partway through the entry transition of a load;
+- where the page has routes, a frame partway through a route change;
 - the main view at desktop width with each side panel scrolled to its end;
 - each popover, menu, sheet and dialog open;
 - a phone capture mid-scroll with the fixed chrome in place;
@@ -41032,9 +41034,10 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 ### Motion
 
-- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds.
-- The entry transition animates transform and opacity only, can be interrupted and is off under reduced motion.
-- The entry transition is the page's one load moment, not an entrance animation on every section. Capture a frame partway through it and again with reduced motion on.
+- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds. It goes on every route where it makes sense: one that brings in a new main view, not a redirect, a change of filter or tab within the same view, or a view a person reopens many times a minute, where it would only slow the task.
+- On a route change the outgoing main content gets a short matching exit, the reverse of the entry (for example fading out or sinking slightly), before or as the incoming content enters, so navigation reads as one continuous move. The first page load has only the entry.
+- The entry and exit transitions animate transform and opacity only, can be interrupted and is off under reduced motion.
+- The entry transition is the page's one load moment, not an entrance animation on every section. Capture a frame partway through the load, one partway through a route change and again with reduced motion on.
 - Spend unprompted motion on one moment, such as a single load sequence or reveal, and do not scatter it: entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible.
 - Only transform and opacity animate, plus a clip or mask that reveals a resize, never a blanket "all properties" transition and never an animated width or height. (behavior check)
 - Animations can be interrupted.
@@ -41067,10 +41070,11 @@ Capture at phone, tablet and desktop widths. At each width capture:
 - reduced motion on;
 - 200% text zoom.
 
-Also capture a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit, plus these seven:
+Also capture a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit, plus these eight:
 
 - the unscrolled view at a desktop viewport of 1440 by 900;
 - a frame partway through the entry transition of a load;
+- where the page has routes, a frame partway through a route change;
 - the main view at desktop width with each side panel scrolled to its end;
 - each popover, menu, sheet and dialog open;
 - a phone capture mid-scroll with the fixed chrome in place;
