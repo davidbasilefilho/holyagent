@@ -9,7 +9,7 @@
   },
   "slug": "review-the-council-launcher-assignment",
   "objective": "Review the council launcher (assignment council run and intent council run), which starts another vendor's coding CLI (claude, codex or pi) non-interactively and records its answer, for trust-boundary defects: privilege, command or argument injection, prompt and output handling, file system reach, and what an untrusted member answer or repository content can make HolyAgent do.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The range 1e1231dd4..841a59edf on branch feat/council-launcher, source, tests and docs only (the generated dist is excluded); the diff file named in the evidence. Read the surrounding code it calls (Shell.run in packages/core/src/setup/shell.ts and packages/runtime/src/setup/shell.ts, council eligibility and config in packages/core/src/council and packages/core/src/setup/council.ts, the CLI error and output protocol).",
     "Check in particular: review and opine stay read-only per harness and the cited vendor flags really mean that; delegate stays inside its own worktree, and what Pi's lack of a sandbox and Codex's writable temp folders allow; no permission-skipping flag; prompts reach the member on stdin only; the --model, --effort, --base, --diff-file and record ids cannot inject arguments or paths; a hostile member answer cannot be taken for HolyAgent output, a command or a record edit; a project's config cannot enable the council or redirect a member (the council group is user-only); timeouts kill the whole process tree; size caps hold."
@@ -47,7 +47,45 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T14:07:43.899Z"
+    "startedAt": "2026-12-21T14:07:43.899Z",
+    "finishedAt": "2026-12-21T14:22:37.401Z"
+  },
+  "result": "result: 2 blocking findings, both reproduced, and 6 non-blocking. Of the 8 checklist items, 5 hold and 3 hold only in part (read-only, delegate containment, process-tree kill). No changes; tree clean at 841a59edf.\nfindings:\n1. BLOCKING (validated): repository settings still run in the Claude member; --safe-mode does not cover them. packages/core/src/council/command.ts:113-125, run from the project root or work tree at packages/runtime/src/cli/council-run.ts:223 and :278. A project .claude/settings.json apiKeyHelper ran and saw project env, and env.ANTHROPIC_BASE_URL sent the member's authenticated POST /v1/messages to a localhost listener; --setting-sources user removed both and the call still answered. Fix: --setting-sources user on every Claude role, with a test.\n2. BLOCKING (validated): an aborted holyagent-cli leaves the member running. packages/core/src/state/process.ts:41 (detached, killed only through Effect interruption at :85) and packages/runtime/src/cli/entry-core.ts:58 (no SIGINT/SIGTERM/SIGHUP handler). kill -TERM of the parent left a stub member alive. Precedent: packages/runtime/src/cli/lease.ts:25-60 traps the signals and stops the child group.\n3. Non-blocking (validated): a setsid descendant survives the timeout's group kill (process.ts:85) and holds the CLI open.\n4. Non-blocking (validated): a Pi delegate is an unsandboxed shell and enabled by default when a member names no roles (command.ts:26, docs/settings.md:57); docs/council.md:31 and council-run.ts:67 mislead on it. Require delegate to be named explicitly for Pi, or reword.\n5. Non-blocking (docs only): Codex workspace-write leaves /tmp and $TMPDIR writable; pass -c sandbox_workspace_write.exclude_tmpdir_env_var=true and exclude_slash_tmp=true.\n6. Non-blocking: read-only roles can read beyond the project (Codex read-only shell, Pi read tools, untracked .env in the live folder), the full environment is passed (packages/core/src/setup/shell.ts:87-98) and answers plus stderr tails are stored in shared records (council-run.ts:99-112, run.ts:105). Run review and opine in a clean checkout, pass a trimmed environment, and say so in docs/council.md:59.\n7. Non-blocking (validated): the member program resolves through PATH with a repository cwd (run.ts:134); a relative PATH entry runs a committed claude/codex/pi. Precedent: packages/runtime/src/pi/cli-catalog.ts:14 strict cwd.\n8. Non-blocking: --diff-file reads any readable file (council-run.ts:208, :100); project pi.provider/providers/routes still steer the Pi member; stdout and stderr are buffered without limit (process.ts:47-48); bidi and zero-width characters pass plainText (errors.ts:203); docs claim --ignore-user-config drops hooks and instructions, which the vendor text does not say; defence in depth: Claude --disallowedTools mcp__*, Pi --no-approve and --no-context-files.\nevidence:\n1: Findings 1-8 above with file:line and severity; blocking are 1 and 2, both reproduced (real claude -p calls against temp settings files and a localhost listener; a stub member started through the runtime Shell.run). council-command and council-run tests ran: 25 pass.\n2: Checklist: read-only for writes and shell holds on all three with caveats (findings 1, 6, 8); delegate containment fails as stated (Codex temp folders, Pi unconfined; Claude holds once finding 1 is fixed); no permission-skipping flag holds; prompts on stdin only holds; --model, --effort, --base, --diff-file and ids cannot inject arguments holds (PLAIN_WORD launch values, rev-parse --verify --end-of-options, id pattern); a hostile answer is not taken for HolyAgent output holds; project config cannot enable the council holds, redirection only partly (findings 1 and 8); timeouts and caps partial (findings 2, 3, 8).\nfindings list with file:line: findings 1-8 above.\nchecklist answers: evidence 2.\nvendor docs read: code.claude.com cli-reference, permission-modes, headless, permissions (\"What runs before you trust a folder\"), tools-reference, debug-your-config; Codex developer-commands, non-interactive-mode, agent-approvals-security, config-reference; Pi docs.pi.dev security and cli; all read 2026-12-21.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "two reproduced blocking findings and six non-blocking, each with file:line and vendor sources; repair follows",
+    "criteria": [
+      {
+        "criterion": "Every finding names the file and line, the attack or failure path, its severity (blocking or not) and the evidence (a source trace, a reproduction, or the vendor doc it rests on)",
+        "support": "Findings 1-8 above with file:line and severity; blocking are 1 and 2, both reproduced (real claude -p calls against temp settings files and a localhost listener; a stub member started through the runtime Shell.run). council-command and council-run tests ran: 25 pass."
+      },
+      {
+        "criterion": "Each item in the scope's checklist is answered as holds or fails, with its evidence",
+        "support": "Checklist: read-only for writes and shell holds on all three with caveats (findings 1, 6, 8); delegate containment fails as stated (Codex temp folders, Pi unconfined; Claude holds once finding 1 is fixed); no permission-skipping flag holds; prompts on stdin only holds; --model, --effort, --base, --diff-file and ids cannot inject arguments holds (PLAIN_WORD launch values, rev-parse --verify --end-of-options, id pattern); a hostile answer is not taken for HolyAgent output holds; project config cannot enable the council holds, redirection only partly (findings 1 and 8); timeouts and caps partial (findings 2, 3, 8)."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "findings list with file:line",
+        "support": "findings 1-8 above."
+      },
+      {
+        "label": "checklist answers",
+        "support": "evidence 2."
+      },
+      {
+        "label": "vendor docs read",
+        "support": "code.claude.com cli-reference, permission-modes, headless, permissions (\"What runs before you trust a folder\"), tools-reference, debug-your-config; Codex developer-commands, non-interactive-mode, agent-approvals-security, config-reference; Pi docs.pi.dev security and cli; all read 2026-12-21."
+      }
+    ]
+  },
+  "usage": {
+    "input": 112,
+    "cacheRead": 9255789,
+    "cacheWrite": 235586,
+    "output": 67025,
+    "calls": 55,
+    "apiEquivalentUsd": 2.538397
   },
   "createdAt": "2026-12-21T14:07:43.899Z"
 }
