@@ -77,12 +77,14 @@ test("the generated catalog has one babysit and identical descriptions for each 
   expect(CODEX_ROOT_TEXT).toContain("A merge ends its PR's follow-up unless it should produce")
 })
 
-test("version-control loads before the pull request exists, babysit once it is open, and neither authorizes a merge", () => {
+test("version-control holds the mechanics and overlaps babysit at opening and merging, and neither authorizes a merge", () => {
   const control = SKILL_DESCRIPTIONS["version-control"] ?? ""
   expect(control).toMatch(/^Use before creating a branch or worktree, committing, pushing, opening/)
   expect(control).toContain("It authorizes nothing")
-  expect(control).toContain("need the user's own words")
-  expect(control).toMatch(/Not for taking an open pull request[^.]*, which babysit does\.$/)
+  expect(control).toContain("need the user's explicit approval")
+  expect(control).toMatch(
+    /overlaps babysit at opening and merging: [^.]*, and babysit drives an open pull request[^.]*\.$/,
+  )
   // The description ships in the standalone copy too, so it names neither the root nor HolyAgent.
   expect(control).not.toMatch(/\broot\b|HolyAgent/)
   expect(SKILL_DESCRIPTIONS["babysit"]).toContain("only when the user's words authorize it")
