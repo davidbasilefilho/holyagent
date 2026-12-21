@@ -100,7 +100,7 @@ export const web = {
     "judge-web-v3": "a3ef5dff3d20d98059cfe6dac72ab3f49e00fed91521b8f8eee5e49471782606",
     "judge-web-v4": "244dddc4de7a3bb42a3ad214a99c6b7dc85a0047b2d25d316150461f226df4d9",
     "judge-web-v5": "af9e521a64ce6e27265b93e3dd069fd939a6d28d5860edb9109c1876cda6df63",
-    "judge-web-v6": "30afc1d02f9358663d6358be22de7a130d5b35db4f7911f662b5c032adb018c7",
+    "judge-web-v6": "cfb40416705573059a7b91f56168a223bb0da4ba9ae8cd702dc3f8ce724db734",
   },
   holyagentSkill: "holyagent:web-design",
   baselineSkill: "frontend-design:frontend-design",

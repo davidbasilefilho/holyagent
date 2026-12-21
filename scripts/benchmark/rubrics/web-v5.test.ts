@@ -86,7 +86,9 @@ describe("the web-v5 rubric", () => {
     expect(section("feel")).toMatch(
       /holds Motion at 500 or below, whether or not the other run has one/,
     )
-    expect(anchors("motion")?.[500]).toMatch(/a page or route loads with no entry transition$/)
+    expect(anchors("motion")?.[500]).toMatch(
+      /a route that brings in a new main view loads with no entry transition$/,
+    )
     expect(anchors("motion")?.[1000]).toMatch(
       /a short entry transition plays when a page or route loads/,
     )
@@ -118,7 +120,9 @@ describe("the judge-web-v6 prompt", () => {
     expect(text).toMatch(
       /scores Layout 100 to 300, and an empty area beside a dense panel is a minor point and no cap/,
     )
-    expect(text).toMatch(/loads with no entry transition holds Motion at 500 or below/)
+    expect(text).toMatch(
+      /new main view and loads with no entry transition holds Motion at 500 or below/,
+    )
     expect(text).toMatch(/mark in each group is the lead between the two runs' scores/)
     expect(text).toMatch(/do not contradict them/)
   })
