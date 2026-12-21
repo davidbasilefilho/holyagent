@@ -9,7 +9,7 @@
   },
   "slug": "three-changes-to-the-designbench-results",
   "objective": "Three changes to the designbench results site (packages/designbench, deployed from dev at designbench.holyagent.workers.dev), from the maintainer's words after he finished rating round 2026-12-web-4. (1) The human evaluator's score shows on the round page: today the Summary tab of /rounds/2026-12-web-4 shows only the judge (HolyAgent 763 vs Baseline 801, criterion means Look 840/870, Layout 700/800, Adapts 670/600, Feel 820/840, Brief 880/880) and his human evaluation is nowhere. Show each human evaluator's scores beside the judge's from the stored human scores (the D1 human_scores rows the evaluate page already reads and the export builder in src/server/evaluations.ts already aggregates): his run mean and his per-group means for Look, Layout, Adapts and Feel (Brief stays judge-only), with how many visions he has finished, and his comparison marks against the baseline in a form a reader can scan, labelled as the human evaluator and kept apart from the judge. Public read of scores is fine only if the site already exposes evaluations publicly; otherwise show them to signed-in collaborators the way the evaluate page does, and say which you did. (2) Every round except 2026-12-web-4 is marked deprecated on the site: a clear Deprecated label on the round list and round pages, listed after the current round, still viewable; keep the list of deprecated rounds as data in one place inside packages/designbench (a later round becomes current by editing that data). (3) Starting an evaluation of any round is easy: from the round list and from each round's page, one obvious control opens the evaluation of that round for a signed-in evaluator, including terminal rounds, and resumes where the evaluator left off.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Keep to packages/designbench (and its tests). Do not edit docs/benchmark.md or anything under scripts/benchmark or benchmark/rounds; report the doc lines the change needs in your report and the root adds them.",
     "Load the dev-server and web-design skills; check the result in a browser at desktop and phone widths against a local dev server with stubbed or seeded data, and attach captures of the round page with the human scores, the deprecated label and the evaluate control."
@@ -61,7 +61,57 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T13:47:14.520Z"
+    "startedAt": "2026-12-21T13:47:14.520Z",
+    "finishedAt": "2026-12-21T13:58:44.575Z"
+  },
+  "result": "result: The round page shows the human evaluator's scores beside the judge's, every round except 2026-12-web-4 is marked Deprecated and listed after it, and every round has one Evaluate control that resumes. Checked in a browser.\nchanged: packages/designbench src/components/evaluate/model.ts, src/components/outcome.tsx, src/components/rounds-table.tsx, src/lib/rounds.ts, src/routes/rounds.$round.tsx, tests/evaluate-model.test.ts; new src/components/evaluate/start.tsx, src/components/round/human.tsx, src/shared/deprecated.ts, src/shared/human.ts, tests/round-page.test.ts\nnotes:\n- Human run mean weighted by criteria count (Look 2, Layout 6, Adapts 2, Feel 3), equal to buildExport's runMean; the judge's figure in that row covers the same four groups (745 for web-4).\n- Scores are read publicly from GET /api/scores, which already needs no login.\n- Browser target: a local Vite dev server with the API stubbed by Playwright, seeded from the web-4 rows; 1440, 390 and 320 px and dark mode; axe, 200% zoom and reduced motion not run.\n- Pre-existing: the VerdictBadge inside the h1 inherited the title's tracking (\"Baselineahead\"); the root fixed it with tracking-normal.\nevidence:\n1: HumanTable and the outcome-card row show the human run mean and the Look, Layout, Adapts and Feel means beside the judge's, with better/equal/worse tallies and \"5 of 5 visions finished\"; tests/round-page.test.ts asserts the web-4 means, the 665 run mean equal to buildExport's runMean, the marks and that Brief is absent. Captures round-desktop.png, round-phone.png, round-dark-human.png, round-320-human.png.\n2: DEPRECATED_ROUNDS in src/shared/deprecated.ts is the single list; the pill is on list rows and the round title; deprecated rounds list after the current one; the test checks every recorded round except web-4 is deprecated and the ordering in both sort directions. Captures list-desktop.png, list-phone.png, round-deprecated-desktop.png.\n3: EvaluateLink is on every list row and the round page header and resumes per resumeAt; tests/evaluate-model.test.ts covers start, continue, revisit and review; observed href /evaluate/2026-12-web-4?vision=2, click-through and Enter on a focused link.\n4: Targeted tests pass (60 pass, 0 fail); bun check, bun lint and bun fmt --check exit 0; changed paths are all under packages/designbench.\nchecks-run: bun test on round-page, evaluate-model, conditional-mounting, export and judged (60 pass); bun check, bun lint, bun fmt --check; full suite left to CI\nchanged-paths: the paths under changed, all under packages/designbench\ndiff-file: designbench-round-human.diff\ncaptures: list-desktop.png, list-phone.png, round-desktop.png, round-phone.png, round-deprecated-desktop.png, round-dark-human.png, round-320-human.png, click-through-evaluate.png, list-keyboard-focus.png\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "human scores beside the judge, one deprecated list, resuming Evaluate control; tests and captures support each",
+    "criteria": [
+      {
+        "criterion": "The web-4 round page shows the human evaluator's run mean, per-group means for Look, Layout, Adapts and Feel and comparison marks beside the judge's, labelled apart, read from the stored human scores, with a test and a capture.",
+        "support": "HumanTable and the outcome-card row show the human run mean and the Look, Layout, Adapts and Feel means beside the judge's, with better/equal/worse tallies and \"5 of 5 visions finished\"; tests/round-page.test.ts asserts the web-4 means, the 665 run mean equal to buildExport's runMean, the marks and that Brief is absent. Captures round-desktop.png, round-phone.png, round-dark-human.png, round-320-human.png."
+      },
+      {
+        "criterion": "Every round except 2026-12-web-4 carries a Deprecated label on the list and round pages and is listed after the current round, from one data list in packages/designbench, with a test and a capture.",
+        "support": "DEPRECATED_ROUNDS in src/shared/deprecated.ts is the single list; the pill is on list rows and the round title; deprecated rounds list after the current one; the test checks every recorded round except web-4 is deprecated and the ordering in both sort directions. Captures list-desktop.png, list-phone.png, round-deprecated-desktop.png."
+      },
+      {
+        "criterion": "The round list and each round page offer one obvious control that opens that round's evaluation for a signed-in evaluator and resumes where they left off, with a test and a capture.",
+        "support": "EvaluateLink is on every list row and the round page header and resumes per resumeAt; tests/evaluate-model.test.ts covers start, continue, revisit and review; observed href /evaluate/2026-12-web-4?vision=2, click-through and Enter on a focused link."
+      },
+      {
+        "criterion": "Targeted tests, bun check, bun lint and bun fmt --check pass, and nothing outside packages/designbench changes.",
+        "support": "Targeted tests pass (60 pass, 0 fail); bun check, bun lint and bun fmt --check exit 0; changed paths are all under packages/designbench."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "bun test on round-page, evaluate-model, conditional-mounting, export and judged (60 pass); bun check, bun lint, bun fmt --check; full suite left to CI"
+      },
+      {
+        "label": "changed-paths",
+        "support": "the paths under changed, all under packages/designbench"
+      },
+      {
+        "label": "diff-file",
+        "support": "designbench-round-human.diff"
+      },
+      {
+        "label": "captures",
+        "support": "list-desktop.png, list-phone.png, round-desktop.png, round-phone.png, round-deprecated-desktop.png, round-dark-human.png, round-320-human.png, click-through-evaluate.png, list-keyboard-focus.png"
+      }
+    ]
+  },
+  "usage": {
+    "input": 114,
+    "cacheRead": 8473361,
+    "cacheWrite": 209849,
+    "output": 49960,
+    "calls": 55,
+    "apiEquivalentUsd": 2.18656
   },
   "createdAt": "2026-12-21T13:47:14.520Z"
 }
