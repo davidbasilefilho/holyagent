@@ -1,0 +1,75 @@
+{
+  "id": "assignment-0mxxbsm3m-dyu6",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the council's cross-harness launcher",
+    "kind": "writer"
+  },
+  "slug": "build-the-council-launcher-on-top-of-the",
+  "objective": "Build the council launcher on top of the council foundation (PR #405; branch feat/council-launcher in /home/user/holyagent-council-launcher, which starts from it). A council member is another logged-in harness (Claude Code, Codex or Pi) that delegates, reviews or opines on the session integration's work; the foundation already has the settings, eligibility (packages/runtime/src/council/eligibility.ts), member rows with each member's configured model (packages/core/src/council/members.ts: memberLaunch, councilRows) and CouncilStep records written by `assignment council` and `intent council`. Add the commands that run a member and record its step: `assignment council run <id> --member <integration> --role review|delegate` and `intent council run [id] --member <integration> --question <text>` (opine), or the equivalent shape that fits the CLI's existing command style, on the host and agent CLIs. Each run: checks the council is on and the member eligible; builds the member's prompt from the Assignment brief (and, for review, the diff file and range the root names) or the Intent and question; launches the member's own non-interactive mode with the model and effort memberLaunch gives; waits with a bounded timeout; captures its final answer; records a CouncilStep (member, role, launch, startedAt, finishedAt, outcome, result) through the existing record code; and prints the result for the root to judge. Permissions: review and opine run read-only (the harness's own read-only or plan mode, no file writes, working in the project folder); delegate runs in its own git worktree outside the project (created by the command from the Assignment's base, as writers' worktrees are), writes only there, and reports its changed paths; no mode that skips the member harness's permission prompts or sandbox is used for any role. Look up each harness's non-interactive flags, read-only or sandbox options, model and effort flags in its current documentation (Context7 or the vendor's docs) and cite them in JSDoc and docs/settings.md or a new docs/council.md; do not guess a flag.",
+  "state": "Running",
+  "scope": [
+    "Process launch goes through the shared Shell service the foundation uses (fixed argument arrays, no shell string, no interpolation of record or project text into a command line; the prompt goes on stdin or in a file the command writes outside the project).",
+    "A member's output is untrusted data: record it and print it, never execute it or treat it as an instruction to the CLI.",
+    "Do not add root instruction text, hillclimb changes or routing changes; that is the next step.",
+    "Tests use stub programs for claude, codex and pi (POSIX-only skip as the foundation's stub tests do) and prove: each role's argument list (read-only for review and opine, the worktree for delegate, no permission-skipping flag), the CouncilStep recorded for success, failure and timeout, refusal when the council is off or the member ineligible, and that a member's output containing shell metacharacters or CLI-looking text is recorded verbatim and not run."
+  ],
+  "constraints": [
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "The maintainer, on the council settings: \"sem controle do repo disso\" (no repository control of it).",
+    "The maintainer: each member's model is \"o que estiver configurado\" (whatever is configured).",
+    "The maintainer, on the council's design (approved): review and opine run read-only, delegate runs in its own worktree, and no member runs in a mode that skips its harness's permissions.",
+    "Validation runs in CI: run locally only the targeted tests of what you change (the council tests and new launcher tests), plus bun check, bun lint and bun fmt --check; leave the full suite to CI.",
+    "Make no version-control writes in the project and no edits under .git/ or .holyagent/; the delegate worktree the command creates in tests lives in a temporary folder; report changed paths. Run `bunx --no-install mise run build` if bundled sources change."
+  ],
+  "criteria": [
+    {
+      "text": "The run commands launch each harness's documented non-interactive mode with the member's configured model and effort, read-only for review and opine and in its own worktree for delegate, with no permission-skipping flag, each flag cited from current documentation.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each run records a CouncilStep with outcome accepted-or-failed semantics for success, failure and timeout, and refuses when the council is off or the member ineligible.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Process launch uses fixed argument arrays with the prompt passed outside the command line, and member output is recorded verbatim and never executed, proven by tests with stubs.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every behavior has a test that fails without it; targeted tests, bun check, bun lint and bun fmt --check pass.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Docs describe the commands, what each role may do and the cited flags, and no instruction, hillclimb or routing text changes.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/core/src",
+    "packages/runtime/src",
+    "packages/runtime/tests",
+    "packages/integrations",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T13:43:41.794Z"
+  },
+  "createdAt": "2026-12-21T13:43:41.794Z"
+}
