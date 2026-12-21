@@ -77179,16 +77179,32 @@ var spawn = (program, args, options) => callback2((resume) => {
     stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"],
     windowsHide: true
   });
+  const limit = options.maxOutputBytes ?? Number.POSITIVE_INFINITY;
+  let truncated = false;
+  const keep = (chunks) => {
+    let kept = 0;
+    return (chunk) => {
+      const room = limit - kept;
+      if (chunk.length > room)
+        truncated = true;
+      if (room <= 0)
+        return;
+      const part = chunk.length > room ? chunk.subarray(0, room) : chunk;
+      kept += part.length;
+      chunks.push(part);
+    };
+  };
   const stdout = [];
   const stderr = [];
-  child.stdout?.on("data", (chunk) => stdout.push(chunk));
-  child.stderr?.on("data", (chunk) => stderr.push(chunk));
+  child.stdout?.on("data", keep(stdout));
+  child.stderr?.on("data", keep(stderr));
   child.stdin?.on("error", () => {});
   child.once("error", (cause) => resume(die3(cause)));
   child.once(options.discard === true ? "exit" : "close", (code) => resume(succeed6({
     code: code ?? -1,
     stdout: Buffer.concat(stdout),
-    stderr: Buffer.concat(stderr).toString("utf8")
+    stderr: Buffer.concat(stderr).toString("utf8"),
+    ...truncated ? { truncated: true } : {}
   })));
   child.stdin?.end(options.stdin);
   return suspend2(() => {
@@ -77401,11 +77417,14 @@ class Shell extends Service()("holyagent/Shell") {
         return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, {
           cwd: options.cwd,
           env: runEnv,
-          ...options.replaceEnv === true ? { singleProcess: true } : {}
+          stdin: options.input,
+          ...options.replaceEnv === true ? { singleProcess: true } : {},
+          ...options.maxOutputBytes === undefined ? {} : { maxOutputBytes: options.maxOutputBytes }
         }).pipe(map4((result) => ({
           exitCode: result.code,
           stdout: new TextDecoder().decode(result.stdout),
-          stderr: result.stderr
+          stderr: result.stderr,
+          ...result.truncated === true ? { truncated: true } : {}
         })), catchDefect2((error) => succeed6({ exitCode: 127, stdout: "", stderr: String(error) })));
       }
     }));

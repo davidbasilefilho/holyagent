@@ -21,6 +21,7 @@ export const ERROR_NAMES = [
   "CommandFailed",
   "ConfigInvalid",
   "CorruptRecord",
+  "CouncilRefused",
   "CriteriaChangeNotMaterial",
   "CriterionLocked",
   "DeadlineExceeded",

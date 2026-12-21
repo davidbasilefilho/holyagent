@@ -16,6 +16,13 @@ import { readOpenState, type Snapshot } from "../state/store.ts"
 import { gitMaybe } from "../vcs/git.ts"
 import { type Parsed, requiredFlag, userAnswerFlag } from "./args.ts"
 import { coreCommand } from "./core.ts"
+import {
+  COUNCIL_RUN_NOTES,
+  INTENT_RUN_FLAGS,
+  INTENT_RUN_NOTES,
+  INTENT_RUN_USAGE,
+  runIntentMember,
+} from "./council-run.ts"
 import { COUNCIL_STEP_NOTES, COUNCIL_STEP_SHAPE } from "./council-step.ts"
 import { NoActiveIntent, Usage } from "./errors.ts"
 import type { Command } from "./types.ts"
@@ -364,6 +371,23 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     positionals: 1,
     core: true,
     run: coreCommand("intent use"),
+  },
+  // Before the bare `intent council`, whose path is a prefix of it: the first match runs.
+  {
+    path: ["intent", "council", "run"],
+    usage: INTENT_RUN_USAGE,
+    summary:
+      "Run a council member in its own harness as an opinion on the Intent named, else the one in use, record the step and print its answer",
+    notes: [...COUNCIL_RUN_NOTES, ...INTENT_RUN_NOTES],
+    flags: INTENT_RUN_FLAGS,
+    positionals: 1,
+    optional: true,
+    run: (call) => {
+      const id = call.args.positionals[0]
+      return runIntentMember(call, (snapshot) =>
+        id === undefined ? resolveIntent(snapshot) : findIntent(snapshot.project, id),
+      )
+    },
   },
   {
     path: ["intent", "council"],
