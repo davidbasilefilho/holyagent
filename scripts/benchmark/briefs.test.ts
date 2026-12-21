@@ -142,6 +142,7 @@ describe("the committed brief set", () => {
       .toSorted()
     expect(versions).toContain("visions-v1")
     expect(versions).toContain("visions-v2")
+    expect(versions).toContain("visions-v3")
     expect(Object.keys(await Effect.runPromise(readPins())).toSorted()).toEqual(versions)
     for (const version of versions) {
       const loaded = await Effect.runPromise(loadBriefSet(version))
@@ -162,6 +163,26 @@ describe("the committed brief set", () => {
     expect(provenance.sources.map((source) => source.brief)).toEqual(
       v2.set.briefs.map((entry) => entry.name),
     )
+  })
+
+  test("visions-v3, the set every type uses, holds the five HolyAgent visions of web-3 in their order", async () => {
+    for (const id of TYPES) expect(typeSpec(id).briefsVersion).toBe("visions-v3")
+    const v3 = await Effect.runPromise(loadBriefSet("visions-v3"))
+    const provenance = v3.set.provenance
+    if (provenance === undefined || !("kind" in provenance)) throw new Error("not derived")
+    expect(provenance.round).toBe("2026-12-web-3")
+    expect(provenance.sources.map((source) => source.vision.split(" ")[0])).toEqual([
+      "holyagent/1",
+      "holyagent/2",
+      "holyagent/3",
+      "holyagent/4",
+      "holyagent/5",
+    ])
+    expect(provenance.sources.map((source) => source.brief)).toEqual(
+      v3.set.briefs.map((entry) => entry.name),
+    )
+    for (const part of ["layout", "typography", "colour", "motion"] as const)
+      expect(new Set(v3.set.briefs.map((entry) => entry[part])).size).toBe(5)
   })
 })
 
