@@ -332,7 +332,7 @@ const EXISTING_COVERAGE = {
       phrase: "subagentPromptCacheTtl",
     },
     "R-CACHE-COMPACT": { section: "specialist/report.md", phrase: "End with one compact report" },
-    "R-CTX-EFFORT": { carriedBy: "docs/usage.md", phrase: "The root's effort and window" },
+    "R-CTX-EFFORT": { carriedBy: "docs/guide/usage.md", phrase: "The root's effort and window" },
     "R-CTX-ENV": {
       carriedBy: "packages/runtime/src/setup/gaps.ts",
       phrase: "it overrides the effort of every specialist",
@@ -1311,6 +1311,18 @@ const webDesign = (family: Family): Record<string, Coverage> => {
       section,
       phrase: "measure the main content's width against the viewport",
     },
+    "R-WEB-DESKTOP-FILL": {
+      section,
+      phrase: "the work also fills the viewport's height",
+    },
+    "R-WEB-SYSTEM-CHARACTER": {
+      section,
+      phrase: "Judge the design system on its quality as well as its consistency",
+    },
+    "R-WEB-ROUTE-ENTRY": {
+      section,
+      phrase: "A page or route has a short entry transition when it loads or the route changes",
+    },
     "R-WEB-SUMMARY-AGREES": {
       section,
       phrase: "A summary count or total agrees with what the view shows",
@@ -2053,10 +2065,10 @@ const REVISED: Readonly<
 }
 
 /**
- * The standalone copies of the dev-server, user-busy and instruction-writing skills, by family. The
- * first two read the same in every family; the writing guidance names the host's own settings in
- * the words of each family's text. Their text is marked standalone-only in the family's source, so
- * the source file carries it and the HolyAgent plugin copy does not.
+ * The standalone copies of the dev-server, user-busy, version-control and instruction-writing
+ * skills, by family. The first three read the same in every family; the writing guidance names the
+ * host's own settings in the words of each family's text. Their text is marked standalone-only in
+ * the family's source, so the source file carries it and the HolyAgent plugin copy does not.
  */
 const standaloneSkills = (family: string, writing: string): Record<string, Coverage> => {
   const source = (skill: string): string =>
@@ -2067,6 +2079,10 @@ const standaloneSkills = (family: string, writing: string): Record<string, Cover
       phrase: "Capture and inspect from that target, and tell anyone else who inspects the work",
     },
     "R-BUSY-STANDALONE": { carriedBy: source("user-busy"), phrase: "The host's and the user's" },
+    "R-VCS-STANDALONE": {
+      carriedBy: source("version-control"),
+      phrase: "merge-ready as the `babysit` skill defines it",
+    },
     "R-WRITING-STANDALONE": { carriedBy: source("instruction-writing"), phrase: writing },
   }
 }
@@ -2114,10 +2130,10 @@ const WRITING_COVERAGE = {
 const ROLE_COVERAGE = {} as const satisfies Record<string, Coverage>
 
 /**
- * Where the requirements of the root-internal version-control, orchestration, asking-questions and
- * catch-up skills are carried, with the root rules that name those skills. The skills hold detail
- * the root needs only at the moment each names, so it stays out of the root text every turn reads.
- * The destructive-Git rule rides here too: its root text names the catch-up drop.
+ * Where the requirements of the version-control, orchestration, asking-questions and catch-up
+ * skills are carried, with the root rules that name those skills. The skills hold detail the root
+ * needs only at the moment each names, so it stays out of the root text every turn reads. The
+ * destructive-Git rule rides here too: its root text names the catch-up drop.
  */
 const SKILL_MOVES_SHARED = {
   "R-CRITERIA": {

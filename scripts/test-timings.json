@@ -204,7 +204,6 @@
     "packages/runtime/tests/pi/codex-provider.test.ts": 63,
     "packages/runtime/tests/pi/mixed-check.test.ts": 59,
     "packages/runtime/tests/sessioncontext.test.ts": 58,
-    "scripts/exact-promotion.test.ts": 55,
     "packages/runtime/tests/stale-intents.test.ts": 54,
     "packages/runtime/tests/plan.test.ts": 52,
     "packages/runtime/tests/standalone-categories.test.ts": 52,
@@ -224,7 +223,6 @@
     "packages/integrations/pi/tests/host-features.test.ts": 8,
     "packages/runtime/tests/setup-form.test.ts": 6,
     "scripts/install-revision.test.ts": 5,
-    "scripts/installers.test.ts": 4,
     "scripts/search-policy.test.ts": 3,
     "packages/runtime/tests/generated.test.ts": 2
   }

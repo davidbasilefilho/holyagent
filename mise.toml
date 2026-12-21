@@ -77,7 +77,7 @@ run = "{{vars.lease}} bun scripts/test-impact.ts run"
 # The `node:test` files (`*.node.test.ts`) check the code that must also run on Node: the runtime
 # layer and the Pi package's bundles. `test` runs them on Bun; this runs the same files on Node,
 # which strips their TypeScript types itself, so both paths of the runtime layer are tested.
-description = "Run the shared-code tests (*.node.test.ts) on Node, the runtime of the Node fallback (docs/development.md)"
+description = "Run the shared-code tests (*.node.test.ts) on Node, the runtime of the Node fallback (docs/maintain/development.md)"
 run = "node --disable-warning=ExperimentalWarning --test \"packages/**/*.node.test.ts\""
 
 [tasks."test:timings"]
@@ -105,12 +105,12 @@ run = [
 
 [tasks."routing:refresh"]
 # Reads the benchmarks' publishers and MyPriors through Playwright from the environment, so it is not part of verify.
-description = "Rebuild the routing dataset from the primary sources into packages/core/src/routing/data (docs/routing-data-refresh.md); takes a new empty scratch directory"
+description = "Rebuild the routing dataset from the primary sources into packages/core/src/routing/data (docs/maintain/routing-data-refresh.md); takes a new empty scratch directory"
 run = "bun scripts/routing-data/refresh.ts"
 
 [tasks."pricing:refresh"]
 # Reads the vendors' own pricing pages over the network, so it is not part of verify.
-description = "Rebuild the API price table from the vendors' pricing pages into packages/core/src/pricing/data (docs/pricing-refresh.md); takes a new empty scratch directory"
+description = "Rebuild the API price table from the vendors' pricing pages into packages/core/src/pricing/data (docs/maintain/pricing-refresh.md); takes a new empty scratch directory"
 run = "bun scripts/pricing/refresh.ts"
 
 [tasks."instructions:scaffold"]
@@ -151,20 +151,20 @@ description = "Fail when a pinned dependency is behind its newest stable release
 run = "bun scripts/update-dependencies.ts --check"
 
 [tasks.benchmark]
-# Starts real Claude Code sessions on the maintainer's login, so it is not part of verify; the guide is docs/benchmark.md.
-description = "Run the frontend benchmark: `run`, `capture` or `view` (arguments go to scripts/benchmark/main.ts; docs/benchmark.md)"
+# Starts real Claude Code sessions on the maintainer's login, so it is not part of verify; the guide is docs/maintain/benchmark.md.
+description = "Run the frontend benchmark: `run`, `capture`, `view` or `agreement` (arguments go to scripts/benchmark/main.ts; docs/maintain/benchmark.md)"
 run = "bun scripts/benchmark/main.ts"
 
 [tasks."history:collect"]
-# Reads GitHub with `gh api` and the fetched origin/dev and origin/holyagent/state refs, so it needs network and a signed-in `gh`; not part of verify. The guide is docs/history-metrics.md.
-description = "Collect a history baseline of merged pull requests into benchmark/history (arguments go to scripts/history/main.ts collect: --since, --cut, --base; docs/history-metrics.md)"
+# Reads GitHub with `gh api` and the fetched origin/dev and origin/holyagent/state refs, so it needs network and a signed-in `gh`; not part of verify. The guide is docs/maintain/history-metrics.md.
+description = "Collect a history baseline of merged pull requests into benchmark/history (arguments go to scripts/history/main.ts collect: --since, --cut, --base; docs/maintain/history-metrics.md)"
 run = "bun scripts/history/main.ts collect"
 
 [tasks."history:render"]
-description = "Write benchmark/history/README.md from the committed baselines (--check fails when it is out of date; docs/history-metrics.md)"
+description = "Write benchmark/history/README.md from the committed baselines (--check fails when it is out of date; docs/maintain/history-metrics.md)"
 run = "bun scripts/history/main.ts render"
 
-# The ablation (docs/ablation.md). `ablation:arms`, `ablation:register`, `ablation:verify` and
+# The ablation (docs/maintain/ablation.md). `ablation:arms`, `ablation:register`, `ablation:verify` and
 # `ablation:report` run no model and are safe in CI; `ablation:run` starts real agent sessions on the
 # maintainer's login, so it is not part of verify. Arguments go to scripts/ablation/main.ts.
 
@@ -186,5 +186,5 @@ run = "bun scripts/ablation/main.ts report"
 
 [tasks."ablation:run"]
 # Starts a full agent session for every case, arm and repeat on the maintainer's login.
-description = "Run every arm of a registered ablation through the eval tool and write results/scores.json under the arm labels (model budget; docs/ablation.md)"
+description = "Run every arm of a registered ablation through the eval tool and write results/scores.json under the arm labels (model budget; docs/maintain/ablation.md)"
 run = "bun scripts/ablation/main.ts run"

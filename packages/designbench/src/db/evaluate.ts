@@ -128,6 +128,21 @@ export const useEvaluator = () => {
     track(collections.humanNotes.insert(row).when("settled"))
   }
 
+  /** Changes the words of a saved note; what it is about and where it sits stay as saved. */
+  const editNote = (id: string, note: string): void => {
+    const existing = collections.humanNotes.get(id)
+    if (existing === undefined || existing.note === note) return
+    const updatedAt = Date.now()
+    track(
+      collections.humanNotes
+        .update(id, (draft) => {
+          draft.note = note
+          draft.updatedAt = updatedAt
+        })
+        .when("settled"),
+    )
+  }
+
   const removeNote = (id: string): void => {
     if (collections.humanNotes.get(id) === undefined) return
     track(collections.humanNotes.delete(id).when("settled"))
@@ -154,5 +169,5 @@ export const useEvaluator = () => {
     )
   }
 
-  return { setStars, setVersus, clearStars, addNote, removeNote, setRevisit, pending }
+  return { setStars, setVersus, clearStars, addNote, editNote, removeNote, setRevisit, pending }
 }

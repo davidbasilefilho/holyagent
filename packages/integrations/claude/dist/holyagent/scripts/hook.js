@@ -22093,7 +22093,7 @@ var setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
       });
     if (effective === "local" && (yield* gitText(top, env, ["ls-files", "--", ...TRACKED_STATE_PATHSPEC])) !== "")
       return yield* new StateModeRefused({
-        reason: `the repository tracks state in ${STATE_DIRECTORY}/, which an exclude entry cannot hide; use local only after the tracked state is removed from git, work only in a repository its owner controls (it commits the state with the work), or ask the owner; see docs/usage.md`
+        reason: `the repository tracks state in ${STATE_DIRECTORY}/, which an exclude entry cannot hide; use local only after the tracked state is removed from git, work only in a repository its owner controls (it commits the state with the work), or ask the owner; see docs/guide/usage.md`
       });
     if (effective === "local")
       yield* excludeState(top, common, env);
@@ -34938,7 +34938,7 @@ var INTENT_COMMANDS = [
     input: COUNCIL_STEP_SHAPE,
     notes: [
       ...COUNCIL_STEP_NOTES,
-      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step belongs to the Assignment it served (assignment council). Only an open Intent takes one",
+      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step is recorded on the Assignment it served. Only an open Intent takes one",
       "this is the only way an Intent's council list grows; intent update refuses it"
     ],
     flags: { input: "string" },

@@ -33,6 +33,12 @@ export const VISION_COUNT = 5
 /** The widths, in pixels, each vision of a web run is captured at. */
 export const WIDTHS = [375, 768, 1280] as const
 
+/**
+ * The desktop viewport whose unscrolled first view the web judge opens (from `judge-web-v4`), where
+ * an empty band or a sparse page shows. It is not captured, but a judge's note may name it.
+ */
+export const FIRST_VIEW_WIDTH = 1440
+
 /** The mobile viewport of a web run, its narrowest width: the one axe checks touch targets at. */
 export const MOBILE_WIDTH = WIDTHS[0]
 

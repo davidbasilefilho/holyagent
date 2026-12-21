@@ -6,13 +6,13 @@ export const CODEX_PROVIDER_ID = "openai-codex"
 
 /**
  * GPT-6.3 Astra, the model of the root and of the heavy engineering and review specialists: the
- * maintainer's choice, which the data does not make (docs/routing-evidence.md, "GPT-6.3 Astra").
- * Codex runs it from CLI 0.177.0, and Pi from `@earendil-works/pi-ai` 1.10.0.
+ * maintainer's choice, which the data does not make (docs/reference/routing-evidence.md, "GPT-6.3
+ * Astra"). Codex runs it from CLI 0.177.0, and Pi from `@earendil-works/pi-ai` 1.10.0.
  */
 export const ASTRA = "gpt-6.3-astra"
 /**
- * GPT-6.2 Sol, the model of the visual and light specialists (docs/routing-evidence.md), and the
- * one the root and the engineering and review specialists ran before {@link ASTRA}.
+ * GPT-6.2 Sol, the model of the visual and light specialists (docs/reference/routing-evidence.md),
+ * and the one the root and the engineering and review specialists ran before {@link ASTRA}.
  */
 export const SOL = "gpt-6.2-sol"
 /** GPT-6.1 Terra, the model of the specialists that write prose, and of screen Assignments. */
@@ -24,18 +24,18 @@ const choice = (model: string, thinking: Thinking): RouteChoice => ({ model, thi
 
 /**
  * The default route table of the Codex provider, from the per-role records of
- * docs/routing-evidence.md. The heavy tier is the root and the eight engineering and review
- * specialists (trace, implementation, integration, debugging, code, testing, audit and security),
- * which run GPT-6.3 Astra at `xhigh`: the maintainer's ranking puts Astra above Sol for them, as
- * for the root. `xhigh` is what the heavy rule gives over Astra's FrontierCode 2.0 (1 of the Coding
- * Agent Index's 3 components): 43.90 against 39.34 at high and 35.30 at medium, so no other level
- * is inside the 2-point near-tie, at $0.0867637 per task. The light specialists stay on Sol at
- * medium, at the best points per subscription dollar among the runnable levels of a model whose
- * index at max reaches the quality floor (Luna is below it). The two visual specialists stay on Sol
- * at `xhigh`, because the boards that judge them (E5 and E6) hold Sol's rows at max only, and the
- * writing specialists on Terra at `xhigh`, the highest level Pi runs it at. No row runs at low or
- * above `xhigh`. Luna remains the flash model of the `fast` profile. An Assignment that carries the
- * screen capability runs on Terra at medium or above ({@link screenRoute}).
+ * docs/reference/routing-evidence.md. The heavy tier is the root and the eight engineering and
+ * review specialists (trace, implementation, integration, debugging, code, testing, audit and
+ * security), which run GPT-6.3 Astra at `xhigh`: the maintainer's ranking puts Astra above Sol for
+ * them, as for the root. `xhigh` is what the heavy rule gives over Astra's FrontierCode 2.0 (1 of
+ * the Coding Agent Index's 3 components): 43.90 against 39.34 at high and 35.30 at medium, so no
+ * other level is inside the 2-point near-tie, at $0.0867637 per task. The light specialists stay on
+ * Sol at medium, at the best points per subscription dollar among the runnable levels of a model
+ * whose index at max reaches the quality floor (Luna is below it). The two visual specialists stay
+ * on Sol at `xhigh`, because the boards that judge them (E5 and E6) hold Sol's rows at max only,
+ * and the writing specialists on Terra at `xhigh`, the highest level Pi runs it at. No row runs at
+ * low or above `xhigh`. Luna remains the flash model of the `fast` profile. An Assignment that
+ * carries the screen capability runs on Terra at medium or above ({@link screenRoute}).
  */
 export const CODEX_ROUTES: Readonly<Record<RouteKey, RouteChoice>> = {
   // plans, decides and makes the final pass; the root boards have no Astra row, the ranking decides

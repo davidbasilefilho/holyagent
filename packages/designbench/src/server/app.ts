@@ -13,6 +13,7 @@ import {
   deleteNote,
   deleteScore,
   deleteStatus,
+  editNote,
   listNotes,
   listScores,
   listStatuses,
@@ -194,6 +195,15 @@ export const createApp = (resolve: ContextResolver) =>
         "put",
         params.id,
         putNote(state.context.db, idOf(state), params.id, body),
+      ),
+    )
+    .patch("/notes/:id", ({ state, params, body }) =>
+      write(
+        state,
+        "notes",
+        "put",
+        params.id,
+        editNote(state.context.db, idOf(state), params.id, body),
       ),
     )
     .delete("/notes/:id", ({ state, params }) =>

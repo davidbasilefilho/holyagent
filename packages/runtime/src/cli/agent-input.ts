@@ -85,7 +85,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
     usage: `intent council [id] ${COUNCIL_STEP_FLAGS}`,
     notes: [
       ...COUNCIL_FLAG_NOTES,
-      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step belongs to the Assignment it served (assignment council). Only an open Intent takes one",
+      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step is recorded on the Assignment it served. Only an open Intent takes one",
       "this is the only way an Intent's council list grows; intent update refuses --council",
     ],
   },

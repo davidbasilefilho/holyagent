@@ -35,9 +35,10 @@ const boxOf = (region: Region, cols: number, rows: number) => ({
  * there is not) and scrolling up and down when the room is shorter than the terminal. The panel
  * floats over the stage, so the room it covers is left out of the frame's width.
  *
- * Dragging over the frame with Alt held marks the cells between the corners as an area for a note,
- * and a plain press leaves the text to be selected. The saved areas of the notes at this size, and
- * the area of the note being written, are drawn over the frame.
+ * While `annotating`, dragging over the frame with Alt held marks the cells between the corners as
+ * an area for a note; otherwise, and for a plain press, the text is left to be selected. The saved
+ * areas of the notes at this size, and the area of the note being written, are drawn over the
+ * frame.
  */
 export function TerminalStage({
   url,
@@ -47,6 +48,7 @@ export function TerminalStage({
   insets,
   marks,
   draft,
+  annotating,
   onArea,
   heading,
 }: {
@@ -58,6 +60,8 @@ export function TerminalStage({
   readonly marks: ReadonlyArray<AreaMark>
   /** The area of the note being written, drawn until the note is saved or dismissed. */
   readonly draft: Region | undefined
+  /** Whether annotating is on; off, the frame takes no area. */
+  readonly annotating: boolean
   /** Called with the area dragged over and where the pointer was let go. */
   readonly onArea: (area: Area, at: { readonly x: number; readonly y: number }) => void
   /** A line above the frame, for a frame shown beside another. */
@@ -97,7 +101,7 @@ export function TerminalStage({
         <div
           className="relative overflow-hidden rounded-[10px] bg-black shadow-panel ring-1 ring-line"
           onPointerDown={(event) => {
-            if (!event.altKey || event.button !== 0) return
+            if (!annotating || !event.altKey || event.button !== 0) return
             event.preventDefault()
             event.currentTarget.setPointerCapture(event.pointerId)
             const cell = cellAt(event)
@@ -110,6 +114,7 @@ export function TerminalStage({
             if (drag === undefined) return
             const area = regionOfCells(drag.from, cellAt(event))
             setDrag(undefined)
+            if (!annotating) return
             onArea(area, { x: event.clientX, y: event.clientY })
           }}
           onPointerCancel={() => setDrag(undefined)}>
@@ -171,6 +176,7 @@ export function TerminalStages({
   readonly title: string
   readonly marks: ReadonlyArray<AreaMark>
   readonly draft: Region | undefined
+  readonly annotating: boolean
   readonly onArea: (area: Area, at: { readonly x: number; readonly y: number }) => void
 }) {
   // The room beside the panel, shared in halves while the baseline is open.
@@ -197,6 +203,7 @@ export function TerminalStages({
           insets={{ ...insets, left: BETWEEN_TERMINALS }}
           marks={[]}
           draft={undefined}
+          annotating={false}
           onArea={() => undefined}
           heading={baselineHeading}
         />

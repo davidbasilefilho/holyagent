@@ -80,6 +80,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "packages/core/src/pi/journal.ts": { count: 1, reason: HOST_FILE },
   "packages/core/src/setup/channel.ts": { count: 1, reason: PARTIAL },
   "packages/core/src/setup/cloud-run.ts": { count: 1, reason: PACKAGE_JSON },
+  "packages/core/src/setup/council.ts": { count: 1, reason: PARTIAL },
   "packages/core/src/setup/ctx7-anonymous.ts": { count: 2, reason: TOOL_OUTPUT },
   "packages/core/src/setup/device-toolchains.ts": { count: 1, reason: TOOL_OUTPUT },
   "packages/core/src/setup/integration.ts": { count: 1, reason: PARTIAL },

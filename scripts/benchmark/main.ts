@@ -1,6 +1,6 @@
 /**
- * The frontend benchmark's command line (docs/benchmark.md). Never run by `verify`: a round starts
- * real Claude Code sessions on the maintainer's login.
+ * The frontend benchmark's command line (docs/maintain/benchmark.md). Never run by `verify`: a
+ * round starts real Claude Code sessions on the maintainer's login.
  *
  * Usage: bun scripts/benchmark/main.ts run --round <id> --holyagent <git ref> --model <model>
  * --effort <level> [--type <web|tui>] [options] bun scripts/benchmark/main.ts capture <run folder>
@@ -9,7 +9,8 @@
  * scripts/benchmark/main.ts view [--out <folder>] [--port <port>] bun scripts/benchmark/main.ts
  * status --round <id> [--out <folder>] bun scripts/benchmark/main.ts briefs --version <visions-vN>
  * --model <model> --effort <level> [--out <folder>] bun scripts/benchmark/main.ts prompt --type
- * <type> [--judge] bun scripts/benchmark/main.ts judge-kit --round <id> [--out <folder>]
+ * <type> [--judge] bun scripts/benchmark/main.ts judge-kit --round <id> [--out <folder>] bun
+ * scripts/benchmark/main.ts agreement --round <id> [--rounds <folder>]
  */
 import { appendFile, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -20,6 +21,7 @@ import { $ } from "bun"
 import { Console, Effect, Schema } from "effect"
 
 import { liveHost } from "../../packages/runtime/src/pi/browser-launch.ts"
+import { agreementCommand } from "./agreement.ts"
 import {
   buildIdentity,
   ensureFrontendDesign,
@@ -368,8 +370,8 @@ const exportCommand = (argv: ReadonlyArray<string>) =>
 
 /**
  * Serves the blinded sites of a round and starts the isolated browser the judge drives them with,
- * then prints the judge's environment and waits for Ctrl-C or SIGTERM (docs/benchmark.md, "The
- * judge's browser").
+ * then prints the judge's environment and waits for Ctrl-C or SIGTERM (docs/maintain/benchmark.md,
+ * "The judge's browser").
  */
 const judgeKit = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
@@ -499,13 +501,15 @@ const main = Effect.gen(function* () {
       return yield* judgeKit(rest)
     case "compare":
       return yield* compareCommand(rest)
+    case "agreement":
+      return yield* agreementCommand(rest)
     case "view":
       return yield* view(rest)
     case "status":
       return yield* status(rest)
     default:
       return yield* usage(
-        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | compare | view (see docs/benchmark.md)",
+        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | compare | agreement --round <id> | view (see docs/maintain/benchmark.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))

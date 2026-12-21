@@ -99,10 +99,12 @@ const frontmatter = (text: string) => {
 // A section that one model family's guide adds on purpose and the others lack: the GPT families
 // carry a spacing section that corrects a habit of those models.
 const FAMILY_SECTIONS: ReadonlyArray<string> = ["### Spacing and alignment"]
-// A skill whose section structure each family's guide sets for its own model: instruction-writing
-// teaches how to write for that family, so its sections differ by family on purpose. Its name and
-// description still match across hosts, and same-family copies are compared byte for byte below.
-const FAMILY_STRUCTURE: ReadonlyArray<string> = ["instruction-writing"]
+// A skill whose section structure each family sets for its own model: instruction-writing teaches
+// how to write for that family, and version-control is grouped around the Claude family's commit
+// wrapper or around plain Git in the others, so their sections differ by family on purpose. Their
+// name and description still match across hosts, and same-family copies are compared byte for byte
+// below.
+const FAMILY_STRUCTURE: ReadonlyArray<string> = ["instruction-writing", "version-control"]
 const headings = (text: string) =>
   withoutNote(text)
     .split("\n")

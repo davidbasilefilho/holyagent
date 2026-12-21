@@ -81,7 +81,7 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 ## Web rules
 
 - Name the mode in the plan. An expressive page (marketing, editorial) is judged on point of view and composition; a task-oriented product UI is judged on familiarity and speed of use. (preference)
-- A product UI earns familiarity: one type family, motion of about 150 to 250 ms only as feedback to an action, no page-load choreography, and a modal only as a last resort. (default)
+- A product UI earns familiarity: one type family, motion of about 150 to 250 ms as feedback to an action plus one short entry transition when the page loads, and a modal only as a last resort. (default)
 - Every feature the brief names, motion included, is present in every variant or vision; a placeholder or a missing feature is a defect. (behavior check)
 
 ### Hero and typography
@@ -93,10 +93,10 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 - Space, type size, shadow and opacity come from small scales. For space, for example 4, 8, 12, 16, 24, 32, 48, 64 and 96, with no adjacent steps closer than about 25%. Symptom: near-identical gaps or one-off sizes in the capture. (default)
 - Two font weights. Hierarchy comes from weight and color before size, with at most three text colors, and holds in grayscale before color is added. (default)
+- Judge the design system on its quality as well as its consistency: a palette and type with a distinctive, lively character chosen for this brief, not a safe default that reads as lifeless. Every color on the page belongs to one set. Check it by listing the palette and comparing each color in the captures against it; a stray color outside the set is a defect.
 - Body text measure is 65 to 75 characters, and a line never spans a wide screen. A serif body face tolerates a somewhat longer measure but wants extra leading compared with a sans. (default)
 - Set section spacing in one place and keep selector specificity flat, so a class rule and an element rule never override each other's padding or margin. Symptom: uneven or doubled gaps between sections.
-- The layout holds from phone width to desktop with no horizontal scroll or clipped content.
-- At desktop widths the layout uses the available width instead of a narrow column with large empty margins. Narrow-column check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
+- The layout holds from phone width to desktop with no horizontal scroll or clipped content. At desktop widths the layout uses the available width instead of a narrow column with large empty margins, and the work also fills the viewport's height: no large empty band below or around the content, and a product UI shows enough at once to work from, not a sparse view. Check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport, and at 1440 by 900 where the content ends against its height; report a narrow column that leaves empty space the design does not justify, an empty band or a sparse view.
 
 ### Actions and hierarchy
 
@@ -124,7 +124,7 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 ### Motion
 
-- Spend unprompted motion on one moment, such as a single load sequence or reveal, and do not scatter it: entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible, and every animation can be interrupted.
+- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds, interruptible and off under reduced motion; capture a frame partway through it and again with reduced motion on. It is the page's one load moment: spend other unprompted motion sparingly too, since entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible, and every animation can be interrupted.
 - Only transform and opacity animate, plus a clip or mask that reveals a resize, never a blanket "all properties" transition and never an animated width or height. (behavior check)
 
 ### Themed browser surfaces
@@ -147,4 +147,4 @@ The brief's own words win over this list. Unless the brief asks for it, and with
 
 ## Capture checklist
 
-For a new page or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture at phone, tablet and desktop widths. For each, capture light and dark, reduced motion on, and 200% text zoom; also a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action, a failed form submit, the main view at desktop width with each side panel scrolled to its end, each popover, menu, sheet and dialog open, a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing. Add, at phone width, the main task mid-gesture with the work object and its source both in view.
+For a new page or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture at phone, tablet and desktop widths. For each, capture light and dark, reduced motion on, and 200% text zoom; also a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action, a failed form submit, the unscrolled view at a desktop viewport of 1440 by 900, a frame partway through the entry transition of a load, the main view at desktop width with each side panel scrolled to its end, each popover, menu, sheet and dialog open, a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing. Add, at phone width, the main task mid-gesture with the work object and its source both in view.

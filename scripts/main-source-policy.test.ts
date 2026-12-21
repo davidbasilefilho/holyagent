@@ -7,7 +7,9 @@ import { $ } from "bun"
 import { Schema } from "effect"
 
 const repository = "davidbasilefilho/holyagent"
-const template = Bun.file(new URL("../docs/examples/main-source-policy.yml", import.meta.url))
+const template = Bun.file(
+  new URL("../docs/maintain/examples/main-source-policy.yml", import.meta.url),
+)
 const Gate = Schema.Struct({
   name: Schema.Literal("Trusted HolyAgent main source"),
   on: Schema.Struct({

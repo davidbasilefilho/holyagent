@@ -88,6 +88,17 @@ export const matches = (filter: StatusFilter, status: VisionStatus): boolean =>
   filter === status
 
 /**
+ * What to add to the address so the group in view stays in view while it is scored. Without a
+ * `group` the page follows the first unscored group, so the score that completes one would move the
+ * evaluator on to the next; naming the group stops that. `undefined` when the address already
+ * does.
+ */
+export const holdGroup = (
+  asked: string | undefined,
+  shown: string,
+): { readonly group: string } | undefined => (asked === shown ? undefined : { group: shown })
+
+/**
  * The vision to evaluate next after the one in view: the next one, in list order, that is not
  * evaluated, coming round to the start; `undefined` when every vision is evaluated.
  */
@@ -110,6 +121,30 @@ export const nextOpen = (
         entry.status === "revisit" && !(entry.condition === condition && entry.vision === vision),
     )
   )
+}
+
+/** Where the control that opens a round's evaluation takes an evaluator, and what it says. */
+export interface Resume {
+  readonly vision: number
+  /** Nothing scored yet, some of it scored, or every vision evaluated. */
+  readonly state: "start" | "continue" | "review"
+}
+
+/**
+ * Where an evaluator left off in a round: the vision in progress, else the first still to evaluate,
+ * else the first marked to revisit. A round they have not started opens at its first vision, and
+ * one they have evaluated throughout opens at the first to look it over.
+ */
+export const resumeAt = (entries: ReadonlyArray<VisionEntry>): Resume => {
+  const first = entries[0]?.vision ?? 1
+  if (entries.every((entry) => entry.status === "todo")) return { vision: first, state: "start" }
+  const target =
+    entries.find((entry) => entry.status === "in-progress") ??
+    entries.find((entry) => entry.status === "todo") ??
+    entries.find((entry) => entry.status === "revisit")
+  return target === undefined
+    ? { vision: first, state: "review" }
+    : { vision: target.vision, state: "continue" }
 }
 
 /** The vision of a round that the judge's words are about. */

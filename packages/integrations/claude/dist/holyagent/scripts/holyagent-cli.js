@@ -162,7 +162,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/dfe9g6cj.js";
+} from "./chunks/px5ycvw9.js";
 import {
   pathProblem,
   toPosix
@@ -689,7 +689,7 @@ var usages = {
     usage: `intent council [id] ${COUNCIL_STEP_FLAGS}`,
     notes: [
       ...COUNCIL_FLAG_NOTES,
-      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step belongs to the Assignment it served (assignment council). Only an open Intent takes one",
+      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step is recorded on the Assignment it served. Only an open Intent takes one",
       "this is the only way an Intent's council list grows; intent update refuses --council"
     ]
   },
@@ -2330,7 +2330,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/kp9kkrf7.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/3kxxvs43.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2353,7 +2353,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/7wmgmpkj.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/yda2p40p.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3581,7 +3581,7 @@ var INTENT_COMMANDS = [
     input: COUNCIL_STEP_SHAPE,
     notes: [
       ...COUNCIL_STEP_NOTES,
-      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step belongs to the Assignment it served (assignment council). Only an open Intent takes one",
+      "an Intent records opine steps only, which help decide direction outside an Assignment; a delegate or review step is recorded on the Assignment it served. Only an open Intent takes one",
       "this is the only way an Intent's council list grows; intent update refuses it"
     ],
     flags: { input: "string" },
@@ -4264,7 +4264,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/tmzqeb7s.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/skzw6dt5.js"));
+var meterModule = () => promise(() => import("./chunks/e3qt7s33.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

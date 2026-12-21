@@ -34,20 +34,13 @@ const pluginFiles = (name: string) =>
     .toSorted()
 
 /** The skills that need HolyAgent state or serve only the root, which stay in the root plugin. */
-const ROOT_INTERNAL = [
-  "asking-questions",
-  "catch-up",
-  "methods",
-  "orchestration",
-  "state-mode",
-  "version-control",
-]
+const ROOT_INTERNAL = ["asking-questions", "catch-up", "methods", "orchestration", "state-mode"]
 
 /** Each category plugin and the skills it publishes. */
 const CATEGORIES = {
   design: ["dev-server", "web-design", "mobile-design", "desktop-design", "tui-design"],
   iteration: ["hillclimb"],
-  delivery: ["babysit", "user-busy"],
+  delivery: ["babysit", "user-busy", "version-control"],
   prompting: ["instruction-writing"],
 }
 
@@ -243,6 +236,7 @@ describe("standaloneSkillFiles", () => {
       ["babysit", "persisted Intent", "pull request description or a handoff note"],
       ["dev-server", "Worker.operations", "Start the target in the background per the record"],
       ["user-busy", "AskUserQuestion", "The host's and the user's rules"],
+      ["version-control", "holyagent/state", "the repository's merge method, else squash"],
       ["instruction-writing", "the route", "the host's effort setting"],
     ] as const) {
       expect(pick(await owned, skill)).toContain(holyagentOnly)

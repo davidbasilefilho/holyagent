@@ -176,7 +176,7 @@ export const Scores = Schema.Struct({
 export type Scores = typeof Scores.Type
 
 // The eval tool's JSON shape is not documented, so this is the one place that tolerates fields it
-// does not know (docs/ablation.md, "The eval tool's output"). It insists only on what a score
+// does not know (docs/maintain/ablation.md, "The eval tool's output"). It insists only on what a score
 // needs: each case's name and, for each run, a verdict (`passed`) or a `score` from 0 to 1. Cost
 // and turns are read when present. Everything else the tool writes is ignored.
 const EvalRun = Schema.Struct({

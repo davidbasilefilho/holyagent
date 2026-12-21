@@ -209,8 +209,8 @@ const cacheHit = (usage: Usage): number | undefined => {
 
 /**
  * Folds one session's neutral events into its session file (see "Prompts" in
- * `docs/telemetry-v2.md`). An `idle` message opens a prompt row, `first` for the session's first
- * and `followUp` after; `running` is steering, which opens no row and adds to the prompt in
+ * `docs/maintain/telemetry-v2.md`). An `idle` message opens a prompt row, `first` for the session's
+ * first and `followUp` after; `running` is steering, which opens no row and adds to the prompt in
  * progress; `autonomous` adds an autonomous turn, its tokens and its time to the latest row (or to
  * the usage alone when there is none). A prompt's time is the sum of its active stretches: from the
  * message (or an autonomous start) to the last entry before the agent stops, or the exact duration

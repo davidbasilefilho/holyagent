@@ -37,9 +37,9 @@ import {
 import { ROOT_EFFORTS } from "../../core/src/setup/settings.ts"
 import { codexRoleFiles } from "../src/setup/codex/assets.ts"
 
-const DOC = new URL("../../../docs/routing-evidence.md", import.meta.url)
+const DOC = new URL("../../../docs/reference/routing-evidence.md", import.meta.url)
 
-/** The generated regions of docs/routing-evidence.md and what builds each. */
+/** The generated regions of docs/reference/routing-evidence.md and what builds each. */
 const REGIONS: Readonly<Record<string, () => string>> = {
   index: renderIndex,
   frontiercode: renderFrontierCode,
@@ -72,7 +72,7 @@ const region = (name: string) =>
 const keys = Object.keys(CODEX_ROUTES) as ReadonlyArray<RouteKey>
 const efforts = ["medium", "high", "xhigh"] as const
 
-describe("docs/routing-evidence.md", () => {
+describe("docs/reference/routing-evidence.md", () => {
   // Set UPDATE_ROUTING_EVIDENCE=1 to rewrite the regions from the route tables and the dataset.
   test("its generated regions equal what the route tables, the dataset and the rows produce", async () => {
     let text = await Bun.file(DOC).text()

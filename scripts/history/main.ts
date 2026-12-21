@@ -1,6 +1,7 @@
 /**
- * The history metrics command line (docs/history-metrics.md). `collect` reads GitHub over the
- * network, so `verify` never runs it; `render` and `candidates` read the committed baselines only.
+ * The history metrics command line (docs/maintain/history-metrics.md). `collect` reads GitHub over
+ * the network, so `verify` never runs it; `render` and `candidates` read the committed baselines
+ * only.
  *
  * Usage: bun scripts/history/main.ts collect --since <date> --cut <time> [--base dev] [--out
  * <folder>] bun scripts/history/main.ts render [--dir <folder>] [--check] bun
@@ -198,7 +199,7 @@ const main = Effect.gen(function* () {
       return yield* candidatesCommand(rest)
     default:
       return yield* usage(
-        "usage: main.ts collect --since <date> --cut <time> | render [--check] | candidates (see docs/history-metrics.md)",
+        "usage: main.ts collect --since <date> --cut <time> | render [--check] | candidates (see docs/maintain/history-metrics.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))

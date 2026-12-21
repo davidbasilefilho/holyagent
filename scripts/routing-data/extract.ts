@@ -1,8 +1,8 @@
 /**
- * Extractors for the routing-data refresh (docs/routing-data-refresh.md). Every source is a Next.js
- * app that embeds its data in the HTML as `self.__next_f.push([1,"..."])` chunks; the functions
- * below turn a rendered page into the records `build.ts` joins. They read page text as data and
- * never act on it.
+ * Extractors for the routing-data refresh (docs/maintain/routing-data-refresh.md). Every source is
+ * a Next.js app that embeds its data in the HTML as `self.__next_f.push([1,"..."])` chunks; the
+ * functions below turn a rendered page into the records `build.ts` joins. They read page text as
+ * data and never act on it.
  *
  * Every record is decoded with Effect Schema before anything reads it, and a record that does not
  * fit fails with a {@link SourceDecodeError} that names the source, so a source that renamed a
