@@ -2,6 +2,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { a11ySession, type SessionBrowser } from "./a11y.ts"
 import type { ConditionSetup } from "./conditions.ts"
 import { isolationViolations, sessionExtras, sessionSettingsText } from "./conditions.ts"
 import type {
@@ -136,6 +137,12 @@ export interface RunnerDeps {
     workspace: string,
     cacheDirectory: string,
   ) => Effect.Effect<unknown, WorkspaceFailed>
+  /**
+   * Finds the Chromium a starter's axe check (`check:a11y`) starts in the sandbox, so the session
+   * may read it and finds it by name; the machine's own by default. A starter with no such check
+   * asks for nothing.
+   */
+  readonly browser?: () => SessionBrowser | undefined
   /** Captures a finished run's gates and files. */
   readonly capture: (input: {
     readonly runId: string
@@ -285,9 +292,15 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
       const cache = join(dir, CACHE_DIR)
       yield* ensureDirectory(cache)
       const settingsFile = join(dir, SETTINGS_FILE)
+      const a11y = yield* a11ySession(config.starter.dir, deps.browser)
       yield* writeText(
         settingsFile,
-        sessionSettingsText(cache, config.toolchainDirs, plan.setup, config.sandboxHosts),
+        sessionSettingsText(
+          cache,
+          [...config.toolchainDirs, ...a11y.readable],
+          plan.setup,
+          config.sandboxHosts,
+        ),
       )
       // A HolyAgent run records its own hook and CLI telemetry: this folder opts the workspace in,
       // so the runtime records into it and not into the account's telemetry (the agent and the
@@ -307,7 +320,7 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
         setup: plan.setup,
         timeoutMs: config.timeoutMs,
         settingsFile,
-        env: sessionExtras(cache),
+        env: { ...sessionExtras(cache), ...a11y.env },
       })
       yield* clearSetupPosture(workspace, plan.setup)
       const attemptEnded = deps.now()

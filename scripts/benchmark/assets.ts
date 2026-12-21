@@ -41,9 +41,19 @@ export const PINNED_HASHES: Readonly<Record<string, string>> = Object.fromEntrie
 /** The file of a prompt version. */
 export const promptFile = (version: string) => join(BENCHMARK_DIRECTORY, "prompts", `${version}.md`)
 
-/** The folder of a starter version (`starters/web` for `web-v1`, `starters/tui` for `tui-v1`). */
+/**
+ * The folder of a starter version. A type's current starter is `starters/<type>` (`starters/web`
+ * for `web-v2`, `starters/tui` for `tui-v1`); an earlier one stays as it was in a folder of its own
+ * named for the version (`starters/web-v1`), so a round that ran it still loads and hashes it.
+ */
 export const starterDirectory = (version: string) =>
-  join(BENCHMARK_DIRECTORY, "starters", version.replace(/-v\d+$/, ""))
+  join(
+    BENCHMARK_DIRECTORY,
+    "starters",
+    typeSpecs().some((spec) => spec.starterVersion === version)
+      ? version.replace(/-v\d+$/, "")
+      : version,
+  )
 
 /** Names a copy or a hash of a folder leaves out: what an install or a build makes. */
 const GENERATED = new Set(["node_modules", "dist", "out", ".next", ".git"])

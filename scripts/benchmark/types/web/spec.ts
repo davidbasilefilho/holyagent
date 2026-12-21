@@ -55,9 +55,9 @@ export const WEB_GATES = [
 export const web = {
   id: "web",
   label: "Web app",
-  promptVersion: "tide-v2",
+  promptVersion: "tide-v3",
   briefsVersion: "visions-v2",
-  starterVersion: "web-v1",
+  starterVersion: "web-v2",
   judgePromptVersion: "judge-web-v4",
   rubric: {
     version: WEB_RUBRIC_V3,
@@ -82,6 +82,8 @@ export const web = {
     "judge-web-v2": "970a2a1a57ecc90f1ada5ec6d3a8c5f7c3d63d47129fc7b3f1bbc05fc9d76a0f",
     "judge-web-v3": "a3ef5dff3d20d98059cfe6dac72ab3f49e00fed91521b8f8eee5e49471782606",
     "judge-web-v4": "244dddc4de7a3bb42a3ad214a99c6b7dc85a0047b2d25d316150461f226df4d9",
+    "tide-v3": "101b8ef049b6325b62a2e07b89046158bb76390950ffe278ad77d2d23fbe3503",
+    "web-v2": "211c84ccb62e5efa1061a4d39b2bcd033fd26a9198df69eb8338b01697ecdbd8",
   },
   holyagentSkill: "holyagent:web-design",
   baselineSkill: "frontend-design:frontend-design",

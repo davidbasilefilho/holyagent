@@ -49,11 +49,11 @@ describe("the type registry", () => {
     ])
   })
 
-  test("the web spec runs the briefed prompts on the starter and gates rounds 1 to 3 ran with", () => {
+  test("the web spec runs tide-v3 on the web-v2 starter and gates rounds 1 to 3 ran with", () => {
     const web = typeSpec("web")
     expect([web.promptVersion, web.starterVersion, web.judgePromptVersion]).toEqual([
-      "tide-v2",
-      "web-v1",
+      "tide-v3",
+      "web-v2",
       "judge-web-v4",
     ])
     expect(web.briefsVersion).toBe("visions-v2")
@@ -114,6 +114,38 @@ describe("the type registry", () => {
     expect(desktop.output).toEqual({ directory: "dist", site: false })
   })
 
+  test("the earlier web prompts and starter stay loadable and hash to what their version pinned", async () => {
+    const web = typeSpec("web")
+    for (const version of ["tide-v1", "tide-v2"]) {
+      const prompt = await Effect.runPromise(loadPrompt(version))
+      expect(prompt.hash).toBe(web.pinnedHashes[version] ?? "")
+    }
+    // The first starter stays in a folder of its own, since the current one is `starters/web`.
+    expect(starterDirectory("web-v1")).toBe(join(BENCHMARK_DIRECTORY, "starters", "web-v1"))
+    expect(starterDirectory("web-v2")).toBe(join(BENCHMARK_DIRECTORY, "starters", "web"))
+    const first = await Effect.runPromise(hashDirectory(starterDirectory("web-v1")))
+    expect(first).toBe(web.pinnedHashes["web-v1"] ?? "")
+    expect(first).not.toBe(web.pinnedHashes["web-v2"] ?? "")
+  })
+
+  test("tide-v3 names every gate of the web capture in its Done list, the axe check and why it matters included", async () => {
+    const { text } = await Effect.runPromise(loadPrompt(typeSpec("web").promptVersion))
+    const done = text.slice(text.indexOf("## Done"))
+    // One phrase for each gate id, so a gate added to the capture fails here until the prompt names it.
+    const phrases: Record<(typeof GATES)[number], string> = {
+      build: "`bun run build`",
+      typecheck: "`bun run typecheck`",
+      lint: "`bun run lint`",
+      console: "browser console stays clean",
+      axe: "no serious or critical violation on any vision at 375, 768 and 1280 px",
+      visions: "look different from each other at 1280 px",
+    }
+    expect(Object.keys(phrases)).toEqual([...GATES])
+    for (const phrase of Object.values(phrases)) expect(done).toContain(phrase)
+    expect(done).toContain("`bun run check:a11y`")
+    expect(done).toContain("label")
+  })
+
   for (const spec of typeSpecs())
     describe(`the ${spec.id} type`, () => {
       test("its prompt, starter and judge prompt hash to what its version pinned, and the judge prompt embeds its rubric", async () => {
@@ -151,7 +183,7 @@ describe("the type registry", () => {
 
       test("the versions earlier rounds ran stay pinned, load and carry no briefs", async () => {
         const earlier = [spec.promptVersion, `judge-${spec.id}-v1`].map((version) =>
-          version.replace(/-v2$/, "-v1"),
+          version.replace(/-v\d+$/, "-v1"),
         )
         for (const version of earlier) {
           const prompt = await Effect.runPromise(loadPrompt(version))

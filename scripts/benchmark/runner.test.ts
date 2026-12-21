@@ -1320,6 +1320,100 @@ describe("the preflight", () => {
   })
 })
 
+describe("the preflight of a starter with the axe check", () => {
+  const BROWSER = {
+    env: { BENCHMARK_BROWSER: "/browsers/chromium/chrome" },
+    readable: ["/browsers/chromium"],
+  }
+  const PASSED = "a11y check passed: 20 scans, no serious or critical violation in the axe gate\n"
+
+  /** A starter folder whose package.json defines (or leaves out) the axe check. */
+  const withStarter = async (
+    scripts: Record<string, string>,
+    use: (starter: RoundConfig["starter"]) => Promise<void>,
+  ) => {
+    const dir = await mkdtemp(join(tmpdir(), "benchmark-starter-"))
+    try {
+      await writeFile(join(dir, "package.json"), JSON.stringify({ scripts }))
+      await use({ version: "web-v2", dir, hash: "c".repeat(64) })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }
+
+  const settingsOf = async (path: string) =>
+    JSON.parse(await readFile(path, "utf8")) as {
+      sandbox: { filesystem: { allowRead: Array<string> } }
+    }
+
+  test("the probe installs the starter, runs the check in the sandbox with the browser readable, and so does every run", async () => {
+    await withStarter(
+      { "check:a11y": "bun run build && bun scripts/check-a11y.ts" },
+      async (starter) => {
+        await withRig(withPreflight({ ...HEALTHY, "a11y-check.txt": PASSED }), async (rig) => {
+          const deps: RunnerDeps = { ...rig.deps, browser: () => BROWSER }
+          await Effect.runPromise(runRound({ ...rig.config, starter, preflight: linux }, deps))
+          const [probe] = rig.sessions
+          expect(probe?.maxTurns).toBe(10)
+          expect(await readFile(probe?.promptFile ?? "", "utf8")).toContain(
+            "5. With the Bash tool, run: bun run check:a11y > a11y-check.txt 2>&1",
+          )
+          // The probe starts from an installed copy of the starter, through the round's shared cache.
+          const workspace = join(rig.out, "r1", "preflight", "holyagent", "workspace")
+          expect(rig.prepared[0]).toEqual({ workspace, cache: roundCacheDirectory(rig.out, "r1") })
+          // The browser is named and opened for reading, in the probe and in the runs alike.
+          const run = rig.sessions.find((session) => session.maxTurns === undefined)
+          for (const session of [probe, run]) {
+            expect(session?.env?.["BENCHMARK_BROWSER"]).toBe("/browsers/chromium/chrome")
+            expect(
+              (await settingsOf(session?.settingsFile ?? "")).sandbox.filesystem.allowRead,
+            ).toContain("/browsers/chromium")
+          }
+        })
+      },
+    )
+  })
+
+  test("a check that did not pass in the sandbox stops the round and says what it printed", async () => {
+    await withStarter({ "check:a11y": "x" }, async (starter) => {
+      await withRig(
+        withPreflight({
+          ...HEALTHY,
+          "a11y-check.txt": "a11y check could not run: no browser: set BENCHMARK_BROWSER\n",
+        }),
+        async (rig) => {
+          const { problems } = await failure(rig, { starter, preflight: linux })
+          expect(problems).toHaveLength(1)
+          expect(problems[0]).toContain("bun run check:a11y did not pass inside the sandbox")
+          expect(problems[0]).toContain("a11y check could not run: no browser")
+        },
+      )
+    })
+    await withStarter({ "check:a11y": "x" }, async (starter) => {
+      await withRig(withPreflight(HEALTHY), async (rig) => {
+        const { problems } = await failure(rig, { starter, preflight: linux })
+        expect(problems[0]).toContain("it left no output")
+      })
+    })
+  })
+
+  test("a starter with no such script gets the four-step probe, no install and no browser", async () => {
+    await withStarter({ build: "x" }, async (starter) => {
+      await withRig(withPreflight(HEALTHY), async (rig) => {
+        const deps: RunnerDeps = { ...rig.deps, browser: () => BROWSER }
+        await Effect.runPromise(runRound({ ...rig.config, starter, preflight: linux }, deps))
+        const [probe] = rig.sessions
+        expect(probe?.maxTurns).toBe(8)
+        expect(await readFile(probe?.promptFile ?? "", "utf8")).not.toContain("check:a11y")
+        expect(rig.prepared.map((entry) => entry.workspace)).not.toContain(
+          join(rig.out, "r1", "preflight", "holyagent", "workspace"),
+        )
+        expect(probe?.env?.["BENCHMARK_BROWSER"]).toBeUndefined()
+      })
+    })
+  })
+})
+
 describe("telemetry of a run", () => {
   /**
    * A HolyAgent session that runs hooks and CLI commands as the runtime would, from the working
