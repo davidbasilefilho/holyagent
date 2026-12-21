@@ -1,0 +1,66 @@
+{
+  "id": "assignment-0mxxbx68o-vf12",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.visual",
+  "role": {
+    "name": "visual implementer of the designbench round pages",
+    "kind": "visual"
+  },
+  "slug": "three-changes-to-the-designbench-results",
+  "objective": "Three changes to the designbench results site (packages/designbench, deployed from dev at designbench.holyagent.workers.dev), from the maintainer's words after he finished rating round 2026-12-web-4. (1) The human evaluator's score shows on the round page: today the Summary tab of /rounds/2026-12-web-4 shows only the judge (HolyAgent 763 vs Baseline 801, criterion means Look 840/870, Layout 700/800, Adapts 670/600, Feel 820/840, Brief 880/880) and his human evaluation is nowhere. Show each human evaluator's scores beside the judge's from the stored human scores (the D1 human_scores rows the evaluate page already reads and the export builder in src/server/evaluations.ts already aggregates): his run mean and his per-group means for Look, Layout, Adapts and Feel (Brief stays judge-only), with how many visions he has finished, and his comparison marks against the baseline in a form a reader can scan, labelled as the human evaluator and kept apart from the judge. Public read of scores is fine only if the site already exposes evaluations publicly; otherwise show them to signed-in collaborators the way the evaluate page does, and say which you did. (2) Every round except 2026-12-web-4 is marked deprecated on the site: a clear Deprecated label on the round list and round pages, listed after the current round, still viewable; keep the list of deprecated rounds as data in one place inside packages/designbench (a later round becomes current by editing that data). (3) Starting an evaluation of any round is easy: from the round list and from each round's page, one obvious control opens the evaluation of that round for a signed-in evaluator, including terminal rounds, and resumes where the evaluator left off.",
+  "state": "Running",
+  "scope": [
+    "Keep to packages/designbench (and its tests). Do not edit docs/benchmark.md or anything under scripts/benchmark or benchmark/rounds; report the doc lines the change needs in your report and the root adds them.",
+    "Load the dev-server and web-design skills; check the result in a browser at desktop and phone widths against a local dev server with stubbed or seeded data, and attach captures of the round page with the human scores, the deprecated label and the evaluate control."
+  ],
+  "constraints": [
+    "The maintainer: \"cadê a nota do avaliador\" (where is the evaluator's score), on the web-4 round page.",
+    "The maintainer: \"também deve ser mais facil de fazer eval em qualquer round\".",
+    "The maintainer: \"deixa todos a não ser o web-4 como deprecated\".",
+    "The maintainer: \"esse criterio é irrelevante porque não sei qual o brief e o importante é UI/UX\" (Brief is judge-only).",
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "Validation runs in CI: run locally only the targeted tests of what you change, plus bun check, bun lint and bun fmt --check; leave the full suite to CI.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "The web-4 round page shows the human evaluator's run mean, per-group means for Look, Layout, Adapts and Feel and comparison marks beside the judge's, labelled apart, read from the stored human scores, with a test and a capture.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every round except 2026-12-web-4 carries a Deprecated label on the list and round pages and is listed after the current round, from one data list in packages/designbench, with a test and a capture.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The round list and each round page offer one obvious control that opens that round's evaluation for a signed-in evaluator and resumes where they left off, with a test and a capture.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Targeted tests, bun check, bun lint and bun fmt --check pass, and nothing outside packages/designbench changes.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file",
+    "captures"
+  ],
+  "ownershipPaths": [
+    "packages/designbench"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T13:47:14.520Z"
+  },
+  "createdAt": "2026-12-21T13:47:14.520Z"
+}
