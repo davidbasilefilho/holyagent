@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0mxxkki67-krxp",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "role": {
+    "name": "Reviewer.artifact",
+    "kind": "reader"
+  },
+  "slug": "independently-review-the-instruction",
+  "objective": "Independently review the instruction text of PR #426 (branch feat/instructions-cost, range origin/dev...HEAD), which cuts HolyAgent's cost, latency and turns: sibling review, repair by the original writer, one wake per workflow, readable shell and scratch inside the workspace, no root probing, and reviewer-only rules moved from every specialist prompt into methods/references/reviewing.md. Check that nothing that makes HolyAgent HolyAgent was lost and that each rule is clear and correctly placed.",
+  "state": "Running",
+  "scope": [
+    "The diff in /tmp/claude-0/s/524566509227/scratchpad/instr-cost-final.diff",
+    "packages/runtime/src/instructions/claude-5.5 and requirements as they read on the branch, and the generated packages/integrations/claude/dist/holyagent/agents/*.md"
+  ],
+  "constraints": [
+    "Validation runs in CI; run only targeted tests locally.",
+    "Read-only: edit no file and make no version-control writes.",
+    "The maintainer's words for this work: 'de qualquer jeito uma api equivalent maior que a outra geralmente é pior. tem que melhorar isso, a latência e o número de turns'; 'como resolver sem tirar o que faz o holyagent ser o holyagent'; 'daí tem que propor como fazer isso para generalizar para o holyagent inteiro'.",
+    "Judge the text by the instruction-writing skill (packages/runtime/src/instructions/claude-5.5/skills/instruction-writing/SKILL.md) and each family's guide.md."
+  ],
+  "criteria": [
+    {
+      "text": "No independent review, delegation, evidence-based acceptance, Intent and Assignment record or visual check is removed or weakened beyond what the proposal states (sizing and batching of review, repair by the original writer)",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Every rule moved out of the specialist prompts still reaches every reviewer that needs it, through the methods router, in every family",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The new rules are clear, state their boundaries, do not contradict existing rules, and add no ceremony of their own",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Wording follows each family's style; findings name file and line",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "findings",
+    "checks-run"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T17:49:19.999Z"
+  },
+  "createdAt": "2026-12-21T17:49:19.999Z"
+}
