@@ -9,7 +9,7 @@
   },
   "slug": "remove-the-brief-group-from-the-human",
   "objective": "Remove the Brief group from the human evaluation on the designbench site, keeping it for the judge. The maintainer, rating round web-4 at \"Group 5 of 5\", criterion Brief: \"esse criterio é irrelevante porque não sei qual o brief e o importante é UI/UX\". A person rating on the site does not see the brief, so they score four groups (Look, Layout, Adapts, Feel); the judge, which has the brief, keeps scoring all five, and the judge views keep showing Brief.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/designbench/src/shared/groups.ts defines GROUPS (kept equal to GROUPS in scripts/benchmark/scores.ts by a test, which the judge export uses). Give the person's flow its own list of groups (for example a flag on Group or a HUMAN group list) instead of changing the judge's groups, and use it in the evaluation route (routes/evaluate.$round.tsx: step count \"of N\", navigation, the group list), progress and completeness (shared/evaluation.ts, server/evaluations.ts: first unscored group, missing-groups detail, totals and the aggregate comparison with the baseline), and the rubric shown to a person (lib/rubric.ts) where it is for the person.",
     "A person's saved rows under the brief group (already stored in D1) must not break anything: they are ignored in progress, completeness and aggregates, and an evaluation with the four person groups scored counts as complete. The judge's rows and views (components/round/judge.tsx, compare) are unchanged.",
@@ -64,7 +64,57 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T12:49:11.016Z"
+    "startedAt": "2026-12-21T12:49:11.016Z",
+    "finishedAt": "2026-12-21T12:59:28.413Z"
+  },
+  "result": "result: A person rates four groups (Look, Layout, Adapts, Feel) and the judge keeps all five. A four-group evaluation completes and exports (200, no brief); older five-group human files still decode.\nchanged: docs/benchmark.md, scripts/benchmark/scores.ts, scripts/benchmark/scores.test.ts, packages/designbench/scripts/export-data.ts, packages/designbench/src/shared/groups.ts, packages/designbench/src/shared/evaluation.ts, packages/designbench/src/server/evaluations.ts, packages/designbench/src/routes/evaluate.$round.tsx, packages/designbench/src/components/evaluate/progress.tsx, packages/designbench/src/components/evaluate/visions.tsx, packages/designbench/tests/groups.test.ts, packages/designbench/tests/evaluate-model.test.ts, packages/designbench/tests/api.test.ts\nchecks:\n- mise run fmt exit 0; bun check --no-script 0 errors in 1,037 files; bun lint --no-script exit 0.\n- bun test scripts/benchmark/scores.test.ts: 49 pass, 0 fail.\n- packages/designbench: groups, evaluate-model, api, export, local-first, migrations tests: 78 pass, 0 fail.\n- Before the change (old sources, new tests, stubbed HUMAN_* exports): scores.test.ts fails 3 / passes 46; groups, evaluate-model and api fail 8 / pass 48.\n- Full suite left to CI.\nnotes:\n- A scratch copy run created a stash entry in the shared repository; the writer dropped it with git stash drop (stash list empty, HEAD and work tree untouched).\n- The score write endpoint still accepts a brief write the site never sends; such a row is ignored everywhere, export included.\nevidence:\n1: Route \"of N\", navigation, step bar and group search use HUMAN_GROUP_IDS; progressOf and scoredGroups count four; tests \"a person scores four of them…\", \"a person's four groups complete a vision…\", \"a vision is evaluated once its four groups…\" pass. Page not rendered.\n2: GROUPS and GROUP_IDS keep five and equal scripts/benchmark/scores.ts GROUPS; judge schemas, judge.tsx, lib/rubric.ts and judge export rows unchanged; a judge file without the brief is refused; scores.test.ts 49 pass.\n3: Old brief rows are ignored by progress, completeness, the done check and the export; four tests cover it, pass, and fail on the base.\n4: New tests fail without the change (3 in scores.test.ts, 8 in designbench) and pass after.\n5: docs/benchmark.md lines 32, 34, 36 and 415 updated (four groups for a person, 20 group scores, 13 criteria); only the 13 listed paths changed.\nchecks-run: see checks.\nchanged-paths: the 13 paths in changed.\ndiff-file: designbench-groups.diff in the session scratch area.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Four person groups with Brief judge-only, four-group export and old-file compatibility shown by tests failing before and passing after; type-check and lint clean.",
+    "criteria": [
+      {
+        "criterion": "A person rates four groups (Look, Layout, Adapts, Feel): the panel shows \"of 4\", navigation and progress skip Brief, and four scored groups make an evaluation complete.",
+        "support": "Route \"of N\", navigation, step bar and group search use HUMAN_GROUP_IDS; progressOf and scoredGroups count four; tests \"a person scores four of them…\", \"a person's four groups complete a vision…\", \"a vision is evaluated once its four groups…\" pass. Page not rendered."
+      },
+      {
+        "criterion": "The judge keeps all five groups in its scores, export and views, and GROUPS stays equal to scripts/benchmark/scores.ts.",
+        "support": "GROUPS and GROUP_IDS keep five and equal scripts/benchmark/scores.ts GROUPS; judge schemas, judge.tsx, lib/rubric.ts and judge export rows unchanged; a judge file without the brief is refused; scores.test.ts 49 pass."
+      },
+      {
+        "criterion": "Stored person rows under the brief group are ignored by progress, completeness and aggregates without errors.",
+        "support": "Old brief rows are ignored by progress, completeness, the done check and the export; four tests cover it, pass, and fail on the base."
+      },
+      {
+        "criterion": "Tests that fail without the change cover the person's group list, completeness with four groups and an old brief row being ignored; targeted tests pass.",
+        "support": "New tests fail without the change (3 in scores.test.ts, 8 in designbench) and pass after."
+      },
+      {
+        "criterion": "Docs for the human evaluation match, and nothing outside this change is touched.",
+        "support": "docs/benchmark.md lines 32, 34, 36 and 415 updated (four groups for a person, 20 group scores, 13 criteria); only the 13 listed paths changed."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "see checks."
+      },
+      {
+        "label": "changed-paths",
+        "support": "the 13 paths in changed."
+      },
+      {
+        "label": "diff-file",
+        "support": "designbench-groups.diff in the session scratch area."
+      }
+    ]
+  },
+  "usage": {
+    "input": 108,
+    "cacheRead": 5999165,
+    "cacheWrite": 142402,
+    "output": 45564,
+    "calls": 53,
+    "apiEquivalentUsd": 1.625381
   },
   "createdAt": "2026-12-21T12:49:11.016Z"
 }
