@@ -1,0 +1,68 @@
+{
+  "id": "assignment-0mxxwdyin-l5s1",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "benchmark tooling writer",
+    "kind": "writer",
+    "focus": "the judge kit and the render browser"
+  },
+  "slug": "remove-two-frictions-met-in-round-2026",
+  "objective": "Remove two frictions met in round 2026-12-web-5. (1) The judge kit (scripts/benchmark/judge-kit.ts, `main.ts judge-kit`) serves the blinded sites but leaves the root to compose the judge prompt (`main.ts prompt --judge`) and to copy each run's capture.json and captures/ into materials/<label> by hand; the hand copy put each run's capture.json in front of the judge with its `runId` (and startedAt/endedAt), which breaks blindness. Make the kit write, next to the blinding it already keeps under <out>/<round>/, a judge folder the judge may read: the composed judge prompt of the round's type (prompt.md) and materials/<label>/ with capture.json stripped of every field that names or dates a run (runId, startedAt, endedAt, and any other run- or condition-identifying field you find in the capture schema) plus captures/; print their absolute paths among the judge's lines, and document it in docs/maintain/benchmark.md's judge-kit section. (2) The render browser: in this container the full Playwright Chromium (/opt/pw-browsers/chromium) dies inside the session sandbox ('Target page, context or browser has been closed') while chromium_headless_shell works, and scripts/benchmark/starters/web/scripts/axe-scan.ts `launchBrowser` swallows the cause and throws only NO_BROWSER, so the preflight said 'a11y check could not run: no browser' with no hint. Make launchBrowser keep the first line of the launch error in its message; make the executable the capture hands to the session (scripts/benchmark/a11y.ts sessionBrowser, and scripts/benchmark/render.ts where it resolves the same) prefer Playwright's headless shell when BENCHMARK_BROWSER is unset and the headless shell is installed, falling back to the full Chromium; and document the BENCHMARK_BROWSER tip in docs/maintain/benchmark.md.",
+  "state": "Running",
+  "scope": [
+    "scripts/benchmark/judge-kit.ts, scripts/benchmark/main.ts (judge-kit wiring), scripts/benchmark/a11y.ts, scripts/benchmark/render.ts, scripts/benchmark/starters/web/scripts/axe-scan.ts and their tests, docs/maintain/benchmark.md"
+  ],
+  "constraints": [
+    "Follow AGENTS.md: Effect for effects and errors in scripts where the surrounding code does, Effect Schema at data boundaries, Bun APIs first, JSDoc on exported functions, a regression test for every fix, test names as short behavior phrases, real objects over mocks.",
+    "Changing the starter (scripts/benchmark/starters/web) changes the starter hash the runner records; check whether a starter version bump is required by the runner's reuse rules (scripts/benchmark/reuse.ts, types/web/spec.ts) and do what those rules and their tests require, and say what you did. A round is running right now from another checkout (/home/user/holyagent-dev-cli); do not touch that checkout or /root/holyagent-benchmark.",
+    "Validation runs in CI; run locally only the targeted test files of what you changed (judge-kit, a11y, render, capture, starter tests as applicable).",
+    "Make no git commits, checkouts or edits under .git/ or .holyagent/; report the changed paths and write a diff file of your changes to /tmp/claude-0/s/524566509227/scratchpad/judge-materials.diff."
+  ],
+  "criteria": [
+    {
+      "text": "judge-kit writes prompt.md and materials/<label>/ (capture.json without run-identifying or dating fields, plus captures/) and prints their paths with the judge's lines; a test shows no runId, startedAt or endedAt in a written capture.json",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "launchBrowser's error carries the first line of the launch cause; a test fails before the change and passes after",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "sessionBrowser (and the render path) prefer the installed headless shell when BENCHMARK_BROWSER is unset and fall back to the full Chromium; BENCHMARK_BROWSER still wins; tests cover the three cases",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Existing judge-kit, capture, render and starter behavior and tests keep passing; starter hash or version handled as the reuse rules require",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "docs/maintain/benchmark.md describes the kit's prompt and materials output and the browser preference and BENCHMARK_BROWSER tip",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/maintain/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T23:20:09.983Z"
+  },
+  "createdAt": "2026-12-21T23:20:09.983Z"
+}
