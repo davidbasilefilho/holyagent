@@ -10,7 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Approved P1-P10 and the repeats rule (2nd run when the gap < 50). Merged: #417 turn sums, #418 council, #419 gates in prompt. Open: #420 benchmark metrics (test count fixed), #421 designbench UI, #422 install follows channel. Running: CLI cost (P4/P6/P8), cache TTL (P2), instruction cost (P1/P3/P5/P7/P9), design-skills UX. Next: benchmark wave (repeats rule, P10 Sonnet arm, transcripts, render env, judge commit, Grep) after #420/#421 merge, then round web-5 against the web-4 cost baseline.",
+  "status": "Merged into dev: #420 metrics, #423 cache TTL, #426 instruction cuts. Open: #424 CLI cost (head de399f72d, CI running), #425 design UX (head b2394084a, CI running); merge each when green, re-merging dev into the other. Next: benchmark wave (repeats rule, Sonnet-builder arm, transcripts, judge commit), then round web-5 against the web-4 cost baseline.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
