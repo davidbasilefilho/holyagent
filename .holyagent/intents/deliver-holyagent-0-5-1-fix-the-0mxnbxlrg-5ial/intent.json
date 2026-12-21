@@ -122,7 +122,9 @@
     "The maintainer, on web-4 (his notes): \"one thing I noticed in all holyagent designs is there is no starting transition, whereas the baselines do\"; \"and it should have starting transitions/animations when the route loads\"; \"wasted space on both baseline and holyagent\"; \"also, not dense enough\"; \"wasted space below\"; \"wayyy too sparse\"; \"better on mobile than on desktop\"; \"boring design system. lifeless\"; \"different colors used\"; \"weird spacing\".",
     "The maintainer, answering whether to version the judge: \"web-v3 e rejulgar web-4 e sempre que eu discordar muito tem que reavaliar / e além de usar sempre minhas notas para refinar as skills. é esse o ponto do hillclimb. eu não deveria ter que responder essa pergunta\" (a standing rule: when his ratings diverge strongly from the judge, re-evaluate the judge; always use his ratings to refine the skills, without asking).",
     "The maintainer, on the designbench site after rating web-4: \"cadê a nota do avaliador\"; \"também deve ser mais facil de fazer eval em qualquer round\"; \"deixa todos a não ser o web-4 como deprecated\".",
-    "The maintainer, on the briefs: \"outra coisa: as visions do web-3 foram as melhores até agora\" / \"tem como pegar elas como base pros briefs\" / \"se der uma refinada delas para ficarem mutualmente únicas\"."
+    "The maintainer, on the briefs: \"outra coisa: as visions do web-3 foram as melhores até agora\" / \"tem como pegar elas como base pros briefs\" / \"se der uma refinada delas para ficarem mutualmente únicas\".",
+    "Maintainer (2026-12-21): \"the repo readme must reflect the new holyagent philosophy / also please remove unused code or unnecessary unmaintained code. for example that install directory that at one point became part of the docs / also why isn't the directories better separated?\"",
+    "Maintainer (2026-12-21), on the README install prompt: \"not a checkout? it should point to the remote and the agent should use the channel the user asked for or ask the user for the channel / as well as ask which integrations to setup and some config options\""
   ],
   "revision": 32,
   "state": "Open",
