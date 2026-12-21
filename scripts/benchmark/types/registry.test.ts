@@ -51,11 +51,11 @@ describe("the type registry", () => {
     ])
   })
 
-  test("the web spec runs tide-v3 on the web-v2 starter and gates rounds 1 to 3 ran with", () => {
+  test("the web spec runs tide-v3 on the web-v3 starter and gates rounds 1 to 3 ran with", () => {
     const web = typeSpec("web")
     expect([web.promptVersion, web.starterVersion, web.judgePromptVersion]).toEqual([
       "tide-v3",
-      "web-v2",
+      "web-v3",
       "judge-web-v6",
     ])
     expect(web.briefsVersion).toBe("visions-v3")
@@ -122,12 +122,15 @@ describe("the type registry", () => {
       const prompt = await Effect.runPromise(loadPrompt(version))
       expect(prompt.hash).toBe(web.pinnedHashes[version] ?? "")
     }
-    // The first starter stays in a folder of its own, since the current one is `starters/web`.
+    // The earlier starters stay in folders of their own, since the current one is `starters/web`.
     expect(starterDirectory("web-v1")).toBe(join(BENCHMARK_DIRECTORY, "starters", "web-v1"))
-    expect(starterDirectory("web-v2")).toBe(join(BENCHMARK_DIRECTORY, "starters", "web"))
-    const first = await Effect.runPromise(hashDirectory(starterDirectory("web-v1")))
-    expect(first).toBe(web.pinnedHashes["web-v1"] ?? "")
-    expect(first).not.toBe(web.pinnedHashes["web-v2"] ?? "")
+    expect(starterDirectory("web-v2")).toBe(join(BENCHMARK_DIRECTORY, "starters", "web-v2"))
+    expect(starterDirectory("web-v3")).toBe(join(BENCHMARK_DIRECTORY, "starters", "web"))
+    for (const version of ["web-v1", "web-v2"]) {
+      const hash = await Effect.runPromise(hashDirectory(starterDirectory(version)))
+      expect(hash).toBe(web.pinnedHashes[version] ?? "")
+    }
+    expect(web.pinnedHashes["web-v1"]).not.toBe(web.pinnedHashes["web-v2"])
   })
 
   test("tide-v3 names every gate of the web capture in its Done list, the axe check and why it matters included", async () => {

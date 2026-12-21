@@ -36,8 +36,8 @@ const scratch = async (use: (dir: string) => Promise<void>) => {
 }
 
 describe("the versioned inputs", () => {
-  test("the current web prompt and starter are tide-v3 and web-v2, with the check:a11y script", async () => {
-    expect([PROMPT_VERSION, STARTER_VERSION]).toEqual(["tide-v3", "web-v2"])
+  test("the current web prompt and starter are tide-v3 and web-v3, with the check:a11y script", async () => {
+    expect([PROMPT_VERSION, STARTER_VERSION]).toEqual(["tide-v3", "web-v3"])
     const manifest: { scripts: Record<string, string> } = JSON.parse(
       await readFile(join(starterDirectory(STARTER_VERSION), "package.json"), "utf8"),
     )

@@ -12,6 +12,7 @@ import {
   liveHost,
   type ProcessSpec,
 } from "../../packages/runtime/src/pi/browser-launch.ts"
+import { loadComposedPrompt } from "./briefs.ts"
 import {
   blindRound,
   BLINDING_FILE,
@@ -24,6 +25,8 @@ import {
   findSites,
   INSTALL_COMMAND,
   inRange,
+  JUDGE_MATERIALS_DIR,
+  JUDGE_PROMPT_FILE,
   type JudgeKitHost,
   KIT_FILE,
   readKitCommit,
@@ -36,7 +39,8 @@ import {
   TRACE_DIR,
   type ToolHost,
 } from "./judge-kit.ts"
-import { aManifest } from "./testing.ts"
+import { aCapture, aGate, aManifest } from "./testing.ts"
+import { typeSpec } from "./types/registry.ts"
 
 const made: Array<string> = []
 afterEach(async () => {
@@ -536,6 +540,8 @@ describe("running the kit", () => {
     const out = await folder()
     await aRun(out, "r", "holyagent-web-r1", "runner", "first")
     await aRun(out, "r", "baseline-web-r1", "runner", "second")
+    for (const runId of ["holyagent-web-r1", "baseline-web-r1"])
+      await put(join(out, "r", runId, "capture.json"), JSON.stringify(aCapture(runId, "pass")))
     return out
   }
 
@@ -615,6 +621,81 @@ describe("running the kit", () => {
       python: "3.13.18",
       range: BROWSER_USE_RANGE,
     })
+  })
+
+  test("writes the judge prompt and each site's capture without run id or dates, with its captures, and prints where", async () => {
+    const out = await round()
+    const bare = aCapture("baseline-web-r1", "pass")
+    const seen = {
+      ...aCapture("holyagent-web-r1", "fail"),
+      gates: {
+        ...aCapture("holyagent-web-r1", "fail").gates,
+        build: aGate("fail", ["error in /bench/r/holyagent-web-r1/workspace/app/page.tsx"]),
+      },
+    }
+    for (const report of [bare, seen]) {
+      const dir = join(out, "r", report.runId)
+      await put(join(dir, "capture.json"), JSON.stringify(report))
+      await put(join(dir, "captures", "vision-1-375.png"), `shot of ${report.runId}`)
+    }
+    const kit = machine()
+    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
+    await ready(kit)
+    kit.stop()
+    await finished
+
+    const folder = join(out, "r", JUDGE_MATERIALS_DIR)
+    const spec = typeSpec("web")
+    const composed = await Effect.runPromise(
+      loadComposedPrompt(spec.judgePromptVersion, spec.briefsVersion),
+    )
+    expect(await Bun.file(join(folder, JUDGE_PROMPT_FILE)).text()).toBe(
+      `${composed.text.trimEnd()}\n`,
+    )
+    // `shuffle` keeps the order, so A is the first run by name: baseline-web-r1.
+    for (const [label, report] of [
+      ["A", bare],
+      ["B", seen],
+    ] as const) {
+      const dir = join(folder, "materials", label)
+      const text = await Bun.file(join(dir, "capture.json")).text()
+      for (const field of ["runId", "startedAt", "endedAt"]) expect(text).not.toContain(field)
+      expect(text).not.toContain(report.runId)
+      expect(text).not.toContain("2026-12-14")
+      expect(JSON.parse(text)).toMatchObject({ schemaVersion: 1, video: report.video })
+      expect(await Bun.file(join(dir, "captures", "vision-1-375.png")).text()).toBe(
+        `shot of ${report.runId}`,
+      )
+    }
+    expect(await Bun.file(join(folder, "materials", "B", "capture.json")).text()).toContain(
+      "error in /bench/r/B/workspace/app/page.tsx",
+    )
+    expect(kit.lines).toContain(`judge prompt: ${join(folder, JUDGE_PROMPT_FILE)}`)
+    for (const label of ["A", "B"])
+      expect(kit.lines).toContain(`  ${label} ${join(folder, "materials", label)}`)
+    // Nothing printed names a run, so the judge's lines stay blind.
+    expect(kit.lines.filter((line) => /holyagent-web|baseline-web/.test(line))).toEqual([])
+  })
+
+  test("warns about a site with no capture.json and writes the rest of its materials", async () => {
+    const out = await round()
+    await rm(join(out, "r", "holyagent-web-r1", "capture.json"))
+    await put(join(out, "r", "holyagent-web-r1", "captures", "vision-1-375.png"), "shot")
+    const kit = machine()
+    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
+    await ready(kit)
+    kit.stop()
+    await finished
+    expect(kit.warnings).toEqual(["site B has no capture.json, so the judge gets none for it"])
+    expect(existsSync(join(out, "r", JUDGE_MATERIALS_DIR, JUDGE_PROMPT_FILE))).toBe(true)
+    expect(existsSync(join(out, "r", JUDGE_MATERIALS_DIR, "materials", "B", "capture.json"))).toBe(
+      false,
+    )
+    expect(
+      existsSync(
+        join(out, "r", JUDGE_MATERIALS_DIR, "materials", "B", "captures", "vision-1-375.png"),
+      ),
+    ).toBe(true)
   })
 
   test("records the commit it runs from beside the tool versions, and reads it back", async () => {

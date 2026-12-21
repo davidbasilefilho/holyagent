@@ -47,11 +47,12 @@ export const WEB_GATES = [
 /**
  * The web type: a Next.js app with five routes, captured in Chromium at three widths. The prompts
  * of rounds 1 to 3 (`tide-v1`, `judge-web-v1`) stay pinned and loadable, so their records keep
- * reading as web runs; new rounds run `tide-v3` on the starter `web-v2` (`tide-v2`, which first
- * carried the vision briefs, and `web-v1` stay for round web-4), and are judged on `web-v5` by
- * `judge-web-v6`, which scores the five groups a person scores, uses the person's whole scale and
- * scores Layout by content density (sparseness at 100 to 300, an empty area beside a dense panel a
- * minor point), where the web-4 human evaluation still parted from `web-v4` (see
+ * reading as web runs; new rounds run `tide-v3` on the starter `web-v3` (it only makes the browser
+ * launch error name its cause; `web-v2`, `tide-v2`, which first carried the vision briefs, and
+ * `web-v1` stay for earlier rounds), and are judged on `web-v5` by `judge-web-v6`, which scores the
+ * five groups a person scores, uses the person's whole scale and scores Layout by content density
+ * (sparseness at 100 to 300, an empty area beside a dense panel a minor point), where the web-4
+ * human evaluation still parted from `web-v4` (see
  * `benchmark/rounds/2026-12-web-4/rejudge-web-v4/`). `web-v4` and `judge-web-v5` (a cap on a sparse
  * or narrow desktop at 1280 px), `web-v3` and `judge-web-v4` (empty bands and sparse desktop views,
  * the design system's character, the route entry transition) and `web-v2` and `judge-web-v3` score
@@ -63,7 +64,7 @@ export const web = {
   label: "Web app",
   promptVersion: "tide-v3",
   briefsVersion: "visions-v3",
-  starterVersion: "web-v2",
+  starterVersion: "web-v3",
   judgePromptVersion: "judge-web-v6",
   rubric: {
     version: WEB_RUBRIC_V5,
@@ -104,6 +105,7 @@ export const web = {
     "judge-web-v6": "cfb40416705573059a7b91f56168a223bb0da4ba9ae8cd702dc3f8ce724db734",
     "tide-v3": "101b8ef049b6325b62a2e07b89046158bb76390950ffe278ad77d2d23fbe3503",
     "web-v2": "211c84ccb62e5efa1061a4d39b2bcd033fd26a9198df69eb8338b01697ecdbd8",
+    "web-v3": "e40c6d899ec55e68d676189725eb0d303fcb54af9de9cc5c48a0c0bb2f111c61",
   },
   holyagentSkill: "holyagent:web-design",
   baselineSkill: "frontend-design:frontend-design",

@@ -23,8 +23,18 @@ import {
   withChromium,
 } from "../../packages/runtime/src/pi/browser-launch.ts"
 import { findChromium } from "../../packages/runtime/src/setup/chromium.ts"
+import { loadComposedPrompt } from "./briefs.ts"
 import { BenchmarkFile, BenchmarkUsage, JudgeKitFailed, JudgeToolInvalid } from "./errors.ts"
-import { ensureDirectory, pathExists, readManifest, removePath, WORKSPACE_DIR } from "./store.ts"
+import type { CaptureReport } from "./schema.ts"
+import {
+  CAPTURE_FILE,
+  ensureDirectory,
+  pathExists,
+  readCapture,
+  readManifest,
+  removePath,
+  WORKSPACE_DIR,
+} from "./store.ts"
 import { typeSpec } from "./types/registry.ts"
 
 /** The folder of a round's `judge/` folder that holds the browser-use trace. */
@@ -551,6 +561,86 @@ export const copyTrace = (from: string, to: string, budget: number = TRACE_BUDGE
       })
   })
 
+// --- the judge's folder --------------------------------------------------------------------
+
+/** The folder of a round's folder that holds what the judge may read: its prompt and the materials. */
+export const JUDGE_MATERIALS_DIR = "judge-materials"
+
+/** The file of {@link JUDGE_MATERIALS_DIR} that holds the judge prompt of the round's type. */
+export const JUDGE_PROMPT_FILE = "prompt.md"
+
+/** The fields of a capture report that name or date a run, which the judge must not read. */
+const RUN_IDENTIFYING_FIELDS: ReadonlyArray<string> = ["runId", "startedAt", "endedAt"]
+
+/**
+ * A run's `capture.json` as the judge may read it: without the fields that name or date the run
+ * (`runId`, `startedAt` and `endedAt`), and with each place the run id was written into a gate's
+ * text (a path of the build, say) replaced by the run's label. The gates, pictures and axe scans
+ * stay as the capture stored them.
+ */
+export const blindedCapture = (report: CaptureReport, label: string) => {
+  const kept = Object.fromEntries(
+    Object.entries(report).filter(([field]) => !RUN_IDENTIFYING_FIELDS.includes(field)),
+  )
+  return `${JSON.stringify(kept, null, 2).replaceAll(report.runId, label)}\n`
+}
+
+/** What {@link writeJudgeMaterials} wrote. */
+export interface JudgeMaterials {
+  /** The judge prompt of the round's type, composed with the briefs the runs followed. */
+  readonly prompt: string
+  /** Each label's folder: `capture.json` (blinded) and `captures/`. */
+  readonly materials: ReadonlyArray<{ readonly label: string; readonly dir: string }>
+  /** The labels of the runs that stored no `capture.json`, so the judge has none for them. */
+  readonly withoutCapture: ReadonlyArray<string>
+}
+
+/**
+ * Writes what the judge may read to `<out>/<round>/judge-materials/`: `prompt.md`, the judge prompt
+ * of the round's type (what `main.ts prompt --judge` prints), and `materials/<label>/` with each
+ * run's `capture.json` as {@link blindedCapture} gives it and its `captures/` folder, so the root
+ * copies nothing by hand and no run id or date reaches the judge. The folder is made afresh, so a
+ * kit that is started again leaves no file of an older pass.
+ */
+export const writeJudgeMaterials = (
+  out: string,
+  round: string,
+  labelled: ReadonlyArray<{ readonly label: string; readonly run: RunSite }>,
+) =>
+  Effect.gen(function* () {
+    const base = resolve(out)
+    const folder = join(base, round, JUDGE_MATERIALS_DIR)
+    const [first] = labelled
+    if (first === undefined) return yield* new JudgeKitFailed({ detail: `${round} has no run` })
+    const { cell } = yield* readManifest(join(base, round, first.run.runId))
+    const spec = typeSpec(cell.type)
+    const composed = yield* loadComposedPrompt(spec.judgePromptVersion, spec.briefsVersion)
+    yield* removePath(folder)
+    yield* ensureDirectory(join(folder, "materials"))
+    const prompt = join(folder, JUDGE_PROMPT_FILE)
+    yield* io(prompt, () => Bun.write(prompt, `${composed.text.trimEnd()}\n`))
+    const materials: Array<{ label: string; dir: string }> = []
+    const withoutCapture: Array<string> = []
+    for (const { label, run } of labelled) {
+      const dir = join(folder, "materials", label)
+      const source = join(base, round, run.runId)
+      yield* ensureDirectory(dir)
+      const report = yield* readCapture(source)
+      if (report === undefined) withoutCapture.push(label)
+      else {
+        const file = join(dir, CAPTURE_FILE)
+        yield* io(file, () => Bun.write(file, blindedCapture(report, label)))
+      }
+      const captures = join(source, "captures")
+      if (yield* pathExists(captures))
+        yield* io(dir, () =>
+          cp(captures, join(dir, "captures"), { recursive: true, filter: copiesPlainly }),
+        )
+      materials.push({ label, dir })
+    }
+    return { prompt, materials, withoutCapture } satisfies JudgeMaterials
+  })
+
 // --- the kit -------------------------------------------------------------------------------
 
 /** What one run of the kit needs. */
@@ -596,11 +686,12 @@ export const chromiumFor = (env: Readonly<Record<string, string | undefined>>) =
 /**
  * Runs the judge kit for one round until a termination signal arrives, and returns the exit code (0
  * for a requested stop). In order: the tools are checked and their exact versions found; each run's
- * site is served on a port of 127.0.0.1 and given a label; Chromium starts headless on a temporary
- * profile; a browser-use daemon attaches to it, so the judge's calls reuse that daemon and cannot
- * start or find another browser; then the sites, the versions and the environment are printed.
- * Whatever ends the run, the daemon, Chromium, the sites and the profile are stopped in reverse
- * order, and then the frames of the trace are capped.
+ * site is served on a port of 127.0.0.1 and given a label, and the judge's prompt and the blinded
+ * materials of each run are written ({@link writeJudgeMaterials}); Chromium starts headless on a
+ * temporary profile; a browser-use daemon attaches to it, so the judge's calls reuse that daemon
+ * and cannot start or find another browser; then the sites, the prompt and materials, the versions
+ * and the environment are printed. Whatever ends the run, the daemon, Chromium, the sites and the
+ * profile are stopped in reverse order, and then the frames of the trace are capped.
  */
 export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
   Effect.scoped(
@@ -616,6 +707,9 @@ export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
           runs,
           options.shuffle,
         )
+        const judged = yield* writeJudgeMaterials(options.out, options.round, labelled)
+        for (const label of judged.withoutCapture)
+          yield* host.warn(`site ${label} has no capture.json, so the judge gets none for it`)
         const trace = join(resolve(options.out), options.round, "judge", TRACE_DIR)
         yield* ensureDirectory(trace)
         yield* io(join(trace, KIT_FILE), () =>
@@ -685,11 +779,14 @@ export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
                 `tool: browser-use ${versions.browserUse} (browser-harness ${versions.browserHarness}) on CPython ${versions.python}, range ${BROWSER_USE_RANGE}; write this line in the judge report`,
                 "blinded sites, one server each on 127.0.0.1:",
                 ...sites.map((site) => `  ${site.label} ${site.url}`),
+                `judge prompt: ${judged.prompt}`,
+                "materials of each site, a capture.json with no run id or date and its captures/:",
+                ...judged.materials.map((entry) => `  ${entry.label} ${entry.dir}`),
                 "judge environment, set on every `browser-use <<'PY' ... PY` call:",
                 ...Object.entries(environment).map(
                   ([name, value]) => `export ${name}=${quote(value)}`,
                 ),
-                "the lines above are the judge's: its tool line, sites and environment",
+                "the lines above are the judge's: its tool line, sites, prompt, materials and environment",
                 `frames are capped at ${MAX_FRAME_DIMENSION} px and ${MAX_FRAME_BYTES} bytes when the kit stops; the trace budget is ${describeSize(TRACE_BUDGET_BYTES)}`,
                 `for the root only: the labels map to runs in ${blinding}`,
                 "stop with Ctrl-C or SIGTERM: the daemon, Chromium, sites and profile are removed, then the frames are capped",
