@@ -1,0 +1,55 @@
+{
+  "id": "assignment-0mxxl1je1-am9m",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "role": {
+    "name": "Reviewer.artifact",
+    "kind": "reader"
+  },
+  "slug": "round-2-review-of-pr-426-instruction",
+  "objective": "Round 2 review of PR #426 (instruction cost): check that the repair resolves the two blockers and seven findings of round 1 without introducing new contradictions. Round 1 ledger: B1 sibling-set review contradicted per-item text (orchestration SKILL.md:30, :38 R-ADAPT-FLOW, workflow-scripts.md:7); B2 repair-by-resume clashed with 'review and its repair as one workflow' and workflow-scripts.md:17/:19; F3 scratch 'never inside the project' vs a git-ignored folder; F4 root no-probe vs dev-server direct captures; F5 one command per loop item vs R-LEGIBLE; F6 methods router intro; F7 visual sets judged on captures at any depth; F8 scratch folder out of check paths; F9 reviewer pointer in code-quality.md and circular wording in reviewing.md.",
+  "state": "Running",
+  "scope": [
+    "The diff since the last reviewed revision in /tmp/claude-0/s/524566509227/scratchpad/instr-cost-round2.diff (range fd7cf77f0..HEAD on feat/instructions-cost; ignore the parts that came from merging dev)",
+    "The claude-5.5 and requirements files as they read on the branch, plus one Pi family for parity"
+  ],
+  "constraints": [
+    "Validation runs in CI; run only targeted tests locally.",
+    "Read-only: edit no file and make no version-control writes.",
+    "Review incrementally: judge the repair and each ledger item as fixed, open or rejected; raise a new finding only for a defect the repair introduced or one round 1 missed that blocks."
+  ],
+  "criteria": [
+    {
+      "text": "B1 and B2 are fixed in every family with no remaining contradiction between orchestration SKILL.md, workflow-scripts.md, root/workflows.md and the requirements",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "F3 to F9 are each marked fixed, open or rejected with a reason",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The repair adds no ceremony or new contradiction; findings name file and line",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "findings",
+    "checks-run"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxxkqejb-ym3u"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T18:02:34.729Z"
+  },
+  "createdAt": "2026-12-21T18:02:34.729Z"
+}
