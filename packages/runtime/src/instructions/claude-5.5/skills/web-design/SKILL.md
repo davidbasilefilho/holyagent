@@ -44,7 +44,6 @@ Rules for the UI and UX of pages and web apps, judged on what renders: the visua
 - Icon-only buttons have an accessible label, and a tooltip on hover and focus where a pointer exists.
 - Focus is visible on every interactive element in a keyboard traversal. An outline is never removed without a visible replacement.
 - Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it, and where the control has no fill at rest the indicator neither runs past the control toward its container's ends nor curves round the corners of a shape nobody sees. A tooltip sits clear of its control, with a gap, and never touches its edge or a border. The focus ring is the exception, an outline by design offset outside. Symptom: a border outside a hovered or selected control, a tab indicator curving at both ends over the page, a tooltip pressed against a border.
-- Selection color, caret, scrollbars and focus rings are styled as part of the design in both themes.
 - Forms accept paste, use the input type and autofill hint that fit each field, and never block the user. (behavior check)
 - After a failed submit, each error sits inline beside its field and focus moves to the first one. Capture that frame.
 - A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content. (behavior check)
@@ -62,16 +61,17 @@ Rules for the UI and UX of pages and web apps, judged on what renders: the visua
 - A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds. It goes on every route where it makes sense: one that brings in a new main view, not a redirect, a change of filter or tab within the same view, or a view a person reopens many times a minute, where it would only slow the task. On a route change the outgoing main content gets a short matching exit, the reverse of the entry (fading out or sinking slightly), before or as the incoming content enters, so navigation reads as one continuous move; the first load has only the entry. Both are interruptible and off under reduced motion; capture a frame partway through the load, one partway through a route change and again with reduced motion on. It is the page's one load moment: spend other unprompted motion sparingly too, since entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible, and every animation can be interrupted.
 - Only transform and opacity animate, plus a clip or mask that reveals a resize, never a blanket "all properties" transition and never an animated width or height. (behavior check)
 
+### Themed browser surfaces
+
+- Selection color, caret, scrollbars and focus rings are styled as part of the design in both themes.
+
 ## Refuse list
 
 The brief's own words win over this list. Unless the brief asks for it, and without filling a choice the brief leaves open with one of these defaults:
 
 - identical icon-card grids and hero metric tiles
 - a card-kit page: look-alike rounded panels, one corner radius whatever an element's rank, the same faint shadow on every panel, and gradients as ornament
-- picking out one word or phrase of a headline with italics, bold or another color
-- gradient text and side-stripe borders
-- glass as decoration (preference)
-- emoji as icons
+- emoji as icons, gradient text, side-stripe borders, picking out one word or phrase of a headline with italics, bold or another color, and glass as decoration (preference)
 - a newspaper front page (hairline rules, square corners, dense multi-column text) for a subject that is not editorial (preference)
 - default-kit trimmings that show up regardless of subject: a trailing arrow on links and buttons, monospace captions on small data, off-black fills used in place of true black, labels shaped as a capitalized word, a dash and a fragment, and metadata strung together with dots
 - a warm paper-cream ground with a high-contrast serif and a terracotta accent, which has become a generated-page signature, or a near-black ground with one lone neon or red-orange accent (preference)
