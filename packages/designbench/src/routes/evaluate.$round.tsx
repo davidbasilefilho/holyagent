@@ -59,7 +59,14 @@ import { CONDITION_LABELS, VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
 import { scoreKey, scoreToStars } from "../shared/evaluation.ts"
 import type { NoteRow, Reply } from "../shared/evaluation.ts"
-import { GROUPS, GROUP_IDS, VERSUS, VERSUS_LABELS, groupOf } from "../shared/groups.ts"
+import {
+  GROUPS,
+  HUMAN_GROUPS,
+  HUMAN_GROUP_IDS,
+  VERSUS,
+  VERSUS_LABELS,
+  groupOf,
+} from "../shared/groups.ts"
 import type { Versus } from "../shared/groups.ts"
 import { ALL_WIDTHS, isTerminal, sizeOf } from "../shared/types.ts"
 
@@ -85,7 +92,7 @@ export const Route = createFileRoute("/evaluate/$round")({
     ...(ALL_WIDTHS.some((width) => width === Number(search.width))
       ? { width: Number(search.width) }
       : {}),
-    ...(typeof search.group === "string" && GROUP_IDS.some((id) => id === search.group)
+    ...(typeof search.group === "string" && HUMAN_GROUP_IDS.some((id) => id === search.group)
       ? { group: search.group }
       : {}),
     ...(VISIONS.some((vision) => vision === Number(search.against))
@@ -173,10 +180,10 @@ function EvaluatePage() {
   const scored = entry?.progress.scored ?? new Set<string>()
   const complete = entry?.progress.complete ?? false
   // The furthest group that may be shown: the first unscored one, or the last when all are.
-  const limit = Math.min(entry?.progress.next ?? 0, GROUP_IDS.length - 1)
-  const asked = GROUP_IDS.findIndex((candidate) => candidate === search.group)
+  const limit = Math.min(entry?.progress.next ?? 0, HUMAN_GROUP_IDS.length - 1)
+  const asked = HUMAN_GROUP_IDS.findIndex((candidate) => candidate === search.group)
   const index = asked === -1 ? limit : Math.min(asked, limit)
-  const group = GROUPS[index] ?? GROUPS[0]
+  const group = HUMAN_GROUPS[index] ?? GROUPS[0]
   const next = nextOpen(entries, EVALUATED, search.vision)
   const annotating = annotatingAt === `${id}:${search.vision}:${group.id}`
 
@@ -258,7 +265,7 @@ function EvaluatePage() {
     const bounded = Math.max(0, Math.min(to, limit))
     if (bounded === index) return
     stepping(bounded > index ? "forward" : "back")
-    go({ group: GROUP_IDS[bounded] ?? group.id })
+    go({ group: HUMAN_GROUP_IDS[bounded] ?? group.id })
   }
 
   /**
@@ -320,7 +327,7 @@ function EvaluatePage() {
   const editPin = (noteId: string) => {
     const note = mine.find((row) => row.id === noteId)
     if (note === undefined) return
-    const owner = GROUP_IDS.findIndex((candidate) => candidate === groupOf(note.criterion))
+    const owner = HUMAN_GROUP_IDS.findIndex((candidate) => candidate === groupOf(note.criterion))
     setNoteOpen(false)
     setEditing(noteId)
     setPanelOpen(true)
@@ -623,7 +630,7 @@ function EvaluatePage() {
               <div className="flex items-center justify-between gap-2">
                 <p className="t-label t-num">
                   Group {index + 1}{" "}
-                  <span className="font-normal text-ink-3">of {GROUP_IDS.length}</span>
+                  <span className="font-normal text-ink-3">of {HUMAN_GROUP_IDS.length}</span>
                 </p>
                 <div className="-mr-2 flex items-center">
                   <Hint label="Previous group">
@@ -686,7 +693,7 @@ function EvaluatePage() {
                 </div>
               </div>
               <ol className="flex gap-1" aria-label="Groups">
-                {GROUPS.map((entryGroup, at) => {
+                {HUMAN_GROUPS.map((entryGroup, at) => {
                   const done = scored.has(entryGroup.id)
                   const reachable = at <= limit
                   return (

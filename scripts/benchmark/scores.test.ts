@@ -20,6 +20,7 @@ import {
   patternCounts,
   GROUP_IDS,
   GROUPS,
+  HUMAN_GROUP_IDS,
   groupOf,
   scoreToStars,
   starsToScore,
@@ -451,6 +452,59 @@ describe("the criterion groups a person scores", () => {
     const run = evaluation.runs[0]
     expect(run === undefined ? 0 : runMean(run)).toBe(600)
   })
+
+  /** A person's vision as the site's export writes it now: the four groups, no brief criteria. */
+  const fourGroupVision = (vision: number, score = 600) => ({
+    vision,
+    criteria: Object.fromEntries(
+      Object.entries(criteria(score, "")).filter(
+        ([id]) => id !== "brief-fit" && id !== "distinctness",
+      ),
+    ),
+    groups: Object.fromEntries(
+      Object.entries(groupScores(score)).filter(([id]) => HUMAN_GROUP_IDS.some((x) => x === id)),
+    ),
+    elementNotes: [],
+  })
+  const fourGroupEvaluation = (
+    score = 600,
+    evaluator: { kind: string; id: string } = { kind: "human", id: "ana" },
+  ) =>
+    anEvaluation({
+      evaluator,
+      runs: [{ runId: "A", visions: [1, 2, 3, 4, 5].map((n) => fourGroupVision(n, score)) }],
+    })
+
+  test("are four in a person's file, which has no group or criterion of the brief", async () => {
+    expect(HUMAN_GROUP_IDS).toEqual(["look", "arrangement", "adapts", "feel"])
+    const evaluation = await decoded(fourGroupEvaluation())
+    const vision = evaluation.runs[0]?.visions[0]
+    expect(Object.keys(vision && "groups" in vision ? (vision.groups ?? {}) : {})).toEqual(
+      HUMAN_GROUP_IDS,
+    )
+    expect(vision && criterionScore(vision, "brief-fit")).toBeUndefined()
+  })
+
+  test("still decode in an older person's file that holds all five", async () => {
+    const evaluation = await decoded(groupedEvaluation())
+    const vision = evaluation.runs[0]?.visions[0]
+    expect(vision && criterionScore(vision, "brief-fit")).toBe(600)
+  })
+
+  test("leave the brief out of the means rather than count it as 0", async () => {
+    const run = (await decoded(fourGroupEvaluation(600))).runs[0]!
+    expect(runMean(run)).toBe(600)
+    expect(visionMean(run.visions[0]!)).toBe(600)
+    expect(criterionMean(run, "motion")).toBe(600)
+    expect(criterionMean(run, "distinctness")).toBeUndefined()
+    expect(groupMean(run, "feel")).toBe(600)
+    expect(groupMean(run, "brief")).toBeUndefined()
+  })
+
+  test("are refused without the brief in a judge's or a rule's file", async () => {
+    const error = await failure(decode(fourGroupEvaluation(600, { kind: "judge", id: "j" })))
+    expect(error.message).toContain("only a person")
+  })
 })
 
 describe("a judge that scores by group", () => {
@@ -631,7 +685,7 @@ describe("the group view of a file of fifteen criteria", () => {
     const baseline = evaluation.runs.find((run) => run.runId === "baseline-web-r1")!
     for (const group of GROUPS) {
       const ofCriteria =
-        group.criteria.reduce((sum, id) => sum + criterionMean(baseline, id), 0) /
+        group.criteria.reduce((sum, id) => sum + (criterionMean(baseline, id) ?? 0), 0) /
         group.criteria.length
       expect(groupMean(baseline, group.id), group.id).toBeCloseTo(ofCriteria, 9)
     }
@@ -667,11 +721,12 @@ describe("the means", () => {
     )
     const scored = await evaluation(run)
     const values = scored.visions.flatMap((vision) =>
-      CRITERION_IDS.map((id) => criterionScore(vision, id)),
+      CRITERION_IDS.map((id) => criterionScore(vision, id) ?? 0),
     )
     expect(values).toHaveLength(75)
     const ofValues = values.reduce((sum, value) => sum + value, 0) / 75
-    const ofCriteria = CRITERION_IDS.reduce((sum, id) => sum + criterionMean(scored, id), 0) / 15
+    const ofCriteria =
+      CRITERION_IDS.reduce((sum, id) => sum + (criterionMean(scored, id) ?? 0), 0) / 15
     expect(runMean(scored)).toBe(ofValues)
     expect(runMean(scored)).toBeCloseTo(ofCriteria, 9)
   })

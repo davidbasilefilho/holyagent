@@ -20,7 +20,7 @@ import {
   STORED_STATUSES,
 } from "../shared/evaluation.ts"
 import type { NoteRow, ScoreRow, StatusRow, StoredStatus } from "../shared/evaluation.ts"
-import { GROUP_IDS, GROUPS, groupById } from "../shared/groups.ts"
+import { GROUP_IDS, GROUPS, HUMAN_GROUPS, HUMAN_GROUP_IDS, groupById } from "../shared/groups.ts"
 import { CRITERION_IDS } from "../shared/rubric.ts"
 import { rubricVersion, typeOfRun } from "../shared/types.ts"
 import type { TypeId } from "../shared/types.ts"
@@ -284,8 +284,10 @@ export const deleteScore = (
         (stored) => stored.criterion,
       ),
     )
-    const order: ReadonlyArray<string> = GROUP_IDS.some((group) => group === row.criterion)
-      ? GROUP_IDS
+    // A score under a group only the judge scores is no gap in a person's groups, so it never
+    // keeps one of theirs from being cleared.
+    const order: ReadonlyArray<string> = HUMAN_GROUP_IDS.some((group) => group === row.criterion)
+      ? HUMAN_GROUP_IDS
       : CRITERION_IDS
     if (order.slice(order.indexOf(row.criterion) + 1).some((criterion) => present.has(criterion)))
       return yield* new Conflict({
@@ -437,11 +439,11 @@ export const putStatus = (
       return yield* new BadRequest({ detail: `the id of this status is ${expected}` })
     if (write.status === "done") {
       const scored = yield* scoredIn(db, evaluator, write.round, write.condition, write.vision)
-      const missing = GROUP_IDS.length - scored.size
+      const missing = HUMAN_GROUP_IDS.length - scored.size
       if (missing > 0)
         return yield* new Conflict({
           reason: "incomplete",
-          detail: `${missing} of ${GROUP_IDS.length} groups are still unscored`,
+          detail: `${missing} of ${HUMAN_GROUP_IDS.length} groups are still unscored`,
         })
     }
     const values = {
@@ -498,8 +500,11 @@ export interface RoundExport {
 
 const VISION_TOTAL = 5
 
-/** How many scores a run needs to export: a score and a comparison per group, in every vision. */
-const GROUP_TOTAL = VISION_TOTAL * GROUP_IDS.length
+/**
+ * How many scores a run needs to export: a score and a comparison per group a person scores, in
+ * every vision.
+ */
+const GROUP_TOTAL = VISION_TOTAL * HUMAN_GROUP_IDS.length
 /** How many criterion scores a run saved before groups needs to export. */
 const CRITERION_TOTAL = VISION_TOTAL * CRITERION_IDS.length
 
@@ -509,10 +514,12 @@ const scoreAt = (rows: ReadonlyArray<ScoreRow>, vision: number, id: string): Sco
 
 /**
  * Builds the evaluator's `human/<id>.json` for a round from stored rows; `evaluator` is the GitHub
- * account id the rows are keyed by. A run is exported by group when every group of every vision has
- * its stars and its comparison, and by criterion when it holds the fifteen criterion scores of
- * every vision saved before groups. The dev schema needs every score of every vision, so an export
- * with any gap is refused, naming how many scores each run still lacks, instead of written partly.
+ * account id the rows are keyed by. A run is exported by group when every group a person scores
+ * (not the Brief, which a person is not shown the brief for, so a row stored under it is left out)
+ * has its stars and its comparison in every vision, and by criterion when it holds the fifteen
+ * criterion scores of every vision saved before groups. The dev schema needs every score of every
+ * vision, so an export with any gap is refused, naming how many scores each run still lacks,
+ * instead of written partly.
  */
 export const buildExport = (
   evaluator: string,
@@ -532,7 +539,9 @@ export const buildExport = (
     const cellsOf = (rows: ReadonlyArray<ScoreRow>) => {
       const groups = new Set(
         rows
-          .filter((row) => row.versus !== undefined && GROUP_IDS.some((id) => id === row.criterion))
+          .filter(
+            (row) => row.versus !== undefined && HUMAN_GROUP_IDS.some((id) => id === row.criterion),
+          )
           .map((row) => `${row.vision}/${row.criterion}`),
       )
       const criteria = new Set(
@@ -577,13 +586,14 @@ export const buildExport = (
         visions: Array.from({ length: VISION_TOTAL }, (_, index) => {
           const vision = index + 1
           const groups = Object.fromEntries(
-            GROUPS.map((group) => {
+            HUMAN_GROUPS.map((group) => {
               const row = scoreAt(rows, vision, group.id)
               return [group.id, { score: row?.score ?? 0, versus: row?.versus ?? "equal" }]
             }),
           )
           const criteria = Object.fromEntries(
-            GROUPS.flatMap((group) =>
+            // A run saved per criterion before groups keeps all 15; one by group has no Brief.
+            (byGroup ? HUMAN_GROUPS : GROUPS).flatMap((group) =>
               group.criteria.map((id) => [
                 id,
                 {
