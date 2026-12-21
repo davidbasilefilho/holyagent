@@ -56,7 +56,7 @@ export const web = {
   id: "web",
   label: "Web app",
   promptVersion: "tide-v2",
-  briefsVersion: "visions-v2",
+  briefsVersion: "visions-v3",
   starterVersion: "web-v1",
   judgePromptVersion: "judge-web-v4",
   rubric: {
