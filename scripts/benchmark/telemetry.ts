@@ -107,20 +107,29 @@ export const attribute = (
   return split
 }
 
+/** The key and value as an object when the value is there, for a field an older record lacks. */
+const present = <K extends string, V>(key: K, value: V | undefined) =>
+  value === undefined ? {} : ({ [key]: value } as { readonly [P in K]: V })
+
 const streamTotals = (metrics: SessionMetrics): StreamTotals => ({
   costUsd: metrics.costUsd,
   tokens: metrics.tokens,
   models: metrics.models,
   turns: metrics.turns,
   wakes: metrics.wakes,
-  durationMs: metrics.durationMs,
+  ...present("wallMs", metrics.wallMs),
+  ...present("rootActiveMs", metrics.rootActiveMs),
+  ...present("waitMs", metrics.waitMs),
   apiMs: metrics.apiMs,
+  ...present("calls", metrics.calls),
   subagents: {
     spawned: metrics.subagents.spawned,
     completed: metrics.subagents.completed,
     failed: metrics.subagents.failed,
     stopped: metrics.subagents.stopped,
     unfinished: metrics.subagents.unfinished,
+    ...present("resumed", metrics.subagents.resumed),
+    ...present("resumeFailed", metrics.subagents.resumeFailed),
   },
   permissionDenials: metrics.permissionDenials.total,
   ...(metrics.idle === undefined
@@ -284,7 +293,13 @@ export const aggregateRuns = (runs: ReadonlyArray<RunForAggregate>): Aggregate =
       wakes: sum(({ stream }) => stream.wakes),
       subagentsSpawned: sum(({ stream }) => stream.subagents.spawned),
       permissionDenials: sum(({ stream }) => stream.permissionDenials),
-      durationMs: sum(({ stream }) => stream.durationMs ?? 0),
+      wallMs: sum(({ stream }) => stream.wallMs ?? 0),
+      rootActiveMs: sum(({ stream }) => stream.rootActiveMs ?? 0),
+      waitMs: sum(({ stream }) => stream.waitMs ?? 0),
+      calls: {
+        root: sum(({ stream }) => stream.calls?.root ?? 0),
+        subagent: sum(({ stream }) => stream.calls?.subagent ?? 0),
+      },
       idleMs: sum(({ stream }) => stream.idle?.totalMs ?? 0),
     },
     holyagent: summarizeRecords(recorded.flatMap(({ records }) => records)),
