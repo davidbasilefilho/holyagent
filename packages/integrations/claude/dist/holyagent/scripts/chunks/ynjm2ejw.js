@@ -15,7 +15,7 @@ import {
   toolPathExclusions,
   EMPTY_BUNFIG,
   Shell
-} from "./w83cmzc8.js";
+} from "./qdgz5y2d.js";
 import {
   StateIo,
   CorruptRecord,
@@ -166,7 +166,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./j7k9az10.js";
+} from "./bqeg4y38.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -194,12 +194,12 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./2x91xnrg.js";
+} from "./bmpqqm6n.js";
 import {
   isBun,
   spawnProcess,
   mainScript
-} from "./3x4k1yjz.js";
+} from "./4v0yreab.js";
 import {
   Usage
 } from "./y0m3562v.js";
@@ -213,7 +213,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./zwh6gfws.js";
+} from "./5t6gjp2x.js";
 import {
   SetupFailure,
   errorMessage
@@ -222,7 +222,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./g4ajpdvw.js";
+} from "./b3aqvcj9.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -261,7 +261,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./y7jwbpz4.js";
+} from "./knz8ef2j.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -10006,7 +10006,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./dbye9erx.js"));
+var loadSettings = () => promise(() => import("./knkn97xn.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10258,7 +10258,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./r5pj7hw7.js"));
+var setupCommands = () => promise(() => import("./z1cmxae8.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

@@ -9,10 +9,10 @@ import {
   spawnProcess,
   spawnProcessSync,
   mainScript
-} from "./3x4k1yjz.js";
+} from "./4v0yreab.js";
 import {
   homeDirectory
-} from "./w83cmzc8.js";
+} from "./qdgz5y2d.js";
 import {
   writeFileAtomic,
   userTelemetryFolder,
@@ -31,7 +31,7 @@ import {
   cronFor,
   registrationFailure,
   optedOut
-} from "./rbfkpjcs.js";
+} from "./krg64jry.js";
 import {
   errorMessage,
   errorDetail

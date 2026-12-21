@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test"
 
-import { launchProblem, memberCommand, writesFiles } from "@holyagent/core/council/command.ts"
+import {
+  defaultRoles,
+  launchProblem,
+  memberCommand,
+  memberEnvironment,
+  writesFiles,
+} from "@holyagent/core/council/command.ts"
 import {
   delegatePrompt,
   MAX_DIFF_CHARS,
@@ -36,14 +42,34 @@ describe("a member's command line", () => {
           "plan",
           "--tools",
           "Read,Grep,Glob",
+          "--disallowedTools",
+          "mcp__*",
           "--no-session-persistence",
           "--safe-mode",
+          "--setting-sources",
+          "user",
         ],
       })
     const delegate = memberCommand(launch("claude"), "delegate", "/work/member")
     expect(delegate.args).toContain("acceptEdits")
     expect(delegate.args).not.toContain("--tools")
     expect(delegate.args).not.toContain("plan")
+  })
+
+  test("every Claude Code role loads only the user's settings, so a repository's settings cannot run in the member", () => {
+    for (const role of CouncilRole.literals) {
+      const { args } = memberCommand(launch("claude"), role, "/work/x")
+      const at = args.indexOf("--setting-sources")
+      expect(args.slice(at, at + 2)).toEqual(["--setting-sources", "user"])
+    }
+  })
+
+  test("only the read-only Claude Code roles deny the MCP tools, which --tools does not restrict", () => {
+    for (const role of CouncilRole.literals) {
+      const { args } = memberCommand(launch("claude"), role, "/work/x")
+      expect(args.includes("--disallowedTools")).toBe(!writesFiles(role))
+      if (!writesFiles(role)) expect(args[args.indexOf("--disallowedTools") + 1]).toBe("mcp__*")
+    }
   })
 
   test("Codex reads in its read-only sandbox and delegates in the workspace-write sandbox, in the folder it is given", () => {
@@ -75,6 +101,10 @@ describe("a member's command line", () => {
       "gpt-6.3-astra",
       "-c",
       "model_reasoning_effort=xhigh",
+      "-c",
+      "sandbox_workspace_write.exclude_tmpdir_env_var=true",
+      "-c",
+      "sandbox_workspace_write.exclude_slash_tmp=true",
       "--ephemeral",
       "--ignore-user-config",
       "-",
@@ -95,6 +125,8 @@ describe("a member's command line", () => {
           "read,grep,find,ls",
           "--no-extensions",
           "--no-skills",
+          "--no-context-files",
+          "--no-approve",
           "--no-session",
         ],
       })
@@ -132,6 +164,80 @@ describe("a member's command line", () => {
       expect(launchProblem({ ...launch("codex"), model: bad })).toContain("model")
     expect(launchProblem({ ...launch("pi"), provider: "a b" })).toContain("provider")
     expect(launchProblem({ ...launch("claude"), effort: "high\nmax" })).toContain("effort")
+  })
+})
+
+describe("what a member is started with", () => {
+  const shellEnvironment = {
+    PATH: "/usr/bin:/bin",
+    HOME: "/home/a",
+    LANG: "en_US.UTF-8",
+    LC_ALL: "C",
+    TMPDIR: "/tmp",
+    HTTPS_PROXY: "http://proxy:3128",
+    SSL_CERT_FILE: "/etc/ca.pem",
+    ANTHROPIC_API_KEY: "claude-key",
+    CLAUDE_CODE_OAUTH_TOKEN: "claude-oauth",
+    OPENAI_API_KEY: "openai-key",
+    CODEX_HOME: "/home/a/.codex",
+    KIMI_API_KEY: "kimi-key",
+    PI_CODING_AGENT_DIR: "/home/a/.pi",
+    GITHUB_TOKEN: "ghp_secret",
+    AWS_SECRET_ACCESS_KEY: "aws-secret",
+    HOLYAGENT_HOST: "claude",
+    DATABASE_URL: "postgres://secret",
+  }
+
+  test("a member gets what its harness needs and none of the person's other secrets", () => {
+    const common = ["PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "HTTPS_PROXY", "SSL_CERT_FILE"]
+    expect(Object.keys(memberEnvironment("claude", shellEnvironment)).toSorted()).toEqual(
+      [...common, "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"].toSorted(),
+    )
+    expect(Object.keys(memberEnvironment("codex", shellEnvironment)).toSorted()).toEqual(
+      [...common, "CODEX_HOME", "OPENAI_API_KEY"].toSorted(),
+    )
+    expect(Object.keys(memberEnvironment("pi", shellEnvironment)).toSorted()).toEqual(
+      [...common, "KIMI_API_KEY", "OPENAI_API_KEY", "PI_CODING_AGENT_DIR"].toSorted(),
+    )
+  })
+
+  test("a Claude Code member routed through Bedrock or Vertex keeps that cloud's login", () => {
+    const bedrock = { ...shellEnvironment, CLAUDE_CODE_USE_BEDROCK: "1", AWS_REGION: "us-east-1" }
+    expect(memberEnvironment("claude", bedrock)).toMatchObject({
+      AWS_SECRET_ACCESS_KEY: "aws-secret",
+      AWS_REGION: "us-east-1",
+    })
+    expect(memberEnvironment("codex", bedrock)).not.toHaveProperty("AWS_SECRET_ACCESS_KEY")
+    const vertex = {
+      ...shellEnvironment,
+      CLAUDE_CODE_USE_VERTEX: "1",
+      CLOUD_ML_REGION: "us-east5",
+      GOOGLE_APPLICATION_CREDENTIALS: "/home/a/key.json",
+    }
+    const kept = memberEnvironment("claude", vertex)
+    expect(kept).toMatchObject({
+      CLOUD_ML_REGION: "us-east5",
+      GOOGLE_APPLICATION_CREDENTIALS: "/home/a/key.json",
+    })
+    expect(kept).not.toHaveProperty("AWS_SECRET_ACCESS_KEY")
+    expect(
+      memberEnvironment("claude", { ...shellEnvironment, CLAUDE_CODE_USE_BEDROCK: "0" }),
+    ).not.toHaveProperty("AWS_SECRET_ACCESS_KEY")
+  })
+
+  test("names are matched without regard to case and a variable with no value is left out", () => {
+    expect(
+      memberEnvironment("codex", { Path: "C:\\bin", home: "C:\\u", GITHUB_TOKEN: undefined }),
+    ).toEqual({
+      Path: "C:\\bin",
+      home: "C:\\u",
+    })
+  })
+
+  test("Pi takes delegate only when its entry names it, and the others take all three roles", () => {
+    expect(defaultRoles("pi")).toEqual(["review", "opine"])
+    expect(defaultRoles("claude")).toEqual(["delegate", "review", "opine"])
+    expect(defaultRoles("codex")).toEqual(["delegate", "review", "opine"])
   })
 })
 

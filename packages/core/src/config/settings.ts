@@ -215,7 +215,7 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "council.members",
-    'The integrations that may take part, as a JSON list of {"integration": "claude"|"pi"|"codex", "roles"?: ["delegate", "review", "opine"]} (no roles means all three), one entry per integration; a member counts only while its integration is enabled and logged in and it is not the integration the root runs in, and its model is what that integration has configured for the role',
+    'The integrations that may take part, as a JSON list of {"integration": "claude"|"pi"|"codex", "roles"?: ["delegate", "review", "opine"]} (no roles means all three, except that Pi takes delegate only when its entry names it, since Pi has no sandbox), one entry per integration; a member counts only while its integration is enabled and logged in and it is not the integration the root runs in, and its model is what that integration has configured for the role',
   ],
   [
     "claude.enable",

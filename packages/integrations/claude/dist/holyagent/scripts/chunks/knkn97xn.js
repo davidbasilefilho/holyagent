@@ -3,7 +3,7 @@
 import {
   Usage
 } from "./y0m3562v.js";
-import"./w83cmzc8.js";
+import"./qdgz5y2d.js";
 import"./3j0srj4x.js";
 import {
   SettingRefused,
@@ -22,7 +22,7 @@ import {
   isJsonObject,
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged
-} from "./j7k9az10.js";
+} from "./bqeg4y38.js";
 import"./x93axmbp.js";
 import {
   CONFIG_FILE,
@@ -30,7 +30,7 @@ import {
 } from "./gq0c3gpt.js";
 import {
   refuseLinks
-} from "./g4ajpdvw.js";
+} from "./b3aqvcj9.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -166,7 +166,7 @@ var DESCRIPTIONS = [
   ],
   [
     "council.members",
-    'The integrations that may take part, as a JSON list of {"integration": "claude"|"pi"|"codex", "roles"?: ["delegate", "review", "opine"]} (no roles means all three), one entry per integration; a member counts only while its integration is enabled and logged in and it is not the integration the root runs in, and its model is what that integration has configured for the role'
+    'The integrations that may take part, as a JSON list of {"integration": "claude"|"pi"|"codex", "roles"?: ["delegate", "review", "opine"]} (no roles means all three, except that Pi takes delegate only when its entry names it, since Pi has no sandbox), one entry per integration; a member counts only while its integration is enabled and logged in and it is not the integration the root runs in, and its model is what that integration has configured for the role'
   ],
   [
     "claude.enable",

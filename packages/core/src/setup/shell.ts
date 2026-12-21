@@ -50,6 +50,8 @@ export interface ShellResult {
   readonly exitCode: number
   readonly stdout: string
   readonly stderr: string
+  /** Present when the run's `maxOutputBytes` cut some output off. */
+  readonly truncated?: true
 }
 
 /**
@@ -341,6 +343,12 @@ export class Shell extends Context.Service<
          */
         readonly input?: string
         /**
+         * The most bytes kept of each of standard output and standard error while the process runs;
+         * the rest is dropped and the result says `truncated`. Honored where the command runs
+         * through the process-group spawn (a run with `input` or a closed `stdin`).
+         */
+        readonly maxOutputBytes?: number
+        /**
          * Exact dependency PATH for a verified launcher. Do not re-add the original PATH or Bun
          * bin.
          */
@@ -380,12 +388,16 @@ export class Shell extends Context.Service<
               env: runEnv,
               stdin: options.input,
               ...(options.replaceEnv === true ? { singleProcess: true as const } : {}),
+              ...(options.maxOutputBytes === undefined
+                ? {}
+                : { maxOutputBytes: options.maxOutputBytes }),
             },
           ).pipe(
             Effect.map((result) => ({
               exitCode: result.code,
               stdout: new TextDecoder().decode(result.stdout),
               stderr: result.stderr,
+              ...(result.truncated === true ? { truncated: true as const } : {}),
             })),
             Effect.catchDefect((error) =>
               Effect.succeed({ exitCode: 127, stdout: "", stderr: String(error) }),

@@ -1,8 +1,8 @@
 import { INTEGRATIONS, type Integration } from "@holyagent/core/config/integrations.ts"
 import { loadConfig } from "@holyagent/core/config/load.ts"
 import type { Config } from "@holyagent/core/config/schema.ts"
+import { defaultRoles } from "@holyagent/core/council/command.ts"
 import type { MemberStatus } from "@holyagent/core/council/members.ts"
-import { CouncilRole } from "@holyagent/core/domain/council.ts"
 import { Effect, Option } from "effect"
 
 import { outputDetail, providerReadiness } from "../pi/readiness.ts"
@@ -123,7 +123,7 @@ export const memberStatuses = (options: {
     (member) =>
       eligibility(member.integration, options).pipe(
         Effect.map((found): MemberStatus => {
-          const roles = member.roles ?? CouncilRole.literals
+          const roles = member.roles ?? defaultRoles(member.integration)
           return found.eligible
             ? { member: member.integration, roles, eligible: true }
             : { member: member.integration, roles, eligible: false, reason: found.reason }

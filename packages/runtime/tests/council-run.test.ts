@@ -7,6 +7,7 @@ import { delimiter, dirname, join, relative } from "node:path"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
+import { spawnProcess } from "../../core/src/platform/index.ts"
 import { run } from "../src/cli/program.ts"
 import { readState } from "../src/state/store.ts"
 import { sh } from "./vcs-fixtures.ts"
@@ -177,9 +178,14 @@ const diffFile = async (text = "diff --git a/src/a.ts b/src/a.ts\n+const added =
 }
 
 describe.skipIf(process.platform === "win32")("assignment council run", () => {
-  test("a review runs the member read-only in the project with the prompt on standard input, and records an accepted step", async () => {
+  test("a review runs the member read-only in a clean checkout with the prompt on standard input, and records an accepted step", async () => {
     await councilConfig([member("codex")])
-    await stub("codex", { answer: "No blocking findings.\nOne nit: rename `a`." })
+    // An untracked file of the project that the checkout must not hold.
+    await writeFile(join(root, ".env"), "SECRET=1\n")
+    await stub("codex", {
+      answer: "No blocking findings.\nOne nit: rename `a`.",
+      edit: `ls -A > '${join(base, "listing")}'`,
+    })
     const { assignment } = await seedRecords()
     const result = await agent([
       "assignment",
@@ -202,13 +208,19 @@ describe.skipIf(process.platform === "win32")("assignment council run", () => {
     })
 
     const launched = await ran("codex")
-    expect(launched?.cwd).toBe(root)
+    const checkout = String(launched?.cwd)
+    // A checkout of HEAD outside the project: tracked files only, gone once the run ends.
+    expect(relative(root, checkout).startsWith("..")).toBe(true)
+    expect(await readFile(join(base, "listing"), "utf8")).toContain("README.md")
+    expect(await readFile(join(base, "listing"), "utf8")).not.toContain(".env")
+    expect(existsSync(checkout)).toBe(false)
+    expect(await sh(root, ["git", "worktree", "list", "--porcelain"])).not.toContain(checkout)
     expect(launched?.args).toEqual([
       "exec",
       "--sandbox",
       "read-only",
       "--cd",
-      root,
+      checkout,
       "--model",
       "gpt-6.3-astra",
       "-c",
@@ -259,8 +271,8 @@ describe.skipIf(process.platform === "win32")("assignment council run", () => {
     // Claude Code is the root in a default session, so it is run from a Pi session here.
     expect(await review("claude", { HOLYAGENT_HOST: "pi" })).toMatchObject({ outcome: "accepted" })
     expect(await review("pi")).toMatchObject({ outcome: "accepted" })
+    expect((await ran("claude"))?.cwd).not.toBe(root)
     expect(await ran("claude")).toMatchObject({
-      cwd: root,
       args: expect.arrayContaining([
         "-p",
         "--model",
@@ -271,12 +283,15 @@ describe.skipIf(process.platform === "win32")("assignment council run", () => {
         "plan",
         "--tools",
         "Read,Grep,Glob",
+        "--disallowedTools",
+        "mcp__*",
         "--no-session-persistence",
         "--safe-mode",
+        "--setting-sources",
+        "user",
       ]),
     })
     expect(await ran("pi")).toMatchObject({
-      cwd: root,
       args: [
         "--print",
         "--model",
@@ -287,6 +302,8 @@ describe.skipIf(process.platform === "win32")("assignment council run", () => {
         "read,grep,find,ls",
         "--no-extensions",
         "--no-skills",
+        "--no-context-files",
+        "--no-approve",
         "--no-session",
       ],
     })
@@ -331,6 +348,13 @@ describe.skipIf(process.platform === "win32")("assignment council run", () => {
     expect(launched?.args).toContain("workspace-write")
     expect(launched?.args).toEqual(expect.arrayContaining(["--cd", workTree]))
     expect(launched?.args).not.toContain("danger-full-access")
+    // The temp areas are not writable beside the work tree.
+    expect(launched?.args).toEqual(
+      expect.arrayContaining([
+        "sandbox_workspace_write.exclude_tmpdir_env_var=true",
+        "sandbox_workspace_write.exclude_slash_tmp=true",
+      ]),
+    )
     // The brief names that work tree, and the project itself is untouched.
     expect(launched?.stdin).toContain(`Work tree: ${workTree}.`)
     expect(launched?.stdin).toContain(join(workTree, "src"))
@@ -560,6 +584,31 @@ describe.skipIf(process.platform === "win32")("what refuses a run", () => {
     )
   })
 
+  test("a Pi member that names no roles takes review and opine but not delegate, which Pi cannot confine", async () => {
+    await councilConfig([member("pi")])
+    await stub("pi")
+    const { assignment } = await seedRecords()
+    const delegate = await agent([
+      "assignment",
+      "council",
+      "run",
+      assignment,
+      ...memberFlags("pi", "delegate"),
+    ])
+    await refusedWith(delegate, "pi may take only review, opine")
+    // Naming delegate explicitly is the choice that allows it.
+    await councilConfig([member("pi", ["delegate"])])
+    const named = await agent([
+      "assignment",
+      "council",
+      "run",
+      assignment,
+      ...memberFlags("pi", "delegate"),
+    ])
+    expect(named.code, named.stdout + named.stderr).toBe(0)
+    delegated.push(String((decode(named.stdout) as Record<string, unknown>).workTree))
+  })
+
   test("a member that is not logged in is refused with how to log in, and so is the session's own integration", async () => {
     await councilConfig([member("codex"), member("claude")])
     await stub("codex", { login: 1 })
@@ -636,7 +685,14 @@ describe.skipIf(process.platform === "win32")("what refuses a run", () => {
       const result = await flags(...memberFlags("codex", "review", "--diff-file", file))
       expect(result.code).toBe(3)
     }
-    await writeFile(join(base, "huge.diff"), "x".repeat(300_001))
+    // Not a diff at all: a file that is merely readable, such as a key, is not sent to a member.
+    await writeFile(join(base, "notes.txt"), "-----BEGIN PRIVATE KEY-----\nsecret\n")
+    const notDiff = await flags(
+      ...memberFlags("codex", "review", "--diff-file", join(base, "notes.txt")),
+    )
+    expect(notDiff.code).toBe(3)
+    expect(notDiff.stdout).toContain("not a unified diff")
+    await writeFile(join(base, "huge.diff"), `diff --git a/x b/x\n${"x".repeat(300_001)}`)
     const huge = await flags(
       ...memberFlags("codex", "review", "--diff-file", join(base, "huge.diff")),
     )
@@ -670,7 +726,8 @@ describe.skipIf(process.platform === "win32")("intent council run", () => {
       result: "Prefer the smaller change.",
     })
     const launched = await ran("pi")
-    expect(launched?.cwd).toBe(root)
+    expect(relative(root, String(launched?.cwd)).startsWith("..")).toBe(true)
+    expect(existsSync(String(launched?.cwd))).toBe(false)
     expect(launched?.args).toEqual(expect.arrayContaining(["--tools", "read,grep,find,ls"]))
     expect(launched?.args.join(" ")).not.toContain("Which change is smaller?")
     expect(launched?.stdin).toContain("Which change is smaller?")
@@ -736,4 +793,139 @@ describe.skipIf(process.platform === "win32")("intent council run", () => {
     expect(await ran("pi")).toBeUndefined()
     expect((await records()).intents[0]?.council).toBeUndefined()
   })
+})
+
+describe.skipIf(process.platform === "win32")("what a member run is given and cannot reach", () => {
+  const review = async (assignment: string, name = "codex", extra: Record<string, string> = {}) =>
+    agent(
+      [
+        "assignment",
+        "council",
+        "run",
+        assignment,
+        ...memberFlags(name, "review", "--diff-file", await diffFile()),
+      ],
+      extra,
+    )
+
+  test("a member's environment holds what its harness needs and not the shell's other secrets", async () => {
+    await councilConfig([member("codex")])
+    await stub("codex", { edit: `env > '${join(base, "member.env")}'` })
+    const { assignment } = await seedRecords()
+    const result = await review(assignment, "codex", {
+      GITHUB_TOKEN: "ghp_secret",
+      AWS_SECRET_ACCESS_KEY: "aws-secret",
+      OPENAI_API_KEY: "openai-key",
+    })
+    expect(decode(result.stdout)).toMatchObject({ outcome: "accepted" })
+    const seen = await readFile(join(base, "member.env"), "utf8")
+    expect(seen).toContain("OPENAI_API_KEY=openai-key")
+    expect(seen).toContain(`HOME=${home}`)
+    expect(seen).not.toContain("GITHUB_TOKEN")
+    expect(seen).not.toContain("AWS_SECRET_ACCESS_KEY")
+    expect(seen).not.toContain("HOLYAGENT_")
+  })
+
+  test("a program found only in a folder of the project is not run as the member", async () => {
+    await councilConfig([member("codex")])
+    await stub("codex")
+    // The same stub, but on a PATH entry inside the project, as a committed claude/codex/pi would be.
+    const tools = join(root, "tools")
+    await mkdir(tools)
+    await writeFile(join(tools, "codex"), await readFile(join(bin, "codex"), "utf8"))
+    await chmod(join(tools, "codex"), 0o755)
+    await rm(join(bin, "codex"))
+    const { assignment } = await seedRecords()
+    const result = await review(assignment, "codex", {
+      PATH: [tools, "/usr/bin", "/bin", dirname(process.execPath)].join(delimiter),
+    })
+    expect(decode(result.stdout)).toMatchObject({
+      outcome: "failed",
+      result: expect.stringContaining("outside the project"),
+    })
+    expect(await ran("codex")).toBeUndefined()
+  })
+
+  test("an answer larger than the output cap is cut while it is read and says so", async () => {
+    await councilConfig([member("codex")])
+    await stub("codex", { answer: "a".repeat(1_000_000) })
+    const { assignment } = await seedRecords()
+    const out = decode((await review(assignment)).stdout) as { outcome: string; result: string }
+    expect(out.outcome).toBe("accepted")
+    expect(out.result.length).toBeLessThan(100_100)
+    expect(out.result).toContain("[cut: at least ")
+  })
+})
+
+describe.skipIf(process.platform === "win32")("a signal while a member runs", () => {
+  const MAIN = join(import.meta.dir, "..", "src", "cli", "agent-main.ts")
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const pids: Array<number> = []
+  afterEach(() => {
+    for (const pid of pids.splice(0))
+      try {
+        process.kill(pid, "SIGKILL")
+      } catch {
+        // Already stopped.
+      }
+  })
+
+  for (const [signal, code] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+    ["SIGHUP", 129],
+  ] as const) {
+    test(`${signal} stops the member and everything it started, removes the checkout, records nothing and exits ${code}`, async () => {
+      await councilConfig([member("codex")])
+      const pidFile = join(base, "member.pids")
+      // The member and a child of its own, both in the group the command leads.
+      await stub("codex", { edit: `sleep 120 & echo "$$ $!" > '${pidFile}'; wait` })
+      const { assignment } = await seedRecords()
+      const cli = spawnProcess({
+        cmd: [
+          process.execPath,
+          MAIN,
+          "assignment",
+          "council",
+          "run",
+          assignment,
+          ...memberFlags("codex", "review", "--diff-file", await diffFile()),
+        ],
+        cwd: root,
+        env: environment(),
+        stdout: "ignore",
+        stderr: "ignore",
+      })
+      pids.push(cli.pid)
+      for (let waited = 0; waited < 400 && !existsSync(pidFile); waited++) await Bun.sleep(25)
+      // The line is written whole by one redirect, but read it only once it is complete.
+      let started: Array<number> = []
+      for (let waited = 0; waited < 100 && started.length < 2; waited++) {
+        started = (await readFile(pidFile, "utf8").catch(() => ""))
+          .trim()
+          .split(" ")
+          .filter((word) => word !== "")
+          .map(Number)
+        if (started.length < 2) await Bun.sleep(25)
+      }
+      expect(started).toHaveLength(2)
+      pids.push(...started)
+      expect(started.every(alive)).toBe(true)
+
+      cli.kill(signal)
+      expect(await cli.exited).toBe(code)
+      for (let waited = 0; waited < 80 && started.some(alive); waited++) await Bun.sleep(25)
+      expect(started.some(alive)).toBe(false)
+      const listed = await sh(root, ["git", "worktree", "list", "--porcelain"])
+      expect(listed.match(/^worktree /gm)).toHaveLength(1)
+      expect((await records()).assignments[0]?.council).toBeUndefined()
+    })
+  }
 })

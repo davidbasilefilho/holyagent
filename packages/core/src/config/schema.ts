@@ -57,8 +57,9 @@ export type IntentSettings = typeof IntentSettings.Type
 /**
  * One member of the council: an integration whose models the root may use through that
  * integration's own harness, and the roles it may take (`delegate`, `review`, `opine`; absent means
- * all three, and a list that is given is not empty and names each role once). It names no model:
- * the model of a member is what that integration has configured for the role.
+ * all three, except for Pi, which takes `delegate` only when named, since Pi has no sandbox; a list
+ * that is given is not empty and names each role once). It names no model: the model of a member is
+ * what that integration has configured for the role.
  */
 export const CouncilMember = Schema.Struct({
   integration: Schema.Literals(INTEGRATIONS),

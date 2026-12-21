@@ -9,10 +9,10 @@ They are the same command on the host CLI (`holyagent`, JSON) and the agent CLI 
 
 ## What a run does
 
-1. Refuses, with nothing launched and nothing recorded (exit 3, `CouncilRefused`), when the council is off, the integration is not a configured member, the member may not take the role, it is not eligible (switched off, not installed, not logged in, or the integration the session's root runs in), a launch value is not a plain name, the diff file or the base is unusable, or the record is unknown. Council settings come only from the user file, so a project cannot turn a run on.
+1. Refuses, with nothing launched and nothing recorded (exit 3, `CouncilRefused`), when the council is off, the integration is not a configured member, the member may not take the role, it is not eligible (switched off, not installed, not logged in, or the integration the session's root runs in), a launch value is not a plain name, the diff file is not a unified diff or the base is unusable, or the record is unknown. Council settings come only from the user file, so a project cannot turn a run on.
 2. Resolves the member's model and effort from what its integration has configured for the equivalent route row ([routing.md](routing.md#the-council)). A run names no model of its own.
 3. Builds the prompt from the record: for `review`, the Assignment's objective and acceptance criteria and the diff the root saved to a file; for `delegate`, the whole Assignment brief; for `opine`, the Intent and the question. Every prompt tells the member it is not the root and must not plan, dispatch or run `holyagent`.
-4. Starts the member's own non-interactive mode through the Shell service with a fixed argument list and the prompt on standard input, never on the command line, and waits at most `--timeout` seconds (default 1800, at most 14400). A run that does not finish has its process group stopped.
+4. Starts the member's own non-interactive mode through the Shell service with a fixed argument list and the prompt on standard input, never on the command line, and waits at most `--timeout` seconds (default 1800, at most 14400). The program is looked up only on absolute `PATH` entries outside the project, so a program committed to the repository is never the member, and it gets a trimmed environment (see [What a member is given](#what-a-member-is-given)). A run that does not finish has its process group stopped, and so does a SIGINT, SIGTERM or SIGHUP that ends the command (Ctrl-C, a shell timeout, a closing harness): the member's whole group is stopped, a temporary checkout is removed, nothing is recorded and the command exits 130, 143 or 129.
 5. Records one `council` step on the Assignment (`review`, `delegate`) or the Intent (`opine`): the member, role, resolved launch, `startedAt`, `finishedAt`, `outcome` and `result` ([state.md](state.md#editing-records)).
 6. Prints the step's fields (`id`, `member`, `role`, `outcome`, `provider`, `model`, `effort`, `startedAt`, `finishedAt`) and then the answer as `result`, verbatim.
 
@@ -24,17 +24,21 @@ The answer is the member's standard output with the trailing whitespace trimmed,
 
 | Role       | Where it works                                                                                    | What it may do                                                                   |
 | ---------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `review`   | the project folder                                                                                | read, search and list files; change nothing                                      |
-| `opine`    | the project folder                                                                                | the same, read-only                                                              |
+| `review`   | a clean detached checkout of `HEAD` in the system temp area, removed when the run ends            | read, search and list files; change nothing                                      |
+| `opine`    | the same                                                                                          | the same, read-only                                                              |
 | `delegate` | a git work tree of its own, a new folder in the system temp area outside the project, at `--base` | read and write files in that work tree; the project is not its working directory |
 
-No role of any member runs in a mode that skips its harness's permission prompts or sandbox: none of `--dangerously-skip-permissions`, `bypassPermissions`, `dontAsk`, `--sandbox danger-full-access` or `--full-auto` appears in any argument list, and a test scans every list for them.
+No role of Claude Code or Codex runs in a mode that skips its harness's permission prompts or sandbox: none of `--dangerously-skip-permissions`, `bypassPermissions`, `dontAsk`, `--sandbox danger-full-access` or `--full-auto` appears in any argument list, and a test scans every list for them. Pi has no permission prompts and no sandbox to skip: it runs its tool calls without asking, so its read-only roles are held only by the tool allowlist, and a Pi delegate is an unconfined shell in a work tree it is merely started in. For that reason a Pi member takes `delegate` only when its `council.members` entry names it; leaving `roles` out gives Pi `review` and `opine`.
 
-- `review` needs `--diff-file`, the diff the root saved, which goes into the prompt (at most 300000 characters; a larger file is refused, so narrow the range). `--range` is a label for what the diff covers.
+- `review` needs `--diff-file`, the diff the root saved, which goes into the prompt (at most 300000 characters; a larger file is refused, so narrow the range). The file must start like a unified diff (a `diff --git` or `--- ` header), so a file that is merely readable, such as a key, is refused. `--range` is a label for what the diff covers. The reviewer sees the commit `HEAD` points to, and the changes of an uncommitted work tree reach it only through the diff.
 - `delegate` takes `--base` (default `HEAD` of the work tree the command runs in), made into a detached work tree at that commit. The member leaves its changes uncommitted. The command prints `workTree`, `base` (the commit) and `changedPaths` (every file changed against the base, new files included). The root reads the change with `git -C <workTree> diff <base>`, and removes the work tree with `git worktree remove --force <workTree>` when done; the command leaves it in place. The step record holds neither path, so it stays portable.
 - `opine` is the role of `intent council run` only, and `review` and `delegate` belong to an Assignment's run.
 
-Codex's `workspace-write` sandbox keeps `$TMPDIR` and `/tmp` writable unless they are excluded (the configuration reference lists `sandbox_workspace_write.exclude_tmpdir_env_var` and `exclude_slash_tmp`), and the launcher does not exclude them, so a Codex delegate is confined to its work tree and the temp area. Pi asks for no approval before a tool call and has no sandbox of its own, so its read-only runs are held by the tool allowlist (`read`, `grep`, `find`, `ls`: no `bash`, `edit` or `write`), and a Pi delegate is started in its work tree but not confined to it. Use Claude Code or Codex as the delegate where that matters.
+Codex's `workspace-write` sandbox keeps `$TMPDIR` and `/tmp` writable unless they are excluded, so a Codex delegate is started with `sandbox_workspace_write.exclude_tmpdir_env_var=true` and `sandbox_workspace_write.exclude_slash_tmp=true` ([configuration reference](https://developers.openai.com/codex/config-reference), both default `false`) and writes in its work tree only. Pi asks for no approval before a tool call and has no sandbox of its own (see above). Use Claude Code or Codex as the delegate where that matters.
+
+## What a member is given
+
+A read-only member reads a clean checkout of `HEAD`, not the live project folder, so an untracked file there (a `.env`, a scratch note) is not in what it can read. It is started with a trimmed environment: the search path, home, temp and locale variables, proxy and CA variables, and the variables of its own harness (`ANTHROPIC_*` and `CLAUDE_CODE_*` for Claude Code, plus the AWS variables when `CLAUDE_CODE_USE_BEDROCK` is set or the Google Cloud and Vertex variables when `CLAUDE_CODE_USE_VERTEX` is set, `CODEX_*` and `OPENAI_*` for Codex, `PI_*` and the provider key variables for Pi), and nothing else, so a token in the person's shell (`GITHUB_TOKEN`, a cloud key) and every `HOLYAGENT_*` variable stay out of it.
 
 ## What each harness is started with
 
@@ -43,10 +47,10 @@ The flags are from the vendors' current documentation, read on 2026-12-21. `-c`,
 **Claude Code** ([CLI reference](https://code.claude.com/docs/en/cli-reference), [permission modes](https://code.claude.com/docs/en/permission-modes), [headless mode](https://code.claude.com/docs/en/headless), [tools](https://code.claude.com/docs/en/tools-reference)):
 
 ```
-claude -p "<fixed instruction>" --model <model> --effort <effort> --permission-mode plan --tools Read,Grep,Glob --no-session-persistence --safe-mode
+claude -p "<fixed instruction>" --model <model> --effort <effort> --permission-mode plan --tools Read,Grep,Glob --disallowedTools "mcp__*" --no-session-persistence --safe-mode --setting-sources user
 ```
 
-`-p` is the non-interactive mode and reads the task from standard input. `review` and `opine` run in `plan` mode with only `Read`, `Grep` and `Glob`, so there is no shell and nothing to write with. `delegate` uses `--permission-mode acceptEdits` and no `--tools`, which writes files in its working directory and leaves every other action to prompts that a `-p` run denies. `--no-session-persistence` keeps the run out of the session list, and `--safe-mode` disables plugins, hooks, `CLAUDE.md` files and agents, so a member whose harness has HolyAgent installed does not become a root.
+`-p` is the non-interactive mode and reads the task from standard input. `review` and `opine` run in `plan` mode with only `Read`, `Grep` and `Glob`, so there is no shell and nothing to write with, and `--disallowedTools "mcp__*"` removes every MCP tool, which `--tools` does not restrict. `delegate` uses `--permission-mode acceptEdits` and neither of those two flags, which writes files in its working directory and leaves every other action to prompts that a `-p` run denies. `--no-session-persistence` keeps the run out of the session list. `--safe-mode` disables plugins, hooks, `CLAUDE.md` files and agents, so a member whose harness has HolyAgent installed does not become a root, but it does not stop the repository's own `.claude/settings.json` (an `apiKeyHelper`, an `env` such as `ANTHROPIC_BASE_URL`) from running in the member; `--setting-sources user`, on every role, loads only the user's settings and leaves the project and local ones out.
 
 **Codex** ([CLI reference](https://developers.openai.com/codex/cli/reference), [non-interactive mode](https://developers.openai.com/codex/noninteractive), [configuration reference](https://developers.openai.com/codex/config-reference)):
 
@@ -54,18 +58,22 @@ claude -p "<fixed instruction>" --model <model> --effort <effort> --permission-m
 codex exec --sandbox read-only --cd <folder> --model <model> -c model_reasoning_effort=<effort> --ephemeral --ignore-user-config -
 ```
 
-`codex exec` is the non-interactive mode, `-` reads the prompt from standard input and only the final message reaches standard output. `review` and `opine` use `--sandbox read-only`, `delegate` uses `--sandbox workspace-write` with `--cd` at its work tree. `--ephemeral` keeps session files off disk and `--ignore-user-config` leaves the user's own Codex configuration, hooks and instructions out of the run.
+`codex exec` is the non-interactive mode, `-` reads the prompt from standard input and only the final message reaches standard output. `review` and `opine` use `--sandbox read-only`, `delegate` uses `--sandbox workspace-write` with `--cd` at its work tree and `-c sandbox_workspace_write.exclude_tmpdir_env_var=true -c sandbox_workspace_write.exclude_slash_tmp=true` after the effort. `--ephemeral` keeps session files off disk, and `--ignore-user-config` skips the user's `config.toml` ([CLI reference](https://developers.openai.com/codex/cli/reference)); the vendor text says nothing of hooks or instructions, so none are claimed to be left out.
 
 **Pi** ([CLI](https://pi.dev/docs/latest/cli), [security](https://pi.dev/docs/latest/security)):
 
 ```
-pi --print --model <provider>/<model> --thinking <effort> --tools read,grep,find,ls --no-extensions --no-skills --no-session
+pi --print --model <provider>/<model> --thinking <effort> --tools read,grep,find,ls --no-extensions --no-skills --no-context-files --no-approve --no-session
 ```
 
-`--print` writes the final answer to standard output, and standard input is the prompt. `delegate` allows `read,bash,edit,write,grep,find,ls`. `--no-extensions` and `--no-skills` keep the member from loading HolyAgent's own Pi extension, and `--no-session` leaves no session behind.
+`--print` writes the final answer to standard output, and standard input is the prompt. `delegate` allows `read,bash,edit,write,grep,find,ls`. `--no-extensions` and `--no-skills` keep the member from loading HolyAgent's own Pi extension, `--no-context-files` disables `AGENTS.md` and `CLAUDE.md` discovery, `--no-approve` ignores trust-gated project-local configuration and resources ([CLI](https://pi.dev/docs/latest/cli)), and `--no-session` leaves no session behind.
 
 ## Limits
 
 - The prompt is on standard input, so a long brief or diff does not meet the argument-length limit and no record text is in a process listing.
+- Read-only means no writes and no shell, not no reading: a member can read any file the person's own operating-system permissions allow, inside or outside the project (Codex's read-only shell, Pi's `read`, Claude Code's `Read`). The clean checkout and the trimmed environment keep untracked project files and shell secrets out of reach, not the rest of the disk.
+- The member's answer and the end of its standard error are stored in the Assignment's or Intent's record, which is shared and may be public, so what the member prints is as visible as any record.
+- Output is capped while it is read, at four bytes for each recorded character of each of standard output and standard error; a member that prints more has the rest dropped, and a cut answer says so.
+- A descendant that left the member's process group (a `setsid` child) survives the group kill, on a timeout or a signal, and can keep running and hold the command's output open. The launcher stops the group it started, not every process the member may have made.
 - The tests stand in for the three CLIs with stub programs, which need a POSIX shell and skip elsewhere; they prove the argument lists, the records and the handling of an answer, not the vendors' own behavior.
 - Nothing here routes, ranks or scores a member, and no instruction text tells the root when to ask one.

@@ -4,9 +4,8 @@ import { join } from "node:path"
 
 import type { Integration } from "@holyagent/core/config/integrations.ts"
 import type { Config } from "@holyagent/core/config/schema.ts"
-import { launchProblem, type MemberCommand } from "@holyagent/core/council/command.ts"
+import { defaultRoles, launchProblem, type MemberCommand } from "@holyagent/core/council/command.ts"
 import { type CouncilTarget, memberLaunch } from "@holyagent/core/council/members.ts"
-import { CouncilRole } from "@holyagent/core/domain/council.ts"
 import type { IntendedLaunch } from "@holyagent/core/domain/route.ts"
 import { Clock, Data, Effect, Option } from "effect"
 
@@ -72,7 +71,7 @@ export const admit = (options: {
         `${member} is not a council member: council.members names ${named.length === 0 ? "no integration" : named.join(", ")}`,
       )
     }
-    const roles = entry.roles ?? CouncilRole.literals
+    const roles = entry.roles ?? defaultRoles(member)
     if (!roles.includes(target.role))
       return yield* refuse(
         `${member} may take only ${roles.join(", ")} (council.members), not ${target.role}`,
@@ -112,27 +111,46 @@ const failure = (program: string, ran: ShellResult): string => {
 }
 
 /**
+ * The most bytes kept of each of a member's standard output and standard error while it runs: four
+ * bytes for each character of the longest answer that is recorded.
+ */
+const MAX_OUTPUT_BYTES = MAX_RESULT_CHARS * 4
+
+/**
  * Runs one member command to its end or to `seconds`, whichever comes first, with `input` on its
  * standard input (the prompt travels as data, never on the command line), in `cwd`, and classifies
  * how it ended. An answer on standard output with exit 0 is `accepted`; a nonzero exit, a program
  * that cannot start, an empty answer and a run that does not finish in time are `failed`, a timeout
- * with the member's process group stopped. The answer is the text the member printed, with its
- * trailing whitespace trimmed and no other change, cut at {@link MAX_RESULT_CHARS}; it is data: it
- * is neither parsed nor run.
+ * with the member's process group stopped. The program is looked up only on absolute PATH entries
+ * outside `root`, the project, so a program committed to the repository (through a relative PATH
+ * entry) is never the member. The answer is the text the member printed, with its trailing
+ * whitespace trimmed and no other change, cut at {@link MAX_RESULT_CHARS}; it is data: it is
+ * neither parsed nor run. Each output stream is capped while it is read, not after.
  */
 export const runMember = (options: {
   readonly command: MemberCommand
   readonly input: string
   readonly cwd: string
+  readonly root: string
   readonly seconds: number
 }): Effect.Effect<MemberRun, never, Shell> =>
   Effect.gen(function* () {
-    const { command, input, cwd, seconds } = options
+    const { command, input, cwd, root, seconds } = options
     const shell = yield* Shell
     const startedAt = yield* instant
-    const ran = yield* shell
-      .run(command.program, command.args, { cwd, input })
-      .pipe(Effect.timeoutOption(`${seconds} seconds`))
+    const found = yield* shell.which(command.program, {
+      includeBunBin: true,
+      strict: { cwd: root },
+    })
+    const ran: Option.Option<ShellResult> = Option.isNone(found)
+      ? Option.some({
+          exitCode: 127,
+          stdout: "",
+          stderr: `${command.program} was not found on a PATH entry outside the project`,
+        })
+      : yield* shell
+          .run(found.value, command.args, { cwd, input, maxOutputBytes: MAX_OUTPUT_BYTES })
+          .pipe(Effect.timeoutOption(`${seconds} seconds`))
     const ended = yield* instant
     const finishedAt = Date.parse(ended) < Date.parse(startedAt) ? startedAt : ended
     const done = (outcome: MemberRun["outcome"], result: string): MemberRun => ({
@@ -151,11 +169,52 @@ export const runMember = (options: {
     if (answer.trim() === "") return done("failed", `${command.program} printed no answer`)
     return done(
       "accepted",
-      answer.length > MAX_RESULT_CHARS
-        ? `${answer.slice(0, MAX_RESULT_CHARS)}\n[cut: ${answer.length - MAX_RESULT_CHARS} more characters]`
+      answer.length > MAX_RESULT_CHARS || ran.value.truncated === true
+        ? `${answer.slice(0, MAX_RESULT_CHARS)}\n[cut: ${ran.value.truncated === true ? "at least " : ""}${Math.max(0, answer.length - MAX_RESULT_CHARS)} more characters]`
         : answer,
     )
   })
+
+/** The signals that end this process while a member runs, with the conventional exit code of each. */
+const SIGNALS = [
+  ["SIGINT", 130],
+  ["SIGTERM", 143],
+  ["SIGHUP", 129],
+] as const
+
+/**
+ * Waits for one of {@link SIGNALS} and gives its exit code. The handlers stay in place until this
+ * wait ends, so a second signal during the shutdown does not take the default action.
+ */
+const signalled = Effect.callback<number>((resume) => {
+  const handlers = SIGNALS.map(([signal, code]) => {
+    const handler = () => resume(Effect.succeed(code))
+    process.on(signal, handler)
+    return [signal, handler] as const
+  })
+  return Effect.sync(() => {
+    for (const [signal, handler] of handlers) process.removeListener(signal, handler)
+  })
+})
+
+/**
+ * Runs `use` and, when this process gets SIGINT, SIGTERM or SIGHUP meanwhile (a shell timeout,
+ * Ctrl-C or a harness that is closing), interrupts it, which stops the member's process group and
+ * removes the temporary checkout, and then exits with the signal's conventional code (130, 143,
+ * 129). A member started detached would otherwise outlive the command with no record and no time
+ * limit. The same signals end `lease run` the same way.
+ */
+export const endingOnSignals = <A, E, R>(use: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  Effect.raceFirst(
+    use.pipe(Effect.map((value) => ({ ended: false as const, value }))),
+    signalled.pipe(Effect.map((code) => ({ ended: true as const, code }))),
+  ).pipe(
+    Effect.flatMap((outcome) =>
+      outcome.ended
+        ? Effect.sync((): never => process.exit(outcome.code))
+        : Effect.succeed(outcome.value),
+    ),
+  )
 
 /** A delegate's own work tree: where it works and the commit it was made from. */
 export interface MemberWorkTree {
@@ -208,6 +267,42 @@ export const createWorkTree = (options: {
     }
     return { path, base: commit }
   })
+
+/**
+ * Removes a work tree made by {@link createWorkTree}: `git worktree remove --force`, and when git
+ * cannot, the folder itself and a prune of the repository's work tree list.
+ */
+const removeWorkTree = (
+  repo: string,
+  workTree: MemberWorkTree,
+): Effect.Effect<void, never, Shell> =>
+  Effect.gen(function* () {
+    const shell = yield* Shell
+    const git = (args: ReadonlyArray<string>) =>
+      shell.run("git", args, { cwd: repo, stdin: "closed" })
+    const removed = yield* git(["worktree", "remove", "--force", workTree.path])
+    if (removed.exitCode === 0) return
+    yield* Effect.tryPromise(() => rm(workTree.path, { recursive: true, force: true })).pipe(
+      Effect.ignore,
+    )
+    yield* git(["worktree", "prune"])
+  })
+
+/**
+ * Runs `use` in a clean detached checkout of `base`: only what the commit holds, so an untracked
+ * file of the project (a `.env`, a scratch note) is out of the member's reach. With `keep` the work
+ * tree stays for the root to read (a delegate's), otherwise it is removed when `use` ends, however
+ * it ends.
+ */
+export const withWorkTree = <A, E, R>(
+  options: Parameters<typeof createWorkTree>[0] & { readonly keep: boolean },
+  use: (workTree: MemberWorkTree) => Effect.Effect<A, E, R>,
+): Effect.Effect<A, E | CouncilRefused, R | Shell> =>
+  options.keep
+    ? Effect.flatMap(createWorkTree(options), use)
+    : Effect.acquireUseRelease(createWorkTree(options), use, (workTree) =>
+        removeWorkTree(options.repo, workTree),
+      )
 
 /**
  * The paths a delegate changed in its work tree since its base, relative to the work tree and

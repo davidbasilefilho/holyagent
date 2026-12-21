@@ -5,7 +5,7 @@ import {
   cmdExeArguments,
   isBatchFile,
   whichWith
-} from "./w83cmzc8.js";
+} from "./qdgz5y2d.js";
 
 var bunRuntime = () => globalThis.Bun;
 var isBun = () => bunRuntime() !== undefined;

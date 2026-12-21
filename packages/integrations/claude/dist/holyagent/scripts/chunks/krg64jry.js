@@ -9,15 +9,15 @@ import {
   spawnProcessSync,
   mainScript,
   cronScheduler
-} from "./3x4k1yjz.js";
+} from "./4v0yreab.js";
 import {
   homeDirectory
-} from "./w83cmzc8.js";
+} from "./qdgz5y2d.js";
 import {
   sharedMachineFile2,
   ensureMachineId2,
   claudeMachineId2
-} from "./hkj5t2xz.js";
+} from "./yw3n66a4.js";
 import {
   telemetryFlags2,
   telemetryAutosyncAny2,
