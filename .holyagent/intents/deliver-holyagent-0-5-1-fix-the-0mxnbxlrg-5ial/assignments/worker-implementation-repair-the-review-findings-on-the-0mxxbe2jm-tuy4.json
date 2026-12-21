@@ -1,0 +1,68 @@
+{
+  "id": "assignment-0mxxbe2jm-tuy4",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer repairing the council foundation review findings",
+    "kind": "writer"
+  },
+  "slug": "repair-the-review-findings-on-the",
+  "objective": "Repair the review findings on the council foundation (branch feat/council, HEAD 1efb4523b, worktree /home/user/holyagent-council). The full review is report-crev.md in the session scratch folder named in the launch message; read it first. Fix: B1 (native plan and assignment dispatch output gain `council: null` when the council is off: packages/core/src/api/overview.ts:92 and packages/core/src/api/assignment.ts:445; spread council only when defined); B2 (the login checks run inside the withState read fence in packages/core/src/api/overview.ts:87, so a concurrent state write makes plan fail in branch state mode; run councilFor after withState returns); non-blocking 3 (memberLaunch in packages/core/src/council/members.ts ignores the Assignment's screen flag, so a delegate row for a screen Assignment misses the integration's screen route); non-blocking 4 (exit 127 eligibility reason in packages/runtime/src/council/eligibility.ts:80 prints stderr uncapped; use the existing outputDetail helper the Pi path uses); non-blocking 5 (`--council-members codex:review:opine` silently drops the third segment in packages/runtime/src/cli/setup-council.ts:53; refuse extra segments with the existing usage error); non-blocking 8 (CouncilStep accepts empty provider, model or effort and does not check startedAt <= finishedAt; refuse those at decode, keeping older valid records decoding).",
+  "state": "Running",
+  "scope": [
+    "Each fix gets a regression test that fails without it: for B1 call executeNative for plan and assignment dispatch with no council and assert the encodeRecord output has no council line; for B2 a branch-mode plan with a slow stub member while a concurrent state write lands, asserting plan succeeds (POSIX-only skip as the existing stub tests do).",
+    "Leave the other non-blocking points as they are: setup status checking logins while unanswered is intended, project control of the Pi integration's own settings is general integration config, and Pi native tools gaining council comes with the launcher."
+  ],
+  "constraints": [
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "The maintainer, on the council settings: \"sem controle do repo disso\" (no repository control of it).",
+    "The maintainer: each member's model is \"o que estiver configurado\" (whatever is configured).",
+    "Validation runs in CI: run only the targeted tests of what you change locally (the council test files and the files you touch), plus bun check, bun lint and bun fmt --check, which take seconds; leave the full suite to CI.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths. If a source the generated plugin bundles changes, run `bunx --no-install mise run build`."
+  ],
+  "criteria": [
+    {
+      "text": "Native plan and assignment dispatch output carry no council key when the council is off, shown by a test that fails before.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "plan runs the login checks outside the state read fence, so a concurrent state write does not fail it, shown by a test that fails before.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The screen route, capped stderr, refused extra member segments and stricter CouncilStep decode each have a test that fails before and passes after, and older valid records still decode.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Targeted tests, bun check, bun lint and bun fmt --check pass, and nothing outside the listed findings changes.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/core/src",
+    "packages/runtime/src",
+    "packages/runtime/tests",
+    "packages/integrations",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxxb3t7e-z7t8",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T13:32:23.266Z"
+  },
+  "createdAt": "2026-12-21T13:32:23.266Z"
+}
