@@ -126,7 +126,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #402, #400, #401 (version-control in the delivery plugin), #399 (designbench annotate toggle, one-button pick and draw, note editing). Open: #403 (web-design entry transition, desktop fill, system character), #404 (web-4 human file), #405 (council foundation, two review rounds clean). Running: judge web-v3 rubric, judge-web-v4 prompt and agreement check (feat/benchmark-judge-web-v3), then re-judge web-4; council launcher (feat/council-launcher, from #405), then Reviewer.security and the council instruction text. Standing rule: strong human-judge disagreement re-evaluates the judge; his ratings always refine the skills, without asking. Then web-5 and the dev to main release PR for the maintainer's yes.",
+  "status": "Merged #404 (web-4 human file). Open PRs to dev, CI running: #403 web-design entry/density, #405 council foundation, #406 visions-v2 briefs, #407 judge web-v3 + agreement, #408 designbench human scores/deprecated/evaluate. Running: blind re-judge of web-4 with judge-web-v4 (then agreement check, commit on #407, wire visions-v2), council launcher. Next: merge green PRs, council security review and instruction text, web-5 on visions-v2 and web-v3, then dev->main release PR for the maintainer's yes.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
