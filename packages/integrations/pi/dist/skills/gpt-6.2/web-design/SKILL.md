@@ -156,7 +156,7 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 ### Motion
 
-- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds.
+- A page or route has a short entry transition when it loads or the route changes, for example a fade or rise of the main content over a few hundred milliseconds. It goes on every route where it makes sense: one that brings in a new main view, not a redirect, a change of filter or tab within the same view, or a view a person reopens many times a minute, where it would only slow the task.
 - On a route change the outgoing main content gets a short matching exit, the reverse of the entry (for example fading out or sinking slightly), before or as the incoming content enters, so navigation reads as one continuous move. The first page load has only the entry.
 - The entry and exit transitions animate transform and opacity only, can be interrupted and is off under reduced motion.
 - The entry transition is the page's one load moment, not an entrance animation on every section. Capture a frame partway through the load, one partway through a route change and again with reduced motion on.
