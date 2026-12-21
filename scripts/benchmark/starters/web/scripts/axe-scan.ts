@@ -128,22 +128,35 @@ export const exercise = async (page: Page) => {
 export const NO_BROWSER =
   "no browser: run `bunx playwright install chromium`, install Chrome, or set BENCHMARK_BROWSER to a Chromium executable"
 
+/** The first line of a launch error that has text, for a message that says why. */
+const firstLine = (cause: unknown) => {
+  const text = cause instanceof Error ? cause.message : String(cause)
+  return (text.split("\n").find((line) => line.trim() !== "") ?? text).trim()
+}
+
 /**
  * Starts headless Chromium: the executable `BENCHMARK_BROWSER` names, else the one Playwright
  * manages (`playwright install chromium`), else the Chrome the machine has installed. Rejects with
- * {@link NO_BROWSER} when none starts.
+ * {@link NO_BROWSER} and the first line of why the launch failed (of each launch, when two were
+ * tried) when none starts.
  */
 export const launchBrowser = async (
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<Browser> => {
   const executablePath = env["BENCHMARK_BROWSER"]
-  try {
-    if (executablePath !== undefined && executablePath !== "")
-      return await chromium.launch({ executablePath })
-    return await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }))
-  } catch {
-    throw new Error(NO_BROWSER)
-  }
+  const causes: Array<string> = []
+  const attempt = (launch: () => Promise<Browser>) =>
+    launch().catch((cause: unknown) => {
+      causes.push(firstLine(cause))
+      return undefined
+    })
+  const browser =
+    executablePath !== undefined && executablePath !== ""
+      ? await attempt(() => chromium.launch({ executablePath }))
+      : ((await attempt(() => chromium.launch())) ??
+        (await attempt(() => chromium.launch({ channel: "chrome" }))))
+  if (browser === undefined) throw new Error(`${NO_BROWSER} (${causes.join("; ")})`)
+  return browser
 }
 
 /**

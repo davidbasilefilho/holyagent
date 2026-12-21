@@ -2,8 +2,8 @@ import { existsSync } from "node:fs"
 import { homedir } from "node:os"
 
 import { Effect } from "effect"
-import { chromium } from "playwright"
 
+import { playwrightBrowser } from "./a11y.ts"
 import type { RenderEnvironment } from "./schema.ts"
 import { launchBrowser } from "./starters/web/scripts/axe-scan.ts"
 
@@ -13,7 +13,10 @@ export interface RenderProbe {
   readonly launch: (
     env: Readonly<Record<string, string | undefined>>,
   ) => Promise<{ readonly version: string }>
-  /** The executable Playwright manages (`playwright install chromium`). */
+  /**
+   * The executable Playwright manages (`playwright install chromium`): its headless shell when
+   * installed.
+   */
   readonly playwrightExecutable: () => string
   readonly exists: (path: string) => boolean
   readonly home: string
@@ -26,7 +29,7 @@ const live: RenderProbe = {
     await browser.close()
     return { version }
   },
-  playwrightExecutable: () => chromium.executablePath(),
+  playwrightExecutable: () => playwrightBrowser(),
   exists: existsSync,
   home: homedir(),
 }
@@ -45,11 +48,11 @@ const firstLine = (cause: unknown, home: string) => {
 
 /**
  * Finds the browser capture and the judge's kit would start and tries a headless launch of it, as
- * capture does: the executable `BENCHMARK_BROWSER` names, else the one Playwright manages, else the
- * Chrome the machine has (found through Playwright's `chrome` channel, so its executable is not
- * named). The answer goes into each run's manifest, so a score never has to guess which browser
- * rendered it. A launch that fails is an answer, not an error: `headless` is `failed` and `detail`
- * has the first line of why.
+ * capture does: the executable `BENCHMARK_BROWSER` names, else the one Playwright manages (its
+ * headless shell when installed, else its full Chromium), else the Chrome the machine has (found
+ * through Playwright's `chrome` channel, so its executable is not named). The answer goes into each
+ * run's manifest, so a score never has to guess which browser rendered it. A launch that fails is
+ * an answer, not an error: `headless` is `failed` and `detail` has the first line of why.
  *
  * @example
  *   probeRender(process.env) // { source: "playwright", executable: "~/.cache/ms-playwright/...", version: "136.0.7103.25", headless: "launched" }

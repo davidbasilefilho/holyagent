@@ -1,19 +1,21 @@
 import { describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 
 import { $ } from "bun"
 import { Effect } from "effect"
 import { chromium } from "playwright"
 
-import { hasA11yCheck, sessionBrowser } from "./a11y.ts"
+import { hasA11yCheck, playwrightBrowser, sessionBrowser } from "./a11y.ts"
 import { BENCHMARK_DIRECTORY, starterDirectory } from "./assets.ts"
 import { MOBILE_WIDTH, TARGET_SIZE_RULE, VISION_COUNT, WIDTHS } from "./schema.ts"
 import {
   failsAxeGate,
   INTERACTION_SIZE,
+  launchBrowser,
   MOBILE_WIDTH as SCAN_MOBILE_WIDTH,
+  NO_BROWSER,
   staticCandidates,
   TARGET_SIZE_RULE as SCAN_TARGET_SIZE_RULE,
   VISION_COUNT as SCAN_VISION_COUNT,
@@ -91,6 +93,78 @@ describe("what a sandboxed session needs to run the check", () => {
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
+  })
+
+  const HEADLESS_SHELL =
+    process.platform === "win32" ? "chrome-headless-shell.exe" : "chrome-headless-shell"
+
+  /** A Playwright browsers folder with a full Chromium and, when asked, its headless shell. */
+  const installed = async (shell: boolean) => {
+    const dir = await mkdtemp(join(tmpdir(), "benchmark-browser-"))
+    const full = join(dir, "chromium-1243", "chrome-linux64", "chrome")
+    await mkdir(join(dir, "chromium-1243", "chrome-linux64"), { recursive: true })
+    await writeFile(full, "")
+    const headless = join(
+      dir,
+      "chromium_headless_shell-1243",
+      "chrome-headless-shell-linux64",
+      HEADLESS_SHELL,
+    )
+    if (shell) {
+      await mkdir(join(dir, "chromium_headless_shell-1243", "chrome-headless-shell-linux64"), {
+        recursive: true,
+      })
+      await writeFile(headless, "")
+    }
+    return { dir, full, headless }
+  }
+
+  test("the session gets Playwright's headless shell when it is installed", async () => {
+    const { dir, full, headless } = await installed(true)
+    try {
+      const found = sessionBrowser({}, () => playwrightBrowser(full))
+      expect(found?.env).toEqual({ BENCHMARK_BROWSER: headless })
+      expect(found?.readable).toEqual([await realpath(dirname(headless))])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("the session falls back to the full Chromium when there is no headless shell", async () => {
+    const { dir, full } = await installed(false)
+    try {
+      expect(sessionBrowser({}, () => playwrightBrowser(full))?.env).toEqual({
+        BENCHMARK_BROWSER: full,
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("BENCHMARK_BROWSER wins over an installed headless shell", async () => {
+    const { dir, full } = await installed(true)
+    try {
+      expect(
+        sessionBrowser({ BENCHMARK_BROWSER: full }, () => playwrightBrowser(full))?.env,
+      ).toEqual({ BENCHMARK_BROWSER: full })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("launching the browser", () => {
+  test("fails with the first line of why the browser did not start", async () => {
+    const executable = join(tmpdir(), "benchmark-no-such-browser", "chrome")
+    const failure = await launchBrowser({ BENCHMARK_BROWSER: executable }).then(
+      () => undefined,
+      (error: unknown) => error,
+    )
+    expect(failure).toBeInstanceOf(Error)
+    const message = (failure as Error).message
+    expect(message.startsWith(NO_BROWSER)).toBe(true)
+    expect(message).toContain(executable)
+    expect(message).not.toContain("\n")
   })
 })
 

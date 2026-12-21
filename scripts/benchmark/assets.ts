@@ -43,8 +43,9 @@ export const promptFile = (version: string) => join(BENCHMARK_DIRECTORY, "prompt
 
 /**
  * The folder of a starter version. A type's current starter is `starters/<type>` (`starters/web`
- * for `web-v2`, `starters/tui` for `tui-v1`); an earlier one stays as it was in a folder of its own
- * named for the version (`starters/web-v1`), so a round that ran it still loads and hashes it.
+ * for `web-v3`, `starters/tui` for `tui-v1`); an earlier one stays as it was in a folder of its own
+ * named for the version (`starters/web-v1`, `starters/web-v2`), so a round that ran it still loads
+ * and hashes it.
  */
 export const starterDirectory = (version: string) =>
   join(

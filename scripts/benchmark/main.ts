@@ -392,9 +392,9 @@ const exportCommand = (argv: ReadonlyArray<string>) =>
   })
 
 /**
- * Serves the blinded sites of a round and starts the isolated browser the judge drives them with,
- * then prints the judge's environment and waits for Ctrl-C or SIGTERM (docs/maintain/benchmark.md,
- * "The judge's browser").
+ * Serves the blinded sites of a round, writes the judge's prompt and the blinded materials of each
+ * site, starts the isolated browser the judge drives them with, then prints the judge's environment
+ * and waits for Ctrl-C or SIGTERM (docs/maintain/benchmark.md, "The judge's browser").
  */
 const judgeKit = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {

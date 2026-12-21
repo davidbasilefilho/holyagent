@@ -44,18 +44,42 @@ export interface SessionBrowser {
   readonly readable: ReadonlyArray<string>
 }
 
+const HEADLESS_SHELL =
+  process.platform === "win32" ? "chrome-headless-shell.exe" : "chrome-headless-shell"
+
+/**
+ * The executable Playwright manages for headless runs: its headless shell when one of the same
+ * revision is installed beside the full Chromium `executable`, else `executable` itself. The full
+ * Chromium can die inside a session's sandbox ("Target page, context or browser has been closed")
+ * where the headless shell, which is what Playwright launches itself for a headless run, works.
+ *
+ * @example
+ *   playwrightBrowser("/opt/pw/chromium-1243/chrome-linux64/chrome") // "/opt/pw/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell"
+ */
+export const playwrightBrowser = (executable: string = chromium.executablePath()): string => {
+  const revision = /^(.*)[/\\]chromium-(\d+)[/\\]/.exec(executable)
+  if (revision?.[1] === undefined || revision[2] === undefined) return executable
+  const root = join(revision[1], `chromium_headless_shell-${revision[2]}`)
+  if (!existsSync(root)) return executable
+  const shell = new Bun.Glob(`chrome-headless-shell-*/${HEADLESS_SHELL}`).scanSync({ cwd: root })
+  const [found] = [...shell].toSorted()
+  return found === undefined ? executable : join(root, found)
+}
+
 /**
  * The Chromium the capture would launch, named for a sandboxed session: `BENCHMARK_BROWSER`, else
- * the one Playwright manages. The sandbox hides the home folder, where Playwright keeps its
- * browser, so the folder holding the executable (the whole app bundle on macOS) is opened for
- * reading and the executable is passed as `BENCHMARK_BROWSER`. Undefined when neither exists: the
- * session then finds a Chrome of the system, or none, and the preflight says so.
+ * the one Playwright manages ({@link playwrightBrowser}: its headless shell when installed, else
+ * the full Chromium). The sandbox hides the home folder, where Playwright keeps its browser, so the
+ * folder holding the executable (the whole app bundle on macOS) is opened for reading and the
+ * executable is passed as `BENCHMARK_BROWSER`. Undefined when neither exists: the session then
+ * finds a Chrome of the system, or none, and the preflight says so.
  */
 export const sessionBrowser = (
   env: Readonly<Record<string, string | undefined>> = process.env,
+  playwright: () => string = playwrightBrowser,
 ): SessionBrowser | undefined => {
   const named = env["BENCHMARK_BROWSER"]
-  const executable = named !== undefined && named !== "" ? named : chromium.executablePath()
+  const executable = named !== undefined && named !== "" ? named : playwright()
   if (!existsSync(executable)) return undefined
   const real = realpathSync(executable)
   const bundle = /^(.*?\.app)\//.exec(real)?.[1]
