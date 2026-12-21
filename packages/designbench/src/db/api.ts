@@ -27,6 +27,7 @@ export interface ApiClient {
   readonly putScore: (row: ScoreRow) => Promise<void>
   readonly deleteScore: (id: string) => Promise<void>
   readonly putNote: (row: NoteRow) => Promise<void>
+  readonly editNote: (id: string, note: string) => Promise<void>
   readonly deleteNote: (id: string) => Promise<void>
   readonly statuses: () => Promise<Array<StatusRow>>
   readonly putStatus: (row: StatusRow) => Promise<void>
@@ -98,6 +99,9 @@ export const createApiClient = (
           ...(row.about === undefined ? {} : { about: row.about }),
         },
       })
+    },
+    editNote: async (id, note) => {
+      await send("PATCH", `/api/notes/${encodeURIComponent(id)}`, { note })
     },
     deleteNote: async (id) => {
       await send("DELETE", `/api/notes/${encodeURIComponent(id)}`)
