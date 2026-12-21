@@ -8,7 +8,7 @@ import {
   shellRunEnvironment,
   findCommand,
   Shell
-} from "./y8d856sd.js";
+} from "./qdgz5y2d.js";
 import {
   CONFIG_FILE,
   stateDirectory,
@@ -16,21 +16,20 @@ import {
 } from "./gq0c3gpt.js";
 import {
   INTEGRATIONS2,
-  CouncilRole,
   loadConfig,
   hint
-} from "./s33qzk6d.js";
+} from "./bqeg4y38.js";
 import {
   projectRoots
-} from "./h483w37e.js";
+} from "./b3aqvcj9.js";
 import {
   PROVIDERS2,
   providerProfile
-} from "./jw6j1g1b.js";
+} from "./bmpqqm6n.js";
 import {
   runCommand,
   which
-} from "./061m7dgz.js";
+} from "./4v0yreab.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,
@@ -176,6 +175,169 @@ var integrationEnabled = (env, integration, options = {}) => gen(function* () {
 });
 var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} true\` turns it back on`;
 var integrationOffLine = (integration) => hint(integrationOffText(integration));
+
+import { posix as posix2, win32 as win322 } from "path";
+var writesFiles = (role) => role === "delegate";
+var CLAUDE_INSTRUCTION = "Do the task given on standard input and answer with its result.";
+var CLAUDE_READ_TOOLS = "Read,Grep,Glob";
+var CLAUDE_DENY_MCP = "mcp__*";
+var PI_READ_TOOLS = "read,grep,find,ls";
+var PI_WRITE_TOOLS = "read,bash,edit,write,grep,find,ls";
+var defaultRoles = (integration) => integration === "pi" ? ["review", "opine"] : ["delegate", "review", "opine"];
+var PLAIN_WORD = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$/;
+var launchProblem = (launch) => {
+  for (const [name, value] of [
+    ["provider", launch.provider],
+    ["model", launch.model],
+    ["effort", launch.effort]
+  ])
+    if (!PLAIN_WORD.test(value))
+      return `the launch's ${name} ${JSON.stringify(value)} is not a plain name (letters, digits and . _ : / @ + -, not starting with a dash)`;
+  return;
+};
+var memberCommand = (launch, role, directory) => {
+  const write = writesFiles(role);
+  switch (launch.host) {
+    case "claude":
+      return {
+        program: "claude",
+        args: [
+          "-p",
+          CLAUDE_INSTRUCTION,
+          "--model",
+          launch.model,
+          "--effort",
+          launch.effort,
+          "--permission-mode",
+          write ? "acceptEdits" : "plan",
+          ...write ? [] : ["--tools", CLAUDE_READ_TOOLS, "--disallowedTools", CLAUDE_DENY_MCP],
+          "--no-session-persistence",
+          "--safe-mode",
+          "--setting-sources",
+          "user"
+        ]
+      };
+    case "codex":
+      return {
+        program: "codex",
+        args: [
+          "exec",
+          "--sandbox",
+          write ? "workspace-write" : "read-only",
+          "--cd",
+          directory,
+          "--model",
+          launch.model,
+          "-c",
+          `model_reasoning_effort=${launch.effort}`,
+          ...write ? [
+            "-c",
+            "sandbox_workspace_write.exclude_tmpdir_env_var=true",
+            "-c",
+            "sandbox_workspace_write.exclude_slash_tmp=true"
+          ] : [],
+          "--ephemeral",
+          "--ignore-user-config",
+          "-"
+        ]
+      };
+    case "pi":
+      return {
+        program: "pi",
+        args: [
+          "--print",
+          "--model",
+          `${launch.provider}/${launch.model}`,
+          "--thinking",
+          launch.effort,
+          "--tools",
+          write ? PI_WRITE_TOOLS : PI_READ_TOOLS,
+          "--no-extensions",
+          "--no-skills",
+          "--no-context-files",
+          "--no-approve",
+          "--no-session"
+        ]
+      };
+  }
+};
+var COMMON_ENVIRONMENT = new Set([
+  "PATH",
+  "HOME",
+  "USERPROFILE",
+  "HOMEDRIVE",
+  "HOMEPATH",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "SYSTEMROOT",
+  "WINDIR",
+  "COMSPEC",
+  "PATHEXT",
+  "TEMP",
+  "TMP",
+  "TMPDIR",
+  "USER",
+  "USERNAME",
+  "LOGNAME",
+  "SHELL",
+  "TERM",
+  "COLORTERM",
+  "NO_COLOR",
+  "TZ",
+  "LANG",
+  "LANGUAGE",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_STATE_HOME",
+  "XDG_CACHE_HOME",
+  "XDG_RUNTIME_DIR",
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "ALL_PROXY",
+  "NO_PROXY",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "NODE_EXTRA_CA_CERTS",
+  "REQUESTS_CA_BUNDLE",
+  "CURL_CA_BUNDLE"
+]);
+var HARNESS_ENVIRONMENT = {
+  claude: ["ANTHROPIC_", "CLAUDE_CODE_", "CLAUDE_CONFIG_DIR"],
+  codex: ["CODEX_", "OPENAI_"],
+  pi: ["PI_", "KIMI_", "MINIMAX_", "ZAI_", "Z_AI_", "OPENCODE_", "OPENAI_"]
+};
+var CLAUDE_CLOUD_ENVIRONMENT = {
+  CLAUDE_CODE_USE_BEDROCK: ["AWS_"],
+  CLAUDE_CODE_USE_VERTEX: [
+    "CLOUD_ML_",
+    "VERTEX_REGION_",
+    "GOOGLE_APPLICATION_CREDENTIALS",
+    "GOOGLE_CLOUD_",
+    "CLOUDSDK_"
+  ]
+};
+var trustedPath = (path, excluded, platform) => {
+  const api = platform === "win32" ? win322 : posix2;
+  const inside = (root, entry) => {
+    const relative = api.relative(api.resolve(root), api.resolve(entry));
+    return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
+  };
+  return path.split(api.delimiter).filter((entry) => api.isAbsolute(entry) && !excluded.some((root) => inside(root, entry))).join(api.delimiter);
+};
+var memberEnvironment = (host, env, excluded = [], platform = process.platform) => {
+  const routed = (flag) => Object.entries(env).some(([name, value]) => name.toUpperCase() === flag && value !== undefined && !["", "0", "false", "no", "off"].includes(value.trim().toLowerCase()));
+  const cloud = host === "claude" ? Object.keys(CLAUDE_CLOUD_ENVIRONMENT).flatMap((flag) => routed(flag) ? CLAUDE_CLOUD_ENVIRONMENT[flag] : []) : [];
+  const prefixes = [...HARNESS_ENVIRONMENT[host], ...cloud];
+  const kept = {};
+  for (const [name, value] of Object.entries(env)) {
+    if (value === undefined)
+      continue;
+    const upper = name.toUpperCase();
+    if (COMMON_ENVIRONMENT.has(upper) || upper.startsWith("LC_") || prefixes.some((prefix) => upper.startsWith(prefix)))
+      kept[name] = upper === "PATH" ? trustedPath(value, excluded, platform) : value;
+  }
+  return kept;
+};
 var DETAIL_CHARS = 400;
 
 class ProviderNotReady extends TaggedError("ProviderNotReady") {
@@ -212,7 +374,7 @@ var shellLive = (env) => {
   const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory(env), bunInstall: env.BUN_INSTALL });
   return succeed2(Shell, Shell.of({
     which: (command, options) => sync3(() => findCommand(env, command, options, which)),
-    run: (command, args, options) => options.stdin === "closed" ? flatMap(Shell, (native) => native.run(command, args, options)).pipe(provide(Shell.live(env))) : tryPromise({
+    run: (command, args, options) => options.stdin === "closed" || options.input !== undefined ? flatMap(Shell, (native) => native.run(command, args, options)).pipe(provide(Shell.live(env))) : tryPromise({
       try: () => runCommand(command, args, {
         cwd: options.cwd,
         env: shellRunEnvironment(env, options.env, bunBin, options.searchPath)
@@ -266,7 +428,7 @@ var eligibility = (integration, options) => gen(function* () {
   return problem === undefined ? { eligible: true } : { eligible: false, reason: problem };
 });
 var memberStatuses = (options) => forEach(options.config.council.members, (member) => eligibility(member.integration, options).pipe(map3((found) => {
-  const roles = member.roles ?? CouncilRole.literals;
+  const roles = member.roles ?? defaultRoles(member.integration);
   return found.eligible ? { member: member.integration, roles, eligible: true } : { member: member.integration, roles, eligible: false, reason: found.reason };
 })), { concurrency: "unbounded" });
 var candidates = (options) => forEach(INTEGRATIONS2, (integration) => eligibility(integration, options).pipe(map3((found) => ({ integration, ...found }))), { concurrency: "unbounded" });
@@ -277,4 +439,4 @@ var councilConfig = (env, cwd) => gen(function* () {
 }).pipe(orElseSucceed(() => {
   return;
 }));
-export { managedCtx7Prefix, managedCtx7Bin, findManagedCtx7, lookupCtx7, CTX7_MISE_UNVERIFIED, INTEGRATION_LABELS, integrationSwitch, switchOf, integrationEnabled, integrationOffLine, DETAIL_CHARS, outputDetail, shellLive, memberStatuses, candidates, sessionRoot, councilConfig };
+export { managedCtx7Prefix, managedCtx7Bin, findManagedCtx7, lookupCtx7, CTX7_MISE_UNVERIFIED, INTEGRATION_LABELS, integrationSwitch, switchOf, integrationEnabled, integrationOffLine, defaultRoles, launchProblem, memberCommand, memberEnvironment, DETAIL_CHARS, outputDetail, shellLive, eligibility, memberStatuses, candidates, sessionRoot, councilConfig };

@@ -15,7 +15,7 @@ import {
   toolPathExclusions,
   EMPTY_BUNFIG,
   Shell
-} from "./y8d856sd.js";
+} from "./qdgz5y2d.js";
 import {
   StateIo,
   CorruptRecord,
@@ -166,7 +166,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./s33qzk6d.js";
+} from "./bqeg4y38.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -194,12 +194,12 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./jw6j1g1b.js";
+} from "./bmpqqm6n.js";
 import {
   isBun,
   spawnProcess,
   mainScript
-} from "./061m7dgz.js";
+} from "./4v0yreab.js";
 import {
   Usage
 } from "./y0m3562v.js";
@@ -213,7 +213,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./53k78ax4.js";
+} from "./z62spt33.js";
 import {
   SetupFailure,
   errorMessage
@@ -222,7 +222,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./h483w37e.js";
+} from "./b3aqvcj9.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -261,7 +261,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./xh63y0k8.js";
+} from "./knz8ef2j.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -9814,6 +9814,7 @@ var REFUSED_ERRORS = new Set([
   "SettingRefused",
   "HillclimbPending",
   "HillclimbSkillRefused",
+  "CouncilRefused",
   ...VCS_REFUSED_ERRORS
 ]);
 var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
@@ -9851,6 +9852,7 @@ var HINTS = {
   UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
   HillclimbPending: "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
   HillclimbSkillRefused: "Move the file aside, or pass --force to replace a generated skill that was edited by hand; change what a hillclimb says in its definition and save it again.",
+  CouncilRefused: "Nothing was launched or recorded. Fix what the message names, then run the command again: the council is on only when the user's own config says so (council.enable), members are listed in council.members, and `holyagent doctor` says which members can take part and why a skipped one cannot.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
   StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
@@ -10004,7 +10006,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./nkhsmczr.js"));
+var loadSettings = () => promise(() => import("./knkn97xn.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10256,7 +10258,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./bv08mpj9.js"));
+var setupCommands = () => promise(() => import("./g3appspg.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10523,4 +10525,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readOpenState, updateState, decode, withState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readState, readOpenState, updateState, decode, withState, memberLaunch, renderPrompt, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

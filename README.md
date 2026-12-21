@@ -52,7 +52,7 @@ HolyAgent maintains official support for [Claude Code](docs/install/claude-code.
 
 ### A council, if you want one
 
-A council is optional and off until you turn it on in your global config (`council.enable` in `~/.holyagent/config.json`). Only integrations that are installed and logged in can join.
+A council is optional and off until you turn it on in your global config (`council.enable` in `~/.holyagent/config.json`). Only integrations that are installed and logged in can join. How a member runs, and what each role may do, is in [docs/guide/council.md](docs/guide/council.md).
 
 ## 🔧 Development
 

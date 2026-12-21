@@ -42,6 +42,7 @@ HolyAgent maintains official support for [Claude Code](install/claude-code.md), 
 | [agent-cli-output.md](guide/agent-cli-output.md)           | `holyagent-cli`, the automation interface for Intents, Assignments and state                   |
 | [commit-authorship.md](guide/commit-authorship.md)         | How commits and PRs are made, who is author and committer, how text is cleaned                 |
 | [routing.md](guide/routing.md)                             | Subscription routing: which model and effort each role gets                                    |
+| [council.md](guide/council.md)                             | The council launcher: running a member, what each role may do, the cited flag of each harness  |
 | [telemetry.md](guide/telemetry.md)                         | What the hooks and CLI record locally, where, and how to push or stop it                       |
 | [setup-surfaces.md](guide/setup-surfaces.md)               | Browser and desktop controls by setup target                                                   |
 | [hillclimbs.md](guide/hillclimbs.md)                       | Saved hillclimbs: a loop kept for reuse                                                        |

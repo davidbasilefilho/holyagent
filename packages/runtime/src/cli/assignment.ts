@@ -7,6 +7,13 @@ import { RoleTask } from "../domain/route.ts"
 import { launchTransition } from "./agent-launch.ts"
 import { requiredFlag } from "./args.ts"
 import { coreCommand } from "./core.ts"
+import {
+  ASSIGNMENT_RUN_FLAGS,
+  ASSIGNMENT_RUN_NOTES,
+  ASSIGNMENT_RUN_USAGE,
+  COUNCIL_RUN_NOTES,
+  runAssignmentMember,
+} from "./council-run.ts"
 import { COUNCIL_OUTPUT_NOTE, COUNCIL_STEP_NOTES, COUNCIL_STEP_SHAPE } from "./council-step.ts"
 import type { Call, Command } from "./types.ts"
 import { councilView, present } from "./views.ts"
@@ -222,6 +229,17 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
           raiseReason: assignment.specialist?.raiseReason,
         })
       }),
+  },
+  // Before the bare `assignment council`, whose path is a prefix of it: the first match runs.
+  {
+    path: ["assignment", "council", "run"],
+    usage: ASSIGNMENT_RUN_USAGE,
+    summary:
+      "Run a council member in its own harness as a review of the Assignment's work or as its delegate, record the step and print its answer",
+    notes: [...COUNCIL_RUN_NOTES, ...ASSIGNMENT_RUN_NOTES],
+    flags: ASSIGNMENT_RUN_FLAGS,
+    positionals: 1,
+    run: runAssignmentMember,
   },
   {
     path: ["assignment", "council"],
