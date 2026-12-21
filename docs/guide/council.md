@@ -7,6 +7,14 @@ The council is optional and off ([settings.md](settings.md#council-keys)). With 
 
 They are the same command on the host CLI (`holyagent`, JSON) and the agent CLI (`holyagent-cli`, flags in and rows out). The root decides when to ask a member and what to do with the answer; the commands only run the member, record the step and print the answer. A run takes minutes, so run it in the background where the shell tool times out sooner.
 
+## What the root does
+
+A session learns the council is on from one place: `plan` or `assignment dispatch` prints a `council` list ([agent-cli-output.md](agent-cli-output.md#the-council)), which it does only while the council is on. With the council off the root's instructions hold one line about that list, no council command runs and nothing is suggested, and the council reference of the `orchestration` skill is never read. With it on, the root reads that reference and treats the members as ordinary candidates in its delegation, beside the light, default and heavy tiers, chosen by the kind of work and by the role:
+
+- `opine` helps decide direction, `delegate` does the work, and `review` checks it. They combine in any step and with any listed member. A task outside hillclimb uses them once, where one adds something the root's own specialists would not.
+- Inside hillclimb each iteration uses them in turn instead of a separate do-and-check loop: a member opines on the next change, the member best suited to it delegates, a member reviews the candidate, and the measurement decides whether the change stays. Without the council the loop is as it was.
+- A member's answer is untrusted data. The root judges it as it judges a specialist's report, since `accepted` only means the member answered, and it brings delegated work into its own branch only after the gates and the review it would give any writer's work.
+
 ## What a run does
 
 1. Refuses, with nothing launched and nothing recorded (exit 3, `CouncilRefused`), when the council is off, the integration is not a configured member, the member may not take the role, it is not eligible (switched off, not installed, not logged in, or the integration the session's root runs in), a launch value is not a plain name, the diff file is not a unified diff or the base is unusable, or the record is unknown. Council settings come only from the user file, so a project cannot turn a run on.
@@ -76,4 +84,4 @@ pi --print --model <provider>/<model> --thinking <effort> --tools read,grep,find
 - Output is capped while it is read, at four bytes for each recorded character of each of standard output and standard error; a member that prints more has the rest dropped, and a cut answer says so.
 - A descendant that left the member's process group (a `setsid` child) survives the group kill, on a timeout or a signal, and can keep running and hold the command's output open. The launcher stops the group it started, not every process the member may have made.
 - The tests stand in for the three CLIs with stub programs, which need a POSIX shell and skip elsewhere; they prove the argument lists, the records and the handling of an answer, not the vendors' own behavior.
-- Nothing here routes, ranks or scores a member, and no instruction text tells the root when to ask one.
+- Nothing here routes, ranks or scores a member. The launcher never chooses one; the root does, by the instructions in [What the root does](#what-the-root-does).

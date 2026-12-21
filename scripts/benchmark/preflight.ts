@@ -2,6 +2,7 @@ import { join } from "node:path"
 
 import { Effect, Option, Schema } from "effect"
 
+import { A11Y_OUTPUT, A11Y_PASSED, A11Y_SCRIPT, a11ySession, outputTail } from "./a11y.ts"
 import { isolationViolations, sessionExtras, sessionSettingsText } from "./conditions.ts"
 import { PreflightFailed } from "./errors.ts"
 import type { ConditionPlan, RoundConfig, RunnerDeps } from "./runner.ts"
@@ -11,6 +12,7 @@ import {
   fileExists,
   readTextIfExists,
   removePath,
+  roundCacheDirectory,
   SESSION_FILE,
   SETTINGS_FILE,
   WORKSPACE_DIR,
@@ -33,6 +35,9 @@ export const DEFAULT_PREFLIGHT_MODEL = "haiku"
 
 /** The most turns the preflight session may take: its four steps and the reply, with room to spare. */
 export const PREFLIGHT_MAX_TURNS = 8
+
+/** The turns the axe check's step adds to the allowance, for a starter that has it. */
+const A11Y_EXTRA_TURNS = 2
 /** How long the preflight session may run before it is stopped. */
 export const PREFLIGHT_TIMEOUT_MS = 5 * 60_000
 
@@ -46,15 +51,17 @@ export const PREFLIGHT_PASSED = "passed.txt"
 /**
  * The prompt of the preflight session: four small steps that use what a round's sessions use, the
  * toolchain, the condition's plugin folder, the file tools and the Skill tool. The first three
- * leave a file to check; the stream shows the fourth.
+ * leave a file to check; the stream shows the fourth. With `a11y`, for a starter that has the axe
+ * check, a fifth step runs it (build, browser and scan) and leaves its output to read.
  */
-export const preflightPrompt = (plan: ConditionPlan) =>
+export const preflightPrompt = (plan: ConditionPlan, a11y = false) =>
   [
-    "This is a setup check, not a design task. Do only these four steps, then reply with the word done.",
+    `This is a setup check, not a design task. Do only these ${a11y ? "five" : "four"} steps, then reply with the word done.`,
     "1. With the Bash tool, run: bun --version > bun-version.txt",
     `2. With the Bash tool, run: ls ${plan.setup.pluginDirs.join(" ")} > plugin-listing.txt`,
     "3. With the Write tool, create the file preflight.txt containing exactly: ok",
     `4. With the Skill tool, load the skill ${plan.setup.skill}. Only load it; do not follow it.`,
+    ...(a11y ? [`5. With the Bash tool, run: bun run ${A11Y_SCRIPT} > ${A11Y_OUTPUT} 2>&1`] : []),
   ].join("\n")
 
 /** What the preflight reads in the session's stream, besides what the harness reports. */
@@ -168,10 +175,13 @@ const machineProblems = (options: PreflightOptions) => [
  * Runs one short session of a condition in the same sandbox and with the same settings file as a
  * round's runs, and checks that what a run needs works: the session starts set up (no HolyAgent
  * setup line) and loads its condition alone, no tool call is denied, `bun` runs, the condition's
- * plugin folder reads, the file tools write and the Skill tool loads the condition's skill. It
- * fails with {@link PreflightFailed} naming each cause, before any run spends its allowance on a
- * round that could not be valid. A passed preflight leaves a marker, so a round called again does
- * not repeat it.
+ * plugin folder reads, the file tools write and the Skill tool loads the condition's skill. For a
+ * starter with the axe check (`bun run check:a11y`) the session also starts from an installed copy
+ * of it and runs the check, which builds the app, starts the browser and scans it: it proves the
+ * check runs in the sandbox before a session is told to rely on it. It fails with
+ * {@link PreflightFailed} naming each cause, before any run spends its allowance on a round that
+ * could not be valid. A passed preflight leaves a marker, so a round called again does not repeat
+ * it.
  */
 export const preflightCondition = (
   config: RoundConfig,
@@ -192,14 +202,29 @@ export const preflightCondition = (
     yield* removePath(dir)
     const workspace = join(dir, WORKSPACE_DIR)
     const cache = join(dir, CACHE_DIR)
-    yield* ensureDirectory(workspace)
+    const a11y = yield* a11ySession(config.starter.dir, deps.browser)
+    if (a11y.check) {
+      // The runner's own install, as a run gets it: through the round's shared cache.
+      const shared = roundCacheDirectory(config.out, config.round)
+      yield* ensureDirectory(shared)
+      yield* deps
+        .prepare(config.starter.dir, workspace, shared)
+        .pipe(
+          Effect.mapError((error) => fail([`the starter could not be prepared: ${error.message}`])),
+        )
+    } else yield* ensureDirectory(workspace)
     yield* ensureDirectory(cache)
     const promptFile = join(dir, "prompt.md")
     const settingsFile = join(dir, SETTINGS_FILE)
-    yield* writeText(promptFile, preflightPrompt(plan))
+    yield* writeText(promptFile, preflightPrompt(plan, a11y.check))
     yield* writeText(
       settingsFile,
-      sessionSettingsText(cache, config.toolchainDirs, plan.setup, config.sandboxHosts),
+      sessionSettingsText(
+        cache,
+        [...config.toolchainDirs, ...a11y.readable],
+        plan.setup,
+        config.sandboxHosts,
+      ),
     )
     yield* writeSetupPosture(workspace, plan.setup)
     yield* deps.log(`preflight ${plan.condition}: one short session on ${options.model}`)
@@ -213,8 +238,8 @@ export const preflightCondition = (
         setup: plan.setup,
         timeoutMs: PREFLIGHT_TIMEOUT_MS,
         settingsFile,
-        env: sessionExtras(cache),
-        maxTurns: PREFLIGHT_MAX_TURNS,
+        env: { ...sessionExtras(cache), ...a11y.env },
+        maxTurns: PREFLIGHT_MAX_TURNS + (a11y.check ? A11Y_EXTRA_TURNS : 0),
       })
       .pipe(Effect.mapError((error) => fail([`the session could not start: ${error.message}`])))
     yield* clearSetupPosture(workspace, plan.setup)
@@ -246,6 +271,13 @@ export const preflightCondition = (
     const written = yield* readTextIfExists(join(workspace, "preflight.txt"))
     if (written?.trim() !== "ok")
       problems.push("the Write tool did not create a file in the workspace")
+    if (a11y.check) {
+      const output = yield* readTextIfExists(join(workspace, A11Y_OUTPUT))
+      if (output === undefined || !A11Y_PASSED.test(output))
+        problems.push(
+          `bun run ${A11Y_SCRIPT} did not pass inside the sandbox, so a session could not rely on it (${outputTail(output)}): the browser or the build is not reachable from a sandboxed command`,
+        )
+    }
     const stream = readPreflightStream((yield* readTextIfExists(join(dir, SESSION_FILE))) ?? "")
     if (stream.setupLines.length > 0)
       problems.push(
