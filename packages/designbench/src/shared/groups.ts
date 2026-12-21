@@ -25,14 +25,14 @@ export const GROUPS = [
     label: "Look",
     criteria: ["design-system", "contrast"],
     counts:
-      "The visual system is good and suits the product, every element on the page looks like part of one family (colours, type, shapes, buttons and dialogs match), and text and controls stay readable against what they sit on.",
+      "The visual system has character and suits the product (a palette and type with intent, not a default look), every element on the page looks like part of one family (one set of colours with none out of place, matching type, shapes, buttons and dialogs), and text and controls stay readable against what they sit on.",
   },
   {
     id: "arrangement",
     label: "Layout",
     criteria: ["composition", "layout", "spacing", "hierarchy", "placement", "density"],
     counts:
-      "Where things go: one clear focal point and a reading order that follows the task, aligned edges, even spacing, an obvious ranking of what matters, controls sized and placed where you need them, and a density that fits the job.",
+      "Where things go: one clear focal point and a reading order that follows the task, aligned edges, even spacing, an obvious ranking of what matters, controls sized and placed where you need them, and a density that fits the job, with the screen used and no empty band or sparse area left over.",
   },
   {
     id: "adapts",
@@ -46,7 +46,7 @@ export const GROUPS = [
     label: "Feel",
     criteria: ["interactivity", "motion", "data-feedback"],
     counts:
-      "How it responds: controls react when you hover, focus and press them, motion explains a change without getting in the way, and what you change shows at once, with progress and errors when they apply.",
+      "How it responds: controls react when you hover, focus and press them, motion explains a change without getting in the way (a page or route that loads enters with a short transition), and what you change shows at once, with progress and errors when they apply.",
   },
   {
     id: "brief",
