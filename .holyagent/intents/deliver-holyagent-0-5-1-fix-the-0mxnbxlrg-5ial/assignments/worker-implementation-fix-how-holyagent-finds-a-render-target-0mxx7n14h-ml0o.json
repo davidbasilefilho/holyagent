@@ -1,0 +1,71 @@
+{
+  "id": "assignment-0mxx7n14h-ml0o",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "holyagent:default-writer",
+    "kind": "writer"
+  },
+  "slug": "fix-how-holyagent-finds-a-render-target",
+  "objective": "Fix how HolyAgent finds a render target before it declares one blocked: in the round web-4 benchmark run the root ran `which chromium chromium-browser google-chrome`, launched only /usr/bin/google-chrome with executablePath, which the session sandbox stopped at `process_singleton_posix.cc: socket() failed: Operation not permitted`, concluded 'headless Chrome cannot start in the sandbox', wrote that into every brief and built and reviewed all five visions with writers and code review and no render, while the baseline in the same sandbox launched Playwright's bundled Chromium with chromium.launch() and captured screenshots. Add the behavior as requirements and translate it into every family.",
+  "state": "Running",
+  "scope": [
+    "packages/runtime/src/instructions/requirements/ (the dev-server skill requirements and, if the root needs its own line, the root file that holds R-VISUAL or R-TURN-FIX)",
+    "The same-named files in every family listed in FAMILIES (packages/runtime/src/instructions/families.ts), written per each family's guide.md",
+    "packages/runtime/src/instructions/coverage.ts (one entry per new id per family)",
+    "Generated outputs from `bunx --no-install mise run build` (packages/integrations/*/dist*, .claude-plugin, Codex generated catalogs)"
+  ],
+  "constraints": [
+    "Maintainer (2026-12-21, verbatim): 'tem que melhorar isso', in reply to the web-4 render finding above.",
+    "Load and follow the repository's requirements skill (.claude/skills/requirements/SKILL.md) and the instruction-writing skill for any text a model reads; each family's guide.md is the authority for its wording.",
+    "Keep the change generic across platforms where it applies (web first; terminal and desktop render targets follow the same rule of trying the environment's documented tool before declaring a target blocked) and keep it short: no benchmark-specific wording, no paths of this machine.",
+    "Validation: where the repository has CI, leave the full test suite, builds beyond `mise run build` and repo-wide validation (lint, type-check, format check) to CI; run locally only the targeted tests of what you change (requirements mirror and coverage tests, skill parity tests) and bun fmt on touched files.",
+    "Repository rules (AGENTS.md) apply. Make no version-control writes and no edits under .git/ or .holyagent/; report the changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "A requirement states that before reporting a web render target blocked, the agent tries the browsers the environment provides in order, each with its exact error recorded: a browser the harness or environment documents, then Playwright's own Chromium (require('playwright') and chromium.launch() with no executablePath, or HOLYAGENT_CHROMIUM_PATH when set), then installed system browsers; one failed attempt never blocks the target",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A requirement states that a failed render is a blocker to fix (through the dev-server render target, a launch flag or a different browser) and never a reason to swap the visual route for writers and code review; if every attempt fails, the visual criteria stay Unknown in the report with each attempt and its error, and briefs do not repeat an unverified claim that no browser can start",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every family in FAMILIES carries both requirements in its counterpart file, worded per its guide.md, and coverage.ts has an entry for each new id in every family whose phrase is specific to the behavior",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "`bunx --no-install mise run build` exits 0 and its generated outputs are included; the requirements mirror and id-coverage tests and the skill parity tests pass locally (run the targeted test files, not the full suite)",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Only instruction text, coverage and generated outputs change; no runtime code, benchmark code or unrelated requirement changes",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "files changed",
+    "build exit code",
+    "targeted test results"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations",
+    ".claude-plugin"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-21T11:47:22.865Z"
+  },
+  "createdAt": "2026-12-21T11:47:22.865Z"
+}
