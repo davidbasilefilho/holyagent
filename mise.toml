@@ -152,7 +152,7 @@ run = "bun scripts/update-dependencies.ts --check"
 
 [tasks.benchmark]
 # Starts real Claude Code sessions on the maintainer's login, so it is not part of verify; the guide is docs/benchmark.md.
-description = "Run the frontend benchmark: `run`, `capture` or `view` (arguments go to scripts/benchmark/main.ts; docs/benchmark.md)"
+description = "Run the frontend benchmark: `run`, `capture`, `view` or `agreement` (arguments go to scripts/benchmark/main.ts; docs/benchmark.md)"
 run = "bun scripts/benchmark/main.ts"
 
 [tasks."history:collect"]
