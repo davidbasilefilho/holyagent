@@ -284,6 +284,14 @@ describe("decoding a score file", () => {
     await decoded(withNote({ criterion: "layout", region, widths: [375] }))
   })
 
+  test("accepts a note on the judge's unscrolled 1440 px first view", async () => {
+    const run = aRun("A")
+    run.visions[0]!.elementNotes = [
+      { element: "the band below the board", criterion: "layout", note: "n", widths: [1440] },
+    ] as never
+    await decoded(anEvaluation({ runs: [run] }))
+  })
+
   test("a terminal evaluation is scored on tui-v1, and its notes name terminal sizes, not widths", async () => {
     const withNote = (elementNote: Record<string, unknown>) => {
       const run = aRun("A")

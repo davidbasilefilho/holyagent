@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect"
 
 import { RecordInvalid } from "./errors.ts"
 import { CRITERION_IDS, MAX_SCORE, WEB_RUBRIC } from "./rubrics/web-v1.ts"
-import { VISION_COUNT, WIDTHS } from "./schema.ts"
+import { FIRST_VIEW_WIDTH, VISION_COUNT, WIDTHS } from "./schema.ts"
 import { RUBRICS, rubricsOf, TYPES, typeSpec } from "./types/registry.ts"
 
 const Name = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/))
@@ -168,7 +168,10 @@ export const ElementNote = Schema.Struct({
   // A criterion of the rubric, or the group a person made the note under.
   criterion: Schema.Literals([...CRITERION_IDS, ...GROUP_IDS]),
   note: Text,
-  widths: Schema.optionalKey(Schema.Array(Schema.Literals(WIDTHS)).check(Schema.isMinLength(1))),
+  // A captured width, or the judge's unscrolled desktop first view.
+  widths: Schema.optionalKey(
+    Schema.Array(Schema.Literals([...WIDTHS, FIRST_VIEW_WIDTH])).check(Schema.isMinLength(1)),
+  ),
   // The terminal sizes, as `80x24`, of a type captured in cells; `widths` is a web run's.
   sizes: Schema.optionalKey(
     Schema.Array(Schema.String.check(Schema.isPattern(/^\d+x\d+$/))).check(Schema.isMinLength(1)),
