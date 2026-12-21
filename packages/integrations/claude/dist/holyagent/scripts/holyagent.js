@@ -13369,6 +13369,8 @@ var init_assignment = __esm(() => {
     effort: LaunchEffort,
     tier: optionalKey2(Tier),
     kind: optionalKey2(AgentKind),
+    dispatchedTier: optionalKey2(Tier),
+    raiseReason: optionalKey2(Text),
     intendedLaunch: optionalKey2(IntendedLaunch),
     startedAt: Timestamp,
     finishedAt: optionalKey2(Timestamp),
@@ -13619,6 +13621,11 @@ var NAMESPACE_PREFIX = "holyagent:", CODEX_PREFIX = "holyagent-", agentTypeName 
     model: tier === undefined ? route.model : TIER_MODELS[tier],
     effort: passed ?? (name === undefined ? route.effort : fileEffort)
   };
+}, unexplainedRaise = (specialist) => {
+  const { tier, dispatchedTier, raiseReason } = specialist;
+  if (tier === undefined || dispatchedTier === undefined || raiseReason !== undefined)
+    return;
+  return Tier.literals.indexOf(tier) > Tier.literals.indexOf(dispatchedTier) ? { from: dispatchedTier, to: tier } : undefined;
 };
 var init_launch = __esm(() => {
   init_dist();
@@ -13773,6 +13780,7 @@ var dispatch = (project, assignmentId, now, config, workTree, site = {}) => gen2
     specialist: {
       model: directive.model,
       effort: directive.effort,
+      dispatchedTier: routeFor(assignment.roleTask).tier,
       ...config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch },
       startedAt: now,
       ...workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }
@@ -13844,6 +13852,20 @@ var dispatch = (project, assignmentId, now, config, workTree, site = {}) => gen2
     }
   };
   return { assignment: recorded, assignments: [recorded], registry: bound };
+}), TierRaise, raiseTier = (project, assignmentId, input) => gen2(function* () {
+  const { reason } = yield* decodeInput(TierRaise, input);
+  const assignment = yield* findAssignment(project, assignmentId);
+  if (assignment.state !== "Running" || assignment.specialist === undefined || assignment.specialist.direct === true)
+    return yield* new InvalidTransition({
+      id: assignment.id,
+      state: assignment.specialist?.direct === true ? "Running as direct work" : assignment.state,
+      action: "record a tier reason for"
+    });
+  const raised = {
+    ...assignment,
+    specialist: { ...assignment.specialist, raiseReason: reason }
+  };
+  return { assignment: raised, assignments: [raised] };
 }), Closing, closeAssignment = (project, registry, assignmentId, input, now) => gen2(function* () {
   const closing = yield* decodeInput(Closing, input);
   yield* decodeInput(Timestamp, now);
@@ -13903,6 +13925,7 @@ var init_lifecycle = __esm(() => {
     }),
     Struct({ launched: Literal2(false) })
   ]);
+  TierRaise = Struct({ reason: Text });
   Closing = Struct({
     outcome: Outcome,
     result: Text,
@@ -35732,6 +35755,7 @@ Start independent Assignments together, each writer in its own git worktree from
 - Size a fan-out over a discovered list to the list: join list items that share ownership paths into one Assignment (the other overlap rules above govern the rest).
 - Repeat a round of work until a condition holds, never for a fixed count (discovery until a round finds nothing new). Read each round's reports before deciding the next one, since its Assignments come from them.
 - Give long mechanical work (paging, exporting) to specialists in independent batches; each Assignment names the file its results go to, outside \`.holyagent/\`, and you read that file.
+- Run several agents on the same open-ended question (an unknown cause, a design direction, research with no known path) only when their attempts are independent and take different approaches, since attempts that share an approach repeat each other's miss. Size the count to the distinct approaches the question offers, never to a fixed number, and pick or merge the results on evidence.
 
 ## Gates without CI and project limits
 
@@ -35740,9 +35764,9 @@ When the user states a limit that holds for the project and not only this task, 
 
 ## Routes and agents
 
-Pick a specialist whose agent description fits and whose result you can verify, and launch it under the agent type \`assignment dispatch\` prints. The agent, model and effort it prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. Where an agent type's profile pins its model and effort, choose the agent type whose model and effort fit. An active routing profile accepts only its printed route, and its gate names the route to use. Choose by the task, not by your own model.
+Pick a specialist whose agent description fits and whose result you can verify, and launch it under the agent type \`assignment dispatch\` prints. The agent, model and effort it prints are the launch default, measured for the route: give each task the capability (read-only or writing) it needs, lighter model and effort for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt). Launch heavier than the printed route only for that kind of work or a default attempt that fell short, never from caution alone, and record the reason before the launch with \`holyagent-cli assignment raise <id> --reason "<why>"\`. Fan bounded pieces out to lightweight specialists in parallel; several agents on one open question follow the fan-out bullet under Order of work. Where an agent type's profile pins its model and effort, choose the agent type whose model and effort fit. An active routing profile accepts only its printed route, and its gate names the route to use. Choose by the task, not by your own model.
 
-- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
+- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts. Work that fits a light route goes to it.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
 - A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
 
@@ -48910,6 +48934,8 @@ var assignmentView = (assignment) => present4({
   screen: assignment.screen,
   agent: runnerOf(assignment) ?? undefined,
   launch: launchView(assignment),
+  dispatchedTier: assignment.specialist?.dispatchedTier,
+  raiseReason: assignment.specialist?.raiseReason,
   startedAt: assignment.specialist?.startedAt,
   finishedAt: assignment.specialist?.finishedAt,
   result: assignment.result,
@@ -49073,6 +49099,8 @@ var VCS_COMMANDS = [
   }
 ];
 
+init_lifecycle();
+init_dist();
 init_host2();
 init_route2();
 
@@ -49156,7 +49184,9 @@ var recordedLaunch = (launch) => {
       ...specialist.tier === undefined ? {} : { tier: specialist.tier },
       ...specialist.kind === undefined ? {} : { kind: specialist.kind }
     });
-    return `holyagent: recorded agent ${agentId} for ${id}.`;
+    const recorded = `holyagent: recorded agent ${agentId} for ${id}.`;
+    const raised = unexplainedRaise(specialist);
+    return raised === undefined ? recorded : `${recorded} It launched on the ${raised.to} tier, above the ${raised.from} agent dispatch printed, and no reason is recorded. Launch above the dispatched tier only for a heavy case or a default attempt that fell short, never from caution alone: record the reason with \`holyagent-cli assignment raise ${id} --reason "<why>"\`, or stop it and launch the dispatched agent.`;
   });
   return (launch.waitMs === undefined ? attempt : attempt.pipe(timeout2(launch.waitMs))).pipe(catch_2((error) => {
     const { tag } = describeFailure2(error);
@@ -49164,6 +49194,8 @@ var recordedLaunch = (launch) => {
     return succeed6(`holyagent: could not record the launch of ${id} (${tag}). ${next}`);
   }));
 };
+
+init_args();
 
 init_src();
 init_dist();
@@ -49800,6 +49832,7 @@ var reportsNotes = (words) => words.journal === undefined ? [] : [
 var RECORD_USAGE = "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)";
 var CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]";
 var LIST_USAGE = "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]";
+var RAISE_USAGE = "assignment raise <id> --reason <text>";
 var REPORTS_USAGE = "assignment reports <journal.jsonl>";
 var ASSIGNMENT_COMMANDS = [
   {
@@ -49872,6 +49905,29 @@ var ASSIGNMENT_COMMANDS = [
     positionals: 1,
     core: true,
     run: coreCommand("assignment record")
+  },
+  {
+    path: ["assignment", "raise"],
+    usage: RAISE_USAGE,
+    summary: "Record why a Running Assignment launches above the tier dispatch printed, before the launch",
+    notes: [
+      "the agent and tier dispatch prints are the launch default: a higher tier needs one of the heavy cases (a design with trade-offs across components, a subtle cross-cutting bug the default tier could not resolve, a review where a miss is costly) or a default attempt that fell short, never caution alone",
+      "the reason is kept on the Assignment beside the dispatched and the launched tier; without it the launch hook says so when the launch is above the dispatched tier. It only informs and blocks nothing; a repeat replaces the reason",
+      "only a Running Assignment with a specialist can take one; direct work has no launch"
+    ],
+    flags: { reason: "string" },
+    positionals: 1,
+    run: (call) => gen2(function* () {
+      const reason = yield* requiredFlag(call.args, "reason", RAISE_USAGE);
+      const id = call.args.positionals[0] ?? "";
+      const { assignment } = yield* call.update((snapshot) => raiseTier(snapshot.project, id, { reason }));
+      return present4({
+        id: assignment.id,
+        state: assignment.state,
+        dispatchedTier: assignment.specialist?.dispatchedTier,
+        raiseReason: assignment.specialist?.raiseReason
+      });
+    })
   },
   {
     path: ["assignment", "close"],
@@ -59367,7 +59423,7 @@ var HOOK_COMMANDS = [
     return recordStarted.pipe(andThen2(rootFileReadable(call.env)), flatMap2((readable) => start(rootCore(payload, call.env, !readable))));
   }),
   hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when a newer version of the plugin is installed than the one the session started with (the newest version folder beside the plugin folder in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per newer version; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root whose version did not change", (payload, call) => rootRulesReply(payload, call.env).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
-  hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so; on failure ask the root to record it; nothing for any other launch", (payload, call) => recordedLaunch({
+  hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so, adding that no reason is recorded when the tier is above the one dispatch printed; on failure ask the root to record it; nothing for any other launch", (payload, call) => recordedLaunch({
     prompt: payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined,
     type: payload.tool_input?.subagent_type,
     effort: payload.tool_input?.effort,

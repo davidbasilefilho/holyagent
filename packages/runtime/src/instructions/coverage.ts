@@ -2208,6 +2208,10 @@ const SKILL_MOVES_SHARED = {
     section: "skills/orchestration/SKILL.md",
     phrase: "When human-facing prose needs an independent read",
   },
+  "R-FANOUT": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "only when their attempts are independent and take different approaches",
+  },
   "R-MERGE-METHOD": {
     section: "skills/version-control/SKILL.md",
     phrase:
@@ -2334,11 +2338,11 @@ const SKILL_MOVES_KIMI = {
   "R-EFFORT": { section: "skills/orchestration/SKILL.md", phrase: "heavier for open-ended work" },
   "R-ROUTE": {
     section: "skills/orchestration/SKILL.md",
-    phrase: "Pick a specialist whose agent description fits and whose result you can verify",
+    phrase: "several agents on one open question follow the fan-out bullet",
   },
   "R-TIERS": {
     section: "skills/orchestration/SKILL.md",
-    phrase: "Light routes take mechanical and read-only work",
+    phrase: "Work that fits a light route goes to it",
   },
 } as const satisfies Record<string, Coverage>
 
@@ -2360,11 +2364,11 @@ const SKILL_MOVES: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> 
     },
     "R-ROUTE": {
       section: "skills/orchestration/SKILL.md",
-      phrase: "Choose the tier by the task, not by your own model",
+      phrase: "Several agents on one open question follow the fan-out bullet",
     },
     "R-TIERS": {
       section: "skills/orchestration/SKILL.md",
-      phrase: "`heavy` is for work that really needs it",
+      phrase: "Launch above that tier only for a heavy case above",
     },
   },
   "gpt-6": {
@@ -2381,11 +2385,11 @@ const SKILL_MOVES: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> 
     "R-EFFORT": { section: "skills/orchestration/SKILL.md", phrase: "heavier for open-ended work" },
     "R-ROUTE": {
       section: "skills/orchestration/SKILL.md",
-      phrase: "Pick a specialist whose agent description fits and whose result you can verify",
+      phrase: "several agents on one open question follow the fan-out bullet",
     },
     "R-TIERS": {
       section: "skills/orchestration/SKILL.md",
-      phrase: "Light routes take mechanical and read-only work",
+      phrase: "Work that fits a light route goes to it",
     },
   },
   "gpt-6.2": {
@@ -2402,11 +2406,11 @@ const SKILL_MOVES: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> 
     "R-EFFORT": { section: "skills/orchestration/SKILL.md", phrase: "heavier for open-ended work" },
     "R-ROUTE": {
       section: "skills/orchestration/SKILL.md",
-      phrase: "Pick a specialist whose agent description fits and whose result you can verify",
+      phrase: "several agents on one open question follow the fan-out bullet",
     },
     "R-TIERS": {
       section: "skills/orchestration/SKILL.md",
-      phrase: "Light routes take mechanical and read-only work",
+      phrase: "Work that fits a light route goes to it",
     },
   },
   "kimi-k3.1": {

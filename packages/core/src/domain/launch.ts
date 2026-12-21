@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 
+import type { Specialist } from "./assignment.ts"
 import type { AgentHost } from "./host.ts"
 import {
   type AgentKind,
@@ -8,7 +9,7 @@ import {
   BASE_AGENT_EFFORT,
   LaunchEffort,
   type Route,
-  type Tier,
+  Tier,
   TIER_MODELS,
 } from "./route.ts"
 import type { SpecialistEntry } from "./specialists.ts"
@@ -92,4 +93,27 @@ export const launchProfile = (
     model: tier === undefined ? route.model : TIER_MODELS[tier],
     effort: passed ?? (name === undefined ? route.effort : fileEffort),
   }
+}
+
+/** A launch above the tier dispatch printed: the tier it printed and the tier that ran. */
+export interface TierRaiseFound {
+  readonly from: Tier
+  readonly to: Tier
+}
+
+/**
+ * The move to a higher tier that a recorded launch made with no reason recorded for it, which the
+ * root is told about; nothing for a launch at the dispatched tier or below it, for one whose reason
+ * is recorded, and for a record that lacks either tier (an older one, or a launch recorded without
+ * its agent type), since nothing can be compared there.
+ */
+export const unexplainedRaise = (
+  specialist: Pick<Specialist, "tier" | "dispatchedTier" | "raiseReason">,
+): TierRaiseFound | undefined => {
+  const { tier, dispatchedTier, raiseReason } = specialist
+  if (tier === undefined || dispatchedTier === undefined || raiseReason !== undefined)
+    return undefined
+  return Tier.literals.indexOf(tier) > Tier.literals.indexOf(dispatchedTier)
+    ? { from: dispatchedTier, to: tier }
+    : undefined
 }

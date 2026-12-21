@@ -8,6 +8,8 @@ import { agentTypeName, launchProfile, passedEffort } from "@holyagent/core/doma
 import { Effect, Schema } from "effect"
 
 import { recordedLaunch } from "../src/cli/agent-launch.ts"
+import { StdinMissing } from "../src/cli/errors.ts"
+import { run } from "../src/cli/program.ts"
 import { launchOfAssignment } from "../src/domain/assignment.ts"
 import { BASE_AGENT_EFFORT, routeFor, TIER_MODELS, tierOfModel } from "../src/domain/route.ts"
 import { LaunchNote } from "../src/state/launches.ts"
@@ -188,7 +190,7 @@ describe("the launch hook records what the launch ran as", () => {
 
     const note = await launched(started.prompt, "holyagent:heavy-reader", "xhigh", "agent-heavy")
 
-    expect(note).toBe(`holyagent: recorded agent agent-heavy for ${started.assignment.id}.`)
+    expect(note).toStartWith(`holyagent: recorded agent agent-heavy for ${started.assignment.id}.`)
     const found = await shown(ctx, started.assignment.id)
     expect(found.specialist).toMatchObject({
       agentId: "agent-heavy",
@@ -267,6 +269,95 @@ describe("the launch hook records what the launch ran as", () => {
     )
 
     expect(String((failure as { message?: unknown }).message)).toContain("heavy-writer")
+  })
+})
+
+/** The agent CLI in the test project, as the root runs it. */
+const holy = (...argv: Array<string>) =>
+  Effect.runPromise(
+    run(
+      argv,
+      {
+        cwd: folder,
+        env: env(),
+        stdin: Effect.fail(new StdinMissing({ reason: "no stdin in this test" })),
+      },
+      "agent",
+    ),
+  )
+
+describe("a launch above the tier dispatch printed", () => {
+  // Reviewer.code is dispatched as a default-tier agent.
+  const recordedLine = (id: string, agent: string) =>
+    `holyagent: recorded agent ${agent} for ${id}.`
+
+  test("with no reason recorded, the hook tells the root and the record keeps both tiers", async () => {
+    const ctx = await context()
+    await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
+    const started = await dispatched(ctx)
+    const { id } = started.assignment
+
+    const note = await launched(started.prompt, "holyagent:heavy-reader", "high", "agent-heavy")
+
+    expect(note).toStartWith(recordedLine(id, "agent-heavy"))
+    expect(note).toContain("heavy tier")
+    expect(note).toContain("default")
+    expect(note).toContain(`assignment raise ${id} --reason`)
+    expect((await shown(ctx, id)).specialist).toMatchObject({
+      agentId: "agent-heavy",
+      tier: "heavy",
+      dispatchedTier: "default",
+    })
+  })
+
+  test("with the reason recorded before the launch, the hook only records the agent", async () => {
+    const ctx = await context()
+    await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
+    const started = await dispatched(ctx)
+    const { id } = started.assignment
+
+    const raised = await holy("assignment", "raise", id, "--reason=a review where a miss is costly")
+    expect(raised.code, raised.stdout + raised.stderr).toBe(0)
+    const note = await launched(started.prompt, "holyagent:heavy-reader", "high", "agent-heavy")
+
+    expect(note).toBe(recordedLine(id, "agent-heavy"))
+    expect((await shown(ctx, id)).specialist).toMatchObject({
+      tier: "heavy",
+      dispatchedTier: "default",
+      raiseReason: "a review where a miss is costly",
+    })
+  })
+
+  test("a launch at the dispatched tier or below it says nothing more", async () => {
+    const ctx = await context()
+    await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
+    const same = await dispatched(ctx)
+    const lower = await dispatched(ctx, { objective: "Check the lexer" })
+
+    expect(await launched(same.prompt, "holyagent:default-reader", "high", "agent-same")).toBe(
+      recordedLine(same.assignment.id, "agent-same"),
+    )
+    expect(await launched(lower.prompt, "holyagent:light-reader", "high", "agent-lower")).toBe(
+      recordedLine(lower.assignment.id, "agent-lower"),
+    )
+  })
+
+  test("a reason is recorded for a Running Assignment only", async () => {
+    const ctx = await context()
+    await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
+    const planned = await Effect.runPromise(
+      assignment.create(ctx, {
+        roleTask: "Reviewer.code",
+        objective: "Check the parser",
+        criteria: [{ text: "reviewed", blocking: true, dimension: "behavior" }],
+      } as never),
+    )
+
+    const refused = await holy("assignment", "raise", planned.id, "--reason=a costly review")
+
+    expect(refused.code).not.toBe(0)
+    expect(refused.stdout + refused.stderr).toContain("InvalidTransition")
+    expect((await shown(ctx, planned.id)).specialist).toBeUndefined()
   })
 })
 

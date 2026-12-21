@@ -90,9 +90,10 @@ export type Acceptance = typeof Acceptance.Type
  * The specialist an Assignment runs on. The agent id is known once the launch is recorded. Direct
  * work, which the root does itself, has none: `direct` marks it, and `model` and `effort` are the
  * route's pins, not a launch. A recorded launch holds what it really ran as: its `model` (opus
- * included) and `effort`, and the `tier` and `kind` of its base agent. A record from before
- * launches were kept this way, and a launch recorded without its agent type, has no tier or kind,
- * which reads as unknown.
+ * included) and `effort`, and the `tier` and `kind` of its base agent, next to the `dispatchedTier`
+ * the dispatch printed and the reason for a launch above it. A record from before launches were
+ * kept this way, and a launch recorded without its agent type, has no tier or kind, which reads as
+ * unknown.
  */
 export const Specialist = Schema.Struct({
   agentId: Schema.optionalKey(AgentId),
@@ -103,6 +104,13 @@ export const Specialist = Schema.Struct({
   tier: Schema.optionalKey(Tier),
   /** The kind of the base agent the launch ran as; absent when unknown. */
   kind: Schema.optionalKey(AgentKind),
+  /**
+   * The tier of the agent `assignment dispatch` printed, kept beside the launched `tier` so a
+   * launch above it shows; absent in a record from before it was kept.
+   */
+  dispatchedTier: Schema.optionalKey(Tier),
+  /** Why the launch moves above the dispatched tier, recorded by `assignment raise`. */
+  raiseReason: Schema.optionalKey(Text),
   /** The requested route is not an observed host model. */
   intendedLaunch: Schema.optionalKey(IntendedLaunch),
   startedAt: Timestamp,

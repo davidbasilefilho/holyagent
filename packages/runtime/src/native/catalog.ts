@@ -101,6 +101,11 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "assignment show": supported(assignment.schemas.show, assignment.show),
   "assignment list": supported(assignment.schemas.list, assignment.list),
   "assignment snooze": reminderApproval,
+  "assignment raise": {
+    kind: "unsupported",
+    reason:
+      "Recording why a launch goes above the dispatched tier is a CLI step beside the launch; run `holyagent-cli assignment raise`.",
+  },
   plan: supported(overviewSchemas.plan, plan),
   status: supported(
     overviewSchemas.status,

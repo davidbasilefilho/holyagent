@@ -125,6 +125,8 @@ export const assignmentView = (assignment: Assignment) =>
     screen: assignment.screen,
     agent: runnerOf(assignment) ?? undefined,
     launch: launchView(assignment),
+    dispatchedTier: assignment.specialist?.dispatchedTier,
+    raiseReason: assignment.specialist?.raiseReason,
     startedAt: assignment.specialist?.startedAt,
     finishedAt: assignment.specialist?.finishedAt,
     result: assignment.result,

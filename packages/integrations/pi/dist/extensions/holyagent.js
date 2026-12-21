@@ -15413,6 +15413,8 @@ var Specialist = Struct({
   effort: LaunchEffort,
   tier: optionalKey2(Tier),
   kind: optionalKey2(AgentKind),
+  dispatchedTier: optionalKey2(Tier),
+  raiseReason: optionalKey2(Text),
   intendedLaunch: optionalKey2(IntendedLaunch),
   startedAt: Timestamp,
   finishedAt: optionalKey2(Timestamp),
@@ -15887,6 +15889,12 @@ var launchProfile = (route, facts, known) => {
     effort: passed ?? (name === undefined ? route.effort : fileEffort)
   };
 };
+var unexplainedRaise = (specialist) => {
+  const { tier, dispatchedTier, raiseReason } = specialist;
+  if (tier === undefined || dispatchedTier === undefined || raiseReason !== undefined)
+    return;
+  return Tier.literals.indexOf(tier) > Tier.literals.indexOf(dispatchedTier) ? { from: dispatchedTier, to: tier } : undefined;
+};
 
 init_dist();
 
@@ -16038,6 +16046,7 @@ var dispatch = (project, assignmentId, now, config, workTree, site = {}) => gen2
     specialist: {
       model: directive.model,
       effort: directive.effort,
+      dispatchedTier: routeFor(assignment.roleTask).tier,
       ...config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch },
       startedAt: now,
       ...workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }
@@ -16123,6 +16132,7 @@ var record2 = (project, registry, assignmentId, input) => gen2(function* () {
   };
   return { assignment: recorded, assignments: [recorded], registry: bound };
 });
+var TierRaise = Struct({ reason: Text });
 var Closing = Struct({
   outcome: Outcome,
   result: Text,
@@ -41060,7 +41070,9 @@ var recordedLaunch = (launch) => {
       ...specialist.tier === undefined ? {} : { tier: specialist.tier },
       ...specialist.kind === undefined ? {} : { kind: specialist.kind }
     });
-    return `holyagent: recorded agent ${agentId} for ${id}.`;
+    const recorded = `holyagent: recorded agent ${agentId} for ${id}.`;
+    const raised = unexplainedRaise(specialist);
+    return raised === undefined ? recorded : `${recorded} It launched on the ${raised.to} tier, above the ${raised.from} agent dispatch printed, and no reason is recorded. Launch above the dispatched tier only for a heavy case or a default attempt that fell short, never from caution alone: record the reason with \`holyagent-cli assignment raise ${id} --reason "<why>"\`, or stop it and launch the dispatched agent.`;
   });
   return (launch.waitMs === undefined ? attempt : attempt.pipe(timeout2(launch.waitMs))).pipe(catch_2((error) => {
     const { tag } = describeFailure(error);
@@ -41950,6 +41962,10 @@ var CAPABILITIES2 = {
   "assignment show": supported(schemas.show, show),
   "assignment list": supported(schemas.list, list),
   "assignment snooze": reminderApproval,
+  "assignment raise": {
+    kind: "unsupported",
+    reason: "Recording why a launch goes above the dispatched tier is a CLI step beside the launch; run `holyagent-cli assignment raise`."
+  },
   plan: supported(schemas5.plan, plan),
   status: supported(schemas5.status, (context, input) => status(context, input).pipe(map5((snapshot) => statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip })))),
   reconcile: supported(schemas5.reconcile, (context, input) => reconcile(context, input).pipe(map5((rows) => reconcileRows(rows, wordsFor(context.host))))),

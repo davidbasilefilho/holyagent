@@ -1,10 +1,13 @@
+import { raiseTier } from "@holyagent/core/domain/lifecycle.ts"
 import { Effect } from "effect"
 
 import { CLAUDE_WORDS, type HostWords } from "../domain/host.ts"
 import { RoleTask } from "../domain/route.ts"
 import { launchTransition } from "./agent-launch.ts"
+import { requiredFlag } from "./args.ts"
 import { coreCommand } from "./core.ts"
 import type { Call, Command } from "./types.ts"
+import { present } from "./views.ts"
 
 // The launch transition lives apart from the command table so the Pi extension, which runs on
 // Node inside Pi, records launches without loading the commands.
@@ -97,6 +100,8 @@ const CLOSE_USAGE =
 const LIST_USAGE =
   "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]"
 
+const RAISE_USAGE = "assignment raise <id> --reason <text>"
+
 const REPORTS_USAGE = "assignment reports <journal.jsonl>"
 
 /** Records the launch of a Running Assignment under the state lock (see {@link launchTransition}). */
@@ -185,6 +190,33 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     positionals: 1,
     core: true,
     run: coreCommand("assignment record"),
+  },
+  {
+    path: ["assignment", "raise"],
+    usage: RAISE_USAGE,
+    summary:
+      "Record why a Running Assignment launches above the tier dispatch printed, before the launch",
+    notes: [
+      "the agent and tier dispatch prints are the launch default: a higher tier needs one of the heavy cases (a design with trade-offs across components, a subtle cross-cutting bug the default tier could not resolve, a review where a miss is costly) or a default attempt that fell short, never caution alone",
+      "the reason is kept on the Assignment beside the dispatched and the launched tier; without it the launch hook says so when the launch is above the dispatched tier. It only informs and blocks nothing; a repeat replaces the reason",
+      "only a Running Assignment with a specialist can take one; direct work has no launch",
+    ],
+    flags: { reason: "string" },
+    positionals: 1,
+    run: (call) =>
+      Effect.gen(function* () {
+        const reason = yield* requiredFlag(call.args, "reason", RAISE_USAGE)
+        const id = call.args.positionals[0] ?? ""
+        const { assignment } = yield* call.update((snapshot) =>
+          raiseTier(snapshot.project, id, { reason }),
+        )
+        return present({
+          id: assignment.id,
+          state: assignment.state,
+          dispatchedTier: assignment.specialist?.dispatchedTier,
+          raiseReason: assignment.specialist?.raiseReason,
+        })
+      }),
   },
   {
     path: ["assignment", "close"],
