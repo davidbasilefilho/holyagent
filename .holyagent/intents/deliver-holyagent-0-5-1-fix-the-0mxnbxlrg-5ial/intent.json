@@ -128,7 +128,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged to dev: #403, #405, #408, #409, #410, #411, #412. Open: #413 council launcher (CI pending; merge when green). Judge calibration: web-v4/judge-web-v5 re-judge of web-4 gave 8 of 20 cells (web-v3 had 10), recorded on feat/benchmark-judge-web-v5 (local); writer assignment-0mxxf2z8h-vouj is drafting web-v5/judge-web-v6 (Layout by content density, lighter Feel), then re-judge, agreement and PR. Next: council instruction text in the six families, second docs stage (root and scripts layout), round web-5 on visions-v2. The dev to main release PR waits for the maintainer.",
+  "status": "Open PRs to dev (merge when green and clean): #413 council launcher (telemetry fix pushed), #414 web-design route-change exit, #415 judge web-v5/judge-web-v6 (Layout by content density; Feel no lighter than web-v3, per the maintainer) with the web-v4 re-judge record. No re-judge of web-4 (maintainer: go straight to the next round). Next: once #414 is on dev, run round 2026-12-web-5 (visions-v2, opus high, one repeat, --detach, keep the session busy until the runner ends), judge it blind on web-v5, record it; then council instructions in six families, the root/scripts layout stage, and the dev to main release PR, which waits for the maintainer.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
