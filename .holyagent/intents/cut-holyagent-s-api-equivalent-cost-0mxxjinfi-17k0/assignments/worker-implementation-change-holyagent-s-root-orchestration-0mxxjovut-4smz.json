@@ -1,0 +1,84 @@
+{
+  "id": "assignment-0mxxjovut-4smz",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Worker.implementation",
+    "kind": "writer"
+  },
+  "slug": "change-holyagent-s-root-orchestration",
+  "objective": "Change HolyAgent's root, orchestration and specialist instructions so that work costs fewer turns, less time and less API-equivalent spend without losing review, delegation or evidence (proposals P1, P3, P5, P7 and P9 of the web-4 cost analysis, which the maintainer approved: \"Todas, P1–P10\").",
+  "state": "Running",
+  "scope": [
+    "Read /tmp/claude-0/s/524566509227/scratchpad/cost-analysis.md sections 1, 4 (C1, C2, C5, C7, C9) and 5 (P1, P3, P5, P7, P9) first: they give the log evidence and the instruction lines at fault.",
+    "P1: size independent review by the cost of a miss and batch it. For sibling items sharing criteria (variants, endpoints, screens), each writer runs the applicable design or test checklist itself; one independent reviewer judges the set together at the depth orchestration already defines (Exploration for prototypes and variants, Routine for shipping code, Critical keeps per-item review), on renders when the work renders (Reviewer.visual) and code otherwise. Only supported blockers go back, to the writer that built the item (resume it), and a fresh writer takes over only when that writer is gone. The review brief carries the depth. Touch the orchestration Review section, dev-server's independent visual review line and the root's independent-review line.",
+    "P3: when plan shows two or more Assignments that belong together (parallel writers, writer then its review, review then repair) on a host with a workflow tool, run them as one workflow, so the root wakes once with the results instead of once per agent. The orchestration skill already says this; make the root's own rule point to it instead of to direct agent launches. On a host without workflows, batch launches keep the same order.",
+    "P5: shell calls an auto-approver can read: join steps with && and pipes, avoid for loops and heredocs where an auto-approve mode refuses them, and after a refusal run the steps as plain separate commands. When writes outside the project are blocked, use one git-ignored folder inside the project for throwaway files and remove it at the end; the rule's aim (nothing left in the project, nothing picked up by its gates) stays.",
+    "P7: the root runs no probes and builds no tools: browser attempts, harnesses and data checks go to a light Worker.operations or Worker.validation, and the root judges the evidence.",
+    "P9: trim the text every specialist call carries: move rules a specialist needs only in some situations into the skills that hold those situations, and keep the per-call base short. Measure the specialist base prompt size before and after (characters of each generated agent file under packages/integrations/claude/dist/holyagent/agents) and report both.",
+    "Another writer is changing CLI command lines for close, dispatch, record and render detection in parallel; do not edit those command lines. A third writer is changing the design skills (web, tui, desktop, mobile); do not edit those skills."
+  ],
+  "constraints": [
+    "Validation runs in CI; run locally only the targeted tests of what you change (requirements, instructions, coverage, plugin, bundle, budget and the integration tests), showing each new test fails before the change and passes after.",
+    "Keep what makes HolyAgent HolyAgent: root ownership, Intents and Assignments as durable state, scoped specialists with tier routing, independent review where risk warrants it, evidence-based acceptance, the design skills and their visual checks.",
+    "Each change works for any task and any harness family, not tuned to the design benchmark.",
+    "Use the repository requirements skill (.claude/skills/requirements/SKILL.md): requirement first, every family translated per its guide.md, coverage.ts entries, scaffold for new files. Apply the instruction-writing skill to text a model reads. Mind the Pi session-start context budget (about 150 characters of headroom on the root core), so prefer skills and references over root text.",
+    "Rebuild the generated plugin with bunx --no-install mise run build. Make no version-control writes (no commit, stash, checkout or branch) and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "P1, P3, P5 and P7 are stated as requirements and translated in all six families, each covered in coverage.ts",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "P9: the generated specialist agent files are smaller, with before and after sizes, and every moved rule still loads in the situation it applies to",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No trait of HolyAgent is removed: independent review, delegation, Intents and Assignments, evidence-based acceptance and the visual checks all remain, stated for any task and harness",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "requirements, instructions, coverage, plugin, bundle and budget tests pass, and the build is regenerated",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "bun check, bun lint and bun fmt --check pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file",
+    "sizes"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests",
+    "packages/integrations",
+    "packages/runtime/src/setup/codex",
+    "docs/guide",
+    "docs/reference"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1",
+    "c2",
+    "c3"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T17:24:44.741Z"
+  },
+  "createdAt": "2026-12-21T17:24:44.741Z"
+}
