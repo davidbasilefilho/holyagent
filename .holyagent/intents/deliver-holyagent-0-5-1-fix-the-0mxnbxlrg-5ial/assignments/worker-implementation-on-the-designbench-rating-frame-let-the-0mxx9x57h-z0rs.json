@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mxx9x57h-z0rs",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of area selection on the designbench rating frame",
+    "kind": "writer"
+  },
+  "slug": "on-the-designbench-rating-frame-let-the",
+  "objective": "On the designbench rating frame, let the person draw an area with the same button that picks a component with one click, without conflict. The maintainer, rating round web-4: \"pra eu clicar e segurar pra selecionar uma area tem que ser com o mesmo botão que seleciona os outros com só um click sem conflito\". Today (packages/designbench/src/frame/agent.ts, Gestures section, and frame/protocol.ts: HOLD_MS, DRAG_PX, drawsAreaOnDrag, kindOf) a right click picks the component at once through the contextmenu event, while drawing an area takes a left press that is dragged or held; a quick left click uses the design. So the one-click picker (right button) cannot draw an area.",
+  "state": "Running",
+  "scope": [
+    "Make a right-button press that moves more than DRAG_PX draw an area (the same box and pick flow a left drag uses), and a right-button press released in place pick the component or the whole page exactly as today, once, never twice (contextmenu and pointerup must not both pick), with the browser's context menu suppressed on the frame.",
+    "Keep every existing gesture working: a quick left click and scroll use the design, a left drag or hold draws or picks, Alt arms, Alt+Enter picks from the keyboard, a finger's long press still annotates, and a press that starts on a control keeps the design's own drag for the left button. Consider Ctrl+click on macOS, which browsers report as a context menu with button 0, and say how it behaves.",
+    "Update the gesture comments in agent.ts and protocol.ts and any on-page or docs help text that describes the gestures (search the designbench routes and components for the hint text)."
+  ],
+  "constraints": [
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "Validation runs in CI: locally, run only the targeted designbench tests of what you change, showing a new test fails before the change and passes after; leave the full suite and repo-wide checks to CI. Run `bunx --no-install mise run fmt` on changed files. If the frame can be exercised in Playwright's Chromium (`chromium.launch()`, already installed) with a quick script outside the project, do so and report what you saw; do not install browsers.",
+    "Follow AGENTS.md (JSDoc on exported symbols, Elysia-style naming and tests; the frame script runs in the browser).",
+    "Make no commits, pushes or branch changes and no edits under .git or .holyagent; report every changed path, because the root commits.",
+    "Bun 1.5 and mise may be missing from PATH; the launch message names the folder that holds them."
+  ],
+  "criteria": [
+    {
+      "text": "A right-button press dragged past DRAG_PX draws an area and a right-button press released in place picks the component or page once, with no context menu shown.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Left click, left drag and hold, Alt, Alt+Enter and touch long press behave as before.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Tests that fail without the change cover the right-button drag drawing an area and the right-button click picking once; targeted tests pass.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Gesture comments and help text describe the new behavior, and nothing outside the gesture change is touched.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "."
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T12:51:13.950Z"
+  },
+  "createdAt": "2026-12-21T12:51:13.950Z"
+}
