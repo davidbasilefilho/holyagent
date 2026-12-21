@@ -460,30 +460,71 @@ export const StreamSlice = Schema.Struct({
 /** What the session's stream spent in one stretch of it. */
 export type StreamSlice = typeof StreamSlice.Type
 
+/** What one model spent in a session: tokens and the cost the session reported for it. */
+export const ModelSpend = Schema.Struct({
+  input: Amount,
+  output: Amount,
+  cacheCreation: Amount,
+  cacheRead: Amount,
+  /** Null when the stream gave no cost for the model (a session that wrote no result). */
+  costUsd: Schema.NullOr(Amount),
+  /**
+   * The cache writes with a 5-minute lifetime, priced at the 5-minute rate; absent in older
+   * records.
+   */
+  cacheCreation5m: Schema.optionalKey(Amount),
+  /** The cache writes with a 1-hour lifetime, which list at a higher price; absent in older records. */
+  cacheCreation1h: Schema.optionalKey(Amount),
+  /** The part of `output` spent thinking, when the session reported it. */
+  thinking: Schema.optionalKey(Amount),
+  /**
+   * The part of `output` the stream does not show: a subagent's messages carry only their first
+   * usage, so its output is known only in the session's total.
+   */
+  outputNotInStream: Schema.optionalKey(Amount),
+})
+/** What one model spent in a session. */
+export type ModelSpend = typeof ModelSpend.Type
+
+/** How many model calls the main agent made and how many its subagents made (unique message ids). */
+export const Calls = Schema.Struct({ root: Amount, subagent: Amount })
+/** The model calls of a session, by who made them. */
+export type Calls = typeof Calls.Type
+
 /** What `metrics.json` says of a whole session, as telemetry carries it beside the records. */
 export const StreamTotals = Schema.Struct({
   costUsd: Schema.NullOr(Amount),
   tokens: Tokens,
   /** Spend by model id, subagents' models included. */
-  models: Names(
-    Schema.Struct({
-      input: Amount,
-      output: Amount,
-      cacheCreation: Amount,
-      cacheRead: Amount,
-      costUsd: Schema.NullOr(Amount),
-    }),
-  ),
+  models: Names(ModelSpend),
   turns: Amount,
   wakes: Amount,
-  durationMs: Schema.NullOr(Amount),
+  /** The session's wall time, from its start to its end; absent in older records. */
+  wallMs: Schema.optionalKey(Schema.NullOr(Amount)),
+  /**
+   * The time the main agent was active: the sum of every result's own duration; absent in older
+   * records.
+   */
+  rootActiveMs: Schema.optionalKey(Schema.NullOr(Amount)),
+  /**
+   * The wall time minus the active time: the main agent waiting for agents and tools; absent in
+   * older records.
+   */
+  waitMs: Schema.optionalKey(Schema.NullOr(Amount)),
+  /** Older records name the summed result duration this way; read it as `rootActiveMs`. */
+  durationMs: Schema.optionalKey(Schema.NullOr(Amount)),
   apiMs: Schema.NullOr(Amount),
+  calls: Schema.optionalKey(Calls),
   subagents: Schema.Struct({
     spawned: Amount,
     completed: Amount,
     failed: Amount,
     stopped: Amount,
     unfinished: Amount,
+    /** Resumes of an agent that had finished, after the first spawn. */
+    resumed: Schema.optionalKey(Amount),
+    /** Resumes the session refused, which started nothing. */
+    resumeFailed: Schema.optionalKey(Amount),
   }),
   permissionDenials: Amount,
   /** Absent when the stream could not be timed. */
@@ -557,7 +598,15 @@ export const Aggregate = Schema.Struct({
     wakes: Amount,
     subagentsSpawned: Amount,
     permissionDenials: Amount,
-    durationMs: Amount,
+    /** The sum of the runs' wall times; absent in a summary written before they were recorded. */
+    wallMs: Schema.optionalKey(Amount),
+    /** The sum of the time the main agents were active; absent in an older summary. */
+    rootActiveMs: Schema.optionalKey(Amount),
+    /** The sum of the time the main agents waited; absent in an older summary. */
+    waitMs: Schema.optionalKey(Amount),
+    /** An older summary names the sum of the result durations this way; it is `rootActiveMs`. */
+    durationMs: Schema.optionalKey(Amount),
+    calls: Schema.optionalKey(Calls),
     idleMs: Amount,
   }),
   /** The records of the runs together; durations are over all of their records. */

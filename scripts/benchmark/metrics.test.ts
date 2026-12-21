@@ -56,8 +56,22 @@ describe("what a session's stream measures", () => {
   test("the spend of every model counts, subagents' included, and the tokens are their sum", () => {
     const summary = parseSession(assistant("m1", "claude-opus") + result({ modelUsage }))
     expect(summary.metrics.models).toEqual({
-      "claude-opus": { input: 100, output: 200, cacheCreation: 300, cacheRead: 4000, costUsd: 8 },
-      "claude-haiku": { input: 1, output: 2, cacheCreation: 4, cacheRead: 30, costUsd: 2 },
+      "claude-opus": {
+        input: 100,
+        output: 200,
+        cacheCreation: 300,
+        cacheRead: 4000,
+        costUsd: 8,
+        outputNotInStream: 200,
+      },
+      "claude-haiku": {
+        input: 1,
+        output: 2,
+        cacheCreation: 4,
+        cacheRead: 30,
+        costUsd: 2,
+        outputNotInStream: 2,
+      },
     })
     // The result's own `usage` is the main thread's; the manifest records the whole session's.
     expect(summary.tokens).toEqual({ input: 101, output: 202, cacheCreation: 304, cacheRead: 4030 })
@@ -65,7 +79,7 @@ describe("what a session's stream measures", () => {
     expect(summary.metrics).toMatchObject({
       costUsd: 10,
       turns: 12,
-      durationMs: 90_000,
+      rootActiveMs: 90_000,
       apiMs: 60_000,
     })
     expect(classifySession(summary, { exitCode: 0, timedOut: false })).toMatchObject({
@@ -85,6 +99,8 @@ describe("what a session's stream measures", () => {
       output: 40,
       cacheCreation: 60,
       cacheRead: 80,
+      cacheCreation5m: 60,
+      cacheCreation1h: 0,
       costUsd: null,
     })
     expect(metrics.models["claude-haiku"]?.output).toBe(5)
@@ -101,7 +117,7 @@ describe("what a session's stream measures", () => {
     })
   })
 
-  test("turns and wall time sum over every result, while the cost and API time stay cumulative", () => {
+  test("turns and active time sum over every result, while the cost and API time stay cumulative", () => {
     const metrics = parseSession(
       result({ num_turns: 80, duration_ms: 600, duration_api_ms: 500, total_cost_usd: 5 }) +
         result({ num_turns: 3, duration_ms: 20, duration_api_ms: 500, total_cost_usd: 5 }) +
@@ -109,7 +125,7 @@ describe("what a session's stream measures", () => {
     ).metrics
     expect(metrics).toMatchObject({
       turns: 85,
-      durationMs: 630,
+      rootActiveMs: 630,
       apiMs: 520,
       costUsd: 5.5,
       wakes: 2,
@@ -164,10 +180,12 @@ describe("subagents in the stream", () => {
       stopped: 1,
       unfinished: 1,
       byType: { "holyagent:default-writer": 5, Explore: 1 },
+      resumed: 0,
+      resumeFailed: 0,
     })
   })
 
-  test("a shell task, a monitor and an ambient task are not agents, and a run again of one task counts again", () => {
+  test("a shell task, a monitor and an ambient task are not agents, and an agent started again is a resume", () => {
     const text =
       started("sh", { task_type: "local_bash", subagent_type: undefined }) +
       started("amb", { ambient: true }) +
@@ -176,10 +194,12 @@ describe("subagents in the stream", () => {
       started("again", { run_id: "r2" }) +
       notified("again", "failed")
     expect(parseSession(text).metrics.subagents).toMatchObject({
-      spawned: 2,
-      completed: 1,
+      spawned: 1,
+      resumed: 1,
+      completed: 0,
       failed: 1,
       unfinished: 0,
+      byType: { "holyagent:default-writer": 1 },
     })
   })
 
@@ -336,6 +356,322 @@ describe("a session split into its visions", () => {
     const json = JSON.stringify(parseSession(text, timing).phases)
     expect(json).not.toContain("mkdir")
     expect(json).not.toContain("page.tsx")
+  })
+})
+
+const T0 = Date.parse("2026-12-20T10:00:00Z")
+const iso = (seconds: number) => new Date(T0 + seconds * 1000).toISOString()
+
+const OPUS = "claude-opus-5-5"
+const SONNET = "claude-sonnet-5-5"
+
+/** The usage a message begins with; the cache writes are split by lifetime when `writes` is given. */
+const began = (
+  tokens: { input: number; cacheRead: number; output?: number },
+  writes?: { fiveMinutes: number; oneHour: number },
+) => ({
+  input_tokens: tokens.input,
+  cache_read_input_tokens: tokens.cacheRead,
+  output_tokens: tokens.output ?? 10,
+  cache_creation_input_tokens: (writes?.fiveMinutes ?? 0) + (writes?.oneHour ?? 0),
+  ...(writes === undefined
+    ? {}
+    : {
+        cache_creation: {
+          ephemeral_5m_input_tokens: writes.fiveMinutes,
+          ephemeral_1h_input_tokens: writes.oneHour,
+        },
+      }),
+})
+
+/** A message of the main agent as the stream writes it: its start and its end with the final output. */
+const streamed = (
+  id: string,
+  model: string,
+  start: ReturnType<typeof began>,
+  output: number,
+  thinking = 0,
+) =>
+  line({
+    type: "stream_event",
+    parent_tool_use_id: null,
+    event: { type: "message_start", message: { id, model, usage: start } },
+  }) +
+  line({
+    type: "stream_event",
+    parent_tool_use_id: null,
+    api_message_id: id,
+    event: {
+      type: "message_delta",
+      usage: {
+        input_tokens: start.input_tokens,
+        cache_creation_input_tokens: start.cache_creation_input_tokens,
+        cache_read_input_tokens: start.cache_read_input_tokens,
+        output_tokens: output,
+        output_tokens_details: { thinking_tokens: thinking },
+      },
+    },
+  })
+
+/** An assistant message at `seconds` into the session; a subagent's when `who` is given. */
+const said = (
+  seconds: number,
+  id: string,
+  model: string,
+  tokens: ReturnType<typeof began>,
+  who?: { agent: string; tool: string },
+  content: ReadonlyArray<unknown> = [],
+) =>
+  line({
+    type: "assistant",
+    timestamp: iso(seconds),
+    parent_tool_use_id: who?.tool ?? null,
+    ...(who === undefined
+      ? {}
+      : { agent_id: who.agent, subagent_type: "holyagent:default-writer" }),
+    message: { id, model, content, usage: tokens },
+  })
+
+/** A tool result at `seconds` into the session, the main agent's or a subagent's. */
+const returned = (seconds: number, toolUseId: string, who?: { agent: string; tool: string }) =>
+  line({
+    type: "user",
+    timestamp: iso(seconds),
+    parent_tool_use_id: who?.tool ?? null,
+    ...(who === undefined ? {} : { agent_id: who.agent }),
+    message: { content: [{ type: "tool_result", tool_use_id: toolUseId, content: "ok" }] },
+  })
+
+const woke = (seconds: number) =>
+  line({ type: "system", subtype: "init", written_at: iso(seconds) })
+
+/** A result as the session writes them: all together when it ends, each with its own stretch. */
+const ended = (seconds: number, extra: Record<string, unknown>) =>
+  line({ type: "result", subtype: "success", written_at: iso(seconds), ...extra })
+
+const subagent = { agent: "agent-a", tool: "toolu_1" }
+
+/**
+ * A session of two parts. The main agent calls the model once in each, a subagent twice in the
+ * first; the second part starts 60 seconds after the main agent's last event of the first, and the
+ * results come at the end, as a session writes them.
+ */
+const twoParts = (extra: Record<string, unknown> = {}) => {
+  const first = began({ input: 2, cacheRead: 5000 }, { fiveMinutes: 400, oneHour: 600 })
+  const second = began({ input: 3, cacheRead: 6000 })
+  const worker = began({ input: 4, cacheRead: 800 }, { fiveMinutes: 0, oneHour: 200 })
+  return (
+    woke(0) +
+    streamed("r1", OPUS, first, 300, 100) +
+    said(10, "r1", OPUS, first) +
+    said(20, "s1", SONNET, worker, subagent) +
+    returned(25, "toolu_a", subagent) +
+    said(30, "s2", SONNET, worker, subagent) +
+    returned(40, "toolu_x") +
+    woke(100) +
+    streamed("r2", OPUS, second, 500) +
+    said(110, "r2", OPUS, second) +
+    returned(130, "toolu_y") +
+    ended(130, {
+      num_turns: 3,
+      duration_ms: 40_000,
+      permission_denials: [{ tool_name: "Bash" }, { tool_name: "Bash" }],
+    }) +
+    ended(130, {
+      num_turns: 2,
+      duration_ms: 30_000,
+      total_cost_usd: 0.031196,
+      permission_denials: [{ tool_name: "Write" }],
+      modelUsage: {
+        [OPUS]: {
+          inputTokens: 5,
+          outputTokens: 1000,
+          cacheReadInputTokens: 11_000,
+          cacheCreationInputTokens: 1000,
+          cacheCreationEphemeral5mInputTokens: 400,
+          cacheCreationEphemeral1hInputTokens: 600,
+          thinkingTokens: 100,
+          costUSD: 0.03,
+        },
+        [SONNET]: {
+          inputTokens: 8,
+          outputTokens: 40,
+          cacheReadInputTokens: 1600,
+          cacheCreationInputTokens: 400,
+          cacheCreationEphemeral5mInputTokens: 0,
+          cacheCreationEphemeral1hInputTokens: 400,
+          thinkingTokens: 15,
+          costUSD: 0.001196,
+        },
+      },
+      ...extra,
+    })
+  )
+}
+
+describe("what a resumed session really spent and how long it took", () => {
+  test("permission denials are summed over every result, not read from the last", () => {
+    const { permissionDenials } = parseSession(twoParts()).metrics
+    expect(permissionDenials).toEqual({ total: 3, byTool: { Bash: 2, Write: 1 } })
+  })
+
+  test("the wall time, the main agent's active time and the wait are recorded apart", () => {
+    const { metrics } = parseSession(twoParts())
+    expect(metrics).toMatchObject({ wallMs: 130_000, rootActiveMs: 70_000, waitMs: 60_000 })
+    expect(metrics.durationMs).toBeUndefined()
+    // A timed stream gives its own end as the wall time.
+    const timed = parseSession(twoParts(), { samples: [], endMs: 140_000 }).metrics
+    expect(timed).toMatchObject({ wallMs: 140_000, rootActiveMs: 70_000, waitMs: 70_000 })
+  })
+
+  test("the calls of the main agent and of its subagents are counted by unique message", () => {
+    const { calls, turns } = parseSession(twoParts()).metrics
+    expect(calls).toEqual({ root: 2, subagent: 2 })
+    expect(turns).toBe(5)
+  })
+
+  test("the main agent's wait is measured in each part, from its last event to the next start", () => {
+    const { parts } = parseSession(twoParts()).metrics
+    expect(
+      parts?.map(({ turns, rootActiveMs, waitMs, calls }) => ({
+        turns,
+        rootActiveMs,
+        waitMs,
+        calls,
+      })),
+    ).toEqual([
+      { turns: 3, rootActiveMs: 40_000, waitMs: 60_000, calls: 3 },
+      { turns: 2, rootActiveMs: 30_000, waitMs: null, calls: 1 },
+    ])
+  })
+
+  test("each part is priced from the usage of its messages, and the output the stream lacks is added", () => {
+    const { parts, pricing, costUsd } = parseSession(twoParts()).metrics
+    // List prices per million tokens: Opus 5.5 input 4, 5-minute write 5, 1-hour write 8, read 0.2,
+    // output 20; Sonnet 5.5 half of each. A subagent's output is not in the stream, so it is not priced.
+    const opusFirst = (2 * 4 + 400 * 5 + 600 * 8 + 5000 * 0.2 + 300 * 20) / 1e6
+    const sonnetCall = (4 * 2 + 200 * 4 + 800 * 0.1) / 1e6
+    const opusSecond = (3 * 4 + 6000 * 0.2 + 500 * 20) / 1e6
+    expect(parts?.[0]?.costUsd).toBeCloseTo(opusFirst + 2 * sonnetCall, 9)
+    expect(parts?.[1]?.costUsd).toBeCloseTo(opusSecond, 9)
+    expect(pricing?.streamUsd).toBeCloseTo(opusFirst + 2 * sonnetCall + opusSecond, 9)
+    // 200 Opus and 40 Sonnet output tokens are in the session's totals and not in its messages.
+    expect(pricing?.outputNotInStreamUsd).toBeCloseTo((200 * 20 + 40 * 10) / 1e6, 9)
+    expect((pricing?.streamUsd ?? 0) + (pricing?.outputNotInStreamUsd ?? 0)).toBeCloseTo(
+      costUsd ?? 0,
+      6,
+    )
+  })
+
+  test("a cache write costs the rate of its lifetime", () => {
+    const message = (writes: { fiveMinutes: number; oneHour: number }) =>
+      parseSession(said(1, "m", OPUS, began({ input: 0, cacheRead: 0, output: 0 }, writes))).metrics
+    const hour = message({ fiveMinutes: 0, oneHour: 1_000_000 })
+    const minutes = message({ fiveMinutes: 1_000_000, oneHour: 0 })
+    expect(hour.pricing?.streamUsd).toBeCloseTo(8, 9)
+    expect(minutes.pricing?.streamUsd).toBeCloseTo(5, 9)
+    expect(hour.models[OPUS]).toMatchObject({ cacheCreation5m: 0, cacheCreation1h: 1_000_000 })
+  })
+
+  test("the cache writes of a model are recorded by lifetime, and its thinking tokens too", () => {
+    const { models } = parseSession(twoParts()).metrics
+    expect(models[OPUS]).toMatchObject({
+      cacheCreation5m: 400,
+      cacheCreation1h: 600,
+      thinking: 100,
+      outputNotInStream: 200,
+    })
+    expect(models[SONNET]).toMatchObject({
+      cacheCreation5m: 0,
+      cacheCreation1h: 400,
+      thinking: 15,
+      outputNotInStream: 40,
+    })
+  })
+
+  test("each subagent has its model, calls, tokens and cost, and its output is marked as not in the stream", () => {
+    const { agents } = parseSession(twoParts()).metrics
+    expect(agents).toHaveLength(1)
+    expect(agents?.[0]).toMatchObject({
+      agentId: "agent-a",
+      type: "holyagent:default-writer",
+      model: SONNET,
+      calls: 2,
+      input: 8,
+      cacheCreation5m: 0,
+      cacheCreation1h: 400,
+      cacheRead: 1600,
+      output: null,
+    })
+    expect(agents?.[0]?.costUsd).toBeCloseTo(2 * ((4 * 2 + 200 * 4 + 800 * 0.1) / 1e6), 9)
+  })
+})
+
+describe("subagents that are resumed", () => {
+  const resumeCall = (id: string) =>
+    said(5, "m-resume", OPUS, began({ input: 1, cacheRead: 1 }), undefined, [
+      { type: "tool_use", id, name: "SendMessage", input: { to: "a", message: "SECRET" } },
+    ])
+
+  test("an agent started again is counted once and its resume apart", () => {
+    const text =
+      started("a", { tool_use_id: "toolu_a", is_backgrounded: true }) +
+      notified("a", "completed") +
+      started("a", { tool_use_id: "toolu_a2", is_backgrounded: true }) +
+      notified("a", "completed") +
+      started("b", { tool_use_id: "toolu_b", is_backgrounded: true }) +
+      notified("b", "completed")
+    expect(parseSession(text).metrics.subagents).toMatchObject({
+      spawned: 2,
+      completed: 2,
+      resumed: 1,
+      resumeFailed: 0,
+      byType: { "holyagent:default-writer": 2 },
+    })
+  })
+
+  test("a resume the session refused is counted, and starts nothing", () => {
+    const refused = line({
+      type: "user",
+      message: {
+        content: [
+          {
+            type: "tool_result",
+            tool_use_id: "toolu_send",
+            content: [
+              {
+                type: "text",
+                text: '{"success":false,"message":"Agent \\"a\\" could not be resumed: No transcript found for agent ID: a."}',
+              },
+            ],
+          },
+        ],
+      },
+    })
+    const accepted = line({
+      type: "user",
+      message: {
+        content: [
+          {
+            type: "tool_result",
+            tool_use_id: "toolu_ok",
+            content: [{ type: "text", text: '{"success":true,"message":"Resuming agent a"}' }],
+          },
+        ],
+      },
+    })
+    const text =
+      started("a", { is_backgrounded: true }) +
+      notified("a", "completed") +
+      resumeCall("toolu_send") +
+      refused +
+      resumeCall("toolu_ok") +
+      accepted
+    expect(parseSession(text).metrics.subagents).toMatchObject({
+      spawned: 1,
+      resumed: 0,
+      resumeFailed: 1,
+    })
   })
 })
 

@@ -13,6 +13,7 @@ import {
   renderComparison,
   ROUNDS_DIRECTORY,
 } from "./compare.ts"
+import type { SessionMetrics } from "./metrics.ts"
 import { CRITERION_IDS } from "./rubrics/web-v1.ts"
 import type { AccessibilityScan, Condition, Manifest, RunTelemetry } from "./schema.ts"
 import { aCapture, aManifest, aMetrics, aScan, aTuiCapture, aViolation } from "./testing.ts"
@@ -74,7 +75,8 @@ interface FixtureRun {
   /** The type of the run; web when absent. */
   readonly type?: "tui"
   readonly manifest?: Partial<Manifest>
-  readonly metrics?: boolean
+  /** True for the metrics of an older session; an object adds to them what a later one measures. */
+  readonly metrics?: boolean | Partial<SessionMetrics>
   readonly telemetry?: boolean
   /** The axe scans the run's capture report stores; none when absent. */
   readonly scans?: ReadonlyArray<AccessibilityScan>
@@ -128,8 +130,15 @@ const writeRound = async (
           : aTuiCapture(runId, "pass"),
       ),
     )
-    if (run.metrics === true)
-      await writeFile(join(dir, "metrics.json"), json({ schemaVersion: 1, runId, ...aMetrics() }))
+    if (run.metrics !== undefined && run.metrics !== false)
+      await writeFile(
+        join(dir, "metrics.json"),
+        json({
+          schemaVersion: 1,
+          runId,
+          ...aMetrics(run.metrics === true ? {} : run.metrics),
+        }),
+      )
     if (run.telemetry === true)
       await writeFile(join(dir, "telemetry.json"), json(telemetryOf(run.condition)))
   }
@@ -149,6 +158,41 @@ const writeRound = async (
     if (options.report !== undefined)
       await writeFile(join(root, round, "judge", "report.md"), options.report)
   }
+}
+
+/** What a session measures since the metrics tell wall time, waiting, calls and parts. */
+const measured: Partial<SessionMetrics> = {
+  wallMs: 3_840_000,
+  rootActiveMs: 1_494_000,
+  waitMs: 2_346_000,
+  calls: { root: 133, subagent: 774 },
+  models: {
+    "claude-opus-5-5": {
+      input: 1,
+      output: 2,
+      cacheCreation: 10,
+      cacheRead: 4,
+      costUsd: 3.2,
+      cacheCreation5m: 4,
+      cacheCreation1h: 6,
+      thinking: 1,
+    },
+  },
+  subagents: {
+    spawned: 15,
+    completed: 15,
+    failed: 0,
+    stopped: 0,
+    unfinished: 0,
+    byType: {},
+    resumed: 2,
+    resumeFailed: 1,
+  },
+  parts: [
+    { turns: 80, rootActiveMs: 670_000, waitMs: 120_000, calls: 90, costUsd: 1 },
+    { turns: 3, rootActiveMs: 28_000, waitMs: null, calls: 1, costUsd: 0.5 },
+  ],
+  pricing: { streamUsd: 2, outputNotInStreamUsd: 1.2 },
 }
 
 let root = ""
@@ -201,6 +245,7 @@ beforeAll(async () => {
         "Verdict tie: the builds score 780 and 770, a gap of 10 under the 25-point margin I use.\n",
     },
   )
+  await writeRound(root, "r7-measured", [{ condition: "holyagent", metrics: measured }])
   await writeRound(root, "r4-unjudged", [{ condition: "holyagent" }, { condition: "baseline" }])
   await writeRound(root, "r5-tui", [
     { condition: "holyagent", type: "tui" },
@@ -285,6 +330,28 @@ describe("the comparison of fixture rounds", () => {
     const tie = text.slice(text.indexOf("## r3-tie"), text.indexOf("## r4-unjudged"))
     expect(tie).toMatch(/\| Token scope\s+\| every model of the session, subagents included/)
     expect(tie).toMatch(/\| Subagents\s+\| 0 spawned, 0 completed/)
+  })
+
+  test("a run measured with wall time, waits, calls and cache lifetimes shows each, and an older round has no such rows", async () => {
+    const text = await render()
+    const later = text.slice(text.indexOf("## r7-measured"))
+    expect(later).toMatch(/\| Main agent active time\s+\| 24 min 54 s\s+\|/)
+    expect(later).toMatch(/\| Main agent waiting for agents\s+\| 39 min 6 s\s+\|/)
+    expect(later).toMatch(
+      /\| Waits, by part\s+\| 1 wait\(s\), 2 min 0 s in total, 2 min 0 s longest\s+\|/,
+    )
+    expect(later).toMatch(/\| Model calls\s+\| 907 \(133 main agent, 774 subagents\)\s+\|/)
+    expect(later).toMatch(
+      /\| Subagents\s+\| 15 spawned, 2 resumed, 1 refused resumes, 15 completed/,
+    )
+    expect(later).toMatch(/\| Cache writes by lifetime\s+\| 4 for 5 minutes, 6 for 1 hour\s+\|/)
+    expect(later).toMatch(/\| Thinking tokens\s+\| 1\s+\|/)
+    expect(later).toMatch(
+      /\| Cost priced from messages\s+\| \$3\.20 \(\$2\.00 in the stream, \$1\.20 of subagent output it lacks\)\s+\|/,
+    )
+    const older = text.slice(text.indexOf("## r3-tie"), text.indexOf("## r4-unjudged"))
+    for (const label of ["Main agent waiting for agents", "Waits, by part", "Model calls"])
+      expect(older).not.toContain(label)
   })
 
   test("the telemetry aggregates show for HolyAgent and read none for the baseline", async () => {
