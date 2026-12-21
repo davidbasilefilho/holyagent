@@ -891,10 +891,10 @@ describe("reusing a stored baseline run", () => {
           version: "tide-v1",
           text: "Design.",
           hash: "b".repeat(64),
-          briefs: { version: "visions-v2", hash: "e".repeat(64) },
+          briefs: { version: "visions-v3", hash: "e".repeat(64) },
         },
       },
-      "briefs version none -> visions-v2",
+      "briefs version none -> visions-v3",
     ],
     [
       "starter",

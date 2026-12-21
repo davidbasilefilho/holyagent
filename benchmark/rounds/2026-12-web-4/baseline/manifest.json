@@ -30,7 +30,7 @@
     "code": 0
   },
   "timeoutMs": 5400000,
-  "turns": 1,
+  "turns": 95,
   "tokens": {
     "input": 988,
     "output": 756314,

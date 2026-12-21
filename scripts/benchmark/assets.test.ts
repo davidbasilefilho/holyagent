@@ -56,7 +56,7 @@ describe("the versioned inputs", () => {
   })
 
   test("the judge prompt still hashes to what its version pinned and embeds the rubric it names", async () => {
-    expect(JUDGE_PROMPT_VERSION).toBe("judge-web-v4")
+    expect(JUDGE_PROMPT_VERSION).toBe("judge-web-v6")
     const prompt = await Effect.runPromise(loadPrompt(JUDGE_PROMPT_VERSION))
     expect(prompt.hash).toBe(PINNED_HASHES[JUDGE_PROMPT_VERSION] ?? "")
     expect(prompt.hash).toMatch(/^[0-9a-f]{64}$/)
@@ -64,8 +64,10 @@ describe("the versioned inputs", () => {
   })
 
   test("the earlier judge prompts still hash to their pins and embed the rubric they ran on", async () => {
-    const [web2, web1] = web.earlierRubrics
+    const [web4, web3, web2, web1] = web.earlierRubrics
     for (const [version, rubric] of [
+      ["judge-web-v5", web4],
+      ["judge-web-v4", web3],
       ["judge-web-v3", web2],
       ["judge-web-v2", web1],
       ["judge-web-v1", web1],
@@ -74,6 +76,9 @@ describe("the versioned inputs", () => {
       expect(prompt.hash).toBe(PINNED_HASHES[version] ?? "")
       expect(prompt.text).toContain(rubric?.render(GROUPS) ?? "missing")
     }
+    // judge-web-v4 calibrated a reference site at about 800; judge-web-v5 and judge-web-v6 no longer do.
+    const web4Prompt = await Effect.runPromise(loadPrompt("judge-web-v4"))
+    expect(web4Prompt.text).toContain(`about ${REFERENCE_ANCHOR}`)
   })
 
   test("the judge prompt asks for 0 to 1000 per vision and group, with one evidence line, in judge/scores.json", async () => {
@@ -83,7 +88,7 @@ describe("the versioned inputs", () => {
     expect(text).toContain("judge/scores.json")
     expect(text).toMatch(/not told|blind/i)
     expect(text).toMatch(/placeholder.*scores 0 on every group/s)
-    expect(text).toContain(`about ${REFERENCE_ANCHOR}`)
+    expect(text).not.toContain(`about ${REFERENCE_ANCHOR}`)
   })
 
   test("the prompt asks for five distinct visions and tells the session to work alone", async () => {

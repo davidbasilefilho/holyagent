@@ -18,6 +18,8 @@ export interface GroupRubricSource {
   readonly criteria: ReadonlyArray<Criterion>
   /** A paragraph printed under a group's heading, by group id, for what the group's judge checks. */
   readonly groupNotes?: Readonly<Record<string, string>>
+  /** The paragraph after the scale anchors, where a rubric words the whole scale itself. */
+  readonly defectGuide?: string
 }
 
 /**
@@ -34,7 +36,7 @@ export const renderGroupRubric = (rubric: GroupRubricSource, groups: ReadonlyArr
     `- 500: ${rubric.scaleAnchors[500]}`,
     `- 1000: ${rubric.scaleAnchors[1000]}`,
     "",
-    DEFECT_GUIDE,
+    rubric.defectGuide ?? DEFECT_GUIDE,
     "",
     "A group's score is one number for the whole group: weigh each criterion in it against its anchors, and let the defects you found on any of them pull it down. The run's mean counts a group once for each criterion it spans.",
     "",

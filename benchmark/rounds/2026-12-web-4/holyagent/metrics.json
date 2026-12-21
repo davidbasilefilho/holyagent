@@ -24,9 +24,9 @@
     "cacheRead": 118013285
   },
   "costUsd": 58.28670929999997,
-  "turns": 21,
+  "turns": 220,
   "wakes": 13,
-  "durationMs": 139165,
+  "durationMs": 1494018,
   "apiMs": 12187525,
   "subagents": {
     "spawned": 15,
