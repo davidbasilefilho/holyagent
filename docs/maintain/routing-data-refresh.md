@@ -1,6 +1,6 @@
 # Refreshing the routing data
 
-The procedure that rebuilds the routing dataset: each model's score per harness and reasoning effort by the method of the Artificial Analysis (AA) Coding Agent Index v2.1, from the primary source of each component benchmark, joined with MyPriors' subscription cost per task. The dataset is the only evidence the model and effort routes rest on ([routing-evidence.md](routing-evidence.md) shows it and what it decides). **Routing evidence is refreshed only by this procedure.**
+The procedure that rebuilds the routing dataset: each model's score per harness and reasoning effort by the method of the Artificial Analysis (AA) Coding Agent Index v2.1, from the primary source of each component benchmark, joined with MyPriors' subscription cost per task. The dataset is the only evidence the model and effort routes rest on ([routing-evidence.md](../reference/routing-evidence.md) shows it and what it decides). **Routing evidence is refreshed only by this procedure.**
 
 ## Why it is a procedure
 
@@ -63,7 +63,7 @@ All the sites are Next.js apps: the data is embedded in the HTML as `self.__next
 ## 1. AA's method (read by hand)
 
 - Open https://artificialanalysis.ai/methodology/coding-agents-benchmarking (linked from https://artificialanalysis.ai/methodology as "Coding Agents"); the script saves it as `aa-meth-coding.txt`.
-- Check the sentence under "Artificial Analysis Coding Agent Index" (v2.1: "the equal-weight average of FrontierCode-AA 2.0, Terminal-Bench 4.1 and SWE-Atlas-QnA-AA"), the "Index Components" table and "Version History". If the version, components or weights changed, update the quotes in [routing-evidence.md](routing-evidence.md#aas-method), the benchmark list and model spellings in `scripts/routing-data/build.ts` and the formula below before going on.
+- Check the sentence under "Artificial Analysis Coding Agent Index" (v2.1: "the equal-weight average of FrontierCode-AA 2.0, Terminal-Bench 4.1 and SWE-Atlas-QnA-AA"), the "Index Components" table and "Version History". If the version, components or weights changed, update the quotes in [routing-evidence.md](../reference/routing-evidence.md#aas-method), the benchmark list and model spellings in `scripts/routing-data/build.ts` and the formula below before going on.
 - The formula: **index = (FrontierCode score + Terminal-Bench 4.1 accuracy + SWE-Atlas-QnA score) / 3**, each in percent, with no other normalization. The FrontierCode value is the rubric-weighted "Score", not the "Pass rate".
 
 ## 2. FrontierCode 2.0 (Cognition)
@@ -115,7 +115,7 @@ All the sites are Next.js apps: the data is embedded in the HTML as `self.__next
 
 1. Compare a few `components.csv` rows with the rendered tables (step 2 toggle, step 3 table, step 4 QnA tab).
 2. Compare each `costUsd` with the rounded value the page shows.
-3. For every computed row, compare `computed_index` with `aa_published` and explain each gap of more than about 1 point component by component in the "Differences from AA's published rows" section of [routing-evidence.md](routing-evidence.md#differences-from-aas-published-rows).
+3. For every computed row, compare `computed_index` with `aa_published` and explain each gap of more than about 1 point component by component in the "Differences from AA's published rows" section of [routing-evidence.md](../reference/routing-evidence.md#differences-from-aas-published-rows).
 4. Regenerate the tables of the evidence page: `UPDATE_ROUTING_EVIDENCE=1 bun test packages/runtime/tests/routing-evidence.test.ts`, then read the diff. Update by hand what the tables do not carry: the retrieval dates, "Missing from the primary sources", the prose numbers in the Claude Code, Native Codex and "Routing decisions of 0.4.6" sections, and the evidence strings of `packages/core/src/pi/domains.ts`.
 5. Run `bunx --no-install mise run test`. A route whose derived effort changed fails `routing-evidence.test.ts`; change the route table (and say so in the evidence page) or record a maintainer decision in the evidence page beside the 0.4.6 decisions, never edit the derivation to keep a route.
 6. Run `bunx --no-install mise run verify`.

@@ -11,32 +11,37 @@ const guides = {
 } as const
 const section = (markdown: string, heading: string) =>
   markdown.split(`\n## ${heading}\n`)[1]?.split("\n## ")[0] ?? ""
-const agentCliDoc = "docs/agent-cli-output.md"
+const agentCliDoc = "docs/guide/agent-cli-output.md"
 const codexReadme = "packages/integrations/codex/README.md"
 const cloudInstallAnchor = `${guides.cloud}#personal-account-prepare-the-existing-environment`
 
 test("the installation router resolves the environment before questions and has one Cloud-only route", () => {
   const detection = section(install, "Detect the environment first")
   const choices = section(install, "Choose one route")
+  const options = section(install, "Choose the integrations and options")
   const routes = [...choices.matchAll(/^\| [^|]+\| \[[^\]]+\]\(([^)]+)\)\s*\| ([^|]+)\|$/gm)].map(
     ([, path, questions]) => ({ path, questions: questions?.trim() }),
   )
-  expect(detection).toContain("Before asking a question or running setup")
+  expect(detection).toContain("Before you ask a question or run setup")
   expect(detection).toContain("take the Cloud route immediately")
   expect(detection).toContain("even if a native question tool is available")
   expect(detection).toContain("without asking questions or trying local setup")
+  expect(detection).toContain("not the channel")
   expect(detection).toContain("Install script in the existing environment")
   expect(detection).toContain(cloudInstallAnchor)
   expect(routes).toEqual([
     { path: guides.cloud, questions: "None" },
-    { path: guides.pi, questions: "As needed outside Cloud" },
-    { path: guides.codex, questions: "As needed outside Cloud" },
-    { path: guides.claude, questions: "As needed for scope" },
+    { path: guides.pi, questions: "The options above" },
+    { path: guides.codex, questions: "The options above" },
+    { path: guides.claude, questions: "The options above, scope too" },
   ])
-  expect(choices).toContain("if the user has not already chosen one")
-  expect(choices).toContain("ask one question per reply")
-  expect(choices).toContain("Keep existing settings unless the user authorizes a change")
   expect(choices).toContain("never bare `holyagent setup`")
+  expect(options).toContain("Outside managed Codex Cloud")
+  expect(options).toContain("one decision at a time, with a recommended option first")
+  expect(options).toContain("Claude Code, T3 Code with Pi, native Codex")
+  expect(options).toContain("telemetry")
+  expect(options).toContain("holyagent-cli setup status")
+  expect(options).toContain("Keep existing settings unless the person authorizes a change")
 })
 
 test("the managed guide separates snapshot proof, source capture, and native use", async () => {
@@ -120,12 +125,11 @@ test("the managed guide separates snapshot proof, source capture, and native use
 
 test("Cloud installation points only to the personal Install script and keeps the archive separate", async () => {
   const routeDocs = [
-    "README.md",
     "INSTALL.md",
     guides.cloud,
     agentCliDoc,
     codexReadme,
-    "docs/owned-skills.md",
+    "docs/maintain/owned-skills.md",
   ]
   for (const path of routeDocs) {
     const content = await read(path)
@@ -176,16 +180,12 @@ test("Claude Code is a maintained route with separate local and cloud plugin dis
   expect(section(guide, "Verify the integration")).toContain("not native startup or execution")
 })
 
-test("the README leaves the personal Cloud setup collapsed", async () => {
-  const instructions = section(await read("README.md"), "How do I install it?")
-  const prompt = instructions.match(/```text\n([^`]+)\n```/)?.[1] ?? ""
-  expect(prompt).toContain("INSTALL.md")
-  expect(prompt).toContain("Detect the environment first")
-  expect(instructions).toContain("<details>\n<summary>Managed Codex Cloud</summary>")
-  expect(instructions).not.toContain("<details open")
-  expect(instructions).toContain(cloudInstallAnchor)
-  expect(instructions).toContain("a named HolyAgent role in a new managed task")
-  expect(instructions).not.toContain("Alternative / configurable setup")
+test("the README keeps the Cloud setup out and the INSTALL.md route detail in", async () => {
+  const instructions = section(await read("README.md"), "🚀 How do I install it?")
+  expect(instructions).not.toMatch(/<details|Install script|Managed Codex Cloud/)
+  const cloud = section(install, "Detect the environment first")
+  expect(cloud).toContain(cloudInstallAnchor)
+  expect(cloud).toContain("a named HolyAgent role in a new managed task")
 })
 
 const anchor = (heading: string) =>
@@ -199,7 +199,7 @@ test("installation links point to existing files and headings", async () => {
   const cli = await read(agentCliDoc)
   const sources = [
     ["INSTALL.md", install],
-    ["README.md", section(await read("README.md"), "How do I install it?")],
+    ["README.md", section(await read("README.md"), "🚀 How do I install it?")],
     [
       agentCliDoc,
       ["Managed Codex Cloud setup", "Export a local skills archive"]
@@ -207,7 +207,7 @@ test("installation links point to existing files and headings", async () => {
         .join("\n"),
     ],
     [codexReadme, section(await read(codexReadme), "Managed Codex Cloud")],
-    ["docs/owned-skills.md", await read("docs/owned-skills.md")],
+    ["docs/maintain/owned-skills.md", await read("docs/maintain/owned-skills.md")],
     ...(await Promise.all(
       Object.values(guides).map(async (path) => [path, await read(path)] as const),
     )),
@@ -234,20 +234,19 @@ test("installation links point to existing files and headings", async () => {
 test("every guide that presents managed Codex Cloud marks it untested, welcomes pull requests and keeps local Codex supported", async () => {
   for (const path of [
     "INSTALL.md",
-    "README.md",
     guides.cloud,
-    "docs/usage.md",
-    "docs/requirements.md",
+    "docs/guide/usage.md",
+    "docs/install/requirements.md",
     codexReadme,
   ]) {
     const text = await read(path)
     expect(text, path).toMatch(/untested/i)
     expect(text, path).toMatch(/pull requests welcome/i)
   }
-  for (const path of ["INSTALL.md", "README.md", guides.cloud, codexReadme]) {
+  for (const path of ["INSTALL.md", guides.cloud, codexReadme]) {
     const text = await read(path)
     expect(text, path).toContain("losing his mind")
     expect(text, path).toContain("Earlier builds worked in local (native) Codex")
   }
-  expect(await read("docs/usage.md")).toContain("local Codex stays supported")
+  expect(await read("docs/guide/usage.md")).toContain("local Codex stays supported")
 })

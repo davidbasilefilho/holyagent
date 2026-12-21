@@ -338,7 +338,7 @@ describe("local mode and files that git tracks under .holyagent", () => {
     expect(result.stderr).toContain("files under .holyagent/ are staged")
     expect(result.stderr).not.toContain("git tracks")
     expect(result.stderr).toContain("The repository tracks state")
-    expect(result.stderr).toContain("docs/usage.md")
+    expect(result.stderr).toContain("docs/guide/usage.md")
     expect(result.stderr).not.toContain("switch to the work mode")
     expect(await sh(dir, ["git", "log", "--format=%s"])).toBe("track\nseed\n")
   })

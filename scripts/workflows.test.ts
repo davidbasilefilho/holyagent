@@ -813,7 +813,7 @@ describe("reconcile.yml", () => {
     expect(report?.run).toContain('if [ "$BRANCH" = main ]; then')
     expect(report?.run).toContain("::error title=Reconcile is not set up::")
     expect(report?.run).toContain("::warning title=Reconcile is not set up::")
-    expect(report?.run).toContain("docs/development.md")
+    expect(report?.run).toContain("docs/maintain/development.md")
     // The error and its exit come before the warning, inside the main branch of the test.
     const run = report?.run ?? ""
     expect(run.indexOf("exit 1")).toBeGreaterThan(run.indexOf("::error"))
@@ -977,6 +977,16 @@ describe("validation.yml", () => {
       expect(validation.jobs[id]?.name, id).toBeUndefined()
   })
 
+  test("installers installs the packed package with Bun and with npm and starts both bins", () => {
+    const steps = (validation.jobs["installers"]?.steps ?? []) as { run?: string }[]
+    const runs = steps.map((step) => step.run ?? "").join("\n")
+    expect(runs).toContain("bun pm pack")
+    expect(runs).toContain("bun add -g")
+    expect(runs).toContain("npm install -g --prefix")
+    for (const bin of ['holyagent" --version', 'holyagent-cli" --help'])
+      expect(runs.split(bin).length - 1, bin).toBe(2)
+  })
+
   test("the lookup holds only the read permissions the called workflow is granted, and never fails the run", () => {
     const lookup = validation.jobs["reuse"]
     expect(lookup?.permissions).toEqual({ contents: "read", actions: "read" })
@@ -1025,7 +1035,7 @@ describe("validation.yml", () => {
   test("check records the tree it tested, last, under a name the lookup derives from the same code", () => {
     const steps = validation.jobs["check"]?.steps ?? []
     const [record, upload] = steps.slice(-2)
-    expect(steps.at(-3)?.name).toBe("Lint the install script")
+    expect(steps.at(-3)?.name).toBe("Validate the plugin and marketplace offline")
     expect(record?.id).toBe("tree")
     expect(record?.run).toBe('bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"')
     expect(upload?.uses).toStartWith("actions/upload-artifact@")

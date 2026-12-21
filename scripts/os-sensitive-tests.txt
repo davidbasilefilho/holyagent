@@ -1,6 +1,6 @@
 # Test files whose result can depend on the host OS. The macOS and Windows jobs run only these
 # (mise run test:os); the Linux check job runs every test once. One repository-relative path per
-# line, with forward slashes; a line starting with # is a comment. See docs/development.md.
+# line, with forward slashes; a line starting with # is a comment. See docs/maintain/development.md.
 #
 # List a file when its assertions exercise host behavior (real paths, junctions and symlinks, file
 # modes and ACLs, .cmd shims, shells and pty, process spawning, file locks, or an expectation that

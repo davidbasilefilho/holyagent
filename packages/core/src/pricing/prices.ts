@@ -6,10 +6,10 @@ import pricesCsv from "./data/api-prices.csv" with { type: "text" }
 /**
  * The API list price table: what each model costs per million tokens on its vendor's own pricing
  * page, and the arithmetic that turns one request's usage into an API-equivalent cost. The CSV next
- * to this file is the record, written only by `scripts/pricing/` (docs/pricing-refresh.md); every
- * row carries its source URL and retrieval date, and a price the page does not give is `missing`.
- * Nothing here is estimated or taken from an aggregator, and the routing data (which holds
- * subscription cost, never an API price) stays separate.
+ * to this file is the record, written only by `scripts/pricing/`
+ * (docs/maintain/pricing-refresh.md); every row carries its source URL and retrieval date, and a
+ * price the page does not give is `missing`. Nothing here is estimated or taken from an aggregator,
+ * and the routing data (which holds subscription cost, never an API price) stays separate.
  */
 
 /** The providers whose own pricing page the table is read from. */

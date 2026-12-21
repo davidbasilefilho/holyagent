@@ -93,15 +93,15 @@ The CLI words its help, plan and dispatch output for the host that runs it, whic
 - `reconcile` confirms an agent is gone with `wait_agent` or its transcript.
 - Codex has no workflow tool, so workflows are never available (`HOLYAGENT_WORKFLOWS` and Claude's settings do not change that) and `plan` launches direct subagents. `HOLYAGENT_ROUTING_PROFILE` selects nothing, because the profile pins the model. `assignment record` takes the id `spawn_agent` returns as it is and refuses the workflow forms, and `assignment reports`, `vcs identity` and Claude's hooks are not listed.
 
-`setup codex` makes the commands Codex runs see `HOLYAGENT_HOST=codex` ([the host variable](../packages/integrations/codex/README.md#the-host-variable)).
+`setup codex` makes the commands Codex runs see `HOLYAGENT_HOST=codex` ([the host variable](../../packages/integrations/codex/README.md#the-host-variable)).
 
 HolyCodex v0.16.12 is the precedent for shipping separate executables and validating options before running an agent operation. HolyAgent applies that separation with typed flags, TOON results and its existing JSON state schemas. [HolyCodex bin manifest](https://github.com/davidbasilefilho/holycodex/blob/a56aa726c39347e610d1e2430ac49ab4ef62aad6/packages/cli/package.json#L9-L12), [HolyCodex option validation](https://github.com/davidbasilefilho/holycodex/blob/a56aa726c39347e610d1e2430ac49ab4ef62aad6/packages/agent/src/index.ts#L364)
 
 ## Managed Codex Cloud setup
 
-The public `holyagent setup codex --cloud [--non-interactive] [--dry-run]` is the one-line route: a line in the environment's Install script ([the line](install/codex-cloud.md#the-setup-script-line)) prepares the profile at `CODEX_HOME`, else `~/.codex`, and prints report lines rather than TOON; like `setup claude --cloud`, it exits 0 beside a failed step so the environment still starts. The commands below are the agent CLI's older Install-script route, which stays beside it; both are untested in a real Codex Cloud environment.
+The public `holyagent setup codex --cloud [--non-interactive] [--dry-run]` is the one-line route: a line in the environment's Install script ([the line](../install/codex-cloud.md#the-setup-script-line)) prepares the profile at `CODEX_HOME`, else `~/.codex`, and prints report lines rather than TOON; like `setup claude --cloud`, it exits 0 beside a failed step so the environment still starts. The commands below are the agent CLI's older Install-script route, which stays beside it; both are untested in a real Codex Cloud environment.
 
-Use `holyagent-cli setup codex cloud` or `--instructions` for read-only preparation steps. With the verified Cloud startup profile already supplied in `CODEX_HOME`, use `--apply` for non-interactive native profile setup or `--apply --dry-run` to preview. A successful apply returns `profile-configured`, not managed runtime activation. See the [managed Cloud guide](install/codex-cloud.md).
+Use `holyagent-cli setup codex cloud` or `--instructions` for read-only preparation steps. With the verified Cloud startup profile already supplied in `CODEX_HOME`, use `--apply` for non-interactive native profile setup or `--apply --dry-run` to preview. A successful apply returns `profile-configured`, not managed runtime activation. See the [managed Cloud guide](../install/codex-cloud.md).
 
 ## Export a local skills archive
 
@@ -114,4 +114,4 @@ holyagent-cli setup codex cloud --output ./holyagent-cloud.zip
 
 The dry run writes nothing. Both invocations return TOON with the export status, path, package version and next steps. The ZIP contains the portable plugin manifest and bundled skills. Use the `skills/<name>/SKILL.md` entries in the exported ZIP as the inventory for that package version. It contains no local profiles, credentials, launchers or permission settings. [Plugin package format](https://developers.openai.com/plugins/build/plugins#plugin-structure)
 
-The export reports `cloudActivation: unverified`. It only writes a local archive and does not install or activate anything. For Cloud setup, use the [personal environment's Install script](install/codex-cloud.md#personal-account-prepare-the-existing-environment).
+The export reports `cloudActivation: unverified`. It only writes a local archive and does not install or activate anything. For Cloud setup, use the [personal environment's Install script](../install/codex-cloud.md#personal-account-prepare-the-existing-environment).

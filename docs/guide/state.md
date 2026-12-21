@@ -1,6 +1,6 @@
 # State files
 
-HolyAgent keeps one JSON file per record under `.holyagent/` (where the state mode puts the folder, see [decisions.md](decisions.md)).
+HolyAgent keeps one JSON file per record under `.holyagent/` (where the state mode puts the folder, see [decisions.md](../reference/decisions.md)).
 
 ## Names
 

@@ -1,8 +1,9 @@
 /**
- * The vision briefs (docs/benchmark.md, "The vision briefs"): five fixed, versioned briefs, one for
- * each vision, written by a neutral session that has no HolyAgent. Every type's prompt and judge
- * prompt carry them (`{{briefs}}` in the template), so each vision is given the same brief in both
- * conditions and in every round of a series, and a round compares like with like.
+ * The vision briefs (docs/maintain/benchmark.md, "The vision briefs"): five fixed, versioned
+ * briefs, one for each vision, written by a neutral session that has no HolyAgent. Every type's
+ * prompt and judge prompt carry them (`{{briefs}}` in the template), so each vision is given the
+ * same brief in both conditions and in every round of a series, and a round compares like with
+ * like.
  *
  * A set is `briefs/<version>.json`. Its SHA-256 is pinned in `briefs/pins.json`, which the command
  * that writes a set updates, so a set edited after it was published fails to load. A published set

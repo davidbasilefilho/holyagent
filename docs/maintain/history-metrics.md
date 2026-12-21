@@ -1,6 +1,6 @@
 # History metrics
 
-The history baseline measures how fast and how well pull requests merge into the base branch, from the repository's own record, so a later change to HolyAgent's instructions or process can be compared with what came before it. It covers merged pull requests since a date, split at a cut into a before and an after side. The code is in `scripts/history/`; `mise run verify` runs its tests and never collects. The generated overview is [`benchmark/history/README.md`](../benchmark/history/README.md).
+The history baseline measures how fast and how well pull requests merge into the base branch, from the repository's own record, so a later change to HolyAgent's instructions or process can be compared with what came before it. It covers merged pull requests since a date, split at a cut into a before and an after side. The code is in `scripts/history/`; `mise run verify` runs its tests and never collects. The generated overview is [`benchmark/history/README.md`](../../benchmark/history/README.md).
 
 ## Commands
 
@@ -53,7 +53,7 @@ Details that decide a number:
 
 ## Cases mined from the candidates
 
-[`evals/history/`](../evals/history) holds the eval cases mined from the first baseline's candidates (0 reverts, 51 missed-bug candidates). A case has the layout of a case in `evals/root` (`case.yaml`, `prompt.md`, `setup.sh` sourcing `evals/lib/fixture.sh`, `graders/*.md`) plus a `source.json`: the pull request, its kind (`revert`, `missed-bug` or `review-finding`), the failure in one line, the requirement id (`R-...`) whose instruction should prevent it, the behavior seen before the fix and the proof. A case runs under whatever plugin the eval tool is given, and names no plugin and no root agent (`setup.sh` exports `FIXTURE_ROOT_AGENT=none`), so each ablation arm can run it; every grader is a program check. `scripts/evals.test.ts` checks the shape of every case in `evals/root` and `evals/history` in CI, so a missing grader, a `source.json` that does not decode, a requirement id that `coverage.ts` does not know or a home path fails the build.
+[`evals/history/`](../../evals/history) holds the eval cases mined from the first baseline's candidates (0 reverts, 51 missed-bug candidates). A case has the layout of a case in `evals/root` (`case.yaml`, `prompt.md`, `setup.sh` sourcing `evals/lib/fixture.sh`, `graders/*.md`) plus a `source.json`: the pull request, its kind (`revert`, `missed-bug` or `review-finding`), the failure in one line, the requirement id (`R-...`) whose instruction should prevent it, the behavior seen before the fix and the proof. A case runs under whatever plugin the eval tool is given, and names no plugin and no root agent (`setup.sh` exports `FIXTURE_ROOT_AGENT=none`), so each ablation arm can run it; every grader is a program check. `scripts/evals.test.ts` checks the shape of every case in `evals/root` and `evals/history` in CI, so a missing grader, a `source.json` that does not decode, a requirement id that `coverage.ts` does not know or a home path fails the build.
 
 `proof` is `null` in every case. It is filled in after a budgeted run shows that the case fails on the arm or commit before the fix and passes after it (`before` and `after`, each with the ref, the runs passed and the runs), and the schema refuses a proof whose pass rate did not rise. Ablation registration should only take cases whose proof is recorded: a case that passes without the instruction proves nothing, and a case with no proof has not been shown to tell an arm apart.
 
@@ -80,7 +80,7 @@ The other 48 candidates are dropped, each for one reason:
 | Release-review repairs across runtime, core, Pi and Codex code, with no single instruction behind them                          | #307, #308                                                             |
 | One change of 113 files with no single behavior to grade                                                                        | #234                                                                   |
 
-How to mine, write and prove a case is in the `hillclimb` skill's `history-evals` reference. Run a case through the ablation (`docs/ablation.md`) or with `claude plugin eval <plugin folder> --eval-dir evals --case <name>` on a folder laid out like an arm; `evals/run.sh` loads the plugin through each case's `plugins` field, which these cases leave out on purpose.
+How to mine, write and prove a case is in the `hillclimb` skill's `history-evals` reference. Run a case through the ablation (`docs/maintain/ablation.md`) or with `claude plugin eval <plugin folder> --eval-dir evals --case <name>` on a folder laid out like an arm; `evals/run.sh` loads the plugin through each case's `plugins` field, which these cases leave out on purpose.
 
 ## Tests
 

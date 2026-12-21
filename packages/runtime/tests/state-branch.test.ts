@@ -102,7 +102,7 @@ const holy = (dir: string, argv: ReadonlyArray<string>, stdin?: unknown) =>
 const createIntent = async (dir: string, objective: string) =>
   String(toon(await holy(dir, ["intent", "create"], { objective })).id)
 
-/** An id as it appears in a state file name: without the kind prefix (see docs/state.md). */
+/** An id as it appears in a state file name: without the kind prefix (see docs/guide/state.md). */
 const bare = (id: string) => id.replace(/^(?:intent|assignment|branch|pull)-/, "")
 
 const planAssignment = async (dir: string, objective: string, path: string) =>

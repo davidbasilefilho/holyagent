@@ -133,7 +133,7 @@ export const renderAgreement = (round: string, agreements: ReadonlyArray<Agreeme
     ...lines,
     parted === 0
       ? "The person and the judge agree: no cell is 300 or more points apart or compared the other way."
-      : 'The person and the judge part strongly: re-evaluate the judge (docs/benchmark.md, "When a person and the judge part strongly").',
+      : 'The person and the judge part strongly: re-evaluate the judge (docs/maintain/benchmark.md, "When a person and the judge part strongly").',
   ].join("\n")
 }
 
@@ -180,7 +180,7 @@ export const roundAgreement = (roundDirectory: string) =>
 /**
  * `agreement --round <id> [--rounds <folder>]`: prints how many group cells the person and the
  * judge agree on and lists each that parts strongly, and exits 1 when any does, so a round's judge
- * is re-evaluated before its scores are trusted (docs/benchmark.md).
+ * is re-evaluated before its scores are trusted (docs/maintain/benchmark.md).
  */
 export const agreementCommand = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {

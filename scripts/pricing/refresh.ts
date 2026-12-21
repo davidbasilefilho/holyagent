@@ -1,7 +1,7 @@
 /**
- * Refreshes the API price table (docs/pricing-refresh.md): reads each provider's own pricing page,
- * checks it and writes `packages/core/src/pricing/data/api-prices.csv`. Never run by `verify`: it
- * needs the network.
+ * Refreshes the API price table (docs/maintain/pricing-refresh.md): reads each provider's own
+ * pricing page, checks it and writes `packages/core/src/pricing/data/api-prices.csv`. Never run by
+ * `verify`: it needs the network.
  *
  * The refresh refuses a page that is not the provider's own pricing page, and stops without writing
  * when a page does not answer 200, a page yields no rows or changed shape, or a model that has a
@@ -272,7 +272,7 @@ export const execute = (args: ReadonlyArray<string>, steps: Steps = { fetch: fet
       PROVIDERS.map((provider) => `${provider} ${summary.byProvider[provider]}`).join(", "),
     )
     yield* Console.log(
-      "Next: check the CSV against the pages by hand (docs/pricing-refresh.md, step 3).",
+      "Next: check the CSV against the pages by hand (docs/maintain/pricing-refresh.md, step 3).",
     )
   })
 

@@ -47,7 +47,7 @@ If the cleaned text still contains one of these phrases as whole words, case-ins
 { "vcs": { "allowWords": ["subagent"] } }
 ```
 
-The `vcs` section is one of the settings that the project's `.holyagent/config.json` and the user-level `~/.holyagent/config.json` share, with the project's winning; a list such as `allowWords` in the project replaces the user's whole list ([pi/configuration.md](pi/configuration.md#the-user-level-config)). An unknown key anywhere in either file is an error that names the key and the file (an old `api` key is still read and ignored). Reword rather than allow when the phrase talks about the process; the rule exists so the history says what changed and why.
+The `vcs` section is one of the settings that the project's `.holyagent/config.json` and the user-level `~/.holyagent/config.json` share, with the project's winning; a list such as `allowWords` in the project replaces the user's whole list ([pi/configuration.md](../pi/configuration.md#the-user-level-config)). An unknown key anywhere in either file is an error that names the key and the file (an old `api` key is still read and ignored). Reword rather than allow when the phrase talks about the process; the rule exists so the history says what changed and why.
 
 ## The `commit-msg` hook
 
@@ -60,11 +60,11 @@ Install it in any repository as `.git/hooks/commit-msg`:
 exec bun --no-env-file "--config=/path/to/holyagent/scripts/empty-bunfig.toml" "/path/to/holyagent/scripts/holyagent.js" hook commit-msg "$1"
 ```
 
-(`chmod +x` it; `/path/to/holyagent/scripts` is the plugin's `scripts` folder, `${CLAUDE_PLUGIN_ROOT}/scripts` inside a Claude Code session. Git for Windows runs this `sh` file too.) This repository invokes the same command in [hk.pkl](../hk.pkl), passing the message path as a separate argument. See [development.md](development.md#git-hooks) for installation.
+(`chmod +x` it; `/path/to/holyagent/scripts` is the plugin's `scripts` folder, `${CLAUDE_PLUGIN_ROOT}/scripts` inside a Claude Code session. Git for Windows runs this `sh` file too.) This repository invokes the same command in [hk.pkl](../../hk.pkl), passing the message path as a separate argument. See [development.md](../maintain/development.md#git-hooks) for installation.
 
 ## Raw git commits
 
-A raw `git commit` still runs: the Claude Code rule that commits go through `holyagent-cli vcs commit` is instruction text, delivered by the hooks in [hooks.md](hooks.md) and chosen over a guard in [decisions.md](decisions.md). Its message gets the `commit-msg` hook above where that is installed.
+A raw `git commit` still runs: the Claude Code rule that commits go through `holyagent-cli vcs commit` is instruction text, delivered by the hooks in [hooks.md](hooks.md) and chosen over a guard in [decisions.md](../reference/decisions.md). Its message gets the `commit-msg` hook above where that is installed.
 
 ## Settings that `holyagent setup` writes
 

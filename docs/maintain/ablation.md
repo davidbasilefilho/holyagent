@@ -1,6 +1,6 @@
 # The ablation
 
-The ablation measures HolyAgent's instructions as arms of one experiment: the same eval cases run against different builds of the plugin, the arms are blinded, the measurement is registered before any run, and a registered rule says which parts of the instructions may be pruned. It is the measuring half of the saved hillclimb [`benchmark/instructions-hillclimb.md`](../benchmark/instructions-hillclimb.md) (see [hillclimbs.md](hillclimbs.md)); the code is in `scripts/ablation/`. `mise run verify` runs its tests, which need no model, and never a run.
+The ablation measures HolyAgent's instructions as arms of one experiment: the same eval cases run against different builds of the plugin, the arms are blinded, the measurement is registered before any run, and a registered rule says which parts of the instructions may be pruned. It is the measuring half of the saved hillclimb [`benchmark/instructions-hillclimb.md`](../../benchmark/instructions-hillclimb.md) (see [hillclimbs.md](../guide/hillclimbs.md)); the code is in `scripts/ablation/`. `mise run verify` runs its tests, which need no model, and never a run.
 
 ## Arms
 
@@ -85,7 +85,7 @@ With 3 repeats a case's pass rate moves in thirds, so a single lost run is 33 po
 
 ## Cases from history
 
-[`evals/history/`](../evals/history) holds cases mined from the history baseline's candidates (see [history-metrics.md](history-metrics.md#cases-mined-from-the-candidates)). Each has a `source.json` whose `proof` is `null` until a budgeted run shows that the case fails on the arm or commit before the fix and passes after it. Register only cases whose proof is recorded (`--case evals/history/<slug>`): a case that passes in the `minimal` arm, or fails in `full`, does not tell the instructions apart, and a case with no proof has not been shown to. `scripts/evals.test.ts` checks every case's shape in CI and the proof's own rule (the pass rate after the fix is higher than before it); it cannot check a run, so reading the proof before registering is the maintainer's step.
+[`evals/history/`](../../evals/history) holds cases mined from the history baseline's candidates (see [history-metrics.md](history-metrics.md#cases-mined-from-the-candidates)). Each has a `source.json` whose `proof` is `null` until a budgeted run shows that the case fails on the arm or commit before the fix and passes after it. Register only cases whose proof is recorded (`--case evals/history/<slug>`): a case that passes in the `minimal` arm, or fails in `full`, does not tell the instructions apart, and a case with no proof has not been shown to. `scripts/evals.test.ts` checks every case's shape in CI and the proof's own rule (the pass rate after the fix is higher than before it); it cannot check a run, so reading the proof before registering is the maintainer's step.
 
 ## Commands
 

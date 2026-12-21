@@ -2,9 +2,9 @@ name: Validation
 
 # Runs on pull requests, and stable.yml and dev.yml call it for main and dev pushes so nothing is
 # tagged unvalidated. The job names below (check, windows, installers, branch-model, version) are the
-# status check contexts of pull requests; the rulesets in docs/development.md require them by name.
+# status check contexts of pull requests; the rulesets in docs/maintain/development.md require them by name.
 #
-# Three rules decide which jobs and tests run (see "Validation" in docs/development.md):
+# Three rules decide which jobs and tests run (see "Validation" in docs/maintain/development.md):
 # - The `reuse` job lets check, windows, macos and installers be skipped when a pull request run of
 #   this repository already validated the same tree: on a push to dev or main, on the release pull
 #   request into main, and on an edit that did not change the base. Skipped jobs report as passed, so
@@ -270,12 +270,6 @@ jobs:
               HOLYAGENT_HOST_NETNS="$host_netns" \
               "$bun_bin" --no-env-file scripts/validate-claude-plugin.ts
 
-      - name: Lint the install script
-        run: |
-          if [ -f install/wsl-install.sh ]; then
-            shellcheck install/wsl-install.sh
-          fi
-
       # Last, so the record exists only for a tree whose `check` passed. This job tests the commit
       # GitHub checked out, which for a pull request is the merge with the base, not the head, so
       # the tree is read from that commit. The other jobs check out the same commit. A later push,
@@ -302,7 +296,7 @@ jobs:
   # Runs the OS-sensitive tests on native Windows with the same toolchain as `check`, so a
   # Windows-only break shows up on every pull request. `check` runs the full suite or the impacted
   # tests once; the list is scripts/os-sensitive-tests.txt, which a pull request limits to the files
-  # the change can affect (see docs/development.md).
+  # the change can affect (see docs/maintain/development.md).
   windows:
     needs: reuse
     # The same gate as `check`.
@@ -374,29 +368,35 @@ jobs:
     # The same gate as `check`.
     if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Syntax only: neither installer runs, since both change the machine they run on.
-      - name: Parse the WSL installer
-        run: bash -n install/wsl-install.sh
+      - name: Set up tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
-      # ubuntu-latest ships PowerShell (pwsh), so the Windows installer is parsed there too.
-      - name: Parse the Windows installer
-        shell: pwsh
+      # The generated package is committed, so packing it needs no build. Both package managers install
+      # the tarball into a temporary prefix, which is what a person's `install -g` does to a real one.
+      - name: Pack the package
         run: |
-          $errors = $null
-          $tokens = $null
-          $file = Join-Path $PWD 'install/windows-install.ps1'
-          [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors) | Out-Null
-          foreach ($e in $errors) {
-            Write-Host "::error file=install/windows-install.ps1,line=$($e.Extent.StartLineNumber)::$($e.Message)"
-          }
-          if ($errors.Count -gt 0) { exit 1 }
+          mkdir "$RUNNER_TEMP/pack"
+          (cd packages/integrations/pi/dist && bun pm pack --destination "$RUNNER_TEMP/pack")
+
+      - name: Install and start it with Bun
+        run: |
+          export BUN_INSTALL="$RUNNER_TEMP/bun-prefix"
+          bun add -g "$RUNNER_TEMP"/pack/holyagent-*.tgz
+          "$BUN_INSTALL/bin/holyagent" --version
+          "$BUN_INSTALL/bin/holyagent-cli" --help > /dev/null
+
+      - name: Install and start it with npm
+        run: |
+          npm install -g --prefix "$RUNNER_TEMP/npm-prefix" "$RUNNER_TEMP"/pack/holyagent-*.tgz
+          "$RUNNER_TEMP/npm-prefix/bin/holyagent" --version
+          "$RUNNER_TEMP/npm-prefix/bin/holyagent-cli" --help > /dev/null
 
   # The job name captures the immutable pull_request event tuple for this attempt.
   # The associated PR objects in the workflow-runs API can reflect live refs.

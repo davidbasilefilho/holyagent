@@ -1,9 +1,9 @@
 /**
  * Reads each vendor's pricing page (as the Markdown rendering of the page itself) into price rows
- * (docs/pricing-refresh.md). Every reader checks the page's table headers and the facts it applies
- * to every row (the data-residency multiplier, the web-search price, the long-context threshold)
- * and fails when one changed, so a redesigned page stops the refresh instead of shifting a column
- * into a wrong price.
+ * (docs/maintain/pricing-refresh.md). Every reader checks the page's table headers and the facts it
+ * applies to every row (the data-residency multiplier, the web-search price, the long-context
+ * threshold) and fails when one changed, so a redesigned page stops the refresh instead of shifting
+ * a column into a wrong price.
  */
 import { Data, Effect } from "effect"
 
