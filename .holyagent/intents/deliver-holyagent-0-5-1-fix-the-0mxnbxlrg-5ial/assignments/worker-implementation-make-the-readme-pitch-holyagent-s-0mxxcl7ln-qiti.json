@@ -1,0 +1,84 @@
+{
+  "id": "assignment-0mxxcl7ln-qiti",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "writer of the README, install guide and docs layout",
+    "kind": "writer"
+  },
+  "slug": "make-the-readme-pitch-holyagent-s",
+  "objective": "Make the README pitch HolyAgent's current philosophy, make the agent install prompt and INSTALL.md work from the remote repository with the requested release channel (asking for it, the integrations and a few setup options when not given), remove the leftover install/ directory and other unreferenced or unmaintained files, and separate docs/ into folders a reader can navigate.",
+  "state": "Running",
+  "scope": [
+    "README.md: keep exactly the six sections AGENTS.md fixes (# HolyAgent, ## How do I install it?, ## Why HolyAgent?, ## Development, ## Special thanks, ## License). Rewrite the pitch and 'Why HolyAgent?' around the philosophy the maintainer works by, in his recorded words: human first and ergonomic for agents too (the history, code and docs read as a person wrote them); adaptive and without extra ceremony (small work done directly, specialists, reviews and records only when complexity, risk or independent work earns them); it decides what it can settle itself and asks only what is genuinely the person's to decide, with the stakes and a recommendation; and it learns from the person's own judgement (their ratings and notes refine the skills, and a strong disagreement with an automated judge re-evaluates the judge). Keep the claims true to what ships: check each against the code and docs, and drop a bullet that no longer holds.",
+    "The README's copy-paste install prompt and INSTALL.md: no local-checkout route. The agent reads INSTALL.md from the GitHub repository at the release it installs (https://github.com/davidbasilefilho/holyagent at the holyagent-VERSION tag of the resolved version). It uses the release channel or exact version the person asked for (latest, dev or an exact version); when none was given it asks, recommending latest, then resolves that channel once to an exact version. Outside managed Codex Cloud it asks which integrations to set up (Claude Code, T3 Code with Pi, native Codex) and the setup options the person decides (read `holyagent-cli setup status` and the setup skill for the real list, for example telemetry, the release channel, the settings scope and the council), through the host's question tool, one decision at a time with a recommended option. Managed Codex Cloud keeps its zero-question route. Keep the docs/install guides consistent with the new INSTALL.md.",
+    "Remove install/ (windows-install.ps1, wsl-install.sh), whose content moved into docs/install, with scripts/installers.test.ts and the validation.yml steps that parse them. The CI job id `installers` is a required check in the branch rulesets, so keep the job id and give it a real installation check instead of deleting it: pack the npm package and install it into a temporary prefix with Bun and with npm, then start both bins (`holyagent --version` or `--help`, `holyagent-cli --help`). Pin any new action to a full commit SHA with a version comment, as scripts/workflows.test.ts requires.",
+    "Remove other files that nothing references and nothing maintains: no import, no link from a doc or README, no mise task, no workflow, no test that reads them. Candidates to check include docs/examples/, docs/research/ and leftover scripts. Remove only what the search proves unreferenced and not part of shipped behavior, and list each removal with the search that proved it. Leave benchmark/, evals/ and scripts/ layout alone: separating the root folders is a later change after the open benchmark PRs land.",
+    "Separate docs/ into folders by reader and purpose, for example docs/install/ (kept), a folder for using HolyAgent (usage, settings, state, hooks, native tools, routing, telemetry), one for how it is built and maintained (development, npm publishing, requirements, instruction audit, refresh procedures, ablation, benchmark), one for reference and decisions, and docs/pi/ kept. Move with git mv semantics (plain moves, content unchanged except links), update every link and path that names a moved doc across the repository (README, INSTALL, AGENTS.md, CLAUDE-facing instruction sources under packages/runtime/src/instructions, code strings, tests, mise.toml, workflows), give docs/README.md an index of the folders, and rebuild generated output with mise run build when an instruction source changed."
+  ],
+  "constraints": [
+    "Merge PRs into dev when merge ready; merging dev into main, publishing and pushing to a base branch wait for the maintainer's yes. Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths for the root to commit.",
+    "Keep the process adaptive and without extra ceremony.",
+    "Validation runs in CI; run only the targeted tests of what you changed locally (for example scripts/readme.test.ts, scripts/install-guides.test.ts, scripts/install-revision.test.ts, scripts/workflows.test.ts, scripts/repo-paths.test.ts and any test that reads a moved doc), plus bun check, bun lint and bun fmt --check through mise. The full suite and repo-wide gates stay with CI.",
+    "Follow AGENTS.md: the README section structure, commit-free English prose written as the author with no agents, Claude, sessions or 'the user' in docs text, and docs detail kept in docs/ with the README linking to it rather than repeating it. Load the instruction-writing skill for any text a model reads (the install prompt, INSTALL.md)."
+  ],
+  "criteria": [
+    {
+      "text": "README.md keeps exactly the six required sections in order, and its pitch and 'Why HolyAgent?' state the philosophy points named in the scope, each true to what ships",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The README install prompt and INSTALL.md have no local-checkout route: they read INSTALL.md from the GitHub release of the resolved version, use the requested channel or ask for it recommending latest, and outside managed Codex Cloud ask which integrations to set up and the setup options the person decides, with Codex Cloud keeping zero questions",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "install/ and its test are gone, and the `installers` job keeps its id and checks that the packed package installs with Bun and npm and both bins start; every action stays pinned to a full SHA",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every other removed file is listed with the search showing nothing references it",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "docs/ is grouped into folders with an index in docs/README.md, and no link or path anywhere in the repository names a doc at its old location (a repository-wide search for each old path finds nothing)",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Targeted tests for the changed files pass, generated output is rebuilt if an instruction source changed, and bun check, bun lint and bun fmt --check pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "the removal list with searches",
+    "the old-path search output",
+    "targeted test output",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "README.md",
+    "INSTALL.md",
+    "docs",
+    "install",
+    "AGENTS.md",
+    "scripts",
+    ".github/workflows/validation.yml",
+    "packages",
+    "mise.toml"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T14:05:56.027Z"
+  },
+  "createdAt": "2026-12-21T14:05:56.027Z"
+}
