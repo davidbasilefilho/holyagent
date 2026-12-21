@@ -9,7 +9,7 @@
   },
   "slug": "make-the-benchmark-measure-what-a-run",
   "objective": "Make the benchmark measure what a run actually cost and how long it actually took, for every resumed part and every subagent, so that HolyAgent and baseline runs compare on true numbers. The maintainer's words: \"tem que arrumar a medida também\". PR #417 already sums num_turns and duration_ms over every result event; this continues that fix for the rest of the fields.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "scripts/benchmark/metrics.ts, scripts/benchmark/harness.ts and whatever module builds metrics.json, telemetry-summary and benchmark/comparison.md from a run's session.jsonl, with their tests.",
     "The analysis that found these defects, with the exact numbers to reproduce, is /tmp/claude-0/s/524566509227/scratchpad/cost-analysis.md, section 5 'Measurement fixes' items 1-3 and 5-10; its scripts are in /tmp/claude-0/s/524566509227/scratchpad/ana/ (load.py reproduces total_cost_usd per message).",
@@ -70,7 +70,57 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T16:27:24.445Z"
+    "startedAt": "2026-12-21T16:27:24.445Z",
+    "finishedAt": "2026-12-21T17:15:43.780Z"
+  },
+  "result": "result: Items 1, 2, 3, 5, 6, 7, 8, 9 and 10 are implemented with tests that fail on the base. The web-4 records and benchmark/comparison.md are recomputed and match the targets in criterion 2.\n\nchanged (all under /home/user/holyagent-bench-metrics):\n- scripts/benchmark/metrics.ts\n- scripts/benchmark/metrics.test.ts\n- scripts/benchmark/telemetry.ts\n- scripts/benchmark/telemetry.test.ts\n- scripts/benchmark/compare.ts\n- scripts/benchmark/compare.test.ts\n- scripts/benchmark/schema.ts (outside the stated ownership list, see notes)\n- benchmark/rounds/2026-12-web-4/{holyagent,baseline}/metrics.json\n- benchmark/rounds/2026-12-web-4/{holyagent,baseline}/telemetry.json\n- benchmark/rounds/2026-12-web-4/telemetry-summary.json\n- benchmark/comparison.md\n- harness.ts, harness.test.ts and testing.ts are unchanged. harness.ts needed nothing, and the old `aMetrics` fixture still type-checks through the legacy optional keys.\n- Diff file: /tmp/claude-0/s/524566509227/scratchpad/bench-metrics.diff (git diff of scripts/benchmark and benchmark; no new files).\n\nchecks:\n- `bunx --no-install mise run check` -> 0, no type errors in 1,071 files\n- `bunx --no-install mise run lint` -> 0\n- `bunx --no-install mise run fmt:check` -> 0\n- `bun test` on metrics, harness, telemetry, compare, schema, runner and export -> 170 pass, 0 fail\n- A full `bun test scripts/benchmark` run found one failure, in schema.test.ts. It failed because the committed round-3 `telemetry-summary.json` (the round 3 summary file) still carries `durationMs`. I fixed it by keeping that key as an optional legacy field in `Aggregate`. schema.test.ts then passed in the 170-test run above. I did not repeat the full benchmark run after the fix.\n- Red before the fix: I extracted HEAD into a scratch copy and ran the new metrics, telemetry and compare tests against it. They failed there: 26 fail and 30 pass in total. The new tests failed, along with the old tests I had to update for the new fields. The failures include the resume, denial-sum, wall/active/wait, calls, per-part cost, cache-lifetime, per-agent and aggregate tests, and the r7 compare fixture (\"Expected no excess property\" on the new keys). All of them pass in the working tree.\n- The recompute used a scratch script outside the repo. It reads the raw session.jsonl, rebuilds the byte-arrival timing from the stream's own timestamps because the live sampler's samples were not kept, and calls `parseSession`, `buildRunTelemetry` and `writeRound`. Then `bunx --no-install mise run benchmark -- compare` regenerated comparison.md (4 rounds).\n\nblockers: none\nquestions: none\n\nnotes:\n- **schema.ts was edited though it is not in the ownership list.** It defines the `StreamTotals`, `Aggregate` and `ModelSpend` schemas that telemetry.json and telemetry-summary.json decode strictly, so the new fields could not land otherwise. `StreamSlice` (`idleGaps`/`idleMs`) is unchanged, because runner.test.ts uses it.\n- **Old records still decode.** Every new field is `optionalKey`, and `durationMs` stays in the schemas as a legacy optional key. The committed web-3 `metrics.json`, `telemetry.json` and `telemetry-summary.json` are untouched and still decode; schema.test.ts proves it.\n- **`idle` is kept but relabeled.** I kept it as the stream's silences, and compare now labels the row \"Stream silences of a minute or more\". The new rows (active time, waiting, waits by part, model calls, priced cost, cache lifetimes, thinking) show only in a round that has `parts`. That keeps web-1 to web-3 unchanged apart from the label.\n- **Subagent output:** subagents are not streamed. Their per-message output is a placeholder. So per-agent `output` is null, and per-agent and per-part cost cover only the stream's tokens (input, cache, and output of streamed messages). `models[m].outputNotInStream` holds the rest of the session's output, and `pricing.outputNotInStreamUsd` prices it.\n- **Wall time:** with live timing, `wallMs` is the harness's session end (`timing.endMs`). Otherwise it is the span of the stream's own timestamps.\n- **A missing `cache_creation` split is priced as 5-minute writes.**\n- **Recompute caveat:** the recomputed telemetry.json iterations use stream timestamps instead of 5-second byte sampling, so phase boundaries shifted by a few seconds. Example: HolyAgent vision 1 starts at 14,866 ms, was 15,005 ms.\n- **manifest.json:** turns were already 220 and 95 from #417, so they are unchanged.\n- **Wake counts differ by one:** the per-part waits count 13 and 8 waits (the last part waits for nothing). The analysis counted 13 and 8 wakes (results after the first).\n- **Items 4 and 11** are untouched, as instructed.\n\ndocs-text (for docs/maintain/benchmark.md, which the root adds):\n- `turns`: the harness's count, the sum of `num_turns` over every result. It counts only the main agent.\n- `calls`: `{ root, subagent }`, unique model calls (assistant message ids), split by whether the message has an `agent_id` or `parent_tool_use_id`.\n- `wallMs`: the session's wall time from start to end. `rootActiveMs`: the sum of every result's `duration_ms`, the time the main agent worked. `waitMs`: `wallMs` minus `rootActiveMs`, the main agent waiting for its agents. The old `durationMs` was this summed duration, not wall time, and is read as `rootActiveMs` in older records.\n- `parts`: one entry per part (one result each), with `turns`, `rootActiveMs`, `calls` and `costUsd` priced from that part's messages. `waitMs` is measured from the part's last main-agent event to the next part's `system/init` `written_at`, and is null for the last part.\n- `idle`: silences of a minute or more in the whole stream. Background agents keep the stream busy, so it understates the waiting; use `waitMs`.\n- `permissionDenials`: summed over every result's `permission_denials`. The `permission_denied` events are used only when no result lists any.\n- `models[m]`: adds `cacheCreation5m`, `cacheCreation1h` (from `modelUsage`), `thinking` (`thinkingTokens`) and `outputNotInStream`. A cache write is priced at its lifetime's rate from packages/core/src/pricing/data/api-prices.csv (`requestCost`).\n- `pricing`: `streamUsd` is each message priced from its own usage, and `outputNotInStreamUsd` is the output the stream lacks. Their sum reconciles with `costUsd`.\n- `subagents`: `spawned` is unique agent ids. `resumed` counts repeated `task_started` events for the same id. `resumeFailed` counts SendMessage results saying the agent \"could not be resumed\".\n- `agents`: per subagent, `model`, `calls`, `input`, `cacheCreation5m`, `cacheCreation1h`, `cacheRead`, `costUsd`, and `output` null because the stream holds only the output a message began with.\n\nevidence:\n1: new tests in metrics.test.ts (\"what a resumed session really spent and how long it took\", \"subagents that are resumed\"), compare.test.ts (r7-measured fixture) and telemetry.test.ts (wall/active/wait/calls carried and summed). They fail on the HEAD scratch copy (26 fail, 30 pass) and pass in the working tree (170 pass, 0 fail).\n2: recomputed benchmark/rounds/2026-12-web-4/{holyagent,baseline}/metrics.json:\n\n| | HolyAgent | Baseline |\n|---|---|---|\n| permissionDenials.total | 83 | 23 |\n| wallMs | 64.01 min | 40.57 min |\n| rootActiveMs | 24.90 min | 12.92 min |\n| waitMs | 39.11 min | 27.65 min |\n| calls | 133 + 774 | 67 + 410 |\n| pricing.streamUsd + outputNotInStreamUsd | 39.1175 + 19.1692 = 58.2867 | 22.4222 + 13.7634 = 36.1856 |\n| costUsd | 58.28670929999997 | 36.18558359999997 |\n| subagents | 15 spawned, 0 resumed, 1 resumeFailed | 5 spawned, 2 resumed, 0 resumeFailed |\n\n3: schema.test.ts \"the recorded rounds still decode\" passes. Round 3's metrics, telemetry and summary decode. The compare.test.ts test \"benchmark/comparison.md is what the command writes for them\" passes. Every reader of `durationMs` (telemetry.ts totals and aggregate, schema.ts) is updated, and the compare \"Idle\" row is relabeled.\n4: `mise run check` exit 0 (no type errors in 1,071 files), `mise run lint` exit 0, `mise run fmt:check` exit 0, run on the final tree.\nchecks-run: see checks above.\nchanged-paths: see changed above.\ndiff-file: /tmp/claude-0/s/524566509227/scratchpad/bench-metrics.diff\ndocs-text: see docs-text above.",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Recomputed web-4: denials 83/23, wall 64.0/40.6 min, active 24.9/12.9, calls 133+774 / 67+410, costs reconcile to total_cost_usd; new tests fail on HEAD and pass; schema.ts edit was needed for strict decode and keeps old rounds decoding",
+    "criteria": [
+      {
+        "criterion": "Items 1, 2, 3, 5, 6, 7, 8, 9 and 10 are implemented and each has a test that fails without the change",
+        "support": "new tests in metrics.test.ts (\"what a resumed session really spent and how long it took\", \"subagents that are resumed\"), compare.test.ts (r7-measured fixture) and telemetry.test.ts (wall/active/wait/calls carried and summed). They fail on the HEAD scratch copy (26 fail, 30 pass) and pass in the working tree (170 pass, 0 fail)."
+      },
+      {
+        "criterion": "Recomputed web-4 records show HolyAgent and baseline permission denials 83 and 23, wall time about 64.0 and 40.6 minutes, root active about 24.9 and 12.9 minutes, and costs that still reconcile with total_cost_usd ($58.29 and $36.19)",
+        "support": "recomputed benchmark/rounds/2026-12-web-4/{holyagent,baseline}/metrics.json:"
+      },
+      {
+        "criterion": "Existing fields keep their meaning or are renamed with every reader updated, compare output and its tests included",
+        "support": "schema.test.ts \"the recorded rounds still decode\" passes. Round 3's metrics, telemetry and summary decode. The compare.test.ts test \"benchmark/comparison.md is what the command writes for them\" passes. Every reader of `durationMs` (telemetry.ts totals and aggregate, schema.ts) is updated, and the compare \"Idle\" row is relabeled."
+      },
+      {
+        "criterion": "bun check, bun lint and bun fmt --check pass",
+        "support": "`mise run check` exit 0 (no type errors in 1,071 files), `mise run lint` exit 0, `mise run fmt:check` exit 0, run on the final tree."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "see checks above."
+      },
+      {
+        "label": "changed-paths",
+        "support": "see changed above."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/524566509227/scratchpad/bench-metrics.diff"
+      },
+      {
+        "label": "docs-text",
+        "support": "see docs-text above."
+      }
+    ]
+  },
+  "usage": {
+    "input": 158,
+    "cacheRead": 14179914,
+    "cacheWrite": 248200,
+    "output": 94073,
+    "calls": 73,
+    "apiEquivalentUsd": 3.351837
   },
   "createdAt": "2026-12-21T16:27:24.445Z"
 }
