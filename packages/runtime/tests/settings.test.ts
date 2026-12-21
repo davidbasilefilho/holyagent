@@ -926,6 +926,7 @@ describe("the agent CLI", () => {
       "codex",
       "vcs",
       "intents",
+      "council",
       "routing",
     ])
     expect(help.data["settings"].length).toBeGreaterThan(30)

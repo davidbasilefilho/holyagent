@@ -4,6 +4,7 @@ import { CLAUDE_WORDS, type HostWords } from "../domain/host.ts"
 import type { Snapshot } from "../state/store.ts"
 import { readOpenState } from "../state/store.ts"
 import { coreCommand } from "./core.ts"
+import { COUNCIL_OUTPUT_NOTE } from "./council-step.ts"
 import { reconcileRows, statusFrom } from "./status-views.ts"
 import type { Command } from "./types.ts"
 
@@ -32,7 +33,12 @@ export const resumeOf = (directory: string, words: HostWords = CLAUDE_WORDS) =>
  * What the output of `plan` means, for the `plan` help. The root workflow and dispatch text own how
  * to write, run, record and close a workflow; these notes name only what the command prints.
  */
-const planNotes = (words: HostWords): ReadonlyArray<string> =>
+const planNotes = (words: HostWords): ReadonlyArray<string> => [
+  ...planActionNotes(words),
+  COUNCIL_OUTPUT_NOTE,
+]
+
+const planActionNotes = (words: HostWords): ReadonlyArray<string> =>
   words.workflowTool === undefined
     ? [
         "`subagent` launches the `assignments` directly, together when `parallel` is true. Use `assignment dispatch` for each agent and prompt",

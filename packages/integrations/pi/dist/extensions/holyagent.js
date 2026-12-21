@@ -13445,6 +13445,212 @@ class SettingRefused extends TaggedError2("SettingRefused") {
 
 init_dist();
 
+init_dist();
+
+var INTEGRATIONS = ["claude", "pi", "codex"];
+
+init_dist();
+
+init_dist();
+var SHIP_WORDS = ["future", "whenever"];
+var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
+var isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value);
+var Ship = String6.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
+var parts2 = (release) => release.split(".").map(Number);
+var compareShip = (a, b) => {
+  const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
+  if (rank(a) !== rank(b))
+    return rank(a) - rank(b);
+  if (a === undefined || b === undefined || rank(a) !== 0)
+    return 0;
+  const [left, right] = [parts2(a), parts2(b)];
+  return left.reduce((order, part, at) => order === 0 ? part - (right[at] ?? 0) : order, 0) || 0;
+};
+
+class UnknownRecord extends TaggedError2("UnknownRecord") {
+  get message() {
+    return `Unknown ${this.kind} ${this.id}`;
+  }
+}
+
+class DuplicateRecord extends TaggedError2("DuplicateRecord") {
+  get message() {
+    return `A ${this.kind} with id ${this.id} already exists`;
+  }
+}
+
+class InvalidPath extends TaggedError2("InvalidPath") {
+  get message() {
+    return `Invalid path "${this.path}": ${this.reason}`;
+  }
+}
+
+class InvalidDraft extends TaggedError2("InvalidDraft") {
+}
+
+class MissingOwnership extends TaggedError2("MissingOwnership") {
+  get message() {
+    return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
+  }
+}
+
+class StaleRevision extends TaggedError2("StaleRevision") {
+  get message() {
+    return `Stale intent revision ${this.given}; the live revision is ${this.live}`;
+  }
+}
+
+class IntentClosed extends TaggedError2("IntentClosed") {
+  get message() {
+    return `Intent ${this.intentId} is closed; reopen it first`;
+  }
+}
+
+class IntentHasOpenWork extends TaggedError2("IntentHasOpenWork") {
+  get message() {
+    return `Intent ${this.intentId} has Running (${this.running.join(", ")}) or unaccepted (${this.unaccepted.join(", ")}) Assignments; settle them or give a reason to drop them`;
+  }
+}
+
+class InvalidTransition extends TaggedError2("InvalidTransition") {
+  get message() {
+    return `Cannot ${this.action} ${this.id} while it is ${this.state}`;
+  }
+}
+
+class DirectStartRefused extends TaggedError2("DirectStartRefused") {
+  get message() {
+    return `${this.id} cannot be started as direct work: ${this.reason}`;
+  }
+}
+
+class OwnershipConflict extends TaggedError2("OwnershipConflict") {
+  get message() {
+    return `${this.id} cannot start: ${this.runningId} is Running and owns an overlapping path (${this.path})`;
+  }
+}
+
+class OverBudget extends TaggedError2("OverBudget") {
+  get message() {
+    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
+  }
+}
+
+class DependencyNotAccepted extends TaggedError2("DependencyNotAccepted") {
+  get message() {
+    return `${this.id} cannot start: dependency ${this.dependency} ${this.reason}`;
+  }
+}
+
+class InsufficientAcceptance extends TaggedError2("InsufficientAcceptance") {
+  get message() {
+    return `Acceptance of ${this.id} rejected: ${this.detail}`;
+  }
+}
+
+class SpecialistMismatch extends TaggedError2("SpecialistMismatch") {
+  get message() {
+    return `Specialist ${this.agentId}: ${this.detail}`;
+  }
+}
+
+class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
+  get message() {
+    return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`;
+  }
+}
+
+class CriterionLocked extends TaggedError2("CriterionLocked") {
+  get message() {
+    return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
+  }
+}
+
+class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
+  get message() {
+    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+  }
+}
+
+class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
+  get message() {
+    return `The addition "${this.text}" needs a why: checkable or guardrail`;
+  }
+}
+
+class UnknownCriterion extends TaggedError2("UnknownCriterion") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
+  }
+}
+
+class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
+  get message() {
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
+  }
+}
+
+class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+  }
+}
+
+class ShipRequired extends TaggedError2("ShipRequired") {
+  get message() {
+    return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
+  }
+}
+
+init_dist();
+var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
+
+init_dist();
+var Text = String6.check(isPattern2(/\S/));
+var Revision = Int.check(isGreaterThanOrEqualTo2(1));
+var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
+var isInstant = (text) => {
+  const match = INSTANT.exec(text);
+  if (match === null || Number.isNaN(Date.parse(text)))
+    return false;
+  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
+  const date = new Date(text);
+  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
+};
+var Timestamp = String6.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
+var TextList = ArraySchema(Text);
+
+init_dist();
+var findIntent = (project, id) => {
+  const found = project.intents.find((intent) => intent.id === id);
+  return found === undefined ? fail5(new UnknownRecord({ kind: "intent", id })) : succeed6(found);
+};
+var findAssignment = (project, id) => {
+  const found = project.assignments.find((assignment) => assignment.id === id);
+  return found === undefined ? fail5(new UnknownRecord({ kind: "assignment", id })) : succeed6(found);
+};
+var requireOpen = (intent) => intent.state === "Open" ? void_3 : fail5(new IntentClosed({ intentId: intent.id }));
+var requireLive = (intent, revision) => revision === intent.revision ? void_3 : fail5(new StaleRevision({ given: revision, live: intent.revision }));
+
+var CouncilRole = Literals(["delegate", "review", "opine"]);
+var CouncilOutcome = Literals(["accepted", "rejected", "failed", "stopped"]);
+var CouncilStep = Struct({
+  member: Literals(INTEGRATIONS),
+  role: CouncilRole,
+  launch: IntendedLaunch,
+  startedAt: Timestamp,
+  finishedAt: optionalKey2(Timestamp),
+  outcome: CouncilOutcome,
+  result: Text
+}).check(makeFilter2((step) => {
+  if (step.launch.host !== step.member)
+    return `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`;
+  if ([step.launch.provider, step.launch.model, step.launch.effort].some((word) => word.trim() === ""))
+    return "launch needs a provider, a model and an effort";
+  return step.finishedAt !== undefined && Date.parse(step.finishedAt) < Date.parse(step.startedAt) ? `finishedAt ${step.finishedAt} is before startedAt ${step.startedAt}` : undefined;
+}));
+
 var THINKING_RANK = {
   off: 0,
   minimal: 1,
@@ -13912,7 +14118,7 @@ var pi_packages_default = {
 };
 
 var CARET = /^\^(\d+\.\d+\.\d+)$/;
-var RELEASE = /^\d+\.\d+\.\d+$/;
+var RELEASE2 = /^\d+\.\d+\.\d+$/;
 var numbers = (text) => text.split(".").map(Number);
 var sharedParts = ([major = 0, minor = 0]) => major > 0 ? 1 : minor > 0 ? 2 : 3;
 var commandSpecifier = (range) => {
@@ -13924,7 +14130,7 @@ var commandSpecifier = (range) => {
   return floor.slice(shared).some((part) => part !== 0) ? range : floor.slice(0, shared).join(".");
 };
 var inRange = (version, range) => {
-  if (!RELEASE.test(version))
+  if (!RELEASE2.test(version))
     return false;
   const caret = CARET.exec(range)?.[1];
   const text = caret ?? range;
@@ -14480,6 +14686,17 @@ var VcsSettings = Struct({
 var IntentSettings = Struct({
   requireShip: defaulted(Boolean3, false)
 });
+var CouncilMember = Struct({
+  integration: Literals(INTEGRATIONS),
+  roles: optionalKey2(NonEmptyArray(CouncilRole).check(makeFilter2((roles) => new Set(roles).size === roles.length ? undefined : "a role is named once")))
+});
+var CouncilSettings = Struct({
+  enable: defaulted(Boolean3, false),
+  members: defaulted(ArraySchema(CouncilMember).check(makeFilter2((members) => {
+    const repeated = members.find((member, at) => members.findIndex((other) => other.integration === member.integration) !== at);
+    return repeated === undefined ? undefined : `the council names ${repeated.integration} more than once`;
+  })), [])
+});
 var PiProvider = Literals([
   "kimi-coding-global",
   "openai-codex",
@@ -14639,6 +14856,7 @@ var Config = Struct({
   releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
   intents: defaulted(IntentSettings, {}),
+  council: defaulted(CouncilSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
@@ -14688,7 +14906,8 @@ var USER_ONLY = [
   ["pi", "telemetry"],
   ["codex", "telemetry"],
   ["claude", "enable"],
-  ["codex", "enable"]
+  ["codex", "enable"],
+  ["council"]
 ];
 var isUserOnly = (path) => USER_ONLY.some((entry) => entry.every((word, index) => path[index] === word));
 var withoutAt = (value, path) => {
@@ -14732,180 +14951,11 @@ init_dist();
 
 init_dist();
 
-init_dist();
-var SHIP_WORDS = ["future", "whenever"];
-var RELEASE2 = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
-var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
-var isShip = (value) => RELEASE2.test(value) || SHIP_WORDS.includes(value);
-var Ship = String6.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
-var parts2 = (release) => release.split(".").map(Number);
-var compareShip = (a, b) => {
-  const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
-  if (rank(a) !== rank(b))
-    return rank(a) - rank(b);
-  if (a === undefined || b === undefined || rank(a) !== 0)
-    return 0;
-  const [left, right] = [parts2(a), parts2(b)];
-  return left.reduce((order, part, at) => order === 0 ? part - (right[at] ?? 0) : order, 0) || 0;
-};
-
-class UnknownRecord extends TaggedError2("UnknownRecord") {
-  get message() {
-    return `Unknown ${this.kind} ${this.id}`;
-  }
-}
-
-class DuplicateRecord extends TaggedError2("DuplicateRecord") {
-  get message() {
-    return `A ${this.kind} with id ${this.id} already exists`;
-  }
-}
-
-class InvalidPath extends TaggedError2("InvalidPath") {
-  get message() {
-    return `Invalid path "${this.path}": ${this.reason}`;
-  }
-}
-
-class InvalidDraft extends TaggedError2("InvalidDraft") {
-}
-
-class MissingOwnership extends TaggedError2("MissingOwnership") {
-  get message() {
-    return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
-  }
-}
-
-class StaleRevision extends TaggedError2("StaleRevision") {
-  get message() {
-    return `Stale intent revision ${this.given}; the live revision is ${this.live}`;
-  }
-}
-
-class IntentClosed extends TaggedError2("IntentClosed") {
-  get message() {
-    return `Intent ${this.intentId} is closed; reopen it first`;
-  }
-}
-
-class IntentHasOpenWork extends TaggedError2("IntentHasOpenWork") {
-  get message() {
-    return `Intent ${this.intentId} has Running (${this.running.join(", ")}) or unaccepted (${this.unaccepted.join(", ")}) Assignments; settle them or give a reason to drop them`;
-  }
-}
-
-class InvalidTransition extends TaggedError2("InvalidTransition") {
-  get message() {
-    return `Cannot ${this.action} ${this.id} while it is ${this.state}`;
-  }
-}
-
-class DirectStartRefused extends TaggedError2("DirectStartRefused") {
-  get message() {
-    return `${this.id} cannot be started as direct work: ${this.reason}`;
-  }
-}
-
-class OwnershipConflict extends TaggedError2("OwnershipConflict") {
-  get message() {
-    return `${this.id} cannot start: ${this.runningId} is Running and owns an overlapping path (${this.path})`;
-  }
-}
-
-class OverBudget extends TaggedError2("OverBudget") {
-  get message() {
-    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
-  }
-}
-
-class DependencyNotAccepted extends TaggedError2("DependencyNotAccepted") {
-  get message() {
-    return `${this.id} cannot start: dependency ${this.dependency} ${this.reason}`;
-  }
-}
-
-class InsufficientAcceptance extends TaggedError2("InsufficientAcceptance") {
-  get message() {
-    return `Acceptance of ${this.id} rejected: ${this.detail}`;
-  }
-}
-
-class SpecialistMismatch extends TaggedError2("SpecialistMismatch") {
-  get message() {
-    return `Specialist ${this.agentId}: ${this.detail}`;
-  }
-}
-
-class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
-  get message() {
-    return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`;
-  }
-}
-
-class CriterionLocked extends TaggedError2("CriterionLocked") {
-  get message() {
-    return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
-  }
-}
-
-class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
-  get message() {
-    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
-  }
-}
-
-class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
-  get message() {
-    return `The addition "${this.text}" needs a why: checkable or guardrail`;
-  }
-}
-
-class UnknownCriterion extends TaggedError2("UnknownCriterion") {
-  get message() {
-    return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
-  }
-}
-
-class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
-  get message() {
-    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
-  }
-}
-
-class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
-  get message() {
-    return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
-  }
-}
-
-class ShipRequired extends TaggedError2("ShipRequired") {
-  get message() {
-    return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
-  }
-}
-
-init_dist();
-
 var MARKER = /^\[(?:non-)?blocking\]\s*/i;
 var DIMENSION = /\s*\((?:behavior|regressions|tests|scope|style|repo-standards)\)$/i;
 var TRAILING = /[\s.,;:!?*_`]+$/;
 var LEADING = /^(?:[\s*_`>•+-]+|\d+[.)]\s+|\[[ xX]\](?=\s))+/;
 var normalizedKey = (text) => text.replace(LEADING, "").replace(MARKER, "").replace(/\s+/g, " ").replace(TRAILING, "").replace(DIMENSION, "").replace(TRAILING, "").replace(/[-_\s]+/g, " ").toLowerCase();
-
-init_dist();
-var Text = String6.check(isPattern2(/\S/));
-var Revision = Int.check(isGreaterThanOrEqualTo2(1));
-var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
-var isInstant = (text) => {
-  const match = INSTANT.exec(text);
-  if (match === null || Number.isNaN(Date.parse(text)))
-    return false;
-  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
-  const date = new Date(text);
-  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
-};
-var Timestamp = String6.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
-var TextList = ArraySchema(Text);
 
 var CriterionId = String6.check(isPattern2(/^c[1-9]\d*$/));
 var CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
@@ -15049,21 +15099,6 @@ var changeGoal = (intentId, current, change, material) => gen2(function* () {
     ...current?.baseline === undefined || changesCriteria ? {} : { baseline: current.baseline }
   };
 });
-
-init_dist();
-var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
-
-init_dist();
-var findIntent = (project, id) => {
-  const found = project.intents.find((intent) => intent.id === id);
-  return found === undefined ? fail5(new UnknownRecord({ kind: "intent", id })) : succeed6(found);
-};
-var findAssignment = (project, id) => {
-  const found = project.assignments.find((assignment) => assignment.id === id);
-  return found === undefined ? fail5(new UnknownRecord({ kind: "assignment", id })) : succeed6(found);
-};
-var requireOpen = (intent) => intent.state === "Open" ? void_3 : fail5(new IntentClosed({ intentId: intent.id }));
-var requireLive = (intent, revision) => revision === intent.revision ? void_3 : fail5(new StaleRevision({ given: revision, live: intent.revision }));
 
 var AcceptanceInput = Struct({
   rationale: Text,
@@ -15474,6 +15509,7 @@ var fields = {
   acceptance: optionalKey2(Acceptance),
   usage: optionalKey2(AgentUsage),
   snooze: optionalKey2(Snooze),
+  council: optionalKey2(ArraySchema(CouncilStep)),
   createdAt: Timestamp
 };
 var coherenceProblem = (row) => {
@@ -15586,6 +15622,7 @@ var IMMUTABLE_ASSIGNMENT_FIELDS = {
   acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
   usage: "it is measured from the agent's transcript when the Assignment closes",
   snooze: "the reminder snooze changes only through assignment snooze",
+  council: "council steps are added only through assignment council",
   createdAt: "the creation time is a record of history"
 };
 var AssignmentEdit = Struct({
@@ -19516,6 +19553,7 @@ var Intent = Struct({
   goal: optionalKey2(Goal),
   snooze: optionalKey2(Snooze),
   parked: optionalKey2(Parked),
+  council: optionalKey2(ArraySchema(CouncilStep)),
   createdAt: Timestamp
 }).check(makeFilter2((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
 var IntentDraft = Struct({
@@ -19552,6 +19590,7 @@ var IMMUTABLE_INTENT_FIELDS = {
   createdAt: "the creation time is a record of history",
   snooze: "the reminder snooze changes only through intent snooze",
   parked: "parking changes only through intent park and intent resume",
+  council: "council steps are added only through intent council",
   goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
   baseline: "the baseline is recorded once per revision by intent baseline"
 };
@@ -20563,6 +20602,75 @@ var resolveIntent = (snapshot) => {
 };
 
 init_dist();
+
+var CODEX_MEMBER_PROVIDER = "openai";
+var reviewRowOf = (roleTask) => roleTask.startsWith("Reviewer.") ? roleTask : roleTask === "Worker.visual" ? "Reviewer.visual" : "Reviewer.code";
+var rowOf = (target) => target.role === "opine" ? "root" : target.role === "delegate" ? target.roleTask : reviewRowOf(target.roleTask);
+var memberLaunch = (config, member, target) => {
+  const key = rowOf(target);
+  const screens = target.role === "delegate" && target.screen === true;
+  switch (member) {
+    case "claude": {
+      const row = key === "root" ? { model: TIER_MODELS.heavy, effort: BASE_AGENT_EFFORT } : (() => {
+        const route = routeFor(key);
+        return { model: route.model, effort: route.effort };
+      })();
+      return { host: "claude", provider: "anthropic", ...row, profile: "normal" };
+    }
+    case "pi": {
+      const route = routeModel(config, key, { screen: screens });
+      return {
+        host: "pi",
+        provider: route.provider,
+        model: route.model,
+        effort: route.thinking,
+        profile: config.pi.profile ?? "normal"
+      };
+    }
+    case "codex": {
+      const row = screens ? screenRoute(CODEX_ROUTES[key]) : CODEX_ROUTES[key];
+      return {
+        host: "codex",
+        provider: CODEX_MEMBER_PROVIDER,
+        model: row.model,
+        effort: row.thinking,
+        profile: "normal"
+      };
+    }
+  }
+};
+var councilRows = (config, members, assignments) => members.flatMap(({ member, roles }) => roles.flatMap((role) => {
+  const row = (launch, assignment) => ({
+    member,
+    role,
+    ...assignment === undefined ? {} : { assignment },
+    provider: launch.provider,
+    model: launch.model,
+    effort: launch.effort
+  });
+  return role === "opine" ? [row(memberLaunch(config, member, { role }))] : assignments.map(({ id, roleTask, screen }) => row(memberLaunch(config, member, { role, roleTask, screen }), id));
+}));
+var councilReport = (config, statuses, assignments) => ({
+  members: councilRows(config, statuses.filter(({ eligible }) => eligible), assignments),
+  skipped: statuses.flatMap((status) => status.eligible ? [] : [{ member: status.member, reason: status.reason }])
+});
+
+var councilFor = (context, root, assignments) => gen2(function* () {
+  const { council } = context;
+  if (council === undefined)
+    return;
+  const config = yield* loadConfig({
+    projectDirectories: [stateDirectory(root)],
+    env: context.env
+  }).pipe(orElseSucceed2(() => {
+    return;
+  }));
+  if (config === undefined || !config.council.enable)
+    return;
+  return councilReport(config, yield* council(config), assignments);
+});
+
+init_dist();
 var oneLine2 = (text) => text.replace(/\s+/g, " ").trim();
 var REPORT_FIELDS = Struct({
   status: Literals(["done", "partial", "blocked"]),
@@ -21302,12 +21410,19 @@ var dispatch2 = (context, input) => gen2(function* () {
     }));
     if ("over" in result)
       return yield* result.over;
+    const council = yield* councilFor(context, root, [
+      {
+        id: result.assignment.id,
+        roleTask: result.assignment.roleTask,
+        screen: result.assignment.screen
+      }
+    ]);
     if (chosen !== undefined)
       yield* recordThreadRun(directory, result.assignment.id, {
         provider: chosen.provider,
         model: chosen.model.startsWith(`${chosen.provider}/`) ? chosen.model.slice(chosen.provider.length + 1) : chosen.model
       }, chosen.effort, new Date(at), chosen.thread?.reason ?? "the configured providers no longer include its earlier route").pipe(ignore2);
-    return result;
+    return council === undefined ? result : { ...result, council };
   }));
 });
 var start = (context, input) => gen2(function* () {
@@ -26973,7 +27088,7 @@ var schemas5 = {
 };
 var plan = (context, input) => gen2(function* () {
   yield* decode4(schemas5.plan, input);
-  return yield* withState(context, "plan", "ifPresent", ({ root, directory }) => gen2(function* () {
+  const found = yield* withState(context, "plan", "ifPresent", ({ root, directory }) => gen2(function* () {
     const snapshot = yield* readOpenState(directory);
     const intent = yield* resolveIntent(snapshot);
     const raw = context.env.HOLYAGENT_ROUTING_PROFILE?.trim();
@@ -26988,11 +27103,26 @@ var plan = (context, input) => gen2(function* () {
       profileRouting: true,
       workflowsAvailable: context.host === "pi" ? false : context.execution.workflowsAvailable
     } : context.execution;
-    return recommend({
+    const recommended = recommend({
       intents: [intent],
       assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id)
-    }, execution, workTreeKey(root)) ?? { action: "none", reason: "no Ready Assignment can start now" };
+    }, execution, workTreeKey(root));
+    if (recommended === undefined)
+      return {
+        root,
+        recommended: { action: "none", reason: "no Ready Assignment can start now" },
+        assignments: undefined
+      };
+    return {
+      root,
+      recommended,
+      assignments: snapshot.project.assignments.filter((row) => recommended.assignmentIds.includes(row.id))
+    };
   }));
+  if (found.assignments === undefined)
+    return found.recommended;
+  const council = yield* councilFor(context, found.root, found.assignments);
+  return council === undefined ? found.recommended : { ...found.recommended, council };
 });
 var status = (context, input) => gen2(function* () {
   yield* decode4(schemas5.status, input);
@@ -29434,6 +29564,7 @@ var makeContext = (options) => gen2(function* () {
     authorize: options.authorize,
     execution,
     ...options.piModels === undefined ? {} : { piModels: options.piModels },
+    ...options.council === undefined ? {} : { council: options.council },
     ...options.firstPass === undefined ? {} : { firstPass: options.firstPass }
   };
 });
@@ -41929,6 +42060,10 @@ var reminderResume = {
   kind: "unsupported",
   reason: "Resuming a parked Intent takes no user answer, but the reminder controls (snooze, park and resume) stay together in the CLI; the native tools expose none of them."
 };
+var councilRecord = {
+  kind: "unsupported",
+  reason: "Council steps are recorded only through the CLI, beside the run of the member in its own harness; run `holyagent-cli assignment council` or `holyagent-cli intent council`."
+};
 var CAPABILITIES2 = {
   "intent create": supported(schemas2.create, (context, input) => gen2(function* () {
     const created = yield* create3(context, input);
@@ -41963,6 +42098,8 @@ var CAPABILITIES2 = {
   "assignment show": supported(schemas.show, show),
   "assignment list": supported(schemas.list, list),
   "assignment snooze": reminderApproval,
+  "assignment council": councilRecord,
+  "intent council": councilRecord,
   "assignment raise": {
     kind: "unsupported",
     reason: "Recording why a launch goes above the dispatched tier is a CLI step beside the launch; run `holyagent-cli assignment raise`."
