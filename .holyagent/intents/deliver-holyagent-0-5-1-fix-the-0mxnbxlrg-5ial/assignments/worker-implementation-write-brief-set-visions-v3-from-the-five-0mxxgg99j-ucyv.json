@@ -9,7 +9,7 @@
   },
   "slug": "write-brief-set-visions-v3-from-the-five",
   "objective": "Write brief set visions-v3 from the five visions the HolyAgent run invented in round 2026-12-web-3, and make it the set every type uses from round web-5 on. The maintainer's words, verbatim: earlier 'as visions do web-3 foram as melhores até agora / tem como pegar elas como base pros briefs / se der uma refinada delas para ficarem mutualmente únicas', and now, correcting how visions-v2 read that: 'eu quis dizer brief do web-v3 do holyagent' and 'mas as visões vão ser parecidas com as visões do web-v3 no holyagent né'. visions-v2 (scripts/benchmark/briefs/visions-v2.json) took three of the HolyAgent visions (3 Nocturne, 4 Punch, 5 Pebbles and jar) and two of the baseline's (1 Graph paper, 3 Quest log); visions-v3 takes all five from the HolyAgent run, in its order: 1 Grid, 2 Tide coming in, 3 Nocturne, 4 Punch, 5 Pebbles and jar. Read what each was from benchmark/rounds/2026-12-web-3/judge/report.md ('What each vision is': A is the HolyAgent run, as visions-v2's provenance confirms), the captures under benchmark/rounds/2026-12-web-3/holyagent/captures, and the built site under benchmark/rounds/2026-12-web-3/holyagent/site where a detail is unclear. Reuse visions-v2's Nocturne, Punch and Pebbles and Jar briefs where they still describe those HolyAgent visions faithfully, and write Grid and Tide coming in in the same format (name, concept, layout, typography, colour, motion), platform-neutral and without values of the web build. Then refine the five so they stay close to the HolyAgent originals and are mutually unique: no two share a layout idea, a type character, a colour world or a motion feel (Grid's Swiss three-column page with a vertical timeline, Tide coming in's horizontal river timeline, Nocturne's ring, Punch's matrix and Pebbles and Jar's shelf and jar already differ; adjust only where two collide, and say which in the provenance's refinement note). Give it a provenance like visions-v2's (kind derived, round 2026-12-web-3, one source per brief naming holyagent/N). Wire it: add it where brief sets are versioned and pinned (scripts/benchmark/briefs.ts and briefs/pins.json, by the same mechanism visions-v2 used), set briefsVersion to visions-v3 in the web, tui and desktop specs, keep visions-v1 and visions-v2 loadable and pinned unchanged, update the tests that name the current set (briefs.test.ts, registry.test.ts, runner.test.ts where it names the current set) and docs/maintain/benchmark.md ('The vision briefs': visions-v3 is the set every type uses from round web-5, derived from the HolyAgent visions of web-3; visions-v2 stays recorded and unused by any round). Note in the doc that web-3 gave no shared briefs (each run invented its own five, prompt tide-v1 with no brief set) and that since web-4 both conditions get the same set.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "scripts/benchmark/briefs (new visions-v3.json, pins.json)",
     "scripts/benchmark/briefs.ts and its tests",
@@ -65,7 +65,53 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T15:54:03.367Z"
+    "startedAt": "2026-12-21T15:54:03.367Z",
+    "finishedAt": "2026-12-21T16:03:04.516Z"
+  },
+  "result": "result: visions-v3 is written, pinned and set as briefsVersion for web, tui and desktop. The targeted tests, check, lint and fmt pass; I did not run the full suite, which is left to CI.\n\nchanged (all under /home/user/holyagent-visions-v3):\n- scripts/benchmark/briefs/visions-v3.json (new)\n- scripts/benchmark/briefs/pins.json\n- scripts/benchmark/briefs.test.ts\n- scripts/benchmark/types/web/spec.ts\n- scripts/benchmark/types/tui/spec.ts\n- scripts/benchmark/types/desktop/spec.ts\n- scripts/benchmark/types/registry.test.ts\n- scripts/benchmark/runner.test.ts (line 894 fixture only, visions-v2 to visions-v3)\n- docs/maintain/benchmark.md\n\n`briefs.ts` needed no change: the derived-provenance schema from visions-v2 already covers this set.\n\nchecks:\n- `bun test scripts/benchmark/briefs.test.ts scripts/benchmark/types scripts/benchmark/runner.test.ts scripts/benchmark/assets.test.ts` -> exit 0, 189 pass, 6 skip, 0 fail.\n- `bun check --no-script` -> exit 0, no type errors in 1,067 files.\n- `bun lint --no-script` -> exit 0.\n- `bun fmt --check --no-script` -> exit 0.\n- Bun 1.5.0, run with the scratchpad bin first on PATH.\n- Full suite, builds and repo-wide validation: left to CI.\n\nblockers: none\nquestions: none\n\nnotes:\n- **Source of each brief:** Nocturne, Punch and Pebbles and Jar are visions-v2's briefs. Grid and Tide Coming In are new, written from the web-3 report and the 1280 and 375 captures. Tide's motion comes from the vision's CSS, which has drifting waves, a linear fill and ease-in-out blocks.\n- **Pebbles and Jar:** the original vision 5 has a vertical stream timeline, and visions-v2 made it a single shelf. A horizontal shelf would now collide with Tide Coming In's horizontal band, and a vertical stream with Grid's timeline. I made it a bookcase of three shelves (morning, afternoon, evening). That departs from the original more than the other four do, so the root may want to judge it.\n- **Other adjustments:** Nocturne loses its lilac and its \"rounded\" type, both of which belong to Pebbles and Jar. Grid is an open, hairline page with a blue accent and no boxes, while Punch keeps hard frames and yellow. Tide's focus is a band that fills sideways, so the jar is the only vessel. The provenance refinement note records all of this.\n- **Three-column shells:** Grid, Nocturne and Punch share a three-part shell (list, centre piece, details), as their originals do. I treated the layout idea as the centre piece: a vertical timeline, a ring and a matrix.\n- **Brief name:** the name is \"Tide Coming In\", in title case like \"Pebbles and Jar\". The provenance source is \"holyagent/2 Tide coming in\".\n- **Doc text:** `docs/maintain/benchmark.md` says visions-v3 is the set every type uses from web-5. visions-v2 stays recorded and pinned but no round uses it. Web-3 gave no shared briefs (each run invented its own five under `tide-v1`, with no brief set), and since web-4 both conditions get the same set. Round web-4 ran with visions-v1, per its manifests, and I wrote that in.\n- **Pins:** visions-v1 and visions-v2 are unchanged. visions-v3 is pinned at 94eedd5019c2e1c7f8d44d765fa380d1d14b4cf66692f2e36e95a2e58f51684c.\n- **Rounds:** nothing under benchmark/rounds, rubrics or prompts was touched.\n- **Tests added:** briefs.test.ts now asserts that visions-v3 is in the folder, that all types use it, that its provenance sources are holyagent/1 to holyagent/5 in order and match the brief names, and that the five briefs have different layout, typography, colour and motion texts. That last assertion only catches identical text, not overlap in the underlying idea.\n\ndiff file: /tmp/claude-0/s/524566509227/scratchpad/visions-v3.diff\n\nevidence:\n1: scripts/benchmark/briefs/visions-v3.json holds Grid, Tide Coming In, Nocturne, Punch and Pebbles and Jar in order. Its provenance has kind derived, round 2026-12-web-3, sources holyagent/1 to holyagent/5, and a refinement note. The new briefs.test.ts test checks the order and sources and passes (briefs.test.ts run, exit 0).\n2: pins.json adds the visions-v3 hash, and visions-v1 and visions-v2 are unchanged in /tmp/claude-0/s/524566509227/scratchpad/visions-v3.diff. The three spec.ts files set briefsVersion to \"visions-v3\". The existing \"every set in the folder is pinned\" test loads all three sets and passes.\n3: The briefs, types, registry, runner and assets tests pass (189 pass, 6 skip, 0 fail). registry.test.ts, briefs.test.ts and the runner.test.ts fixture name visions-v3. `bun check --no-script`, `bun lint --no-script` and `bun fmt --check --no-script` each exit 0.\n4: docs/maintain/benchmark.md \"The vision briefs\" now lists visions-v3, its HolyAgent web-3 source, that visions-v2 is unused, that web-3 had no shared briefs (tide-v1, no brief set), and that since web-4 both conditions get the same set.\nchecks-run: the test, check, lint and fmt commands above, all exit 0, on the tree reported here. The full suite is left to CI.\nchanged-paths: the nine paths listed under changed.\ndiff-file: /tmp/claude-0/s/524566509227/scratchpad/visions-v3.diff",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Read the set: five HolyAgent web-3 visions in order, pinned, current for all types; I restored Pebbles and Jar's original winding stream (the writer's bookcase moved it furthest from the original) and repinned; targeted tests pass.",
+    "criteria": [
+      {
+        "criterion": "visions-v3 holds the five HolyAgent web-3 visions in order (Grid, Tide coming in, Nocturne, Punch, Pebbles and Jar), each close to its original and mutually unique, with a provenance naming holyagent/1 to holyagent/5 and a refinement note",
+        "support": "scripts/benchmark/briefs/visions-v3.json holds Grid, Tide Coming In, Nocturne, Punch and Pebbles and Jar in order. Its provenance has kind derived, round 2026-12-web-3, sources holyagent/1 to holyagent/5, and a refinement note. The new briefs.test.ts test checks the order and sources and passes (briefs.test.ts run, exit 0)."
+      },
+      {
+        "criterion": "visions-v3 is pinned and is the briefsVersion of the web, tui and desktop types; visions-v1 and visions-v2 stay loadable with their pins unchanged",
+        "support": "pins.json adds the visions-v3 hash, and visions-v1 and visions-v2 are unchanged in /tmp/claude-0/s/524566509227/scratchpad/visions-v3.diff. The three spec.ts files set briefsVersion to \"visions-v3\". The existing \"every set in the folder is pinned\" test loads all three sets and passes."
+      },
+      {
+        "criterion": "The briefs, types, registry, runner and assets tests pass with tests that name visions-v3 as current, and bun check, bun lint and bun fmt --check pass",
+        "support": "The briefs, types, registry, runner and assets tests pass (189 pass, 6 skip, 0 fail). registry.test.ts, briefs.test.ts and the runner.test.ts fixture name visions-v3. `bun check --no-script`, `bun lint --no-script` and `bun fmt --check --no-script` each exit 0."
+      },
+      {
+        "criterion": "docs/maintain/benchmark.md describes visions-v3, its source, and that web-3 had no shared briefs while web-4 on gives both conditions the same set",
+        "support": "docs/maintain/benchmark.md \"The vision briefs\" now lists visions-v3, its HolyAgent web-3 source, that visions-v2 is unused, that web-3 had no shared briefs (tide-v1, no brief set), and that since web-4 both conditions get the same set."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "the test, check, lint and fmt commands above, all exit 0, on the tree reported here. The full suite is left to CI."
+      },
+      {
+        "label": "changed-paths",
+        "support": "the nine paths listed under changed."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/524566509227/scratchpad/visions-v3.diff"
+      }
+    ]
+  },
+  "usage": {
+    "input": 38,
+    "cacheRead": 1426890,
+    "cacheWrite": 89400,
+    "output": 18456,
+    "calls": 19,
+    "apiEquivalentUsd": 0.684925
   },
   "createdAt": "2026-12-21T15:54:03.367Z"
 }
