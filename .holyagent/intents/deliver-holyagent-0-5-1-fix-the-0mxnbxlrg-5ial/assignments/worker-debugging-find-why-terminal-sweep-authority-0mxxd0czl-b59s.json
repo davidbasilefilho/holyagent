@@ -9,7 +9,7 @@
   },
   "slug": "find-why-terminal-sweep-authority",
   "objective": "Find why 'terminal sweep authority retains the marker after revocation' (packages/core/src/state/migration-worktrees.test.ts) failed once on the Windows CI job with expect(allowed).toBe(false) receiving true after 19 s, and passed on the next run of the same code, and fix the cause so the test is deterministic on every platform.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/core/src/state/migration-worktrees.test.ts and the code it exercises (resolveState, the migration sweep and its authorize callback in packages/core/src/state). The failing run's log is the file named in the launch prompt; the failure is at line 423, `expect(allowed).toBe(false)`.",
     "The test's authorize callback flips `allowed` to false only when, at the moment it runs, a `.migration-sweep` marker exists, the swept tree already holds `.holyagent/first` and `migration/journal.json` does not exist yet. Establish from the code when authorize is called relative to those three states, and whether that window can be missed (for example a check that runs before the copy lands, file-system timing on Windows, or a code path that never calls authorize in that window). Then fix the real cause: in the code if the sweep can skip its authority check in that window, otherwise make the test observe the window deterministically (a hook or seam in the code under test rather than polling the file system)."
@@ -51,7 +51,49 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T14:17:42.849Z"
+    "startedAt": "2026-12-21T14:17:42.849Z",
+    "finishedAt": "2026-12-21T14:23:27.589Z"
+  },
+  "result": "result: The sweep code was not at fault; the test was. I could not reproduce the Windows failure, so the cause below is the most likely one, not a proven one. The test now builds the end-of-sweep state directly instead of observing a run pass through it; it passed 30 of 30 repeat runs and fails if the sweep's terminal check is removed.\nchanged: packages/core/src/state/migration-worktrees.test.ts\nevidence:\n1: Cause trace: resolveState runs ensureWorktree (tree.ts ~1637-1680), which writes the .migration-sweep marker; runMigrationTransaction writes journal.json, publishes .holyagent/first and removes the journal (migration-journal.ts:554-578); finishMigrationSweep (tree.ts ~812) then lstats the marker, yields authorize unconditionally, lstats again and checks terminalAuthorize() before removing the marker. Of about 43 authorize calls per run, exactly one sees \"first present, journal absent\", and the old test had to observe it through three unordered file-system probes in that one call; on Windows a deleted file can stay visible while a handle is held, so one missed probe leaves allowed true and the sweep removes the marker. The old test also checked allowed before the exit, so any early failure printed the same message.\n2: The test completes a migration, writes the marker by hand, asserts the preconditions (first present, no journal, marker present), runs resolveState with an authority whose first call revokes, and asserts a failure on the marker path with \"terminal migration authority is unavailable or revoked\", the marker retained, and a plain third resolveState recovering first and removing the marker. No skip, timeout change or polling; nothing the old test asserted was dropped. Removing the terminalAuthorize() check in finishMigrationSweep makes it fail.\n3: 30 of 30 repeat runs pass; the whole file passes (13 pass); mise run check, lint and fmt:check exit 0.\ncause trace: evidence 1.\nrepeat-run output: 30 of 30 exit 0, run twice.\ndiff-file: sweep-test.diff\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "test made deterministic by constructing the end-of-sweep state; mutation of the terminal check fails it; 30/30 repeats pass; code under test unchanged",
+    "criteria": [
+      {
+        "criterion": "The report names the cause with the code trace that shows how the window was missed",
+        "support": "Cause trace: resolveState runs ensureWorktree (tree.ts ~1637-1680), which writes the .migration-sweep marker; runMigrationTransaction writes journal.json, publishes .holyagent/first and removes the journal (migration-journal.ts:554-578); finishMigrationSweep (tree.ts ~812) then lstats the marker, yields authorize unconditionally, lstats again and checks terminalAuthorize() before removing the marker. Of about 43 authorize calls per run, exactly one sees \"first present, journal absent\", and the old test had to observe it through three unordered file-system probes in that one call; on Windows a deleted file can stay visible while a handle is held, so one missed probe leaves allowed true and the sweep removes the marker. The old test also checked allowed before the exit, so any early failure printed the same message."
+      },
+      {
+        "criterion": "The fix removes the timing dependence without weakening what the test asserts, and the code under test is fixed if it can skip its authority check",
+        "support": "The test completes a migration, writes the marker by hand, asserts the preconditions (first present, no journal, marker present), runs resolveState with an authority whose first call revokes, and asserts a failure on the marker path with \"terminal migration authority is unavailable or revoked\", the marker retained, and a plain third resolveState recovering first and removing the marker. No skip, timeout change or polling; nothing the old test asserted was dropped. Removing the terminalAuthorize() check in finishMigrationSweep makes it fail."
+      },
+      {
+        "criterion": "The targeted test passes in at least 30 consecutive local runs, and bun check, bun lint and bun fmt --check pass",
+        "support": "30 of 30 repeat runs pass; the whole file passes (13 pass); mise run check, lint and fmt:check exit 0."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "cause trace",
+        "support": "evidence 1."
+      },
+      {
+        "label": "repeat-run output",
+        "support": "30 of 30 exit 0, run twice."
+      },
+      {
+        "label": "diff-file",
+        "support": "sweep-test.diff"
+      }
+    ]
+  },
+  "usage": {
+    "input": 46,
+    "cacheRead": 1664324,
+    "cacheWrite": 87214,
+    "output": 24129,
+    "calls": 23,
+    "apiEquivalentUsd": 0.75667
   },
   "createdAt": "2026-12-21T14:17:42.849Z"
 }
