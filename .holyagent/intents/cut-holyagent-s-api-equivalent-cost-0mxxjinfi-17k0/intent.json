@@ -10,7 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Merged into dev: #420, #423, #424, #425, #426. Open: #427 benchmark wave (head eaf17ee8c, review blocker fixed, CI running); merge when green. Next: round web-5 with --sonnet-builders and --holyagent at the dev head (opus, high), judge blind, apply the repeat rule, compare against the web-4 cost baseline; then the second docs stage and the dev to main release PR (needs approval).",
+  "status": "Merged into dev: #420, #423, #424, #425, #426, #427 (benchmark wave). No open PRs. Next: round web-5 with --sonnet-builders and --holyagent at the dev head (opus, high), judge blind, apply the repeat rule, compare against the web-4 cost baseline; then the second docs stage and the dev to main release PR (needs approval).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
