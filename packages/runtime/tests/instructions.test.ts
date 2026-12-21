@@ -270,6 +270,62 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     expect(web).toContain("automated accessibility scan, run it at every size")
   })
 
+  test("has each design skill cover UX as well as UI as rules of thumb, and ask for the frames that show them", async () => {
+    const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
+    const scope = [
+      "covers UX (task flow, friction and steps) as well as UI",
+      "need not look or behave alike",
+    ]
+    const rules: Readonly<Record<string, ReadonlyArray<string>>> = {
+      "web-design": [
+        ...scope,
+        "drawn inside the control's bounds",
+        "never touches its edge or a border",
+        "along the edges and baselines that elements share",
+        "changes state directly on each press",
+        "sits where it is used and takes one step",
+        "opens the same actions at the pointer",
+        "selected while hovered",
+        "before and after one press",
+      ],
+      "desktop-design": [
+        ...scope,
+        "drawn inside the control's bounds",
+        "never touches its edge or a border",
+        "along the edges and baselines that elements share",
+        "changes state directly on each activation",
+        "sits where it is used and takes one step",
+        "opens the same actions at the pointer",
+        "selected while hovered",
+        "before and after one activation",
+      ],
+      "mobile-design": [
+        ...scope,
+        "along the edges and baselines that elements share",
+        "changes state directly on each tap",
+        "sits where it is used and takes one step",
+        "anchored at the pressed item",
+        "before and after one tap",
+      ],
+      "tui-design": [
+        ...scope,
+        "along the edges that elements share",
+        "changes state directly on each press of its key",
+        "has its own key, shown in the key bar",
+        "before and after one press of its key",
+      ],
+    }
+    for (const [name, phrases] of Object.entries(rules)) {
+      const text = skills.find((skill) => skill.path === `${name}/SKILL.md`)?.content ?? ""
+      for (const phrase of phrases)
+        expect({ name, phrase, stated: text.includes(phrase) }).toEqual({
+          name,
+          phrase,
+          stated: true,
+        })
+    }
+  })
+
   test("assembles iteration guidance for the shared harness skill pipeline", async () => {
     const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
     // The full route to hillclimb lives with the skill routing; the opening rules carry the trigger.

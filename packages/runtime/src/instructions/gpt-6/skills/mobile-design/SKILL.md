@@ -5,7 +5,7 @@ description: "@catalog"
 
 # Mobile design
 
-Rules for phone and tablet apps, judged on what renders. Apply the shared part and the section of each OS the app ships on; never carry one OS's conventions to the other.
+Rules for the UI and UX of phone and tablet apps, judged on what renders. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why. Apply the shared part and the section of each OS the app ships on; never carry one OS's conventions to the other.
 
 <!-- design-core -->
 
@@ -15,6 +15,11 @@ Rules for phone and tablet apps, judged on what renders. Apply the shared part a
 - System-bar and safe-area insets apply once per screen. Backgrounds draw edge to edge, and touch targets stay out of gesture areas. Symptom: content under a bar or doubled padding.
 - Touch targets meet the OS figure below, with the hit area grown around the drawing rather than the drawing enlarged, since a fingertip covers far more than the glyph. Symptom: a checkbox or drag handle whose tappable area is only its small glyph.
 - Gestures supplement visible controls and never replace them.
+- Alignment is checked on every capture along the edges and baselines that elements share: the leading edges of stacked rows, the tops of side-by-side items, and across a row the text baselines and the centers of icons and labels, inside the safe-area insets and again at each size class.
+- An element a few points off its neighbors' line is a defect unless the offset is deliberate and visible as such. Measure element bounds where a tool allows instead of trusting the eye.
+- A control with few states (two or three, such as a sort order, a view mode or an on/off setting) changes state directly on each tap and shows the new state on itself, so a choice that fits one tap takes no menu. A picker is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
+- A frequent action sits where it is used and takes one step: a control on the item or screen it acts on, not behind a menu, a sheet or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more.
+- An item with an overflow or dropdown menu also opens its actions as a context menu on long press: the same actions, anchored at the pressed item or touch point and growing from it. It is an alternative route and never the only one: the visible control and the platform's accessibility actions still reach the actions.
 - Refresh never clears existing content; skeletons are for the cold load only. Capture mid-refresh.
 - Keyboard: "Next" moves through fields, and "Done" on the last dismisses the keyboard and keeps the text. (behavior check)
 - After a refresh or rotation, focus and selection stay on the same item, not the same position. (behavior check)
@@ -67,4 +72,4 @@ Capture each size class the brief targets (at least compact and one wider class)
 - the largest standard text size and an accessibility text size;
 - reduced motion on.
 
-Also capture, on iOS, increased contrast; on both, a refresh in progress, a sheet or back transition, each sheet, menu and dialog open, a wider class's side pane scrolled to its end, and the keyboard open. Capture both OSes when the app ships on both.
+Also capture, on iOS, increased contrast; on both, a refresh in progress, a sheet or back transition, each sheet, menu and dialog open, a wider class's side pane scrolled to its end, the keyboard open, a few-state control before and after one tap and, where an item has an overflow or dropdown menu, its context menu open on the pressed item. Capture both OSes when the app ships on both.

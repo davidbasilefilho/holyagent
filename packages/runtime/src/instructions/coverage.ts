@@ -1359,6 +1359,49 @@ const webDesign = (family: Family): Record<string, Coverage> => {
   }
 }
 
+/**
+ * The design skills' UI and UX rules, worded the same way in every family: the UX scope, the
+ * control states, alignment, the direct toggle, the context menu and the one-step action of each
+ * platform skill that has them, with the capture frames that show them.
+ */
+const DESIGN_UX = (() => {
+  const skill = (name: string, phrase: string): Coverage => ({
+    section: `skills/${name}-design/SKILL.md`,
+    phrase,
+  })
+  const scope = "covers UX (task flow, friction and steps) as well as UI"
+  const states = "drawn inside the control's bounds"
+  const shared = "along the edges and baselines that elements share"
+  const oneStep = "sits where it is used and takes one step"
+  const pointer = "opens the same actions at the pointer"
+  return {
+    "R-WEB-UX-SCOPE": skill("web", scope),
+    "R-WEB-CONTROL-STATES": skill("web", states),
+    "R-WEB-ALIGNMENT": skill("web", shared),
+    "R-WEB-DIRECT-TOGGLE": skill("web", "changes state directly on each press"),
+    "R-WEB-CONTEXT-MENU": skill("web", pointer),
+    "R-WEB-ONE-STEP": skill("web", oneStep),
+    "R-DESKTOP-UX-SCOPE": skill("desktop", scope),
+    "R-DESKTOP-CONTROL-STATES": skill("desktop", states),
+    "R-DESKTOP-ALIGNMENT": skill("desktop", shared),
+    "R-DESKTOP-DIRECT-TOGGLE": skill("desktop", "changes state directly on each activation"),
+    "R-DESKTOP-CONTEXT-MENU": skill("desktop", pointer),
+    "R-DESKTOP-ONE-STEP": skill("desktop", oneStep),
+    "R-DESKTOP-CAPTURE-FRAMES": skill("desktop", "before and after one activation"),
+    "R-MOBILE-UX-SCOPE": skill("mobile", scope),
+    "R-MOBILE-ALIGNMENT": skill("mobile", shared),
+    "R-MOBILE-DIRECT-TOGGLE": skill("mobile", "changes state directly on each tap"),
+    "R-MOBILE-CONTEXT-MENU": skill("mobile", "anchored at the pressed item"),
+    "R-MOBILE-ONE-STEP": skill("mobile", oneStep),
+    "R-MOBILE-CAPTURE-FRAMES": skill("mobile", "before and after one tap"),
+    "R-TUI-UX-SCOPE": skill("tui", scope),
+    "R-TUI-ALIGNMENT": skill("tui", "along the edges that elements share"),
+    "R-TUI-DIRECT-TOGGLE": skill("tui", "changes state directly on each press of its key"),
+    "R-TUI-ONE-STEP": skill("tui", "has its own key, shown in the key bar"),
+    "R-TUI-CAPTURE-FRAMES": skill("tui", "before and after one press of its key"),
+  } as const satisfies Record<string, Coverage>
+})()
+
 /** The librarians' web tools, which each harness names in its own words. */
 const LIBRARIAN_WEB = {
   "claude-5.5": {
@@ -2505,6 +2548,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...LIBRARIAN_WEB["claude-5.5"],
     ...methodsAndTiers("claude-5.5"),
     ...webDesign("claude-5.5"),
+    ...DESIGN_UX,
     ...reminder("claude-5.5"),
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
@@ -2528,6 +2572,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...LIBRARIAN_WEB["gpt-6"],
     ...methodsAndTiers("gpt-6"),
     ...webDesign("gpt-6"),
+    ...DESIGN_UX,
     ...reminder("gpt-6"),
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
@@ -2551,6 +2596,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...LIBRARIAN_WEB["gpt-6.2"],
     ...methodsAndTiers("gpt-6.2"),
     ...webDesign("gpt-6.2"),
+    ...DESIGN_UX,
     ...reminder("gpt-6.2"),
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
@@ -2579,6 +2625,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...methodsAndTiers("kimi-k3.1"),
     ...webDesign("kimi-k3.1"),
+    ...DESIGN_UX,
     ...reminder("kimi-k3.1"),
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
@@ -2593,6 +2640,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...LIBRARIAN_WEB_KIT,
     ...methodsAndTiers("minimax-m4"),
     ...webDesign("minimax-m4"),
+    ...DESIGN_UX,
     ...reminder("minimax-m4"),
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
@@ -2607,6 +2655,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...LIBRARIAN_WEB_KIT,
     ...methodsAndTiers("glm-5.4"),
     ...webDesign("glm-5.4"),
+    ...DESIGN_UX,
     ...reminder("glm-5.4"),
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,

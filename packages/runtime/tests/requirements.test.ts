@@ -73,19 +73,25 @@ describe("requirements tree", () => {
   test("holds the web-design rules for the defects a render shows, with the capture frames that show them", async () => {
     const web = (await requirementFiles()).find(({ file }) => file === "skills/web-design/SKILL.md")
     expect(web?.ids.toSorted()).toEqual([
+      "R-WEB-ALIGNMENT",
       "R-WEB-BRIEF-FEATURES",
       "R-WEB-CAPTURE-FRAMES",
+      "R-WEB-CONTEXT-MENU",
+      "R-WEB-CONTROL-STATES",
       "R-WEB-DESKTOP-FILL",
       "R-WEB-DESKTOP-WIDTH",
       "R-WEB-DIALOG-FIT",
+      "R-WEB-DIRECT-TOGGLE",
       "R-WEB-KEYBOARD-DRAG",
       "R-WEB-MARKER-CLEAR",
+      "R-WEB-ONE-STEP",
       "R-WEB-PHONE-CHROME",
       "R-WEB-ROUTE-ENTRY",
       "R-WEB-SUMMARY-AGREES",
       "R-WEB-SYSTEM-CHARACTER",
       "R-WEB-TARGET-SIZE",
       "R-WEB-TOUCH-TARGET",
+      "R-WEB-UX-SCOPE",
     ])
     const text = await Bun.file(
       join(folderOf(REQUIREMENTS_FOLDER), "skills/web-design/SKILL.md"),
@@ -107,6 +113,99 @@ describe("requirements tree", () => {
       "A page or route has a short entry transition when it loads or the route changes",
     ])
       expect({ rule, stated: text.includes(rule) }).toEqual({ rule, stated: true })
+  })
+
+  test("holds the UI and UX rules of each platform design skill, with their boundaries and capture frames", async () => {
+    const files = await requirementFiles()
+    const rules: Readonly<
+      Record<
+        string,
+        { readonly ids: ReadonlyArray<string>; readonly stated: ReadonlyArray<string> }
+      >
+    > = {
+      "skills/web-design/SKILL.md": {
+        ids: [
+          "R-WEB-ALIGNMENT",
+          "R-WEB-CONTEXT-MENU",
+          "R-WEB-CONTROL-STATES",
+          "R-WEB-DIRECT-TOGGLE",
+          "R-WEB-ONE-STEP",
+          "R-WEB-UX-SCOPE",
+        ],
+        stated: [
+          "no border, ring or underline outside it",
+          "keeps straight ends instead of curving round the corners of a shape nobody sees",
+          "A tooltip sits clear of its control",
+          "The keyboard focus ring is the exception",
+          "along the edges and baselines that elements share",
+          "changes state directly on each press",
+          "a dropdown is for a choice too long to cycle through",
+          "opens the same actions at the pointer",
+          "never the only one",
+          "sits where it is used and takes one step",
+          "a rare or destructive action may take more",
+        ],
+      },
+      "skills/desktop-design/SKILL.md": {
+        ids: [
+          "R-DESKTOP-ALIGNMENT",
+          "R-DESKTOP-CAPTURE-FRAMES",
+          "R-DESKTOP-CONTEXT-MENU",
+          "R-DESKTOP-CONTROL-STATES",
+          "R-DESKTOP-DIRECT-TOGGLE",
+          "R-DESKTOP-ONE-STEP",
+          "R-DESKTOP-UX-SCOPE",
+        ],
+        stated: [
+          "no border, ring or underline outside it",
+          "a secondary click on the item's information or on its dropdown trigger",
+          "changes state directly on each activation",
+        ],
+      },
+      "skills/mobile-design/SKILL.md": {
+        ids: [
+          "R-MOBILE-ALIGNMENT",
+          "R-MOBILE-CAPTURE-FRAMES",
+          "R-MOBILE-CONTEXT-MENU",
+          "R-MOBILE-DIRECT-TOGGLE",
+          "R-MOBILE-ONE-STEP",
+          "R-MOBILE-TARGET-SIZE",
+          "R-MOBILE-UX-SCOPE",
+        ],
+        stated: [
+          "also opens them as a context menu on long press",
+          "a gesture never replaces a visible control",
+          "changes state directly on each tap",
+        ],
+      },
+      "skills/tui-design/SKILL.md": {
+        ids: [
+          "R-TUI-ALIGNMENT",
+          "R-TUI-CAPTURE-FRAMES",
+          "R-TUI-DIRECT-TOGGLE",
+          "R-TUI-ONE-STEP",
+          "R-TUI-UX-SCOPE",
+        ],
+        stated: ["by display cell", "changes state directly on each press of its key"],
+      },
+    }
+    for (const [file, { ids, stated }] of Object.entries(rules)) {
+      const entry = files.find((candidate) => candidate.file === file)
+      for (const id of ids)
+        expect({ file, id, defined: entry?.ids.includes(id) }).toEqual({ file, id, defined: true })
+      const body = await text(join(folderOf(REQUIREMENTS_FOLDER), file))
+      for (const phrase of [
+        "The skill covers UX as well as UI",
+        "rules of thumb with a boundary, not one uniform style",
+        "need not look or behave alike",
+        ...stated,
+      ])
+        expect({ file, phrase, stated: body.includes(phrase) }).toEqual({
+          file,
+          phrase,
+          stated: true,
+        })
+    }
   })
 
   test("refers only to ids that another file defines", async () => {

@@ -5,7 +5,7 @@ description: "@catalog"
 
 # Terminal UI design
 
-Rules for full-screen terminal apps and line-based tools, judged on text frames and image frames. Terminal behavior that no still shows is a behavior check that <!-- holyagent-only -->Worker.operations runs<!-- /holyagent-only --><!-- standalone-only -->you run<!-- /standalone-only --> in a terminal session by interrupting and killing the app.
+Rules for the UI and UX of full-screen terminal apps and line-based tools, judged on text frames and image frames. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why. Terminal behavior that no still shows is a behavior check that <!-- holyagent-only -->Worker.operations runs<!-- /holyagent-only --><!-- standalone-only -->you run<!-- /standalone-only --> in a terminal session by interrupting and killing the app.
 
 <!-- design-core -->
 
@@ -16,10 +16,14 @@ Rules for full-screen terminal apps and line-based tools, judged on text frames 
 - Map the job to a layout: a list or table with a detail view, one focused form, a log or stream, or a dashboard.
 - The layout meets an 80×24 floor and degrades gracefully below it, with no tearing or lost input.
 - Run a clutter audit before adding a border or a panel. Borders are rare and use real box-drawing characters: heavy for the focused pane, light for the rest.
+- Alignment is checked on every text frame by display cell, along the edges that elements share: a header sits over its column, labels start at one left edge, numbers share one right edge or decimal column, and the tops of side-by-side panes match.
+- A cell of offset is a defect unless it is deliberate and visible as such. Measure on the frame, counting wide glyphs at their cell width. Symptom: a column header off its column, two rows of one kind starting at different cells.
 
 ### Input and focus
 
 - One element owns input at a time, and the focused one is visibly marked.
+- A setting with few states (two or three, such as a sort order, a view mode or an on/off option) changes state directly on each press of its key and shows the new state on the item, so a choice that fits one press takes no picker. A picker is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
+- A frequent action has its own key, shown in the key bar or the help, and takes one step, not behind a menu or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
 - Ctrl-C always exits, `q` quits where nothing is being edited, `?` shows help sized to the window, and `-h` or `--help` works. (behavior check)
 - Pasted text is text, never commands. (behavior check)
 - A resize reflows every screen. Capture before and after.
@@ -84,4 +88,4 @@ Capture text frames (with and without escapes) and image frames at 80×24 and a 
 - an ASCII locale;
 - piped output.
 
-Also capture a resize, the help view, the error view and each menu or dialog open. <!-- H6 -->
+Also capture a resize, the help view, the error view, each menu or dialog open and a few-state setting before and after one press of its key. <!-- H6 -->
