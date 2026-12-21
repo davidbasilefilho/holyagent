@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { FAMILIES } from "../src/instructions/families.ts"
+import { skillFiles, standaloneSkillFiles } from "../src/instructions/skills.ts"
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
 import { CODEX_ROOT_TEXT, codexSkillFiles } from "../src/setup/codex/assets.ts"
 import { codexStartupFiles } from "../src/setup/codex/startup.ts"
@@ -282,5 +283,35 @@ test("friction that slows the iteration loop is fixed on the spot, in the hillcl
     const root = await Bun.file(join(base, "root/task-list.md")).text()
     expect(root, family).toContain("Friction that slows the iteration loop itself")
     expect(root, family).toContain("without proposing it to the user first")
+  }
+})
+
+test("with the council off, a root reads only the one-line condition on the council list and a standalone skill reads nothing", async () => {
+  // The root text and the root-internal skills' bodies of every harness: the council reference is
+  // a separate file that the orchestration skill names for a session whose plan prints a council.
+  for (const [surface, text] of await rootsWithSkills()) {
+    const lines = text.split("\n").filter((line) => /council/i.test(line) && !line.startsWith("#"))
+    expect(lines.length, surface).toBeGreaterThan(0)
+    for (const line of lines) expect(line, surface).toMatch(/`council` list/)
+    expect(text, surface).not.toMatch(/council (run|step)|--member|--question/)
+  }
+  for (const family of FAMILIES) {
+    const note = () => "synthetic source label"
+    const standalone = await Effect.runPromise(standaloneSkillFiles(family, note))
+    for (const { path, content } of standalone)
+      expect(content, `${family} ${path}`).not.toMatch(/council/i)
+    // The HolyAgent copy of hillclimb holds one condition on the list, and the roles themselves
+    // stay in the orchestration reference, which no other skill carries.
+    const held = await Effect.runPromise(skillFiles(family, note))
+    const hillclimb = held.find(({ path }) => path === "hillclimb/SKILL.md")?.content ?? ""
+    const mentions = hillclimb.split("\n").filter((line) => /council/i.test(line))
+    expect(mentions, family).toHaveLength(1)
+    expect(mentions[0], family).toMatch(
+      /^When `plan` or `assignment dispatch` prints a `council` list/,
+    )
+    expect(
+      held.filter(({ path }) => /council/i.test(path)).map(({ path }) => path),
+      family,
+    ).toEqual(["orchestration/references/council.md"])
   }
 })
