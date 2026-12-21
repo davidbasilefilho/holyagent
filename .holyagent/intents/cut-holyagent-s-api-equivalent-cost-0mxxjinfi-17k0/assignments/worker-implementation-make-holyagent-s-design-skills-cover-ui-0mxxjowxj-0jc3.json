@@ -1,0 +1,82 @@
+{
+  "id": "assignment-0mxxjowxj-0jc3",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Worker.implementation",
+    "kind": "writer"
+  },
+  "slug": "make-holyagent-s-design-skills-cover-ui",
+  "objective": "Make HolyAgent's design skills cover UI and UX, with nuance, from the maintainer's review of the designbench site.",
+  "state": "Running",
+  "scope": [
+    "The maintainer's words, verbatim: \"isso tudo também deve ler levado em consideração nas skills de design. e as skills de design cobrem UI/UX, não só UI. de forma generalizada mas com nuance, não deixando todos os elementos do mesmo jeito, porque nem sempre funciona\"; \"please remove friction and unnecessary steps. this counts for the skills as well\"; and the site feedback they refer to: \"a navbar tem aquela borda ali horrível no item selecionado. se eu dou um hover muda o background, e já tem aquela borda que fica fora do boundary do botão, daí ainda tem a tooltip que fica encostado na borda. devia ser dentro do botão, mas sem esticar as pontas quando a cor do background é transparente sabe? fica estranho ele curvando nos cantos\", \"também dá um foco no alinhamento, tá bem desalinhado em alguns lugares\", \"a data table dos rounds, acho uma boa rule of thumb. tá vendo os botões de ordenar ali? quando eu clico eles mudam direto de estado. em vez de aparecer um dropdown menu\", \"também curto o uso de context menus como formas alternativas de usar opções em itens\", \"tipo, se um elemento tem algumas informações e um dropdown menu, se eu clicar com o botão direito nas informações ou dropdown trigger ele também dá trigger no dropdown menu de forma origin-aware. good rule of thumb\".",
+    "Turn each into a requirement in the design skills (web-design first, and tui, desktop and mobile where the rule applies to that platform), stated generally with its boundary, as rules of thumb rather than uniform styling: selected and hover states stay inside the control's bounds with no outer border and no corners stretched over a transparent background, and a tooltip sits clear of its control; alignment is checked along shared edges and baselines; a control with few states toggles directly on press instead of opening a dropdown; context menus offer the same actions as an item's dropdown, opened from the item's information or its trigger and anchored at the pointer; frequent actions sit where they are used, in one step, with no needless menus or steps. Say the skills cover UX (task flow, friction, steps) as well as UI, and that elements need not all look alike when a different treatment serves the task.",
+    "Add the matching items to each skill's checklist and named quality axes where the skill has them, so a visual iteration judges them on captures.",
+    "Another writer is changing the root, orchestration and specialist instructions in parallel; do not edit those files. Both of you add entries to coverage.ts: add yours as their own block so the root can merge the two."
+  ],
+  "constraints": [
+    "Validation runs in CI; run locally only the targeted tests of what you change (requirements, instructions, coverage, plugin, bundle, budget and the integration tests), showing each new test fails before the change and passes after.",
+    "Keep what makes HolyAgent HolyAgent: root ownership, Intents and Assignments as durable state, scoped specialists with tier routing, independent review where risk warrants it, evidence-based acceptance, the design skills and their visual checks.",
+    "Each change works for any task and any harness family, not tuned to the design benchmark.",
+    "Use the repository requirements skill (.claude/skills/requirements/SKILL.md): requirement first, every family translated per its guide.md, coverage.ts entries, scaffold for new files. Apply the instruction-writing skill to text a model reads. Mind the Pi session-start context budget (about 150 characters of headroom on the root core), so prefer skills and references over root text.",
+    "Rebuild the generated plugin with bunx --no-install mise run build. Make no version-control writes (no commit, stash, checkout or branch) and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Each of the maintainer's points is a requirement in the design skills it applies to, translated in all six families and covered in coverage.ts",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The rules read as general rules of thumb with their boundary, covering UX as well as UI, without making every element look the same",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The skills' checklists or quality axes carry the new items so captures are judged on them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "requirements, instructions, coverage, skills, plugin and bundle tests pass, and the build is regenerated",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "bun check, bun lint and bun fmt --check pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions/requirements/skills/web-design",
+    "packages/runtime/src/instructions/requirements/skills/tui-design",
+    "packages/runtime/src/instructions/requirements/skills/desktop-design",
+    "packages/runtime/src/instructions/requirements/skills/mobile-design",
+    "packages/runtime/src/instructions/claude-5.5/skills",
+    "packages/runtime/src/instructions/gpt-6/skills",
+    "packages/runtime/src/instructions/gpt-6.2/skills",
+    "packages/runtime/src/instructions/kimi-k3.1/skills",
+    "packages/runtime/src/instructions/minimax-m4/skills",
+    "packages/runtime/src/instructions/glm-5.4/skills",
+    "packages/runtime/src/instructions/coverage.ts",
+    "packages/runtime/tests",
+    "packages/integrations"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T17:24:46.136Z"
+  },
+  "createdAt": "2026-12-21T17:24:46.136Z"
+}
