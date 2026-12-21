@@ -344,8 +344,10 @@ describe("the Claude Code roles follow the same rules", () => {
 
   test("the root's effort is the maintainer's setting; the heavy rule agrees for Sonnet and picks xhigh for Opus and Fable", () => {
     expect(ROOT_EFFORTS).toEqual({
+      "claude-opus-5-6": "high",
       "claude-opus-5-5": "high",
       "claude-fable-5-2": "high",
+      "claude-sonnet-5-6": "xhigh",
       "claude-sonnet-5-5": "xhigh",
     })
     expect(evidence.heavyEffort("Claude Sonnet 5.5")).toBe("xhigh")

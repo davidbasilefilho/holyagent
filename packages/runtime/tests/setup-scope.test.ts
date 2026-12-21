@@ -150,14 +150,18 @@ describe("holyagent setup --scope", () => {
     expect(await exists(localFile())).toBe(false)
   })
 
-  test("user writes the root's effort: high for Opus 5.5 and Fable 5.2, xhigh for Sonnet 5.5", async () => {
+  test("user writes the root's effort: high for Opus 5.6, Opus 5.5 and Fable 5.2, xhigh for Sonnet 5.6 and Sonnet 5.5", async () => {
     const report = await runSetup("user")
+    expect(report.lines).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "high"')
     expect(report.lines).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"')
     expect(report.lines).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"')
+    expect(report.lines).toContain('+ modelSettings.claude-sonnet-5-6.effortLevel: added "xhigh"')
     expect(report.lines).toContain('+ modelSettings.claude-sonnet-5-5.effortLevel: added "xhigh"')
     expect((await readJson(userFile()))["modelSettings"]).toEqual({
+      "claude-opus-5-6": { effortLevel: "high" },
       "claude-opus-5-5": { effortLevel: "high" },
       "claude-fable-5-2": { effortLevel: "high" },
+      "claude-sonnet-5-6": { effortLevel: "xhigh" },
       "claude-sonnet-5-5": { effortLevel: "xhigh" },
     })
   })
@@ -168,10 +172,12 @@ describe("holyagent setup --scope", () => {
     expect(report.lines).toContain(
       '~ modelSettings.claude-opus-5-5.effortLevel: replaced "xhigh" with "high"',
     )
-    expect(report.lines.at(-1)).toBe("added 12, replaced 1")
+    expect(report.lines.at(-1)).toBe("added 14, replaced 1")
     expect((await readJson(userFile()))["modelSettings"]).toEqual({
+      "claude-opus-5-6": { effortLevel: "high" },
       "claude-opus-5-5": { effortLevel: "high" },
       "claude-fable-5-2": { effortLevel: "high" },
+      "claude-sonnet-5-6": { effortLevel: "xhigh" },
       "claude-sonnet-5-5": { effortLevel: "xhigh" },
     })
   })
@@ -183,7 +189,7 @@ describe("holyagent setup --scope", () => {
     expect(report.lines).toContain(
       '~ modelSettings.claude-opus-5-5.effortLevel: replaced "xhigh" with "high"',
     )
-    expect(report.lines.at(-1)).toBe("dry run: would add 12, replace 1, nothing written")
+    expect(report.lines.at(-1)).toBe("dry run: would add 14, replace 1, nothing written")
     expect(await Bun.file(userFile()).text()).toBe(before)
   })
 
@@ -447,7 +453,7 @@ describe("holyagent setup --undo", () => {
     expect(again.lines.at(-1)).toBe("no changes")
     expect(await readJson(projectFile())).toEqual({ includeGitInstructions: false })
     // The local record survived.
-    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 13")
+    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 15")
   })
 
   test("clears a recorded git answer with the rest of the record", async () => {
@@ -486,7 +492,7 @@ describe("holyagent setup --undo", () => {
     await runSetup("local")
     const before = await Bun.file(localFile()).text()
     const report = await runSetup("local", { undo: true, dryRun: true })
-    expect(report.lines.at(-1)).toBe("dry run: would remove 13, nothing written")
+    expect(report.lines.at(-1)).toBe("dry run: would remove 15, nothing written")
     expect(await Bun.file(localFile()).text()).toBe(before)
   })
 
@@ -506,10 +512,12 @@ describe("holyagent setup --undo", () => {
   test("undoing the user scope removes the same set that setup added", async () => {
     await runSetup("user")
     const report = await runSetup("user", { undo: true })
+    expect(report.lines).toContain('- modelSettings.claude-opus-5-6.effortLevel: removed "high"')
     expect(report.lines).toContain('- modelSettings.claude-opus-5-5.effortLevel: removed "high"')
     expect(report.lines).toContain('- modelSettings.claude-fable-5-2.effortLevel: removed "high"')
+    expect(report.lines).toContain('- modelSettings.claude-sonnet-5-6.effortLevel: removed "xhigh"')
     expect(report.lines).toContain('- modelSettings.claude-sonnet-5-5.effortLevel: removed "xhigh"')
-    expect(report.lines.at(-1)).toBe("removed 13")
+    expect(report.lines.at(-1)).toBe("removed 15")
     expect(await readJson(userFile())).toEqual({})
   })
 

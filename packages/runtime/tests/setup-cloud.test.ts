@@ -104,8 +104,10 @@ const BASE = {
   agent: "holyagent:holyagent",
   subagentPromptCacheTtl: "5m",
   modelSettings: {
+    "claude-opus-5-6": { effortLevel: "high" },
     "claude-opus-5-5": { effortLevel: "high" },
     "claude-fable-5-2": { effortLevel: "high" },
+    "claude-sonnet-5-6": { effortLevel: "xhigh" },
     "claude-sonnet-5-5": { effortLevel: "xhigh" },
   },
 }
