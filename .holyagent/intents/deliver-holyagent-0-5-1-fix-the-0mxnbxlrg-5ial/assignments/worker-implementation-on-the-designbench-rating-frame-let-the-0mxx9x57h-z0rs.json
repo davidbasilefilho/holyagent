@@ -9,7 +9,7 @@
   },
   "slug": "on-the-designbench-rating-frame-let-the",
   "objective": "On the designbench rating frame, let the person draw an area with the same button that picks a component with one click, without conflict. The maintainer, rating round web-4: \"pra eu clicar e segurar pra selecionar uma area tem que ser com o mesmo botão que seleciona os outros com só um click sem conflito\". Today (packages/designbench/src/frame/agent.ts, Gestures section, and frame/protocol.ts: HOLD_MS, DRAG_PX, drawsAreaOnDrag, kindOf) a right click picks the component at once through the contextmenu event, while drawing an area takes a left press that is dragged or held; a quick left click uses the design. So the one-click picker (right button) cannot draw an area.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Make a right-button press that moves more than DRAG_PX draw an area (the same box and pick flow a left drag uses), and a right-button press released in place pick the component or the whole page exactly as today, once, never twice (contextmenu and pointerup must not both pick), with the browser's context menu suppressed on the frame.",
     "Keep every existing gesture working: a quick left click and scroll use the design, a left drag or hold draws or picks, Alt arms, Alt+Enter picks from the keyboard, a finger's long press still annotates, and a press that starts on a control keeps the design's own drag for the left button. Consider Ctrl+click on macOS, which browsers report as a context menu with button 0, and say how it behaves.",
@@ -59,7 +59,53 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T12:51:13.950Z"
+    "startedAt": "2026-12-21T12:51:13.950Z",
+    "finishedAt": "2026-12-21T12:56:11.714Z"
+  },
+  "result": "result: On the rating frame, a right-button press dragged past DRAG_PX now draws an area, and one released in place picks the component or page once, with the browser menu suppressed; all other gestures behave as before. Chromium: right drag drew an area from a button and from a card, right click picked once, left click, left drag, hold, Alt, Alt+Enter and the menu key matched previous behavior.\nchanged:\n- packages/designbench/src/frame/agent.ts\n- packages/designbench/src/frame/protocol.ts\n- packages/designbench/tests/annotation-frame.test.ts\nchecks:\n- Before: bun test tests/annotation-frame.test.ts exited 1 (\"Export named 'picksOnMenu' not found\").\n- After: bun test tests/annotation-frame.test.ts tests/terminal-evaluation.test.ts exited 0, 20 pass, 0 fail.\n- mise run fmt exited 0. Full suite, type-check, lint, format check left to CI.\n- Chromium script outside the repo drove the built agent.ts: right click in place gave one component pick (button, card); right drag gave one area pick (from a button, from a card); a left click after a right drag reached the design; left drag drew an area, left click reached the design, hold picked; left drag from a button was left to the design; Alt+Enter, Alt+click and the ContextMenu key picked once; Ctrl+click on Linux reached the design. Not exercised: touch long press, Windows event order, native menu visibility (headless).\nnotes:\n- The right button picks from its own pointerdown/pointerup/pointermove; its contextmenu event (button 2) is only suppressed, because Linux and macOS send contextmenu on press and Windows on release. A contextmenu with button 0 (finger long press, menu key, Ctrl+click on macOS) still picks at once.\n- Ctrl+click on macOS picks at once as before and cannot draw; a right button or two-finger click draws and picks.\nevidence:\n1: Chromium gave one component pick per right click and one area pick per right drag; the contextmenu handler calls preventDefault and skips the pick for button 2.\n2: Chromium gave the same results as before for left click, left drag, hold, Alt+click, Alt+Enter and the menu key; touch long press is untouched in code (contextmenu with button 0 and the hold timers) but not run.\n3: New tests in annotation-frame.test.ts cover a right-button drag drawing an area, even from a control, and a right-button release picking once; they failed before on the missing exports and pass after (20 pass).\n4: Gesture comments in agent.ts and protocol.ts describe the right-button behavior; the root added the right-button gestures to the web hint in components/evaluate/hints.ts (its test still passes); only these files changed.\nchecks-run: targeted bun test exited 0 with 20 pass and failed before the change; fmt exited 0; Chromium script ran; full suite left to CI.\nchanged-paths: packages/designbench/src/frame/agent.ts, packages/designbench/src/frame/protocol.ts, packages/designbench/tests/annotation-frame.test.ts, packages/designbench/src/components/evaluate/hints.ts (root)\ndiff-file: designbench-area.diff in the session scratch area\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Right-button drag draws an area and a right click picks once, shown by new tests that fail before and a Chromium run; other gestures unchanged; hint updated by the root.",
+    "criteria": [
+      {
+        "criterion": "A right-button press dragged past DRAG_PX draws an area and a right-button press released in place picks the component or page once, with no context menu shown.",
+        "support": "Chromium gave one component pick per right click and one area pick per right drag; the contextmenu handler calls preventDefault and skips the pick for button 2."
+      },
+      {
+        "criterion": "Left click, left drag and hold, Alt, Alt+Enter and touch long press behave as before.",
+        "support": "Chromium gave the same results as before for left click, left drag, hold, Alt+click, Alt+Enter and the menu key; touch long press is untouched in code (contextmenu with button 0 and the hold timers) but not run."
+      },
+      {
+        "criterion": "Tests that fail without the change cover the right-button drag drawing an area and the right-button click picking once; targeted tests pass.",
+        "support": "New tests in annotation-frame.test.ts cover a right-button drag drawing an area, even from a control, and a right-button release picking once; they failed before on the missing exports and pass after (20 pass)."
+      },
+      {
+        "criterion": "Gesture comments and help text describe the new behavior, and nothing outside the gesture change is touched.",
+        "support": "Gesture comments in agent.ts and protocol.ts describe the right-button behavior; the root added the right-button gestures to the web hint in components/evaluate/hints.ts (its test still passes); only these files changed."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "targeted bun test exited 0 with 20 pass and failed before the change; fmt exited 0; Chromium script ran; full suite left to CI."
+      },
+      {
+        "label": "changed-paths",
+        "support": "packages/designbench/src/frame/agent.ts, packages/designbench/src/frame/protocol.ts, packages/designbench/tests/annotation-frame.test.ts, packages/designbench/src/components/evaluate/hints.ts (root)"
+      },
+      {
+        "label": "diff-file",
+        "support": "designbench-area.diff in the session scratch area"
+      }
+    ]
+  },
+  "usage": {
+    "input": 34,
+    "cacheRead": 1044464,
+    "cacheWrite": 65029,
+    "output": 16153,
+    "calls": 17,
+    "apiEquivalentUsd": 0.52616
   },
   "createdAt": "2026-12-21T12:51:13.950Z"
 }
