@@ -4,14 +4,14 @@ import { IconArrowRight, IconDownload } from "@tabler/icons-react"
 import { cn } from "../../lib/cn.ts"
 import { CONDITION_LABELS, VISION_COUNT } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
-import { GROUP_IDS } from "../../shared/groups.ts"
+import { HUMAN_GROUP_IDS } from "../../shared/groups.ts"
 import { ConditionMark } from "../outcome.tsx"
 import { buttonClass } from "../ui/button.tsx"
 import { LayerClose, Sheet } from "../ui/modal.tsx"
 import { EVALUATE_ORDER } from "./model.ts"
 import type { VisionEntry } from "./model.ts"
 
-const PER_CONDITION = VISION_COUNT * GROUP_IDS.length
+const PER_CONDITION = VISION_COUNT * HUMAN_GROUP_IDS.length
 
 /** A ring that fills with the share of groups scored, for the toolbar's progress button. */
 export function ProgressRing({ share }: { readonly share: number }) {

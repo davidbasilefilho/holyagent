@@ -5,7 +5,7 @@ import { useState, ViewTransition, startTransition } from "react"
 import { cn } from "../../lib/cn.ts"
 import { CONDITION_LABELS } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
-import { GROUP_IDS } from "../../shared/groups.ts"
+import { HUMAN_GROUP_IDS } from "../../shared/groups.ts"
 import { ConditionMark } from "../outcome.tsx"
 import { Popover, PopoverClose } from "../ui/popover.tsx"
 import { Segmented } from "../ui/segmented.tsx"
@@ -33,7 +33,7 @@ export function StatusLabel({
       <Icon aria-hidden size={16} className={look.tone} />
       {look.label}
       <span className={cn("t-num text-ink-3", status !== "in-progress" && "hidden")}>
-        {entry?.progress.scored.size ?? 0}/{GROUP_IDS.length}
+        {entry?.progress.scored.size ?? 0}/{HUMAN_GROUP_IDS.length}
       </span>
     </span>
   )

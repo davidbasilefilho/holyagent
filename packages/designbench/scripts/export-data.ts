@@ -15,6 +15,7 @@ import {
   decodeEvaluation,
   groupMean,
   isByGroup,
+  lacksBrief,
   runMean,
   visionMean,
 } from "../../../scripts/benchmark/scores.ts"
@@ -263,13 +264,14 @@ const exportRound = (rounds: string, round: string) =>
             scored === undefined || scored.visions.some(isByGroup)
               ? null
               : (Object.fromEntries(
-                  CRITERION_IDS.map((id) => [id, Math.round(criterionMean(scored, id))]),
+                  // A judge scores every criterion; only a person's file lacks some.
+                  CRITERION_IDS.map((id) => [id, Math.round(criterionMean(scored, id) ?? 0)]),
                 ) as RunRow["criterionMeans"]),
           groupMeans:
             scored === undefined
               ? null
               : (Object.fromEntries(
-                  GROUP_IDS.map((id) => [id, Math.round(groupMean(scored, id))]),
+                  GROUP_IDS.map((id) => [id, Math.round(groupMean(scored, id) ?? 0)]),
                 ) as RunRow["groupMeans"]),
         } satisfies RunRow
       }),
@@ -281,6 +283,8 @@ const exportRound = (rounds: string, round: string) =>
       const scored = meanOf(judge, manifest.runId)
       if (judge === undefined || scored === undefined) continue
       for (const vision of scored.visions.toSorted((a, b) => a.vision - b.vision)) {
+        // The schema refuses a judge's file that leaves out the Brief group; this narrows the type.
+        if (lacksBrief(vision)) continue
         // A row for each group a judge scored by group, else for each criterion.
         const entries = isByGroup(vision)
           ? GROUP_IDS.map((id) => [id, vision.groups[id]] as const)

@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import { EVALUATE_ORDER, nextOpen, visionEntries } from "../src/components/evaluate/model.ts"
 import { mayScore, progressOf, scoredGroups, statusOf } from "../src/shared/evaluation.ts"
 import type { ScoreRow } from "../src/shared/evaluation.ts"
-import { GROUP_IDS } from "../src/shared/groups.ts"
+import { GROUP_IDS, HUMAN_GROUP_IDS } from "../src/shared/groups.ts"
 
 const WHO = "39467981"
 const row = (
@@ -60,13 +60,35 @@ describe("how far a vision is", () => {
     expect(scoredGroups([row(1, "motion", "equal")])).toEqual([])
   })
 
-  test("is evaluated at five groups, in progress before, to evaluate at none", () => {
+  test("is evaluated at four groups, in progress before, to evaluate at none", () => {
     const some = progressOf(scoredGroups([row(1, "look", "equal"), row(1, "arrangement", "equal")]))
     expect(some).toMatchObject({ next: 2, complete: false })
     expect(statusOf(some, undefined)).toBe("in-progress")
     expect(statusOf(progressOf([]), undefined)).toBe("todo")
-    expect(statusOf(progressOf(GROUP_IDS), undefined)).toBe("done")
-    expect(statusOf(progressOf(GROUP_IDS), "revisit")).toBe("revisit")
+    expect(statusOf(progressOf(HUMAN_GROUP_IDS), undefined)).toBe("done")
+    expect(statusOf(progressOf(HUMAN_GROUP_IDS), "revisit")).toBe("revisit")
+  })
+
+  test("a person's four groups complete a vision, with no score under the Brief", () => {
+    const four = HUMAN_GROUP_IDS.map((id) => row(1, id, "equal"))
+    expect(progressOf(scoredGroups(four))).toMatchObject({ next: 4, complete: true })
+    expect(progressOf(scoredGroups(four.slice(0, 3)))).toMatchObject({ next: 3, complete: false })
+  })
+
+  test("a score saved under the Brief is ignored, so it neither completes nor holds back a vision", () => {
+    const brief = row(1, "brief", "better")
+    expect(scoredGroups([brief])).toEqual([])
+    expect(progressOf(scoredGroups([row(1, "look", "equal"), brief]))).toMatchObject({
+      next: 1,
+      complete: false,
+    })
+    const entries = visionEntries(
+      [...HUMAN_GROUP_IDS.map((id) => row(1, id, "equal")), brief],
+      [],
+      WHO,
+      "r",
+    )
+    expect(entries.find((entry) => entry.vision === 1)?.status).toBe("done")
   })
 
   test("a group may be scored only after the ones before it", () => {

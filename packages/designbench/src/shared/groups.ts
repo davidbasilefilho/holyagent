@@ -1,7 +1,9 @@
-// The five groups a person scores a vision on, as the site words them. The ids, labels and member
-// criteria are those of `GROUPS` in `scripts/benchmark/scores.ts`, which the Effect schemas of the
-// export use; this copy carries no Effect so the browser does not load it, and a test keeps the two
-// equal. A description says only what counts in the group: no example of a good or a poor one.
+// The five groups a judge scores a vision on, as the site words them; a person scores the four that
+// need no brief (`HUMAN_GROUPS`), since the site does not show them the brief. The ids, labels and
+// member criteria are those of `GROUPS` in `scripts/benchmark/scores.ts`, which the Effect schemas
+// of the export use; this copy carries no Effect so the browser does not load it, and a test keeps
+// the two equal. A description says only what counts in the group: no example of a good or a poor
+// one.
 
 /** One group of criteria a person scores together. */
 export interface Group {
@@ -11,16 +13,18 @@ export interface Group {
   readonly criteria: ReadonlyArray<string>
   /** What counts in the group, in a sentence or two. */
   readonly counts: string
+  /** Set when only the judge scores the group: it needs the brief, which a person is not shown. */
+  readonly judgeOnly?: true
 }
 
-/** The groups, in the order a person scores them. */
+/** The groups the judge scores, in order; a person scores {@link HUMAN_GROUPS}. */
 export const GROUPS = [
   {
     id: "look",
     label: "Look",
     criteria: ["design-system", "contrast"],
     counts:
-      "One visual system drives every colour, typeface, shape and dialog, and text and controls stay readable against what they sit on.",
+      "The visual system itself is well made (its colours, type scale, shapes and components work together and suit the product), one system drives every colour, typeface, shape and dialog, and text and controls stay readable against what they sit on.",
   },
   {
     id: "arrangement",
@@ -47,6 +51,7 @@ export const GROUPS = [
     id: "brief",
     label: "Brief",
     criteria: ["brief-fit", "distinctness"],
+    judgeOnly: true,
     counts:
       "It is the product the brief asked for, with a point of view of its own rather than a generic one.",
   },
@@ -57,6 +62,17 @@ export type GroupId = (typeof GROUPS)[number]["id"]
 
 /** The ids of {@link GROUPS}, in scoring order. */
 export const GROUP_IDS: ReadonlyArray<GroupId> = GROUPS.map((group) => group.id)
+
+/**
+ * The groups a person scores, in order: {@link GROUPS} without the ones only the judge scores. A
+ * score a person saved under a judge-only group counts for nothing in their progress.
+ */
+export const HUMAN_GROUPS: ReadonlyArray<(typeof GROUPS)[number]> = GROUPS.filter(
+  (group) => !("judgeOnly" in group),
+)
+
+/** The ids of {@link HUMAN_GROUPS}, in scoring order. */
+export const HUMAN_GROUP_IDS: ReadonlyArray<GroupId> = HUMAN_GROUPS.map((group) => group.id)
 
 /** A group by its id. */
 export const groupById = (id: string): Group | undefined => GROUPS.find((group) => group.id === id)
