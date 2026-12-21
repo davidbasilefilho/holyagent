@@ -27,7 +27,9 @@ export const shellLive = (env: Env) => {
     Shell.of({
       which: (command, options) => Effect.sync(() => findCommand(env, command, options, which)),
       run: (command, args, options) =>
-        options.stdin === "closed"
+        // A closed or supplied input goes through the spawn that ends the whole process group on
+        // interruption, which a run with a time limit needs.
+        options.stdin === "closed" || options.input !== undefined
           ? Effect.flatMap(Shell, (native) => native.run(command, args, options)).pipe(
               Effect.provide(Shell.live(env)),
             )

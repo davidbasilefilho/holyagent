@@ -9,15 +9,15 @@ import {
   spawnProcessSync,
   mainScript,
   cronScheduler
-} from "./061m7dgz.js";
+} from "./4v0yreab.js";
 import {
   homeDirectory
-} from "./y8d856sd.js";
+} from "./qdgz5y2d.js";
 import {
   sharedMachineFile2,
   ensureMachineId2,
   claudeMachineId2
-} from "./dh840t6h.js";
+} from "./yw3n66a4.js";
 import {
   telemetryFlags2,
   telemetryAutosyncAny2,
@@ -235,6 +235,7 @@ var ERROR_NAMES = [
   "CommandFailed",
   "ConfigInvalid",
   "CorruptRecord",
+  "CouncilRefused",
   "CriteriaChangeNotMaterial",
   "CriterionLocked",
   "DeadlineExceeded",

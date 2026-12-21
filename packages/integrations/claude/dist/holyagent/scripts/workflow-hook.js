@@ -6885,16 +6885,32 @@ var spawn = (program, args, options) => callback2((resume) => {
     stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"],
     windowsHide: true
   });
+  const limit = options.maxOutputBytes ?? Number.POSITIVE_INFINITY;
+  let truncated = false;
+  const keep = (chunks) => {
+    let kept = 0;
+    return (chunk) => {
+      const room = limit - kept;
+      if (chunk.length > room)
+        truncated = true;
+      if (room <= 0)
+        return;
+      const part = chunk.length > room ? chunk.subarray(0, room) : chunk;
+      kept += part.length;
+      chunks.push(part);
+    };
+  };
   const stdout = [];
   const stderr = [];
-  child.stdout?.on("data", (chunk) => stdout.push(chunk));
-  child.stderr?.on("data", (chunk) => stderr.push(chunk));
+  child.stdout?.on("data", keep(stdout));
+  child.stderr?.on("data", keep(stderr));
   child.stdin?.on("error", () => {});
   child.once("error", (cause) => resume(die3(cause)));
   child.once(options.discard === true ? "exit" : "close", (code) => resume(succeed6({
     code: code ?? -1,
     stdout: Buffer.concat(stdout),
-    stderr: Buffer.concat(stderr).toString("utf8")
+    stderr: Buffer.concat(stderr).toString("utf8"),
+    ...truncated ? { truncated: true } : {}
   })));
   child.stdin?.end(options.stdin);
   return suspend2(() => {
@@ -7107,11 +7123,14 @@ class Shell extends Service()("holyagent/Shell") {
         return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, {
           cwd: options.cwd,
           env: runEnv,
-          ...options.replaceEnv === true ? { singleProcess: true } : {}
+          stdin: options.input,
+          ...options.replaceEnv === true ? { singleProcess: true } : {},
+          ...options.maxOutputBytes === undefined ? {} : { maxOutputBytes: options.maxOutputBytes }
         }).pipe(map4((result) => ({
           exitCode: result.code,
           stdout: new TextDecoder().decode(result.stdout),
-          stderr: result.stderr
+          stderr: result.stderr,
+          ...result.truncated === true ? { truncated: true } : {}
         })), catchDefect2((error) => succeed6({ exitCode: 127, stdout: "", stderr: String(error) })));
       }
     }));
@@ -7600,6 +7619,7 @@ var ERROR_NAMES = [
   "CommandFailed",
   "ConfigInvalid",
   "CorruptRecord",
+  "CouncilRefused",
   "CriteriaChangeNotMaterial",
   "CriterionLocked",
   "DeadlineExceeded",
@@ -8206,6 +8226,7 @@ var REFUSED_ERRORS = new Set([
   "SettingRefused",
   "HillclimbPending",
   "HillclimbSkillRefused",
+  "CouncilRefused",
   ...VCS_REFUSED_ERRORS
 ]);
 var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
@@ -8243,6 +8264,7 @@ var HINTS = {
   UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
   HillclimbPending: "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
   HillclimbSkillRefused: "Move the file aside, or pass --force to replace a generated skill that was edited by hand; change what a hillclimb says in its definition and save it again.",
+  CouncilRefused: "Nothing was launched or recorded. Fix what the message names, then run the command again: the council is on only when the user's own config says so (council.enable), members are listed in council.members, and `holyagent doctor` says which members can take part and why a skipped one cannot.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
   StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
