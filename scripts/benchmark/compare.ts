@@ -384,7 +384,11 @@ const subagentsText = (run: RunRecord) => {
     .toSorted((a, b) => a[0].localeCompare(b[0]))
     .map(([name, count]) => `${name} ${count}`)
     .join(", ")
-  return `${subagents.spawned} spawned, ${subagents.completed} completed, ${subagents.failed} failed, ${subagents.stopped} stopped, ${subagents.unfinished} unfinished${types === "" ? "" : ` (${types})`}`
+  const resumes =
+    subagents.resumed === undefined
+      ? ""
+      : `, ${subagents.resumed} resumed, ${subagents.resumeFailed ?? 0} refused resumes`
+  return `${subagents.spawned} spawned${resumes}, ${subagents.completed} completed, ${subagents.failed} failed, ${subagents.stopped} stopped, ${subagents.unfinished} unfinished${types === "" ? "" : ` (${types})`}`
 }
 
 const modelCostText = (run: RunRecord) => {
@@ -396,12 +400,58 @@ const modelCostText = (run: RunRecord) => {
     .join(", ")
 }
 
-const idleText = (run: RunRecord) => {
+/**
+ * The silences of the whole stream. Background agents keep the stream busy while the main agent
+ * waits, so this understates the waiting that {@link waitsText} measures.
+ */
+const silencesText = (run: RunRecord) => {
   if (run.metrics === undefined) return NOT_RECORDED
   const { idle } = run.metrics
   return idle === undefined
     ? "stream not timed"
     : `${idle.gaps} gap(s), ${duration(idle.totalMs)} in total, ${duration(idle.longestMs)} longest`
+}
+
+/** A time the metrics record only in later rounds. */
+const timeText = (value: number | null | undefined) =>
+  value === null || value === undefined ? NOT_RECORDED : duration(value)
+
+const callsText = (run: RunRecord) => {
+  const calls = run.metrics?.calls
+  return calls === undefined
+    ? NOT_RECORDED
+    : `${withCommas(calls.root + calls.subagent)} (${withCommas(calls.root)} main agent, ${withCommas(calls.subagent)} subagents)`
+}
+
+/** How long the main agent waited, part by part: from its last event of a part to the next start. */
+const waitsText = (run: RunRecord) => {
+  const parts = run.metrics?.parts
+  if (parts === undefined) return NOT_RECORDED
+  const waits = parts.flatMap((part) => (part.waitMs === null ? [] : [part.waitMs]))
+  return `${waits.length} wait(s), ${duration(waits.reduce((sum, wait) => sum + wait, 0))} in total, ${duration(Math.max(0, ...waits))} longest`
+}
+
+const cacheWritesText = (run: RunRecord) => {
+  const models = Object.values(run.metrics?.models ?? {})
+  if (run.metrics === undefined || models.some((model) => model.cacheCreation1h === undefined))
+    return NOT_RECORDED
+  const write = (key: "cacheCreation5m" | "cacheCreation1h") =>
+    withCommas(models.reduce((sum, model) => sum + (model[key] ?? 0), 0))
+  return `${write("cacheCreation5m")} for 5 minutes, ${write("cacheCreation1h")} for 1 hour`
+}
+
+const thinkingText = (run: RunRecord) => {
+  const models = Object.values(run.metrics?.models ?? {})
+  if (run.metrics === undefined || models.some((model) => model.thinking === undefined))
+    return NOT_RECORDED
+  return withCommas(models.reduce((sum, model) => sum + (model.thinking ?? 0), 0))
+}
+
+/** The session priced from its messages, with what its stream lacked, beside the reported cost. */
+const pricedText = (run: RunRecord) => {
+  const pricing = run.metrics?.pricing
+  if (pricing?.streamUsd == null || pricing.outputNotInStreamUsd === null) return NOT_RECORDED
+  return `${money(pricing.streamUsd + pricing.outputNotInStreamUsd)} (${money(pricing.streamUsd)} in the stream, ${money(pricing.outputNotInStreamUsd)} of subagent output it lacks)`
 }
 
 const recordsText = (run: RunRecord) => {
@@ -457,6 +507,9 @@ const gateRows = (
 const runTable = (round: RoundRecord) => {
   const runs = round.runs
   const row = (label: string, value: (run: RunRecord) => string) => [label, ...runs.map(value)]
+  // Only a round with these measurements shows their rows, so the rounds before them read as they did.
+  const measured = runs.some((run) => run.metrics?.parts !== undefined)
+  const rowsIf = (shown: boolean, ...rows: Array<Array<string>>) => (shown ? rows : [])
   return table(
     ["", ...runs.map((run) => columnName(round, run))],
     [
@@ -474,13 +527,26 @@ const runTable = (round: RoundRecord) => {
         : []),
       row("Exit", (run) => exitText(run.manifest)),
       row("Wall time", (run) => duration(wallMs(run.manifest))),
+      ...rowsIf(
+        measured,
+        row("Main agent active time", (run) => timeText(run.metrics?.rootActiveMs)),
+        row("Main agent waiting for agents", (run) => timeText(run.metrics?.waitMs)),
+        row("Waits, by part", waitsText),
+      ),
       row("Attempts", attemptsText),
       row("Cost", (run) => money(run.manifest.costUsd)),
+      ...rowsIf(measured, row("Cost priced from messages", pricedText)),
       row("Cost by model", modelCostText),
       row("Turns", (run) => String(run.manifest.turns)),
+      ...rowsIf(measured, row("Model calls", callsText)),
       row("Input tokens", tokenCell("input")),
       row("Output tokens", tokenCell("output")),
       row("Cache write tokens", tokenCell("cacheCreation")),
+      ...rowsIf(
+        measured,
+        row("Cache writes by lifetime", cacheWritesText),
+        row("Thinking tokens", thinkingText),
+      ),
       row("Cache read tokens", tokenCell("cacheRead")),
       row("Token scope", tokenScope),
       row("Subagents", subagentsText),
@@ -490,7 +556,7 @@ const runTable = (round: RoundRecord) => {
       row("Permission denials", (run) =>
         run.metrics === undefined ? NOT_RECORDED : String(run.metrics.permissionDenials.total),
       ),
-      row("Idle", idleText),
+      row("Stream silences of a minute or more", silencesText),
       row("HolyAgent records", recordsText),
       row("HolyAgent failures by error", failuresText),
     ],

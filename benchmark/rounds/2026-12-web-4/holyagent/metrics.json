@@ -7,14 +7,22 @@
       "output": 807349,
       "cacheCreation": 1415053,
       "cacheRead": 74851968,
-      "costUsd": 42.44198160000001
+      "costUsd": 42.44198160000001,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 1415053,
+      "thinking": 390796,
+      "outputNotInStream": 669093
     },
     "claude-sonnet-5-5": {
       "input": 820,
       "output": 578730,
       "cacheCreation": 1434914,
       "cacheRead": 43161317,
-      "costUsd": 15.844727700000007
+      "costUsd": 15.844727700000007,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 1434914,
+      "thinking": 283210,
+      "outputNotInStream": 578730
     }
   },
   "tokens": {
@@ -26,8 +34,14 @@
   "costUsd": 58.28670929999997,
   "turns": 220,
   "wakes": 13,
-  "durationMs": 1494018,
+  "wallMs": 3840537,
+  "rootActiveMs": 1494018,
+  "waitMs": 2346519,
   "apiMs": 12187525,
+  "calls": {
+    "root": 133,
+    "subagent": 774
+  },
   "subagents": {
     "spawned": 15,
     "completed": 15,
@@ -37,18 +51,308 @@
     "byType": {
       "holyagent:heavy-writer": 5,
       "holyagent:default-writer": 10
+    },
+    "resumed": 0,
+    "resumeFailed": 1
+  },
+  "agents": [
+    {
+      "agentId": "a8db9618550f0c4c0",
+      "type": "holyagent:heavy-writer",
+      "model": "claude-opus-5-5",
+      "calls": 87,
+      "input": 176,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 221447,
+      "cacheRead": 12670636,
+      "output": null,
+      "costUsd": 4.3064072
+    },
+    {
+      "agentId": "a116eed21e30dca07",
+      "type": "holyagent:heavy-writer",
+      "model": "claude-opus-5-5",
+      "calls": 81,
+      "input": 164,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 233769,
+      "cacheRead": 11775211,
+      "output": null,
+      "costUsd": 4.2258502
+    },
+    {
+      "agentId": "a577b7af295d92f83",
+      "type": "holyagent:heavy-writer",
+      "model": "claude-opus-5-5",
+      "calls": 66,
+      "input": 134,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 223983,
+      "cacheRead": 9181847,
+      "output": null,
+      "costUsd": 3.6287694
+    },
+    {
+      "agentId": "a77c216b8e0998db8",
+      "type": "holyagent:heavy-writer",
+      "model": "claude-opus-5-5",
+      "calls": 64,
+      "input": 130,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 219699,
+      "cacheRead": 9420687,
+      "output": null,
+      "costUsd": 3.642249399999999
+    },
+    {
+      "agentId": "a024cfa403cd7b37b",
+      "type": "holyagent:heavy-writer",
+      "model": "claude-opus-5-5",
+      "calls": 70,
+      "input": 142,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 248229,
+      "cacheRead": 10546325,
+      "output": null,
+      "costUsd": 4.095664999999999
+    },
+    {
+      "agentId": "aed3fcc75da65811d",
+      "type": "holyagent:default-writer",
+      "model": "claude-sonnet-5-5",
+      "calls": 23,
+      "input": 48,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 143867,
+      "cacheRead": 2095260,
+      "output": null,
+      "costUsd": 0.7850900000000001
+    },
+    {
+      "agentId": "a3ac781486786b3d1",
+      "type": "holyagent:default-writer",
+      "model": "claude-sonnet-5-5",
+      "calls": 33,
+      "input": 68,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 142260,
+      "cacheRead": 3448343,
+      "output": null,
+      "costUsd": 0.9140103000000002
+    },
+    {
+      "agentId": "a68746c62cc2a11a6",
+      "type": "holyagent:default-writer",
+      "model": "claude-sonnet-5-5",
+      "calls": 36,
+      "input": 74,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 142721,
+      "cacheRead": 3890905,
+      "output": null,
+      "costUsd": 0.9601225000000001
+    },
+    {
+      "agentId": "a52d63fac37889152",
+      "type": "holyagent:default-writer",
+      "model": "claude-sonnet-5-5",
+      "calls": 48,
+      "input": 96,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 164582,
+      "cacheRead": 5699816,
+      "output": null,
+      "costUsd": 1.2285016
+    },
+    {
+      "agentId": "a52bf6de4af07318d",
+      "type": "holyagent:default-writer",
+      "model": "claude-sonnet-5-5",
+      "calls": 26,
+      "input": 54,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 138261,
+      "cacheRead": 2533182,
+      "output": null,
+      "costUsd": 0.8064702000000001
+    },
+    {
+      "agentId": "a19273a0939198a97",
+      "type": "holyagent:default-writer",
+      "model": "claude-sonnet-5-5",
+      "calls": 43,
+      "input": 86,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 117440,
+      "cacheRead": 4195080,
+      "output": null,
+      "costUsd": 0.8894400000000001
+    },
+    {
+      "agentId": "a79dfd7e9810b2d28",
+      "type": "holyagent:default-writer",
+      "model": "claude-sonnet-5-5",
+      "calls": 50,
+      "input": 100,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 159542,
+      "cacheRead": 5487155,
+      "output": null,
+      "costUsd": 1.1870834999999997
+    },
+    {
+      "agentId": "acd87103ee6651039",
+      "type": "holyagent:default-writer",
+      "model": "claude-sonnet-5-5",
+      "calls": 60,
+      "input": 120,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 143514,
+      "cacheRead": 6478186,
+      "output": null,
+      "costUsd": 1.2221146
+    },
+    {
+      "agentId": "af502c45acfd415f0",
+      "type": "holyagent:default-writer",
+      "model": "claude-sonnet-5-5",
+      "calls": 41,
+      "input": 82,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 144156,
+      "cacheRead": 4495113,
+      "output": null,
+      "costUsd": 1.0262993
+    },
+    {
+      "agentId": "a3dd3205490988522",
+      "type": "holyagent:default-writer",
+      "model": "claude-sonnet-5-5",
+      "calls": 46,
+      "input": 92,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 138571,
+      "cacheRead": 4838277,
+      "output": null,
+      "costUsd": 1.0382957000000002
     }
+  ],
+  "parts": [
+    {
+      "turns": 80,
+      "rootActiveMs": 670218,
+      "waitMs": 1232733,
+      "calls": 388,
+      "costUsd": 21.2641058
+    },
+    {
+      "turns": 3,
+      "rootActiveMs": 28124,
+      "waitMs": 52498,
+      "calls": 34,
+      "costUsd": 1.871487
+    },
+    {
+      "turns": 2,
+      "rootActiveMs": 14289,
+      "waitMs": 3440,
+      "calls": 5,
+      "costUsd": 0.2845778
+    },
+    {
+      "turns": 2,
+      "rootActiveMs": 10879,
+      "waitMs": 4308,
+      "calls": 2,
+      "costUsd": 0.1169002
+    },
+    {
+      "turns": 77,
+      "rootActiveMs": 405741,
+      "waitMs": 84716,
+      "calls": 78,
+      "costUsd": 4.250803200000002
+    },
+    {
+      "turns": 1,
+      "rootActiveMs": 1968,
+      "waitMs": 335995,
+      "calls": 103,
+      "costUsd": 2.422071
+    },
+    {
+      "turns": 7,
+      "rootActiveMs": 42937,
+      "waitMs": 10917,
+      "calls": 23,
+      "costUsd": 0.9327203
+    },
+    {
+      "turns": 10,
+      "rootActiveMs": 92448,
+      "waitMs": 70641,
+      "calls": 49,
+      "costUsd": 1.9962536999999998
+    },
+    {
+      "turns": 4,
+      "rootActiveMs": 29195,
+      "waitMs": 293784,
+      "calls": 154,
+      "costUsd": 3.2829268
+    },
+    {
+      "turns": 4,
+      "rootActiveMs": 18181,
+      "waitMs": 207596,
+      "calls": 47,
+      "costUsd": 1.1516592999999995
+    },
+    {
+      "turns": 3,
+      "rootActiveMs": 14191,
+      "waitMs": 1382,
+      "calls": 5,
+      "costUsd": 0.23755449999999995
+    },
+    {
+      "turns": 3,
+      "rootActiveMs": 14244,
+      "waitMs": 1603,
+      "calls": 3,
+      "costUsd": 0.183819
+    },
+    {
+      "turns": 3,
+      "rootActiveMs": 12438,
+      "waitMs": 48748,
+      "calls": 6,
+      "costUsd": 0.2738485
+    },
+    {
+      "turns": 21,
+      "rootActiveMs": 139165,
+      "waitMs": null,
+      "calls": 10,
+      "costUsd": 0.8488222
+    }
+  ],
+  "pricing": {
+    "streamUsd": 39.1175493,
+    "outputNotInStreamUsd": 19.169159999999998
   },
   "permissionDenials": {
-    "total": 1,
+    "total": 83,
     "byTool": {
-      "Bash": 1
+      "Bash": 70,
+      "Write": 8,
+      "Read": 5
     }
   },
   "idle": {
     "thresholdMs": 60000,
     "gaps": 2,
-    "totalMs": 185178,
-    "longestMs": 95092
+    "totalMs": 182892,
+    "longestMs": 92708
   }
 }
