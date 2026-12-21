@@ -1,4 +1,4 @@
-import { GROUP_IDS } from "./groups.ts"
+import { GROUP_IDS, HUMAN_GROUP_IDS } from "./groups.ts"
 import type { Versus } from "./groups.ts"
 import { MAX_SCORE } from "./rubric.ts"
 
@@ -141,31 +141,36 @@ export interface StatusRow {
   readonly updatedAt: number
 }
 
-/** The groups of one vision an evaluator has scored, and the first one still to score. */
+/** The groups of one vision a person has scored, and the first one still to score. */
 export interface Progress {
   readonly scored: ReadonlySet<string>
-  /** The index in {@link GROUP_IDS} of the first unscored group; the count when complete. */
+  /** The index in {@link HUMAN_GROUP_IDS} of the first unscored group; the count when complete. */
   readonly next: number
   readonly complete: boolean
 }
 
-/** The progress of one vision from the groups the evaluator has scored in it. */
+/**
+ * The progress of one vision from the groups the evaluator has scored in it. Only the groups a
+ * person scores count, so a score saved under a judge-only group, as the Brief once was, changes
+ * neither the next group nor completeness.
+ */
 export const progressOf = (groups: Iterable<string>): Progress => {
   const scored = new Set(groups)
-  const found = GROUP_IDS.findIndex((id) => !scored.has(id))
-  const next = found === -1 ? GROUP_IDS.length : found
-  return { scored, next, complete: next === GROUP_IDS.length }
+  const found = HUMAN_GROUP_IDS.findIndex((id) => !scored.has(id))
+  const next = found === -1 ? HUMAN_GROUP_IDS.length : found
+  return { scored, next, complete: next === HUMAN_GROUP_IDS.length }
 }
 
 /**
  * The groups a set of score rows counts as scored: a group is scored once it has its stars and its
- * comparison with the baseline. A criterion score saved before groups counts for nothing here.
+ * comparison with the baseline. A criterion score saved before groups, or one under a group only
+ * the judge scores, counts for nothing here.
  */
 export const scoredGroups = (
   rows: Iterable<Pick<ScoreRow, "criterion" | "versus">>,
 ): Array<string> =>
   [...rows]
-    .filter((row) => row.versus !== undefined && GROUP_IDS.some((id) => id === row.criterion))
+    .filter((row) => row.versus !== undefined && HUMAN_GROUP_IDS.some((id) => id === row.criterion))
     .map((row) => row.criterion)
 
 /**
@@ -179,8 +184,8 @@ export const mayScore = (group: string, scored: ReadonlySet<string>): boolean =>
 
 /**
  * The status a vision shows. A vision marked to look at again shows that; otherwise its scores say
- * it: evaluated once all five groups are scored, so nobody has to mark it, in progress after the
- * first, still to evaluate before.
+ * it: evaluated once every group a person scores is scored, so nobody has to mark it, in progress
+ * after the first, still to evaluate before.
  */
 export const statusOf = (progress: Progress, stored: StoredStatus | undefined): VisionStatus =>
   stored === "revisit"
