@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mxxgwa23-86mw",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "fixer of the benchmark turn count",
+    "kind": "writer"
+  },
+  "slug": "count-a-run-s-turns-as-the-sum-over-all",
+  "objective": "Count a run's turns as the sum over all its result events, not the last one. In print mode a session whose background agents finish later is resumed, and each resumption ends with its own result event whose num_turns counts only that stretch; scripts/benchmark/harness.ts (around `turns = value.num_turns ?? 0`) and scripts/benchmark/metrics.ts (`turns: amount(result?.num_turns)`) keep only the last. Round 2026-12-web-4 shows the effect: the HolyAgent run's 14 results add up to 220 turns and its manifest says 21; the baseline's 9 results add up to 95 and its manifest says 1 (the maintainer doubted '1 turn' over 40 minutes). total_cost_usd is cumulative, so keeping the last one is right; check duration_ms and duration_api_ms in metrics.ts the same way (they look per-stretch: 670218, 28124, ... for the HolyAgent run) and sum them if so. Write regression tests that feed a stream with several result events and fail before the fix. Then correct the recorded round 2026-12-web-4 (benchmark/rounds/2026-12-web-4/{holyagent,baseline}/manifest.json and metrics.json, and the round's telemetry-summary.json if it sums turns) from the full streams at /root/holyagent-benchmark/2026-12-web-4/{holyagent-web-r1,baseline-web-r1}/session.jsonl, by recomputing with the fixed code rather than by hand where a command exists for it. For the other recorded rounds, whose streams are not kept, say which have more than one result (metrics.json `wakes` > 0) and so a turn count that undercounts; leave them unchanged and list them. Note the counting rule in docs/maintain/benchmark.md where telemetry or metrics are described.",
+  "state": "Running",
+  "scope": [
+    "scripts/benchmark/harness.ts",
+    "scripts/benchmark/metrics.ts and their tests",
+    "benchmark/rounds/2026-12-web-4 manifests, metrics and telemetry summary",
+    "docs/maintain/benchmark.md"
+  ],
+  "constraints": [
+    "Validation runs in CI: run locally only the targeted tests for what you change, plus bun check, bun lint and bun fmt --check with --no-script; put /tmp/claude-0/s/524566509227/scratchpad/bin first on PATH for bun 1.5.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report your changed paths.",
+    "Do not touch packages/designbench (another change owns it) or the brief sets, rubrics and prompts.",
+    "Change only the turn and duration values in recorded files; leave every other recorded value as it is."
+  ],
+  "criteria": [
+    {
+      "text": "A run's turns are the sum of num_turns over all its result events (and durations summed if they are per-stretch), with regression tests that fail before the fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Round 2026-12-web-4's recorded turns read 220 for HolyAgent and 95 for the baseline (or the recomputed values with the reason for any difference), and the other rounds that undercount are listed",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Targeted tests pass and bun check, bun lint and bun fmt --check pass, with the change limited to the scope",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark/harness.ts",
+    "scripts/benchmark/harness.test.ts",
+    "scripts/benchmark/metrics.ts",
+    "scripts/benchmark/metrics.test.ts",
+    "benchmark/rounds/2026-12-web-4",
+    "docs/maintain/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T16:06:30.891Z"
+  },
+  "createdAt": "2026-12-21T16:06:30.891Z"
+}
