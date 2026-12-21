@@ -853,8 +853,10 @@ describe("the compaction line of the SessionStart hook", () => {
       JSON.stringify({
         ...written,
         modelSettings: {
+          "claude-opus-5-6": { effortLevel: "medium" },
           "claude-opus-5-5": { effortLevel: "max" },
           "claude-fable-5-2": { autoCompactWindow: 400000 },
+          "claude-sonnet-5-6": { autoCompactWindow: 400000 },
           "claude-sonnet-5-5": { effortLevel: "low" },
         },
       }),

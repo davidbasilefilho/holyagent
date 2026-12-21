@@ -383,6 +383,7 @@ For \`gpt-4o-mini\` and \`gpt-4.1-mini\` with the non-preview web search tool, s
 | **Model** | **Input** \\$ / M tokens | **Output** \\$ / M tokens | **Prompt caching Read** \\$ / M tokens |
 | :- | :-: | :-: | :-: |
 | **MiniMax-M4** | \\$0.80 | \\$3.10 | \\$0.05 |
+| **MiniMax-M4** US Hosting (by partners) | \\$1.20 | \\$4.65 | \\$0.075 |
 
 ### Third-Party Models
 
@@ -465,6 +466,20 @@ For \`gpt-4o-mini\` and \`gpt-4.1-mini\` with the non-preview web search tool, s
     expect(
       (await fails(openaiRows(OPENAI_PAGE.replace("Short context input", "Input"), "x")))._tag,
     ).toBe("SourceChanged")
+  })
+
+  test("the long-context threshold reads when the page states it in full tokens", async () => {
+    const page = OPENAI_PAGE.replace(
+      "Short context: ≤272K input tokens. Long context: >272K input tokens.",
+      "For models and service tiers with **Long** rates, use **Short** for requests with up to 272,000 input tokens, including cached input. Above 272,000 input tokens, Long rates apply to all input and output tokens in that request.",
+    )
+    const openai = await run(openaiRows(page, "2026-12-21"))
+    expect(openai[1]).toMatchObject({ tier: "long", abovePromptTokens: 272_000 })
+  })
+
+  test("a MiniMax row for another endpoint of a model is left out", async () => {
+    const minimax = await run(minimaxRows(MINIMAX_PAGE, "2026-12-21"))
+    expect(minimax.map((row) => row.model)).toEqual(["minimax-m4"])
   })
 
   test("a refresh writes a table that decodes and prices the page's models", async () => {

@@ -208,14 +208,16 @@ export interface ClaudeChoices {
 /**
  * The root's effort per model, which only a per-model `modelSettings` entry sets: Claude Code
  * ignores the root agent's own `effort` on the main thread, a plugin cannot ship settings, and a
- * top-level `effortLevel` does not apply to Opus 5.5. Opus 5.5 and Fable 5.2 run the root at high;
- * Sonnet 5.5, the lighter root, runs at xhigh. An explicit setup run writes each, replacing a
- * different value; between runs nothing reverts it, so the model and the effort stay the user's to
- * change.
+ * top-level `effortLevel` does not apply to Opus 5.5 and later. Opus 5.6 (what `opus` resolves to),
+ * Opus 5.5 and Fable 5.2 run the root at high; Sonnet 5.6 and 5.5, the lighter roots, run at xhigh.
+ * An explicit setup run writes each, replacing a different value; between runs nothing reverts it,
+ * so the model and the effort stay the user's to change.
  */
 export const ROOT_EFFORTS = {
+  "claude-opus-5-6": "high",
   "claude-opus-5-5": "high",
   "claude-fable-5-2": "high",
+  "claude-sonnet-5-6": "xhigh",
   "claude-sonnet-5-5": "xhigh",
 } as const
 

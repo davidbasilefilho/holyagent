@@ -1792,8 +1792,10 @@ var COMPACT_PERCENT = "97";
 var ROOT_AGENT = "holyagent:holyagent";
 var LEGACY_ROOT_MODEL = "claude-opus-5-5";
 var ROOT_EFFORTS = {
+  "claude-opus-5-6": "high",
   "claude-opus-5-5": "high",
   "claude-fable-5-2": "high",
+  "claude-sonnet-5-6": "xhigh",
   "claude-sonnet-5-5": "xhigh"
 };
 var ROOT_EFFORT_DEFAULTS = Object.entries(ROOT_EFFORTS).map(([model, effort]) => ({
