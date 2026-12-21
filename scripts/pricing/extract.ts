@@ -277,13 +277,20 @@ export const openaiRows = (
   Effect.gen(function* () {
     const fail = (detail: string) => Effect.fail(new SourceChanged({ source: OPENAI, detail }))
 
-    const thresholdMatch = /Long context: >([\d,]+)K input tokens/.exec(text)?.[1]
+    // The page has stated the threshold in thousands ("Long context: >272K input tokens") and in
+    // full ("Above 272,000 input tokens, Long rates apply"); both name the same prompt length.
+    const thousands = /Long context: >([\d,]+)K input tokens/.exec(text)?.[1]
+    const tokens = /Above ([\d,]+) input tokens, Long rates apply/.exec(text)?.[1]
     const searchMatch = /Web search \(incl\. images\) \| \$(\d+(?:\.\d+)?) \/ 1k calls/.exec(
       text,
     )?.[1]
-    if (thresholdMatch === undefined) return yield* fail("the long-context threshold is not stated")
+    if (thousands === undefined && tokens === undefined)
+      return yield* fail("the long-context threshold is not stated")
     if (searchMatch === undefined) return yield* fail("the web search price is not stated")
-    const threshold = Number(thresholdMatch.replaceAll(",", "")) * 1000
+    const threshold =
+      thousands === undefined
+        ? Number((tokens ?? "").replaceAll(",", ""))
+        : Number(thousands.replaceAll(",", "")) * 1000
     const webSearchPer1k = Number(searchMatch)
     // Search content of these models is billed as a fixed block of tokens, which a per-search
     // price does not describe, so their search price stays missing.

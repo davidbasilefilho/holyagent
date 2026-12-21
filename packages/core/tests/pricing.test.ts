@@ -467,6 +467,15 @@ For \`gpt-4o-mini\` and \`gpt-4.1-mini\` with the non-preview web search tool, s
     ).toBe("SourceChanged")
   })
 
+  test("the long-context threshold reads when the page states it in full tokens", async () => {
+    const page = OPENAI_PAGE.replace(
+      "Short context: ≤272K input tokens. Long context: >272K input tokens.",
+      "For models and service tiers with **Long** rates, use **Short** for requests with up to 272,000 input tokens, including cached input. Above 272,000 input tokens, Long rates apply to all input and output tokens in that request.",
+    )
+    const openai = await run(openaiRows(page, "2026-12-21"))
+    expect(openai[1]).toMatchObject({ tier: "long", abovePromptTokens: 272_000 })
+  })
+
   test("a refresh writes a table that decodes and prices the page's models", async () => {
     const summary = await run(refreshFrom(pages(), scratch, "2026-12-15"))
     expect(summary.byProvider).toEqual({ anthropic: 5, openai: 5, zai: 2, minimax: 1 })
