@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mxxk3rau-0r9y",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "role": {
+    "name": "Reviewer.code",
+    "kind": "reader"
+  },
+  "slug": "independently-review-the-cli-change-on",
+  "objective": "Independently review the CLI change on branch feat/cli-cost (range 2cb2bff352880a1bb2c66200d6829908f21d81c0..52b7daace): assignment close --from-agent (reads a specialist's final report from its Claude transcript), batch assignment dispatch (--id repeated, --file array, JSON array input), no second write for a hook-recorded launch (alreadyRecorded), role and outcome synonyms with hints, and the new render detect browser probe. Find correctness bugs, regressions to existing commands and flags, security problems at the transcript path and process-spawn boundaries, and missing tests.",
+  "state": "Running",
+  "scope": [
+    "The diff of the range above in the worktree, excluding generated dist output and setup/codex/*.generated.json",
+    "packages/core/src/usage/claude-agent.ts, packages/runtime/src/cli/assignment.ts, agent-input.ts, synonyms.ts, render.ts, packages/runtime/src/render/detect.ts, packages/core/src/setup/shell.ts and their tests"
+  ],
+  "constraints": [
+    "Validation runs in CI; run only targeted tests locally (the few test files for the changed behavior).",
+    "Read-only: edit no file and make no version-control writes.",
+    "The repository rules in AGENTS.md apply (Effect and tagged errors, Schema decoding with onExcessProperty error at data boundaries, Bun Shell for spawned processes, JSDoc on exported functions, no try/catch or new Promise in runtime source).",
+    "Behavior changes the maintainer approved and that are not findings in themselves: outcome synonyms such as 'failed' are now accepted (an old assertion was changed on purpose), and render detect exits 0 with 'launch: none' when no browser starts."
+  ],
+  "criteria": [
+    {
+      "text": "Every blocking finding names file and line, the input that triggers it and what a caller sees, with a reproduction or source trace",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Existing assignment dispatch, record and close calls (single --id, --report-file, --report-json, --accept) keep their output and behavior, or the difference is reported",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The transcript read cannot be steered outside the Claude projects folder by a recorded agent id, and render detect cannot run an arbitrary command from untrusted input beyond the browser paths it is meant to try",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each new behavior has a test that fails without it; gaps are listed",
+      "blocking": false,
+      "dimension": "tests"
+    },
+    {
+      "text": "Repository code rules from AGENTS.md hold in the changed code",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "findings",
+    "checks-run"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T17:36:18.678Z"
+  },
+  "createdAt": "2026-12-21T17:36:18.678Z"
+}
