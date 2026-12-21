@@ -189,7 +189,7 @@ describe("public setup harnesses", () => {
       expect(applied.code, applied.stdout + applied.stderr).toBe(0)
       const after = await Bun.file(file).text()
       const parsed = JSON.parse(after) as typeof previous & { subagentPromptCacheTtl?: string }
-      expect(parsed).toMatchObject({ ...previous, subagentPromptCacheTtl: "1h" })
+      expect(parsed).toMatchObject({ ...previous, subagentPromptCacheTtl: "5m" })
       const repeat = await packagedCli(args, env)
       expect(repeat.code, repeat.stdout + repeat.stderr).toBe(0)
       expect(repeat.stdout).toContain("no changes")
@@ -381,13 +381,13 @@ describe("public setup harnesses", () => {
       "claude",
       "--skip-ctx7",
       "--subagent-cache-ttl",
-      "5m",
+      "1h",
     ])
     expect(result.code).toBe(0)
     expect(result.stdout).not.toMatch(/pi packages|tool settings|t3 settings/)
     expect(await Bun.file(settings()).json()).toMatchObject({
       ...ownClaude,
-      subagentPromptCacheTtl: "5m",
+      subagentPromptCacheTtl: "1h",
     })
     expect(await Promise.all([Bun.file(pi).text(), Bun.file(t3).text()])).toEqual(before)
 
@@ -422,7 +422,7 @@ describe("holyagent setup and doctor as commands", () => {
     const result = await cli(["setup", "--dry-run", "--skip-ctx7"])
     expect(result.code).toBe(0)
     expect(result.stderr).toBe("")
-    expect(result.stdout).toContain('+ subagentPromptCacheTtl: added "1h"\n')
+    expect(result.stdout).toContain('+ subagentPromptCacheTtl: added "5m"\n')
     expect(result.stdout).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"\n')
     expect(result.stdout).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"\n')
     expect(result.stdout).toContain(
@@ -484,12 +484,12 @@ describe("holyagent setup and doctor as commands", () => {
   })
 
   test("setup merges the user settings of CLAUDE_CONFIG_DIR, and a second run prints no + line", async () => {
-    const flags = ["setup", "--skip-ctx7", "--subagent-cache-ttl", "5m"]
+    const flags = ["setup", "--skip-ctx7", "--subagent-cache-ttl", "1h"]
     const first = await cli(flags)
     expect(first.code).toBe(0)
     expect(first.stdout).toEndWith("added 12\n")
     const written = (await Bun.file(settings()).json()) as { subagentPromptCacheTtl?: string }
-    expect(written.subagentPromptCacheTtl).toBe("5m")
+    expect(written.subagentPromptCacheTtl).toBe("1h")
     const second = await cli(flags)
     expect(second.code).toBe(0)
     const changes = second.stdout.split("\n").filter((line) => /^[+!~-] /.test(line))

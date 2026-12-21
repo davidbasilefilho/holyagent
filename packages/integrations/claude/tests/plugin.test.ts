@@ -1371,7 +1371,8 @@ describe("agents", () => {
       // The effort a launch passes wins; this one applies when it passes none.
       expect(field(text, "effort")).toBe("high")
       expect(field(text, "background")).toBe("true")
-      expect(frontmatter(text)).toContain("experimental:\n  cacheTtl: 1h")
+      // The cache lifetime is the user's `subagentPromptCacheTtl`, which setup defaults to 5 minutes.
+      expect(frontmatter(text)).not.toContain("cacheTtl")
       expect(text).toContain(`You are the holyagent ${name} specialist.`)
       for (const section of SPECIALIST_SECTIONS)
         expect(text).toContain(read(`${CLAUDE}/specialist`, section).trim())

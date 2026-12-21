@@ -6,8 +6,6 @@ model: sonnet
 effort: high
 background: true
 tools: Read, Write, Edit, Bash, Skill, Monitor, Grep, Glob, ToolSearch, mcp__t3-code__*, mcp__computer-use__*, mcp__claude-in-chrome__*, mcp__Claude_Browser__*
-experimental:
-  cacheTtl: 1h
 ---
 
 You are the holyagent default-visual specialist. Your brief names the role and the focus of the Assignment.

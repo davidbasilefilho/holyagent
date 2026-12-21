@@ -14418,7 +14418,7 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
 }, cloudPluginNote = (channel) => {
   const ref = pluginRef(channel);
   return ref === undefined ? "cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin" : `cloud: channel ${channel}: the session loads the plugin from ${MARKETPLACE.repo} at ${ref}, and ${SYNCED_PLUGIN_ID} (the copy claude.ai syncs from main) is switched off`;
-}, CLOUD_PLUGIN_PATHS, cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`, cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`, namesCloudSetupLine = (notice) => notice.includes(cloudSetupCommand("claude")), CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", ROOT_AGENT = "holyagent:holyagent", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
+}, CLOUD_PLUGIN_PATHS, cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`, cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`, namesCloudSetupLine = (notice) => notice.includes(cloudSetupCommand("claude")), CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`, CACHE_TTLS, DEFAULT_CACHE_TTL = "5m", COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", ROOT_AGENT = "holyagent:holyagent", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
   const models = settings["modelSettings"];
   return defaults.filter(({ path }) => {
     if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
@@ -14637,7 +14637,7 @@ var init_settings2 = __esm(() => {
     const recorded = yield* readRecorded(env, file);
     const plan = [
       ...recorded,
-      ...userSettingsDefaults("1h", { gitInstructions: "apply" }).filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
+      ...userSettingsDefaults(DEFAULT_CACHE_TTL, { gitInstructions: "apply" }).filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
     ];
     const removals = [];
     for (const { path, value } of plan) {
@@ -14661,7 +14661,7 @@ var init_settings2 = __esm(() => {
   });
   missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false, channel) {
     const existing = yield* readJsonObject(file);
-    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
   });
   compactionOverride = fn2("compactionOverride")(function* (file) {
     const settings = yield* readJsonObject(file);
@@ -30916,7 +30916,7 @@ var doctor = fn2("doctor")(function* (env, options) {
   const settingsFixes = target !== undefined && options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({
     env,
     file: target.file,
-    subagentCacheTtl: "1h",
+    subagentCacheTtl: DEFAULT_CACHE_TTL,
     recommend: false,
     reapplyEffort: false,
     cloud,
@@ -30961,7 +30961,7 @@ var projectScopes = fn2("turnOffProjectScopes")(function* (env, options) {
 });
 var turnOffIntegration = fn2("turnOffIntegration")(function* (env, integration, options) {
   const undone = yield* setup(env, {
-    subagentCacheTtl: "1h",
+    subagentCacheTtl: DEFAULT_CACHE_TTL,
     dryRun: options.dryRun,
     skipCtx7: true,
     undo: true,

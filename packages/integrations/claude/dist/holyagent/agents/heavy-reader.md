@@ -6,8 +6,6 @@ model: opus
 effort: high
 background: true
 tools: Read, Bash, WebSearch, WebFetch, Skill, Monitor, Grep, Glob
-experimental:
-  cacheTtl: 1h
 ---
 
 You are the holyagent heavy-reader specialist. Your brief names the role and the focus of the Assignment.

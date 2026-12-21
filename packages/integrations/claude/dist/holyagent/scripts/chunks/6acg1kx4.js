@@ -161,12 +161,13 @@ import {
   cloudPluginNote,
   cloudFix,
   CACHE_TTLS,
+  DEFAULT_CACHE_TTL,
   mergeUserSettings,
   take,
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./bqeg4y38.js";
+} from "./0827fjmh.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -194,7 +195,7 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./bmpqqm6n.js";
+} from "./sc399qdr.js";
 import {
   isBun,
   spawnProcess,
@@ -213,7 +214,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./z62spt33.js";
+} from "./wacv402k.js";
 import {
   SetupFailure,
   errorMessage
@@ -222,7 +223,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./b3aqvcj9.js";
+} from "./fe4y7t0w.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -261,7 +262,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./knz8ef2j.js";
+} from "./0qq7nnjq.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -8754,7 +8755,7 @@ var doctor2 = fn("doctor")(function* (env, options) {
   const settingsFixes = target !== undefined && options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({
     env,
     file: target.file,
-    subagentCacheTtl: "1h",
+    subagentCacheTtl: DEFAULT_CACHE_TTL,
     recommend: false,
     reapplyEffort: false,
     cloud,
@@ -8795,7 +8796,7 @@ var projectScopes = fn("turnOffProjectScopes")(function* (env, options) {
 });
 var turnOffIntegration = fn("turnOffIntegration")(function* (env, integration, options) {
   const undone = yield* setup2(env, {
-    subagentCacheTtl: "1h",
+    subagentCacheTtl: DEFAULT_CACHE_TTL,
     dryRun: options.dryRun,
     skipCtx7: true,
     undo: true,
@@ -10006,7 +10007,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./knkn97xn.js"));
+var loadSettings = () => promise(() => import("./bkeam4kk.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10258,7 +10259,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./thrjvjed.js"));
+var setupCommands = () => promise(() => import("./dvykqnrp.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

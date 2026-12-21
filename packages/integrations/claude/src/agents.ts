@@ -545,8 +545,6 @@ const agentHead = (
     `effort: ${effort}`,
     "background: true",
     toolsLine(kind),
-    "experimental:",
-    "  cacheTtl: 1h",
   ])
 
 /**
