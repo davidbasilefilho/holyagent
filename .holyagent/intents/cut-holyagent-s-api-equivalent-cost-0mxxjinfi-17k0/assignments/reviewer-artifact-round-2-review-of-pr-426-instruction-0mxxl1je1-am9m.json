@@ -9,7 +9,7 @@
   },
   "slug": "round-2-review-of-pr-426-instruction",
   "objective": "Round 2 review of PR #426 (instruction cost): check that the repair resolves the two blockers and seven findings of round 1 without introducing new contradictions. Round 1 ledger: B1 sibling-set review contradicted per-item text (orchestration SKILL.md:30, :38 R-ADAPT-FLOW, workflow-scripts.md:7); B2 repair-by-resume clashed with 'review and its repair as one workflow' and workflow-scripts.md:17/:19; F3 scratch 'never inside the project' vs a git-ignored folder; F4 root no-probe vs dev-server direct captures; F5 one command per loop item vs R-LEGIBLE; F6 methods router intro; F7 visual sets judged on captures at any depth; F8 scratch folder out of check paths; F9 reviewer pointer in code-quality.md and circular wording in reviewing.md.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The diff since the last reviewed revision in /tmp/claude-0/s/524566509227/scratchpad/instr-cost-round2.diff (range fd7cf77f0..HEAD on feat/instructions-cost; ignore the parts that came from merging dev)",
     "The claude-5.5 and requirements files as they read on the branch, plus one Pi family for parity"
@@ -50,7 +50,45 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T18:02:34.729Z"
+    "startedAt": "2026-12-21T18:02:34.729Z",
+    "finishedAt": "2026-12-21T18:03:34.916Z"
+  },
+  "result": "result: B1 and B2 are fixed in every family I read, and the repair adds no blocking contradiction. F3 to F9 are fixed. I raise no blocker and one optional note.\n\nchanged: none (read-only)\n\nchecks:\n- `bun test tests/instruction-cost.test.ts` in packages/runtime -> exit 0, 5 pass, 0 fail.\n- Left to CI: the full suite, build and repo-wide lint, type-check and format.\n- I did not diff the gpt-6, kimi-k3.1 or minimax-m4 families by hand. The Pi parity family is glm-5.4. The generated claude and pi dist files change in step with the sources by file list; I did not diff them.\n\nblockers: none\n\nquestions: none\n\nnotes (optional, by reading only):\n- `claude-5.5/shared/records.md:9` and `requirements/shared/records.md` (R-SHELL-READABLE) tell the model to put a longer list in \"a small script file in your scratch folder, run as one command\". An auto-approver reads only the command, so it cannot read the script's contents. That is the same limit the rule gives for refusing heredocs. The rule is still coherent, because the script is written with the write tool. If auto-approve refuses the script run, the existing \"after a refusal, run plain separate commands\" line covers it.\n- `claude-5.5/skills/orchestration/SKILL.md:83` says to resume the writer \"through its recorded agent id\". For a workflow entry the recorded value is `workflow:<run-id>/<id>`, which is not a resumable id. The fallback \"A fresh writer takes the repair when that writer cannot be reached (a workflow agent may not be)\" covers it, so this is clear enough.\n\nevidence:\nfindings: no blocking finding. The ledger follows.\n- B1 (fixed):\n  - `claude-5.5/skills/orchestration/SKILL.md:30` now reads \"review per item or per sibling set (see Review)\".\n  - `:38` adds that a sibling set's review waits for every sibling writer.\n  - `:81` gives a verdict per item, makes the set one reviewer Assignment that depends on every sibling writer, and lets a slow writer's item be reviewed alone.\n  - `references/workflow-scripts.md:7` has the two shapes: writer plus review as two stages of one pipeline item, or pipeline the writers and then one review through `parallel()`.\n  - `root/workflows.md:3` now lists \"sibling writers and the one review of their set\".\n  - R-WORKFLOW-ONE-WAKE, R-WORKFLOW-WHEN, R-ADAPT-FLOW and R-REVIEW-SIBLINGS in `requirements/` match.\n  - A grep for \"review and (its) repair\" across claude-5.5, requirements and glm-5.4 finds nothing left.\n- B2 (fixed):\n  - SKILL.md:83 and R-REVIEW-REPAIR make repair a root step after the review or workflow returns, never a stage inside it.\n  - It is recorded as a follow-up Assignment (`--follow-up-of`) with the same agent id.\n  - `workflow-scripts.md:19` says \"A repair is never a stage of the script … the script resumes no agent\". This agrees with `:17`, where \"a resume\" asks the user.\n  - R-WORKFLOW-WHEN now says \"a review round\", and the glm-5.4 text matches.\n- F3 (fixed): `claude-5.5/shared/writing.md:5` and glm-5.4 add \"unless writes outside it are blocked (below)\". In the built holyagent.md and default-reader.md the writing paragraph comes before the records paragraph, so \"below\" is right. R-SCRATCH-INSIDE names itself as the one exception to R-SCRATCH-OUTSIDE.\n- F4 (fixed): `root/context.md:7` and R-ROOT-NO-PROBE now keep the captures the `dev-server` skill has the root take for direct visual work. This matches dev-server SKILL.md:59 and :61, where delegated work takes no new root captures.\n- F5 (fixed): `records.md:9` and R-SHELL-READABLE say a short list runs as separate commands and a longer list goes in a script file run as one command, so the rule leaves R-LEGIBLE's freedom to join steps whole. See the first optional note.\n- F6 (fixed): `methods/SKILL.md:8` now says \"and for any review the `reviewing` reference as well\". R-METHODS-REVIEWING says the router and its `reviewing` line carry the pointer.\n- F7 (fixed): `orchestration/SKILL.md:77` and R-REVIEW-DEPTH say work that renders is judged on captures at any depth (R-INSPECT, which covers Worker.visual and Reviewer.visual). Both R-INSPECT and R-VISUAL exist.\n- F8 (fixed): the scratch folder is kept \"out of the paths your own checks read or remove it before they run\" in claude-5.5, glm-5.4 and R-SCRATCH-INSIDE.\n- F9 (fixed): the reviewer pointer is gone from `specialist/code-quality.md`, and R-QUALITY says it carries no pointer. `reviewing.md:15` now reads \"whose severity Quality findings below gives\" and is no longer circular.\nchecks-run: `bun test tests/instruction-cost.test.ts` in packages/runtime -> exit 0, 5 pass, 0 fail. Everything else is left to CI.\n1: SKILL.md:30, :38, :81 and :83, workflow-scripts.md:7 and :19, root/workflows.md:3, and R-WORKFLOW-ONE-WAKE, R-WORKFLOW-WHEN, R-ADAPT-FLOW, R-REVIEW-SIBLINGS, R-REVIEW-REPAIR and R-WORKFLOW agree. The glm-5.4 files match claude-5.5. Observed by reading and grep, with no contradiction found.\n3: I found no new contradiction. The added text is one clause or sentence per item, no new step, and a net removal of the code-quality pointer. The two optional notes above are the only residue.\nF3 to F9 are each marked fixed, open or rejected with a reason: all fixed, see the ledger above.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Round 2: B1, B2 and F3-F9 fixed, no new blocker; the two optional notes are covered by existing fallbacks",
+    "criteria": [
+      {
+        "criterion": "B1 and B2 are fixed in every family with no remaining contradiction between orchestration SKILL.md, workflow-scripts.md, root/workflows.md and the requirements",
+        "support": "SKILL.md:30, :38, :81 and :83, workflow-scripts.md:7 and :19, root/workflows.md:3, and R-WORKFLOW-ONE-WAKE, R-WORKFLOW-WHEN, R-ADAPT-FLOW, R-REVIEW-SIBLINGS, R-REVIEW-REPAIR and R-WORKFLOW agree. The glm-5.4 files match claude-5.5. Observed by reading and grep, with no contradiction found."
+      },
+      {
+        "criterion": "F3 to F9 are each marked fixed, open or rejected with a reason",
+        "support": "all fixed, see the ledger above."
+      },
+      {
+        "criterion": "The repair adds no ceremony or new contradiction; findings name file and line",
+        "support": "I found no new contradiction. The added text is one clause or sentence per item, no new step, and a net removal of the code-quality pointer. The two optional notes above are the only residue."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "findings",
+        "support": "no blocking finding. The ledger follows."
+      },
+      {
+        "label": "checks-run",
+        "support": "`bun test tests/instruction-cost.test.ts` in packages/runtime -> exit 0, 5 pass, 0 fail. Everything else is left to CI."
+      }
+    ]
+  },
+  "usage": {
+    "input": 18,
+    "cacheRead": 428707,
+    "cacheWrite": 59818,
+    "output": 5585,
+    "calls": 9,
+    "apiEquivalentUsd": 0.338029
   },
   "createdAt": "2026-12-21T18:02:34.729Z"
 }
