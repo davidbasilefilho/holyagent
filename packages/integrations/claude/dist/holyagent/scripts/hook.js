@@ -15161,6 +15161,7 @@ var init_errors5 = __esm(() => {
     "CommandFailed",
     "ConfigInvalid",
     "CorruptRecord",
+    "CouncilRefused",
     "CriteriaChangeNotMaterial",
     "CriterionLocked",
     "DeadlineExceeded",

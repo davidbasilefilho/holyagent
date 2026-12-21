@@ -31386,6 +31386,7 @@ var init_errors8 = __esm(() => {
     "CommandFailed",
     "ConfigInvalid",
     "CorruptRecord",
+    "CouncilRefused",
     "CriteriaChangeNotMaterial",
     "CriterionLocked",
     "DeadlineExceeded",

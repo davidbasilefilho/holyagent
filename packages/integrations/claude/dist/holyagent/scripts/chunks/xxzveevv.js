@@ -34,7 +34,7 @@ import {
   optedOut,
   SYNCED_FILE,
   SENT_FILE
-} from "./krg64jry.js";
+} from "./6cp52edx.js";
 import {
   telemetryEnabled2,
   telemetryAutosync2,
