@@ -9,7 +9,7 @@
   },
   "slug": "version-the-web-judge-so-it-scores-what",
   "objective": "Version the web judge so it scores what the maintainer's web-4 human evaluation showed it misses, and make strong human-judge disagreement a checked, standing step. (1) A new web rubric version (scripts/benchmark/rubrics/web-v3.ts beside web-v2.ts) and judge prompt (scripts/benchmark/prompts/judge-web-v4.md beside judge-web-v3.md, embedding the new rubric's render()), wired as the web type's current versions in scripts/benchmark/types/web/spec.ts with new pinnedHashes, the by-group mapping and the score schemas, keeping the criterion ids and the five groups so human and judge files still line up. What changes: Layout (composition, layout, spacing, density, placement) penalizes empty bands the design does not justify below or around the content and sparse views at desktop sizes, checked on the unscrolled view at 1440 by 900 as well as for width; Look (design-system, contrast) scores the design system's quality and character (a distinctive, lively palette and type with intent, every colour in one set, no stray colours) and not token consistency alone, so a consistent but lifeless system scores low; Feel (motion) checks for a short entry transition when a page or route loads (absent is a defect when the baseline has one or the brief asks for motion). (2) A human-agreement check: a benchmark command (wired like the others in scripts/benchmark/main.ts and mise) that reads a round's human files (benchmark/rounds/<round>/human/*.json) and its judge/scores.json and lists every group cell where the person and the judge part strongly: a group score 300 or more apart (1.5 stars), or opposite comparisons with the baseline (the person's versus mark against the sign of the judge's HolyAgent-minus-baseline group score). It exits non-zero when any cell parts strongly and prints the agreement count. (3) docs/benchmark.md: the procedure that when a round's human evaluation parts strongly from the judge, the judge is re-evaluated (a new rubric and prompt version, and the round re-judged with it), and the person's notes feed the design requirements; add round 2026-12-web-4's rows to the 'Requirements from judged rounds' table for R-WEB-ROUTE-ENTRY, R-WEB-DESKTOP-FILL and R-WEB-SYSTEM-CHARACTER (from the human notes, in PR #403), and describe web-v3 and judge-web-v4.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Do not edit web-v2.ts, judge-web-v3.md or any recorded round's files: pinned versions stay as they ran.",
     "The web-4 human file is on branch chore/benchmark-web-4-human (PR #404), not on this branch: the agreement command's test builds its own small human and judge fixtures; do not copy the real file.",
@@ -68,7 +68,57 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T13:40:32.198Z"
+    "startedAt": "2026-12-21T13:40:32.198Z",
+    "finishedAt": "2026-12-21T13:55:01.420Z"
+  },
+  "result": "result: web-v3 and judge-web-v4 are the web type's current versions, the `agreement` command is wired, and docs/benchmark.md has the procedure and the three web-4 rows. The targeted tests, `bun check`, `bun lint` and `bun fmt --check` all pass.\nchanged: scripts/benchmark/rubrics/web-v3.ts (new), scripts/benchmark/rubrics/web-v3.test.ts (new), scripts/benchmark/rubrics/by-group.ts, scripts/benchmark/prompts/judge-web-v4.md (new), scripts/benchmark/types/web/spec.ts, scripts/benchmark/agreement.ts (new), scripts/benchmark/agreement.test.ts (new), scripts/benchmark/main.ts, scripts/benchmark/assets.test.ts, scripts/benchmark/scores.test.ts, scripts/benchmark/types/registry.test.ts, docs/benchmark.md, mise.toml (task description only), packages/designbench/src/shared/groups.ts\nchecks:\n- targeted `bun test` on assets, scores, types, rubrics, agreement, judge-kit, main, compare and designbench shared: 203 pass, 6 skip, 1 fail; the failing registry.test.ts test was fixed and `bun test scripts/benchmark/types` reran with 72 pass, 6 skip, 0 fail.\n- `bun test assets.test.ts agreement.test.ts rubrics` after the final format: 28 pass.\n- `bun check` exit 0; `bun lint` exit 0; `bun fmt --check` exit 0. Full suite, build and verify left to CI.\nblockers: none\nnotes:\n- The R-WEB rows were written from the human notes; the root checked them against #403's requirement ids (they match).\n- groups.ts: Look, Layout and Feel descriptions shown to a person gain the character, no-empty-band and entry-transition clauses, matching the rubric.\n- `agreement` accepts a mark on a baseline run, needs run ids starting with the condition for the opposite check, and fails with a usage error on a human run absent from the judge's file.\n- Next: re-judge web-4 with judge-web-v4, then `mise run benchmark -- agreement --round 2026-12-web-4` once #404's human file is on the branch.\nevidence:\n1: `web.rubric.version` is \"web-v3\" and `judgePromptVersion` is \"judge-web-v4\" in types/web/spec.ts with hash 244dddc4de7a3bb42a3ad214a99c6b7dc85a0047b2d25d316150461f226df4d9 pinned. web-v3.test.ts asserts the 15 criterion ids, five groups and earlierRubrics [\"web-v2\",\"web-v1\"]; assets.test.ts asserts judge-web-v1..v3 still hash to their pins. web-v2.ts, judge-web-v3.md and recorded rounds are untouched.\n2: Anchors for composition, density, design-system and motion are reworded with notes under look, arrangement and feel in rubrics/web-v3.ts. judge-web-v4.md embeds render() verbatim (checked by registry and assets tests), adds an unscrolled 1440 by 900 first view and a reload of each route watching its first second, and covers empty bands, sparse desktop views, \"consistent but lifeless\" at 500 or below, stray colours and the entry transition.\n3: agreement.ts (`agreement --round <id> [--rounds <folder>]`) is wired in main.ts and runs via `mise run benchmark -- agreement`. agreement.test.ts has 9 tests: a 300 gap listed vs 250 not, opposite marks 50 apart, ties not counting, a baseline mark, a missing run or human file failing. It prints \"X of N cells agree, M part strongly\", exits 1 on a strong disagreement and 0 otherwise.\n4: docs/benchmark.md has \"When a person and the judge part strongly\" with the command and a four-step re-evaluation procedure, a \"web-v3 and judge-web-v4\" paragraph, the updated types table and judge browser text, and 2026-12-web-4 rows for R-WEB-ROUTE-ENTRY, R-WEB-DESKTOP-FILL and R-WEB-SYSTEM-CHARACTER.\n5: Targeted tests, check, lint and fmt pass; changed paths stay inside the ownership paths.\nchecks-run: targeted bun test (203 pass then 72 pass after the registry fix, 28 pass after format), bun check, bun lint, bun fmt --check; full suite left to CI\nchanged-paths: the 14 paths under changed, all inside the ownership paths\ndiff-file: judge-v3.diff\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "web-v3 and judge-web-v4 pinned and current, agreement command tested, re-evaluation procedure and web-4 rows documented; rows match #403's ids",
+    "criteria": [
+      {
+        "criterion": "The web type's current rubric is web-v3 and its judge prompt judge-web-v4, pinned with new hashes, with the same criterion ids and five groups, and the earlier versions unchanged.",
+        "support": "`web.rubric.version` is \"web-v3\" and `judgePromptVersion` is \"judge-web-v4\" in types/web/spec.ts with hash 244dddc4de7a3bb42a3ad214a99c6b7dc85a0047b2d25d316150461f226df4d9 pinned. web-v3.test.ts asserts the 15 criterion ids, five groups and earlierRubrics [\"web-v2\",\"web-v1\"]; assets.test.ts asserts judge-web-v1..v3 still hash to their pins. web-v2.ts, judge-web-v3.md and recorded rounds are untouched."
+      },
+      {
+        "criterion": "The new rubric and prompt score empty bands and sparse desktop views in Layout, design-system quality and character with stray colours in Look, and the route entry transition in Feel, in words a judge can apply to a capture.",
+        "support": "Anchors for composition, density, design-system and motion are reworded with notes under look, arrangement and feel in rubrics/web-v3.ts. judge-web-v4.md embeds render() verbatim (checked by registry and assets tests), adds an unscrolled 1440 by 900 first view and a reload of each route watching its first second, and covers empty bands, sparse desktop views, \"consistent but lifeless\" at 500 or below, stray colours and the entry transition."
+      },
+      {
+        "criterion": "The agreement command lists cells 300 or more apart or with opposite comparisons, prints the agreement count and exits non-zero on any strong disagreement, shown by tests on fixtures that fail without it.",
+        "support": "agreement.ts (`agreement --round <id> [--rounds <folder>]`) is wired in main.ts and runs via `mise run benchmark -- agreement`. agreement.test.ts has 9 tests: a 300 gap listed vs 250 not, opposite marks 50 apart, ties not counting, a baseline mark, a missing run or human file failing. It prints \"X of N cells agree, M part strongly\", exits 1 on a strong disagreement and 0 otherwise."
+      },
+      {
+        "criterion": "docs/benchmark.md describes the re-evaluation procedure, web-v3 and judge-web-v4, and the web-4 requirement rows.",
+        "support": "docs/benchmark.md has \"When a person and the judge part strongly\" with the command and a four-step re-evaluation procedure, a \"web-v3 and judge-web-v4\" paragraph, the updated types table and judge browser text, and 2026-12-web-4 rows for R-WEB-ROUTE-ENTRY, R-WEB-DESKTOP-FILL and R-WEB-SYSTEM-CHARACTER."
+      },
+      {
+        "criterion": "Targeted tests, bun check, bun lint and bun fmt --check pass, and nothing outside the benchmark scripts, docs and mise wiring changes.",
+        "support": "Targeted tests, check, lint and fmt pass; changed paths stay inside the ownership paths."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "targeted bun test (203 pass then 72 pass after the registry fix, 28 pass after format), bun check, bun lint, bun fmt --check; full suite left to CI"
+      },
+      {
+        "label": "changed-paths",
+        "support": "the 14 paths under changed, all inside the ownership paths"
+      },
+      {
+        "label": "diff-file",
+        "support": "judge-v3.diff"
+      }
+    ]
+  },
+  "usage": {
+    "input": 96,
+    "cacheRead": 6238166,
+    "cacheWrite": 167720,
+    "output": 43479,
+    "calls": 48,
+    "apiEquivalentUsd": 1.729679
   },
   "createdAt": "2026-12-21T13:40:32.198Z"
 }
