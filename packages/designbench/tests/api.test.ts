@@ -8,6 +8,7 @@ import { createApp } from "../src/server/app.ts"
 import type { RequestContext } from "../src/server/context.ts"
 import { openDb } from "../src/server/d1.ts"
 import type { WorkerEnv } from "../src/server/env.ts"
+import { editNote, putNote } from "../src/server/evaluations.ts"
 import type { SessionUser } from "../src/server/guard.ts"
 import type { LiveMessage } from "../src/server/live.ts"
 import { AUTOMATIC_RULE, noteKey, scoreKey, statusKey } from "../src/shared/evaluation.ts"
@@ -147,6 +148,7 @@ describe("every write goes through the one check", () => {
       ["PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY],
       ["DELETE", `/api/scores/${SCORE_ID}`, undefined],
       ["PUT", `/api/notes/${NOTE_ID}`, NOTE_BODY],
+      ["PATCH", `/api/notes/${NOTE_ID}`, { note: "New words." }],
       ["DELETE", `/api/notes/${NOTE_ID}`, undefined],
     ] as const) {
       const response = await call(method, path, body)
@@ -314,6 +316,37 @@ describe("the maintainer's evaluator writes", () => {
     expect((await call("PUT", `/api/notes/${NOTE_ID}`, nameless)).status).toBe(400)
   })
 
+  test("edits the words of a note and keeps its element, scope and position", async () => {
+    const { call, published } = await setup({ user: maintainer })
+    await call("PUT", `/api/notes/${NOTE_ID}`, NOTE_BODY)
+    const [before] = await (await call("GET", "/api/notes")).json()
+    const edit = await call("PATCH", `/api/notes/${NOTE_ID}`, {
+      note: "The 12 hides behind the badge.",
+    })
+    expect(edit.status).toBe(200)
+    const [after] = await (await call("GET", "/api/notes")).json()
+    expect(after).toMatchObject({
+      ...before,
+      note: "The 12 hides behind the badge.",
+      updatedAt: expect.any(Number),
+    })
+    expect(after.createdAt).toBe(before.createdAt)
+    expect(published.at(-1)).toEqual({ topic: "notes", op: "put", id: NOTE_ID })
+  })
+
+  test("refuses an edit that is empty or carries anything but the words, and one for a note that is not there", async () => {
+    const { call } = await setup({ user: maintainer })
+    await call("PUT", `/api/notes/${NOTE_ID}`, NOTE_BODY)
+    expect((await call("PATCH", `/api/notes/${NOTE_ID}`, { note: "" })).status).toBe(400)
+    expect((await call("PATCH", `/api/notes/${NOTE_ID}`, {})).status).toBe(400)
+    const moved = { note: "Moved.", region: { x: 0, y: 0, width: 1, height: 1 } }
+    expect((await call("PATCH", `/api/notes/${NOTE_ID}`, moved)).status).toBe(400)
+    const other = noteKey(MAINTAINER_ID, "2026-12-web-2", "holyagent", 2, "n-nothere")
+    expect((await call("PATCH", `/api/notes/${other}`, { note: "Hello." })).status).toBe(404)
+    const [row] = await (await call("GET", "/api/notes")).json()
+    expect(row.note).toBe("The 12 collides with the now badge.")
+  })
+
   test("removes what it wrote and says so when nothing is there", async () => {
     const { call } = await setup({ user: maintainer })
     await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)
@@ -371,6 +404,20 @@ describe("collaborators of the repository", () => {
     expect((await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)).status).toBe(400)
     const byLogin = scoreKey("ana-dev", "2026-12-web-2", "holyagent", 2, "look")
     expect((await call("PUT", `/api/scores/${byLogin}`, SCORE_BODY)).status).toBe(400)
+  })
+
+  test("edits only their own notes, never another evaluator's", async () => {
+    const { call, db } = await setup({ user: collaborator })
+    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "push", Date.now()))
+    await Effect.runPromise(putNote(db, MAINTAINER_ID, NOTE_ID, NOTE_BODY))
+    const response = await call("PATCH", `/api/notes/${NOTE_ID}`, { note: "Not mine." })
+    expect(response.status).toBe(404)
+    const refused = await Effect.runPromise(
+      Effect.flip(editNote(db, "4242", NOTE_ID, { note: "Not mine either." })),
+    )
+    expect(refused._tag).toBe("NotFound")
+    const [row] = await (await call("GET", "/api/notes")).json()
+    expect(row.note).toBe("The 12 collides with the now badge.")
   })
 
   test("by default a recorded push collaborator writes", async () => {

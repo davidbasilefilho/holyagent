@@ -558,7 +558,7 @@ test("the local marketplace lists the HolyAgent plugin and the four thematic plu
     ["dev-server", "desktop-design", "mobile-design", "tui-design", "web-design"].sort(),
   )
   expect(shipped("iteration")).toEqual(["hillclimb"])
-  expect(shipped("delivery")).toEqual(["babysit", "user-busy"])
+  expect(shipped("delivery")).toEqual(["babysit", "user-busy", "version-control"])
   expect(shipped("prompting")).toEqual(["instruction-writing"])
 })
 

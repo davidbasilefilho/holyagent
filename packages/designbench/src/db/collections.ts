@@ -135,8 +135,10 @@ export const createCollections = (
       for (const mutation of transaction.mutations) await api.putNote(mutation.modified)
       await collection.utils.refetch()
     },
+    // The only change a saved note takes is to its words.
     onUpdate: async ({ transaction, collection }) => {
-      for (const mutation of transaction.mutations) await api.putNote(mutation.modified)
+      for (const mutation of transaction.mutations)
+        await api.editNote(String(mutation.key), mutation.modified.note)
       await collection.utils.refetch()
     },
     onDelete: async ({ transaction, collection }) => {
