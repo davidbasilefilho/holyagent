@@ -1,0 +1,75 @@
+{
+  "id": "assignment-0mxxhn5b1-o6uq",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Worker.implementation",
+    "kind": "writer"
+  },
+  "slug": "make-the-benchmark-measure-what-a-run",
+  "objective": "Make the benchmark measure what a run actually cost and how long it actually took, for every resumed part and every subagent, so that HolyAgent and baseline runs compare on true numbers. The maintainer's words: \"tem que arrumar a medida também\". PR #417 already sums num_turns and duration_ms over every result event; this continues that fix for the rest of the fields.",
+  "state": "Running",
+  "scope": [
+    "scripts/benchmark/metrics.ts, scripts/benchmark/harness.ts and whatever module builds metrics.json, telemetry-summary and benchmark/comparison.md from a run's session.jsonl, with their tests.",
+    "The analysis that found these defects, with the exact numbers to reproduce, is /tmp/claude-0/s/524566509227/scratchpad/cost-analysis.md, section 5 'Measurement fixes' items 1-3 and 5-10; its scripts are in /tmp/claude-0/s/524566509227/scratchpad/ana/ (load.py reproduces total_cost_usd per message).",
+    "Fix: (1) permission denials summed over every result event (web-4 HolyAgent 83, baseline 23, not 1 and 0); (2) record wallMs (manifest start to end), rootActiveMs (the summed duration_ms) and waitMs (the difference) under those names instead of calling the summed duration wall time; (3) model calls per role, from unique assistant message ids split into root and subagent (web-4: HolyAgent 133 + 774, baseline 67 + 410), keeping turns as the harness count; (5) price each part from message-level usage, since only the first result carries model usage; (6) record cache creation split into 5-minute and 1-hour writes and price each at its own rate from packages/core/src/pricing/data/api-prices.csv; (7) record thinking tokens; (8) measure the root's waits per part (from each init written_at to the last root event, then the gap to the next init) instead of silences of the whole stream; (9) count unique subagents and resumes separately, failed resumes included; (10) per subagent: model, calls, input, cache and cost where the stream holds them, marking output tokens as not in the stream when only message_start usage is present.",
+    "Recompute round 2026-12-web-4's committed records under benchmark/rounds/2026-12-web-4/ with the fixed code from the raw runs in ~/holyagent-benchmark/2026-12-web-4/, and regenerate benchmark/comparison.md with `bunx --no-install mise run benchmark -- compare`."
+  ],
+  "constraints": [
+    "Validation runs in CI; run locally only the targeted tests of what you change (the benchmark metrics, harness, telemetry and compare tests), showing each new test fails before the fix and passes after.",
+    "Do not edit scripts/benchmark/runner.ts, capture.ts, preflight.ts, assets.ts, starters, prompts or docs/maintain/benchmark.md: another writer owns them in this wave. Put the documentation text the fields need in your report under 'docs-text', and the root adds it.",
+    "Copying subagent transcripts before cleanup (item 4) and recording the render environment (item 11) touch runner.ts and capture.ts and wait for a later wave; leave them out.",
+    "Follow AGENTS.md: Effect and Effect Schema at data boundaries (decode with onExcessProperty error), Bun APIs, JSDoc on exported functions and types, tests named as behavior phrases calling the public entry with real objects. Make no version-control writes (no commit, stash, checkout or branch) and no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Items 1, 2, 3, 5, 6, 7, 8, 9 and 10 are implemented and each has a test that fails without the change",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Recomputed web-4 records show HolyAgent and baseline permission denials 83 and 23, wall time about 64.0 and 40.6 minutes, root active about 24.9 and 12.9 minutes, and costs that still reconcile with total_cost_usd ($58.29 and $36.19)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Existing fields keep their meaning or are renamed with every reader updated, compare output and its tests included",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "bun check, bun lint and bun fmt --check pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file",
+    "docs-text"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark/metrics.ts",
+    "scripts/benchmark/metrics.test.ts",
+    "scripts/benchmark/harness.ts",
+    "scripts/benchmark/harness.test.ts",
+    "scripts/benchmark/telemetry.ts",
+    "scripts/benchmark/telemetry.test.ts",
+    "scripts/benchmark/compare.ts",
+    "scripts/benchmark/compare.test.ts",
+    "scripts/benchmark/types",
+    "benchmark/rounds/2026-12-web-4",
+    "benchmark/comparison.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T16:27:24.445Z"
+  },
+  "createdAt": "2026-12-21T16:27:24.445Z"
+}
