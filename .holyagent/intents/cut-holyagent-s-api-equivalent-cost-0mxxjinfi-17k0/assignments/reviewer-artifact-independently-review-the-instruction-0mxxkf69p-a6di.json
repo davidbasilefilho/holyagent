@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0mxxkf69p-a6di",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "role": {
+    "name": "Reviewer.artifact",
+    "kind": "reader"
+  },
+  "slug": "independently-review-the-instruction",
+  "objective": "Independently review the instruction text of PR #425 (branch feat/design-ux, range origin/dev...HEAD) that adds UX requirements to the web, desktop, mobile and TUI design skills in six model families: does each rule say what the maintainer asked, with its boundary, without making every element alike or adding friction of its own?",
+  "state": "Running",
+  "scope": [
+    "The diff in /tmp/claude-0/s/524566509227/scratchpad/design-ux-final.diff (requirements and family files under packages/runtime/src/instructions, and the tests)",
+    "packages/runtime/src/instructions/claude-5.5/skills/*-design/SKILL.md and design-core/core.md as they read on the branch"
+  ],
+  "constraints": [
+    "Validation runs in CI; run only targeted tests locally.",
+    "Read-only: edit no file and make no version-control writes.",
+    "The maintainer's feedback, verbatim in his Portuguese and English: the navbar selected state should sit inside the button with the tooltip not touching its edge; 'sem esticar as pontas quando o background é transparente'; alignment problems; 'toggle direto em vez de dropdown'; context menus that open where they were invoked; 'UI/UX com nuance', not every element alike; 'btw a lot of stuff I have to find around the menus / please remove friction and unnecessary steps. this counts for the skills as well'.",
+    "Judge the text by the instruction-writing skill (packages/runtime/src/instructions/claude-5.5/skills/instruction-writing/SKILL.md) and each family's guide.md."
+  ],
+  "criteria": [
+    {
+      "text": "Each maintainer point is carried by a rule in every applicable platform skill and family, with its boundary, and no rule contradicts an existing one",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No rule forces a uniform look across elements of different roles, and no rule adds a step or ceremony for the reader or the user",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Platform splits (no hover or tooltip on touch and terminal, long press for context menus on mobile, cell alignment in TUI) are correct for each platform",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Wording is clear, concrete and in each family's style; findings name file and line",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "findings",
+    "checks-run"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T17:45:11.293Z"
+  },
+  "createdAt": "2026-12-21T17:45:11.293Z"
+}
