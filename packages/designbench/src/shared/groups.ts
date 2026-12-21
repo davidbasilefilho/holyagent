@@ -2,8 +2,9 @@
 // need no brief (`HUMAN_GROUPS`), since the site does not show them the brief. The ids, labels and
 // member criteria are those of `GROUPS` in `scripts/benchmark/scores.ts`, which the Effect schemas
 // of the export use; this copy carries no Effect so the browser does not load it, and a test keeps
-// the two equal. A description says only what counts in the group: no example of a good or a poor
-// one.
+// the two equal. A description is shown only to the person rating, so it says only what a person
+// can see on the page (whether reusable components were used, or what a screen reader announces,
+// is the judge's to check), with no example of a good or a poor one.
 
 /** One group of criteria a person scores together. */
 export interface Group {
@@ -24,28 +25,28 @@ export const GROUPS = [
     label: "Look",
     criteria: ["design-system", "contrast"],
     counts:
-      "The visual system itself is well made (its colours, type scale, shapes and components work together and suit the product), one system drives every colour, typeface, shape and dialog, and text and controls stay readable against what they sit on.",
+      "The visual system is good and suits the product, every element on the page looks like part of one family (colours, type, shapes, buttons and dialogs match), and text and controls stay readable against what they sit on.",
   },
   {
     id: "arrangement",
     label: "Layout",
     criteria: ["composition", "layout", "spacing", "hierarchy", "placement", "density"],
     counts:
-      "Where things go: one focal point and a reading order that follows the task, shared edges, an even spacing rhythm, a clear ranking of what matters, controls sized and placed where they are needed, and a density that fits the job.",
+      "Where things go: one clear focal point and a reading order that follows the task, aligned edges, even spacing, an obvious ranking of what matters, controls sized and placed where you need them, and a density that fits the job.",
   },
   {
     id: "adapts",
     label: "Adapts",
     criteria: ["responsiveness", "accessibility"],
     counts:
-      "It holds up across screen sizes, and a person on a keyboard or a screen reader can do everything.",
+      "It holds up at every screen size you try, and you can do everything with the keyboard alone, always seeing where the focus is.",
   },
   {
     id: "feel",
     label: "Feel",
     criteria: ["interactivity", "motion", "data-feedback"],
     counts:
-      "How it responds: controls show hover, focus and pressed states, motion explains a change without getting in the way, and changed data shows at once with progress and errors.",
+      "How it responds: controls react when you hover, focus and press them, motion explains a change without getting in the way, and what you change shows at once, with progress and errors when they apply.",
   },
   {
     id: "brief",
