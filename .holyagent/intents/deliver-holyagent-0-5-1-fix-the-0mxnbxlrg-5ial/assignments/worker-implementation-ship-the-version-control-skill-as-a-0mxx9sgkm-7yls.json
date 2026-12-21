@@ -9,7 +9,7 @@
   },
   "slug": "ship-the-version-control-skill-as-a",
   "objective": "Ship the version-control skill as a standalone skill in the delivery plugin, beside babysit, for every integration that ships standalone plugins (Claude marketplace plugin, the Codex standalone plugin and Pi's pi-holyagent-skills). The maintainer decided \"Entrar no delivery\" (item B1). Today version-control is root-internal (packages/runtime/src/instructions/claude-5.5/skills/version-control/SKILL.md and the same path in each family of FAMILIES in packages/runtime/src/instructions/families.ts).",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The standalone copy keeps Commits, Branches (cloud-session worktree rule included), Stack plan, PR text and Merging, and drops through holyagent-only markers what needs the root or the CLI: vcs commit and vcs pr mechanics with their identity refusal and .holyagent path rule, the paragraph preferring vcs over git commit, root-rule and approval framing, pushing holyagent/state, Assignments and independent-review wording, and HolyAgent's squash default (the standalone copy says: the repository's merge method, else squash).",
     "The standalone copy states that it authorizes nothing: merging, force pushes and pushes to a protected or default branch need the user's own words, as the standalone babysit already says.",
@@ -66,7 +66,57 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T12:47:35.399Z"
+    "startedAt": "2026-12-21T12:47:35.399Z",
+    "finishedAt": "2026-12-21T13:02:08.767Z"
+  },
+  "result": "result: version-control ships standalone in the delivery plugin on Claude, Codex and Pi; the standalone copy has no root, CLI, Intent, Assignment or holyagent/state text; the six HolyAgent copies are unchanged apart from the shared description line; targeted tests pass.\nchecks:\n- Before (tests first, sources untouched): 6 targeted files, 29 fail / 47 pass.\n- After: same 6 files 0 fail; wider set of 26 files 615 pass / 8 skip / 0 fail; 6 more files 177 pass / 0 fail.\n- mise run build exit 0 (twice, the second after the last source edit); mise run fmt exit 0, rerun changed nothing.\n- Full verify left to CI.\nnotes:\n- The standalone version-control points to the standalone babysit for merge-ready; the HolyAgent copy keeps its own definition, as on the base, because root text and pinned tests rely on it.\n- version-control added to FAMILY_STRUCTURE in scripts/standalone-parity.test.ts because the Claude family's headings already differed.\n- babysit's description unchanged; version-control's description separates the two.\n- The GPT families' sentence \"Pushing the reviewed branches and opening their PRs needs no question\" is HolyAgent-only.\n- A docs/decisions.md entry records B1.\nevidence:\n1: HolyAgent copies identical to the base apart from the description line (git diff -U0 on the Claude dist skill and the 5 Pi family skills); standalone copies pass checkStandaloneSkills (ROOT_DEPENDENCY, foreignSkills); standalone-variants and standalone-parity pass for all six families.\n2: Standalone intro says it authorizes nothing and merging, force-pushing and pushing to the base, default or a protected branch need the user's own words; Merging says merge only on the user's own words using the repository's merge method, else squash; tests assert these strings in every family.\n3: The only merge-ready definition inside delivery is babysit's; standalone version-control says \"A PR is merge-ready as the babysit skill defines it\", asserted per family; delivery-skills.test.ts pins that version-control loads for work up to an open PR and ends \"Not for taking an open pull request … which babysit does.\"\n4: R-VCS-SKILL-TRIGGER, R-VCS-STANDALONE and R-STANDALONE-PLUGINS changed; six families translated; coverage entries for every family; coverage, mirror, leak and generated-sync tests pass after mise run build.\n5: Docs updated: docs/install/claude-code.md, docs/install/codex-native.md, docs/pi/installation.md, docs/owned-skills.md, docs/decisions.md; other changes are B1's generated outputs and tests.\nchecks-run: see checks.\nchanged-paths: sources, tests, docs and generated outputs listed in the writer's report (instructions skills.ts, skill-catalog.ts, coverage.ts, requirements, six family version-control skills, seven test files, five docs, generated plugin outputs).\ndiff-file: assignment-0mxx9sgkm-7yls-sources.diff in the session scratch area.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Standalone version-control in delivery for all integrations with authorization text and leak checks, shown by tests failing before and passing after and a clean rebuild.",
+    "criteria": [
+      {
+        "criterion": "The delivery plugin ships version-control for Claude, Codex and Pi standalone, and its standalone copy holds no root, CLI, Intent, Assignment or holyagent/state text, while the full HolyAgent copy is unchanged in meaning.",
+        "support": "HolyAgent copies identical to the base apart from the description line (git diff -U0 on the Claude dist skill and the 5 Pi family skills); standalone copies pass checkStandaloneSkills (ROOT_DEPENDENCY, foreignSkills); standalone-variants and standalone-parity pass for all six families."
+      },
+      {
+        "criterion": "The standalone copy says merging, force pushes and pushes to a protected or default branch need the user's words, and uses the repository's merge method, else squash.",
+        "support": "Standalone intro says it authorizes nothing and merging, force-pushing and pushing to the base, default or a protected branch need the user's own words; Merging says merge only on the user's own words using the repository's merge method, else squash; tests assert these strings in every family."
+      },
+      {
+        "criterion": "Merge readiness has one definition inside delivery that the other skill points to, and the two descriptions have distinct triggers.",
+        "support": "The only merge-ready definition inside delivery is babysit's; standalone version-control says \"A PR is merge-ready as the babysit skill defines it\", asserted per family; delivery-skills.test.ts pins that version-control loads for work up to an open PR and ends \"Not for taking an open pull request … which babysit does.\""
+      },
+      {
+        "criterion": "Requirements, every family's translation and coverage entries change together; the leak checks and the generated-plugin sync pass after `mise run build`; targeted tests pass.",
+        "support": "R-VCS-SKILL-TRIGGER, R-VCS-STANDALONE and R-STANDALONE-PLUGINS changed; six families translated; coverage entries for every family; coverage, mirror, leak and generated-sync tests pass after mise run build."
+      },
+      {
+        "criterion": "Docs listing standalone plugin contents are updated, and nothing outside B1 changes.",
+        "support": "Docs updated: docs/install/claude-code.md, docs/install/codex-native.md, docs/pi/installation.md, docs/owned-skills.md, docs/decisions.md; other changes are B1's generated outputs and tests."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "see checks."
+      },
+      {
+        "label": "changed-paths",
+        "support": "sources, tests, docs and generated outputs listed in the writer's report (instructions skills.ts, skill-catalog.ts, coverage.ts, requirements, six family version-control skills, seven test files, five docs, generated plugin outputs)."
+      },
+      {
+        "label": "diff-file",
+        "support": "assignment-0mxx9sgkm-7yls-sources.diff in the session scratch area."
+      }
+    ]
+  },
+  "usage": {
+    "input": 190,
+    "cacheRead": 18768270,
+    "cacheWrite": 285897,
+    "output": 103590,
+    "calls": 94,
+    "apiEquivalentUsd": 4.056695
   },
   "createdAt": "2026-12-21T12:47:35.399Z"
 }
