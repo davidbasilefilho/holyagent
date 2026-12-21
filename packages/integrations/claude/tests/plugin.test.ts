@@ -2421,9 +2421,9 @@ describe("agents", () => {
     const pages = [
       "README.md",
       "docs/README.md",
-      "docs/decisions.md",
-      "docs/development.md",
-      "docs/hooks.md",
+      "docs/reference/decisions.md",
+      "docs/maintain/development.md",
+      "docs/guide/hooks.md",
       "docs/pi/claude-parity.md",
     ]
     for (const path of pages) {

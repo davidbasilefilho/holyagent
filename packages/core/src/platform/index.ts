@@ -5,7 +5,7 @@
  * What one runtime has and the other lacks (Bun's scheduler, its FFI) answers as missing on Node.
  * `scripts/node-runtime.test.ts` fails when code that must run on Node uses `Bun`, a `bun` module
  * or Bun's own `import.meta` fields outside this folder; see "Code that runs on Node" in
- * `docs/development.md`.
+ * `docs/maintain/development.md`.
  */
 export { bunRuntime, isBun, runtimeName, type RuntimeName } from "./bun.ts"
 export {

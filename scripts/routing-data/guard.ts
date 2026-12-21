@@ -1,7 +1,7 @@
 /**
  * The checks that stop a refresh from turning a blocked or changed source into `missing` cells
- * (docs/routing-data-refresh.md, "If a source blocks or changes"). A `missing` cell says the
- * publisher has no such row; a page that did not load, a table that came back empty and a model
+ * (docs/maintain/routing-data-refresh.md, "If a source blocks or changes"). A `missing` cell says
+ * the publisher has no such row; a page that did not load, a table that came back empty and a model
  * that vanished from a table say nothing about the publisher, so each one fails the refresh before
  * any CSV is written.
  */

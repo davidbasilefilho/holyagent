@@ -21,7 +21,7 @@ The script is plain JavaScript with these parts:
 - `pipeline()` over the Assignments, a writer and its review as one item of two stages so the review starts when its writer ends, and `parallel()` only for a stage that needs every earlier agent done;
 - a returned object `{ done: [ids] }` of the Assignments whose agent returned a report; the reports stay out of the Workflow result, and so out of the root's context.
 
-An inline script whose every `agent()` call passes a string-literal `agentType` of a holyagent specialist runs without a permission prompt, through the `PreToolUse` hook ([hooks.md](hooks.md)). A script with any other agent type, a computed one, an `agent()` without one, `workflow()`, a `scriptPath`, a `name` or a resume goes through the normal permission flow.
+An inline script whose every `agent()` call passes a string-literal `agentType` of a holyagent specialist runs without a permission prompt, through the `PreToolUse` hook ([hooks.md](../guide/hooks.md)). A script with any other agent type, a computed one, an `agent()` without one, `workflow()`, a `scriptPath`, a `name` or a resume goes through the normal permission flow.
 
 **Direct work and fallback.** A single new Assignment goes to its agent directly, even when workflows are available. Use a workflow when it coordinates several compatible launches or a writer followed by its independent reviewer. `plan` lists a **fallback** for hosts without that tool: launch the ready writers directly, then the `afterwards` reviewers once their prerequisites are terminal. Host permission checks still apply. Workflows can be unavailable through `CLAUDE_CODE_DISABLE_WORKFLOWS=1`, `disableWorkflows: true` or `enableWorkflows: false`.
 

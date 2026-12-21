@@ -1,6 +1,6 @@
 /**
- * The ablation's command line (docs/ablation.md). `arms`, `verify` and `report` need no model;
- * `run` starts real agent sessions on the maintainer's login and is never run by `verify`.
+ * The ablation's command line (docs/maintain/ablation.md). `arms`, `verify` and `report` need no
+ * model; `run` starts real agent sessions on the maintainer's login and is never run by `verify`.
  *
  * Usage: bun scripts/ablation/main.ts arms --ref <git ref> --out <folder outside the repository>
  * bun scripts/ablation/main.ts register --id <id> --ref <git ref> --case <folder> --scratch
@@ -234,7 +234,7 @@ export const main = (argv: ReadonlyArray<string>) =>
         return yield* reportCommand(rest)
       default:
         return yield* usage(
-          "usage: main.ts arms | register | verify | run | report (see docs/ablation.md)",
+          "usage: main.ts arms | register | verify | run | report (see docs/maintain/ablation.md)",
         )
     }
   }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))

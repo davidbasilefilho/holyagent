@@ -25,7 +25,7 @@ The research read T3 Code's documentation and pull requests on 2026-11-07. Sever
 
 ## The primary interface
 
-T3 Code is the supported interface for HolyAgent’s Pi backend. Start with the [quickstart](../usage.md#install) or [migration guide](../usage.md#migrate-to-t3-code). HolyAgent uses Pi as its backend and relies on T3 Code's browser, dialogs, pickers and worktrees.
+T3 Code is the supported interface for HolyAgent’s Pi backend. Start with the [quickstart](../guide/usage.md#install) or [migration guide](../guide/usage.md#migrate-to-t3-code). HolyAgent uses Pi as its backend and relies on T3 Code's browser, dialogs, pickers and worktrees.
 
 ## How T3 runs Pi
 
@@ -37,7 +37,7 @@ Sourced from T3's [Pi provider page](https://github.com/pingdotgg/t3code/blob/ma
 - T3 injects its own MCP bridge extension into Pi, started as `pi --mode rpc --extension <t3 mcp extension>` with `T3_MCP_URL` and `T3_MCP_BEARER_TOKEN`; it routes calls to `http://127.0.0.1:<port>/mcp` with a per-session credential ([orchestrator-mcp-server.md](https://github.com/pingdotgg/t3code/blob/main/docs/orchestration-v2/orchestrator-mcp-server.md), "Pi V2"). Pi does not need `builtin:mcp` to reach these tools. Pi's own project MCP servers are separate, and untrusted folders skip them; T3's `mcp.json` entries override Pi's native MCP registrations (research of 2026-11-07, from T3's docs).
 - Pi keeps its own discovery: user extensions and skills load from `~/.pi` (or `PI_CODING_AGENT_DIR`), and project `.pi/` extensions, skills and MCP load only after the folder is trusted ([configuration.md](configuration.md#project-trust)). A Pi instance in T3 can set the binary path, environment variables and launch args.
 
-**What HolyAgent does under RPC mode.** Its extension sees `ctx.mode` as `"rpc"` and `ctx.hasUI` as true, and sets no launch args for mode or session. It already has to work in RPC mode for its own children ([extensions.md](extensions.md#the-holyagent-package)). Because `hasUI` is true for any RPC client, it grants the root the native `holyagent_*` tools by default only when the T3 variables name T3 Code as the host; other RPC automation needs `--holyagent-native-root` ([../native-tools.md](../native-tools.md#who-gets-the-native-tools)).
+**What HolyAgent does under RPC mode.** Its extension sees `ctx.mode` as `"rpc"` and `ctx.hasUI` as true, and sets no launch args for mode or session. It already has to work in RPC mode for its own children ([extensions.md](extensions.md#the-holyagent-package)). Because `hasUI` is true for any RPC client, it grants the root the native `holyagent_*` tools by default only when the T3 variables name T3 Code as the host; other RPC automation needs `--holyagent-native-root` ([../guide/native-tools.md](../guide/native-tools.md#who-gets-the-native-tools)).
 
 ## Dialogs and status only
 
@@ -70,7 +70,7 @@ The maintainer's words: "Require Full access". HolyAgent threads in T3 run in T3
 The maintainer's words: "pi's stuff". Specialists and workflows run through `@tintinweb/pi-subagents` ([orchestration.md](orchestration.md#decision-for-030)), and its own new-turn trigger reports each completion to the root. T3's `delegate_task` is not used, and the tool is deactivated ([next section](#t3s-tools-kept-and-deactivated)).
 
 - **Why it needs a check (inference):** T3 treats a turn as done on Pi's `agent_settled`, so a completion notice from detached work that arrives afterwards may not appear as a turn. T3 does handle detached compaction at settlement. This needs a real test.
-- **The test:** a synthesized fixture of T3's RPC traffic documents that a completion notice arriving after `agent_settled` starts a new root turn. It is not a regression test, because it needs `@tintinweb/pi-subagents` and T3 Code, which the tests do not run ([Tests](#tests), [development.md](../development.md#re-recording-the-pi-fixtures)). What HolyAgent does if T3 behaves otherwise is not decided.
+- **The test:** a synthesized fixture of T3's RPC traffic documents that a completion notice arriving after `agent_settled` starts a new root turn. It is not a regression test, because it needs `@tintinweb/pi-subagents` and T3 Code, which the tests do not run ([Tests](#tests), [development.md](../maintain/development.md#re-recording-the-pi-fixtures)). What HolyAgent does if T3 behaves otherwise is not decided.
 - **What T3 would give instead (sourced):** `delegate_task` creates T3 child threads, which are durable, while Pi's example `subagent` extension shows as progress cards only and its children cannot be resumed. Inference: HolyAgent's specialists would appear like those cards if they work like that extension. Choosing `delegate_task` would couple HolyAgent to T3, which the maintainer did not choose.
 
 ## T3's tools: kept and deactivated
@@ -244,7 +244,7 @@ The automated checks exercise setup and doctor with isolated config files and re
 
 ## Tests
 
-CI covers T3 with fixtures of `pi --mode rpc` traffic that are synthesized from T3's launch code and Pi's RPC types, not recorded from T3, inside the existing `check` and `windows` jobs, as the other Pi tests do ([orchestration.md](orchestration.md#ci-and-windows)); no job is added or renamed. `mise run deps:update` moves the Pi host used for development and tests with the lockfile, and the Pi package pins, but does not rewrite the fixtures; a move that changes Pi's traffic shows up as a failing replay until they are written again ([development.md](../development.md#re-recording-the-pi-fixtures)). The replay runs the real extension and covers:
+CI covers T3 with fixtures of `pi --mode rpc` traffic that are synthesized from T3's launch code and Pi's RPC types, not recorded from T3, inside the existing `check` and `windows` jobs, as the other Pi tests do ([orchestration.md](orchestration.md#ci-and-windows)); no job is added or renamed. `mise run deps:update` moves the Pi host used for development and tests with the lockfile, and the Pi package pins, but does not rewrite the fixtures; a move that changes Pi's traffic shows up as a failing replay until they are written again ([development.md](../maintain/development.md#re-recording-the-pi-fixtures)). The replay runs the real extension and covers:
 
 - the `ctx.ui` calls HolyAgent makes: only `select`, `confirm`, `input`, `editor`, `notify` and `setStatus`, and no `setWidget`, `custom()` or `setTitle` call, with the one `setStatus` warning below Full access.
 

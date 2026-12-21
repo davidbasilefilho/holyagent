@@ -1,6 +1,6 @@
 /**
- * The frontend benchmark's command line (docs/benchmark.md). Never run by `verify`: a round starts
- * real Claude Code sessions on the maintainer's login.
+ * The frontend benchmark's command line (docs/maintain/benchmark.md). Never run by `verify`: a
+ * round starts real Claude Code sessions on the maintainer's login.
  *
  * Usage: bun scripts/benchmark/main.ts run --round <id> --holyagent <git ref> --model <model>
  * --effort <level> [--type <web|tui>] [options] bun scripts/benchmark/main.ts capture <run folder>
@@ -368,8 +368,8 @@ const exportCommand = (argv: ReadonlyArray<string>) =>
 
 /**
  * Serves the blinded sites of a round and starts the isolated browser the judge drives them with,
- * then prints the judge's environment and waits for Ctrl-C or SIGTERM (docs/benchmark.md, "The
- * judge's browser").
+ * then prints the judge's environment and waits for Ctrl-C or SIGTERM (docs/maintain/benchmark.md,
+ * "The judge's browser").
  */
 const judgeKit = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
@@ -505,7 +505,7 @@ const main = Effect.gen(function* () {
       return yield* status(rest)
     default:
       return yield* usage(
-        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | compare | view (see docs/benchmark.md)",
+        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | compare | view (see docs/maintain/benchmark.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))

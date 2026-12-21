@@ -1,8 +1,8 @@
 /**
- * The artifact types a round can run (docs/benchmark.md, "Artifact types"). Adding a type is a
- * folder `types/<id>/` with `spec.ts` and `capture.ts` (see `types/contract.ts`) and one entry in
- * {@link SPECS}. This module holds data only, so the schemas and the results site read it without
- * loading capture code; `types/captures.ts` loads a type's capture when a run is captured.
+ * The artifact types a round can run (docs/maintain/benchmark.md, "Artifact types"). Adding a type
+ * is a folder `types/<id>/` with `spec.ts` and `capture.ts` (see `types/contract.ts`) and one entry
+ * in {@link SPECS}. This module holds data only, so the schemas and the results site read it
+ * without loading capture code; `types/captures.ts` loads a type's capture when a run is captured.
  */
 import type { Rubric, TypeSpec } from "./contract.ts"
 import { desktop } from "./desktop/spec.ts"

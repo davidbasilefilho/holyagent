@@ -279,7 +279,7 @@ const kindOf = (spec: Spec): AgentKind =>
  * that carry effort rows put Sonnet xhigh above high (WebDev 1772 against 1713); Haiku steps up
  * from medium to xhigh because each step (34,674 and 20,994 FrontierCode points per dollar) buys
  * points more cheaply than Sonnet's best (4,714), at $0.000575 per task against $0.00025 at medium.
- * The per-role records are in docs/routing-evidence.md.
+ * The per-role records are in docs/reference/routing-evidence.md.
  */
 const SPECS: Readonly<Record<RoleTask, Spec>> = {
   "Explorer.map": spec("Explorer", "map", "light", "xhigh", "ReadOnly", "DisjointWrites"),

@@ -2,9 +2,9 @@
 
 A saved hillclimb is a hillclimb loop kept for reuse: its objective, its criteria with the checks that judge them, what a trial may change, what stays fixed, the stop rule and where trials are recorded. It is a template, not a run. `holyagent-cli hillclimb start <name>` makes a run from it, which is an ordinary Intent, and the generated skill tells the model how to loop.
 
-The first saved hillclimb is the frontend benchmark loop, defined by [`benchmark/hillclimb.md`](../benchmark/hillclimb.md) and described in [benchmark.md](benchmark.md): run a round with the runner, judge it blind, change HolyAgent's instructions to fix what the judge found, run the next round, and stop when the maintainer approves a result.
+The first saved hillclimb is the frontend benchmark loop, defined by [`benchmark/hillclimb.md`](../../benchmark/hillclimb.md) and described in [benchmark.md](../maintain/benchmark.md): run a round with the runner, judge it blind, change HolyAgent's instructions to fix what the judge found, run the next round, and stop when the maintainer approves a result.
 
-The second is the instructions loop, defined by [`benchmark/instructions-hillclimb.md`](../benchmark/instructions-hillclimb.md) and described in [ablation.md](ablation.md): change HolyAgent's instructions, measure the change as arms of a registered, blinded ablation against the base commit, prune only by the registered rule, and stop when the maintainer approves a result.
+The second is the instructions loop, defined by [`benchmark/instructions-hillclimb.md`](../../benchmark/instructions-hillclimb.md) and described in [ablation.md](../maintain/ablation.md): change HolyAgent's instructions, measure the change as arms of a registered, blinded ablation against the base commit, prune only by the registered rule, and stop when the maintainer approves a result.
 
 ## The record
 
@@ -146,6 +146,6 @@ Every approved hillclimb is a skill whose description every session lists. `save
 
 ## The benchmark hillclimb
 
-`benchmark/hillclimb.md` is the committed definition of the frontend benchmark loop, with the real commands of [`scripts/benchmark`](../scripts/benchmark) as its checks: `mise run benchmark -- run` for a round, `mise run benchmark -- capture` for a run whose capture could not run, `mise run benchmark -- view` for the maintainer's side-by-side look, and `mise run verify` for the instruction change. The blind judge is a rubric check, run by a judge that did not write the changes under test. Its criteria are the maintainer's: a judge who is not told the conditions gives HolyAgent's runs a higher mean than the baseline's on the 0 to 1000 scale of rubric `web-v1` (`scripts/benchmark/rubrics/web-v1.ts`, scores in each round's `judge/scores.json`), with reference sites anchoring about 800, and the maintainer approves the round's result.
+`benchmark/hillclimb.md` is the committed definition of the frontend benchmark loop, with the real commands of [`scripts/benchmark`](../../scripts/benchmark) as its checks: `mise run benchmark -- run` for a round, `mise run benchmark -- capture` for a run whose capture could not run, `mise run benchmark -- view` for the maintainer's side-by-side look, and `mise run verify` for the instruction change. The blind judge is a rubric check, run by a judge that did not write the changes under test. Its criteria are the maintainer's: a judge who is not told the conditions gives HolyAgent's runs a higher mean than the baseline's on the 0 to 1000 scale of rubric `web-v1` (`scripts/benchmark/rubrics/web-v1.ts`, scores in each round's `judge/scores.json`), with reference sites anchoring about 800, and the maintainer approves the round's result.
 
 Save it on a clone with `holyagent-cli hillclimb save --from benchmark/hillclimb.md`, and save it again after changing the file; the revision moves and the generated skill follows. Trials are recorded under `benchmark/rounds`, next to the benchmark's other results.

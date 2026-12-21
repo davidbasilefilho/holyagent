@@ -16359,7 +16359,7 @@ ${ran.stdout}`.trim().split(`
       });
     if (effective === "local" && (yield* gitText(top, env, ["ls-files", "--", ...TRACKED_STATE_PATHSPEC])) !== "")
       return yield* new StateModeRefused({
-        reason: `the repository tracks state in ${STATE_DIRECTORY}/, which an exclude entry cannot hide; use local only after the tracked state is removed from git, work only in a repository its owner controls (it commits the state with the work), or ask the owner; see docs/usage.md`
+        reason: `the repository tracks state in ${STATE_DIRECTORY}/, which an exclude entry cannot hide; use local only after the tracked state is removed from git, work only in a repository its owner controls (it commits the state with the work), or ask the owner; see docs/guide/usage.md`
       });
     if (effective === "local")
       yield* excludeState(top, common, env);
@@ -21757,7 +21757,7 @@ var inScope = (scope, path, ignoreCase) => {
   const state = staged.filter((path) => inStateFolder(path, true) && !isConfigFile(path));
   return state.length === 0 ? void_3 : fail5(new Usage({
     message: `files under ${STATE_DIRECTORY}/ are staged (${state.join(", ")}), which state mode local cannot keep out of a commit`,
-    hint: "Unstage them with `git restore --staged`. The repository tracks state: use local only after removing the tracked state from git, work only in a repository its owner controls, or ask the owner (docs/usage.md)."
+    hint: "Unstage them with `git restore --staged`. The repository tracks state: use local only after removing the tracked state from git, work only in a repository its owner controls, or ask the owner (docs/guide/usage.md)."
   }));
 }, commit = (request) => gen2(function* () {
   const { message } = request;
