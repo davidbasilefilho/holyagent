@@ -75,7 +75,7 @@ type Extra = {
 const options = (scope: Scope, extra: Extra = {}) => ({
   scope,
   cwd: nested(),
-  subagentCacheTtl: "1h" as const,
+  subagentCacheTtl: "5m" as const,
   claude: APPLY_GIT,
   dryRun: false,
   skipCtx7: true,
@@ -373,7 +373,7 @@ describe("holyagent setup --undo", () => {
     expect(report.lines).toContain(
       '~ modelSettings.claude-opus-5-5.effortLevel: kept "xhigh" (setup writes "high")',
     )
-    expect(report.lines).toContain('- subagentPromptCacheTtl: removed "1h"')
+    expect(report.lines).toContain('- subagentPromptCacheTtl: removed "5m"')
     expect(await readJson(projectFile())).toEqual({
       includeGitInstructions: true,
       attribution: { commit: "Co-Authored-By: me" },
@@ -412,7 +412,7 @@ describe("holyagent setup --undo", () => {
     )
     // The deny list belongs to a removed flag: with no record of it, setup has nothing to say about it.
     expect(report.lines.some((line) => line.includes("permissions"))).toBe(false)
-    expect(report.lines).toContain('- subagentPromptCacheTtl: removed "1h"')
+    expect(report.lines).toContain('- subagentPromptCacheTtl: removed "5m"')
     const after = await readJson(projectFile())
     expect(after).toMatchObject({
       includeGitInstructions: false,
@@ -695,7 +695,7 @@ describe("holyagent setup --scope guards", () => {
       await symlink(real, userFile())
       const report = await runSetup("user")
       expect(report.ok).toBe(true)
-      expect(await readJson(real)).toMatchObject({ subagentPromptCacheTtl: "1h" })
+      expect(await readJson(real)).toMatchObject({ subagentPromptCacheTtl: "5m" })
     },
   )
 })
@@ -830,7 +830,7 @@ describe("the default scope is user unless the local settings enable the plugin"
         `~ scope: local (inferred: holyagent@holyagent is enabled in ${target.local})`,
       )
       expect(result.stdout).not.toContain("--scope project targets it")
-      expect(await readJson(target.local)).toMatchObject({ subagentPromptCacheTtl: "1h" })
+      expect(await readJson(target.local)).toMatchObject({ subagentPromptCacheTtl: "5m" })
       if (!where.some((name) => name === "project"))
         expect(await exists(target.project)).toBe(false)
       if (!where.some((name) => name === "user")) expect(await exists(target.user)).toBe(false)
@@ -856,7 +856,7 @@ describe("the default scope is user unless the local settings enable the plugin"
       const lines = result.stdout.split("\n")
       expect(lines[0]).toBe(DEFAULT)
       expect(lines[1]).not.toStartWith("~ scope:")
-      expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "1h" })
+      expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "5m" })
       expect(await exists(target.project)).toBe(false)
       expect(await readJson(target.local).catch(() => ({}))).not.toHaveProperty(
         "subagentPromptCacheTtl",
@@ -876,7 +876,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     )
     expect(await readJson(target.project)).toEqual(enabled)
     expect(await exists(target.local)).toBe(false)
-    expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "1h" })
+    expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "5m" })
 
     const doctored = await cli(["doctor"], nested())
     expect(doctored.stdout.split("\n").slice(0, 2)).toEqual([
@@ -897,7 +897,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     expect(lines[0]).toBe(DEFAULT)
     expect(lines[1]).toBe(notice)
     expect(await readJson(target.local)).toEqual(enabled)
-    expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "1h" })
+    expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "5m" })
 
     const doctored = await cli(["doctor"], nested())
     expect(doctored.stdout.split("\n").slice(0, 2)).toEqual(["ok   scope: user (default)", notice])
@@ -915,7 +915,7 @@ describe("the default scope is user unless the local settings enable the plugin"
       `~ scope: ${file} enables HolyAgent but the folder is not a trusted git work tree, so it is not taken for your own uncommitted file; using user; --scope local targets it`,
     )
     expect(await readJson(file)).toEqual(enabled)
-    expect(await readJson(userFile())).toMatchObject({ subagentPromptCacheTtl: "1h" })
+    expect(await readJson(userFile())).toMatchObject({ subagentPromptCacheTtl: "5m" })
   })
 
   test("a git top-level that cannot be trusted never infers local", async () => {
@@ -1043,7 +1043,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     expect(lines[1]).toBe(
       `~ scope: ${file} enables HolyAgent but git tracks .claude itself, so it is not taken for your own uncommitted file; using user; --scope local targets it`,
     )
-    expect(await readJson(userFile())).toMatchObject({ subagentPromptCacheTtl: "1h" })
+    expect(await readJson(userFile())).toMatchObject({ subagentPromptCacheTtl: "5m" })
     expect(await readJson(file)).toEqual(enabled)
   }, 30_000)
 
@@ -1062,7 +1062,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     expect(lines[1]).toBe(
       `~ scope: ${target.local} enables HolyAgent but .claude is inside another git repository, so it is not taken for your own uncommitted file; using user; --scope local targets it`,
     )
-    expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "1h" })
+    expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "5m" })
   })
 
   test("a tracked local file of another letter case never infers local", async () => {
@@ -1182,7 +1182,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     expect(result.stdout).not.toContain("--scope project targets it")
     expect(await readJson(target.local)).toEqual(disabled)
     expect(await readJson(target.project)).toEqual(enabled)
-    expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "1h" })
+    expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "5m" })
 
     const doctored = await cli(["doctor"], nested())
     expect(doctored.stdout.split("\n")[0]).toBe("ok   scope: user (default)")
@@ -1222,7 +1222,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     const lines = result.stdout.split("\n")
     expect(lines[0]).toBe("~ scope: project (from --scope)")
     expect(lines[1]).not.toStartWith("~ scope:")
-    expect(await readJson(target.project)).toMatchObject({ subagentPromptCacheTtl: "1h" })
+    expect(await readJson(target.project)).toMatchObject({ subagentPromptCacheTtl: "5m" })
     expect(await exists(target.user)).toBe(false)
   })
 
@@ -1278,7 +1278,7 @@ describe("the default scope is user unless the local settings enable the plugin"
       const lines = result.stdout.split("\n")
       expect(lines[0]).toBe(DEFAULT)
       expect(lines[1]).toBe(`~ scope: ${target.local} is a symlink and was not read; using user`)
-      expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "1h" })
+      expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "5m" })
       expect(await readJson(join(linked, "settings.local.json"))).toEqual(enabled)
 
       const doctored = await cli(["doctor"], nested())

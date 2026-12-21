@@ -18,7 +18,7 @@ import { resolveT3PiProfile, withT3PiProfile } from "./pi-host.ts"
 import { checkPiToolSettings } from "./pi-settings.ts"
 import { fail, hint, pass, type Report } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
-import { cloudFix, mergeUserSettings, missingSettingKeys } from "./settings.ts"
+import { cloudFix, DEFAULT_CACHE_TTL, mergeUserSettings, missingSettingKeys } from "./settings.ts"
 import { Shell } from "./shell.ts"
 import { asStep, installCtx7 } from "./steps.ts"
 import { checkT3Prerequisites, checkT3Settings, t3SettingsFile } from "./t3-settings.ts"
@@ -235,7 +235,7 @@ export const doctor = Effect.fn("doctor")(function* (
           mergeUserSettings({
             env,
             file: target.file,
-            subagentCacheTtl: "1h",
+            subagentCacheTtl: DEFAULT_CACHE_TTL,
             recommend: false,
             reapplyEffort: false,
             cloud,
