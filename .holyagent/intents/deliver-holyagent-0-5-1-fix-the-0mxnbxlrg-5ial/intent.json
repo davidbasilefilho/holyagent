@@ -128,7 +128,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Open PRs to dev (merge when green and clean): #413 council launcher (telemetry fix pushed), #414 web-design route-change exit, #415 judge web-v5/judge-web-v6 (Layout by content density; Feel no lighter than web-v3, per the maintainer) with the web-v4 re-judge record. No re-judge of web-4 (maintainer: go straight to the next round). Next: once #414 is on dev, run round 2026-12-web-5 (visions-v2, opus high, one repeat, --detach, keep the session busy until the runner ends), judge it blind on web-v5, record it; then council instructions in six families, the root/scripts layout stage, and the dev to main release PR, which waits for the maintainer.",
+  "status": "Merged into dev: #414 route entry+exit. Open, waiting on CI then merge: #415 judge web-v5, #416 visions-v3 briefs, #417 turn count fix, #418 council instructions. Running: gates writer (tide-v3 with axe in Done list), designbench UI worker. Next: design-skills requirement change after #418 merges; then round web-5 once gates PR and #416 are on dev, judged on web-v5; then dev->main release PR (needs maintainer yes).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
