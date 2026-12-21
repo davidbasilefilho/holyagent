@@ -2,7 +2,6 @@
 import {
   IconArrowLeft,
   IconArrowsLeftRight,
-  IconChecklist,
   IconGavel,
   IconLayoutList,
   IconPhoto,
@@ -11,9 +10,11 @@ import {
 import { createFileRoute, useNavigate, stripSearchParams } from "@tanstack/react-router"
 import { ViewTransition } from "react"
 
+import { EvaluateLink } from "../components/evaluate/start.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import {
   ConditionName,
+  DeprecatedBadge,
   GapGauge,
   SHOWN_CONDITIONS,
   ScoreBar,
@@ -25,21 +26,25 @@ import { RoundCaptures } from "../components/round/captures.tsx"
 import { CriteriaTable } from "../components/round/criteria.tsx"
 import { RunFacts } from "../components/round/facts.tsx"
 import { GatesTable } from "../components/round/gates.tsx"
+import { HumanTable } from "../components/round/human.tsx"
 import { JudgeReport } from "../components/round/judge.tsx"
 import { Block } from "../components/skeleton.tsx"
 import { buttonClass } from "../components/ui/button.tsx"
 import { Callout, Card } from "../components/ui/card.tsx"
 import { Segmented } from "../components/ui/segmented.tsx"
 import { Tabs } from "../components/ui/tabs.tsx"
-import { useBenchmark } from "../db/hooks.ts"
+import { useBenchmark, useHuman } from "../db/hooks.ts"
 import { cn } from "../lib/cn.ts"
 import { formatWhen, shortCommit } from "../lib/format.ts"
 import { useHideInvalid } from "../lib/preferences.ts"
 import { previousOf, visibleRounds } from "../lib/rounds.ts"
 import { oneOf, oneOfNumber } from "../lib/search.ts"
-import { VISIONS } from "../shared/benchmark.ts"
+import { VISION_COUNT, VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
 import type { RoundRow, RunRow } from "../shared/data.ts"
+import { isDeprecated } from "../shared/deprecated.ts"
+import { humanEvaluations } from "../shared/human.ts"
+import type { HumanEvaluation } from "../shared/human.ts"
 import { ALL_WIDTHS, sizeOf, typeInfo } from "../shared/types.ts"
 
 const TABS = ["summary", "judge", "gates", "captures"] as const
@@ -60,10 +65,16 @@ export const Route = createFileRoute("/rounds/$round")({
 })
 
 /**
- * The outcome of the round: both run means on one scale, the gap against the margin, and who
- * judged.
+ * The outcome of the round: both run means on one scale, the gap against the margin, who judged
+ * and, apart from the judge, each human evaluator's run mean.
  */
-function Outcome({ round }: { readonly round: RoundRow }) {
+function Outcome({
+  round,
+  humans,
+}: {
+  readonly round: RoundRow
+  readonly humans: ReadonlyArray<HumanEvaluation>
+}) {
   return (
     <Card className="grid grid-cols-1 gap-8 p-6 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)] lg:gap-10">
       {SHOWN_CONDITIONS.map((condition) => (
@@ -91,6 +102,15 @@ function Outcome({ round }: { readonly round: RoundRow }) {
           </dd>
           <dt className="t-label leading-6">Started</dt>
           <dd className="t-num">{formatWhen(round.startedAt)}</dd>
+          {humans.map((human) => (
+            <div key={human.evaluator} className="contents">
+              <dt className="t-label leading-6">Human</dt>
+              <dd>
+                <span className="t-num font-semibold">{human.mean}</span>{" "}
+                <span className="text-ink-2">by {human.name}</span>
+              </dd>
+            </div>
+          ))}
         </dl>
         <GapGauge round={round} />
       </div>
@@ -103,12 +123,14 @@ function RoundPage() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const data = useBenchmark()
+  const human = useHuman()
   const hideInvalid = useHideInvalid()
   const round = data.rounds.find((row) => row.id === id)
   const previous = previousOf(id, visibleRounds(data.rounds, hideInvalid))
   const runOf = (condition: Condition): RunRow | undefined =>
     data.runs.find((run) => run.round === id && run.condition === condition)
   const runs = { baseline: runOf("baseline"), holyagent: runOf("holyagent") }
+  const humans = humanEvaluations(human.scores, id)
   const set = (patch: Partial<typeof search>) =>
     void navigate({ search: (current) => ({ ...current, ...patch }), replace: true })
 
@@ -158,6 +180,7 @@ function RoundPage() {
           <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {round.id}
             <VerdictBadge verdict={round.verdict} />
+            <DeprecatedBadge className={cn(!isDeprecated(round.id) && "hidden")} />
           </span>
         }
         lead={verdictReason(round)}
@@ -171,13 +194,7 @@ function RoundPage() {
               <IconArrowsLeftRight aria-hidden size={18} />
               {previous === undefined ? "No earlier round" : `Against ${previous.id}`}
             </OriginLink>
-            <OriginLink
-              to="/evaluate/$round"
-              params={{ round: round.id }}
-              className={buttonClass("primary")}>
-              <IconChecklist aria-hidden size={18} />
-              Evaluate
-            </OriginLink>
+            <EvaluateLink round={round.id} variant="primary" />
           </>
         }
       />
@@ -187,7 +204,7 @@ function RoundPage() {
         className={cn(round.invalid === null && "hidden")}>
         {round.invalid}
       </Callout>
-      <Outcome round={round} />
+      <Outcome round={round} humans={humans} />
       <Tabs
         label="Parts of the round"
         value={search.tab}
@@ -202,6 +219,28 @@ function RoundPage() {
                 <Section id="criteria" title="Criterion means across the five visions">
                   <CriteriaTable type={round.type} runs={runs} />
                 </Section>
+                <Block className={cn("h-64", human.ready && "hidden")} />
+                {humans.map((evaluation) => (
+                  <Section
+                    key={evaluation.evaluator}
+                    id={`human-${evaluation.evaluator}`}
+                    title={`Human evaluation by ${evaluation.name}`}
+                    aside={
+                      <span className="t-label font-normal t-num">
+                        {evaluation.finished} of {VISION_COUNT} visions finished
+                      </span>
+                    }>
+                    <HumanTable evaluation={evaluation} run={runs.holyagent} />
+                  </Section>
+                ))}
+                <p
+                  className={cn(
+                    "-mt-8 max-w-[60ch] t-label font-normal",
+                    humans.length === 0 && "hidden",
+                  )}>
+                  Human run means cover the four groups a person scores. The Brief stays with the
+                  judge, so the judge's figure in these tables leaves it out too.
+                </p>
                 <Section id="runs" title="How each run went">
                   <RunFacts runs={runs} />
                 </Section>

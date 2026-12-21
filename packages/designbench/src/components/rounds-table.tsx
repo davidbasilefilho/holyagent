@@ -5,11 +5,14 @@ import { useState } from "react"
 
 import { cn } from "../lib/cn.ts"
 import { formatWhen } from "../lib/format.ts"
-import { chronological } from "../lib/rounds.ts"
+import { listed } from "../lib/rounds.ts"
 import { CONDITION_LABELS } from "../shared/benchmark.ts"
 import type { RoundRow } from "../shared/data.ts"
+import { isDeprecated } from "../shared/deprecated.ts"
+import { EvaluateLink } from "./evaluate/start.tsx"
 import { OriginLink } from "./origin-link.tsx"
 import {
+  DeprecatedBadge,
   DuelCell,
   GateMark,
   gatesStatus,
@@ -21,8 +24,9 @@ import { STRETCH, Table, TableHead, Td, Th, Tr } from "./ui/table.tsx"
 
 /**
  * The rounds as one table: each round's both conditions side by side, its verdict with the reason,
- * and its gates. A row opens the round. With `selectable`, each row also has a box to pick it for a
- * comparison.
+ * and its gates. A row opens the round, and its own control opens the round's evaluation.
+ * Deprecated rounds are labelled and listed after the current ones. With `selectable`, each row
+ * also has a box to pick it for a comparison.
  */
 export function RoundsTable({
   rounds,
@@ -36,7 +40,7 @@ export function RoundsTable({
   readonly onToggle?: (id: string, on: boolean) => void
 }) {
   const [newestFirst, setNewestFirst] = useState(true)
-  const ordered = newestFirst ? chronological(rounds).toReversed() : chronological(rounds)
+  const ordered = listed(rounds, newestFirst)
   const SortIcon = newestFirst ? IconSortDescending : IconSortAscending
   return (
     <Table label="Rounds">
@@ -57,6 +61,9 @@ export function RoundsTable({
         <Th>HolyAgent and baseline</Th>
         <Th className="max-md:hidden">Verdict</Th>
         <Th className="max-lg:hidden">Gates passed</Th>
+        <Th align="end">
+          <span className="sr-only">Evaluate</span>
+        </Th>
       </TableHead>
       <tbody>
         {ordered.map((round) => {
@@ -88,8 +95,9 @@ export function RoundsTable({
                     {round.id}
                   </OriginLink>
                   <span className="t-label font-normal t-num">{formatWhen(round.startedAt)}</span>
-                  <span className="md:hidden">
-                    <VerdictBadge verdict={round.verdict} className="mt-1" />
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <DeprecatedBadge className={cn("mt-1", !isDeprecated(round.id) && "hidden")} />
+                    <VerdictBadge verdict={round.verdict} className="mt-1 md:hidden" />
                   </span>
                 </div>
               </Td>
@@ -107,7 +115,7 @@ export function RoundsTable({
                   {SHOWN_CONDITIONS.map((condition) => (
                     <div key={condition} className="contents">
                       <dt className="text-ink-2">{CONDITION_LABELS[condition]}</dt>
-                      <dd className="inline-flex items-center gap-1.5">
+                      <dd className="inline-flex items-center gap-1.5 whitespace-nowrap">
                         <GateMark compact status={gatesStatus(round.gates[condition])} />
                         {round.gates[condition]?.passed ?? 0} of{" "}
                         {round.gates[condition]?.total ?? 6}
@@ -115,6 +123,9 @@ export function RoundsTable({
                     </div>
                   ))}
                 </dl>
+              </Td>
+              <Td align="end" className="relative z-[1] max-sm:basis-full">
+                <EvaluateLink round={round.id} size="sm" />
               </Td>
             </Tr>
           )
