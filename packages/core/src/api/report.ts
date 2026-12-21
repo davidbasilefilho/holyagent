@@ -87,6 +87,10 @@ const HAS_TEXT = /[\p{L}\p{N}]/u
  * nothing exactly may still belong to what `fallback` makes of the text before one of its colons,
  * the first colon first.
  */
+// A criterion number followed by its text restated in parentheses, `1 (the criterion): support`,
+// names the criterion by the number, so a paraphrase inside the parentheses does not hide it.
+const NUMBERED_RESTATEMENT = /^\s*((?:criteri(?:on|a)\s+)?#?\d+)\s*\(.*\)\s*$/is
+
 const ownerOf = (
   entry: string,
   known: Known,
@@ -94,7 +98,11 @@ const ownerOf = (
 ): { readonly keys: ReadonlySet<string>; readonly support: string } | undefined => {
   let bare: ReadonlySet<string> | undefined
   for (let at = entry.lastIndexOf(":"); at > 0; at = entry.lastIndexOf(":", at - 1)) {
-    const keys = known.get(normalizedKey(entry.slice(0, at)))
+    const head = entry.slice(0, at)
+    const numbered = NUMBERED_RESTATEMENT.exec(head)?.[1]
+    const keys =
+      known.get(normalizedKey(head)) ??
+      (numbered === undefined ? undefined : known.get(normalizedKey(numbered)))
     if (keys === undefined) continue
     const support = entry.slice(at + 1).trim()
     if (HAS_TEXT.test(support)) return { keys, support }

@@ -964,6 +964,20 @@ describe("close without a report, and report matching", () => {
       })
     })
 
+    test("a number followed by its criterion restated in parentheses names that criterion", async () => {
+      const work = await start()
+      const closed = await work.close(
+        "1 (Each item has a verdict, with evidence: file and line): six verdicts",
+        "2 (Read-only): no writes",
+        "checks: ran",
+      )
+      expect(data(closed)).toMatchObject({ accepted: true })
+      expect(await work.accepted()).toEqual([
+        { criterion: criteria[0]?.text, support: "six verdicts" },
+        { criterion: criteria[1]?.text, support: "no writes" },
+      ])
+    })
+
     test("numbers and texts mix in one evidence block, and a wrong number leaves its criterion uncovered", async () => {
       const work = await start()
       const mixed = await work.close(
