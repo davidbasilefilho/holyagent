@@ -10,7 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Merged into dev: #420, #423, #424, #425, #426, #427 (benchmark wave). No open PRs. Next: round web-5 with --sonnet-builders and --holyagent at the dev head (opus, high), judge blind, apply the repeat rule, compare against the web-4 cost baseline; then the second docs stage and the dev to main release PR (needs approval).",
+  "status": "Merged into dev: #420, #423, #424, #425, #426, #427. Running: round 2026-12-web-5 (holyagent, holyagent-sonnet, baseline; opus high; holyagent at 29f343571), started detached with BENCHMARK_BROWSER set to the container headless shell because the full Chromium crashes inside the session sandbox. Next: when it ends, judge blind with the kit, apply the repeat rule, export, compare against web-4 cost. Follow-up fix: the starter launcher swallows the launch cause, and sessionBrowser hands the full Chromium that dies in the sandbox. Then the second docs stage and the dev to main release PR (needs approval).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
