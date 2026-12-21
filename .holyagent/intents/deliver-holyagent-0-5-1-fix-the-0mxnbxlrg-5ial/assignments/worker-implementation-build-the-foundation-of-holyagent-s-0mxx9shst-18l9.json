@@ -1,0 +1,88 @@
+{
+  "id": "assignment-0mxx9shst-18l9",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the council foundation",
+    "kind": "writer"
+  },
+  "slug": "build-the-foundation-of-holyagent-s",
+  "objective": "Build the foundation of HolyAgent's optional council: the settings, member eligibility, the setup question, member model resolution and the structured records. The council lets a user who has more than one subscription use models of other integrations (Claude Code, Codex, Pi), each run in its own harness, in three roles: delegate (does the work), review (checks it) and opine (helps decide direction); a member never becomes root and never dispatches. The maintainer's rule: \"tudo que depende de outra assinatura é completamente opcional\", \"o usuário tem que pedir primeiro\". This Assignment builds only the foundation; the cross-harness launcher and the instruction text come in later Assignments on the same branch and will use what you build, so keep the types and command names clear and documented.",
+  "state": "Running",
+  "scope": [
+    "Settings in packages/core/src/config/schema.ts and settings.ts: a council group with council.enable (default false) and council.members, a list of {integration, roles?} where integration is one of the integrations in packages/core/src/config/integrations.ts and roles is a non-empty subset of delegate, review, opine (absent means all three); duplicate integrations refused at decode. No model field.",
+    "Who turns it on, the maintainer's decision: council.enable turns on only from the user's global settings; a repository's .holyagent/config.json never turns it on by itself, though it may turn it off. Look at USER_ONLY and FINAL_OFF in packages/core/src/config/load.ts for the existing mechanisms and pick the one that gives exactly this, with tests for project-true-with-user-unset (off), user-true (on), user-true-with-project-false (off).",
+    "Eligibility: a member counts only when its integration is enabled ({integration}.enable) and logged in, and never when it is the integration the session's root runs in. Pi has a readiness check (packages/runtime/src/pi/readiness.ts); Codex and Claude login checks are new: confirm their non-interactive login-status commands in current documentation (cite URL and date) and run them through Bun Shell. holyagent doctor and setup status report each ineligible member with the reason and skip it.",
+    "Setup: the setup flow asks the council question only when at least one eligible member exists (enable or not, and the roles of each member), recorded like the other settings (packages/runtime/src/setup/gaps.ts, packages/runtime/src/cli/setup.ts); with no eligible member nothing is asked. The agent changes these settings only with the user's permission (R-SETTINGS-PERMISSION already says so).",
+    "Member model, the maintainer's decision \"o que estiver configurado\": a member's model is what that integration has configured for the equivalent role, with no new map: delegate uses the row of the Assignment's roleTask, review the matching Reviewer.* row, opine the root row; Claude Code resolves through its tiers (packages/core/src/domain/route.ts), Pi through pi.routes and its provider settings (whatever providers the user configured, openai-codex included), Codex through CODEX_ROUTES (packages/core/src/pi/codex/routes.ts). Expose the resolved members as their own list in the plan and dispatch output when the council is on (routing candidates are filtered by host in packages/core/src/routing/selection.ts, so keep members separate from routing.candidates).",
+    "Records: a CouncilStep schema {member, role, launch (the existing host-neutral IntendedLaunch in route.ts), startedAt, finishedAt?, outcome: accepted|rejected|failed|stopped, result} as an optional council list on Assignment (assignment.ts) and on Intent (intent.ts, for opine steps that set direction outside an Assignment). Records without the field still decode. Steps are added only through a CLI command (for example `assignment council <id> --input <step>` and `intent council <id> --input <step>`); the Intent's council list only grows through that command. Mark the command in packages/runtime/src/native/catalog.ts the way other commands are.",
+    "Docs: docs/settings.md, docs/state.md, docs/routing.md and docs/agent-cli-output.md where these change."
+  ],
+  "constraints": [
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "Validation runs in CI: locally, run only the targeted tests of what you change, showing a new test fails before the change and passes after; leave the full suite, `mise run verify` and repo-wide lint, type-check and format checks to CI. Run `bunx --no-install mise run build` after changing plugin, skill or instruction sources, because the generated plugin is committed and its sync test fails without a rebuild; run `bunx --no-install mise run fmt` on files you changed so CI's format check passes.",
+    "Follow AGENTS.md (Effect and Effect Schema at boundaries with onExcessProperty error, Bun APIs and Bun Shell, JSDoc on exported symbols, tagged errors, Elysia-style naming and tests). Its rules are the repository's and bind this work.",
+    "Make no commits, pushes or branch changes and no edits under .git or .holyagent; report every changed path, because the root commits.",
+    "Bun 1.5 and mise may be missing from PATH; the launch message names the folder that holds them."
+  ],
+  "criteria": [
+    {
+      "text": "council.enable and council.members decode with the stated shape and defaults, appear in a settings group with descriptions, and refuse duplicates and unknown fields.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "council.enable is on only when the user's global settings turn it on; a project file never turns it on and can turn it off, proven by tests.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Eligibility checks enable, login and not-the-root's-integration, with Codex and Claude login commands confirmed in cited documentation; doctor and setup status report and skip ineligible members.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Setup asks the council question only when an eligible member exists and records the answers like other settings.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each member's model resolves from its integration's configured route for the equivalent role, shown as a separate list in plan and dispatch output when the council is on.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "CouncilStep records live on Assignment and Intent, are written only by CLI commands, and older records without them still decode.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Each behavior has a test that fails without it; targeted tests pass.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Docs describe the settings, records and output, and nothing beyond the foundation (no launcher, no instruction text) is built.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "."
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T12:47:36.989Z"
+  },
+  "createdAt": "2026-12-21T12:47:36.989Z"
+}
