@@ -250,6 +250,9 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content",
       "Pointer targets are at least 24 by 24 px, including shapes on charts and dials",
       "where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px",
+      "the work also fills the viewport's height",
+      "Judge the design system on its quality as well as its consistency",
+      "A page or route has a short entry transition when it loads or the route changes",
     ])
       expect({ rule, stated: rules.includes(rule) }).toEqual({ rule, stated: true })
     const captures = section("Capture checklist")
@@ -257,8 +260,12 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "a phone capture mid-scroll with the fixed chrome in place",
       "a keyboard drag sequence frame with its preview showing",
       "the main task mid-gesture with the work object and its source both in view",
+      "the unscrolled view at a desktop viewport of 1440 by 900",
+      "a frame partway through the entry transition of a load",
     ])
       expect({ frame, asked: captures.includes(frame) }).toEqual({ frame, asked: true })
+    // A product UI gets a route entry transition, so no rule forbids page-load motion.
+    expect(web).not.toContain("no page-load choreography")
     // The scan at every size is the design core's accessibility rule, stated once.
     expect(web).toContain("automated accessibility scan, run it at every size")
   })
