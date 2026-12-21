@@ -1,0 +1,53 @@
+{
+  "id": "assignment-0mxxkqejb-ym3u",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Worker.implementation",
+    "kind": "writer"
+  },
+  "slug": "repair-the-two-blockers-and-seven",
+  "objective": "Repair the two blockers and seven findings of the independent review of PR #426 (instruction cost) in all six families, resumed on the original writer.",
+  "state": "Ready",
+  "scope": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests",
+    "docs"
+  ],
+  "constraints": [
+    "Validation runs in CI; run only targeted tests locally.",
+    "No version-control writes."
+  ],
+  "criteria": [
+    {
+      "text": "Blockers 1 and 2 of the review are resolved in every family with no remaining contradiction",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Findings 3 to 9 are addressed or answered",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Targeted instruction, coverage and plugin tests pass after the rebuild",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests",
+    "docs",
+    "packages/integrations"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxxjovut-4smz",
+  "createdAt": "2026-12-21T17:53:55.223Z"
+}
