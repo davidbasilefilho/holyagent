@@ -16,6 +16,8 @@ export interface GroupRubricSource {
   readonly version: string
   readonly scaleAnchors: Readonly<Record<0 | 500 | 1000, string>>
   readonly criteria: ReadonlyArray<Criterion>
+  /** A paragraph printed under a group's heading, by group id, for what the group's judge checks. */
+  readonly groupNotes?: Readonly<Record<string, string>>
 }
 
 /**
@@ -40,9 +42,11 @@ export const renderGroupRubric = (rubric: GroupRubricSource, groups: ReadonlyArr
       const spanned = group.criteria.flatMap((id) =>
         rubric.criteria.filter((criterion) => criterion.id === id),
       )
+      const note = rubric.groupNotes?.[group.id]
       return [
         `### ${group.id} (${group.label}): ${spanned.length} criteria`,
         "",
+        ...(note === undefined ? [] : [note, ""]),
         ...spanned.flatMap((criterion) => [
           `#### ${criterion.id} (${criterion.label})`,
           "",
