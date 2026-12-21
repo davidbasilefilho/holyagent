@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mxxdow3a-lcb1",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security reviewer of the council launcher repair (round 2)",
+    "kind": "reader"
+  },
+  "slug": "review-the-repair-of-the-council",
+  "objective": "Review the repair of the council launcher's security findings in /home/user/holyagent-council-launcher, range 841a59edf..acd7d66a1 (diff without generated dist: /tmp/claude-0/s/524566509227/scratchpad/council-fix2-final.diff), against the round-1 findings ledger: [blocking 1] project .claude/settings.json apiKeyHelper and env run in a Claude member under --safe-mode, fix claimed: --setting-sources user on every Claude role plus --disallowedTools mcp__* on review and opine; [blocking 2] an aborted CLI orphans the detached member, fix claimed: endingOnSignals kills the process group, removes the temp checkout, exits 130/143/129; [3] setsid descendants survive the group kill, kept as a documented limit; [4] Pi delegate unsandboxed by default, fix claimed: Pi defaults to review and opine; [5] Codex delegate can write tmp, fix claimed: exclude_tmpdir_env_var and exclude_slash_tmp; [6] read-only reach plus full env plus stored answers, fix claimed: clean HEAD checkout for read-only roles, trimmed member environment (harness prefixes, plus AWS_* when CLAUDE_CODE_USE_BEDROCK is set and Google/Vertex variables when CLAUDE_CODE_USE_VERTEX is set), docs on remaining reach; [7] PATH lookup with a repo cwd, fix claimed: strict lookup on absolute PATH entries outside the project; [8] diff-file containment and unbounded buffers, fix claimed: unified-diff check, per-stream cap with truncation, Pi --no-context-files and --no-approve. For each ledger item say fixed, partially fixed or open with a source trace, and report any new vulnerability the repair introduced (for example in the signal handler, the temp checkout lifecycle, the environment filter's case handling, or the output cap). The prior round's report is /tmp/claude-0/s/524566509227/scratchpad/report-sec.md.",
+  "state": "Running",
+  "scope": [
+    "Read-only review: no edits.",
+    "Only the range above and the code it calls; the base council feature was reviewed in round 1."
+  ],
+  "constraints": [
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "Validation runs in CI: run locally only targeted tests you need to confirm a finding (council-command, council-run, process-output); leave the full suite to CI.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/."
+  ],
+  "criteria": [
+    {
+      "text": "Each round-1 ledger item is marked fixed, partially fixed or open with a source trace on the reviewed head.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Any new vulnerability the repair introduces is reported with a reproduction or source trace and a severity.",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "ledger",
+    "new findings",
+    "checks-run"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxxd74ry-youm"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T14:36:47.350Z"
+  },
+  "createdAt": "2026-12-21T14:36:47.350Z"
+}
