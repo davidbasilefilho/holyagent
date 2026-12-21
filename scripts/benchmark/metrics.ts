@@ -260,15 +260,20 @@ const add = (to: ModelSpend, from: ModelSpend): ModelSpend => ({
 
 /**
  * Starts reading a session's stream. The tokens and the cost come from the last result event's
- * per-model table, which covers every model the session used, subagents included; a session that
- * wrote no result (one stopped by its time limit) is summed from its assistant messages instead,
- * each message once, with no cost. A subagent is spawned by a `task_started` event of kind
- * `local_agent`, and it finishes by a `task_notification` (a background agent) or by the result of
- * the tool call that started it (a foreground one).
+ * per-model table, which covers every model the session used, subagents included (both are
+ * cumulative); the turns and the wall time are the sums over every result, since each resumption's
+ * result counts only its own stretch; a session that wrote no result (one stopped by its time
+ * limit) is summed from its assistant messages instead, each message once, with no cost. A subagent
+ * is spawned by a `task_started` event of kind `local_agent`, and it finishes by a
+ * `task_notification` (a background agent) or by the result of the tool call that started it (a
+ * foreground one).
  */
 export const createMetricsReader = (): MetricsReader => {
   let result: typeof ResultEvent.Type | undefined
   let results = 0
+  // Each resumption ends with a result that counts only its own stretch of turns and of wall time.
+  let turns = 0
+  let wallMs: number | null = null
   const messages = new Map<string, { model: string; spend: ModelSpend; event: number }>()
   const tasks: Array<Task> = []
   // For the phases: the event each vision first showed in, and the events of each kind.
@@ -287,6 +292,8 @@ export const createMetricsReader = (): MetricsReader => {
       if (Option.isSome(final)) {
         result = final.value
         results += 1
+        turns += final.value.num_turns ?? 0
+        if (final.value.duration_ms !== undefined) wallMs = (wallMs ?? 0) + final.value.duration_ms
         return
       }
       const assistant = assistantEvent(event)
@@ -401,9 +408,9 @@ export const createMetricsReader = (): MetricsReader => {
         models,
         tokens: summed,
         costUsd: result?.total_cost_usd === undefined ? null : amount(result.total_cost_usd),
-        turns: amount(result?.num_turns),
+        turns: amount(turns),
         wakes: Math.max(0, results - 1),
-        durationMs: result?.duration_ms === undefined ? null : amount(result.duration_ms),
+        durationMs: wallMs === null ? null : amount(wallMs),
         apiMs: result?.duration_api_ms === undefined ? null : amount(result.duration_api_ms),
         subagents: {
           spawned: tasks.length,

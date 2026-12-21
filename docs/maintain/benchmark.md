@@ -141,7 +141,7 @@ The command refuses a version that is already published (its file is there and i
 A run folder also holds `metrics.json`, written once just before the manifest. It is read from the session's stream into numbers, model ids, tool names and enums, never text (no prompt, answer, command, path or tool input):
 
 - the spend of each model (input, output, cache write and cache read tokens, and the cost the session reported for it), subagents' models included, and their sum
-- the session's cost, turns, wall time and API time, and `wakes`, the results the session wrote after its first (each wakes the main agent)
+- the session's cost, turns, wall time and API time, and `wakes`, the results the session wrote after its first (each wakes the main agent). Each result counts only the stretch since the last one, so the turns (and the manifest's) and the wall time are summed over every result, while the cost and the API time are cumulative and read from the last. A round recorded before this rule kept the last result's turns and wall time: `2026-12-web-4` was recomputed from its streams, and `2026-12-web-3` (`wakes` 6 and 4) still undercounts, as may `2026-12-web-1` and `-2`, which have no `metrics.json`
 - subagents: spawned, completed, failed, stopped and unfinished (started and never seen to end), and how many of each type
 - permission denials, in total and by tool
 - idle gaps: stretches of a minute or more in which the stream carried nothing, their number, total and the longest, from the stream file's size sampled every five seconds (so a gap is known to within a few seconds)

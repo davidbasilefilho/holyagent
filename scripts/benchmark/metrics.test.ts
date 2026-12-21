@@ -101,6 +101,21 @@ describe("what a session's stream measures", () => {
     })
   })
 
+  test("turns and wall time sum over every result, while the cost and API time stay cumulative", () => {
+    const metrics = parseSession(
+      result({ num_turns: 80, duration_ms: 600, duration_api_ms: 500, total_cost_usd: 5 }) +
+        result({ num_turns: 3, duration_ms: 20, duration_api_ms: 500, total_cost_usd: 5 }) +
+        result({ num_turns: 2, duration_ms: 10, duration_api_ms: 520, total_cost_usd: 5.5 }),
+    ).metrics
+    expect(metrics).toMatchObject({
+      turns: 85,
+      durationMs: 630,
+      apiMs: 520,
+      costUsd: 5.5,
+      wakes: 2,
+    })
+  })
+
   test("wakes are the results after the first", () => {
     expect(parseSession(result() + result() + result()).metrics.wakes).toBe(2)
     expect(parseSession(result()).metrics.wakes).toBe(0)
