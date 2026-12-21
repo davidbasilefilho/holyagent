@@ -9,7 +9,7 @@
   },
   "slug": "re-judge-round-2026-12-web-4-blind-with",
   "objective": "Re-judge round 2026-12-web-4 blind with the new judge prompt judge-web-v6 and rubric web-v5: score the two web builds A and B (five Tide visions each), driving the live sites only through the browser-use CLI in the judge kit's browser and reading screenshots with your own vision, and write judge/report.md and judge/scores.json in the shape the prompt asks for.",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [
     "The two sites served by the running judge kit, the composed judge prompt (it embeds the vision briefs and the rubric) and the blinded capture material of each run, at the paths the launch prompt gives",
     "Output only: judge/report.md and judge/scores.json of the scratch round folder the launch prompt names, and screenshots under its shots folder; browser-use writes the trace itself"
@@ -63,7 +63,17 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T15:34:07.596Z"
+    "startedAt": "2026-12-21T15:34:07.596Z",
+    "finishedAt": "2026-12-21T15:38:11.362Z"
+  },
+  "result": "stopped: result: stopped at the maintainer's word: no re-judge of web-4; the next round is judged directly.\n",
+  "usage": {
+    "input": 60,
+    "cacheRead": 2199415,
+    "cacheWrite": 93676,
+    "output": 12765,
+    "calls": 29,
+    "apiEquivalentUsd": 0.722416
   },
   "createdAt": "2026-12-21T15:34:07.596Z"
 }
