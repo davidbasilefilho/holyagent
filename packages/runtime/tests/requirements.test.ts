@@ -134,7 +134,7 @@ describe("requirements tree", () => {
         ],
         stated: [
           "no border, ring or underline outside it",
-          "keeps straight ends instead of curving round the corners of a shape nobody sees",
+          "neither runs past the control toward its container's ends nor curves round the corners of a shape nobody sees",
           "A tooltip sits clear of its control",
           "The keyboard focus ring is the exception",
           "along the edges and baselines that elements share",

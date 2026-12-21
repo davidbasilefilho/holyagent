@@ -6,7 +6,7 @@ description: "Use when building, changing, polishing or reviewing a terminal UI 
 
 # Terminal UI design
 
-Rules for the UI and UX of full-screen terminal apps and line-based tools, judged on text frames and image frames. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why. Terminal behavior that no still shows is a behavior check that Worker.operations runs in a terminal session by interrupting and killing the app.
+Rules for the UI and UX of full-screen terminal apps and line-based tools, judged on text frames and image frames. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task. Terminal behavior that no still shows is a behavior check that Worker.operations runs in a terminal session by interrupting and killing the app.
 
 ## Shared core
 
@@ -119,7 +119,7 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 - One element owns input at a time, and the focused one is visibly marked.
 - A setting with few states (two or three, such as a sort order, a view mode or an on/off option) changes state directly on each press of its key and shows the new state on the item, so a choice that fits one press takes no picker. A picker is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action has its own key, shown in the key bar or the help, and takes one step, not behind a menu or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
+- A frequent action has its own key, shown in the key bar or the help, and takes one step, not behind a menu or a confirmation it does not need; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
 - Ctrl-C always exits, `q` quits where nothing is being edited, `?` shows help sized to the window, and `-h` or `--help` works. (behavior check)
 - Pasted text is text, never commands. (behavior check)
 - A resize reflows every screen. Capture before and after.

@@ -7,7 +7,7 @@ description: "@catalog"
 
 Rules for the UI and UX of pages and web apps, judged on what renders: the visual direction, the systems, the semantics and the capture floor.
 
-The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why.
+The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task.
 
 <!-- design-core -->
 
@@ -45,16 +45,16 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 - Destructive actions are confirmed or undoable. (behavior check)
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, so a choice that fits one press takes no dropdown. A sort button cycles ascending, descending and off.
 - A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
+- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
 - An item with a dropdown menu also opens its actions as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
-- The context menu is an alternative route and never the only one: the visible trigger, the keyboard and long press on touch still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
+- The context menu is an alternative route and never the only one: the visible trigger and the keyboard still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
 
 ### Semantics and input
 
 - Buttons act and links navigate. A control that navigates is a link and one that acts is a button. (behavior check)
 - Icon-only buttons have an accessible label, and a tooltip on hover and focus where a pointer exists.
 - Focus is visible on every interactive element in a keyboard traversal. An outline is never removed without a visible replacement.
-- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it. Where the control has no fill at rest, the indicator keeps straight ends instead of curving round the corners of a shape nobody sees. Symptom: a border outside a hovered or selected control, a tab indicator curving at both ends over the page.
+- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it. Where the control has no fill at rest, the indicator neither runs past the control toward its container's ends nor curves round the corners of a shape nobody sees. Symptom: a border outside a hovered or selected control, a tab indicator curving at both ends over the page.
 - A tooltip sits clear of its control, with a gap, and never touches its edge or a border. The focus ring is the exception to the bounds rule: an outline by design, offset outside.
 - Forms accept paste, use the input type and autofill hint that fit each field, and never block the user. (behavior check)
 - After a failed submit, each error sits inline beside its field and focus moves to the first one. Capture that frame.
@@ -117,7 +117,7 @@ Also capture a keyboard-only focus traversal, each state of the key control, the
 - each popover, menu, sheet and dialog open;
 - a phone capture mid-scroll with the fixed chrome in place;
 - where something drags, a keyboard drag sequence frame with its preview showing;
-- a control at rest, hovered, selected and selected while hovered, with its tooltip showing;
+- a control at rest, hovered (where a pointer exists), selected and selected while hovered, with its tooltip showing;
 - a few-state control before and after one press;
 - where an item has a dropdown menu, its context menu open at the pointer;
 - at phone width, the main task mid-gesture with the work object and its source both in view. <!-- H6: the list is counted by items, not "enough captures" -->

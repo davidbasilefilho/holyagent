@@ -46531,7 +46531,7 @@ description: "Use when building, changing, polishing or reviewing a native deskt
 
 # Desktop design
 
-Rules for the UI and UX of desktop apps, judged on what renders. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why. Apply the shared part and the section of each platform the app ships on; never carry one platform's conventions to another, and keep the native window chrome in every capture.
+Rules for the UI and UX of desktop apps, judged on what renders. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task. Apply the shared part and the section of each platform the app ships on; never carry one platform's conventions to another, and keep the native window chrome in every capture.
 
 ## Shared core
 
@@ -46638,12 +46638,12 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - The app follows the system light or dark theme, accent color, text scale and high-contrast mode. A hard-coded color that breaks high contrast is a defect.
 - Desktop is denser than mobile, but frequent or high-consequence targets get more room.
 - Settings are few, have good defaults, apply immediately and do not duplicate system options.
-- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it. Where the control has no fill at rest, the indicator keeps straight ends instead of curving round the corners of a shape nobody sees. Symptom: a border outside a hovered or selected toolbar button, a sidebar indicator curving at both ends over the window.
+- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it. Where the control has no fill at rest, the indicator neither runs past the control toward its container's ends nor curves round the corners of a shape nobody sees. Symptom: a border outside a hovered or selected toolbar button, a sidebar indicator curving at both ends over the window.
 - A tooltip sits clear of its control, with a gap, and never touches its edge or a border. The focus indicator is the exception to the bounds rule: an outline by design, offset outside.
 - Alignment is checked on every capture along the edges and baselines that elements share: the left and right edges of stacked blocks, the tops of side-by-side panes, and across a row the text baselines and the centers of icons and labels, in the toolbar and title bar as much as the content.
 - An element a few pixels off its neighbors' line is a defect unless the offset is deliberate and visible as such. Measure element boxes where a tool allows instead of trusting the eye.
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each activation and shows the new state on itself, so a choice that fits one click takes no dropdown. A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action sits where it is used and takes one step: a control or shortcut on the item or surface it acts on, not behind a menu, a dialog or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more.
+- A frequent action sits where it is used and takes one step: a control or shortcut on the item or surface it acts on, not behind a menu, a dialog or a confirmation it does not need; a rare or destructive action may take more.
 - An item with a dropdown menu also opens its actions as a context menu: a secondary click on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
 - The context menu is an alternative route and never the only one: the visible trigger, the platform's keyboard route to a context menu and the menu bar still reach the actions, and an area with no actions of its own keeps the system menu (text, fields).
 
@@ -47328,7 +47328,7 @@ description: "Use when building, changing, polishing or reviewing an iOS, iPadOS
 
 # Mobile design
 
-Rules for the UI and UX of phone and tablet apps, judged on what renders. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why. Apply the shared part and the section of each OS the app ships on; never carry one OS's conventions to the other.
+Rules for the UI and UX of phone and tablet apps, judged on what renders. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task. Apply the shared part and the section of each OS the app ships on; never carry one OS's conventions to the other.
 
 ## Shared core
 
@@ -47433,10 +47433,10 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - System-bar and safe-area insets apply once per screen. Backgrounds draw edge to edge, and touch targets stay out of gesture areas. Symptom: content under a bar or doubled padding.
 - Touch targets meet the OS figure below, with the hit area grown around the drawing rather than the drawing enlarged, since a fingertip covers far more than the glyph. Symptom: a checkbox or drag handle whose tappable area is only its small glyph.
 - Gestures supplement visible controls and never replace them.
-- Alignment is checked on every capture along the edges and baselines that elements share: the leading edges of stacked rows, the tops of side-by-side items, and across a row the text baselines and the centers of icons and labels, inside the safe-area insets and again at each size class.
+- Alignment is checked on every capture along the edges and baselines that elements share: the leading edges of stacked rows, the tops of side-by-side items, and across a row the text baselines and the centers of icons and labels, inside the safe-area insets and again at each size class. A selected indicator, such as the pill of a tab bar or segmented control, sits inside its control and shares its edges.
 - An element a few points off its neighbors' line is a defect unless the offset is deliberate and visible as such. Measure element bounds where a tool allows instead of trusting the eye.
 - A control with few states (two or three, such as a sort order, a view mode or an on/off setting) changes state directly on each tap and shows the new state on itself, so a choice that fits one tap takes no menu. A picker is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action sits where it is used and takes one step: a control on the item or screen it acts on, not behind a menu, a sheet or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more.
+- A frequent action sits where it is used and takes one step: a control on the item or screen it acts on, not behind a menu, a sheet or a confirmation it does not need; a rare or destructive action may take more.
 - An item with an overflow or dropdown menu also opens its actions as a context menu on long press: the same actions, anchored at the pressed item or touch point and growing from it. It is an alternative route and never the only one: the visible control and the platform's accessibility actions still reach the actions.
 - Refresh never clears existing content; skeletons are for the cold load only. Capture mid-refresh.
 - Keyboard: "Next" moves through fields, and "Done" on the last dismisses the keyboard and keeps the text. (behavior check)
@@ -47605,7 +47605,7 @@ description: "Use when building, changing, polishing or reviewing a terminal UI 
 
 # Terminal UI design
 
-Rules for the UI and UX of full-screen terminal apps and line-based tools, judged on text frames and image frames. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why. Terminal behavior that no still shows is a behavior check that Worker.operations runs in a terminal session by interrupting and killing the app.
+Rules for the UI and UX of full-screen terminal apps and line-based tools, judged on text frames and image frames. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task. Terminal behavior that no still shows is a behavior check that Worker.operations runs in a terminal session by interrupting and killing the app.
 
 ## Shared core
 
@@ -47718,7 +47718,7 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 - One element owns input at a time, and the focused one is visibly marked.
 - A setting with few states (two or three, such as a sort order, a view mode or an on/off option) changes state directly on each press of its key and shows the new state on the item, so a choice that fits one press takes no picker. A picker is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action has its own key, shown in the key bar or the help, and takes one step, not behind a menu or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
+- A frequent action has its own key, shown in the key bar or the help, and takes one step, not behind a menu or a confirmation it does not need; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
 - Ctrl-C always exits, \`q\` quits where nothing is being edited, \`?\` shows help sized to the window, and \`-h\` or \`--help\` works. (behavior check)
 - Pasted text is text, never commands. (behavior check)
 - A resize reflows every screen. Capture before and after.
@@ -47880,7 +47880,7 @@ description: "Use when building, changing, polishing or reviewing a website or w
 
 Rules for the UI and UX of pages and web apps, judged on what renders: the visual direction, the systems, the semantics and the capture floor.
 
-The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why.
+The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task.
 
 ## Shared core
 
@@ -48013,16 +48013,16 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - Destructive actions are confirmed or undoable. (behavior check)
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, so a choice that fits one press takes no dropdown. A sort button cycles ascending, descending and off.
 - A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
+- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
 - An item with a dropdown menu also opens its actions as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
-- The context menu is an alternative route and never the only one: the visible trigger, the keyboard and long press on touch still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
+- The context menu is an alternative route and never the only one: the visible trigger and the keyboard still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
 
 ### Semantics and input
 
 - Buttons act and links navigate. A control that navigates is a link and one that acts is a button. (behavior check)
 - Icon-only buttons have an accessible label, and a tooltip on hover and focus where a pointer exists.
 - Focus is visible on every interactive element in a keyboard traversal. An outline is never removed without a visible replacement.
-- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it. Where the control has no fill at rest, the indicator keeps straight ends instead of curving round the corners of a shape nobody sees. Symptom: a border outside a hovered or selected control, a tab indicator curving at both ends over the page.
+- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it. Where the control has no fill at rest, the indicator neither runs past the control toward its container's ends nor curves round the corners of a shape nobody sees. Symptom: a border outside a hovered or selected control, a tab indicator curving at both ends over the page.
 - A tooltip sits clear of its control, with a gap, and never touches its edge or a border. The focus ring is the exception to the bounds rule: an outline by design, offset outside.
 - Forms accept paste, use the input type and autofill hint that fit each field, and never block the user. (behavior check)
 - After a failed submit, each error sits inline beside its field and focus moves to the first one. Capture that frame.
@@ -48085,7 +48085,7 @@ Also capture a keyboard-only focus traversal, each state of the key control, the
 - each popover, menu, sheet and dialog open;
 - a phone capture mid-scroll with the fixed chrome in place;
 - where something drags, a keyboard drag sequence frame with its preview showing;
-- a control at rest, hovered, selected and selected while hovered, with its tooltip showing;
+- a control at rest, hovered (where a pointer exists), selected and selected while hovered, with its tooltip showing;
 - a few-state control before and after one press;
 - where an item has a dropdown menu, its context menu open at the pointer;
 - at phone width, the main task mid-gesture with the work object and its source both in view.
@@ -51314,7 +51314,7 @@ description: "Use when building, changing, polishing or reviewing a native deskt
 
 # Desktop design
 
-Rules for the UI and UX of desktop apps, judged on what renders. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why. Apply the shared part and the section of each platform the app ships on; never carry one platform's conventions to another, and keep the native window chrome in every capture.
+Rules for the UI and UX of desktop apps, judged on what renders. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task. Apply the shared part and the section of each platform the app ships on; never carry one platform's conventions to another, and keep the native window chrome in every capture.
 
 ## Shared core
 
@@ -51421,12 +51421,12 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - The app follows the system light or dark theme, accent color, text scale and high-contrast mode. A hard-coded color that breaks high contrast is a defect.
 - Desktop is denser than mobile, but frequent or high-consequence targets get more room.
 - Settings are few, have good defaults, apply immediately and do not duplicate system options.
-- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it. Where the control has no fill at rest, the indicator keeps straight ends instead of curving round the corners of a shape nobody sees. Symptom: a border outside a hovered or selected toolbar button, a sidebar indicator curving at both ends over the window.
+- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it. Where the control has no fill at rest, the indicator neither runs past the control toward its container's ends nor curves round the corners of a shape nobody sees. Symptom: a border outside a hovered or selected toolbar button, a sidebar indicator curving at both ends over the window.
 - A tooltip sits clear of its control, with a gap, and never touches its edge or a border. The focus indicator is the exception to the bounds rule: an outline by design, offset outside.
 - Alignment is checked on every capture along the edges and baselines that elements share: the left and right edges of stacked blocks, the tops of side-by-side panes, and across a row the text baselines and the centers of icons and labels, in the toolbar and title bar as much as the content.
 - An element a few pixels off its neighbors' line is a defect unless the offset is deliberate and visible as such. Measure element boxes where a tool allows instead of trusting the eye.
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each activation and shows the new state on itself, so a choice that fits one click takes no dropdown. A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action sits where it is used and takes one step: a control or shortcut on the item or surface it acts on, not behind a menu, a dialog or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more.
+- A frequent action sits where it is used and takes one step: a control or shortcut on the item or surface it acts on, not behind a menu, a dialog or a confirmation it does not need; a rare or destructive action may take more.
 - An item with a dropdown menu also opens its actions as a context menu: a secondary click on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
 - The context menu is an alternative route and never the only one: the visible trigger, the platform's keyboard route to a context menu and the menu bar still reach the actions, and an area with no actions of its own keeps the system menu (text, fields).
 
@@ -51791,7 +51791,7 @@ description: "Use when building, changing, polishing or reviewing an iOS, iPadOS
 
 # Mobile design
 
-Rules for the UI and UX of phone and tablet apps, judged on what renders. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why. Apply the shared part and the section of each OS the app ships on; never carry one OS's conventions to the other.
+Rules for the UI and UX of phone and tablet apps, judged on what renders. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task. Apply the shared part and the section of each OS the app ships on; never carry one OS's conventions to the other.
 
 ## Shared core
 
@@ -51896,10 +51896,10 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - System-bar and safe-area insets apply once per screen. Backgrounds draw edge to edge, and touch targets stay out of gesture areas. Symptom: content under a bar or doubled padding.
 - Touch targets meet the OS figure below, with the hit area grown around the drawing rather than the drawing enlarged, since a fingertip covers far more than the glyph. Symptom: a checkbox or drag handle whose tappable area is only its small glyph.
 - Gestures supplement visible controls and never replace them.
-- Alignment is checked on every capture along the edges and baselines that elements share: the leading edges of stacked rows, the tops of side-by-side items, and across a row the text baselines and the centers of icons and labels, inside the safe-area insets and again at each size class.
+- Alignment is checked on every capture along the edges and baselines that elements share: the leading edges of stacked rows, the tops of side-by-side items, and across a row the text baselines and the centers of icons and labels, inside the safe-area insets and again at each size class. A selected indicator, such as the pill of a tab bar or segmented control, sits inside its control and shares its edges.
 - An element a few points off its neighbors' line is a defect unless the offset is deliberate and visible as such. Measure element bounds where a tool allows instead of trusting the eye.
 - A control with few states (two or three, such as a sort order, a view mode or an on/off setting) changes state directly on each tap and shows the new state on itself, so a choice that fits one tap takes no menu. A picker is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action sits where it is used and takes one step: a control on the item or screen it acts on, not behind a menu, a sheet or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more.
+- A frequent action sits where it is used and takes one step: a control on the item or screen it acts on, not behind a menu, a sheet or a confirmation it does not need; a rare or destructive action may take more.
 - An item with an overflow or dropdown menu also opens its actions as a context menu on long press: the same actions, anchored at the pressed item or touch point and growing from it. It is an alternative route and never the only one: the visible control and the platform's accessibility actions still reach the actions.
 - Refresh never clears existing content; skeletons are for the cold load only. Capture mid-refresh.
 - Keyboard: "Next" moves through fields, and "Done" on the last dismisses the keyboard and keeps the text. (behavior check)
@@ -51966,7 +51966,7 @@ description: "Use when building, changing, polishing or reviewing a terminal UI 
 
 # Terminal UI design
 
-Rules for the UI and UX of full-screen terminal apps and line-based tools, judged on text frames and image frames. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why. Terminal behavior that no still shows is a behavior check that you run in a terminal session by interrupting and killing the app.
+Rules for the UI and UX of full-screen terminal apps and line-based tools, judged on text frames and image frames. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task. Terminal behavior that no still shows is a behavior check that you run in a terminal session by interrupting and killing the app.
 
 ## Shared core
 
@@ -52079,7 +52079,7 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 - One element owns input at a time, and the focused one is visibly marked.
 - A setting with few states (two or three, such as a sort order, a view mode or an on/off option) changes state directly on each press of its key and shows the new state on the item, so a choice that fits one press takes no picker. A picker is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action has its own key, shown in the key bar or the help, and takes one step, not behind a menu or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
+- A frequent action has its own key, shown in the key bar or the help, and takes one step, not behind a menu or a confirmation it does not need; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
 - Ctrl-C always exits, \`q\` quits where nothing is being edited, \`?\` shows help sized to the window, and \`-h\` or \`--help\` works. (behavior check)
 - Pasted text is text, never commands. (behavior check)
 - A resize reflows every screen. Capture before and after.
@@ -52239,7 +52239,7 @@ description: "Use when building, changing, polishing or reviewing a website or w
 
 Rules for the UI and UX of pages and web apps, judged on what renders: the visual direction, the systems, the semantics and the capture floor.
 
-The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why.
+The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task.
 
 ## Shared core
 
@@ -52372,16 +52372,16 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - Destructive actions are confirmed or undoable. (behavior check)
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, so a choice that fits one press takes no dropdown. A sort button cycles ascending, descending and off.
 - A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
+- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
 - An item with a dropdown menu also opens its actions as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
-- The context menu is an alternative route and never the only one: the visible trigger, the keyboard and long press on touch still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
+- The context menu is an alternative route and never the only one: the visible trigger and the keyboard still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
 
 ### Semantics and input
 
 - Buttons act and links navigate. A control that navigates is a link and one that acts is a button. (behavior check)
 - Icon-only buttons have an accessible label, and a tooltip on hover and focus where a pointer exists.
 - Focus is visible on every interactive element in a keyboard traversal. An outline is never removed without a visible replacement.
-- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it. Where the control has no fill at rest, the indicator keeps straight ends instead of curving round the corners of a shape nobody sees. Symptom: a border outside a hovered or selected control, a tab indicator curving at both ends over the page.
+- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it. Where the control has no fill at rest, the indicator neither runs past the control toward its container's ends nor curves round the corners of a shape nobody sees. Symptom: a border outside a hovered or selected control, a tab indicator curving at both ends over the page.
 - A tooltip sits clear of its control, with a gap, and never touches its edge or a border. The focus ring is the exception to the bounds rule: an outline by design, offset outside.
 - Forms accept paste, use the input type and autofill hint that fit each field, and never block the user. (behavior check)
 - After a failed submit, each error sits inline beside its field and focus moves to the first one. Capture that frame.
@@ -52444,7 +52444,7 @@ Also capture a keyboard-only focus traversal, each state of the key control, the
 - each popover, menu, sheet and dialog open;
 - a phone capture mid-scroll with the fixed chrome in place;
 - where something drags, a keyboard drag sequence frame with its preview showing;
-- a control at rest, hovered, selected and selected while hovered, with its tooltip showing;
+- a control at rest, hovered (where a pointer exists), selected and selected while hovered, with its tooltip showing;
 - a few-state control before and after one press;
 - where an item has a dropdown menu, its context menu open at the pointer;
 - at phone width, the main task mid-gesture with the work object and its source both in view.

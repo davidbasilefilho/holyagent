@@ -6,7 +6,7 @@ description: "Use when building, changing, polishing or reviewing a native deskt
 
 # Desktop design
 
-Rules for the UI and UX of desktop apps, judged on what renders. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task, and a departure says why. Apply the shared part and the section of each platform the app ships on; never carry one platform's conventions to another, and keep the native window chrome in every capture.
+Rules for the UI and UX of desktop apps, judged on what renders. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task. Apply the shared part and the section of each platform the app ships on; never carry one platform's conventions to another, and keep the native window chrome in every capture.
 
 ## Shared core
 
@@ -113,12 +113,12 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - The app follows the system light or dark theme, accent color, text scale and high-contrast mode. A hard-coded color that breaks high contrast is a defect.
 - Desktop is denser than mobile, but frequent or high-consequence targets get more room.
 - Settings are few, have good defaults, apply immediately and do not duplicate system options.
-- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it. Where the control has no fill at rest, the indicator keeps straight ends instead of curving round the corners of a shape nobody sees. Symptom: a border outside a hovered or selected toolbar button, a sidebar indicator curving at both ends over the window.
+- Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it. Where the control has no fill at rest, the indicator neither runs past the control toward its container's ends nor curves round the corners of a shape nobody sees. Symptom: a border outside a hovered or selected toolbar button, a sidebar indicator curving at both ends over the window.
 - A tooltip sits clear of its control, with a gap, and never touches its edge or a border. The focus indicator is the exception to the bounds rule: an outline by design, offset outside.
 - Alignment is checked on every capture along the edges and baselines that elements share: the left and right edges of stacked blocks, the tops of side-by-side panes, and across a row the text baselines and the centers of icons and labels, in the toolbar and title bar as much as the content.
 - An element a few pixels off its neighbors' line is a defect unless the offset is deliberate and visible as such. Measure element boxes where a tool allows instead of trusting the eye.
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each activation and shows the new state on itself, so a choice that fits one click takes no dropdown. A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action sits where it is used and takes one step: a control or shortcut on the item or surface it acts on, not behind a menu, a dialog or a confirmation it does not need. Count the steps of the main flows and cut each one that protects nothing; a rare or destructive action may take more.
+- A frequent action sits where it is used and takes one step: a control or shortcut on the item or surface it acts on, not behind a menu, a dialog or a confirmation it does not need; a rare or destructive action may take more.
 - An item with a dropdown menu also opens its actions as a context menu: a secondary click on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
 - The context menu is an alternative route and never the only one: the visible trigger, the platform's keyboard route to a context menu and the menu bar still reach the actions, and an area with no actions of its own keeps the system menu (text, fields).
 
