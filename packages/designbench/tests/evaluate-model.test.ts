@@ -4,10 +4,18 @@ import {
   EVALUATE_ORDER,
   holdGroup,
   nextOpen,
+  resumeAt,
   visionEntries,
 } from "../src/components/evaluate/model.ts"
-import { mayScore, progressOf, scoredGroups, statusOf } from "../src/shared/evaluation.ts"
-import type { ScoreRow } from "../src/shared/evaluation.ts"
+import { resumeLabel } from "../src/components/evaluate/start.tsx"
+import {
+  mayScore,
+  progressOf,
+  scoredGroups,
+  statusKey,
+  statusOf,
+} from "../src/shared/evaluation.ts"
+import type { ScoreRow, StatusRow } from "../src/shared/evaluation.ts"
 import { GROUP_IDS, HUMAN_GROUP_IDS } from "../src/shared/groups.ts"
 
 const WHO = "39467981"
@@ -112,5 +120,58 @@ describe("scoring a group", () => {
 
   test("adds nothing when the address already names the group", () => {
     expect(holdGroup("look", "look")).toBeUndefined()
+  })
+})
+
+describe("where the control that opens an evaluation takes an evaluator", () => {
+  const entriesOf = (rows: ReadonlyArray<ScoreRow>) => visionEntries(rows, [], WHO, "r")
+  const finished = (vision: number) => HUMAN_GROUP_IDS.map((group) => row(vision, group, "equal"))
+
+  test("starts at the first vision when nothing is scored, and for anyone with no queue", () => {
+    expect(resumeAt(entriesOf([]))).toEqual({ vision: 1, state: "start" })
+    expect(resumeAt([])).toEqual({ vision: 1, state: "start" })
+  })
+
+  test("continues at the vision in progress, even when an earlier one is still to evaluate", () => {
+    const rows = [...finished(1), row(3, "look", "equal"), row(3, "arrangement", "equal")]
+    expect(resumeAt(entriesOf(rows))).toEqual({ vision: 3, state: "continue" })
+  })
+
+  test("continues at the first vision still to evaluate after the finished ones", () => {
+    expect(resumeAt(entriesOf([...finished(1), ...finished(2)]))).toEqual({
+      vision: 3,
+      state: "continue",
+    })
+  })
+
+  test("returns to a vision marked to revisit once nothing else is open", () => {
+    const rows = [1, 2, 3, 4, 5].flatMap(finished)
+    const revisit: StatusRow = {
+      id: statusKey(WHO, "r", "holyagent", 4),
+      evaluator: WHO,
+      round: "r",
+      condition: "holyagent",
+      runId: "holyagent-web-r1",
+      vision: 4,
+      status: "revisit",
+      updatedAt: 1,
+    }
+    expect(resumeAt(visionEntries(rows, [revisit], WHO, "r"))).toEqual({
+      vision: 4,
+      state: "continue",
+    })
+  })
+
+  test("opens an evaluation finished throughout at its first vision to review", () => {
+    expect(resumeAt(entriesOf([1, 2, 3, 4, 5].flatMap(finished)))).toEqual({
+      vision: 1,
+      state: "review",
+    })
+  })
+
+  test("says what it does for each place, with the vision to continue at", () => {
+    expect(resumeLabel({ vision: 1, state: "start" })).toBe("Evaluate")
+    expect(resumeLabel({ vision: 3, state: "continue" })).toBe("Continue at vision 3")
+    expect(resumeLabel({ vision: 1, state: "review" })).toBe("Review evaluation")
   })
 })
