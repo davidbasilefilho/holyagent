@@ -1,0 +1,71 @@
+{
+  "id": "assignment-0mxx9sgkm-7yls",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of version-control in the standalone delivery plugin",
+    "kind": "writer"
+  },
+  "slug": "ship-the-version-control-skill-as-a",
+  "objective": "Ship the version-control skill as a standalone skill in the delivery plugin, beside babysit, for every integration that ships standalone plugins (Claude marketplace plugin, the Codex standalone plugin and Pi's pi-holyagent-skills). The maintainer decided \"Entrar no delivery\" (item B1). Today version-control is root-internal (packages/runtime/src/instructions/claude-5.5/skills/version-control/SKILL.md and the same path in each family of FAMILIES in packages/runtime/src/instructions/families.ts).",
+  "state": "Running",
+  "scope": [
+    "The standalone copy keeps Commits, Branches (cloud-session worktree rule included), Stack plan, PR text and Merging, and drops through holyagent-only markers what needs the root or the CLI: vcs commit and vcs pr mechanics with their identity refusal and .holyagent path rule, the paragraph preferring vcs over git commit, root-rule and approval framing, pushing holyagent/state, Assignments and independent-review wording, and HolyAgent's squash default (the standalone copy says: the repository's merge method, else squash).",
+    "The standalone copy states that it authorizes nothing: merging, force pushes and pushes to a protected or default branch need the user's own words, as the standalone babysit already says.",
+    "Merge-ready is defined in both skills today; make one point to the other inside the delivery plugin instead of two definitions drifting, and give version-control a description with triggers distinct from babysit (before the PR versus after it).",
+    "Behavior changes go through the requirements tree with translations in every family and coverage entries (load the repository's requirements skill; load write-skills for skill text and descriptions). Mark the skill standalone the way existing standalone skills are (OWNED_SKILLS and plugin lists in packages/runtime/src/instructions/skills.ts and the integrations' plugin definitions), and make sure the leak checks (ROOT_DEPENDENCY, foreignSkills) pass on the standalone copy.",
+    "Update docs that list each standalone plugin's skills."
+  ],
+  "constraints": [
+    "The maintainer: \"Keep the process adaptive and without extra ceremony.\"",
+    "Validation runs in CI: locally, run only the targeted tests of what you change, showing a new test fails before the change and passes after; leave the full suite, `mise run verify` and repo-wide lint, type-check and format checks to CI. Run `bunx --no-install mise run build` after changing plugin, skill or instruction sources, because the generated plugin is committed and its sync test fails without a rebuild; run `bunx --no-install mise run fmt` on files you changed so CI's format check passes.",
+    "Follow AGENTS.md (Effect and Effect Schema at boundaries with onExcessProperty error, Bun APIs and Bun Shell, JSDoc on exported symbols, tagged errors, Elysia-style naming and tests). Its rules are the repository's and bind this work.",
+    "Make no commits, pushes or branch changes and no edits under .git or .holyagent; report every changed path, because the root commits.",
+    "Bun 1.5 and mise may be missing from PATH; the launch message names the folder that holds them."
+  ],
+  "criteria": [
+    {
+      "text": "The delivery plugin ships version-control for Claude, Codex and Pi standalone, and its standalone copy holds no root, CLI, Intent, Assignment or holyagent/state text, while the full HolyAgent copy is unchanged in meaning.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The standalone copy says merging, force pushes and pushes to a protected or default branch need the user's words, and uses the repository's merge method, else squash.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Merge readiness has one definition inside delivery that the other skill points to, and the two descriptions have distinct triggers.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Requirements, every family's translation and coverage entries change together; the leak checks and the generated-plugin sync pass after `mise run build`; targeted tests pass.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Docs listing standalone plugin contents are updated, and nothing outside B1 changes.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "."
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-21T12:47:35.399Z"
+  },
+  "createdAt": "2026-12-21T12:47:35.399Z"
+}
