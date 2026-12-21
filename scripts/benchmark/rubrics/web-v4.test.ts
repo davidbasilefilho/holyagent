@@ -14,11 +14,12 @@ const rubric = renderWebV4GroupRubric(GROUPS)
 const section = (id: string) => rubric.slice(rubric.indexOf(`### ${id} (`)).split("\n### ")[0] ?? ""
 
 describe("the web-v4 rubric", () => {
-  test("is the web type's current rubric, scored by group, and keeps the criterion ids, order and groups", () => {
-    expect(web.rubric.version).toBe("web-v4")
-    expect(web.rubric.scoredBy).toBe("group")
-    expect(web.rubric.criteria).toBe(CRITERIA_V4)
-    expect(web.rubric.render(GROUPS)).toBe(rubric)
+  test("is the web type's first earlier rubric, scored by group, and keeps the criterion ids, order and groups", () => {
+    const [earlier] = web.earlierRubrics
+    expect(earlier?.version).toBe("web-v4")
+    expect(earlier?.scoredBy).toBe("group")
+    expect(earlier?.criteria).toBe(CRITERIA_V4)
+    expect(earlier?.render(GROUPS)).toBe(rubric)
     expect(CRITERIA_V4.map((criterion) => criterion.id)).toEqual([...CRITERION_IDS])
     expect(GROUPS.map((group) => group.id)).toEqual([
       "look",
@@ -84,8 +85,8 @@ describe("the web-v4 rubric", () => {
 })
 
 describe("the judge-web-v5 prompt", () => {
-  test("is the web type's judge prompt, pinned with its own hash, and embeds the web-v4 render verbatim", async () => {
-    expect(web.judgePromptVersion).toBe("judge-web-v5")
+  test("is an earlier judge prompt, still pinned with its own hash, and embeds the web-v4 render verbatim", async () => {
+    expect(web.judgePromptVersion).not.toBe("judge-web-v5")
     const prompt = await Effect.runPromise(loadPrompt("judge-web-v5"))
     expect(prompt.hash).toBe(PINNED_HASHES["judge-web-v5"] ?? "")
     expect(PINNED_HASHES["judge-web-v5"]).not.toBe(PINNED_HASHES["judge-web-v4"])

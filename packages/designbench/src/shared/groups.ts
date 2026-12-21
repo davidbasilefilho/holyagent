@@ -32,7 +32,7 @@ export const GROUPS = [
     label: "Layout",
     criteria: ["composition", "layout", "spacing", "hierarchy", "placement", "density"],
     counts:
-      "Where things go: one clear focal point and a reading order that follows the task, aligned edges, even spacing, an obvious ranking of what matters, controls sized and placed where you need them, and a density that fits the job, with the desktop screen used: no sparse view, narrow column, empty band or wasted space left over, whatever the page is about.",
+      "Where things go: one clear focal point and a reading order that follows the task, aligned edges, even spacing, an obvious ranking of what matters, controls sized and placed where you need them, and a density that fits the job: one desktop screen shows much of the task, with small gaps between and around items (no tall gaps between rows or sections, no oversized padding, no empty band below the content), whatever the page is about.",
   },
   {
     id: "adapts",
