@@ -122,7 +122,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #396, #397, #398, #402 (public Codex marketplace of the standalone plugins, squash 1b4550ac5). Open: #399 (designbench right-button area drag; merge held until the rating panel fixes land on it), #400 (person rates four groups worded for what a person sees, Brief judge-only, four-group export), #401 (version-control standalone in delivery, review findings fixed). In progress: rating panel fixes on #399, council foundation (settings user-only). The web-4 human evaluation is still in progress (no analysis until the maintainer says done). Next for the council: cross-harness launcher with security review, instruction text. Then round web-5, then the release PR dev to main for the maintainer's yes. Undecided and not built: ideas 2 and 4, JSON Schemas, reconcile rebuild, round 4 defects 2 to 4. Installed 0.5.1 plugin cannot decode records with dispatchedTier; use the CLI from dev source (worktree holyagent-dev-cli).",
+  "status": "Merged into dev: #402 (Codex marketplace), #400 (designbench brief group judge-only). Open: #399 (designbench annotate toggle, one-button pick and draw, note editing; CI running), #401 (version-control in the delivery plugin; dev merged in, CI running). Council foundation committed on feat/council (1efb4523b), under code review before push and PR. Next: merge #399 and #401 when green, push the council PR, council wave 2 (launcher and instruction text), then web-5 and the dev to main release PR for the maintainer's yes. No analysis of web-4 human scores until the maintainer says he is done.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
