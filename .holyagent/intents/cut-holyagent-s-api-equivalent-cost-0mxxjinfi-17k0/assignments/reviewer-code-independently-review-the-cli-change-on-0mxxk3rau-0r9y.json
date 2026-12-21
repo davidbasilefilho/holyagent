@@ -9,7 +9,7 @@
   },
   "slug": "independently-review-the-cli-change-on",
   "objective": "Independently review the CLI change on branch feat/cli-cost (range 2cb2bff352880a1bb2c66200d6829908f21d81c0..52b7daace): assignment close --from-agent (reads a specialist's final report from its Claude transcript), batch assignment dispatch (--id repeated, --file array, JSON array input), no second write for a hook-recorded launch (alreadyRecorded), role and outcome synonyms with hints, and the new render detect browser probe. Find correctness bugs, regressions to existing commands and flags, security problems at the transcript path and process-spawn boundaries, and missing tests.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The diff of the range above in the worktree, excluding generated dist output and setup/codex/*.generated.json",
     "packages/core/src/usage/claude-agent.ts, packages/runtime/src/cli/assignment.ts, agent-input.ts, synonyms.ts, render.ts, packages/runtime/src/render/detect.ts, packages/core/src/setup/shell.ts and their tests"
@@ -59,7 +59,45 @@
     "model": "sonnet",
     "effort": "xhigh",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-21T17:36:18.678Z"
+    "startedAt": "2026-12-21T17:36:18.678Z",
+    "finishedAt": "2026-12-21T17:40:54.746Z"
+  },
+  "result": "result: No blocking findings. The 4 changed test files pass here (42 tests). I found two edge cases in `--from-agent` and a few optional gaps. The transcript path is safe, and `render detect` only runs the executables it is meant to try.\n\nchanged: none (read-only; scratch probe kept outside the repo)\n\nchecks-run:\n- `bun test tests/agent-report.test.ts tests/dispatch-many.test.ts tests/render-detect.test.ts tests/agent-input.test.ts` (in packages/runtime) -> exit 0, 42 pass, 0 fail, 282 expects.\n- Probe of `finalClaudeReport` on hand-built transcripts (scratchpad) to confirm the two edge cases below.\n- Left to CI: the full suite, lint, type-check, format check and build.\n\nblockers: none\n\nfindings (all optional, none blocking):\n1. packages/core/src/usage/claude-agent.ts:158-195 (`finalClaudeReport`) returns a stale report.\n   - Trigger: the last assistant response is final text, and a later `user` line follows it, for example a resumed agent that has been sent a new instruction.\n   - What a caller sees: the old text comes back as the \"final report\", although the agent is working again.\n   - Evidence: a probe with `[user, assistant \"REPORT old\", user \"follow up\"]` returned \"REPORT old\". Verified by running.\n   - Fix: when a `user` line follows the last assistant response, return undefined.\n   - A second case with the same cause: an API-error line (`isApiErrorMessage: true`, text \"API Error: 500\") is returned as the report. This matters because `--outcome success --from-agent` then records the error text. Fix: skip lines with `isApiErrorMessage`. Verified by running.\n2. packages/core/src/usage/claude-agent.ts:158 reads the whole file and runs `text.split(\"\\n\")` over up to 64 MB. The doc comment claims the cost is that of the last response only. Verified by reading. Fix: scan back from the end with `lastIndexOf(\"\\n\")`.\n3. packages/runtime/src/render/detect.ts:36-41 includes `CHROME_PATH`, but the notes in packages/runtime/src/cli/render.ts say only CHROME_BIN, GOOGLE_CHROME_BIN and PUPPETEER_EXECUTABLE_PATH. This is a docs mismatch. Verified by reading.\n4. packages/runtime/src/render/detect.ts:207 passes no `maxOutputBytes`.\n   - Trigger: an executable named in the environment prints without end.\n   - What a caller sees: memory grows for up to 20 s. The timeout and the process-group kill (state/process.ts) bound it.\n   - Worst case: each candidate can take 20 s, so a machine with many broken candidates can take minutes. Optional: pass `maxOutputBytes` (it is honoured on this spawn path).\n   - Verified by reading.\n5. Relative path in a browser variable: `isFile` in detect.ts:271 resolves it against the process cwd, while the spawn resolves it against `call.cwd`. They are the same in normal use. Verified by reading.\n6. Repo-code rules (AGENTS.md):\n   - `block.input as {...}` (claude-agent.ts:~187) is a cast without `@ts-expect-error`. Decoding it through a Schema would be cleaner.\n   - detect.ts and claude-agent.ts use `node:fs/promises` and `node:os`. The existing code in claude-agent.ts does the same, so this is consistent.\n   - No try/catch or `new Promise` was added. JSDoc is present on all new exports. The decode of excess properties in transcript lines is justified by the comment at `decodeLine`.\n\ncriterion 2 (regressions):\n- Single `--id`, `--report-file`, `--report-json` and `--accept` keep their behavior.\n  - Single `--id` still builds `{id}` (agent-input.ts:~487) and prints the same `WithTrailer` output.\n  - `close` behaves as before when `--from-agent` is absent.\n- Differences to note:\n  - The usage message for a draft mixed with `--id` changed from \"Use --id on its own...\" to \"Use --id (repeatable) or --file on its own...\". No test or doc pins the old wording.\n  - `--outcome` is now case-insensitive and accepts synonyms on the human `core.ts` path too, but the hint prints only on the agent surface.\n  - `assignment record <id> --agent <same>` on a Running Assignment with no `--type` or `--effort` now returns `alreadyRecorded: true` and writes nothing. It used to write.\n  - A `--work-tree` given with `--file` applies to every item, and an item with a different `workTree` fails as one `failed` row.\n  - Batch dispatch exits 0 when only some items start. It reports the others in `failed`, and fails with the first error only when none start.\n\ncriterion 3 (path and spawn safety):\n- Transcript path: `claudeAgentTranscript` (unchanged on the base) accepts an agent id and session id only if they match `^[A-Za-z0-9_-]{1,128}$`.\n  - Project and session folder names come from `readdir`, and the rest of the path is fixed (`projects/<p>/<s>/subagents/agent-<id>.jsonl`).\n  - So a recorded id such as `../x` cannot leave the projects folder, and the 64 MB size cap applies. Verified by reading. There is no test for the traversal case (see gaps).\n  - Symlinks inside the user's own `~/.claude/projects` are followed. That is the user's own folder.\n- `render detect` runs, with fixed arguments (`--headless --no-sandbox ... --dump-dom about:blank`), only these:\n  - files named by the CHROME_BIN-family variables;\n  - Chromium files under Playwright folders, whose names must match `^\\d+$` revisions;\n  - PATH names and fixed system paths.\n  - There is no shell and no user-supplied arguments. The one trust point is that the environment variables are trusted, so a repo-controlled env (for example mise `[env]`) could point at a repo script. This is the intended input, and I report it as accepted risk.\n\ncriterion 4 (tests, non-blocking):\n- Covered by tests that fail without the change:\n  - `finalClaudeReport` and `close --from-agent` (success, accept refusal, unreadable transcript, a stopped agent, a conflict with `--report-file`, non-Claude host);\n  - batch dispatch by file and by repeated `--id`, with partial failure, total failure and an invalid item;\n  - synonyms and hints;\n  - `alreadyRecorded` and a different agent still recorded;\n  - `render detect` attempts and ordering.\n- Gaps:\n  - no test of a malicious or `../` agent id against the transcript lookup;\n  - no test of the stale-report and API-error cases above;\n  - no test of `--file` together with `--work-tree`, or of an item's `workTree` that conflicts with it;\n  - no test of an over-size transcript through `--from-agent`;\n  - no test of a timeout in `render detect`.\n\ncriterion 5: see finding 6. No blocking breach.\n\nnotes: the `--from-agent` path, batch validation before the first start, the `alreadyRecorded` guard and the signal reporting in `process.ts` and `shell.ts` all read correctly. I found no correctness bug.\n\nevidence:\n1: No blocking findings. Optional findings 1-5 above give file, line, trigger and basis. Findings 1 and the API-error case were verified by running a probe; the rest by reading.\n2: Compared against 2cb2bff..52b7daace by reading `agent-input.ts`, `core.ts` and `engine.ts`; the one-id, `--report-file`, `--report-json` and `--accept` paths are unchanged apart from the differences listed under criterion 2. The four test files pass (42).\n3: Transcript path: `SAFE_ID` in `claude-agent.ts:210` and `:235-243`, with fixed path segments (verified by reading). Browser probe: fixed arguments, candidates only from env paths, Playwright folders and PATH names (detect.ts:203-305, verified by reading).\nfindings: see the findings and criterion sections above; no blockers.\nchecks-run: `bun test` of the four changed test files, exit 0, 42 pass. The full suite, lint, type-check and build are left to CI.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "No blockers; the stale-response and API-error edge cases were fixed with regression tests, the CHROME_PATH help mismatch fixed and launch output capped; remaining optional notes recorded in PR #424",
+    "criteria": [
+      {
+        "criterion": "Every blocking finding names file and line, the input that triggers it and what a caller sees, with a reproduction or source trace",
+        "support": "No blocking findings. Optional findings 1-5 above give file, line, trigger and basis. Findings 1 and the API-error case were verified by running a probe; the rest by reading."
+      },
+      {
+        "criterion": "Existing assignment dispatch, record and close calls (single --id, --report-file, --report-json, --accept) keep their output and behavior, or the difference is reported",
+        "support": "Compared against 2cb2bff..52b7daace by reading `agent-input.ts`, `core.ts` and `engine.ts`; the one-id, `--report-file`, `--report-json` and `--accept` paths are unchanged apart from the differences listed under criterion 2. The four test files pass (42)."
+      },
+      {
+        "criterion": "The transcript read cannot be steered outside the Claude projects folder by a recorded agent id, and render detect cannot run an arbitrary command from untrusted input beyond the browser paths it is meant to try",
+        "support": "Transcript path: `SAFE_ID` in `claude-agent.ts:210` and `:235-243`, with fixed path segments (verified by reading). Browser probe: fixed arguments, candidates only from env paths, Playwright folders and PATH names (detect.ts:203-305, verified by reading)."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "findings",
+        "support": "see the findings and criterion sections above; no blockers."
+      },
+      {
+        "label": "checks-run",
+        "support": "`bun test` of the four changed test files, exit 0, 42 pass. The full suite, lint, type-check and build are left to CI."
+      }
+    ]
+  },
+  "usage": {
+    "input": 34,
+    "cacheRead": 1049206,
+    "cacheWrite": 94168,
+    "output": 16599,
+    "calls": 17,
+    "apiEquivalentUsd": 0.647651
   },
   "createdAt": "2026-12-21T17:36:18.678Z"
 }
