@@ -1,0 +1,65 @@
+{
+  "id": "assignment-0mxyo2ksj-ij0e",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "instruction requirements writer",
+    "kind": "writer",
+    "focus": "HolyAgent's design skills"
+  },
+  "slug": "cut-the-api-calls-visual-work-spends-in",
+  "objective": "Cut the API calls visual work spends in its check-and-fix loop without lowering the quality bar. Evidence: in benchmark round 2026-12-web-5 the HolyAgent root spent about 17 of its 55 API calls (baseline: about 6 of 45) in an audit loop at the end: it captured one width or state, wrote a one-off fix script, ran it, rechecked, and repeated (`fix1.mjs` to `fix19.mjs`, an audit at 18 widths). The maintainer's diagnosis, verbatim: \"o problema são as chamadas, não o tamanho do prompt. o prompt estimula chamadas a mais do que precisam / tem que arrumar sem perder a essência do holyagent\". Anthropic's Opus 5.6 guide also advises a round limit for pages and charts (\"two rounds max\"). Add one requirement in packages/runtime/src/instructions/requirements/design-core/core.md (next to R-DESIGN-SCALE, which it complements; refer by id) and translate it into every family in FAMILIES, following the repository's `requirements` skill (.claude/skills/requirements/SKILL.md): visual checking runs in passes; each pass captures every required size and state in one scripted run, collects every finding first and fixes them together, then the next pass recaptures only what those fixes can affect; stop after two passes unless a blocking defect remains open, which gets a focused pass of its own. Keep the full capture set, the checklist, the hover-diff and critique rules and acceptance as they are: what changes is batching and the stop rule, not what is checked. If a platform skill (web, mobile, desktop, tui) or the dev-server skill states the capture loop in a way that contradicts it, align that sentence by reference to the new id.",
+  "state": "Running",
+  "scope": [
+    "packages/runtime/src/instructions/ (requirements, every listed family's files, coverage.ts)",
+    "the generated output `mise run build` rewrites"
+  ],
+  "constraints": [
+    "Follow AGENTS.md and the requirements skill: one owner per rule, unique R- id, each family translated per its guide.md, coverage entries with a phrase specific to the rule.",
+    "Keep it to one or two sentences per family file; no new mandatory steps beyond the batching and the stop rule.",
+    "Validation runs in CI; run locally only the targeted instruction tests (mirror, id coverage, requirements, plugin text and session-start budget tests) and `bunx --no-install mise run build` (mise is at /tmp/claude-0/s/524566509227/scratchpad/bin; put it first on PATH).",
+    "Make no git commits, checkouts or edits under .git/ or .holyagent/; report changed paths and write a sources-only diff to /tmp/claude-0/s/524566509227/scratchpad/capture-passes-sources.diff."
+  ],
+  "criteria": [
+    {
+      "text": "One new requirement id in design-core/core.md states pass-based capture (one scripted run per pass for every required size and state, all findings fixed together, recapture only what fixes affect) and a two-pass stop unless a blocking defect remains",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every family translates the id per its guide.md and REQUIREMENT_COVERAGE covers it in each family",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The capture set, the checklist, hover-diff, critique and acceptance rules are unchanged in what they check",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Targeted instruction tests pass and the rebuilt output is included",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations",
+    "packages/runtime/src/setup/codex"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T12:15:08.227Z"
+  },
+  "createdAt": "2026-12-22T12:15:08.227Z"
+}
