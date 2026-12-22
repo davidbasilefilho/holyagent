@@ -1,0 +1,76 @@
+{
+  "id": "assignment-0mxyp4out-6m7o",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "instruction-family architect and writer",
+    "kind": "writer"
+  },
+  "slug": "add-claude-5-6-as-a-listed-instruction",
+  "objective": "Add `claude-5.6` as a listed instruction family that inherits the `claude-5.5` text and holds only the files that differ, and build the Claude plugin from it. The maintainer's words, verbatim: \"isso, melhor criar mais uma família\" (answering the proposal to create claude-5.6 by reusing the 5.5 text, with only what changes), \"se não tiver tem que ver se tem diferença nos guias do 5.5 e 5.6 pra não duplicar desnecesssariamente\", and on cost \"o problema são as chamadas, não o tamanho do prompt. o prompt estimula chamadas a mais do que precisam / tem que arrumar sem perder a essência do holyagent\". Why: HolyAgent's Claude root and heavy tier now run Opus 5.6 and the default tier Sonnet 5.6, while the light tier still runs Haiku 5.5. Part 1, inheritance: a family may name a base family (claude-5.6 on claude-5.5); a file missing from its folder resolves to the base's file, for every reader of family files (plugin generation, skill files, standalone skills, root core, session reminder and cloud identity, meter, coverage, mirror and scaffold). Find the narrowest place to put that resolution (one function the readers share) instead of copying 70 files or special-casing each reader. The scaffold must not create empty files for an inheriting family, the mirror test must accept a missing file that the base has and reject one with no requirements counterpart, and a test should fail when an override is identical to its base file, so copies do not creep in. Coverage of an inheriting family is checked against the resolved text. Part 2, which agents read what: the plugin's root, heavy and default agents, its skills, hooks and session texts come from claude-5.6; the light-tier agent bodies, which run Haiku 5.5, stay on claude-5.5. If a shared text makes that split impossible somewhere, say where and pick the simpler correct form. Part 3, the 5.6 text: write overrides only where a point of claude-5.6/guide.md (G85 to G99) bears on the text and its requirement, reading the whole Claude root, specialist, design-core and web-design, dev-server, orchestration and babysit text for wording that makes Opus or Sonnet 5.6 spend model calls it does not need (repeated confirmation, checking the same thing at several stages, re-reading, one call per item where one covers all), since the guide says 5.6 already checks more than 5.5. Say each such rule once, keep the behavior its requirement states, and keep what makes HolyAgent itself: delegation, evidence before done, approval gates, independent review where warranted, visual acceptance. The fixed Claude root text must end shorter than today's (it is at about 8397 of an 8400-character budget). If you find a requirement that itself causes needless calls, do not change it: report it with the sentence, the evidence and the change you would make.",
+  "state": "Running",
+  "scope": [
+    "packages/runtime/src/instructions (families.ts, readers, claude-5.6 overrides, coverage.ts, scaffold), packages/runtime/src/cli and packages/integrations/claude/src where they read a family",
+    "their tests",
+    "docs/maintain/development.md, docs/maintain/owned-skills.md, .claude/skills/requirements/SKILL.md, .claude/skills/write-skills where they describe families",
+    "generated output rebuilt by mise run build"
+  ],
+  "constraints": [
+    "Follow AGENTS.md (Effect for effects and errors, Effect Schema at boundaries, Bun APIs, JSDoc on exports, a small module with a plain name) and the requirements skill (.claude/skills/requirements/SKILL.md).",
+    "The root effort stays high for Opus and nothing in routing, models or effort changes: the maintainer said \"tem que ser em high\".",
+    "No numeric caps on passes or rounds in the text; the maintainer rejected them because they leave the model \"a todo momento se debatendo e lutando contra si mesmo\".",
+    "Leave the other families' text (kimi, gpt, minimax, glm) and claude-5.5's text unchanged; another writer is changing packages/runtime/src/hooks/pi-context.ts, so stay out of it.",
+    "Validation runs in CI; run locally only the targeted tests of what you change (instruction, requirements, skills, sessioncontext, context-meter, approval-gate, plugin and standalone tests) and `bunx --no-install mise run build` (Bun 1.5 and mise are at /tmp/claude-0/s/524566509227/scratchpad/bin; put it first on PATH). Run formatters only on named files inside this worktree.",
+    "Make no git commits, checkouts or edits under .git/ or .holyagent/; report changed paths and write a sources-only diff to /tmp/claude-0/s/524566509227/scratchpad/family56.diff."
+  ],
+  "criteria": [
+    {
+      "text": "claude-5.6 is listed in FAMILIES, inherits missing files from claude-5.5 through one shared resolution, and holds only files that differ, with a test that rejects an override identical to its base",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The generated Claude plugin's root, heavy and default agents, skills, hooks and session texts come from claude-5.6 and its light agents from claude-5.5, shown by a test on the generated files",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each override names the guide point it follows in the report, every requirement stays covered for claude-5.6, and the fixed Claude root text is shorter than before",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No other family's text, no routing, model or effort value and no requirement changes",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Targeted tests pass and the rebuilt output is included",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/src/cli",
+    "packages/runtime/tests",
+    "packages/integrations/claude",
+    "docs/maintain",
+    ".claude/skills"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T12:44:46.421Z"
+  },
+  "createdAt": "2026-12-22T12:44:46.421Z"
+}
