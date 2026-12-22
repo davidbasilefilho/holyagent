@@ -1,3 +1,6 @@
+import { ranOn } from "@holyagent/core/domain/launch.ts"
+import { UNKNOWN } from "@holyagent/core/domain/role.ts"
+
 import {
   type Assignment,
   launchOfAssignment,
@@ -108,19 +111,20 @@ const roleView = (assignment: Assignment) =>
 /**
  * The launch of an Assignment in full: the base agent's tier and kind, the model (opus included)
  * and the effort it ran at. `direct` for the root's own work, `unknown` for a launch recorded
- * without its base agent, and nothing before the work starts.
+ * without its base agent, and nothing before the work starts. A launch on Pi or Codex names its
+ * `host`, with that host's own model and effort and `unknown` for one that is not known.
  */
 const launchView = (assignment: Assignment) => {
   const { specialist } = assignment
   if (specialist === undefined) return undefined
-  return specialist.tier === undefined || specialist.kind === undefined
-    ? launchOfAssignment(assignment)
-    : {
-        tier: specialist.tier,
-        kind: specialist.kind,
-        model: specialist.model,
-        effort: specialist.effort,
-      }
+  if (specialist.direct === true) return launchOfAssignment(assignment)
+  const { host, model, effort } = ranOn(specialist)
+  const { tier, kind } = specialist
+  if (host === undefined)
+    return tier === undefined || kind === undefined
+      ? launchOfAssignment(assignment)
+      : { tier, kind, model, effort }
+  return present({ tier, kind, host, model: model ?? UNKNOWN, effort: effort ?? UNKNOWN })
 }
 
 /** An Assignment in full, with its acceptance. */

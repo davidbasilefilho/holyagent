@@ -6722,6 +6722,51 @@ function makeOption(schema) {
 function make4(schema) {
   return makeConstructorSync(toType(schema.ast));
 }
+function is(schema) {
+  return _is(schema.ast);
+}
+function makeIs(ast) {
+  if (!compilerAdaptersEnabled) {
+    const parser = asExit(run(ast));
+    return (input) => {
+      const exit = parser(input, defaultParseOptions);
+      if (isSuccess3(exit))
+        return true;
+      getSchemaIssueOrThrow(exit.cause, "Type guard adapter can only return false for schema issues");
+      return false;
+    };
+  }
+  const entry = resolve2(ast);
+  const guard = entry.is;
+  if (guard !== undefined) {
+    return (input) => {
+      try {
+        return guard(input, defaultParseOptions);
+      } catch (error) {
+        getSchemaIssueOrThrow(die2(error), "Type guard adapter can only return false for schema issues");
+        return false;
+      }
+    };
+  }
+  const parser = entry.parser;
+  return (input) => {
+    const exit = runSyncExit2(parserResult(parser(input, defaultParseOptions), input));
+    if (isSuccess3(exit))
+      return true;
+    getSchemaIssueOrThrow(exit.cause, "Type guard adapter can only return false for schema issues");
+    return false;
+  };
+}
+function _is(ast) {
+  const typeAST = toType(ast);
+  let guard = (input) => {
+    guard = makeIs(typeAST);
+    return guard(input);
+  };
+  return (input) => {
+    return guard(input);
+  };
+}
 function decodeUnknownEffect(schema, options) {
   const parser = run(schema.ast);
   return withParseOptions(parser, options);
@@ -6968,6 +7013,7 @@ function runSchemaErrorSync(self) {
   }
   throw getSchemaErrorOrThrow(exit.cause, "Sync adapter can only throw schema errors");
 }
+var is2 = is;
 function decodeUnknownEffect2(schema, options) {
   const parser = decodeUnknownEffect(schema, options);
   return (input, options) => {
@@ -7790,6 +7836,24 @@ var BaselineInput = Struct({
   sha: optionalKey2(Text)
 });
 
+var ModelHost = Literals(["pi", "codex"]);
+var launchedFields = {
+  host: optionalKey2(ModelHost),
+  model: optionalKey2(Text),
+  effort: optionalKey2(Text)
+};
+var launchedModel = ({
+  host,
+  model,
+  effort
+}) => ({
+  ...host === undefined ? {} : { host },
+  ...model === undefined ? {} : { model },
+  ...effort === undefined ? {} : { effort }
+});
+var claudeLaunchCheck = makeFilter2((launch) => launch.host !== undefined || is2(AgentModel)(launch.model) && is2(LaunchEffort)(launch.effort) ? undefined : "a launch without a host has a Claude model alias and an effort level");
+var HostEffort = Literals(["off", "minimal", ...LaunchEffort.literals]);
+
 var Position = Int.check(isGreaterThanOrEqualTo2(1));
 var ItemRef = Union2([Position, Text]);
 var listEdit = (item) => Struct({
@@ -7898,8 +7962,7 @@ var Acceptance = Struct({
 var Specialist = Struct({
   agentId: optionalKey2(AgentId),
   direct: optionalKey2(Literal2(true)),
-  model: AgentModel,
-  effort: LaunchEffort,
+  ...launchedFields,
   tier: optionalKey2(Tier),
   kind: optionalKey2(AgentKind),
   dispatchedTier: optionalKey2(Tier),
@@ -7908,7 +7971,7 @@ var Specialist = Struct({
   startedAt: Timestamp,
   finishedAt: optionalKey2(Timestamp),
   workTree: optionalKey2(Text)
-});
+}).check(claudeLaunchCheck);
 var AssignmentState = Literals([
   "Ready",
   "Running",
@@ -8020,8 +8083,7 @@ var Outcome = Literals(["Succeeded", "Failed", "Cancelled"]);
 var SpecialistEntry = Struct({
   agentId: AgentId,
   roleTask: RoleTask,
-  model: AgentModel,
-  effort: LaunchEffort,
+  ...launchedFields,
   tier: optionalKey2(Tier),
   intendedLaunch: optionalKey2(IntendedLaunch),
   assignments: ArraySchema(AssignmentId),
@@ -8031,7 +8093,7 @@ var SpecialistEntry = Struct({
   lastFinishedAt: optionalKey2(Timestamp),
   running: Boolean3,
   screen: optionalKey2(Boolean3)
-});
+}).check(claudeLaunchCheck);
 var union2 = (a, b) => [
   ...new Set([...a, ...b])
 ];
@@ -8042,6 +8104,7 @@ var releaseSpecialist = (registry, agentId, options = {}) => update(registry, ag
   assignments: entry.assignments.filter((id) => id !== options.forget),
   ...options.finishedAt === undefined ? {} : { lastFinishedAt: options.finishedAt }
 }));
+var pinned = ({ model, effort }) => `${model ?? "unknown"}/${effort ?? "unknown"}`;
 var bindSpecialist = (registry, assignment, launch) => gen2(function* () {
   const known = registry.find((entry) => entry.agentId === launch.agentId);
   const paths = assignment.ownershipPaths;
@@ -8051,8 +8114,7 @@ var bindSpecialist = (registry, assignment, launch) => gen2(function* () {
       {
         agentId: launch.agentId,
         roleTask: assignment.roleTask,
-        model: launch.model,
-        effort: launch.effort,
+        ...launchedModel(launch),
         ...launch.tier === undefined ? {} : { tier: launch.tier },
         ...assignment.specialist?.intendedLaunch === undefined ? {} : { intendedLaunch: assignment.specialist.intendedLaunch },
         assignments: [assignment.id],
@@ -8067,18 +8129,20 @@ var bindSpecialist = (registry, assignment, launch) => gen2(function* () {
       agentId: launch.agentId,
       detail: "the recorded intended launch identity is missing or differs"
     });
-  if (known.roleTask !== assignment.roleTask || known.model !== launch.model || known.effort !== launch.effort || known.screen === true !== (assignment.screen === true))
+  const older = known.host === undefined && launch.host !== undefined;
+  if (known.roleTask !== assignment.roleTask || !older && (known.host !== launch.host || known.model !== launch.model || known.effort !== launch.effort) || known.screen === true !== (assignment.screen === true))
     return yield* new SpecialistMismatch({
       agentId: launch.agentId,
-      detail: `registered as ${known.roleTask} on ${known.model}/${known.effort}${known.screen === true ? " with the screen capability" : ""}, not ${assignment.roleTask} on ${launch.model}/${launch.effort}${assignment.screen === true ? " with the screen capability" : ""}`
+      detail: `registered as ${known.roleTask} on ${pinned(known)}${known.screen === true ? " with the screen capability" : ""}, not ${assignment.roleTask} on ${pinned(launch)}${assignment.screen === true ? " with the screen capability" : ""}`
     });
   if (known.running && !known.assignments.includes(assignment.id))
     return yield* new SpecialistMismatch({
       agentId: launch.agentId,
       detail: "it is still running another Assignment"
     });
-  return update(registry, launch.agentId, (entry) => ({
+  return update(registry, launch.agentId, ({ host, model, effort, ...entry }) => ({
     ...entry,
+    ...launchedModel(older ? launch : { host, model, effort }),
     running: true,
     assignments: union2(entry.assignments, [assignment.id]),
     related: union2(entry.related, relatedIds(assignment)),
@@ -8245,11 +8309,10 @@ var Launch = Union2([
   Struct({
     launched: Literal2(true),
     agentId: AgentId,
-    model: AgentModel,
-    effort: LaunchEffort,
+    ...launchedFields,
     tier: optionalKey2(Tier),
     kind: optionalKey2(AgentKind)
-  }),
+  }).check(claudeLaunchCheck),
   Struct({ launched: Literal2(false) })
 ]);
 var record2 = (project, registry, assignmentId, input) => gen2(function* () {
@@ -8280,14 +8343,20 @@ var record2 = (project, registry, assignmentId, input) => gen2(function* () {
   }
   const base = taken === undefined || taken === launch.agentId ? registry : dropTaken(taken);
   const bound = yield* bindSpecialist(base, assignment, launch);
-  const { tier: _tier, kind: _kind, ...pins } = assignment.specialist;
+  const {
+    tier: _tier,
+    kind: _kind,
+    host: _host,
+    model: _model,
+    effort: _effort,
+    ...pins
+  } = assignment.specialist;
   const recorded = {
     ...assignment,
     specialist: {
       ...pins,
       agentId: launch.agentId,
-      model: launch.model,
-      effort: launch.effort,
+      ...launchedModel(launch),
       ...launch.tier === undefined ? {} : { tier: launch.tier },
       ...launch.kind === undefined ? {} : { kind: launch.kind }
     }
@@ -8305,11 +8374,10 @@ var Closing = Struct({
 var LaunchNote = Struct({
   assignmentId: AssignmentId,
   agentId: AgentId,
-  model: AgentModel,
-  effort: LaunchEffort,
+  ...launchedFields,
   tier: optionalKey2(Tier),
   kind: optionalKey2(AgentKind)
-});
+}).check(claudeLaunchCheck);
 var launchesFolder = (directory) => localFile(directory, "launches");
 var pendingLaunches = (directory) => gen2(function* () {
   const folder = launchesFolder(directory);
@@ -8339,8 +8407,7 @@ var overlayLaunches = (project, registry, pending) => gen2(function* () {
     const done = yield* record2(current, bound, note.assignmentId, {
       launched: true,
       agentId: note.agentId,
-      model: note.model,
-      effort: note.effort,
+      ...launchedModel(note),
       ...note.tier === undefined ? {} : { tier: note.tier },
       ...note.kind === undefined ? {} : { kind: note.kind }
     }).pipe(match4({

@@ -59,6 +59,7 @@ import { claudeAgentReport, measureClaudeAgent } from "../usage/claude-agent.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
 import { councilFor } from "./council.ts"
+import { hostRoute } from "./host-route.ts"
 import { JsonReport, renderJsonReport } from "./jsonreport.ts"
 import {
   acceptanceFrom,
@@ -492,7 +493,7 @@ export const start = (context: Context, input: typeof schemas.start.Encoded) =>
 export const record = (context: Context, input: typeof schemas.record.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.record, input)
-    return yield* withState(context, "assignment.record", "ifPresent", ({ update }) =>
+    return yield* withState(context, "assignment.record", "ifPresent", ({ root, update }) =>
       update((snapshot) =>
         Effect.gen(function* () {
           const found = yield* findAssignment(snapshot.project, request.id)
@@ -554,7 +555,12 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
                   agentId: request.agent,
                   ...launchProfile(
                     route,
-                    { type: request.type, effort: request.effort, host: context.host },
+                    {
+                      type: request.type,
+                      effort: request.effort,
+                      host: context.host,
+                      route: yield* hostRoute(context.host, found, root, context.env),
+                    },
                     snapshot.specialists.find((entry) => entry.agentId === request.agent),
                   ),
                 }

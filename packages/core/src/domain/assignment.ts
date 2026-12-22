@@ -15,6 +15,7 @@ import {
 import { CriterionId } from "./goal.ts"
 import { AgentId, AssignmentId, IntentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
+import { claudeLaunchCheck, launchedFields, ranOn } from "./launch.ts"
 import { applyListEdit, immutableFields, listEdit, refuseImmutable } from "./list-edit.ts"
 import { OwnershipPath, ownershipProblem } from "./paths.ts"
 import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
@@ -30,11 +31,9 @@ import { Snooze } from "./reminder.ts"
 import { AssignmentRole, roleOf, roleText, UNKNOWN } from "./role.ts"
 import {
   AgentKind,
-  AgentModel,
   IntendedLaunch,
   isWriter,
   caseInsensitive,
-  LaunchEffort,
   RoleTask,
   RoleTaskName,
   Tier,
@@ -94,13 +93,14 @@ export type Acceptance = typeof Acceptance.Type
  * included) and `effort`, and the `tier` and `kind` of its base agent, next to the `dispatchedTier`
  * the dispatch printed and the reason for a launch above it. A record from before launches were
  * kept this way, and a launch recorded without its agent type, has no tier or kind, which reads as
- * unknown.
+ * unknown. A launch on Pi or Codex names its `host`, and its `model` and `effort` are that host's
+ * own, absent when not known (see {@link launchedFields}); read them through {@link ranOn}, since an
+ * older record of those hosts holds the Claude alias.
  */
 export const Specialist = Schema.Struct({
   agentId: Schema.optionalKey(AgentId),
   direct: Schema.optionalKey(Schema.Literal(true)),
-  model: AgentModel,
-  effort: LaunchEffort,
+  ...launchedFields,
   /** The tier of the base agent the launch ran as; absent when unknown. */
   tier: Schema.optionalKey(Tier),
   /** The kind of the base agent the launch ran as; absent when unknown. */
@@ -123,7 +123,7 @@ export const Specialist = Schema.Struct({
    * older record) counts for every work tree. It is kept in the clone's local files.
    */
   workTree: Schema.optionalKey(Text),
-})
+}).check(claudeLaunchCheck)
 /** A bound specialist. */
 export type Specialist = typeof Specialist.Type
 
@@ -254,7 +254,9 @@ export const roleOfAssignment = (assignment: Pick<Assignment, "role">): string =
 /**
  * The launch of an Assignment as its views show it, such as `heavy-writer opus high`: the base
  * agent, its model and the effort it ran at. `direct` for work the root did itself, `unknown` for a
- * launch recorded without its base agent (an older record), and nothing for work not started.
+ * launch recorded without its base agent (an older record), and nothing for work not started. On Pi
+ * and Codex the model and effort are the host's own (`default-writer openai-codex/gpt-6.3-astra
+ * xhigh`), shown without a base agent too, and `unknown` stands for what is not known.
  */
 export const launchOfAssignment = (
   assignment: Pick<Assignment, "specialist">,
@@ -262,9 +264,17 @@ export const launchOfAssignment = (
   const { specialist } = assignment
   if (specialist === undefined) return undefined
   if (specialist.direct === true) return "direct"
-  return specialist.tier === undefined || specialist.kind === undefined
-    ? UNKNOWN
-    : `${specialist.tier}-${specialist.kind} ${specialist.model} ${specialist.effort}`
+  const base =
+    specialist.tier === undefined || specialist.kind === undefined
+      ? undefined
+      : `${specialist.tier}-${specialist.kind}`
+  const { host, model, effort } = ranOn(specialist)
+  if (base === undefined && host === undefined) return UNKNOWN
+  const ran =
+    model === undefined && effort === undefined
+      ? UNKNOWN
+      : `${model ?? UNKNOWN} ${effort ?? UNKNOWN}`
+  return base === undefined ? ran : `${base} ${ran}`
 }
 
 /** Who runs an Assignment, as its views show it: the agent id, `direct` for the root, else none. */

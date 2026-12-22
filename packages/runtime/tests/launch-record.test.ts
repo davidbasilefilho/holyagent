@@ -62,9 +62,11 @@ describe("what a launch ran as", () => {
       model: "opus",
       effort: "low",
     })
-    expect(launchProfile(writer, { type: "worker-implementation", host: "pi" })).toMatchObject({
+    // On Pi the name gives the tier and kind only: the tier's model is Claude Code's.
+    expect(launchProfile(writer, { type: "worker-implementation", host: "pi" })).toEqual({
       tier: "default",
-      effort: writer.effort,
+      kind: "writer",
+      host: "pi",
     })
     expect(launchProfile(routeFor("Explorer.map"), { type: "explorer-map" })).toMatchObject({
       tier: "light",
