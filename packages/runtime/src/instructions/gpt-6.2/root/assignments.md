@@ -19,7 +19,7 @@ Implement, commit locally when a committed range is needed, run any required rev
 
 ### Finishing
 
-Resolve or report remaining blockers and pending Assignments before closing the work.
+Resolve or report remaining blockers and pending Assignments before closing the work. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.
 
 The final report goes to the user in the language of the user's latest message, opens with the outcome and has three sections, each with its reason:
 
