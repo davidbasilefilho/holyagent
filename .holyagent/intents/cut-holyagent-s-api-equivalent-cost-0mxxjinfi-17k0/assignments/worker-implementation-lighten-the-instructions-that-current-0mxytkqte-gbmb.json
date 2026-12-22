@@ -1,0 +1,75 @@
+{
+  "id": "assignment-0mxytkqte-gbmb",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "instruction writer",
+    "kind": "writer",
+    "focus": "the Claude 5.6 family"
+  },
+  "slug": "lighten-the-instructions-that-current",
+  "objective": "Lighten the instructions that current Claude models no longer need, in the claude-5.6 family only, and fix three contradictions. The audit that found them is /tmp/claude-0/s/524566509227/scratchpad/uh/family-audit.md (its item numbers are used below); its proposed wording is a starting point, not a text to paste. The reason, from the maintainer: 'o problema são as chamadas, não o tamanho do prompt. o prompt estimula chamadas a mais do que precisam / tem que arrumar sem perder a essência do holyagent'.",
+  "state": "Running",
+  "scope": [
+    "Contradictions, fixed where they live (both Claude families, and any other family whose text has the same contradiction): items 1 (report length: a reviewer is told both 'compact' and 'no limit'), 2 (a repair limit no Assignment names) and 3 (asking-questions reads as if merging needed no approval; the approval gate must read at least as strict as root/identity.md).",
+    "Approved by the maintainer today, claude-5.6 only: item 5 (R-ROOT-NO-PROBE becomes: send a long or noisy probe, or one that can run beside the work, to a light agent; a check of a few calls stays with the root), item 4 (remove the blanket 'Respond tersely.' from root and specialists), item 6 (the root answers a code question that a few calls settle), item 7 (for direct visual work the root starts and stops the local server itself; dispatch it when several specialists share it), item 10 (/code-review runs on the first review with its level named; a re-review reads the repair's diff), item 11 (critique only the axes the change can affect), item 13 (no 15-second limit in catch-up; keep the four labels), items 14, 15, 17 and 18 (generic advice shortened to what is specific here).",
+    "Item 12 only in part: drop 'a chance to try something new instead of repeating what you do best' and 'not the ones you reach for every time', and name pill-shaped buttons in the refuse list. KEEP the rule that the page has a distinctive, lively character: it came from the maintainer's own notes on a benchmark round.",
+    "Item 16: the instruction-writing skill names the 5.6 guides and their facts.",
+    "New rule, short, for root and specialists of both Claude families: stop only a process you started, by the id you recorded; when a port is taken, use another port rather than ending what holds it. The dev-server skill already says it for the render target; this covers the rest. Put its requirement where every family can cover it without growing the Pi root's session context (its budget is 9400 characters and a test checks it).",
+    "Requirements first (the repository's requirements skill, .claude/skills/requirements/SKILL.md, holds the procedure): word each changed requirement so that the families that keep the stricter behavior still satisfy it, and cover every id."
+  ],
+  "constraints": [
+    "Work only in /home/user/holyagent-lighter (branch feat/claude-5-6-lighter-rules, base origin/dev). No commits, pushes or edits under .git or .holyagent.",
+    "Do not touch any orchestration/SKILL.md, items 8 and 9 included, nor packages/integrations/claude/src/files.ts, packages/core/src/domain/route.ts or AGENTS.md: other work changes them next. Report any requirement of those files your change needs.",
+    "Approval gates, denial and stop rules, git-history rules, evidence rules and the review of security-relevant code keep their strength; the security-review reference keeps its text.",
+    "The behavior of the GPT, Kimi, GLM and MiniMax families does not change except for the contradiction fixes and the stop-only-yours rule: nobody has evidence yet that those models no longer need the rest.",
+    "claude-5.6 inherits claude-5.5 file by file: add an override only for a file whose text differs, copied whole from the 5.5 one and then edited.",
+    "Run bun, bunx and mise from /tmp/claude-0/s/524566509227/scratchpad/bin (put it first on PATH). Run 'bunx --no-install mise run build' once at the end and the targeted tests of what you change; the full suite and repo-wide validation are left to CI. bun fmt only as 'bun fmt --no-script <files>', never without files."
+  ],
+  "criteria": [
+    {
+      "text": "Every item in scope is done in the claude-5.6 text the plugin ships, checked in the built files",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The text other families ship changes only for the three contradictions and the stop-only-yours rule",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "No approval, denial, git-history or evidence rule gets weaker",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Requirements, coverage and targeted tests pass, and a test fails if a contradiction or 'Respond tersely' returns to the 5.6 text",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "changed-paths",
+    "checks-run",
+    "item-by-item"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations/claude/dist",
+    "packages/integrations/claude/tests",
+    "packages/integrations/pi/dist",
+    "packages/integrations/codex",
+    "packages/runtime/tests",
+    "plugins"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T14:49:13.922Z"
+  },
+  "createdAt": "2026-12-22T14:49:13.922Z"
+}
