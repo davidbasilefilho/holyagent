@@ -10,7 +10,7 @@
   },
   "slug": "judge-round-2026-12-web-6-blind-with",
   "objective": "Judge round 2026-12-web-6 blind with judge prompt judge-web-v7 and rubric web-v5: score the four web builds A to D (five Tide visions each), driving the live sites only through the browser-use CLI in the judge kit's browser and reading screenshots with your own vision, and write judge/notes.md and judge/scores.json in the shape the prompt asks for.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The four sites served by the running judge kit, the composed judge prompt (judge-materials/prompt.md, which embeds the vision briefs and the rubric) and the blinded materials folders judge-materials/materials/A to D, at the paths the launch prompt gives",
     "Output only: notes.md and scores.json in the judge folder the launch prompt names, and screenshots under its shots folder; browser-use writes the trace itself"
@@ -66,7 +66,53 @@
     "tier": "default",
     "kind": "reader",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-22T21:05:15.269Z"
+    "startedAt": "2026-12-22T21:05:15.269Z",
+    "finishedAt": "2026-12-22T22:23:14.341Z"
+  },
+  "result": "result: Judging is written. Verdict D: it leads on look, is level with A on feel and with B on adapts, while C is slightly ahead on layout; brief is alike.\n\nchanged: ~/holyagent-benchmark/2026-12-web-6/judge/notes.md, ~/holyagent-benchmark/2026-12-web-6/judge/scores.json, ~/holyagent-benchmark/2026-12-web-6/judge/trace/recordings/ (written by browser-use). Screenshots and helper scripts are in /tmp/claude-0/s/524566509227/scratchpad/judge9/shots/. No repository edits and no version-control writes.\n\nchecks:\n- Python shape check of scores.json (4 runs x 5 visions x 5 groups, integers in steps of 50, one-line evidence, note ids matching ranks) -> passed before the last targeted sed edits; json.load after them -> ok.\n- du -sb judge/trace -> 8086263 bytes (7.71 MiB, under 8 MiB); 255 frames in 23 recordings.\n- No code changed, so no tests run.\n\nblockers: none\nquestions: none\n\nnotes:\n- No Write tool was available. I wrote both files with quoted heredocs, then made small sed edits (listed under Corrections in notes.md).\n- Recorded flows are at 375x600 so they fit the trace budget. Desktop flows at 1280, pointer drag, hover, tab, reduced motion, axe and all measurements used raw cdp/js and are not in the trace. Pointer drag was not exercised at 375 or 768, and at 768 I compared first views only. Tabbing covered 14 stops per vision.\n- Desktop first views were captured at 1280x900 and flows run at 1280x800.\n- A's on-screen clock showed about 11:52 once the browser clock passed 22:00. A4's scroll-on-load defect was seen before that and did not reproduce after.\n- A session message after context compaction said \"holyagent: the project state could not be read (CorruptRecord)\". I ran no holyagent-cli command; the root should check it.\n\nevidence:\n1: scores.json has every vision of A-D on look, arrangement, adapts, feel and brief, each with one evidence line, plus ranked element notes carrying their id in the id key.\n2: The evidence covers 1280 first views judged by density, the 1440x900 check, design-system character and stray colour, per-route entry frames or frame differences, and group leads; see \"What I verified\" and \"Leads by group\" in notes.md.\n3: notes.md follows the prompt's order (judge-report, Verdict D, visions, verified, not verified, ranked defects, Corrections), with a short \"Leads by group\" and \"What I read\" before Corrections. It has no mean, total, score figure, tool line or trace size.\n4: Each vision is covered by the recording of its own name, plus -timer recordings for A4, B4 and C4; raw cdp/js flows are named as such in notes.md, with the main-recording frames that missed their target (A4, B4, C4 pause or stop) and B3's refusal frame.\n5: Read: the brief, judge prompt, four capture.json files, the four live sites, axe.min.js from the work tree's node_modules, browser-use's recorder and helper source, methods skill references, and my own session transcript (to recover selectors after compaction). No round folder, blinding file, earlier judgment, git history or run document was opened.\npaths of notes.md and scores.json: ~/holyagent-benchmark/2026-12-web-6/judge/notes.md ; ~/holyagent-benchmark/2026-12-web-6/judge/scores.json\ntrace recordings per vision: under judge/trace/recordings/: A1, A2, A3, A4 + A4-timer, A5; B1, B2, B3, B4 + B4-timer, B5; C1, C2, C3, C4 + C4-timer, C5; D1, D2, D3, D4, D5.",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "The report was composed from complete scores for four builds and twenty visions, with recordings for each",
+    "criteria": [
+      {
+        "criterion": "notes.md and scores.json follow judge-web-v7 and rubric web-v5: every vision of A to D scored on all five groups (look, arrangement, adapts, feel, brief) as integers in steps of 50 from 0 to 1000, each with one line of evidence naming the width, the interaction and the visible result, plus ranked element notes",
+        "support": "scores.json has every vision of A-D on look, arrangement, adapts, feel and brief, each with one evidence line, plus ranked element notes carrying their id in the id key."
+      },
+      {
+        "criterion": "The evidence covers what judge-web-v7 asks: the desktop screen at 1280 as the main view judged by content density, the unscrolled first view at 1440 by 900 as a second check, the design system's character and any stray colour, whether each route plays an entry transition on load, and group leads consistent with the scores",
+        "support": "The evidence covers 1280 first views judged by density, the 1440x900 check, design-system character and stray colour, per-route entry frames or frame differences, and group leads; see \"What I verified\" and \"Leads by group\" in notes.md."
+      },
+      {
+        "criterion": "judge/notes.md holds, in the order the prompt's What to write section gives, the judge-report line, a Verdict line and your own account, with no mean, total, tool line or trace size, because the benchmark computes those",
+        "support": "notes.md follows the prompt's order (judge-report, Verdict D, visions, verified, not verified, ranked defects, Corrections), with a short \"Leads by group\" and \"What I read\" before Corrections. It has no mean, total, score figure, tool line or trace size."
+      },
+      {
+        "criterion": "Every flow the report claims to have used through the tool has recorded actions in the trace, and the report lists each vision with the recordings that cover it; flows done through raw cdp are named as such",
+        "support": "Each vision is covered by the recording of its own name, plus -timer recordings for A4, B4 and C4; raw cdp/js flows are named as such in notes.md, with the main-recording frames that missed their target (A4, B4, C4 pause or stop) and B3's refusal frame."
+      },
+      {
+        "criterion": "Blindness held: the report states what was read, and nothing outside the sites, the composed prompt and the four materials folders",
+        "support": "Read: the brief, judge prompt, four capture.json files, the four live sites, axe.min.js from the work tree's node_modules, browser-use's recorder and helper source, methods skill references, and my own session transcript (to recover selectors after compaction). No round folder, blinding file, earlier judgment, git history or run document was opened."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "paths of notes.md and scores.json",
+        "support": "~/holyagent-benchmark/2026-12-web-6/judge/notes.md ; ~/holyagent-benchmark/2026-12-web-6/judge/scores.json"
+      },
+      {
+        "label": "trace recordings per vision",
+        "support": "under judge/trace/recordings/: A1, A2, A3, A4 + A4-timer, A5; B1, B2, B3, B4 + B4-timer, B5; C1, C2, C3, C4 + C4-timer, C5; D1, D2, D3, D4, D5."
+      }
+    ]
+  },
+  "usage": {
+    "input": 294,
+    "cacheRead": 23508110,
+    "cacheWrite": 682967,
+    "output": 161544,
+    "calls": 116,
+    "apiEquivalentUsd": 6.698707
   },
   "createdAt": "2026-12-22T21:05:15.269Z"
 }
