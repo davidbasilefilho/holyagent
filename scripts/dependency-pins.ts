@@ -294,6 +294,32 @@ export const rewriteActionUses = (
     return pin === undefined ? line : `${head}${repository}${path}@${pin.sha}${gap}${pin.version}`
   })
 
+/** The npm CLI archive a workflow downloads: an exact release and the sha512 of its tarball. */
+export interface NpmCliPin {
+  readonly version: string
+  /** The digest in base64, as `openssl base64` prints it, without the `sha512-` of an SRI string. */
+  readonly sha512: string
+}
+
+const NPM_CLI_PIN =
+  /^([ \t]+NPM_CLI_VERSION: )(\d+\.\d+\.\d+)([ \t]*\r?\n[ \t]+NPM_CLI_SHA512: )([A-Za-z0-9+/]{86}==)[ \t]*$/m
+
+/**
+ * The npm CLI pin of a workflow, or `undefined` when it has none. The version and the checksum are
+ * read as one pair of adjacent lines, so neither can be moved without the other.
+ */
+export const parseNpmCliPin = (text: string): NpmCliPin | undefined => {
+  const [, , version, , sha512] = NPM_CLI_PIN.exec(text) ?? []
+  return version === undefined || sha512 === undefined ? undefined : { version, sha512 }
+}
+
+/** Rewrites the npm CLI pin of a workflow, its version and its checksum together. */
+export const rewriteNpmCliPin = (text: string, pin: NpmCliPin): string =>
+  text.replace(
+    NPM_CLI_PIN,
+    (_line, version, _version, checksum) => `${version}${pin.version}${checksum}${pin.sha512}`,
+  )
+
 /** A tool entry of `mise.toml`'s `[tools]` table whose value is a plain string. */
 export interface MiseTool {
   readonly name: string
