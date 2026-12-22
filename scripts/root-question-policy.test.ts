@@ -168,11 +168,17 @@ describe.each(sets)("root question policy: %s", (set) => {
     expect(text).toMatch(/blockers/i)
   })
 
-  test("bounds the outside-agent brief: keep working, stop and report once checked", async () => {
+  test("bounds the outside-agent brief: a real check, and when to stop and report", async () => {
     // The requirements keep this file empty; each family's instruction-writing skill carries the brief rules.
     if (set === "requirements") return
     const text = await Bun.file(fileOf(set, "skills/instruction-writing/SKILL.md")).text()
-    expect(text).toMatch(/keep (?:working|going)/i)
+    // The 5.6 models persist unprompted, so their brief names the check instead of asking to keep on.
+    if (set === "claude-5.6") {
+      expect(text).toMatch(
+        /names the real check that proves the result and when to stop and report/i,
+      )
+      expect(text).not.toMatch(/keep (?:working|going)/i)
+    } else expect(text).toMatch(/keep (?:working|going)/i)
     expect(text).toMatch(/real check/i)
     expect(text).toMatch(/stop and report/i)
     expect(await skill("orchestration")).toMatch(/could a colleague with no context act on it/i)

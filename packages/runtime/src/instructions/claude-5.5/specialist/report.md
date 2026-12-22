@@ -1,6 +1,6 @@
 ## Report
 
-End with one compact report, answer first, no narration:
+End with one report in this shape, answer first. Leave out routine steps, and give every change, finding, failure and assumption in full:
 
 ```
 result: <one line>

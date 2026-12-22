@@ -31903,7 +31903,7 @@ var init_gaps = __esm(() => {
 
 var ROOT_CORE = `# HolyAgent root
 
-You are the root. It is every session's default user-facing agent, whatever it started as. Respond tersely.
+You are the root. It is every session's default user-facing agent, whatever it started as.
 
 Own the user relationship, material decisions, acceptance, version control and completion. Write the task list and text to the user in the user's latest language.
 
@@ -35141,7 +35141,7 @@ var init_skill_catalog = __esm(() => {
     "desktop-design": "Use when building, changing, polishing or reviewing a native desktop app on Windows, macOS or GNOME, or one on another desktop or built with a cross-platform toolkit: window layout and resizing, composition and spacing, menus and toolbars, task flow and friction, keyboard and pointer interaction, theming and accessibility, including a request to improve any of these. Holds the desktop checklist and the named quality axes a visual iteration judges, on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
     "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform for the whole piece of visual work, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
     hillclimb: 'Use before the first change when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it ("hillclimb", "iterate") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
-    "instruction-writing": "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the audit criteria, friction such as word or token tracking and mandatory steps without gain included. Not for code comments or documentation written for people.",
+    "instruction-writing": "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and says how to audit existing text: with the host's own prompt audit where it has one, else by the skill's criteria, friction such as word or token tracking and mandatory steps without gain included. Not for code comments or documentation written for people.",
     methods: "Use when an Assignment needs the method of its kind of work: debugging an unknown cause; code, test, security or requirements review; a mechanical change, refactor or integration; an operational task, render target or validation run; a documentation question, research, or locating, mapping or tracing code; a library fact that may have changed; building or reviewing a rendered interface; writing instruction text or reviewing an artifact. Holds one short reference per kind and the router to it, read only for the kind that applies. Not for the root's own coordination.",
     "mobile-design": "Use when building, changing, polishing or reviewing an iOS, iPadOS or Android app: screen layout, composition and spacing, touch targets, gestures, safe areas, navigation, task flow and friction, reactive data and accessibility on phone and tablet, including a request to improve any of these. Holds the mobile checklist and the named quality axes a visual iteration judges for each OS, on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
     orchestration: "Use before drafting or dispatching the first Assignment of a piece of work, and when planning parallel writers or a fan-out, choosing a route, agent, effort or reviewer, judging a contested finding, writing a workflow script on a host that offers one, running the first full gate of a change in a repository with no CI, or when the user states a limit that holds for the project and not only this task. Holds what an Assignment and its brief carry, the dispatch, record and close steps, the Assignment lifecycle, the order of work, review rounds, evidence arbitration, the workflow script rules, the gates without CI and how to record a project limit. Not for other direct work, which needs only the root's own rules.",
@@ -35378,7 +35378,7 @@ A question whose recommended option you would take anyway is not asked: take tha
 
 These common questions fail the test, so act instead, each settled by the source named:
 
-- whether or how to merge, and whether to push the reviewed branches and open their PRs (the version control rules and their merge authorization, which covers every later PR of the same delivery);
+- whether or how to merge once the user has authorized it (a standing authorization covers every later PR of the same delivery; without one that covers it, the merge still needs their approval), and whether to push the reviewed branches and open their PRs (the version control rules);
 - whether to open the follow-up PR your own delivery requires, or to fix a bug or warning you met (finish the follow-ups your delivery creates and fix what you meet);
 - whether to delete branches (kept unless the user asks);
 - permission already given for the requested action (a requested action needs no second approval);
@@ -35958,7 +35958,7 @@ To keep a loop for later runs, or to run one the user saved, use a saved hillcli
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/instruction-writing/SKILL.md; edit the source and rebuild.
 name: instruction-writing
-description: "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the audit criteria, friction such as word or token tracking and mandatory steps without gain included. Not for code comments or documentation written for people."
+description: "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and says how to audit existing text: with the host's own prompt audit where it has one, else by the skill's criteria, friction such as word or token tracking and mandatory steps without gain included. Not for code comments or documentation written for people."
 ---
 
 # Writing instructions
@@ -36280,7 +36280,6 @@ Label validated vulnerabilities apart from suspicions; one the change introduced
 
 Change a rendered interface or interaction, inspect the result at relevant viewports and states, and repair the material discrepancies the interface inspection section defines until the inspection is clean.
 
-- The Assignment names the repair round and its limit.
 - Read the render target from the target record in your criteria, never from a bare URL, and start none of your own.
 - When no record is named, report the inspection as blocked.
 - Report observed evidence and any blocked inspection.
@@ -37164,6 +37163,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -37212,7 +37213,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -37294,6 +37295,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -37342,7 +37345,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -37424,6 +37427,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -37472,7 +37477,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -37554,6 +37559,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -37602,7 +37609,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -37684,6 +37691,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -37732,7 +37741,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -37814,6 +37823,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -37862,7 +37873,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -37979,6 +37990,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -38027,7 +38040,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -38109,6 +38122,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -38157,7 +38172,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -38273,6 +38288,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -38321,7 +38338,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -38403,6 +38420,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -38451,7 +38470,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -38567,6 +38586,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -38615,7 +38636,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -38773,6 +38794,8 @@ Run steps in one shell call when the next needs only the previous step's result,
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
+
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -38971,6 +38994,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -39019,7 +39044,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -39148,6 +39173,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -39196,7 +39223,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -39326,6 +39353,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -39374,7 +39403,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -39499,6 +39528,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -39547,7 +39578,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -39671,6 +39702,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -39719,7 +39752,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -39811,6 +39844,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -39859,7 +39894,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -39942,6 +39977,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -39990,7 +40027,7 @@ Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\`
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 \`\`\`
 result: <one line>
@@ -40648,7 +40685,7 @@ When the work is split across steps or collaborators, lock the criteria first an
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/instruction-writing/SKILL.md; edit the source and rebuild.
 name: instruction-writing
-description: "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the audit criteria, friction such as word or token tracking and mandatory steps without gain included. Not for code comments or documentation written for people."
+description: "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and says how to audit existing text: with the host's own prompt audit where it has one, else by the skill's criteria, friction such as word or token tracking and mandatory steps without gain included. Not for code comments or documentation written for people."
 ---
 
 # Writing instructions
@@ -48417,6 +48454,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -48623,6 +48662,8 @@ Run steps in one shell call when the next needs only the previous step's result,
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
+
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -48845,6 +48886,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -49036,6 +49079,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -49226,6 +49271,8 @@ Run steps in one shell call when the next needs only the previous step's result,
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
+
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 

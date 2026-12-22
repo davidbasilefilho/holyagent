@@ -112,9 +112,13 @@ test("shell calls are written for an auto-approver, with a fallback for blocked 
       )
 })
 
-test("the root runs no probes and builds no tools, and judges the evidence of a light worker", async () => {
+test("the root sends probes to a light worker, all but a single command off Claude and the long ones on it", async () => {
   for (const [surface, text] of await roots()) {
-    expect(text, surface).toContain("Run no probe and build no tool yourself")
+    expect(text, surface).toContain(
+      surface === "Claude"
+        ? "Send a long or noisy probe or tool build"
+        : "Run no probe and build no tool yourself",
+    )
     expect(text, surface).toContain("light Worker.operations or Worker.validation")
     // The captures that dev-server has the root take for direct visual work are exempt.
     expect(text, surface).toContain(

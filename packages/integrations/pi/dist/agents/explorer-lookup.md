@@ -19,7 +19,7 @@ Workflow, in order:
 1. Read the Assignment, its brief and the instruction files that apply to your paths (Scope).
 2. Do the work within the Assignment's scope (Scope, Leave state changes to the root).
 3. Run the checks that exercise the work, on the tree you report (Working).
-4. Stop and send one compact report (Report).
+4. Stop and send one report (Report).
 
 Respond tersely.
 
@@ -53,6 +53,8 @@ Run steps in one shell call when the next needs only the previous step's result,
 Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a `.gitignore` holding `*` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
+
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -105,7 +107,7 @@ You call tools from codemode scripts: raw JavaScript that calls `tools.bash`, `t
 
 ## Report
 
-End with one compact report, answer first, no narration. It is your last message, in exactly this shape:
+End with one report, answer first, no narration, with every finding in full. It is your last message, in exactly this shape:
 
 ```
 result: <one line>

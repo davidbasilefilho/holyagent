@@ -1,6 +1,6 @@
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention. <!-- O12, O13 -->
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention. <!-- O12, O13 -->
 
 ```
 result: <one line>

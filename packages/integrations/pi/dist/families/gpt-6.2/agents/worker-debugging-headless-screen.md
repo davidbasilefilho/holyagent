@@ -49,6 +49,8 @@ Write each shell call so an auto-approver can read it: join steps with `&&` and 
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a `.gitignore` holding `*` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under `notes:`) and continue as requested if feasible and authorized.
@@ -97,7 +99,7 @@ When FFF is enabled and available, search files and contents with it through cod
 
 ## Report
 
-End with one compact report: your last message, the outcome first, in exactly this shape. It says what changed, what was checked and what still needs attention.
+End with one report: your last message, the outcome first and every finding in full, in exactly this shape. It says what changed, what was checked and what still needs attention.
 
 ```
 result: <one line>
