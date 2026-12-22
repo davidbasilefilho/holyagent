@@ -8,7 +8,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Recorded for 0.5.2; not started. Lead to verify at the source: Antigravity custom subagents take model: inherit, flash or pro only (antigravity.google/docs/subagents.md), and forum users report fallbacks to older models, so Helium tiers may need headless agy -p --model calls. Next: verify the agy CLI, plugin format and the Neon and Helium ids, then design packages/integrations/agy after the 0.5.1 work lands.",
+  "status": "Recorded for 0.5.2 only; a later session does the work (maintainer: \"essa sessão não vai fazer o 0.5.2 / é só pra anotar no estado\"). Lead to verify at the source: Antigravity custom subagents take model: inherit, flash or pro only (antigravity.google/docs/subagents.md), and forum users report fallbacks to older models, so the Helium tiers (default and light) may need headless agy -p --model calls. First step: verify the agy CLI, plugin format and the Neon and Helium ids, then design packages/integrations/agy.",
   "ship": "0.5.2",
   "goal": {
     "criteria": [
