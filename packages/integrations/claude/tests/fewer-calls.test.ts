@@ -58,6 +58,13 @@ describe("contradictions that cost calls stay fixed", () => {
       ])
   })
 
+  test("the web skill counts what a product UI's first desktop view shows", () => {
+    states("skills/web-design/SKILL.md", [
+      "count what the first view shows at 1280 px wide",
+      "tighten the scale and the header until most of the range shows",
+    ])
+  })
+
   test("a platform design skill is only for work that changes or judges what renders", () => {
     const design = /holyagent:(?:web|mobile|desktop|tui)-design/
     for (const { name, kind } of BASE_AGENTS) {
