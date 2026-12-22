@@ -10,7 +10,7 @@
   },
   "slug": "cut-the-api-calls-visual-work-spends-in",
   "objective": "Cut the API calls visual work spends in its check-and-fix loop without lowering the quality bar. Evidence: in benchmark round 2026-12-web-5 the HolyAgent root spent about 17 of its 55 API calls (baseline: about 6 of 45) in an audit loop at the end: it captured one width or state, wrote a one-off fix script, ran it, rechecked, and repeated (`fix1.mjs` to `fix19.mjs`, an audit at 18 widths). The maintainer's diagnosis, verbatim: \"o problema são as chamadas, não o tamanho do prompt. o prompt estimula chamadas a mais do que precisam / tem que arrumar sem perder a essência do holyagent\". Anthropic's Opus 5.6 guide also advises a round limit for pages and charts (\"two rounds max\"). Add one requirement in packages/runtime/src/instructions/requirements/design-core/core.md (next to R-DESIGN-SCALE, which it complements; refer by id) and translate it into every family in FAMILIES, following the repository's `requirements` skill (.claude/skills/requirements/SKILL.md): visual checking runs in passes; each pass captures every required size and state in one scripted run, collects every finding first and fixes them together, then the next pass recaptures only what those fixes can affect; stop after two passes unless a blocking defect remains open, which gets a focused pass of its own. Keep the full capture set, the checklist, the hover-diff and critique rules and acceptance as they are: what changes is batching and the stop rule, not what is checked. If a platform skill (web, mobile, desktop, tui) or the dev-server skill states the capture loop in a way that contradicts it, align that sentence by reference to the new id.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/runtime/src/instructions/ (requirements, every listed family's files, coverage.ts)",
     "the generated output `mise run build` rewrites"
@@ -62,7 +62,53 @@
     "tier": "default",
     "kind": "writer",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-22T12:15:08.227Z"
+    "startedAt": "2026-12-22T12:15:08.227Z",
+    "finishedAt": "2026-12-22T12:20:48.990Z"
+  },
+  "result": "result: Added R-DESIGN-PASSES (pass-based capture, two-pass stop), translated it into all six families with coverage, and rebuilt. The targeted tests pass. Nothing was committed.\nchanged:\n- Sources, under packages/runtime/src/instructions/: requirements/design-core/core.md; design-core/core.md in claude-5.5, kimi-k3.1, gpt-6, gpt-6.2, minimax-m4 and glm-5.4; coverage.ts\n- Generated: packages/integrations/{claude,codex,pi}/dist* and packages/runtime/src/setup/codex/{catalog,standalone}.generated.json\n- Under packages/integrations/claude/dist/holyagent/scripts/chunks/, 5 hashed chunks are replaced by 5 new untracked ones (32wkgyn4, 9q26xn0m, mk1ngmxs, wd9rzgcs, wjpw1jkw), so the commit must include both\nchecks:\n- red, before translating: bun test instructions.test.ts requirements.test.ts -> exit 1, 119 pass, 6 fail (R-DESIGN-PASSES phrase missing in each family)\n- bunx --no-install mise run build -> exit 0\n- bun test on 13 files (runtime: instructions, requirements, scaffold, budget, instruction-behavior, instruction-cost, skills, delivery-skills, scoped-skills, setup-codex-instruction-options; claude: plugin, design-skills, hooks) -> exit 0, 765 pass, 2 skip, 0 fail\n- full suite, lint, type-check and format check: left to CI\nblockers: none\nquestions: none\nnotes:\n- The stop rule will rarely cap anything. The visual specialist rules mark every material discrepancy as blocking, so \"unless a blocking defect remains open\" leaves the two-pass stop to bound only optional or preference churn. The call saving should come mainly from batching. If you want a harder cap like Anthropic's \"two rounds max\", that changes the requirement and is your decision. No benchmark was rerun, so the effect on call count is unmeasured.\n- A hillclimb visual iteration has its own stop (R-HILLCLIMB-STOP). The new rule does not say it leaves hillclimb trials unbounded; consider a one-clause boundary if that reading is a risk.\n- No platform skill or dev-server sentence contradicts the rule, so none changed. I also left methods/references/visual.md (\"until the inspection is clean\"), and in the GPT families the critique's \"repeat until nothing material\" and the spacing check's \"captures again\". All fit the focused pass for blocking defects.\n- The text is appended to the existing capture-checklist paragraph. As a separate paragraph it pushed one generated design skill to 152 lines, over the 150 bound in design-skills.test.ts, so that skill is now at the limit.\n- GLM, Kimi and MiniMax use inline (1)-(4) steps instead of a numbered list, to stay within two sentences.\nevidence:\n1: packages/runtime/src/instructions/requirements/design-core/core.md, R-DESIGN-PASSES, directly after R-DESIGN-SCALE and referring to it by id\n2: six family design-core/core.md files plus the \"R-DESIGN-PASSES\" entry in QUALITY_AXES_COVERAGE (coverage.ts, shared by every family table); instructions.test.ts fails without the translations and passes with them\n3: the source diff adds text only; no capture list, checklist, hover-diff, critique or acceptance line changed (git diff --stat: each family file changes one line, the appended paragraph)\n4: 13 test files -> exit 0, 765 pass, 0 fail; mise run build -> exit 0; the phrase is present in the rebuilt web-design SKILL.md outputs\nchecks-run: the commands under checks, run on the final tree after the last rebuild (the red run was before translating)\nchanged-paths: listed under changed\ndiff-file: /tmp/claude-0/s/524566509227/scratchpad/capture-passes-sources.diff (sources only)",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Requirement and six translations read in the diff; text-only addition; targeted tests and build pass",
+    "criteria": [
+      {
+        "criterion": "One new requirement id in design-core/core.md states pass-based capture (one scripted run per pass for every required size and state, all findings fixed together, recapture only what fixes affect) and a two-pass stop unless a blocking defect remains",
+        "support": "packages/runtime/src/instructions/requirements/design-core/core.md, R-DESIGN-PASSES, directly after R-DESIGN-SCALE and referring to it by id"
+      },
+      {
+        "criterion": "Every family translates the id per its guide.md and REQUIREMENT_COVERAGE covers it in each family",
+        "support": "six family design-core/core.md files plus the \"R-DESIGN-PASSES\" entry in QUALITY_AXES_COVERAGE (coverage.ts, shared by every family table); instructions.test.ts fails without the translations and passes with them"
+      },
+      {
+        "criterion": "The capture set, the checklist, hover-diff, critique and acceptance rules are unchanged in what they check",
+        "support": "the source diff adds text only; no capture list, checklist, hover-diff, critique or acceptance line changed (git diff --stat: each family file changes one line, the appended paragraph)"
+      },
+      {
+        "criterion": "Targeted instruction tests pass and the rebuilt output is included",
+        "support": "13 test files -> exit 0, 765 pass, 0 fail; mise run build -> exit 0; the phrase is present in the rebuilt web-design SKILL.md outputs"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "the commands under checks, run on the final tree after the last rebuild (the red run was before translating)"
+      },
+      {
+        "label": "changed-paths",
+        "support": "listed under changed"
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/524566509227/scratchpad/capture-passes-sources.diff (sources only)"
+      }
+    ]
+  },
+  "usage": {
+    "input": 50,
+    "cacheRead": 2315681,
+    "cacheWrite": 123616,
+    "output": 22348,
+    "calls": 24,
+    "apiEquivalentUsd": 0.949612
   },
   "createdAt": "2026-12-22T12:15:08.227Z"
 }
