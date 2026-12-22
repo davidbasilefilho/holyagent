@@ -4,6 +4,7 @@ import { $ } from "bun"
 import { Console, Data, Effect, Schema } from "effect"
 
 import {
+  compareReleases,
   MAJOR_CAP,
   newestAllowedRelease,
   newestPypiRelease,
@@ -13,10 +14,12 @@ import {
   nextPackageRange,
   nextPypiRange,
   nextRange,
+  type NpmCliPin,
   packageDependencies,
   type PackageDependency,
   parseActionUses,
   parseMiseTools,
+  parseNpmCliPin,
   parseRelease,
   parseTags,
   passesReleaseGate,
@@ -24,6 +27,7 @@ import {
   renderPiPackages,
   rewriteActionUses,
   rewriteMiseTools,
+  rewriteNpmCliPin,
   type Tag,
   unreadableActionUses,
   withPackageRanges,
@@ -102,9 +106,10 @@ export type Mode = "apply" | "dry-run" | "check"
  * The kinds of pin the updater moves. Only an `action` is an exact commit, because a workflow
  * cannot name a range; every other kind is a minimum version at its line boundary: a zeroed caret
  * (`package`, `pi`), a PyPI bounds pair (`pypi`) or a mise prefix (`mise`). The Pkl schema URL of
- * `hk.pkl` is a `mise` pin too, an exact release because a Pkl package URL cannot name a range.
+ * `hk.pkl` is a `mise` pin too, an exact release because a Pkl package URL cannot name a range, and
+ * the npm CLI of the preview workflow (`npm`) is one because a checksum names a single archive.
  */
-export type PinKind = "action" | "mise" | "package" | "pi" | "pypi"
+export type PinKind = "action" | "mise" | "npm" | "package" | "pi" | "pypi"
 
 /** One pin: where it is, what it is now and what it would become. */
 export interface Pin {
@@ -128,6 +133,8 @@ export interface Survey {
   readonly mise: ReadonlyMap<string, string>
   /** The exact newest hk release, which the Pkl schema import of `hk.pkl` names; none when unread. */
   readonly hkSchema?: string
+  /** The npm CLI release and checksum the preview workflow should have; none when unread. */
+  readonly npmCli?: NpmCliPin
   /** The range every registry dependency should have, by manifest. */
   readonly packages: ReadonlyMap<string, ReadonlyArray<PackageDependency>>
   /** The zeroed caret every Pi package of `pi-packages.json` should have, by npm name. */
@@ -156,6 +163,7 @@ const PypiProject = open({
     Schema.Array(open({ yanked: Schema.optionalKey(Schema.Boolean) })),
   ),
 })
+const VersionManifest = open({ dist: open({ integrity: Schema.String }) })
 const REGISTRY = "https://registry.npmjs.org"
 const PYPI = "https://pypi.org"
 
@@ -175,6 +183,9 @@ export const PI_PACKAGE_PINS = "packages/core/src/config/pi-packages.json"
 
 /** The file that holds the minimum version, a bounds pair, of every PyPI package HolyAgent runs. */
 export const PYPI_PACKAGE_PINS = "packages/core/src/config/pypi-packages.json"
+
+/** The workflow that downloads an exact npm CLI and compares its checksum before it uses it. */
+export const NPM_CLI_WORKFLOW = ".github/workflows/pr.yml"
 
 const readText = (root: string, file: string) =>
   Effect.tryPromise({
@@ -596,6 +607,65 @@ export const surveyPiPackages = (root: string, registry: string = REGISTRY) =>
     return { pins, latest }
   })
 
+/**
+ * The sha512 the registry publishes for the archive of one npm release, in base64. An answer
+ * without a sha512 fails, so the updater never writes a version beside a checksum it did not read.
+ */
+const npmCliDigest = (version: string, registry: string) =>
+  Effect.gen(function* () {
+    const source = `${registry}/npm/${version}`
+    const fail = (cause: unknown) => new SourceError({ source, cause })
+    const response = yield* Effect.tryPromise({
+      try: () => fetch(source, { signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS) }),
+      catch: fail,
+    })
+    if (!response.ok) return yield* Effect.fail(fail(`answered ${response.status}`))
+    const body = yield* Effect.tryPromise({
+      try: () => response.json() as Promise<unknown>,
+      catch: fail,
+    })
+    const { dist } = yield* Schema.decodeUnknownEffect(
+      VersionManifest,
+      strict,
+    )(body).pipe(Effect.mapError(fail))
+    const digest = /^sha512-([A-Za-z0-9+/]{86}==)$/.exec(dist.integrity)?.[1]
+    return digest === undefined
+      ? yield* Effect.fail(fail(`"${dist.integrity}" is not one sha512 checksum`))
+      : digest
+  })
+
+/**
+ * The exact npm CLI of the preview workflow ({@link NPM_CLI_WORKFLOW}): the newest stable release
+ * that passes the `bunfig.toml` release-age gate, never an older one than the pin, with the
+ * checksum the registry publishes for it. `registry` is the registry base URL, so a test can serve
+ * a fixture.
+ */
+export const surveyNpmCli = (root: string, registry: string = REGISTRY) =>
+  Effect.gen(function* () {
+    const file = NPM_CLI_WORKFLOW
+    const current = parseNpmCliPin(yield* readText(root, file))
+    if (current === undefined)
+      return yield* Effect.fail(
+        new FileError({ file, cause: "no NPM_CLI_VERSION line followed by its NPM_CLI_SHA512" }),
+      )
+    const gate = yield* readReleaseGate(root)
+    const release = yield* releaseOf("npm", registry, REGISTRY_TIMEOUT_MS, gate)
+    const from = parseRelease(current.version)
+    const to = parseRelease(release)
+    const next =
+      from !== undefined && to !== undefined && compareReleases(to, from) > 0
+        ? { version: release, sha512: yield* npmCliDigest(release, registry) }
+        : current
+    const pin: Pin = {
+      kind: "npm",
+      name: "npm CLI",
+      file,
+      current: current.version,
+      next: next.version,
+    }
+    return { pin, next }
+  })
+
 const readPypiPins = (root: string) =>
   readText(root, PYPI_PACKAGE_PINS).pipe(
     Effect.flatMap((text) =>
@@ -628,9 +698,9 @@ export const surveyPypiPackages = (root: string, index: string = PYPI) =>
 
 /**
  * Looks at every pin without writing anything: the external actions of the workflows (a tag
- * resolved to its commit), the mise tools, the ranges of every `package.json`, and the ranges of
- * the Pi packages and of the PyPI packages. Each pin moves to the line of the newest stable
- * release, written as a minimum version; a prerelease is never chosen.
+ * resolved to its commit), the mise tools, the ranges of every `package.json`, the ranges of the Pi
+ * packages and of the PyPI packages, and the npm CLI of the preview workflow. Each pin moves to the
+ * line of the newest stable release, written as a minimum version; a prerelease is never chosen.
  */
 export const survey = (root: string) =>
   Effect.gen(function* () {
@@ -639,8 +709,9 @@ export const survey = (root: string) =>
     const packages = yield* surveyPackages(root)
     const pi = yield* surveyPiPackages(root)
     const pypi = yield* surveyPypiPackages(root)
+    const npmCli = yield* surveyNpmCli(root)
     return {
-      pins: [...actions.pins, ...mise.pins, ...packages.pins, ...pi.pins, ...pypi.pins],
+      pins: [...actions.pins, ...mise.pins, ...packages.pins, ...pi.pins, ...pypi.pins, npmCli.pin],
       skipped: [...actions.skipped, ...mise.skipped],
       actions: actions.latest,
       mise: mise.versions,
@@ -648,6 +719,7 @@ export const survey = (root: string) =>
       packages: packages.ranges,
       piPackages: pi.latest,
       pypiPackages: pypi.latest,
+      npmCli: npmCli.next,
     } satisfies Survey
   })
 
@@ -706,6 +778,31 @@ export const rewriteHkSchema = (text: string, version: string): string =>
   )
 
 /**
+ * The text of each workflow a survey moves, with its actions and, in {@link NPM_CLI_WORKFLOW}, the
+ * npm CLI set; nothing is written.
+ */
+export const renderWorkflows = (root: string, found: Survey) =>
+  Effect.forEach(
+    [
+      ...new Set(
+        found.pins.filter(({ kind }) => kind === "action" || kind === "npm").map((p) => p.file),
+      ),
+    ],
+    (file) =>
+      readText(root, file).pipe(
+        Effect.map((text) => {
+          const moved = rewriteActionUses(text, found.actions)
+          return [
+            file,
+            file === NPM_CLI_WORKFLOW && found.npmCli !== undefined
+              ? rewriteNpmCliPin(moved, found.npmCli)
+              : moved,
+          ] as const
+        }),
+      ),
+  )
+
+/**
  * Writes the moves a survey found. Everything that can fail on the network or on a file is done
  * first: the new texts of the workflows, `mise.toml`, the manifests and the Pi and PyPI package
  * pins are computed. Only then is anything written, and `bun update` then refreshes the lockfile
@@ -715,13 +812,7 @@ export const rewriteHkSchema = (text: string, version: string): string =>
  */
 export const applySurvey = (root: string, found: Survey) =>
   Effect.gen(function* () {
-    const workflows = yield* Effect.forEach(
-      [...new Set(found.pins.filter((p) => p.kind === "action").map((p) => p.file))],
-      (file) =>
-        readText(root, file).pipe(
-          Effect.map((text) => [file, rewriteActionUses(text, found.actions)] as const),
-        ),
-    )
+    const workflows = yield* renderWorkflows(root, found)
     const mise = rewriteMiseTools(yield* readText(root, "mise.toml"), found.mise)
     const hk =
       found.hkSchema === undefined

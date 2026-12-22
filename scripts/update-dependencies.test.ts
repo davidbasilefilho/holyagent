@@ -3,13 +3,14 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 
-import { Effect } from "effect"
+import { Effect, Option, Result } from "effect"
 
 import {
   isCaretBoundary,
   isMiseVersion,
   isPypiRange,
   parseMiseTools,
+  parseNpmCliPin,
   type ReleaseGate,
 } from "./dependency-pins.ts"
 import {
@@ -22,6 +23,7 @@ import {
   main,
   manifestFiles,
   MISE_SOURCES,
+  NPM_CLI_WORKFLOW,
   parseHkSchema,
   PI_PACKAGE_PINS,
   type Pin,
@@ -32,10 +34,12 @@ import {
   releaseOf,
   renderPiPins,
   renderPypiPins,
+  renderWorkflows,
   rewriteHkSchema,
   SourceError,
   type Steps,
   type Survey,
+  surveyNpmCli,
   surveyPiPackages,
   surveyPypiPackages,
   Usage,
@@ -921,6 +925,93 @@ describe("PyPI package pins", () => {
       "exact-old",
     ])
     expect(text.endsWith("}\n")).toBe(true)
+  })
+})
+
+describe("the npm CLI of the preview workflow", () => {
+  const OLD = `${"A".repeat(86)}==`
+  const NEW = `${"B".repeat(86)}==`
+  const workflow = (version: string, sha512: string) => `      - name: Verify the npm CLI
+        env:
+          NPM_CLI_VERSION: ${version}
+          NPM_CLI_SHA512: ${sha512}
+        run: echo "$NPM_CLI_VERSION"
+      - uses: actions/checkout@${"a".repeat(40)} # v1.0.0
+`
+  const seed = (text: string) => Bun.write(join(root, NPM_CLI_WORKFLOW), text)
+
+  /** A registry whose newest npm is `latest`, published with `integrity`. */
+  const registry = (latest: string, integrity: string) =>
+    Bun.serve({
+      port: 0,
+      fetch: (request) => {
+        const { pathname } = new URL(request.url)
+        if (pathname === "/npm")
+          return Response.json({
+            "dist-tags": { latest },
+            versions: { "11.21.0": {}, [latest]: {} },
+          })
+        return pathname === `/npm/${latest}`
+          ? Response.json({ version: latest, dist: { integrity } })
+          : new Response("", { status: 404 })
+      },
+    })
+
+  const look = async (latest: string, integrity: string) => {
+    const server = registry(latest, integrity)
+    try {
+      return await Effect.runPromise(
+        surveyNpmCli(root, `http://127.0.0.1:${server.port}`).pipe(Effect.result),
+      )
+    } finally {
+      await server.stop(true)
+    }
+  }
+
+  test("moves the version and its checksum together, and leaves the rest of the workflow", async () => {
+    await seed(workflow("11.21.0", OLD))
+    const { pin, next } = Result.getOrThrow(await look("12.2.3", `sha512-${NEW}`))
+    expect(pin).toEqual({
+      kind: "npm",
+      name: "npm CLI",
+      file: NPM_CLI_WORKFLOW,
+      current: "11.21.0",
+      next: "12.2.3",
+    })
+    const rendered = await Effect.runPromise(
+      renderWorkflows(root, { ...survey(pin), npmCli: next }),
+    )
+    expect(rendered).toEqual([[NPM_CLI_WORKFLOW, workflow("12.2.3", NEW)]])
+  })
+
+  test("keeps the version and the checksum when the registry has nothing newer", async () => {
+    await seed(workflow("12.2.3", OLD))
+    expect(Result.getOrThrow(await look("12.2.3", `sha512-${NEW}`)).next).toEqual({
+      version: "12.2.3",
+      sha512: OLD,
+    })
+    await seed(workflow("13.0.0", OLD))
+    expect(Result.getOrThrow(await look("12.2.3", `sha512-${NEW}`)).next.version).toBe("13.0.0")
+  })
+
+  test("fails on a release without a sha512, so a version never moves without its checksum", async () => {
+    await seed(workflow("11.21.0", OLD))
+    const error = Result.getFailure(await look("12.2.3", "sha1-abc"))
+    expect(Option.getOrThrow(error)).toBeInstanceOf(SourceError)
+  })
+
+  test("fails when the workflow has no version beside its checksum", async () => {
+    await seed("        run: echo npm\n")
+    const error = Result.getFailure(await look("12.2.3", `sha512-${NEW}`))
+    expect(Option.getOrThrow(error)).toBeInstanceOf(FileError)
+  })
+
+  test("the repository's workflow names the version and the checksum once, where the updater reads them", async () => {
+    const text = await Bun.file(join(import.meta.dir, "..", NPM_CLI_WORKFLOW)).text()
+    const pin = parseNpmCliPin(text)
+    expect(pin).toBeDefined()
+    expect(text.split(pin?.version ?? "").length).toBe(2)
+    expect(text.split(pin?.sha512 ?? "").length).toBe(2)
   })
 })
 
