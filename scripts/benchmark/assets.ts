@@ -23,7 +23,7 @@ export const STARTER_VERSION = web.starterVersion
 
 /**
  * The web type's versioned prompt of the blind judge. It embeds the rubric it names
- * (`rubrics/web-v5.ts` for `judge-web-v6`), so the rubric is frozen with it; the earlier judge
+ * (`rubrics/web-v5.ts` for `judge-web-v7`), so the rubric is frozen with it; the earlier judge
  * prompts and rubrics stay for the rounds judged on them.
  */
 export const JUDGE_PROMPT_VERSION = web.judgePromptVersion

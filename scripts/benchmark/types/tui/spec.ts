@@ -44,7 +44,7 @@ export const tui = {
   promptVersion: "tide-tui-v2",
   briefsVersion: "visions-v3",
   starterVersion: "tui-v1",
-  judgePromptVersion: "judge-tui-v3",
+  judgePromptVersion: "judge-tui-v4",
   rubric: {
     version: TUI_RUBRIC_V2,
     scoredBy: "group",
@@ -61,6 +61,7 @@ export const tui = {
     "tide-tui-v2": "2d0467ad27ffb384953b83f3b5c4b16c771e3dc2f6321af8f61f89398d47a76d",
     "judge-tui-v2": "530a6501c000c4c682c026f92c6b642ab33318258b76703128f483dea6e23cb5",
     "judge-tui-v3": "5704c8d079368124f83790b55e5757b55561091f37a231329882df2fa9edbeed",
+    "judge-tui-v4": "2d21df58ac34fbcce4f92deeca430e64a097a18dfe4cf2153e4a77ec93d08c5b",
   },
   holyagentSkill: "holyagent:tui-design",
   baselineSkill: "frontend-design:frontend-design",

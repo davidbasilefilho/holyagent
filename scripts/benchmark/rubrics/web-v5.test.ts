@@ -95,26 +95,25 @@ describe("the web-v5 rubric", () => {
   })
 })
 
-describe("the judge-web-v6 prompt", () => {
-  test("is the web type's judge prompt, pinned with its own hash, and embeds the web-v5 render verbatim", async () => {
-    expect(web.judgePromptVersion).toBe("judge-web-v6")
-    const prompt = await Effect.runPromise(loadPrompt("judge-web-v6"))
-    expect(prompt.hash).toBe(PINNED_HASHES["judge-web-v6"] ?? "")
-    expect(PINNED_HASHES["judge-web-v6"]).not.toBe(PINNED_HASHES["judge-web-v5"])
+describe.each(["judge-web-v6", "judge-web-v7"])("the %s prompt", (version) => {
+  test("is pinned with its own hash and embeds the web-v5 render verbatim", async () => {
+    const prompt = await Effect.runPromise(loadPrompt(version))
+    expect(prompt.hash).toBe(PINNED_HASHES[version] ?? "")
+    expect(PINNED_HASHES[version]).not.toBe(PINNED_HASHES["judge-web-v5"])
     expect(prompt.text).toContain(rubric)
     expect(prompt.text).toContain('"rubric": "web-v5"')
     expect(prompt.text).not.toContain('"rubric": "web-v4"')
   })
 
   test("judges the desktop screen at 1280 by 900 for density and lets the brief excuse no sparse view", async () => {
-    const { text } = await Effect.runPromise(loadPrompt("judge-web-v6"))
+    const { text } = await Effect.runPromise(loadPrompt(version))
     expect(text).toMatch(/main desktop view.*unscrolled at 1280 by 900.*space between and around/)
     expect(text).toMatch(/1440 by 900 as a second check/)
     expect(text).toMatch(/neither its concept nor its theme excuses a sparse desktop view/)
   })
 
   test("asks for the whole scale, Layout sparseness at 100 to 300 and versus marks that follow the group scores", async () => {
-    const { text } = await Effect.runPromise(loadPrompt("judge-web-v6"))
+    const { text } = await Effect.runPromise(loadPrompt(version))
     expect(text).toMatch(/on the whole scale/)
     expect(text).toMatch(/fails its purpose as a person sees it scores 100 to 300/)
     expect(text).toMatch(
@@ -125,5 +124,19 @@ describe("the judge-web-v6 prompt", () => {
     )
     expect(text).toMatch(/mark in each group is the lead between the two runs' scores/)
     expect(text).toMatch(/do not contradict them/)
+  })
+})
+
+describe("the judge-web-v7 prompt's report", () => {
+  test("is the web type's judge prompt and asks for notes written directly, with no score figure", async () => {
+    expect(web.judgePromptVersion).toBe("judge-web-v7")
+    const { text } = await Effect.runPromise(loadPrompt("judge-web-v7"))
+    expect(text).toContain("judge/notes.md")
+    expect(text).toMatch(/directly with your file-writing tool/)
+    expect(text).toMatch(/no script that generates or rewrites their text/)
+    expect(text).toMatch(/notes hold no mean, total or other score figure/)
+    expect(text).toMatch(/each claim tied to the measurement.*trace frame/)
+    expect(text).toContain("`Corrections` list")
+    expect(text).not.toContain("Every number in the report is computed")
   })
 })
