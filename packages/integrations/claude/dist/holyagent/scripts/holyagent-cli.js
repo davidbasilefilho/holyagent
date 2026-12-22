@@ -56,11 +56,13 @@ import {
   AdditionWhy,
   IntentId,
   AssignmentId,
+  ranOn,
   MAX_SNOOZE_STOPS,
   snoozeIntent,
   snoozeAssignment,
   parkIntent,
   resumeIntent,
+  UNKNOWN,
   sumUsage,
   usageView,
   CriterionInput,
@@ -164,7 +166,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/yxvhtxb5.js";
+} from "./chunks/wst0tk4v.js";
 import {
   pathProblem,
   toPosix
@@ -445,12 +447,13 @@ var launchView = (assignment) => {
   const { specialist } = assignment;
   if (specialist === undefined)
     return;
-  return specialist.tier === undefined || specialist.kind === undefined ? launchOfAssignment(assignment) : {
-    tier: specialist.tier,
-    kind: specialist.kind,
-    model: specialist.model,
-    effort: specialist.effort
-  };
+  if (specialist.direct === true)
+    return launchOfAssignment(assignment);
+  const { host, model, effort } = ranOn(specialist);
+  const { tier, kind } = specialist;
+  if (host === undefined)
+    return tier === undefined || kind === undefined ? launchOfAssignment(assignment) : { tier, kind, model, effort };
+  return present2({ tier, kind, host, model: model ?? UNKNOWN, effort: effort ?? UNKNOWN });
 };
 var assignmentView = (assignment) => present2({
   id: assignment.id,
@@ -2501,7 +2504,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/21djb6z6.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/a8z0jg2k.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({

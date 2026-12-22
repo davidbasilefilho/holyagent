@@ -3,15 +3,21 @@ import { Effect, Schema } from "effect"
 import { type Assignment, relatedIds } from "./assignment.ts"
 import { SpecialistMismatch } from "./errors.ts"
 import { AgentId, AssignmentId } from "./ids.ts"
+import {
+  claudeLaunchCheck,
+  type LaunchedModel,
+  launchedFields,
+  launchedModel,
+  type ModelHost,
+} from "./launch.ts"
 import { Text, Timestamp } from "./primitives.ts"
-import { AgentModel, IntendedLaunch, LaunchEffort, RoleTask, Tier } from "./route.ts"
+import { IntendedLaunch, RoleTask, Tier } from "./route.ts"
 
 /** What the registry remembers of one recorded specialist. */
 export const SpecialistEntry = Schema.Struct({
   agentId: AgentId,
   roleTask: RoleTask,
-  model: AgentModel,
-  effort: LaunchEffort,
+  ...launchedFields,
   /**
    * The tier of the base agent it was launched as. Absent for an entry kept before launches
    * recorded it.
@@ -34,7 +40,7 @@ export const SpecialistEntry = Schema.Struct({
   running: Schema.Boolean,
   /** Whether it was launched for a screen Assignment, with the screen tools; absent when not. */
   screen: Schema.optionalKey(Schema.Boolean),
-})
+}).check(claudeLaunchCheck)
 /** One registered specialist. */
 export type SpecialistEntry = typeof SpecialistEntry.Type
 
@@ -74,11 +80,15 @@ export const releaseSpecialist = (
 export const finishSpecialist = (registry: Registry, agentId: string): Registry =>
   registry.filter((entry) => entry.agentId !== agentId)
 
+const pinned = ({ model, effort }: { readonly [K in keyof LaunchedModel]?: string | undefined }) =>
+  `${model ?? "unknown"}/${effort ?? "unknown"}`
+
 /**
  * Binds a specialist to a running Assignment: registers it on first use, or marks the known one
  * running and extends its history, paths and relations. A known specialist keeps its role task,
  * model and effort, and cannot take a second Assignment while it is running another; binding it
- * again to the Assignment it already runs changes nothing. A specialist is registered with the
+ * again to the Assignment it already runs changes nothing, except that an entry of a Pi or Codex
+ * agent from before the host was kept takes what that host ran. A specialist is registered with the
  * screen capability when its Assignment carries it, and a known one keeps that.
  */
 export const bindSpecialist = (
@@ -86,8 +96,9 @@ export const bindSpecialist = (
   assignment: Assignment,
   launch: {
     readonly agentId: string
-    readonly model: AgentModel
-    readonly effort: LaunchEffort
+    readonly host?: ModelHost | undefined
+    readonly model?: string | undefined
+    readonly effort?: string | undefined
     readonly tier?: Tier | undefined
   },
 ) =>
@@ -100,8 +111,7 @@ export const bindSpecialist = (
         {
           agentId: launch.agentId,
           roleTask: assignment.roleTask,
-          model: launch.model,
-          effort: launch.effort,
+          ...launchedModel(launch),
           ...(launch.tier === undefined ? {} : { tier: launch.tier }),
           ...(assignment.specialist?.intendedLaunch === undefined
             ? {}
@@ -121,23 +131,27 @@ export const bindSpecialist = (
         agentId: launch.agentId,
         detail: "the recorded intended launch identity is missing or differs",
       })
+    const older = known.host === undefined && launch.host !== undefined
     if (
       known.roleTask !== assignment.roleTask ||
-      known.model !== launch.model ||
-      known.effort !== launch.effort ||
+      (!older &&
+        (known.host !== launch.host ||
+          known.model !== launch.model ||
+          known.effort !== launch.effort)) ||
       (known.screen === true) !== (assignment.screen === true)
     )
       return yield* new SpecialistMismatch({
         agentId: launch.agentId,
-        detail: `registered as ${known.roleTask} on ${known.model}/${known.effort}${known.screen === true ? " with the screen capability" : ""}, not ${assignment.roleTask} on ${launch.model}/${launch.effort}${assignment.screen === true ? " with the screen capability" : ""}`,
+        detail: `registered as ${known.roleTask} on ${pinned(known)}${known.screen === true ? " with the screen capability" : ""}, not ${assignment.roleTask} on ${pinned(launch)}${assignment.screen === true ? " with the screen capability" : ""}`,
       })
     if (known.running && !known.assignments.includes(assignment.id))
       return yield* new SpecialistMismatch({
         agentId: launch.agentId,
         detail: "it is still running another Assignment",
       })
-    return update(registry, launch.agentId, (entry) => ({
+    return update(registry, launch.agentId, ({ host, model, effort, ...entry }) => ({
       ...entry,
+      ...launchedModel(older ? launch : { host, model, effort }),
       running: true,
       assignments: union(entry.assignments, [assignment.id]),
       related: union(entry.related, relatedIds(assignment)),

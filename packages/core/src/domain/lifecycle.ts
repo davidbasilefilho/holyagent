@@ -7,10 +7,11 @@ import { type Directive, directiveFor, type ExecutionConfig } from "./directive.
 import { DirectStartRefused, InvalidTransition, SpecialistNotRecorded } from "./errors.ts"
 import { AgentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
+import { claudeLaunchCheck, launchedFields, launchedModel } from "./launch.ts"
 import { Text, Timestamp } from "./primitives.ts"
 import { type Change, findAssignment, findIntent, type Project } from "./project.ts"
 import { dispatchBlock, workTreeValue } from "./readiness.ts"
-import { AgentKind, AgentModel, LaunchEffort, routeFor, Tier } from "./route.ts"
+import { AgentKind, routeFor, Tier } from "./route.ts"
 import {
   bindSpecialist,
   finishSpecialist,
@@ -65,8 +66,11 @@ export const dispatch = (
       ...assignment,
       state: "Running",
       specialist: {
-        model: directive.model,
-        effort: directive.effort,
+        // The route's alias and effort are Claude Code's; what another host runs is recorded with
+        // the launch.
+        ...(config.host === "claude"
+          ? { model: directive.model, effort: directive.effort }
+          : { host: config.host }),
         dispatchedTier: routeFor(assignment.roleTask).tier,
         ...(config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch }),
         startedAt: now,
@@ -125,12 +129,11 @@ export const Launch = Schema.Union([
   Schema.Struct({
     launched: Schema.Literal(true),
     agentId: AgentId,
-    model: AgentModel,
-    effort: LaunchEffort,
+    ...launchedFields,
     /** The base agent the launch ran as, when its type said; absent when unknown. */
     tier: Schema.optionalKey(Tier),
     kind: Schema.optionalKey(AgentKind),
-  }),
+  }).check(claudeLaunchCheck),
   Schema.Struct({ launched: Schema.Literal(false) }),
 ])
 /** A decoded launch report. */
@@ -171,15 +174,21 @@ export const record = (project: Project, registry: Registry, assignmentId: strin
     }
     const base = taken === undefined || taken === launch.agentId ? registry : dropTaken(taken)
     const bound = yield* bindSpecialist(base, assignment, launch)
-    // What the launch says of its base agent replaces what an earlier launch or a dispatch kept.
-    const { tier: _tier, kind: _kind, ...pins } = assignment.specialist
+    // What the launch says of itself replaces what an earlier launch or a dispatch kept.
+    const {
+      tier: _tier,
+      kind: _kind,
+      host: _host,
+      model: _model,
+      effort: _effort,
+      ...pins
+    } = assignment.specialist
     const recorded: Assignment = {
       ...assignment,
       specialist: {
         ...pins,
         agentId: launch.agentId,
-        model: launch.model,
-        effort: launch.effort,
+        ...launchedModel(launch),
         ...(launch.tier === undefined ? {} : { tier: launch.tier }),
         ...(launch.kind === undefined ? {} : { kind: launch.kind }),
       },

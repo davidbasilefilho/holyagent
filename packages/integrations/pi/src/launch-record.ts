@@ -60,8 +60,12 @@ export const registerLaunchRecord = (pi: ExtensionAPI, options: LaunchRecordOpti
         // The package matches types without regard to case or surrounding space, so a launch it
         // runs is recorded under the type the Assignment names.
         type: typeof type === "string" ? type.trim().toLowerCase() : type,
-        // The package's `thinking` is the effort the launch ran at, which the record keeps.
-        effort: input["thinking"],
+        // The package runs a launch that names no model or thinking on the session's own.
+        effort: input["thinking"] ?? ctx.thinkingLevel,
+        model:
+          input["model"] ??
+          (ctx.model === undefined ? undefined : `${ctx.model.provider}/${ctx.model.id}`),
+        host: "pi",
         agentId: agent === undefined ? undefined : `pi:${agent}`,
         cwd: resolve(ctx.cwd),
         env: options.env,
