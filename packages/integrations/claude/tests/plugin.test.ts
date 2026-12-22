@@ -18,6 +18,7 @@ import {
   BASE_AGENT_ALIASES,
   BASE_AGENTS,
   baseAgentNamed,
+  type RoleTask,
   routeFor,
   ROUTES,
   TIER_EFFORTS,
@@ -99,34 +100,20 @@ const AGENTS = join("packages", "integrations", "claude", "dist", "holyagent", "
 /** Owned skills in the generated plugin. */
 const SKILLS = OWNED_SKILLS.map(({ name }) => name).toSorted()
 
-/** The names of the ten base agents. */
-const BASE_NAMES = BASE_AGENTS.map(({ name }) => name)
-/** The old specialist names, kept for one version as aliases of a base agent. */
-const ALIAS_NAMES = ROUTES.map(({ agent }) => agent)
-/** Every specialist file of the plugin: the base agents, then the aliases. */
-const SPECIALISTS = [...BASE_NAMES, ...ALIAS_NAMES]
-/** The tier of a specialist file: a base agent's own, or its base agent's for an alias. */
-const tierOfAgent = (name: string) =>
-  baseAgentNamed(ROUTES.find((route) => route.agent === name)?.baseAgent ?? name)?.tier ?? "default"
+/** Every specialist file of the plugin: the ten base agents. */
+const SPECIALISTS = BASE_AGENTS.map(({ name }) => name)
+/** The base agents a role may launch as; the role's own name is Pi's and Codex's. */
+const launchable = (roleTask: RoleTask): ReadonlyArray<string> =>
+  agentsFor(routeFor(roleTask), undefined).filter((name) => baseAgentNamed(name) !== undefined)
+/** The tier of a specialist file. */
+const tierOfAgent = (name: string) => baseAgentNamed(name)?.tier ?? "default"
 /** The instruction family of a specialist file: that of the model its tier runs. */
 const familyOfAgent = (name: string) => familyOfModel(TIER_MODELS[tierOfAgent(name)])
 /** A file of `specialist/` as the family of an agent's model gives it. */
 const conduct = (name: string, file: string) =>
   readFamily(familyOfAgent(name), `specialist/${file}`)
-/** The kind of a specialist file: a base agent's own, or the kind of the alias's route. */
-const kindOfAgent = (name: string): AgentKind =>
-  BASE_AGENTS.find((entry) => entry.name === name)?.kind ??
-  ROUTES.find((route) => route.agent === name)?.agentKind ??
-  "reader"
-/** The light readers, which explore, look up and validate: the agent and the aliases of its roles. */
-const LIGHT_READERS = [
-  "light-reader",
-  "explorer-lookup",
-  "explorer-map",
-  "librarian-lookup",
-  "reviewer-audit",
-  "worker-validation",
-]
+/** The kind of a specialist file. */
+const kindOfAgent = (name: string): AgentKind => baseAgentNamed(name)?.kind ?? "reader"
 /**
  * The MCP servers a visual reviewer inspects renders through, as the 0.4.5 `reviewer-visual`
  * allowlist named them: written out here, not read from the source, so a change to the source's
@@ -144,11 +131,11 @@ const WRITING_KINDS: ReadonlyArray<AgentKind> = ["writer", "visual"]
 const INSPECTING_KINDS: ReadonlyArray<AgentKind> = ["visual", "inspector"]
 /**
  * Whether a specialist file writes or reviews code, so its prompt carries the mergeability bar and
- * the quality rules: every file but the light readers and the inspectors, which judge a render, not
- * code.
+ * the quality rules: every file but the light reader, which explores, looks up and validates, and
+ * the inspectors, which judge a render, not code.
  */
 const judgesCode = (name: string): boolean =>
-  !LIGHT_READERS.includes(name) && kindOfAgent(name) !== "inspector"
+  name !== "light-reader" && kindOfAgent(name) !== "inspector"
 /** What a specialist file can do, which decides the conditional sections of its prompt. */
 const shapeOf = (name: string) => ({
   writes: WRITING_KINDS.includes(kindOfAgent(name)),
@@ -193,11 +180,6 @@ const reference = (name: string): string =>
   generated.find(
     (file) => file.path === `${ROOT_PLUGIN_DIRECTORY}/skills/methods/references/${name}.md`,
   )?.content ?? ""
-/** What follows an agent file's frontmatter: its prompt. */
-const promptOf = (name: string): string => {
-  const text = agent(name)?.content ?? ""
-  return text.slice(text.indexOf("\n---\n") + "\n---\n".length)
-}
 /** The tools an agent's frontmatter lists under `key`, found by the agent file's path. */
 const toolList = (path: string, key: "tools" | "disallowedTools"): ReadonlyArray<string> =>
   (field(generated.find((file) => file.path.endsWith(path))?.content ?? "", key) ?? "")
@@ -749,10 +731,14 @@ describe("the setup skill", () => {
       expect(text).not.toContain(removed)
   })
 
-  test("it pre-authorizes only the setup invocation of the plugin's own CLI", () => {
-    const allowed = field(text, "allowed-tools") ?? ""
-    expect(allowed).toMatch(/^Bash\(bun [^)]*holyagent\.js\*? setup\*\)$/)
-    expect(allowed).not.toContain(",")
+  test("it pre-authorizes only the setup and doctor invocations of the plugin's own CLI, and runs nothing outside it", () => {
+    const allowed = (field(text, "allowed-tools") ?? "").split(", ")
+    expect(allowed).toHaveLength(2)
+    expect(allowed[0]).toMatch(/^Bash\(bun [^)]*holyagent\.js\*? setup\*\)$/)
+    expect(allowed[1]).toMatch(/^Bash\(bun [^)]*holyagent\.js\*? doctor\*\)$/)
+    // The skill also asks for doctor and settings, so it may not say to run setup alone.
+    expect(text).toContain("Run only this CLI's `setup`, `doctor` and `settings` commands")
+    expect(text).not.toContain("Run nothing else")
   })
 
   test("the cloud route names the latest line, with no placeholder, and no version a release could outdate", () => {
@@ -773,12 +759,12 @@ describe("the setup skill", () => {
 })
 
 describe("agents", () => {
-  test("have the root, the ten base agents and one alias for each old specialist name, named in kebab case", () => {
+  test("have the root and the ten base agents, and none under an old role name", () => {
     const names = generated
       .filter((file) => file.path.includes("/agents/"))
       .map((file) => file.path.split("/").at(-1)?.replace(/\.md$/, "") ?? "")
       .toSorted()
-    expect(BASE_NAMES.toSorted()).toEqual([
+    expect(SPECIALISTS.toSorted()).toEqual([
       "default-inspector",
       "default-reader",
       "default-visual",
@@ -790,12 +776,12 @@ describe("agents", () => {
       "light-reader",
       "light-writer",
     ])
-    expect(names).toEqual(["holyagent", ...BASE_NAMES, ...ALIAS_NAMES].toSorted())
+    expect(names).toEqual(["holyagent", ...SPECIALISTS].toSorted())
     for (const name of ["holyagent", ...SPECIALISTS])
       expect(field(agent(name)?.content ?? "", "name")).toBe(name)
   })
 
-  test("no agent name or reference has a dot or an uppercase letter, and each is a base agent, an alias or a skill", () => {
+  test("no agent name or reference has a dot or an uppercase letter, and each is a base agent or a skill", () => {
     const references = generated
       .filter((file) => !file.path.includes("/scripts/"))
       .flatMap((file) => file.content.match(/holyagent:[A-Za-z0-9._-]+/g) ?? [])
@@ -809,7 +795,7 @@ describe("agents", () => {
       expect(frontmatter(file.content)).not.toMatch(/Worker\.|Reviewer\.|Explorer\.|Librarian\./)
   })
 
-  test("each old specialist name is an alias of the base agent of its kind and tier, with that agent's model, tools and prompt", () => {
+  test("each old role name still resolves to a shipped base agent of its kind and tier, for the records that hold one", () => {
     const expected: Record<string, string> = {
       "explorer-map": "light-reader",
       "explorer-lookup": "light-reader",
@@ -830,23 +816,10 @@ describe("agents", () => {
       "reviewer-audit": "light-reader",
       "reviewer-visual": "default-inspector",
     }
-    expect(Object.keys(expected).toSorted()).toEqual(ALIAS_NAMES.toSorted())
     expect(BASE_AGENT_ALIASES).toEqual(expected)
-    for (const [alias, base] of Object.entries(expected)) {
-      const text = agent(alias)?.content ?? ""
-      const target = agent(base)?.content ?? ""
-      expect({ alias, description: field(text, "description") }).toEqual({
-        alias,
-        description: `Alias of holyagent:${base}, kept for one version.`,
-      })
-      expect({ alias, prompt: promptOf(alias) }).toEqual({ alias, prompt: promptOf(base) })
-      // An alias runs at its base agent's effort, not at one of its own.
-      for (const key of ["model", "effort", "tools", "disallowedTools", "background"])
-        expect({ alias, key, value: field(text, key) }).toEqual({
-          alias,
-          key,
-          value: field(target, key),
-        })
+    for (const [old, base] of Object.entries(expected)) {
+      expect({ old, shipped: agent(old) !== undefined }).toEqual({ old, shipped: false })
+      expect({ base, shipped: agent(base) !== undefined }).toEqual({ base, shipped: true })
     }
   })
 
@@ -1440,7 +1413,7 @@ describe("agents", () => {
       "default-inspector": "opus low",
       "heavy-inspector": "opus high",
     }
-    expect(Object.keys(launches).toSorted()).toEqual(BASE_NAMES.toSorted())
+    expect(Object.keys(launches).toSorted()).toEqual(SPECIALISTS.toSorted())
     for (const entry of BASE_AGENTS) expect(entry.model).toBe(TIER_MODELS[entry.tier])
     for (const [name, launch] of Object.entries(launches)) {
       const text = agent(name)?.content ?? ""
@@ -1543,18 +1516,6 @@ describe("agents", () => {
           tool,
           withheld: true,
         })
-    // An alias has the tools of the base agent it names.
-    for (const route of ROUTES)
-      for (const key of ["tools", "disallowedTools"] as const)
-        expect({
-          alias: route.agent,
-          key,
-          value: toolList(`agents/${route.agent}.md`, key),
-        }).toEqual({
-          alias: route.agent,
-          key,
-          value: toolList(`agents/${route.baseAgent}.md`, key),
-        })
   })
 
   test("the review references audit a whole codebase from an explicit range and check library claims with a script, and every specialist reports every finding without a length limit", () => {
@@ -1579,9 +1540,12 @@ describe("agents", () => {
     // Review briefs moved to the root-internal orchestration skill.
     const root = rootWithSkills()
     // The brief the CLI writes names the work tree, so the root adds only the diff file and range.
-    expect(root).toContain(
-      "names the path of the diff file a writer lists as `diff-file` evidence and the range under review",
-    )
+    // The writer saves no diff unasked, so its brief asks for one when a review is planned.
+    for (const rule of [
+      "require `diff-file` evidence saved at that path in its brief",
+      "The review brief names the path of the diff file and the committed range, or says the work is not committed yet",
+    ])
+      expect({ rule, found: root.includes(rule) }).toEqual({ rule, found: true })
     expect(root).toContain("to a file and read a summary of it")
   })
 
@@ -1633,7 +1597,7 @@ describe("agents", () => {
     expect(research).toContain("`WebFetch`")
   })
 
-  test("the root declares high effort, and a base agent and an alias of its role declare their tier's for a launch that passes none", () => {
+  test("the root declares high effort, and a base agent declares its tier's for a launch that passes none", () => {
     expect(field(agent("holyagent")?.content ?? "", "effort")).toBe("high")
     for (const name of SPECIALISTS)
       expect({ name, effort: field(agent(name)?.content ?? "", "effort") }).toEqual({
@@ -1649,7 +1613,7 @@ describe("agents", () => {
       "Delegate when the work splits into independent pieces",
       "Keep the brief out of context",
       "`assignment close <id> --outcome <o> --report-file <path>`",
-      "Start a single specialist with Agent",
+      "Start a single specialist, or several that do not belong together, with Agent",
       "paths for authorized direct edits or accepted Assignments",
       "Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it",
       "Address optional changes only when materially useful and within scope",
@@ -1703,7 +1667,7 @@ describe("agents", () => {
         .split("## Routes and agents")[1]
         ?.split(/^## /m)[0] ?? ""
     for (const routing of [sourceText("root", "routing.md"), agents]) {
-      expect(routing).not.toMatch(/\d/)
+      expect(routing.replaceAll("`ctx7`", "")).not.toMatch(/\d/)
       expect(routing).not.toMatch(/benchmark|score|percent|%|haiku|sonnet|opus/i)
     }
     expect(agents).toContain("Pick the base agent by what the task needs and how hard it is")
@@ -1719,11 +1683,10 @@ describe("agents", () => {
     for (const part of [
       "Never work on a branch the platform assigns",
       "Before reading the repo for a change (convention files aside), check `git branch --show-current`",
-      "on the base, default or an assigned branch, or to work in a worktree, create the conventional branch's worktree and read, edit, commit and push only there",
+      "on the base, default or an assigned branch, create the conventional branch by the `version-control` skill (a worktree in the cloud or for parallel work) and read, edit, commit and push only there",
       "If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch",
       "a branch the user named as the work branch is not one",
       "never a default; park it when the user is away",
-      "Name it as the `version-control` skill says",
       "Name the work branch by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
       "without searching tags or remote refs",
       "commit with `holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>`",
@@ -1763,14 +1726,24 @@ describe("agents", () => {
     expect(names).toEqual(SKILLS)
     const codeReview = reference("code-review")
     for (const part of [
-      "Start a first review with the built-in `/code-review`",
-      "`low` at Exploration depth, `medium` at Routine or when the brief names no depth, `high` at Critical",
+      "start a first review with the built-in `/code-review`",
+      "At Exploration depth skip it too: one read of the range is the whole review",
+      "`medium` at Routine or when the brief names no depth, `high` at Critical",
       "A re-review does not run it again: read the repair's diff",
       "At Critical depth, read the final head in full as well",
     ])
       expect({ part, found: codeReview.includes(part) }).toEqual({ part, found: true })
-    expect(reference("security-review")).toContain("Start every review, re-reviews included")
-    expect(reference("security-review")).toContain("built-in `/security-review`")
+    // A re-review skips the whole-branch scan only while the repair adds no new attack surface, and
+    // doubt runs it.
+    for (const part of [
+      "Start a first review with Claude Code's built-in `/security-review` in full",
+      "A re-review reads the repair's diff and the affected trust boundary on the final head",
+      "Run the built-in again only when the repair adds a source of input, a sensitive operation or a dependency, or when you cannot tell whether it does",
+    ])
+      expect({ part, found: reference("security-review").includes(part) }).toEqual({
+        part,
+        found: true,
+      })
     for (const text of generated.map((file) => file.content))
       expect(text).not.toMatch(/`assignments` skill|grill-me|stacks-and-ci|continue-work/)
   })
@@ -1843,23 +1816,14 @@ describe("agents", () => {
       ).toSorted(),
     )
     expect(reaching(INSPECTION_SECTION)).toEqual(
-      [
-        "default-visual",
-        "heavy-visual",
-        "worker-visual",
-        "default-inspector",
-        "heavy-inspector",
-        "reviewer-visual",
-      ].toSorted(),
+      ["default-visual", "heavy-visual", "default-inspector", "heavy-inspector"].toSorted(),
     )
   })
 
-  test("the read-only visual reviewer cannot write, edit or run commands, keeps the visual MCP tools and carries no writers section, in its alias and in every agent it may launch as", () => {
-    const route = routeFor("Reviewer.visual")
-    // The alias and every base agent the CLI offers the role: none may be able to change the tree
-    // the reviewer judges.
-    const agents = agentsFor(route, undefined)
-    expect(agents).toEqual(["reviewer-visual", "default-inspector", "heavy-inspector"])
+  test("the read-only visual reviewer cannot write, edit or run commands, keeps the visual MCP tools and carries no writers section, in every agent it may launch as", () => {
+    // None may be able to change the tree the reviewer judges.
+    const agents = launchable("Reviewer.visual")
+    expect(agents).toEqual(["default-inspector", "heavy-inspector"])
     for (const name of agents) {
       const writers = conduct(name, WRITER_SECTION).trim()
       const path = `agents/${name}.md`
@@ -1886,7 +1850,7 @@ describe("agents", () => {
       expect(text).toContain("## Interface inspection")
     }
     // The visual writer keeps its write tools and its writers section, beside the same MCP tools.
-    for (const name of agentsFor(routeFor("Worker.visual"), undefined)) {
+    for (const name of launchable("Worker.visual")) {
       const path = `agents/${name}.md`
       for (const tool of ["Write", "Edit", "Bash"])
         expect({ name, tool, withheld: withholds(path, tool) }).toEqual({
@@ -1905,7 +1869,7 @@ describe("agents", () => {
 
   test("no read-only role may launch as an agent that can edit files, and every writing role may", () => {
     for (const route of ROUTES)
-      for (const name of agentsFor(route, undefined)) {
+      for (const name of launchable(route.roleTask)) {
         const edits = ["Write", "Edit", "NotebookEdit"].some(
           (tool) => !withholds(`agents/${name}.md`, tool),
         )
@@ -1917,24 +1881,20 @@ describe("agents", () => {
       }
   })
 
-  test("each visual agent says once that a missing target record blocks the inspection and that it starts no target", () => {
-    for (const name of [
-      "default-visual",
-      "heavy-visual",
-      "worker-visual",
-      "default-inspector",
-      "heavy-inspector",
-      "reviewer-visual",
-    ]) {
+  test("with no target record, an agent with a shell starts and stops one target and one without reports the inspection blocked", () => {
+    for (const name of ["default-visual", "heavy-visual", "default-inspector", "heavy-inspector"]) {
       const text = agent(name)?.content ?? ""
-      expect({ name, copies: text.match(/no record (?:is )?named/g)?.length }).toEqual({
-        name,
-        copies: 1,
-      })
-      expect({ name, copies: text.match(/start none of your own/gi)?.length }).toEqual({
-        name,
-        copies: 1,
-      })
+      for (const rule of [
+        "With no record named, an agent with a shell starts one target",
+        "stops it when done, and puts its record in the report",
+        "an agent without a shell reports the inspection as blocked",
+        "start none beside it",
+      ])
+        expect({ name, rule, copies: text.split(rule).length - 1 }).toEqual({
+          name,
+          rule,
+          copies: 1,
+        })
     }
   })
 
@@ -2012,14 +1972,12 @@ describe("agents", () => {
 
   test("specialists load routed skills when relevant without repeating it for the root", () => {
     const directive = CLAUDE_SKILLS.load
-    // Every kind is routed the methods skill, so every specialist has the directive.
-    for (const name of SPECIALISTS) {
-      const prompt = agent(name)?.content ?? ""
-      expect(prompt.includes(directive)).toBe(
-        OWNED_SKILLS.some((entry) => entry.roles.includes(kindOfAgent(name))),
-      )
-      expect(prompt).toContain(directive)
-    }
+    // A reader's brief names its method files by path, so a reader is routed no skill.
+    for (const name of SPECIALISTS)
+      expect({ name, routed: agent(name)?.content.includes(directive) }).toEqual({
+        name,
+        routed: kindOfAgent(name) !== "reader",
+      })
     expect(agent("holyagent")?.content).not.toContain(directive)
   })
 
@@ -2059,14 +2017,10 @@ describe("agents", () => {
     }
   })
 
-  test("the writers and visual agents are routed the dev-server skill, hillclimb goes only to the agents that change files and never to a reader or an inspector, and the root's dispatch step leaves effort to the routing text", () => {
+  test("hillclimb goes only to the agents that change files and never to a reader or an inspector, and the root's dispatch step leaves effort to the routing text", () => {
     for (const base of BASE_AGENTS) {
       const text = agent(base.name)?.content ?? ""
       const changes = base.kind === "writer" || base.kind === "visual"
-      expect({ name: base.name, devServer: text.includes("`holyagent:dev-server`") }).toEqual({
-        name: base.name,
-        devServer: changes,
-      })
       expect({ name: base.name, hillclimb: text.includes("`holyagent:hillclimb`") }).toEqual({
         name: base.name,
         hillclimb: changes,
@@ -2095,7 +2049,9 @@ describe("agents", () => {
       "the owner and process group, the stop command, and what stopping cleans up",
       "unique to this work",
       "start none of its own",
-      "Only the owner stops a target",
+      // The root stops what the work started, without an agent, and never a target someone else owns.
+      "stop the target yourself with its recorded stop command, whoever started it for this work",
+      "a target the record marks as reused belongs to someone else and stays running",
       "- Web:",
       "- Terminal UI:",
       "- Linux desktop:",
@@ -2103,7 +2059,7 @@ describe("agents", () => {
       "- iOS:",
       "- macOS and Windows desktop:",
       "interchangeable example",
-      "[verify]",
+      "check each against the installed one",
       "reports it blocked with the reason and what would unblock it",
       "a web build of a native app is not the native render",
     ])
@@ -2122,17 +2078,10 @@ describe("agents", () => {
     expect(reference("visual")).toContain(
       "the target record in your criteria, never from a bare URL",
     )
-    for (const name of [
-      "default-visual",
-      "heavy-visual",
-      "worker-visual",
-      "default-inspector",
-      "heavy-inspector",
-      "reviewer-visual",
-    ])
+    for (const name of ["default-visual", "heavy-visual", "default-inspector", "heavy-inspector"])
       expect({
         name,
-        found: agent(name)?.content.includes("with no record named or the target down"),
+        found: agent(name)?.content.includes("A named target that is down is blocked too"),
       }).toEqual({ name, found: true })
   })
 
@@ -2164,7 +2113,12 @@ describe("agents", () => {
     expect(root).toContain("load the HolyAgent `dev-server` skill and the platform design skill")
     const visual = ownedSkill("dev-server")?.content ?? ""
     for (const part of [
-      "complete and accept baseline collection before dispatching any task source-writing Assignment",
+      // The builder's own baseline and a sample of the final captures replace a collector agent and
+      // a read of every image.
+      "Whoever builds the change captures the original render before the first edit",
+      "so no separate collector runs",
+      "require those baseline captures as evidence in its brief",
+      "the captures behind each finding plus the narrowest and the widest final capture of each item",
       "Your final pass decides visual acceptance",
       "A report alone cannot establish a visual pass",
       "If captures are missing or unviewable, request them",
@@ -2204,9 +2158,9 @@ describe("agents", () => {
     )
   })
 
-  test("each old role name runs on the model of its tier, and only the security review maps to heavy: the root picks it per launch for the rest", () => {
+  test("each role's agent runs on the model of its tier, and only the security review maps to heavy: the root picks it per launch for the rest", () => {
     for (const route of ROUTES) {
-      const text = agent(route.agent)?.content ?? ""
+      const text = agent(route.baseAgent)?.content ?? ""
       expect({ agent: route.agent, model: field(text, "model") }).toEqual({
         agent: route.agent,
         model: TIER_MODELS[route.tier],
@@ -2217,8 +2171,12 @@ describe("agents", () => {
       })
       expect(route.tier === "heavy").toBe(route.roleTask === "Reviewer.security")
     }
-    expect(field(agent("reviewer-artifact")?.content ?? "", "model")).toBe("opus")
-    expect(field(agent("reviewer-audit")?.content ?? "", "model")).toBe("sonnet")
+    expect(field(agent(routeFor("Reviewer.artifact").baseAgent)?.content ?? "", "model")).toBe(
+      "opus",
+    )
+    expect(field(agent(routeFor("Reviewer.audit").baseAgent)?.content ?? "", "model")).toBe(
+      "sonnet",
+    )
     for (const id of ["R-ROUTE", "R-TIERS", "R-EFFORT"])
       expect({ id, found: REQUIREMENTS.includes(`- ${id}:`) }).toEqual({ id, found: true })
   })
@@ -2292,7 +2250,7 @@ describe("agents", () => {
 
   test("no agent says 'Respond tersely.', since every tier runs a 5.6 model", () => {
     const agents = generated.filter((file) => file.path.includes("/agents/"))
-    expect(agents).toHaveLength(1 + BASE_NAMES.length + ALIAS_NAMES.length)
+    expect(agents).toHaveLength(1 + SPECIALISTS.length)
     for (const file of agents) {
       const name = file.path.split("/").at(-1)?.replace(/\.md$/, "") ?? ""
       expect({ name, terse: /respond tersely/i.test(read(file.path)) }).toEqual({
@@ -2319,12 +2277,17 @@ describe("agents", () => {
     const root = agent("holyagent")?.content ?? ""
     expect(root).toContain("A check of a few calls stays yours")
     expect(root).not.toContain("Run no probe")
-    expect(root).toContain("Answer a question about the code yourself when a few calls settle it")
+    expect(root).toContain(
+      "Answer a question about the code, or about the documentation of a library, tool or product (Claude Code's included), yourself when a few calls settle it",
+    )
     const devServer = ownedSkill("dev-server")?.content ?? ""
     expect(devServer).toContain(
       "For direct visual work, detect, start and stop the target yourself",
     )
-    expect(devServer).toContain("When several specialists share it, dispatch Worker.operations")
+    expect(devServer).toContain(
+      "When several specialists share it, start it yourself or dispatch Worker.operations to",
+    )
+    expect(devServer).toContain("A single Worker.visual whose brief names no target starts its own")
     const web = ownedSkill("web-design")?.content ?? ""
     expect(web).toContain("an entry for each axis the change can affect")
     expect(web.slice(web.indexOf("## Refuse list"))).toContain("pill-shaped buttons")
@@ -2365,7 +2328,11 @@ describe("agents", () => {
       })
       expect(text).toContain("`/doctor prompt-audit`")
       expect(text).toContain("## Repository instructions")
-      expect(field(text, "description")).toContain("the host's own prompt audit where it has one")
+      // The skill holds no audit criteria here, so its description promises none.
+      expect(field(text, "description")).toContain(
+        "with the host's own prompt audit where it has one",
+      )
+      expect(field(text, "description")).not.toMatch(/criteria/)
     }
     const others = [
       ...readdirSync(join(ROOT, dist, "pi/dist/skills")).map((family) =>
@@ -2406,8 +2373,8 @@ describe("agents", () => {
         file.content.includes("Load the relevant skill with the Skill tool"),
     )
     const names = routed.map((file) => file.path.split("/").at(-1))
-    expect(names).toContain("worker-visual.md")
-    expect(names).toContain("worker-implementation.md")
+    expect(names).toContain("default-visual.md")
+    expect(names).toContain("default-writer.md")
     for (const file of routed)
       expect({
         path: file.path,
@@ -2643,14 +2610,30 @@ test("Claude agents name owned skills for the Skill tool and the host lists them
   const root = agent("holyagent")?.content ?? ""
   for (const name of SPECIALISTS) {
     const prompt = agent(name)?.content ?? ""
+    // The design skills share one line, for the agents whose work may render. The light writer does
+    // specified mechanical work and a reader judges no render, so neither is sent to one.
+    const designs = kindOfAgent(name) !== "reader" && name !== "light-writer"
     for (const entry of OWNED_SKILLS)
       expect({
         name,
         skill: entry.name,
         routed: prompt.includes(CLAUDE_SKILLS.reference(entry.name)),
-      }).toEqual({ name, skill: entry.name, routed: entry.roles.includes(kindOfAgent(name)) })
-    // Every kind is routed the methods skill, so every specialist has the Skill tool to load it.
-    expect(prompt).toContain(CLAUDE_SKILLS.reference("methods"))
+      }).toEqual({
+        name,
+        skill: entry.name,
+        routed:
+          entry.roles.includes(kindOfAgent(name)) ||
+          (designs && DESIGN_SKILLS.includes(entry.name)),
+      })
+    expect({
+      name,
+      conditional: /what an interface renders and the brief names no design file/.test(prompt),
+    }).toEqual({ name, conditional: designs })
+    // The dev-server skill is the root's: a specialist gets the target record in its brief.
+    expect(prompt).not.toContain(CLAUDE_SKILLS.reference("dev-server"))
+    // The brief names the method files by path, so no agent goes through the methods router.
+    expect(prompt).not.toContain(CLAUDE_SKILLS.reference("methods"))
+    expect(prompt).toContain("the files the brief names under Method")
     expect(withholds(`agents/${name}.md`, "Skill")).toBe(false)
     // The method of a kind of work and the library documentation rules are references, not prompt text.
     expect(prompt).not.toContain("## Library documentation")

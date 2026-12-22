@@ -29,6 +29,7 @@ import { StateMode } from "../state/mode.ts"
 import { booleanFlag, choiceFlag, requiredFlag, stringFlag } from "./args.ts"
 import { agentHostOf } from "./config.ts"
 import { describeFailure, Usage } from "./errors.ts"
+import { methodsFolder } from "./plugin-root.ts"
 import { reconcileRows, statusFrom } from "./status-views.ts"
 import { cloudCheckoutNotice } from "./status.ts"
 import { OUTCOMES, readOutcome } from "./synonyms.ts"
@@ -110,6 +111,8 @@ export const coreCommand = (name: string) => (call: Call) =>
       "Reviewer.code": firstPassPrompt("Reviewer.code") ?? "",
       "Reviewer.security": firstPassPrompt("Reviewer.security") ?? "",
     }
+    const methods =
+      host === "claude" && name === "assignment dispatch" ? yield* methodsFolder(call) : undefined
     const context = ["assignment dispatch", "plan"].includes(name)
       ? yield* makeContext({
           cwd: call.cwd,
@@ -117,6 +120,7 @@ export const coreCommand = (name: string) => (call: Call) =>
           host,
           authorize: () => true,
           firstPass,
+          ...(methods === undefined ? {} : { methods }),
           ...(host === "pi" && name === "assignment dispatch"
             ? { piModels: cliPiModelCatalog(call.cwd, call.env) }
             : {}),

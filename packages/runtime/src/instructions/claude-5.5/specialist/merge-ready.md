@@ -18,5 +18,5 @@ Tests in proportion:
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
 - A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
 - For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
-- Say why an existing test changed, in your report and in the PR text; an unexplained change to an existing test reads as a weakened one.
+- Say why an existing test changed in your report, so the PR text can carry it; an unexplained change to an existing test reads as a weakened one.
 - Fix the code rather than weaken a test; a test that is itself wrong goes to the root in the report.

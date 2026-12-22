@@ -4,10 +4,8 @@ import { Effect } from "effect"
 
 import {
   type AgentKind,
-  type AgentModel,
   BASE_AGENTS,
   type BaseAgent,
-  type Effort,
   ROLE_PURPOSES,
   type Route,
   ROUTES,
@@ -298,8 +296,8 @@ const readSections = async (
  * A reader runs commands (git reads, search, and checks that write only build output, caches and
  * temporary files) and uses the web, and has no edit tool. A writer edits files and runs commands.
  * An inspector only reads and searches: it has neither an edit tool nor a shell, so a read-only
- * visual role cannot change the tree it judges. Every agent gets Skill, which loads the `methods`
- * skill, and an agent with Bash gets Monitor for its long commands. Every agent searches with the
+ * visual role cannot change the tree it judges. Every agent gets Skill, for the skills its work
+ * enters, and an agent with Bash gets Monitor for its long commands. Every agent searches with the
  * host's Grep and Glob, and one with Bash may also use the machine's rg, fd, grep or find.
  */
 const builtinsOf = (kind: AgentKind): ReadonlyArray<string> =>
@@ -456,13 +454,12 @@ const sharedOf = async (family: Family): Promise<Shared> => {
 
 /**
  * The prompt of an agent: its lead lines, the shared conduct, the conditional sections of its
- * shape, the router to the owned skills of `skillRole` and the host's appendix.
+ * shape, the `router` to its owned skills and the host's appendix.
  */
 const promptOf = (
   lead: ReadonlyArray<string>,
   shape: AgentShape,
-  skillRole: string,
-  skills: SkillAccess,
+  router: string,
   shared: Shared,
   appendix: ReadonlyArray<string> = [],
 ): string =>
@@ -472,7 +469,7 @@ const promptOf = (
     ...CONDITIONAL_SECTIONS.filter(({ applies }) => applies(shape)).map(
       ({ file }) => shared.conditional[file] ?? "",
     ),
-    ...[skillRouter(skillRole, skills)].filter(Boolean),
+    ...(router === "" ? [] : [router]),
     ...appendix,
   ].join("\n\n")
 
@@ -488,8 +485,7 @@ const specialist = (host: SpecialistHost, route: Route, shared: Shared): Generat
       ROLE_PURPOSES[route.roleTask],
     ],
     routeShape(route),
-    route.roleTask,
-    host.skills,
+    skillRouter(route.roleTask, host.skills),
     shared,
     host.appendix === undefined ? [] : [host.appendix(route)],
   )
@@ -545,79 +541,65 @@ const rootAgent = async (): Promise<GeneratedFile> => {
   }
 }
 
-/**
- * The head of a Claude agent file: a base agent's, or an alias's with its own name, model and
- * effort.
- */
-const agentHead = (
-  name: string,
-  description: string,
-  model: AgentModel,
-  effort: Effort,
-  kind: AgentKind,
-): string =>
-  frontmatter(generatedNote(sourceFolder(familyOfModel(model), "specialist")), [
-    `name: ${name}`,
-    `description: ${JSON.stringify(description)}`,
-    `model: ${model}`,
-    `effort: ${effort}`,
+/** The head of a base agent's file. */
+const agentHead = (agent: BaseAgent): string =>
+  frontmatter(generatedNote(sourceFolder(familyOfModel(agent.model), "specialist")), [
+    `name: ${agent.name}`,
+    `description: ${JSON.stringify(describeBase(agent))}`,
+    `model: ${agent.model}`,
+    `effort: ${agent.effort}`,
     "background: true",
-    toolsLine(kind),
+    toolsLine(agent.kind),
   ])
 
 /**
- * The agent files of the specialists: the ten base agents, then the eighteen old role names as
- * aliases of the base agent of their kind and tier, kept for one version so a resumed workflow or
- * Intent that names one still launches. An alias has the base agent's prompt and tools and runs on
- * its tier's model at its tier's effort, as the base agent does when the launch passes none (the
- * launch record reads the same values). A read-only visual role (`reviewer-visual`) is an alias of
- * an inspector, so it keeps the read-only tools of the role it replaced. A body comes from the
- * family of the model the agent runs ({@link familyOfModel}).
+ * Where a base agent finds the platform design skill for a change that renders, for the few briefs
+ * that name no design file: a visual brief names it in its criteria and the method files repeat it.
+ * The light writer gets no such line, since specified mechanical work judges no design.
  */
-const specialistAgents = async (): Promise<ReadonlyArray<GeneratedFile>> => {
-  const prompts = new Map(
-    await Promise.all(
-      BASE_AGENTS.map(
-        async (agent) =>
-          [
-            agent.name,
-            promptOf(
-              [
-                `You are the ${PLUGIN_NAME} ${agent.name} specialist. Your brief names the role and the focus of the Assignment.`,
-              ],
-              baseShape(agent),
-              agent.kind,
-              CLAUDE_SKILLS,
-              await sharedOf(familyOfModel(agent.model)),
-            ),
-          ] as const,
-      ),
-    ),
-  )
-  const prompt = (name: string): string => prompts.get(name) ?? ""
-  const folder = `${ROOT_PLUGIN_DIRECTORY}/agents`
+const designSkills = ({ kind, tier }: BaseAgent): ReadonlyArray<string> => {
+  if (kind === "reader" || (kind === "writer" && tier === "light")) return []
+  const skills = ["web-design", "mobile-design", "desktop-design", "tui-design"]
+    .map(CLAUDE_SKILLS.reference)
+    .join(", ")
   return [
-    ...BASE_AGENTS.map((agent) => ({
-      path: `${folder}/${agent.name}.md`,
-      content: `${agentHead(agent.name, describeBase(agent), agent.model, agent.effort, agent.kind)}\n\n${prompt(agent.name)}\n`,
-    })),
-    ...ROUTES.map((route) => ({
-      path: `${folder}/${route.agent}.md`,
-      content: `${agentHead(
-        route.agent,
-        `Alias of ${PLUGIN_NAME}:${route.baseAgent}, kept for one version.`,
-        route.model,
-        route.effort,
-        route.agentKind,
-      )}\n\n${prompt(route.baseAgent)}\n`,
-    })),
+    `- ${kind === "inspector" ? "you judge" : "your change alters"} what an interface renders and the brief names no design file: the one skill of that platform among ${skills}`,
   ]
 }
 
 /**
- * The root agent, the ten base agents and the aliases of the old specialist names, below the plugin
- * folder.
+ * The line that sends an agent with a shell to the library documentation reference by its path, so
+ * a fact that turns up mid-work costs one read and no router.
  */
+const LIBRARY_FACTS =
+  "When your work turns on a library fact that may have changed, read `${CLAUDE_PLUGIN_ROOT}/skills/methods/references/library-documentation.md` before relying on it."
+
+/**
+ * The agent files of the specialists, one for each base agent. The brief names the role and the
+ * method files of that role, so no agent is named after a role: a workflow that still launches an
+ * old role name gets the host's own error. A body comes from the family of the model the agent runs
+ * ({@link familyOfModel}).
+ */
+const specialistAgents = (): Promise<ReadonlyArray<GeneratedFile>> =>
+  Promise.all(
+    BASE_AGENTS.map(async (agent) => {
+      const prompt = promptOf(
+        [
+          `You are the ${PLUGIN_NAME} ${agent.name} specialist. Your brief names the role and the focus of the Assignment.`,
+        ],
+        baseShape(agent),
+        skillRouter(agent.kind, CLAUDE_SKILLS, designSkills(agent)),
+        await sharedOf(familyOfModel(agent.model)),
+        agent.kind === "inspector" ? [] : [LIBRARY_FACTS],
+      )
+      return {
+        path: `${ROOT_PLUGIN_DIRECTORY}/agents/${agent.name}.md`,
+        content: `${agentHead(agent)}\n\n${prompt}\n`,
+      }
+    }),
+  )
+
+/** The root agent and the ten base agents, below the plugin folder. */
 export const agentFiles = async (): Promise<ReadonlyArray<GeneratedFile>> => [
   await rootAgent(),
   ...(await specialistAgents()),

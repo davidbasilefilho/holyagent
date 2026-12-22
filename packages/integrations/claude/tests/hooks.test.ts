@@ -24,7 +24,7 @@ import {
 } from "../../../runtime/src/cli/sessioncontext.ts"
 import { BUNDLED_VERSION } from "../../../runtime/src/cli/version.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
-import { BASE_AGENTS, ROUTES } from "../../../runtime/src/domain/route.ts"
+import { BASE_AGENTS } from "../../../runtime/src/domain/route.ts"
 import { ROOT_CORE } from "../../../runtime/src/instructions/claude-5.6/root-core.ts"
 import { PROCESS_TIMEOUT_MS, TELEMETRY_OFF } from "../../../runtime/tests/fixtures.ts"
 import { completeSetup } from "../../../runtime/tests/setup-fixture.ts"
@@ -352,14 +352,14 @@ const script = (...lines: ReadonlyArray<string>) => [META, ...lines].join("\n")
 /** An `agent()` call whose options carry the given agentType source text. */
 const start = (agentType: string) =>
   `await agent("p", { agentType: ${agentType}, model: "sonnet", effort: "high" })`
-const GOOD = start('"holyagent:worker-implementation"')
+const GOOD = start('"holyagent:default-writer"')
 const INLINE_REASON = "Inline workflow script whose every agent() call is a holyagent specialist."
 /** A writer stage and a review stage over the entries, as the root writes them. */
 const ALLOWED_SCRIPT = script(
   "const results = await pipeline(",
   "  args.entries,",
-  '  (entry) => agent(`Do ${entry.id}: ${entry.prompt}`, { agentType: "holyagent:worker-implementation", model: entry.model, effort: entry.effort, label: entry.id }),',
-  "  (report, entry) => agent('Review ' + entry.id + ': ' + report, { label: entry.agent, agentType: 'holyagent:reviewer-code', }).then((review) => ({ id: entry.id, report, review })),",
+  '  (entry) => agent(`Do ${entry.id}: ${entry.prompt}`, { agentType: "holyagent:default-writer", model: entry.model, effort: entry.effort, label: entry.id }),',
+  "  (report, entry) => agent('Review ' + entry.id + ': ' + report, { label: entry.agent, agentType: 'holyagent:default-reader', }).then((review) => ({ id: entry.id, report, review })),",
   ")",
   "return Object.fromEntries(results.map((result) => [result.id, result]))",
 )
@@ -369,15 +369,15 @@ const FULL_SCRIPT = script(
   "const [first, ...others] = args.entries",
   "const { id: firstId, prompt } = first",
   "log(`writing ${firstId} of ${args.entries.length}, budget ${budget.remaining()} of ${budget.total}`)",
-  "const written = await parallel(others.map((entry) => () => agent(entry.prompt, { agentType: 'holyagent:worker-implementation', label: entry.id, phase: 'Write' })))",
+  "const written = await parallel(others.map((entry) => () => agent(entry.prompt, { agentType: 'holyagent:default-writer', label: entry.id, phase: 'Write' })))",
   "phase('Review')",
   "const checked = await pipeline(written, async (report, at) => {",
   "  const text = String(report ?? '').trim()",
   "  if (text === '') return null",
-  "  return await agent(text, { agentType: 'holyagent:reviewer-code', model: 'sonnet', effort: 'high' })",
+  "  return await agent(text, { agentType: 'holyagent:default-reader', model: 'sonnet', effort: 'high' })",
   "})",
   "const n = Math.max(1, Number(1.5e3) + parseInt('2', 10))",
-  "return { first: await agent(prompt, { agentType: 'holyagent:worker-implementation' }), checked, n, json: JSON.stringify(others) }",
+  "return { first: await agent(prompt, { agentType: 'holyagent:default-writer' }), checked, n, json: JSON.stringify(others) }",
 )
 /** Characters that JavaScript reads as whitespace or a line end, and that are not ASCII. */
 const LOOKALIKES = [
@@ -397,24 +397,21 @@ describe("hook workflow", () => {
     expect(await hook("workflow", inlineRun(ALLOWED_SCRIPT))).toEqual(ALLOW)
   })
 
-  test.each([...BASE_AGENTS.map((agent) => agent.name), ...ROUTES.map((route) => route.agent)])(
-    "allows the specialist %s",
-    async (name) => {
-      expect(await hook("workflow", inlineRun(script(start(`"holyagent:${name}"`))))).toEqual(ALLOW)
-    },
-  )
+  test.each(BASE_AGENTS.map((agent) => agent.name))("allows the specialist %s", async (name) => {
+    expect(await hook("workflow", inlineRun(script(start(`"holyagent:${name}"`))))).toEqual(ALLOW)
+  })
 
   test.each<readonly [string, string]>([
-    ["single quotes", script(start("'holyagent:reviewer-code'"))],
+    ["single quotes", script(start("'holyagent:default-reader'"))],
     [
       "a quoted key and a trailing comma",
-      script('await agent("p", { "agentType": "holyagent:reviewer-code", },)'),
+      script('await agent("p", { "agentType": "holyagent:default-reader", },)'),
     ],
     [
       "a space before the parenthesis",
-      script('await agent ("p", { agentType: "holyagent:explorer-map" })'),
+      script('await agent ("p", { agentType: "holyagent:light-reader" })'),
     ],
-    ["no other option", script('await agent("p", { agentType: "holyagent:explorer-map" })')],
+    ["no other option", script('await agent("p", { agentType: "holyagent:light-reader" })')],
     [
       "agent mentioned only in comments and strings",
       script(
@@ -444,7 +441,7 @@ describe("hook workflow", () => {
     ["decimal numbers", script("const n = 1.5e3 + 0.5 + 10", GOOD)],
     [
       "an agentType whose escapes spell a specialist",
-      script(start('"holyagent:\\u0077orker-implementation"')),
+      script(start('"holyagent:\\u0064efault-writer"')),
     ],
     [
       "array literals after operators, keywords and brackets",
@@ -502,7 +499,7 @@ describe("hook workflow", () => {
       script(
         "const rows = []",
         "const state = { count: 0, seen: [] }",
-        "const result = await agent('p', { agentType: 'holyagent:reviewer-code' })",
+        "const result = await agent('p', { agentType: 'holyagent:default-reader' })",
         "const entries = args.entries",
         "const first = entries[0]",
         "const copy = Object.fromEntries(Object.entries(args))",
@@ -560,9 +557,10 @@ describe("hook workflow", () => {
     ["another plugin's specialist", start('"other:worker-implementation"')],
     ["a built-in agent", start('"general-purpose"')],
     ["an unknown holyagent agent", start('"holyagent:nobody"')],
+    ["an old role name", start('"holyagent:worker-implementation"')],
     ["the root agent", start('"holyagent:holyagent"')],
     ["a bare specialist name", start('"worker-implementation"')],
-    ["a name with trailing text", start('"holyagent:worker-implementation "')],
+    ["a name with trailing text", start('"holyagent:default-writer "')],
     ["another case", start('"HolyAgent:worker-implementation"')],
   ])("says nothing for %s", async (_label, bad) => {
     expect(await hook("workflow", inlineRun(script(bad)))).toEqual(NOTHING)
@@ -577,41 +575,41 @@ describe("hook workflow", () => {
     ["a spread alone", 'await agent("p", { ...options })'],
     [
       "a spread after the agentType",
-      'await agent("p", { agentType: "holyagent:reviewer-code", ...options })',
+      'await agent("p", { agentType: "holyagent:default-reader", ...options })',
     ],
     [
       "a spread before the agentType",
-      'await agent("p", { ...options, agentType: "holyagent:reviewer-code" })',
+      'await agent("p", { ...options, agentType: "holyagent:default-reader" })',
     ],
     ["spread arguments", "await agent(...parts)"],
-    ["a third argument", 'await agent("p", { agentType: "holyagent:reviewer-code" }, extra)'],
+    ["a third argument", 'await agent("p", { agentType: "holyagent:default-reader" }, extra)'],
     ["a variable agentType", start("kind")],
     ["a shorthand agentType", 'await agent("p", { agentType })'],
     ["a concatenated agentType", start('"holyagent:" + name')],
-    ["a template agentType", start("`holyagent:reviewer-code`")],
+    ["a template agentType", start("`holyagent:default-reader`")],
     ["a member agentType", start("entry.agent")],
-    ["a conditional agentType", start('flag ? "holyagent:reviewer-code" : "other"')],
+    ["a conditional agentType", start('flag ? "holyagent:default-reader" : "other"')],
     [
       "a computed key",
-      'await agent("p", { ["agent" + "Type"]: "other", agentType: "holyagent:reviewer-code" })',
+      'await agent("p", { ["agent" + "Type"]: "other", agentType: "holyagent:default-reader" })',
     ],
     [
       "a repeated agentType",
-      'await agent("p", { agentType: "holyagent:reviewer-code", agentType: "other" })',
+      'await agent("p", { agentType: "holyagent:default-reader", agentType: "other" })',
     ],
     [
       "an escaped key",
-      'await agent("p", { agentType: "holyagent:reviewer-code", "agent\\u0054ype": "other" })',
+      'await agent("p", { agentType: "holyagent:default-reader", "agent\\u0054ype": "other" })',
     ],
     [
       "a getter",
-      'await agent("p", { agentType: "holyagent:reviewer-code", get model() { return 1 } })',
+      'await agent("p", { agentType: "holyagent:default-reader", get model() { return 1 } })',
     ],
     ["an alias", 'const run = agent\nawait run("p", { agentType: "other" })'],
     ["a call through .call", 'await agent.call(null, "p", { agentType: "other" })'],
     ["an optional call", 'await agent?.("p", { agentType: "other" })'],
     ["agent as a stage", "await pipeline(args.entries, agent)"],
-    ["a parameter named agent", '(agent) => agent("p", { agentType: "holyagent:reviewer-code" })'],
+    ["a parameter named agent", '(agent) => agent("p", { agentType: "holyagent:default-reader" })'],
     ["a global lookup", 'await globalThis.agent("p", { agentType: "other" })'],
     ["eval", "eval(\"agent('p', { agentType: 'other' })\")"],
     ["the Function constructor", 'new Function("return 1")()'],
@@ -656,19 +654,19 @@ describe("hook workflow", () => {
     ["Reflect", "Reflect.ownKeys(args)"],
     [
       "an agent() option that is not allowed (permissionMode)",
-      `await agent("p", { agentType: "holyagent:reviewer-code", permissionMode: "bypassPermissions" })`,
+      `await agent("p", { agentType: "holyagent:default-reader", permissionMode: "bypassPermissions" })`,
     ],
     [
       "an agent() option that is not allowed (isolation)",
-      `await agent("p", { agentType: "holyagent:reviewer-code", isolation: "worktree" })`,
+      `await agent("p", { agentType: "holyagent:default-reader", isolation: "worktree" })`,
     ],
     [
       "a quoted __proto__ key in agent() options",
-      `await agent("p", { agentType: "holyagent:reviewer-code", "__proto__": { agentType: "general-purpose" } })`,
+      `await agent("p", { agentType: "holyagent:default-reader", "__proto__": { agentType: "general-purpose" } })`,
     ],
     [
       "an unquoted __proto__ key in agent() options",
-      `await agent("p", { agentType: "holyagent:reviewer-code", __proto__: { agentType: "general-purpose" } })`,
+      `await agent("p", { agentType: "holyagent:default-reader", __proto__: { agentType: "general-purpose" } })`,
     ],
   ])("says nothing for %s", async (_label, bad) => {
     expect(await hook("workflow", inlineRun(script(GOOD, bad)))).toEqual(NOTHING)
@@ -825,7 +823,7 @@ describe("hook workflow", () => {
     ["a reassigned agent", "agent = (prompt, options) => 1"],
     [
       "a call with the wrong shape after a good one",
-      'agent("p", { agentType: "holyagent:reviewer-code" }, 1)',
+      'agent("p", { agentType: "holyagent:default-reader" }, 1)',
     ],
     ["delete", "delete args.entries"],
     ["a computed key in an object", 'const o = { ["a"]: 1 }'],
@@ -1396,7 +1394,7 @@ describe("hook agent-launch", () => {
   const launch = (prompt: string, response: unknown, tool = "Agent") => ({
     hook_event_name: "PostToolUse",
     tool_name: tool,
-    tool_input: { subagent_type: "holyagent:worker-implementation", prompt },
+    tool_input: { subagent_type: "holyagent:default-writer", prompt },
     tool_response: response,
   })
   /** What Claude Code 2.1.310 returns for a background launch and for a finished foreground one. */
@@ -1633,7 +1631,7 @@ describe("hook agent-launch", () => {
         tool_input: { prompt, ...(subagent_type === undefined ? {} : { subagent_type }) },
         tool_response: background("agent-5", prompt),
       })
-      for (const wrong of ["holyagent:reviewer-code", "general-purpose", undefined]) {
+      for (const wrong of ["holyagent:default-reader", "general-purpose", undefined]) {
         const result = await hook("agent-launch", as(wrong), dir)
         expect(result.stdout).toContain(`could not record the launch of ${id} (AgentMismatch)`)
         // Recording by hand would bind the wrong agent, so the note says to dispatch again.
@@ -1654,7 +1652,7 @@ describe("hook agent-launch", () => {
     const bare = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-bare-"))
     try {
       const prompt =
-        "Role: Worker.implementation (holyagent:worker-implementation). Assignment: assignment-0mg8k2x1a-0001.\nObjective: x"
+        "Role: Worker.implementation (holyagent:default-writer). Assignment: assignment-0mg8k2x1a-0001.\nObjective: x"
       const result = await hook("agent-launch", launch(prompt, { agentId: "agent-3" }), bare)
       expect(result.code).toBe(0)
       expect(result.stdout).toContain("(StateFolderMissing)")
@@ -1671,7 +1669,7 @@ describe("hook agent-launch", () => {
     try {
       const env = await brokenGit(bin)
       const prompt =
-        "Role: Worker.implementation (holyagent:worker-implementation). Assignment: assignment-0mg8k2x1a-0001.\nObjective: x"
+        "Role: Worker.implementation (holyagent:default-writer). Assignment: assignment-0mg8k2x1a-0001.\nObjective: x"
       const result = await hook("agent-launch", launch(prompt, { agentId: "agent-2" }), stated, env)
       expect(result.code).toBe(0)
       expect(result.stdout).toContain(

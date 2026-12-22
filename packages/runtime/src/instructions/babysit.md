@@ -5,19 +5,19 @@ description: "@catalog"
 
 # Babysit delivery
 
-Deliver a change end to end: prove it, open the pull request and bring it to merge-ready, then follow what happens after.
+Bring an open pull request to merge-ready, then follow what happens after.
 
 ## Deliver end to end
 
-- Prove the change before opening the pull request: run the checks that exercise the changed behavior at its real entry point, and name any check you could not run.
-- Open the pull request ready for review against the intended base. Say what changed, why and how it was checked.
+- Confirm that the changed behavior has check evidence on the final code<!-- holyagent-only --> (a specialist's report that shows the command and its output counts)<!-- /holyagent-only -->, run only the check that is missing, at its real entry point, and name any check you could not run.
+- The pull request is open, ready for review and against the intended base, and says what changed, why and how it was checked; when it is not open yet, <!-- holyagent-only -->the `version-control` skill opens it<!-- /holyagent-only --><!-- standalone-only -->open it that way<!-- /standalone-only -->.
 - Bring it to merge-ready: on its final head the applicable CI and gates pass, the reviews the user or repository policy require are done, every bot and human review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good (Code quality below). Use the procedure below for the checks and reviews.
 - Merge only when the user's words authorize it, and leave an unauthorized pull request open with the head and what remains. A standing request to merge when ready covers each later pull request of the same delivery, follow-up pull requests it creates included.
 - Take over a pull request someone else opened only when the user asks. Continue on its branch when you can push there, otherwise on a follow-up branch started from its head. Import the original commits intact: fetch the pull request head (`git fetch origin pull/<n>/head` on GitHub) and build on it, with no rebase, squash or amend of those commits and no copy of their diff into a new commit. Put each correction in a separate commit of its own on top, never folded into an original one. Preserve the original authorship and co-authors: the commit authors and every `Co-authored-by` trailer stay as they are, a squash merge message keeps those trailers, and the pull request text credits the original author.
 
 ## Follow it through
 
-Start when a change is ready to leave the working tree, and after pushing commits that trigger CI or opening or updating a pull request, and after a merge only as the merge step under Pull requests and merge says. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
+Start right after pushing commits that trigger CI or opening or updating a pull request, and after a merge only as the merge step under Pull requests and merge says. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
 
 ## Exact-revision CI and outputs
 
@@ -36,7 +36,7 @@ For a standalone push, follow its commit without assuming a PR or publication. F
 
 ## Pull requests and merge
 
-Bind the PR to its repository, source, base and exact head SHA. Read branch protections, required approvals and reviews, external findings, unresolved threads and mergeability. Verify reviewer claims against the exact revision, preserve review independence, fix material in-scope findings and record the evidence. Revalidate affected checks and reviews when the head or base changes. Do not reuse a green check or review from a different revision.
+Bind the PR to its repository, source, base and exact head SHA. Read branch protections, required approvals and reviews, external findings, unresolved threads and mergeability. Verify reviewer claims against the exact revision, preserve review independence, fix material in-scope findings and record the evidence. Revalidate affected checks and reviews when the head or base changes: the applicable checks must pass on the current head, never on another revision, and a review of an earlier head counts with a read of the delta since.
 
 Code quality: good code on the final head is part of merge-ready, and one read of the whole PR diff in proportion to the risk judges it: yours, or an independent review where the risk, the user or repository policy warrant one. Judge mergeability first (the repository's protection, review bar and conventions), then readability, organization, performance, security and correctness, with tests where behavior changed. A valid review of the same head counts and a later push costs a read of the delta only; fix blocking findings before calling the PR merge-ready. A taste or optional finding never holds it; this adds no checklist, review round or required reviewer.
 

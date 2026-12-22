@@ -72,6 +72,11 @@ export interface Context {
   readonly authorize: (capability: Capability) => boolean
   /** Host-provided prompt text assets; missing Pi first-pass templates fail closed. */
   readonly firstPass?: Readonly<Partial<Record<RoleTask, string>>>
+  /**
+   * The folder of the host's method references, which a brief sends its role to by path. Absent, a
+   * brief names none.
+   */
+  readonly methods?: string
 }
 
 /** A host did not establish authority for an operation. */

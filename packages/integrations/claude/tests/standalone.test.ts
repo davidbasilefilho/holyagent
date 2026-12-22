@@ -236,7 +236,7 @@ describe("standaloneSkillFiles", () => {
       ["babysit", "persisted Intent", "pull request description or a handoff note"],
       ["dev-server", "Worker.operations", "Start the target in the background per the record"],
       ["user-busy", "AskUserQuestion", "The host's and the user's rules"],
-      ["version-control", "holyagent/state", "the repository's merge method, else squash"],
+      ["version-control", "holyagent-cli state sync", "the repository's merge method, else squash"],
       ["instruction-writing", "the route", "the host's effort setting"],
     ] as const) {
       expect(pick(await owned, skill)).toContain(holyagentOnly)

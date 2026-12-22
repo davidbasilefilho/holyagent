@@ -14060,7 +14060,7 @@ var AGENT_OPTIONS = new Set([
   "phase"
 ]);
 var PLUGIN_NAMESPACE = "holyagent";
-var CLAUDE_SPECIALISTS = new Set([...BASE_AGENTS.map((agent) => agent.name), ...ROUTES.map((route) => route.agent)].map((name) => `${PLUGIN_NAMESPACE}:${name}`));
+var CLAUDE_SPECIALISTS = new Set(BASE_AGENTS.map(({ name }) => `${PLUGIN_NAMESPACE}:${name}`));
 var UNARY = new Set(["!", "-", "+", "~", "typeof", "void"]);
 var newBinding = () => ({
   unsafe: false,

@@ -361,10 +361,18 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     const routing = readFamily(family, "root/skills.md")
     const visual = readFamily(family, "skills/dev-server/SKILL.md")
     expect(visual).toContain("Your final pass decides visual acceptance")
-    expect(visual).toContain(
-      "complete and accept baseline collection before dispatching any task source-writing Assignment",
-    )
-    expect(visual).toContain("may dispatch the baseline collector first")
+    // Claude 5.6 has the builder capture its own baseline, which saves an agent run.
+    if (family === "claude-5.6") {
+      expect(visual).toContain(
+        "captures the original render before the first edit, in the same Assignment for delegated work, so no separate collector runs",
+      )
+      expect(visual).not.toContain("baseline collector")
+    } else {
+      expect(visual).toContain(
+        "complete and accept baseline collection before dispatching any task source-writing Assignment",
+      )
+      expect(visual).toContain("may dispatch the baseline collector first")
+    }
     // A short request to improve existing work loads hillclimb, and work whose result renders is
     // visual work whatever the request calls it, so its design skill and review follow unasked.
     expect(hillclimbRoute).toContain(
@@ -626,11 +634,9 @@ describe("instruction sources", () => {
   })
 
   test("a skill whose situation begins before an action names that action in its description", () => {
-    expect(SKILL_DESCRIPTIONS.babysit).toContain("before opening its pull request")
     expect(SKILL_DESCRIPTIONS.hillclimb).toMatch(/^Use before the first change when work is judged/)
     // The root's own skill list says the same moment, so a root that reads only the list loads it too.
     const when = (name: string) => OWNED_SKILLS.find((skill) => skill.name === name)?.when ?? ""
-    expect(when("babysit")).toContain("you are about to open its PR")
     expect(when("hillclimb")).toContain("you are about to make the first change")
   })
 
@@ -863,7 +869,7 @@ describe("instruction sources", () => {
       expect({
         family,
         found:
-          /on the base, default or an assigned branch, or to work in a worktree, create the conventional branch/i.test(
+          /on the base, default or an assigned branch, (?:or to work in a worktree, )?create the conventional branch/i.test(
             identity,
           ),
       }).toEqual({ family, found: true })
@@ -904,7 +910,10 @@ describe("instruction sources", () => {
         family,
         found: false,
       })
-      expect({ family, found: /`version-control` skill says/.test(identity) }).toEqual({
+      expect({
+        family,
+        found: /(by the `version-control` skill|`version-control` skill says)/.test(identity),
+      }).toEqual({
         family,
         found: true,
       })

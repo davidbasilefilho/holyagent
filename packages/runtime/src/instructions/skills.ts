@@ -3,7 +3,7 @@ import { posix } from "node:path"
 import { Effect } from "effect"
 
 import { readText } from "../../../core/src/platform/index.ts"
-import { AgentKind, RoleTask } from "../domain/route.ts"
+import { RoleTask } from "../domain/route.ts"
 import babysit from "./babysit.md" with { type: "text" }
 import { type Family, familyFile, holderOf, INSTRUCTIONS_ROOT } from "./families.ts"
 import { InstructionsError, listFamily } from "./requirements.ts"
@@ -363,7 +363,8 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
 
 /**
  * Situations and roles for each owned skill. `roles` names the specialists whose prompt routes the
- * skill (a role such as `Worker.visual`, or a kind of base agent such as `writer`); the root has no
+ * skill (a role such as `Worker.visual`, or a kind of base agent such as `writer`, for what its
+ * brief cannot route: the brief of a base agent names its method and design files); the root has no
  * router, since it learns the skills from the host's skill list, so a skill only the root uses has
  * no roles. A skill whose `standalone` names a category of {@link SKILL_CATEGORIES} needs no root,
  * CLI or HolyAgent state, so a harness may publish it in that category's plugin (see
@@ -384,7 +385,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   {
     name: "babysit",
     standalone: "delivery",
-    when: "a finished change must reach its destination: you are about to open its PR, or have just pushed it, updated its PR or merged it, or you take over someone else's PR, and its checks, reviews and authorized outputs need following",
+    when: "a pull request is open and its checks, reviews, merge or authorized outputs need following: you have just opened or updated it, are about to merge it, or take over someone else's",
     roles: [],
   },
   {
@@ -396,7 +397,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "dev-server",
     standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-    roles: ["Worker.operations", "writer", "visual"],
+    roles: ["Worker.operations"],
   },
   {
     name: "hillclimb",
@@ -422,7 +423,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   {
     name: "methods",
     when: "your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed",
-    roles: [...RoleTask.literals, ...AgentKind.literals],
+    roles: RoleTask.literals,
   },
   {
     name: "orchestration",
@@ -450,57 +451,25 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "web-design",
     standalone: "design",
     when: "the work builds, changes or reviews a website or web app",
-    roles: [
-      "Worker.implementation",
-      "Worker.debugging",
-      "Worker.visual",
-      "Reviewer.visual",
-      "writer",
-      "visual",
-      "inspector",
-    ],
+    roles: ["Worker.implementation", "Worker.debugging", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "mobile-design",
     standalone: "design",
     when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
-    roles: [
-      "Worker.implementation",
-      "Worker.debugging",
-      "Worker.visual",
-      "Reviewer.visual",
-      "writer",
-      "visual",
-      "inspector",
-    ],
+    roles: ["Worker.implementation", "Worker.debugging", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "desktop-design",
     standalone: "design",
     when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
-    roles: [
-      "Worker.implementation",
-      "Worker.debugging",
-      "Worker.visual",
-      "Reviewer.visual",
-      "writer",
-      "visual",
-      "inspector",
-    ],
+    roles: ["Worker.implementation", "Worker.debugging", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "tui-design",
     standalone: "design",
     when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
-    roles: [
-      "Worker.implementation",
-      "Worker.debugging",
-      "Worker.visual",
-      "Reviewer.visual",
-      "writer",
-      "visual",
-      "inspector",
-    ],
+    roles: ["Worker.implementation", "Worker.debugging", "Worker.visual", "Reviewer.visual"],
   },
 ]
 
@@ -618,11 +587,22 @@ export interface SkillAccess {
   readonly reference: (name: string) => string
 }
 
-/** Render only the references and triggers relevant to one role, leaving bodies to the reader. */
-export const skillRouter = (role: string, access: SkillAccess): string => {
-  const entries = OWNED_SKILLS.filter((entry) => entry.roles.includes(role))
-  if (entries.length === 0) return ""
-  const lines = entries.map(({ name, when }) => `- ${when}: ${access.reference(name)}`)
+/**
+ * Render only the references and triggers relevant to one role, leaving bodies to the reader. A
+ * host's own router lines (`more`) follow those of the map.
+ */
+export const skillRouter = (
+  role: string,
+  access: SkillAccess,
+  more: ReadonlyArray<string> = [],
+): string => {
+  const lines = [
+    ...OWNED_SKILLS.filter((entry) => entry.roles.includes(role)).map(
+      ({ name, when }) => `- ${when}: ${access.reference(name)}`,
+    ),
+    ...more,
+  ]
+  if (lines.length === 0) return ""
   return ["User and third-party skills remain available.", access.load, ...lines].join("\n")
 }
 

@@ -1683,7 +1683,7 @@ const REVISED: Readonly<
     "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
     "R-CTX-SECTIONS": {
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
-      phrase: "read it in sections with `offset` and `limit`",
+      phrase: "read it whole, in one call",
     },
     "R-BRANCH-ASSIGNED": {
       section: "root/identity.md",
@@ -2429,6 +2429,10 @@ const SKILL_MOVES: Readonly<
 > = {
   "claude-5.5": {
     ...SKILL_MOVES_SHARED,
+    "R-MERGEREVIEW": {
+      section: "skills/version-control/SKILL.md",
+      phrase: "read each conflict resolution before the push",
+    },
     "R-COMMIT-ATOMIC": {
       section: "skills/version-control/SKILL.md",
       phrase: "commit on a branch is atomic",
@@ -2679,7 +2683,35 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     "R-DOCDELEGATE": {
       section: "root/routing.md",
-      phrase: "Answer a question about the code yourself when a few calls settle it",
+      phrase: "yourself when a few calls settle it",
+    },
+    "R-SKILLS": {
+      section: "skills/dev-server/SKILL.md",
+      phrase: "captures the original render before the first edit, in the same Assignment",
+    },
+    "R-S-WRITER": {
+      section: "specialist/writers.md",
+      phrase: "When the brief asks for `diff-file` evidence, end by saving",
+    },
+    "R-ASK": {
+      section: "skills/asking-questions/SKILL.md",
+      phrase: "Put independent decisions in one AskUserQuestion call",
+    },
+    "R-BUSY-RETURN": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "independent decisions together",
+    },
+    "R-OPEN-INTENTS": {
+      section: "root/recover-work.md",
+      phrase: "Leave the others until the requested work is done",
+    },
+    "R-CATCHUP-DROP": {
+      section: "skills/catch-up/SKILL.md",
+      phrase: "ask through AskUserQuestion before you close a pull request or remove a worktree",
+    },
+    "R-METHODS": {
+      section: "specialist/conduct.md",
+      phrase: "the files the brief names under Method",
     },
     "R-DEVSERVER": {
       section: "skills/dev-server/SKILL.md",
@@ -2687,7 +2719,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     "R-RC": {
       section: "skills/methods/references/code-review.md",
-      phrase: "Start a first review with the built-in `/code-review`",
+      phrase: "start a first review with the built-in `/code-review`",
     },
     "R-WD": {
       section: "skills/methods/references/debugging.md",

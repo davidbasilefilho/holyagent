@@ -105,7 +105,7 @@ test("shell calls are written for an auto-approver, with a fallback for blocked 
   for (const [surface, text] of await roots())
     for (const phrase of rule) expect(text, `${surface}: ${phrase}`).toContain(phrase)
   const agents = join(claudeRoot, "agents")
-  for (const name of ["worker-implementation", "reviewer-code", "explorer-lookup"])
+  for (const name of ["default-writer", "default-reader", "light-reader"])
     for (const phrase of rule)
       expect(await Bun.file(join(agents, `${name}.md`)).text(), `${name}: ${phrase}`).toContain(
         phrase,
@@ -151,12 +151,7 @@ test("rules only a reviewer uses load with the methods skill, not with every spe
     }
   }
   const agents = join(claudeRoot, "agents")
-  for (const name of [
-    "worker-implementation",
-    "reviewer-code",
-    "explorer-lookup",
-    "default-reader",
-  ]) {
+  for (const name of ["default-writer", "default-reader", "light-reader"]) {
     const text = await Bun.file(join(agents, `${name}.md`)).text()
     for (const phrase of reviewerOnly) expect(text, `${name}: ${phrase}`).not.toContain(phrase)
   }

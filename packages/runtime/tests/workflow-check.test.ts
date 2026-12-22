@@ -5,7 +5,7 @@ import { Effect } from "effect"
 import { literalWorkflowName, workflowRefusal } from "../src/cli/workflow-check.ts"
 
 const META = 'export const meta = { name: "w", description: "d" }'
-const AGENT = "await agent('p', { agentType: 'holyagent:worker-implementation' })"
+const AGENT = "await agent('p', { agentType: 'holyagent:default-writer' })"
 
 /** The refusal of a script made of the lines, with a vetted agent() call and the meta. */
 const refusal = (...lines: ReadonlyArray<string>) =>
@@ -43,8 +43,8 @@ describe("the workflow check knows the Claude base agents and the old role names
     "holyagent:heavy-writer",
     "holyagent:default-visual",
     "holyagent:heavy-visual",
-    "holyagent:worker-implementation",
-    "holyagent:reviewer-visual",
+    "holyagent:default-inspector",
+    "holyagent:heavy-inspector",
   ])("runs a script that names %s", async (name) => {
     expect(await named(name)).toBeUndefined()
   })
@@ -52,6 +52,8 @@ describe("the workflow check knows the Claude base agents and the old role names
   test.each([
     "holyagent:light-visual",
     "holyagent:default-implementer",
+    "holyagent:worker-implementation",
+    "holyagent:reviewer-visual",
     "default-writer",
     "general-purpose",
   ])("refuses a script that names %s", async (name) => {
@@ -63,7 +65,7 @@ describe("the workflow check refuses a function that calls itself", () => {
   test.each<readonly [string, string]>([
     [
       "an async function that starts agents again",
-      "async function f() { await agent('p', { agentType: 'holyagent:worker-implementation' }); return f() }\nawait f()",
+      "async function f() { await agent('p', { agentType: 'holyagent:default-writer' }); return f() }\nawait f()",
     ],
     [
       "a function that is its own callback",
@@ -98,7 +100,7 @@ describe("the workflow check refuses a function that calls itself", () => {
   test.each<readonly [string, string]>([
     [
       "a helper called from a callback",
-      "const run = (id) => agent('p ' + id, { agentType: 'holyagent:worker-implementation', label: id })\nawait Promise.all(['a', 'b'].map((id) => run(id)))",
+      "const run = (id) => agent('p ' + id, { agentType: 'holyagent:default-writer', label: id })\nawait Promise.all(['a', 'b'].map((id) => run(id)))",
     ],
     [
       "a function that calls an earlier one",
@@ -106,7 +108,7 @@ describe("the workflow check refuses a function that calls itself", () => {
     ],
     [
       "a callback that builds thunks",
-      "await parallel(['a', 'b'].map((id) => () => agent(id, { agentType: 'holyagent:explorer-map' })))",
+      "await parallel(['a', 'b'].map((id) => () => agent(id, { agentType: 'holyagent:light-reader' })))",
     ],
   ])("allows %s", async (_label, text) => {
     expect(await refusal(text)).toBeUndefined()
@@ -234,8 +236,8 @@ describe("the workflow check separates a value used twice from a value that grow
     'const p = (id) => "Assignment: " + id + ".\\nRead the brief at /briefs/" + id + ".md now."'
   const TWO =
     'const p = (role, id) => "Role: " + role + ". Assignment: " + id + ".\\nRead the brief at /briefs/" + id + ".md now."'
-  const worker = (prompt: string) => call(prompt, "worker-implementation")
-  const reviewer = (prompt: string) => call(prompt, "reviewer-code")
+  const worker = (prompt: string) => call(prompt, "default-writer")
+  const reviewer = (prompt: string) => call(prompt, "default-reader")
 
   // The shapes of the scripts the root writes: a builder that names its argument in the text twice,
   // called once for each Assignment, and a push that records which agent finished.
@@ -278,21 +280,21 @@ describe("the workflow check separates a value used twice from a value that grow
         ONE,
         'const ids = ["assignment-a", "assignment-b"]',
         "const done = []",
-        "await parallel(ids.map((id) => () => agent(p(id), { agentType: 'holyagent:worker-implementation', label: id }).then(() => done.push(id))))",
+        "await parallel(ids.map((id) => () => agent(p(id), { agentType: 'holyagent:default-writer', label: id }).then(() => done.push(id))))",
         "return { done }",
       ].join("\n"),
     ],
     [
       "an argument used three times in one expression",
-      "const t = (id) => id + ': ' + id + ' / ' + id\nawait agent(t('a'), { agentType: 'holyagent:worker-implementation' })",
+      "const t = (id) => id + ': ' + id + ' / ' + id\nawait agent(t('a'), { agentType: 'holyagent:default-writer' })",
     ],
     [
       "two builder results joined",
-      `${ONE}\nawait agent(p('a') + p('b'), { agentType: 'holyagent:worker-implementation' })`,
+      `${ONE}\nawait agent(p('a') + p('b'), { agentType: 'holyagent:default-writer' })`,
     ],
     [
       "a doubled text used once",
-      "const id = args.id\nconst text = id + id\nawait agent(text, { agentType: 'holyagent:worker-implementation' })",
+      "const id = args.id\nconst text = id + id\nawait agent(text, { agentType: 'holyagent:default-writer' })",
     ],
   ])("allows %s", async (_label, script) => {
     expect(await refusalOf(script)).toBeUndefined()
@@ -615,7 +617,7 @@ describe("the workflow check lets Array.from take only an array", () => {
     ["a declared array", "const list = [1, 2]\nlog(Array.from(list))"],
     [
       "the settled results of agents",
-      "const r = await Promise.all([agent('p', { agentType: 'holyagent:explorer-map' })])\nlog(Array.from(r))",
+      "const r = await Promise.all([agent('p', { agentType: 'holyagent:light-reader' })])\nlog(Array.from(r))",
     ],
   ])("allows %s", async (_label, text) => {
     expect(await refusal(text)).toBeUndefined()
@@ -853,7 +855,7 @@ describe("the workflow check refuses a promise that may never settle", () => {
     ["a race of nothing", "await Promise.race([])"],
     [
       "a race of what may be nothing",
-      "await Promise.race(args.entries.map((e) => agent(e, { agentType: 'holyagent:explorer-map' })))",
+      "await Promise.race(args.entries.map((e) => agent(e, { agentType: 'holyagent:light-reader' })))",
     ],
   ])("refuses %s", async (_label, text) => {
     expect(await refusal(text)).toBeString()
@@ -874,8 +876,8 @@ describe("the workflow check lets the scripts the root writes run", () => {
           META,
           "const results = await pipeline(",
           "  args.entries,",
-          '  (entry) => agent(`Do ${entry.id}: ${entry.prompt}`, { agentType: "holyagent:worker-implementation", model: entry.model, effort: entry.effort, label: entry.id, phase: "Write" }),',
-          "  (report, entry) => agent('Review ' + entry.id + ': ' + report, { label: entry.id, agentType: 'holyagent:reviewer-code', model: 'opus', effort: 'high' }).then((review) => ({ id: entry.id, report, review })),",
+          '  (entry) => agent(`Do ${entry.id}: ${entry.prompt}`, { agentType: "holyagent:default-writer", model: entry.model, effort: entry.effort, label: entry.id, phase: "Write" }),',
+          "  (report, entry) => agent('Review ' + entry.id + ': ' + report, { label: entry.id, agentType: 'holyagent:default-reader', model: 'opus', effort: 'high' }).then((review) => ({ id: entry.id, report, review })),",
           ")",
           "return { done: results.filter((result) => result !== undefined).map((result) => result.id) }",
         ].join("\n"),
@@ -890,9 +892,9 @@ describe("the workflow check lets the scripts the root writes run", () => {
           META,
           "const ids = ['assignment-aaa', 'assignment-bbb', 'assignment-ccc']",
           "phase('Write')",
-          "const written = await parallel(ids.map((id) => () => agent(args.prompts[0] + id, { agentType: 'holyagent:worker-implementation', model: 'sonnet', effort: 'high', label: id })))",
+          "const written = await parallel(ids.map((id) => () => agent(args.prompts[0] + id, { agentType: 'holyagent:default-writer', model: 'sonnet', effort: 'high', label: id })))",
           "phase('Review')",
-          "const reviewed = await Promise.all(ids.map((id) => agent('Review ' + id, { agentType: 'holyagent:reviewer-code', model: 'opus', effort: 'high', label: id })))",
+          "const reviewed = await Promise.all(ids.map((id) => agent('Review ' + id, { agentType: 'holyagent:default-reader', model: 'opus', effort: 'high', label: id })))",
           "const done = []",
           "for (const id of ids) { done.push(id) }",
           "log(`${written.length} written, ${reviewed.length} reviewed`)",
@@ -907,7 +909,7 @@ describe("the workflow check lets the scripts the root writes run", () => {
       await refusalOf(
         [
           META,
-          "const start = (id, prompt) => agent(prompt, { agentType: 'holyagent:worker-implementation', model: 'sonnet', effort: 'high', label: id })",
+          "const start = (id, prompt) => agent(prompt, { agentType: 'holyagent:default-writer', model: 'sonnet', effort: 'high', label: id })",
           "const results = []",
           "for (const entry of args.entries) {",
           "  results.push(await start(entry.id, entry.prompt))",
@@ -916,7 +918,7 @@ describe("the workflow check lets the scripts the root writes run", () => {
           "const checked = await pipeline(others, async (report, at) => {",
           "  const text = String(report ?? '').trim()",
           "  if (text === '') return null",
-          "  return await agent(text, { agentType: 'holyagent:reviewer-code', model: 'sonnet', effort: 'high' })",
+          "  return await agent(text, { agentType: 'holyagent:default-reader', model: 'sonnet', effort: 'high' })",
           "})",
           "return { done: args.entries.map((entry) => entry.id), first, checked, n: Math.max(1, others.length) }",
         ].join("\n"),
@@ -1027,9 +1029,7 @@ describe("the Pi mode checks the meta fragment and the program the package runs"
 
   test("applies the rules of the Claude check to the program, with bare names", async () => {
     expect(
-      await piRefusal(
-        `${META}\nawait agent('p', { agentType: 'holyagent:worker-implementation' })`,
-      ),
+      await piRefusal(`${META}\nawait agent('p', { agentType: 'holyagent:default-writer' })`),
     ).toBeString()
     expect(await piRefusal(`${META}\nawait agent('p', { agentType: 'other' })`)).toBeString()
     expect(await piRefusal(`${META}\nlog(1)`)).toContain("starts no agent")
@@ -1056,7 +1056,7 @@ describe("HTML-like text in a string is plain under both hosts", () => {
     ["`-->` at the start of a template line", "log(`a\n--> b`)"],
     ["both in an agent prompt", "await agent('see <!-- and --> here', { agentType: 'AGENT' })"],
   ])("allows %s", async (_label, text) => {
-    expect(await claude(text.replace("AGENT", "holyagent:worker-implementation"))).toBeUndefined()
+    expect(await claude(text.replace("AGENT", "holyagent:default-writer"))).toBeUndefined()
     expect(await pi(text.replace("AGENT", "worker-implementation"))).toBeUndefined()
   })
 

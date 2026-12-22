@@ -5670,7 +5670,7 @@ var renderJsonReport = (report) => [
 ].join(`
 `);
 
-import { basename as basename5, join as join17 } from "path";
+import { basename as basename5, join as join18 } from "path";
 
 var STOPWORDS = new Set(("a an and are as at be been but by can could did do does each every for from had has have how if in into is it its " + "may more most must no not of on one only or other our per same should so some such than that the their them then " + "there these they this those to up was we were what when where which while who will with without would you your").split(" "));
 var stem = (word) => {
@@ -5731,6 +5731,42 @@ var matchCriterion = (key, candidates) => {
   if (best === undefined || best.score === 0)
     return;
   return best.score - (second?.score ?? 0) >= MIN_MARGIN ? best.item : undefined;
+};
+
+import { join as join17 } from "path";
+var ROLE_METHODS = {
+  "Explorer.map": { always: ["research"] },
+  "Explorer.lookup": {},
+  "Explorer.trace": { always: ["research"] },
+  "Librarian.lookup": {},
+  "Librarian.research": { always: ["research"] },
+  "Worker.mechanical": {},
+  "Worker.implementation": {
+    when: [
+      { work: "a refactor", file: "changes" },
+      { work: "instruction text or a context file", file: "instruction-text" }
+    ]
+  },
+  "Worker.integration": { always: ["changes"] },
+  "Worker.debugging": { always: ["debugging"] },
+  "Worker.operations": { always: ["operations"] },
+  "Worker.validation": { always: ["operations"] },
+  "Worker.visual": { always: ["visual"] },
+  "Reviewer.code": { always: ["code-review", "reviewing"] },
+  "Reviewer.testing": { always: ["code-review", "reviewing"] },
+  "Reviewer.security": { always: ["security-review", "reviewing"] },
+  "Reviewer.audit": { always: ["code-review", "reviewing"] },
+  "Reviewer.artifact": { always: ["instruction-text", "reviewing"] },
+  "Reviewer.visual": { always: ["visual", "reviewing"] }
+};
+var methodLine = (roleTask, folder) => {
+  const { always, when } = ROLE_METHODS[roleTask];
+  const path = (file) => join17(folder, `${file}.md`);
+  if (always !== undefined)
+    return `Method: read ${always.map(path).join(" and ")} together with your first calls.`;
+  if (when !== undefined)
+    return `Method, only when the work is of that kind: ${when.map(({ work, file }) => `${work}, read ${path(file)}`).join("; ")}.`;
+  return;
 };
 
 import { createHash as createHash6 } from "crypto";
@@ -6075,16 +6111,17 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
 var section2 = (heading, items) => items.length === 0 ? [] : [`${heading}:`, ...items.map((item) => `- ${item}`)];
 var SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.";
 var HEADLESS_SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it.";
-var CI_RULE_LINE = "Standing rule: where the repository has CI, leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI and do not run them on this machine; report them as left to CI. The targeted tests of what you changed (the few test files for the changed behavior) still run here, so you can show a fix fails before and passes after, unless the user's limit forbids local runs. With no CI, run everything here. A project instruction that requires a local run outranks this rule.";
-var renderPrompt = (assignment, agent, goal = [], workTree) => [
+var CI_RULE_LINE = "Standing rule: where the repository has CI, leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI and do not run them on this machine; report them as left to CI. The targeted tests of what you changed (the few test files for the changed behavior) still run here, so you can show a fix fails before and passes after, unless the user's limit forbids local runs. With no CI, run the project's checks that exercise your change, and the full suite only when this Assignment asks for it: the root has it run once per branch. A project instruction that requires a local run outranks this rule.";
+var renderPrompt = (assignment, agent, goal = [], workTree, methods) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
   `Objective: ${assignment.objective}`,
+  ...[methods === undefined ? undefined : methodLine(assignment.roleTask, methods)].filter((line) => line !== undefined),
   ...workTree === undefined ? [] : [
     `Work tree: ${workTree.root}${workTree.branch === undefined ? "" : ` (branch ${workTree.branch})`}. This is the only place to read, edit and run commands, whatever folder your session starts in. Another checkout of the repository must stay untouched; use absolute paths under this one.`
   ],
   ...section2("Scope", assignment.scope),
   ...section2("Constraints", assignment.constraints),
-  ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join17(workTree.root, path))),
+  ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join18(workTree.root, path))),
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
   CI_RULE_LINE,
   ...assignment.criteria.length === 0 ? [] : [
@@ -6104,10 +6141,10 @@ var dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
   `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`
 ].join(`
 `);
-var briefText = (assignment, agent, host, firstPass, goal = [], workTree) => {
+var briefText = (assignment, agent, host, firstPass, goal = [], workTree, methods) => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join(`
 `);
-  const body = `${renderPrompt(assignment, agent, goal, workTree)}${resources ? `
+  const body = `${renderPrompt(assignment, agent, goal, workTree, methods)}${resources ? `
 Operational resources (write only here):
 ${resources}` : ""}`;
   return host === "pi" && firstPass !== undefined ? `${firstPass}
@@ -6366,7 +6403,7 @@ var dispatch = (context, input) => gen(function* () {
       const firstPass = context.firstPass?.[assignment.roleTask];
       if (context.host === "pi" && ["Reviewer.code", "Reviewer.security"].includes(assignment.roleTask) && firstPass === undefined)
         return yield* new MissingAsset({ role: assignment.roleTask });
-      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment), { root: workTree, branch });
+      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment), { root: workTree, branch }, context.methods);
       const path = yield* artifactFile(context, root, directory, "briefs", id);
       yield* requireCapability(context, "assignment.dispatch");
       yield* commitFile(path, `${brief}
@@ -6418,7 +6455,7 @@ var record = (context, input) => gen(function* () {
       const launchable = agentsFor(route, found.screen);
       if (request.type !== undefined && !launchable.includes(agentTypeName(request.type, context.host)))
         return yield* new InvalidDraft({
-          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${context.host === "codex" ? launchedAgent("codex", route.agent) : launchable.join(" or ")}`
+          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${context.host === "codex" ? launchedAgent("codex", route.agent) : launchable.filter((name) => context.host !== "claude" || name !== route.agent).join(" or ")}`
         });
       const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value));
       const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/");
@@ -7065,7 +7102,7 @@ var prepareMessage = (parts, allowed) => checkedText(parts.join(`
 }));
 
 import { constants as constants4 } from "fs";
-import { join as join18, relative as relative3, sep as sep5 } from "path";
+import { join as join19, relative as relative3, sep as sep5 } from "path";
 
 class GitHub extends Service()("holyagent/vcs/GitHub") {
 }
@@ -7152,7 +7189,7 @@ var readBodyFile = (root, file) => {
       return yield* refuse(`is not a project path (${problem})`);
     if (hasGitSegment(file))
       return yield* refuse("is inside .git");
-    const path = join18(root, toPosix(file));
+    const path = join19(root, toPosix(file));
     const resolve = io(path, () => fs.realpath(path));
     const real = yield* resolve.pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => fail3(refuse("does not exist"))));
     const base = yield* io(root, () => fs.realpath(root));
@@ -7307,7 +7344,7 @@ var pr = (context, root, state, input) => gen(function* () {
     allowWords: settings.allowWords ?? []
   });
 });
-import { join as join19, resolve as resolve7 } from "path";
+import { join as join20, resolve as resolve7 } from "path";
 
 var escapeRegExp2 = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
 var patternRegExp = (pattern) => new RegExp(`^${pattern.split("*").map(escapeRegExp2).join(".*")}$`);
@@ -7363,20 +7400,20 @@ var locate2 = (env, cwd, scope, logical) => {
     const explicit = firstNonEmpty2(env["BILI_CONFIG_FILE"]);
     if (explicit !== undefined)
       return resolve7(cwd, explicit);
-    const base = firstNonEmpty2(env["XDG_CONFIG_HOME"]) ?? join19(home, ".config");
-    return join19(base, "billion-context", "billion-context.json");
+    const base = firstNonEmpty2(env["XDG_CONFIG_HOME"]) ?? join20(home, ".config");
+    return join20(base, "billion-context", "billion-context.json");
   }
   if (logical === PI_FFF_FILE)
-    return project ? undefined : join19(piAgentDirectory(env, cwd), "pi-fff.json");
+    return project ? undefined : join20(piAgentDirectory(env, cwd), "pi-fff.json");
   if (logical.startsWith(AGENT_PREFIX)) {
     const name = logical.slice(AGENT_PREFIX.length);
-    return project ? join19(cwd, ".pi", name) : join19(piAgentDirectory(env, cwd), name);
+    return project ? join20(cwd, ".pi", name) : join20(piAgentDirectory(env, cwd), name);
   }
   if (logical.startsWith(PI_PREFIX)) {
     const name = logical.slice(PI_PREFIX.length);
-    return project ? join19(cwd, ".pi", name) : join19(home, ".pi", name);
+    return project ? join20(cwd, ".pi", name) : join20(home, ".pi", name);
   }
-  return project || !logical.startsWith("~/") ? undefined : join19(home, logical.slice(2));
+  return project || !logical.startsWith("~/") ? undefined : join20(home, logical.slice(2));
 };
 var keyName = ({ path }) => path.join(".");
 var inPair = (leaf) => ROOT_MODEL_PAIR.includes(keyName(leaf));
@@ -7608,7 +7645,7 @@ var checkPiToolSettings = (env, cwd, scope, form, t3Settings) => gen(function* (
   return lines;
 });
 
-import { join as join20 } from "path";
+import { join as join21 } from "path";
 var portable = (value) => value.replaceAll("\\", "/").replace(/\/+$/, "");
 var bunxRootPattern = /(?:^|\/)(?:bunx-\d+-holyagent|\.bunx-\d+\/holyagent)(?:@([^/]+))?\/node_modules\/holyagent$/i;
 var isBunxPackageRoot = (root) => bunxRootPattern.test(portable(root));
@@ -7629,7 +7666,7 @@ var packageRunner = (root, env) => {
     return "bunx";
   if (/\/installs\/npm-holyagent\/[^/]+\/(?:lib\/)?node_modules\/holyagent$/i.test(path))
     return "mise";
-  const bun = portable(env.BUN_INSTALL ?? join20(homeDirectory(env), ".bun"));
+  const bun = portable(env.BUN_INSTALL ?? join21(homeDirectory(env), ".bun"));
   if (path === `${bun}/install/global/node_modules/holyagent`)
     return "bunx";
   if (isNpmExecPackageRoot(path))
@@ -7682,8 +7719,8 @@ var reportBrowserUse = fn("reportBrowserUse")(function* (env, options, platform 
   return [...headless?.lines ?? [], ...lines.flat()];
 });
 
-import { join as join21 } from "path";
-var capabilityConfigFile = (env, cwd, scope) => scope === "user" ? userConfigFile(env) : join21(stateDirectory(cwd), CONFIG_FILE);
+import { join as join22 } from "path";
+var capabilityConfigFile = (env, cwd, scope) => scope === "user" ? userConfigFile(env) : join22(stateDirectory(cwd), CONFIG_FILE);
 var objectAt = (parent, key, file, path) => {
   const value = parent[key];
   if (value === undefined)
@@ -7776,7 +7813,7 @@ var applyCapabilityChoices = fn("applyCapabilityChoices")(function* (env, option
 import { execFile as execFile2 } from "child_process";
 import { lstat as lstat8, mkdir as mkdir7, mkdtemp as mkdtemp2, realpath as realpath6, rm as rm12 } from "fs/promises";
 import { tmpdir as tmpdir3 } from "os";
-import { delimiter, dirname as dirname8, isAbsolute as isAbsolute7, join as join22, posix, relative as relative4, win32 } from "path";
+import { delimiter, dirname as dirname8, isAbsolute as isAbsolute7, join as join23, posix, relative as relative4, win32 } from "path";
 import { promisify as promisify2 } from "util";
 var fail5 = (message) => new SetupFailure({ message });
 var knownLibrary = "/reactjs/react.dev";
@@ -7895,14 +7932,14 @@ var smokeEnvironment = (env, directory, search) => {
     ...windowsRoot === undefined ? {} : { SystemRoot: windowsRoot, WINDIR: windowsRoot, NoDefaultCurrentDirectoryInExePath: "1" }
   };
 };
-var inScratch = (work) => acquireUseRelease(tryPromise(() => mkdtemp2(join22(tmpdir3(), "holyagent-ctx7-"))).pipe(mapError(() => fail5("could not isolate the ctx7 operation"))), work, (directory) => tryPromise(() => rm12(directory, { recursive: true, force: true })).pipe(ignore));
+var inScratch = (work) => acquireUseRelease(tryPromise(() => mkdtemp2(join23(tmpdir3(), "holyagent-ctx7-"))).pipe(mapError(() => fail5("could not isolate the ctx7 operation"))), work, (directory) => tryPromise(() => rm12(directory, { recursive: true, force: true })).pipe(ignore));
 var createManagedPrefix = async (prefix) => {
   const tools = dirname8(prefix);
   const state = dirname8(tools);
   const root = dirname8(state);
   const pathApi = process.platform === "win32" ? win32 : posix;
   const physical = await realpath6(root);
-  if (!isOutsideToolCheckouts(pathApi, [prefix, join22(physical, relative4(root, prefix))]))
+  if (!isOutsideToolCheckouts(pathApi, [prefix, join23(physical, relative4(root, prefix))]))
     throw new Error("outside the user-owned installation boundary");
   for (const directory of [state, tools]) {
     await mkdir7(directory, { mode: 448 }).catch((error) => {
@@ -8014,7 +8051,7 @@ var verifyCtx7Anonymous = fn("verifyCtx7Anonymous")(function* (env, executable, 
 });
 
 import { createHash as createHash7, randomUUID as randomUUID4 } from "crypto";
-import { basename as basename7, dirname as dirname9, isAbsolute as isAbsolute8, join as join23, relative as relative5, resolve as resolve8 } from "path";
+import { basename as basename7, dirname as dirname9, isAbsolute as isAbsolute8, join as join24, relative as relative5, resolve as resolve8 } from "path";
 var MANAGED_NAMES = new Set([
   ...managedCapabilityPackages(),
   WEB_KIT_PACKAGE,
@@ -8043,8 +8080,8 @@ var installedPackage = fn("installedPiPackage")(function* (path) {
   const physical = yield* realPath(root);
   if (physical === undefined || !installedLayout(physical))
     return yield* invalid;
-  const manifest = yield* readJsonObject(join23(root, "package.json"));
-  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists(join23(root, "extensions", "holyagent.js"))))
+  const manifest = yield* readJsonObject(join24(root, "package.json"));
+  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists(join24(root, "extensions", "holyagent.js"))))
     return yield* invalid;
   return { root, physical, version: String(manifest.version) };
 });
@@ -8058,7 +8095,7 @@ var piLocalSourcePath = (env, file, source) => {
   return resolve8(dirname9(file), source);
 };
 var sourcePackageRoot = (path) => basename7(path) === "holyagent.js" && basename7(dirname9(path)) === "extensions" ? dirname9(dirname9(path)) : path;
-var localHolyagentPackageAt = (path) => readJsonObject(join23(sourcePackageRoot(path), "package.json")).pipe(map3((manifest) => manifest.name === "holyagent"), orElseSucceed(() => false));
+var localHolyagentPackageAt = (path) => readJsonObject(join24(sourcePackageRoot(path), "package.json")).pipe(map3((manifest) => manifest.name === "holyagent"), orElseSucceed(() => false));
 var matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative5(target.physical, physical) === "";
 var exactHolyagentPin = /^npm:holyagent@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/;
 var registration = fn("planPiPackageRegistration")(function* (env, path, settings, replace) {
@@ -8095,7 +8132,7 @@ var registration = fn("planPiPackageRegistration")(function* (env, path, setting
   return listedIn === undefined ? { target, running } : { listedIn, running };
 });
 var channelReport = fn("piReleaseChannelReport")(function* (file, source, setupVersion) {
-  const installed = yield* readJsonObject(join23(dirname9(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option);
+  const installed = yield* readJsonObject(join24(dirname9(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option);
   const manifest = getOrUndefined(installed);
   const version = manifest?.name === "holyagent" && typeof manifest.version === "string" && exactHolyagentPin.test(`npm:holyagent@${manifest.version}`) ? manifest.version : undefined;
   return [
@@ -9175,9 +9212,9 @@ var stateBranch = (context, input) => gen(function* () {
   }));
 });
 import { copyFile as copyFile2, lstat as lstat9, mkdir as mkdir8, readdir as readdir11 } from "fs/promises";
-import { dirname as dirname10, join as join25, relative as relative6 } from "path";
+import { dirname as dirname10, join as join26, relative as relative6 } from "path";
 
-import { join as join24 } from "path";
+import { join as join25 } from "path";
 var LEGACY_FOLDERS = {
   holyclaude: ".holyclaude",
   holycodex: ".holycodex"
@@ -9453,13 +9490,13 @@ var holyclaudeAssignment = (legacy, roleTask, siblings) => {
 };
 var gatherHolyclaude = (root, directory) => gen(function* () {
   const folderName = LEGACY_FOLDERS.holyclaude;
-  const legacy = join24(root, folderName);
+  const legacy = join25(root, folderName);
   const intents = convertibleFolders("holyclaude", yield* listFiles(legacy));
   if (intents.size === 0)
     return;
   const state = collector("holyclaude");
   for (const [folder, inside] of intents) {
-    const base = join24(legacy, "intents", folder);
+    const base = join25(legacy, "intents", folder);
     const shown = (relative) => `${folderName}/intents/${folder}/${relative}`;
     if (!inside.includes("intent.json")) {
       unconvertible(state, shown("").slice(0, -1), "the folder has no intent.json");
@@ -9467,7 +9504,7 @@ var gatherHolyclaude = (root, directory) => gen(function* () {
     }
     const assignmentFiles = inside.filter((path) => /^assignments\/[^/]+\.json$/.test(path));
     const notes = inside.filter((path) => path !== "intent.json" && !assignmentFiles.includes(path) && !path.endsWith(".tmp"));
-    const read = yield* readLegacy(() => HolyclaudeIntent, "json", join24(base, "intent.json"));
+    const read = yield* readLegacy(() => HolyclaudeIntent, "json", join25(base, "intent.json"));
     const intent = yield* intentRecord(directory, shown("intent.json"), "problem" in read ? read : holyclaudeIntent(read.value));
     if ("problem" in intent) {
       unconvertible(state, shown("intent.json"), intent.problem);
@@ -9478,10 +9515,10 @@ var gatherHolyclaude = (root, directory) => gen(function* () {
     state.records.push(intent.value.record);
     const target = intentFolder(directory, intent.value.intent);
     for (const path of notes)
-      state.notes.push({ from: join24(base, path), to: join24(target, path) });
+      state.notes.push({ from: join25(base, path), to: join25(target, path) });
     const decoded = [];
     for (const path of assignmentFiles) {
-      const assignment = yield* readLegacy(() => HolyclaudeAssignment, "json", join24(base, path));
+      const assignment = yield* readLegacy(() => HolyclaudeAssignment, "json", join25(base, path));
       if ("problem" in assignment)
         unconvertible(state, shown(path), assignment.problem);
       else if (assignment.value.intent_id !== intent.value.intent.id)
@@ -9583,13 +9620,13 @@ var holycodexAssignment = (legacy, roleTask, intent, siblings) => {
 var TRANSACTION_FILE = ".holycodex-transaction.toon";
 var gatherHolycodex = (root, directory) => gen(function* () {
   const folderName = LEGACY_FOLDERS.holycodex;
-  const legacy = join24(root, folderName);
+  const legacy = join25(root, folderName);
   const folders = convertibleFolders("holycodex", yield* listFiles(legacy));
   if (folders.size === 0)
     return;
   const state = collector("holycodex");
   for (const [folder, inside] of folders) {
-    const base = join24(legacy, folder);
+    const base = join25(legacy, folder);
     const shown = (relative) => `${folderName}/${folder}/${relative}`;
     if (!inside.includes("intent.toon")) {
       unconvertible(state, `${folderName}/${folder}`, "the folder has no intent.toon");
@@ -9603,7 +9640,7 @@ var gatherHolycodex = (root, directory) => gen(function* () {
       });
     const assignmentFiles = inside.filter((path) => /^assignments\/[^/]+\.toon$/.test(path));
     const notes = inside.filter((path) => path !== "intent.toon" && path !== TRANSACTION_FILE && !assignmentFiles.includes(path) && !path.endsWith(".tmp"));
-    const read = yield* readLegacy((raw) => typeof raw === "object" && raw !== null && "schema_version" in raw && raw.schema_version === "holycodex-intent-0" ? HolycodexIntentV0 : HolycodexIntent, "toon", join24(base, "intent.toon"));
+    const read = yield* readLegacy((raw) => typeof raw === "object" && raw !== null && "schema_version" in raw && raw.schema_version === "holycodex-intent-0" ? HolycodexIntentV0 : HolycodexIntent, "toon", join25(base, "intent.toon"));
     const intent = yield* intentRecord(directory, shown("intent.toon"), "problem" in read ? read : holycodexIntent(read.value));
     if ("problem" in intent) {
       unconvertible(state, shown("intent.toon"), intent.problem);
@@ -9614,10 +9651,10 @@ var gatherHolycodex = (root, directory) => gen(function* () {
     state.records.push(intent.value.record);
     const target = intentFolder(directory, intent.value.intent);
     for (const path of notes)
-      state.notes.push({ from: join24(base, path), to: join24(target, path) });
+      state.notes.push({ from: join25(base, path), to: join25(target, path) });
     const decoded = [];
     for (const path of assignmentFiles) {
-      const assignment = yield* readLegacy(() => HolycodexAssignment, "toon", join24(base, path));
+      const assignment = yield* readLegacy(() => HolycodexAssignment, "toon", join25(base, path));
       if ("problem" in assignment)
         unconvertible(state, shown(path), assignment.problem);
       else if (mapId("intent", assignment.value.intent_id) !== intent.value.intent.id)
@@ -9746,7 +9783,7 @@ var mentionsOf = (root, folders) => gen(function* () {
   const names = yield* io(root, () => readdir11(root, { withFileTypes: true }).then((entries) => entries.filter((entry) => entry.isFile()).map((entry) => entry.name)));
   const hits = [];
   for (const name of names.toSorted()) {
-    const text = yield* readText(join25(root, name));
+    const text = yield* readText(join26(root, name));
     if (text !== undefined && folders.some((folder) => text.includes(folder)))
       hits.push(name);
   }
@@ -9788,7 +9825,7 @@ var migrate = (context, input) => gen(function* () {
     }));
   }));
 });
-import { join as join26 } from "path";
+import { join as join27 } from "path";
 var setting = (raw) => raw?.trim() || undefined;
 var WorkflowSettings = Struct({
   disableWorkflows: optionalKey(Boolean2),
@@ -9818,9 +9855,9 @@ var workflowAvailability = (options, root) => gen(function* () {
     return false;
   const claudeDir = claudeConfigDirectory(env);
   return !(yield* forEach([
-    join26(claudeDir, "settings.json"),
-    join26(root, ".claude", "settings.json"),
-    join26(root, ".claude", "settings.local.json")
+    join27(claudeDir, "settings.json"),
+    join27(root, ".claude", "settings.json"),
+    join27(root, ".claude", "settings.local.json")
   ], disables)).includes(true);
 });
 var executionConfig = (options, root) => gen(function* () {
@@ -9852,7 +9889,8 @@ var makeContext = (options) => gen(function* () {
     execution,
     ...options.piModels === undefined ? {} : { piModels: options.piModels },
     ...options.council === undefined ? {} : { council: options.council },
-    ...options.firstPass === undefined ? {} : { firstPass: options.firstPass }
+    ...options.firstPass === undefined ? {} : { firstPass: options.firstPass },
+    ...options.methods === undefined ? {} : { methods: options.methods }
   };
 });
 class StdinMissing extends TaggedError("StdinMissing") {
@@ -10114,7 +10152,7 @@ class Streamed {
   }
 }
 
-import { join as join27 } from "path";
+import { join as join28 } from "path";
 
 var loadSettings = () => promise(() => import("./99nrkaj1.js"));
 
@@ -10155,7 +10193,7 @@ var withMarker = (call, result, integration) => {
     return result;
   return {
     ...result,
-    rows: result.rows.map((row) => row.key.path === "telemetry.enable" ? { ...row, value: false, source: { layer: "user", via: join27(folder, OFF_FILE2) } } : row)
+    rows: result.rows.map((row) => row.key.path === "telemetry.enable" ? { ...row, value: false, source: { layer: "user", via: join28(folder, OFF_FILE2) } } : row)
   };
 };
 var clearMarkers = (call, key) => {
@@ -10368,7 +10406,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./4mca9p8t.js"));
+var setupCommands = () => promise(() => import("./21djb6z6.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

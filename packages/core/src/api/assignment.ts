@@ -404,6 +404,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 firstPass,
                 yield* servedGoal(project, started.assignment),
                 { root: workTree, branch },
+                context.methods,
               )
               const path = yield* artifactFile(context, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")
@@ -505,10 +506,13 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
             )
               return yield* new InvalidDraft({
                 message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${
-                  // Codex runs the role's profile only, under the name setup writes for it.
+                  // Codex runs the role's profile only, under the name setup writes for it, and
+                  // Claude Code ships no agent under the role's own name.
                   context.host === "codex"
                     ? launchedAgent("codex", route.agent)
-                    : launchable.join(" or ")
+                    : launchable
+                        .filter((name) => context.host !== "claude" || name !== route.agent)
+                        .join(" or ")
                 }`,
               })
             const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value))

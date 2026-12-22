@@ -131,7 +131,7 @@ test("parallel orchestration, briefs, the final report and open Intents reach ev
     expect(text).toContain("heavy-check lease")
     expect(text).toContain("one owner per wave")
     expect(text).toContain("Never merge a generated file")
-    expect(text).toContain("then rebuild once and run one full verify")
+    expect(text).toMatch(/then rebuild once(?: and|; with no CI,) run one full verify/)
     expect(text).toContain("what done means")
     expect(text).toContain("when to stop")
     expect(text).toContain("for the end of a phase")
@@ -264,7 +264,7 @@ test("throwaway files and extra worktrees stay outside the project in every fami
   for (const [surface, text] of await rootsWithSkills())
     for (const phrase of rule) expect(text, `${surface}: ${phrase}`).toContain(phrase)
   const agents = join(claude, "..")
-  for (const name of ["worker-implementation", "default-writer", "reviewer-code"])
+  for (const name of ["default-writer", "default-reader"])
     for (const phrase of rule)
       expect(await Bun.file(join(agents, `${name}.md`)).text(), `${name}: ${phrase}`).toContain(
         phrase,
