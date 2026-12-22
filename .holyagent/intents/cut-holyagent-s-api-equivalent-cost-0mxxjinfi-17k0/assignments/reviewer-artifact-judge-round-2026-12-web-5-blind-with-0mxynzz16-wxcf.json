@@ -10,7 +10,7 @@
   },
   "slug": "judge-round-2026-12-web-5-blind-with",
   "objective": "Judge round 2026-12-web-5 blind with judge prompt judge-web-v6 and rubric web-v5: score the six web builds A to F (five Tide visions each), driving the live sites only through the browser-use CLI in the judge kit's browser and reading screenshots with your own vision, and write judge/report.md and judge/scores.json in the shape the prompt asks for.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The six sites served by the running judge kit, the composed judge prompt (judge-materials/prompt.md, which embeds the vision briefs and the rubric) and the blinded materials folders judge-materials/materials/A to F, at the paths the launch prompt gives",
     "Output only: report.md and scores.json in the judge folder the launch prompt names, and screenshots under its shots folder; browser-use writes the trace itself"
@@ -67,7 +67,57 @@
     "tier": "default",
     "kind": "reader",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-22T12:13:06.714Z"
+    "startedAt": "2026-12-22T12:13:06.714Z",
+    "finishedAt": "2026-12-22T13:17:03.917Z"
+  },
+  "result": "result: Judging done. F 844, E 838, A 821, D 779, C 776, B 749; Verdict F, but only 6 points over E, and no group separates those two by more than 50.\nchanged: ~/holyagent-benchmark/2026-12-web-5/judge/report.md, ~/holyagent-benchmark/2026-12-web-5/judge/scores.json; browser-use wrote ~/holyagent-benchmark/2026-12-web-5/judge/trace/; screenshots and helper scripts are in /tmp/claude-0/s/524566509227/scratchpad/judge7/shots/\nchecks: python check of scores.json and report.md -> exit 0: 6 runs x 5 visions x 5 groups (150 integers in steps of 50, one-line evidence), note ids and ranks consistent, report means and group table match, 0 mismatches. `git -C /home/user/holyagent-dev-cli status --short` -> empty. No tests apply (no code change).\nblockers: none\nquestions: none\nnotes:\n- Trace budget exceeded: 148,873,261 bytes (142 MiB; 66 recordings, 1376 frames) against 8 MiB. Frames were about 80 KB, above the kit's 24,000-byte frame setting, and long Tab passes added many. Nothing was deleted or altered.\n- The Write tool is not available to me (\"No such tool available: Write\"), so I wrote report.md with a Bash heredoc, in my own words. scores.json came from a Python generator in the shots folder, with evidence lines written by hand.\n- Density was judged at 1280x800, as the brief says; one sentence of the judge prompt says 1280x900. The large page cuts (B2, C2, D2, B4, D4) exceed 900 too.\n- Judgement calls the root may want to know: red error text counts as stray colour only for the Grid and Punch briefs (charged in look and brief). The four visions with no entry transition have Feel 600, because the rubric's 500 cap applies to the Motion criterion inside Feel.\n- Not done: screen reader, the six videos, the 375 and 768 material captures, systematic pressed/disabled and hover coverage, touch, frame rate, network-off.\nevidence:\n1: scores.json has all 30 visions on five groups with one evidence line each and ranked element notes per run; the python check above passed. It was built under judge-web-v6 and rubric web-v5.\n2: report.md sections \"Desktop at 1280, then 1440 by 900\", \"Design system and stray colour\", \"Entry transitions\" (none on B1, B2, D1, D2) and \"Group means and leads\".\n3: report.md carries the tool line verbatim, 30 vision lines, 6 build lines, \"Verdict F\" and a two-sentence \"judge-report:\" line; means recomputed from scores.json with 0 mismatches.\n4: report.md \"Recordings and tool use\" lists recordings per vision and names what ran as raw CDP or script (all pointer drags, viewport, reduced motion, load captures, hover, reads, E and F Tab pass, the final Tab and focus-after-Stop pass, 375/768/1440 page loads). The mapping is per recording; I did not match each claimed flow to individual trace events.\n5: report.md \"Blindness\" lists what was read. Beyond the sites, prompt and materials this includes the brief, my method references, parts of the installed browser-harness source, judge/trace/kit.json, my own files, and the AGENTS.md the harness loaded by itself; none names a run of this round. I opened no run folder, manifest, blinding.json, earlier judgment, docs/, benchmark/rounds/ or git history.\npaths of report.md and scores.json: ~/holyagent-benchmark/2026-12-web-5/judge/report.md and ~/holyagent-benchmark/2026-12-web-5/judge/scores.json\ntrace recordings per vision: table in report.md, recordings under ~/holyagent-benchmark/2026-12-web-5/judge/trace/recordings/\ntool line: browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18, range >=1.0.0,<2.0.0",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "root judged the report against the criteria: see evidence",
+    "criteria": [
+      {
+        "criterion": "report.md and scores.json follow judge-web-v6 and rubric web-v5: every vision of A to F scored on all five groups (look, arrangement, adapts, feel, brief) as integers in steps of 50 from 0 to 1000, each with one line of evidence naming the width, the interaction and the visible result, plus ranked element notes",
+        "support": "scores.json has all 30 visions on five groups with one evidence line each and ranked element notes per run; the python check above passed. It was built under judge-web-v6 and rubric web-v5."
+      },
+      {
+        "criterion": "The evidence covers what judge-web-v6 asks: the desktop screen at 1280 as the main view judged by content density, the unscrolled first view at 1440 by 900 as a second check, the design system's character and any stray colour, whether each route plays an entry transition on load, and group leads consistent with the scores",
+        "support": "report.md sections \"Desktop at 1280, then 1440 by 900\", \"Design system and stray colour\", \"Entry transitions\" (none on B1, B2, D1, D2) and \"Group means and leads\"."
+      },
+      {
+        "criterion": "The report carries the kit tool line verbatim, one line per vision and per build mean computed from scores.json as the prompt's step 8 says, a Verdict line and a judge-report line",
+        "support": "report.md carries the tool line verbatim, 30 vision lines, 6 build lines, \"Verdict F\" and a two-sentence \"judge-report:\" line; means recomputed from scores.json with 0 mismatches."
+      },
+      {
+        "criterion": "Every flow the report claims to have used through the tool has recorded actions in the trace, and the report lists each vision with the recordings that cover it; flows done through raw cdp are named as such",
+        "support": "report.md \"Recordings and tool use\" lists recordings per vision and names what ran as raw CDP or script (all pointer drags, viewport, reduced motion, load captures, hover, reads, E and F Tab pass, the final Tab and focus-after-Stop pass, 375/768/1440 page loads). The mapping is per recording; I did not match each claimed flow to individual trace events."
+      },
+      {
+        "criterion": "Blindness held: the report states what was read, and nothing outside the sites, the composed prompt and the six materials folders",
+        "support": "report.md \"Blindness\" lists what was read. Beyond the sites, prompt and materials this includes the brief, my method references, parts of the installed browser-harness source, judge/trace/kit.json, my own files, and the AGENTS.md the harness loaded by itself; none names a run of this round. I opened no run folder, manifest, blinding.json, earlier judgment, docs/, benchmark/rounds/ or git history."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "paths of report.md and scores.json",
+        "support": "~/holyagent-benchmark/2026-12-web-5/judge/report.md and ~/holyagent-benchmark/2026-12-web-5/judge/scores.json"
+      },
+      {
+        "label": "trace recordings per vision",
+        "support": "table in report.md, recordings under ~/holyagent-benchmark/2026-12-web-5/judge/trace/recordings/"
+      },
+      {
+        "label": "tool line",
+        "support": "browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.11.18, range >=1.0.0,<2.0.0"
+      }
+    ]
+  },
+  "usage": {
+    "input": 336,
+    "cacheRead": 31782692,
+    "cacheWrite": 857662,
+    "output": 185501,
+    "calls": 162,
+    "apiEquivalentUsd": 8.464599
   },
   "createdAt": "2026-12-22T12:13:06.714Z"
 }
