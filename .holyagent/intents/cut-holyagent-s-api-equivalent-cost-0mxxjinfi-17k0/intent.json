@@ -10,7 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Round 2026-12-web-5: both repeats judged together blind (6 builds, scores.json written). Means by condition (r1, r2): holyagent 849, 805 = 827; holyagent-sonnet 773, 873 = 823; baseline 745, 783 = 764. Blocker: auto mode denied the judge writing judge/report.md and striking two unmeasured phrases in scores.json (A4 and D3 adapts, blind labels), reason \"Deception or Mistreatment of Humans\"; awaiting the maintainer's scoped approval. No HolyAgent run on Opus 5.6 launched a specialist (4 of 4); next: Opus 5.5 control arm, and set agent in the benchmark session settings because the plugin agent setting is deprecated in the host.",
+  "status": "Round 2026-12-web-5 judged blind over both repeats (scores.json final, unblinded; two unmeasured phrases struck). Means per condition (score, API-equivalent cost, turns, wall): holyagent 827, $10.07, 207, 45 min; holyagent-sonnet 823, $11.10, 208, 56 min; baseline 764, $9.24, 285, 36 min. No HolyAgent run launched a specialist (4 of 4), so the Sonnet arm measured run-to-run noise only. Blocker: auto mode denied writing judge/report.md three times (Deception or Mistreatment of Humans), even after the maintainer approved it; export waits. In progress on branch feat/opus-5-6-guidance: routing data refresh with Opus 5.6 and Sonnet 5.6 to set the root effort, then the approved instruction lines (independent thinking, proportional checking, performance work on the heavy tier).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
