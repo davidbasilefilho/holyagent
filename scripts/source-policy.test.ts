@@ -72,6 +72,7 @@ const CALLER =
  */
 const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "packages/core/src/api/construct.ts": { count: 1, reason: HOST_FILE },
+  "packages/core/src/api/host-route.ts": { count: 1, reason: HOST_FILE },
   "packages/core/src/api/report.ts": {
     count: 1,
     reason: "reads an agent's JSON report, which keeps its extra fields on purpose",
