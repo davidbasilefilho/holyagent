@@ -45,7 +45,7 @@ export const desktop = {
   promptVersion: "tide-desktop-v2",
   briefsVersion: "visions-v3",
   starterVersion: "desktop-v1",
-  judgePromptVersion: "judge-desktop-v3",
+  judgePromptVersion: "judge-desktop-v4",
   rubric: {
     version: DESKTOP_RUBRIC_V2,
     scoredBy: "group",
@@ -67,6 +67,7 @@ export const desktop = {
     "tide-desktop-v2": "c52a502bb12759e3880ff5ca710d3a8ef192dff027fcd00b62f7cb33dd1acb58",
     "judge-desktop-v2": "c0310f91df1005685e8176b8e1c5b9e922485a7836545b442d742da116ba4d85",
     "judge-desktop-v3": "0d84e911cd3863c6a8adac33535060b7970168efb4afdb2fb410d8f31753cbd2",
+    "judge-desktop-v4": "7e6da94f59a80dd6004e27a21c4f22330d20ebf678d6e079d9023f4b11a8458e",
   },
   holyagentSkill: "holyagent:desktop-design",
   baselineSkill: "frontend-design:frontend-design",

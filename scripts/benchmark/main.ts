@@ -10,8 +10,9 @@
  * status --round <id> [--out <folder>] bun scripts/benchmark/main.ts briefs --version <visions-vN>
  * --model <model> --effort <level> [--out <folder>] bun scripts/benchmark/main.ts prompt --type
  * <type> [--judge] bun scripts/benchmark/main.ts judge-kit --round <id> [--out <folder>] bun
- * scripts/benchmark/main.ts agreement --round <id> [--rounds <folder>] bun
- * scripts/benchmark/main.ts repeats --round <id> [--out <folder>]
+ * scripts/benchmark/main.ts report --round <id> [--out <folder>] bun scripts/benchmark/main.ts
+ * agreement --round <id> [--rounds <folder>] bun scripts/benchmark/main.ts repeats --round <id>
+ * [--out <folder>]
  */
 import { appendFile, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -50,7 +51,7 @@ import {
 import { BenchmarkUsage } from "./errors.ts"
 import { exportRound } from "./export.ts"
 import { claudeHarness } from "./harness.ts"
-import { chromiumFor, liveKitHost, runJudgeKit } from "./judge-kit.ts"
+import { chromiumFor, composeJudgeReport, liveKitHost, runJudgeKit } from "./judge-kit.ts"
 import { DEFAULT_PREFLIGHT_MODEL } from "./preflight.ts"
 import { probeRender } from "./render.ts"
 import { DEFAULT_MAX_WAIT_MINUTES, DEFAULT_TIMEOUT_MINUTES, runRound } from "./runner.ts"
@@ -440,6 +441,29 @@ const telemetry = (argv: ReadonlyArray<string>) =>
     return 0
   })
 
+/**
+ * Composes a judged round's `judge/report.md` in the runner's output folder from its scores and the
+ * judge's notes; a round of a type with no judge kit has no other step that does it.
+ */
+const reportCommand = (argv: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { values } = yield* Effect.try({
+      try: () =>
+        parseArgs({
+          args: [...argv],
+          options: { round: { type: "string" }, out: { type: "string", default: DEFAULT_OUT } },
+          strict: true,
+        }),
+      catch: (cause) => usage(String(cause)),
+    })
+    const round = yield* flag("round", values.round)
+    if (!ROUND_NAME.test(round))
+      return yield* usage("--round is a short name of letters, digits, '.', '_' and '-'")
+    const path = yield* composeJudgeReport(join(resolve(values.out), round, "judge"))
+    yield* Console.log(`report: ${path}`)
+    return 0
+  })
+
 /** Whether a process id names a live process (signal 0 checks without sending anything). */
 const alive = (pid: number) =>
   Effect.try(() => process.kill(pid, 0)).pipe(
@@ -552,6 +576,8 @@ const main = Effect.gen(function* () {
       return yield* exportCommand(rest)
     case "judge-kit":
       return yield* judgeKit(rest)
+    case "report":
+      return yield* reportCommand(rest)
     case "compare":
       return yield* compareCommand(rest)
     case "agreement":
@@ -564,7 +590,7 @@ const main = Effect.gen(function* () {
       return yield* status(rest)
     default:
       return yield* usage(
-        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | compare | agreement --round <id> | repeats --round <id> | view (see docs/maintain/benchmark.md)",
+        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | judge-kit | report --round <id> | compare | agreement --round <id> | repeats --round <id> | view (see docs/maintain/benchmark.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))

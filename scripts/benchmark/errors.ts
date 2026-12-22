@@ -144,6 +144,16 @@ export class JudgeToolInvalid extends Data.TaggedError("JudgeToolInvalid")<{
   }
 }
 
+/** A file the judge report is composed from is missing or empty, so the report was not written. */
+export class ReportInputMissing extends Data.TaggedError("ReportInputMissing")<{
+  readonly path: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `${this.path} is missing or empty`
+  }
+}
+
 /** The judge kit could not start: a round with no sites to serve, or a browser that would not start. */
 export class JudgeKitFailed extends Data.TaggedError("JudgeKitFailed")<{
   readonly detail: string
