@@ -8,7 +8,7 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./wdkfwk14.js";
+} from "./wp56rtq5.js";
 import"./256sfbhc.js";
 import {
   fillPackageRoot
