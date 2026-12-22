@@ -25,7 +25,7 @@ A discrepancy is material, and starts a repair whatever its size, when it affect
 
 A number is binding only where a platform guideline fixes it; every other number is a default, marked `(default)`, that the design may override with a stated reason.
 
-Apply the skill's capture checklist on the final captures: the worker before reporting, the reviewer in its findings and the root in its own final pass, each once. Scale the captures to the change as the checklist says. Report only checks actually run, and name each check not run.
+Apply the skill's capture checklist on the final captures: the worker before reporting, the reviewer in its findings and the root in its own final pass, each once. Scale the captures to the change as the checklist says. Report only checks actually run, and name each check not run. Check visual work in passes, because capturing and fixing one width or state at a time spends a model call on each: (1) capture every required size and state in one scripted run, (2) collect every finding before fixing any, (3) fix them together, then (4) recapture only what those fixes can affect, again in one run. Stop after two passes unless a blocking defect remains open, which gets a focused pass of its own.
 
 ### Direction before code
 
