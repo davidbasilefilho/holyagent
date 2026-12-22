@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "#431 merged into dev (capture in passes, stop when nothing is left to fix). Open: #430 (three 5.6 rules, claude-5.6 guide, wider R-PEER-OBJECTION; dev merged in, CI running) and #432 (judges write notes.md, benchmark composes report.md; CI running). In flight: claude-5.6 family that inherits claude-5.5 and holds only what differs (assignment-0mxyp4out-6m7o, branch feat/claude-5-6-family, to land after #430); Pi session context over budget (assignment-0mxyomwlj-hdsb); blind re-judge of web-5 (assignment-0mxynzz16-wxcf). Then a benchmark round on dev, once the judge is done so load does not disturb it, measures cost below and score above the baseline. Root effort stays high.",
+  "status": "Merged into dev: #430 (three 5.6 rules, claude-5.6 guide, wider R-PEER-OBJECTION), #431 (capture in passes) and #432 (judges write notes.md, benchmark composes report.md). In flight: claude-5.6 family that inherits claude-5.5 (assignment-0mxyp4out-6m7o, branch feat/claude-5-6-family); Pi session context (assignment-0mxyomwlj-hdsb, branch fix/pi-context-budget, review findings B1 to B3 being restored, PR not open yet); blind re-judge of web-5 (assignment-0mxynzz16-wxcf). Next: once the judge is done, a benchmark round on dev with the claude-5.6 family measures cost below and score above the baseline. Root effort stays high.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
