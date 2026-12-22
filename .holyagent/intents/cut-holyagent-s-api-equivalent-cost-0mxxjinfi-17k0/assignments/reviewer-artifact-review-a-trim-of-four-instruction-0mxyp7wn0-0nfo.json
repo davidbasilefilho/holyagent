@@ -1,0 +1,47 @@
+{
+  "id": "assignment-0mxyp7wn0-0nfo",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.artifact",
+  "role": {
+    "name": "instruction reviewer",
+    "kind": "reader"
+  },
+  "slug": "review-a-trim-of-four-instruction",
+  "objective": "Review a trim of four instruction families' root text (gpt-6, gpt-6.2, minimax-m4, glm-5.4) that makes the Pi session context fit its 9400-character budget with its status row. The question is whether any behavior was lost or changed, not whether the text is shorter. The diff is /tmp/claude-0/s/524566509227/scratchpad/pi-budget-sources.diff (sources and one test, 569 lines); the tree is /home/user/holyagent-pi-budget (base: git HEAD there). For every removed or condensed sentence, check it against its requirement in packages/runtime/src/instructions/requirements/ and the family's guide.md: is each clause of the requirement still stated somewhere that family's root reads (name the file), and does a moved rule still load when it is needed? Judge approval gates, stop and denial rules, authority, evidence and version-control rules most strictly. The writer itself names these small losses: gpt-6 \"through the shell\" and \"use the result fields directly\"; GPT \"do not guess [arguments]\" and the pointer to help [command] in Calling tools; some TURN-FIX examples. Say for each whether it matters.",
+  "state": "Running",
+  "scope": [
+    "the diff and the instruction files it touches (read only)"
+  ],
+  "constraints": [
+    "Read only; change no files and run no full suite.",
+    "Report only findings with the removed text, the requirement clause and the consequence; a different phrasing with the same meaning is no finding."
+  ],
+  "criteria": [
+    {
+      "text": "Each removed or condensed rule is judged against its requirement, with every lost or weakened clause listed with severity and a proposed wording that fits the budget",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The writer's named small losses are each judged as acceptable or to restore",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxyomwlj-hdsb"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T12:47:16.477Z"
+  },
+  "createdAt": "2026-12-22T12:47:16.477Z"
+}
