@@ -141,7 +141,7 @@ const NEW_SKILLS: ReadonlyArray<{
   },
   {
     skill: "version-control",
-    holyagent: /holyagent\/state/,
+    holyagent: /holyagent\/state|holyagent-cli state sync/,
     standalone: [
       "## Merging",
       "It authorizes nothing",

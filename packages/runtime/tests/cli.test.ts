@@ -1632,7 +1632,7 @@ describe("process", () => {
 })
 
 describe("the workflow check refuses scripts that could hang or exhaust memory", () => {
-  const AGENT = "await agent('p', { agentType: 'holyagent:worker-implementation' })"
+  const AGENT = "await agent('p', { agentType: 'holyagent:default-writer' })"
   const refusal = (...lines: ReadonlyArray<string>) =>
     Effect.runPromise(workflowRefusal([...lines, AGENT].join("\n")))
 

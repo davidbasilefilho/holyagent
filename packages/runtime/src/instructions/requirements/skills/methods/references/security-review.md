@@ -1,2 +1,2 @@
 - R-RS-WHOLE: Held by R-RC-WHOLE.
-- R-RS: Substantiate each finding from source to sink and separate validated vulnerabilities from suspicions. Apply the introduced-or-worsened boundary in R-REVIEW.
+- R-RS: Run the host's built-in security review in full on a first review, where it has one. A re-review reads the repair's diff and the affected trust boundary on the final head; a family may run the scan again only when the repair adds a source of input, a sensitive operation or a dependency, or when the reviewer cannot tell, and otherwise runs it every time. Substantiate each finding from source to sink and separate validated vulnerabilities from suspicions. Apply the introduced-or-worsened boundary in R-REVIEW.

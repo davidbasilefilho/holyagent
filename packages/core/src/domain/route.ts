@@ -254,8 +254,8 @@ export interface Route {
   readonly task: Task
   /**
    * The agent name of the role: the role and task in kebab case, as in `worker-implementation`. Pi
-   * and Codex launch it, state records are named after it, and Claude Code keeps it for one version
-   * as an alias of {@link Route.baseAgent}.
+   * and Codex launch it, state records are named after it, and Claude Code launches
+   * {@link Route.baseAgent} instead.
    */
   readonly agent: string
   /** The tier the role runs on, which fixes {@link Route.model} and {@link Route.effort}. */
@@ -452,10 +452,9 @@ export const isHeadlessScreenAgent = (agent: string | undefined): boolean =>
 export const ROUTES: ReadonlyArray<Route> = RoleTask.literals.map(routeFor)
 
 /**
- * The base agent each role's own agent name is an alias of, for one version: Claude Code keeps an
- * agent file under the old name (`worker-implementation`) that runs as the base agent of the role's
- * capability and tier (`default-writer`), so a resumed Intent or workflow that names the old agent
- * still launches.
+ * The base agent that carries each role's own agent name on Claude Code: `default-writer` for
+ * `worker-implementation`. The plugin ships no agent under a role name, so a record or a resumed
+ * Intent that holds one dispatches as the base agent of the role's capability and tier.
  */
 export const BASE_AGENT_ALIASES: Readonly<Record<string, string>> = Object.fromEntries(
   ROUTES.map((route) => [route.agent, route.baseAgent]),
@@ -463,8 +462,7 @@ export const BASE_AGENT_ALIASES: Readonly<Record<string, string>> = Object.fromE
 
 /**
  * What each role does, in one sentence: the root reads it in the description of the role's agent
- * file (the per-role agents of Pi and Codex), which opens its prompt with it too. Claude Code's
- * aliases carry a fixed description instead.
+ * file (the per-role agents of Pi and Codex), which opens its prompt with it too.
  */
 export const ROLE_PURPOSES: Readonly<Record<RoleTask, string>> = {
   "Explorer.map":

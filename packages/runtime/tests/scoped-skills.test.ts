@@ -60,10 +60,10 @@ describe("owned skill routing", () => {
   )
 
   test.each(FAMILIES)(
-    "routes the platform design skills to the inspectors, which judge renders, in %s",
+    "routes the platform design skills to the render reviewer, in %s",
     (family) => {
       const access = accessOf(family)
-      const router = skillRouter("inspector", access)
+      const router = skillRouter("Reviewer.visual", access)
       for (const name of ["web-design", "mobile-design", "desktop-design", "tui-design", "methods"])
         expect(router).toContain(access.reference(name))
     },

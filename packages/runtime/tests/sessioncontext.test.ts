@@ -80,7 +80,7 @@ describe("the core of the root rules", () => {
     // to every session, so a root with only the core still reaches them through its pointer.
     const orchestration = readFamily("claude-5.6", "skills/orchestration/SKILL.md")
     for (const part of [
-      "Start a single specialist with Agent",
+      "Start a single specialist, or several that do not belong together, with Agent",
       "--follow-up-of",
       "literal absolute path",
     ])
@@ -112,7 +112,7 @@ describe("the core of the root rules", () => {
     for (const part of [
       "Never work on a branch the platform assigns",
       "Before reading the repo for a change (convention files aside), check `git branch --show-current`",
-      "on the base, default or an assigned branch, or to work in a worktree, create the conventional branch's worktree and read, edit, commit and push only there",
+      "on the base, default or an assigned branch, create the conventional branch by the `version-control` skill (a worktree in the cloud or for parallel work) and read, edit, commit and push only there",
       "ask through AskUserQuestion whether to push to the assigned branch; never a default",
       "When rules conflict, after the user's instructions",
       "1. mergeability in the target repository",
@@ -129,7 +129,7 @@ describe("the core of the root rules", () => {
   test("points a main thread at the version-control skill for the conventional branch name", () => {
     // The naming rule lives in the version-control skill, one owner, and the core says where it is.
     const core = ROOT_CORE.replace(/\s+/g, " ")
-    expect(core).toContain("Name it as the `version-control` skill says")
+    expect(core).toContain("create the conventional branch by the `version-control` skill")
     for (const part of [
       "Name it by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
       "`exp/<experiment>/<type>/<change>`",
@@ -415,9 +415,11 @@ describe("the takeover line and the legacy context", () => {
       "Your first tool call in this session is Read of",
       "before any answer, search or edit",
       "${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`",
-      "read it in sections with `offset` and `limit`",
+      "read it whole, in one call",
     ])
       expect(ROOT_TAKEOVER).toContain(part)
+    // The file fits one Read, so reading it by sections would only cost calls.
+    expect(ROOT_TAKEOVER).not.toMatch(/section|offset/)
     // The core may be absent, so the line does not call what follows a fragment.
     expect(ROOT_TAKEOVER).not.toContain("only the core")
     expect(ROOT_TAKEOVER).not.toMatch(/run all work through an Intent|never implement/i)

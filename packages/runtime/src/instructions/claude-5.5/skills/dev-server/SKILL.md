@@ -31,7 +31,7 @@ Give every socket, session, display, device and port a name unique to this work,
 
 ## Platforms
 
-Flags change between versions, so [verify] each against the installed one before relying on it.
+Flags change between versions, so check each against the installed one before relying on it.
 
 - Web: the documented dev command, or for a static or single-file build a static file server over its output folder, answering at a URL. A headless browser varies the viewport, color scheme, reduced motion and forced colors, and takes screenshots.
 - Terminal UI: run it in a terminal multiplexer session at a fixed size and send keys. Capture text frames with and without escape sequences, and render image frames through a scripted terminal recorder. Vary the environment for color tiers, `NO_COLOR` and locale.

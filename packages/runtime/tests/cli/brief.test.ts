@@ -76,7 +76,9 @@ describe("briefText", () => {
     expect(CI_RULE_LINE).toContain("targeted tests of what you changed")
     expect(CI_RULE_LINE).toContain("still run here")
     expect(CI_RULE_LINE).not.toContain("run none")
-    expect(CI_RULE_LINE).toContain("With no CI, run everything here")
+    // Parallel writers would each run the heaviest work: the root has it run once per branch.
+    expect(CI_RULE_LINE).toContain("the full suite only when this Assignment asks for it")
+    expect(CI_RULE_LINE).not.toMatch(/run everything|run the full suite here/i)
     expect(CI_RULE_LINE).toContain("outranks this rule")
   })
 
@@ -116,11 +118,16 @@ afterEach(() =>
   ]),
 )
 
-const cli = (argv: ReadonlyArray<string>, stdin: unknown, host: string) =>
+const cli = (
+  argv: ReadonlyArray<string>,
+  stdin: unknown,
+  host: string,
+  env: Readonly<Record<string, string>> = {},
+) =>
   Effect.runPromise(
     run(argv, {
       cwd: project,
-      env: { HOME: home, HOLYAGENT_HOST: host },
+      env: { HOME: home, HOLYAGENT_HOST: host, ...env },
       stdin:
         stdin === undefined
           ? Effect.fail(new StdinMissing({ reason: "none" }))
@@ -132,7 +139,11 @@ const cli = (argv: ReadonlyArray<string>, stdin: unknown, host: string) =>
  * Dispatches an Assignment of the role under a host; returns the prompt the root sends and the
  * brief file's text.
  */
-const dispatched = async (roleTask: string, host: string) => {
+const dispatched = async (
+  roleTask: string,
+  host: string,
+  env: Readonly<Record<string, string>> = {},
+) => {
   await cli(["intent", "create"], { objective: "Review the parser" }, host)
   const out = await cli(
     ["assignment", "dispatch"],
@@ -143,6 +154,7 @@ const dispatched = async (roleTask: string, host: string) => {
       ...(roleTask.startsWith("Worker") ? { ownershipPaths: ["src/a.ts"] } : {}),
     },
     host,
+    env,
   )
   expect(out.stderr).toBe("")
   const [head = "", prompt = ""] = out.stdout.split("\nprompt:\n")
@@ -150,6 +162,29 @@ const dispatched = async (roleTask: string, host: string) => {
   const path = /at (\S+\.md) with/.exec(prompt)?.[1] ?? ""
   return { id, prompt: prompt.replace(/\n$/, ""), brief: await Bun.file(path).text() }
 }
+
+describe("the method line", () => {
+  const plugin = join(import.meta.dir, "../../../integrations/claude/dist/holyagent")
+  const method = (file: string) => join(plugin, "skills", "methods", "references", `${file}.md`)
+
+  test("under Claude Code names the method files of the role by path, below the objective", async () => {
+    const { brief } = await dispatched("Reviewer.code", "claude", { CLAUDE_PLUGIN_ROOT: plugin })
+    expect(brief).toContain(
+      `\nMethod: read ${method("code-review")} and ${method("reviewing")} together with your first calls.`,
+    )
+    expect(brief.indexOf("Objective:")).toBeLessThan(brief.indexOf("Method:"))
+  })
+
+  test("is absent for a role that needs none, outside Claude Code and when no plugin folder is found", async () => {
+    const env = { CLAUDE_PLUGIN_ROOT: plugin }
+    for (const { brief } of [
+      await dispatched("Worker.mechanical", "claude", env),
+      await dispatched("Reviewer.testing", "pi", env),
+      await dispatched("Reviewer.testing", "claude", { CLAUDE_PLUGIN_ROOT: home }),
+    ])
+      expect(brief).not.toContain("Method:")
+  })
+})
 
 describe("assignment dispatch", () => {
   test("under Pi writes the first-pass prompt at the start of a code or security reviewer's brief", async () => {

@@ -1,0 +1,150 @@
+import { beforeAll, describe, expect, test } from "bun:test"
+import { existsSync } from "node:fs"
+import { readdir, readFile } from "node:fs/promises"
+import { join } from "node:path"
+
+import { methodLine, ROLE_METHODS } from "../../../core/src/domain/methods.ts"
+import { BASE_AGENTS, ROUTES } from "../../../runtime/src/domain/route.ts"
+import { freshPlugin } from "./built.ts"
+
+/** The text of every shipped agent and skill file, by its path inside the plugin. */
+const files = new Map<string, string>()
+let plugin = ""
+
+/** One shipped file, with its line breaks as spaces so a phrase matches wherever it wraps. */
+const text = (path: string): string => {
+  const found = files.get(path)
+  if (found === undefined) throw new Error(`the plugin ships no ${path}`)
+  return found
+}
+
+beforeAll(async () => {
+  plugin = await freshPlugin
+  for (const folder of ["agents", "skills"])
+    for (const name of await readdir(join(plugin, folder), { recursive: true }))
+      if (name.endsWith(".md"))
+        files.set(
+          `${folder}/${name.replaceAll("\\", "/")}`,
+          (await readFile(join(plugin, folder, name), "utf8")).replaceAll(/\s+/g, " "),
+        )
+})
+
+/** Asserts that a shipped file states each rule and none of the wordings it replaced. */
+const states = (path: string, rules: ReadonlyArray<string>, gone: ReadonlyArray<RegExp> = []) => {
+  for (const rule of rules)
+    expect({ path, rule, found: text(path).includes(rule) }).toEqual({ path, rule, found: true })
+  for (const old of gone) expect(text(path)).not.toMatch(old)
+}
+
+const ROOT = "agents/holyagent.md"
+const ORCHESTRATION = "skills/orchestration/SKILL.md"
+
+describe("contradictions that cost calls stay fixed", () => {
+  test("no shipped text has each writer run the full suite", () => {
+    for (const [path, content] of files)
+      expect({
+        path,
+        asks: /run everything here|each writer runs the full/i.test(content),
+      }).toEqual({ path, asks: false })
+    states(ORCHESTRATION, ["Merge branches in dependency order, then rebuild once"])
+  })
+
+  test("a platform design skill is only for work that changes or judges what renders", () => {
+    const design = /holyagent:(?:web|mobile|desktop|tui)-design/
+    for (const { name, kind } of BASE_AGENTS) {
+      const lines = text(`agents/${name}.md`)
+        .split(/ (?=- )/)
+        .filter((line) => design.test(line))
+      const renders = kind !== "reader" && name !== "light-writer"
+      expect({ name, lines: lines.length }).toEqual({ name, lines: renders ? 1 : 0 })
+      for (const line of lines)
+        expect(line).toMatch(/(?:alters|judge) what an interface renders and the brief names no/)
+    }
+  })
+
+  test("open Intents that are not the user's request wait for the end, with no forced choice before the work", () => {
+    states(
+      ROOT,
+      [
+        "read before your first work step only those that may be the same work as the user's request, and continue a match without asking",
+        "Leave the others until the requested work is done",
+        "Never close one another live session may be using",
+      ],
+      [/With several Intents open/i, /read each one before your first work step/],
+    )
+  })
+
+  test("parallel writers each keep their own worktree, and the shared-tree rules say it may be shared", () => {
+    states(ORCHESTRATION, ["each writer in its own git worktree"])
+    for (const { name, kind } of BASE_AGENTS)
+      if (kind === "writer" || kind === "visual")
+        states(
+          `agents/${name}.md`,
+          ["Other workers may share your tree"],
+          [/Other workers share the tree/],
+        )
+  })
+})
+
+describe("the approved cuts", () => {
+  test("a method reaches the specialist by path, for files the plugin ships", () => {
+    const folder = join(plugin, "skills", "methods", "references")
+    for (const { roleTask } of ROUTES) {
+      const { always = [], when = [] } = ROLE_METHODS[roleTask]
+      const line = methodLine(roleTask, folder)
+      const named = [...always, ...when.map(({ file }) => file)]
+      expect({ roleTask, line: line !== undefined }).toEqual({ roleTask, line: named.length > 0 })
+      for (const file of named) {
+        const path = join(folder, `${file}.md`)
+        expect({ path, shipped: existsSync(path) }).toEqual({ path, shipped: true })
+        expect(line).toContain(path)
+      }
+    }
+  })
+
+  test("a security re-review reads the repair and scans the branch again only for new attack surface or doubt", () => {
+    states(
+      "skills/methods/references/security-review.md",
+      [
+        "Start a first review with Claude Code's built-in `/security-review` in full",
+        "or when you cannot tell whether it does",
+      ],
+      [/re-reviews included/],
+    )
+  })
+
+  test("catch-up cleans up when asked to resume or clean, and asks after a question about status", () => {
+    states("skills/catch-up/SKILL.md", [
+      "The user's request to resume the work or to clean it up is their ask for the clean-up",
+      "ask through AskUserQuestion before you close a pull request or remove a worktree",
+      "Your root rules still decide every other push, merge and destructive step",
+    ])
+  })
+
+  test("independent questions go in one call, and a decision that can change another goes first and alone", () => {
+    states(
+      "skills/asking-questions/SKILL.md",
+      ["Put independent decisions in one AskUserQuestion call", "Ask alone, and first, a decision"],
+      [/Ask one decision at a time/],
+    )
+    states("skills/user-busy/SKILL.md", ["independent decisions together"])
+  })
+
+  test("a writer saves a diff file only when its brief asks, and a long command runs in the foreground", () => {
+    for (const { name, kind } of BASE_AGENTS) {
+      if (kind !== "writer" && kind !== "visual") continue
+      states(`agents/${name}.md`, [
+        "When the brief asks for `diff-file` evidence",
+        "Otherwise save none",
+        "run a long command in the foreground with a timeout that covers it",
+      ])
+    }
+  })
+
+  test("the root answers a short documentation question itself and sends wider reading to a specialist", () => {
+    states(ROOT, [
+      "or about the documentation of a library, tool or product",
+      "Librarian.lookup for one fact or Librarian.research for several sources",
+    ])
+  })
+})

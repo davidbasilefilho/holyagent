@@ -62,7 +62,7 @@ export const passedEffort = (value: unknown): LaunchEffort | undefined => {
 /**
  * What a launch of an Assignment's specialist really ran as, from what the launch says. The base
  * agent comes from the agent type: a base agent (`heavy-writer`) is its own tier and kind, and a
- * role-named agent (`worker-implementation`, a Pi or Codex profile or a Claude alias) is the
+ * role-named agent (`worker-implementation`, a Pi or Codex profile or an old Claude record) is the
  * route's. The model is the tier's ({@link TIER_MODELS}), and the effort is the one the launch
  * passed, else the tier's ({@link TIER_EFFORTS}). With no agent type, only the model and effort are
  * given, as the route pins them. A launch that says nothing at all about itself and names an agent

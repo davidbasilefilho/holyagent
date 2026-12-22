@@ -10,7 +10,7 @@ Rules for the UI and UX of pages and web apps, judged on what renders: the visua
 
 ## Shared core
 
-Judge every rule on the rendered result, from the captures; the rules under Direction before code are the exception, checked as a plan in the worker's report or the project's `DESIGN.md`, not on a render. `(behavior check)` marks a rule no capture can show (a file, a process, an input sequence): Worker.operations runs it and reports it, and nobody infers it from a still. `(preference)` marks taste: list it, do not repair it. A violation of any other rule is judged by this definition:
+Judge every rule on the rendered result, from the captures; the rules under Direction before code are the exception, checked as a plan in the worker's report or the project's `DESIGN.md`, not on a render. `(behavior check)` marks a rule no capture can show (a file, a process, an input sequence): whoever builds the change runs it in the same pass and reports it, with Worker.operations only when the builder cannot, and nobody infers it from a still. `(preference)` marks taste: list it, do not repair it. A violation of any other rule is judged by this definition:
 
 A discrepancy is material, and starts a repair whatever its size, when it affects acceptance, hierarchy or composition, legibility (cramped, overlapping, clipped or disappearing text), responsiveness at a viewport or size the criteria list, whether text and numbers state the content correctly (a title that misstates what it covers), accessibility, interaction correctness, adherence to a reference or obvious production quality; unnecessary text, headings, cards or badges are design defects. Only pure preference, with none of these effects, stays unrepaired: list it apart, marked optional.
 

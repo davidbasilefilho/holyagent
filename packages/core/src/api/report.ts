@@ -10,6 +10,7 @@ import { InsufficientAcceptance, InvalidDraft } from "../domain/errors.ts"
 import type { GoalCriterion } from "../domain/goal.ts"
 import { type AgentHost, CLAUDE_WORDS, type HostWords, PI_WORDS } from "../domain/host.ts"
 import { normalizedKey } from "../domain/key.ts"
+import { methodLine } from "../domain/methods.ts"
 import { WHOLE_TREE } from "../domain/paths.ts"
 import { agentFor, isHeadlessScreenAgent, routeFor, type ScreenForm } from "../domain/route.ts"
 import {
@@ -323,7 +324,7 @@ export const HEADLESS_SCREEN_LINE =
  * hold the same rule for the root's own work.
  */
 export const CI_RULE_LINE =
-  "Standing rule: where the repository has CI, leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI and do not run them on this machine; report them as left to CI. The targeted tests of what you changed (the few test files for the changed behavior) still run here, so you can show a fix fails before and passes after, unless the user's limit forbids local runs. With no CI, run everything here. A project instruction that requires a local run outranks this rule."
+  "Standing rule: where the repository has CI, leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI and do not run them on this machine; report them as left to CI. The targeted tests of what you changed (the few test files for the changed behavior) still run here, so you can show a fix fails before and passes after, unless the user's limit forbids local runs. With no CI, run the project's checks that exercise your change, and the full suite only when this Assignment asks for it: the root has it run once per branch. A project instruction that requires a local run outranks this rule."
 
 /** The work tree a brief sends its specialist to: its top folder and, when it has one, its branch. */
 export interface BriefWorkTree {
@@ -339,18 +340,23 @@ export interface BriefWorkTree {
  * {@link acceptanceFrom} reads. The goal criteria the Assignment serves (`goal`) are listed after
  * the evidence labels, each to be supported by its id. With `workTree`, the work tree line follows
  * the objective and the ownership paths are absolute under it, so a specialist whose session starts
- * elsewhere still works in the right checkout. It is the text of the brief file, which the root
- * never reads or re-emits: it sends {@link dispatchPrompt}.
+ * elsewhere still works in the right checkout. With `methods`, the folder of the host's method
+ * references, the line of {@link methodLine} names the ones the role reads. It is the text of the
+ * brief file, which the root never reads or re-emits: it sends {@link dispatchPrompt}.
  */
 export const renderPrompt = (
   assignment: Assignment,
   agent: string,
   goal: ReadonlyArray<GoalCriterion> = [],
   workTree?: BriefWorkTree,
+  methods?: string,
 ): string =>
   [
     `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
     `Objective: ${assignment.objective}`,
+    ...[methods === undefined ? undefined : methodLine(assignment.roleTask, methods)].filter(
+      (line) => line !== undefined,
+    ),
     ...(workTree === undefined
       ? []
       : [
@@ -420,9 +426,10 @@ export const briefText = (
   firstPass?: string,
   goal: ReadonlyArray<GoalCriterion> = [],
   workTree?: BriefWorkTree,
+  methods?: string,
 ): string => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join("\n")
-  const body = `${renderPrompt(assignment, agent, goal, workTree)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
+  const body = `${renderPrompt(assignment, agent, goal, workTree, methods)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
   return host === "pi" && firstPass !== undefined
     ? `${firstPass}\n\n## Assignment\n\n${body}`
     : body

@@ -5,7 +5,7 @@ description: "@catalog"
 
 # Terminal UI design
 
-Rules for the UI and UX of full-screen terminal apps and line-based tools, judged on text frames and image frames. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task. Terminal behavior that no still shows is a behavior check that <!-- holyagent-only -->Worker.operations runs<!-- /holyagent-only --><!-- standalone-only -->you run<!-- /standalone-only --> in a terminal session by interrupting and killing the app.
+Rules for the UI and UX of full-screen terminal apps and line-based tools, judged on text frames and image frames. The skill covers UX (task flow, friction and steps) as well as UI. Its rules are rules of thumb with a boundary, not one style for every element: elements of different roles or rank need not look or behave alike when another treatment serves the task. Terminal behavior that no still shows is a behavior check that <!-- holyagent-only -->whoever builds the change runs<!-- /holyagent-only --><!-- standalone-only -->you run<!-- /standalone-only --> in a terminal session by interrupting and killing the app.
 
 <!-- design-core -->
 

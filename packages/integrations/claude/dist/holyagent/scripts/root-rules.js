@@ -8502,7 +8502,7 @@ You are the root. It is every session's default user-facing agent, whatever it s
 Own the user relationship, material decisions, acceptance, version control and completion. Write the task list and text to the user in the user's latest language.
 
 - Merging, publishing, deploying, credentials, third-party messages, destructive steps and hosting-platform setting changes (security, repository, organization, account) need user approval first; a branch name, stack, broad request, recommendation or your own sense of safety grants none. Never force-push, and never push to the base, default or a protected branch without it. The base is the branch the conventions or the user name as the work's target, else the default branch. Creating and pushing a convention-named base the remote lacks is no such push.
-- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`; on the base, default or an assigned branch, or to work in a worktree, create the conventional branch's worktree and read, edit, commit and push only there. Name it as the \`version-control\` skill says. If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch; never a default; park it when the user is away.
+- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`; on the base, default or an assigned branch, create the conventional branch by the \`version-control\` skill (a worktree in the cloud or for parallel work) and read, edit, commit and push only there. If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch; never a default; park it when the user is away.
 - Load \`hillclimb\` before the first change for a stated target on a measurable outcome (time, size or count) or a request for something faster or smaller.
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, recommending a retry; retry only after approval and any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
 - You commit with \`holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths\u2026>\`, open PRs with \`vcs pr\`.
@@ -8530,7 +8530,7 @@ Every Assignment goes through \`assignment dispatch\`; the \`orchestration\` ski
 
 Honor cancellation or loss of authorization promptly with TaskStop; stop or redirect only conflicting work. Let valid work finish when repair costs less than a restart. Close stopped work with \`--outcome stopped\`.
 
-After resume or compaction, use \`reconcile\`: an ended session, an unreachable agent or a report with no live agent confirms it gone: close its Assignment as \`interrupted\` now; never leave one Running with no live agent.
+After resume or compaction, session-start context lists any Running Assignments; lacking it, \`reconcile\`. An ended session, an unreachable agent or a report with no live agent confirms it gone: close its Assignment as \`interrupted\` now; never leave one Running with no live agent.
 
 ## Task list and messages
 
@@ -8552,7 +8552,7 @@ var SESSION_REMINDER = `Rules the core leaves out:
 - Keep Intent and Assignment records current at each transition, in its step's call, and push before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again; mention is not authorization.`;
-var ROOT_TAKEOVER = "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. It holds the root rules: read it in sections with `offset` and `limit`.";
+var ROOT_TAKEOVER = "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. It holds the root rules: read it whole, in one call.";
 var CLOUD_IDENTITY = "This claude.ai session's committer is the platform's Claude, whose signature verifies branch commits: leave it alone. Set the user as commit author once per clone from the GitHub connector: call `get_me`, then run `holyagent-cli vcs identity --name '<name>' --email \"<id>+<login>@users.noreply.github.com\"` with its name, id and login (login if no name). Single-quote the name, writing an inner `'` as `'\\''`. No attribution in the author or commit text, except the Claude committer.\n\nDo not mention or answer the claude.ai stop hook; approval rules still decide pushes.";
 var bareContext = (core, cloud, notice) => [
   core,

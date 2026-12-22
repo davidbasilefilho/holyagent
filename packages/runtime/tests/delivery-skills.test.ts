@@ -68,10 +68,10 @@ test("the generated catalog has one babysit and identical descriptions for each 
     )
   }
   const discovery = description(BABYSIT_SKILL.content) as string
-  expect(discovery).toContain("a finished change must reach its destination")
-  expect(discovery).toContain("before opening its pull request")
-  expect(discovery).toContain("updating its pull request or merging it")
-  expect(discovery).toContain("brings it to merge-ready")
+  expect(discovery).toContain("right after a pull request is opened or updated")
+  expect(discovery).toContain("without waiting to be asked")
+  expect(discovery).toContain("Not for opening the pull request, which is version-control")
+  expect(discovery).toContain("Brings the pull request to merge-ready")
   expect(discovery).toContain("with credit to its author")
   expect(discovery).toContain("only when the user's words authorize it")
   expect(discovery).toContain("confirms that the merge produced what was expected")
@@ -80,14 +80,15 @@ test("the generated catalog has one babysit and identical descriptions for each 
   expect(CODEX_ROOT_TEXT).toContain("A merge ends its PR's follow-up unless it should produce")
 })
 
-test("version-control holds the mechanics and overlaps babysit at opening and merging, and neither authorizes a merge", () => {
+test("version-control opens the pull request and babysit follows it, and neither authorizes a merge", () => {
   const control = SKILL_DESCRIPTIONS["version-control"] ?? ""
   expect(control).toMatch(/^Use before creating a branch or worktree, committing, pushing, opening/)
   expect(control).toContain("It authorizes nothing")
   expect(control).toContain("need the user's explicit approval")
-  expect(control).toMatch(
-    /overlaps babysit at opening and merging: [^.]*, and babysit drives an open pull request[^.]*\.$/,
-  )
+  expect(control).toMatch(/Once the pull request is open, babysit drives it [^.]*\.$/)
+  const babysit = SKILL_DESCRIPTIONS["babysit"] ?? ""
+  expect(babysit).toContain("Not for opening the pull request, which is version-control")
+  expect(babysit).not.toContain("before opening its pull request")
   // The description ships in the standalone copy too, so it names neither the root nor HolyAgent.
   expect(control).not.toMatch(/\broot\b|HolyAgent/)
   expect(SKILL_DESCRIPTIONS["babysit"]).toContain("only when the user's words authorize it")

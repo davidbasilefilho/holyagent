@@ -20,13 +20,13 @@ export const SESSION_REMINDER: string = familyText("claude-5.6", "session-remind
 /**
  * The block that opens the root rules for a main thread that is not the holyagent agent (the hook
  * adds nothing for the root): its first tool call is Read of the agent file, which holds the
- * complete root rules and, being long, is read by sections. Where the file cannot be read the core
- * follows this line, and the late `root-rules` hook adds it as well. It leads the context so it is
- * read first, and no other line says so. The `${CLAUDE_PLUGIN_ROOT}` in it is for the caller to
- * fill in, as the host does in agent text only.
+ * complete root rules and fits one Read. Where the file cannot be read the core follows this line,
+ * and the late `root-rules` hook adds it as well. It leads the context so it is read first, and no
+ * other line says so. The `${CLAUDE_PLUGIN_ROOT}` in it is for the caller to fill in, as the host
+ * does in agent text only.
  */
 export const ROOT_TAKEOVER =
-  "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. It holds the root rules: read it in sections with `offset` and `limit`."
+  "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. It holds the root rules: read it whole, in one call."
 
 /**
  * How the commit author is set in a claude.ai cloud session, from the GitHub connector. A

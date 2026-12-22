@@ -2548,11 +2548,9 @@ const refusedWorkflow = (input: Record<string, unknown>) =>
   Effect.runPromise(refuseNonSpecialistWorkflow({ toolName: WORKFLOW_TOOL, input }))
 
 describe("the SubagentWorkflow tool", () => {
-  test("the workflow check knows the Claude base agents, then the old role names that alias them, under the namespace it keeps for itself", () => {
+  test("the workflow check knows the Claude base agents alone, under the namespace it keeps for itself", () => {
     expect([...CLAUDE_SPECIALISTS]).toEqual(
-      [...BASE_AGENTS.map(({ name }) => name), ...SPECIALIST_NAMES].map(
-        (name) => `${PLUGIN_NAMESPACE}:${name}`,
-      ),
+      BASE_AGENTS.map(({ name }) => `${PLUGIN_NAMESPACE}:${name}`),
     )
   })
 
