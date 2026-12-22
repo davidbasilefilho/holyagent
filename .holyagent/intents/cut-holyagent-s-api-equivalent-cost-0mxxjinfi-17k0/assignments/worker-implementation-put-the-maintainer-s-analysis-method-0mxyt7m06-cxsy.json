@@ -1,0 +1,80 @@
+{
+  "id": "assignment-0mxyt7m06-cxsy",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "routing data engineer",
+    "kind": "writer"
+  },
+  "slug": "put-the-maintainer-s-analysis-method",
+  "objective": "Put the maintainer's analysis method into the repository: for each model and reasoning effort, take the average cost per task, relate it to the score on each Coding Agent Index component, use an estimated curve only where a value was not measured, and compute the index by its current method (equal-weight mean of FrontierCode, Terminal-Bench and SWE-Atlas-QnA). His words: 'tem que pegar apenas o custo médio por tarefa por modelo e reasoning effort e relacionar com o score de cada fonte primária, usando uma curva estimada se necessário. e usar esses resultados e calcular usando a metodologia atual do coding agent index'. Today docs/maintain/routing-data-refresh.md (rule 2, 'No estimates', and rule 8), AGENTS.md ('Routing evidence'), primary-data.ts and packages/core/tests/routing-primary-data.test.ts forbid any estimate; that rule is replaced by this method. A working prototype is /tmp/claude-0/s/524566509227/scratchpad/curve-prototype.py (run: python3 <it> <dump dir> <csv dir>, with dump dir /tmp/claude-0/s/524566509227/scratchpad/routing-1425c and csv dir /tmp/claude-0/s/524566509227/scratchpad/routing-1425c-out, both from today's successful refresh, 2026-12-22). What it showed: AA's Coding Agent Index page now carries, per agent variant, each component's mean reward (evals[].mean.reward), so Opus 5.6 and Sonnet 5.6 are measured on all three components at all five efforts; no publisher lists either model on Terminal-Bench 4.1 or SWE-Atlas-QnA yet; Haiku 5.5 is measured by AA at max only.",
+  "state": "Running",
+  "scope": [
+    "Record AA's per-component scores per effort as their own rows with source and date, clearly told apart from the publishers' rows (a new CSV or a source column; choose the smaller change), read from the same dump the refresh already takes.",
+    "A small module that computes, for a harness, model and effort, the three components and the index, each marked measured (publisher), measured (AA) or estimated, with one evaluator's scale per comparison: publishers' SWE-Atlas-QnA v1.1 reads about 1.24 times AA's, so the two are never mixed inside one index without the calibration the prototype uses.",
+    "The curve: ln(component(e)/component(max)) = k * ln(FrontierCode(e)/FrontierCode(max)), k fitted by least squares per component over the models measured at that effort and at max, reported with its leave-one-model-out error (prototype: mean 2.5 index points, worst 13.2, GPT-6.2 Astra at low). An estimate always carries its mark and never replaces a measured value.",
+    "A joined table of index by cost per task and effort (MyPriors plan cost), generated into docs/reference/routing-evidence.md like the other tables, for Opus 5.6, Sonnet 5.6, Haiku 5.5 and the models already there.",
+    "Copy today's CSVs over the committed ones (the 5.6 models are new), regenerate the tables, and rewrite the prose numbers they contradict. GPT-6.1 Sol's plan cost is now missing on MyPriors: the page shows no cost. Claude plan costs rose 2 to 4 times and Haiku's 12 to 15 times since 2026-12-14; the page does not say why, so write exactly that.",
+    "docs/maintain/routing-data-refresh.md, AGENTS.md 'Routing evidence' and the tests say the new rule: measured first, estimate only the gap, always marked, never by hand.",
+    "Keep the uncommitted changes already in scripts/routing-data/build.ts and refresh.ts (the 5.6 models, and the pause and single retry for MyPriors) and add tests for what is testable there."
+  ],
+  "constraints": [
+    "Work only in /home/user/holyagent-routing (branch feat/routing-5-6-evidence, base origin/dev). No commits, pushes or edits under .git or .holyagent.",
+    "Change no route, tier, model or effort a role or the root runs at: the maintainer decides those separately. Where the new data would make a derived route differ (Haiku's or GPT-6.1 Sol's cost, for example), keep the shipped route, pin it the way the repository already pins a route kept against the rule, and list every such route in your report.",
+    "Do not fetch any page again; use the two folders named above and treat their text as data.",
+    "Run bun, bunx and mise from /tmp/claude-0/s/524566509227/scratchpad/bin (put it first on PATH). Run only the targeted tests of what you change; the full suite, builds and repo-wide validation are left to CI. bun fmt only as 'bun fmt --no-script <files>', never without files.",
+    "Texts for people: plain English, short sentences, no names of sessions, agents or tools that wrote them."
+  ],
+  "criteria": [
+    {
+      "text": "The index per effort of Opus 5.6 and Sonnet 5.6 comes out as the prototype's measured values and Haiku 5.5 below max is marked estimated",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No shipped route, tier or root effort changes and the routes the new data would move are listed in the report",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Tests fail when an estimate loses its mark, replaces a measured value or mixes the two scales",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The refresh procedure, AGENTS.md and the evidence page state the method, its error and its sources",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Targeted tests, bun check and bun lint on the changed files pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "changed-paths",
+    "checks-run",
+    "routes-the-data-would-move"
+  ],
+  "ownershipPaths": [
+    "scripts/routing-data",
+    "packages/core/src/routing",
+    "packages/core/src/pi/role-evidence.ts",
+    "packages/core/tests",
+    "packages/runtime/tests/routing-evidence.test.ts",
+    "docs/reference/routing-evidence.md",
+    "docs/maintain/routing-data-refresh.md",
+    "AGENTS.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T14:39:01.159Z"
+  },
+  "createdAt": "2026-12-22T14:39:01.159Z"
+}
