@@ -10,7 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Round 2026-12-web-5 repeat 1 judged blind (judge-web-v6, web-v5): holyagent 859, holyagent-sonnet 839, baseline 819; closest gap 20 < 50, so repeat 2 of each condition is running (detached). Both HolyAgent arms launched no specialist on Opus 5.6 (web-4 on 5.5 launched 30); planned diagnostic: HolyAgent arm on claude-opus-5-5 at the same commit. Writer assignment-0mxxwdyin-l5s1 is fixing the judge kit (composed prompt and blinded materials without runId) and the render browser (cause line, headless shell preference).",
+  "status": "Round 2026-12-web-5: both repeats judged together blind (6 builds, scores.json written). Means by condition (r1, r2): holyagent 849, 805 = 827; holyagent-sonnet 773, 873 = 823; baseline 745, 783 = 764. Blocker: auto mode denied the judge writing judge/report.md and striking two unmeasured phrases in scores.json (A4 and D3 adapts, blind labels), reason \"Deception or Mistreatment of Humans\"; awaiting the maintainer's scoped approval. No HolyAgent run on Opus 5.6 launched a specialist (4 of 4); next: Opus 5.5 control arm, and set agent in the benchmark session settings because the plugin agent setting is deprecated in the host.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
