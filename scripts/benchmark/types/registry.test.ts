@@ -56,7 +56,7 @@ describe("the type registry", () => {
     expect([web.promptVersion, web.starterVersion, web.judgePromptVersion]).toEqual([
       "tide-v3",
       "web-v3",
-      "judge-web-v6",
+      "judge-web-v7",
     ])
     expect(web.briefsVersion).toBe("visions-v3")
     expect(web.gates.map((gate) => gate.id)).toEqual([...GATES])
@@ -70,7 +70,7 @@ describe("the type registry", () => {
     expect(tui.promptVersion).toBe("tide-tui-v2")
     expect(tui.briefsVersion).toBe("visions-v3")
     expect(tui.starterVersion).toBe("tui-v1")
-    expect(tui.judgePromptVersion).toBe("judge-tui-v3")
+    expect(tui.judgePromptVersion).toBe("judge-tui-v4")
     expect(tui.rubric.version).toBe("tui-v2")
     expect(tui.holyagentSkill).toBe("holyagent:tui-design")
     expect(tui.baselineSkill).toBe("frontend-design:frontend-design")
@@ -95,7 +95,7 @@ describe("the type registry", () => {
     expect(desktop.promptVersion).toBe("tide-desktop-v2")
     expect(desktop.briefsVersion).toBe("visions-v3")
     expect(desktop.starterVersion).toBe("desktop-v1")
-    expect(desktop.judgePromptVersion).toBe("judge-desktop-v3")
+    expect(desktop.judgePromptVersion).toBe("judge-desktop-v4")
     expect(desktop.rubric.version).toBe("desktop-v2")
     expect(desktop.holyagentSkill).toBe("holyagent:desktop-design")
     expect(desktop.baselineSkill).toBe("frontend-design:frontend-design")
@@ -198,7 +198,8 @@ describe("the type registry", () => {
       })
 
       test("the judge prompts of earlier rounds stay pinned, and judge-v2 still embeds the rubric that scores each criterion", async () => {
-        for (const version of [`judge-${spec.id}-v1`, `judge-${spec.id}-v2`]) {
+        const suffixes = spec.id === "web" ? ["v1", "v2"] : ["v1", "v2", "v3"]
+        for (const version of suffixes.map((suffix) => `judge-${spec.id}-${suffix}`)) {
           const prompt = await Effect.runPromise(loadPrompt(version))
           expect(prompt.hash).toBe(spec.pinnedHashes[version] ?? "")
         }
@@ -209,6 +210,17 @@ describe("the type registry", () => {
         const earlier = await Effect.runPromise(loadPrompt(`judge-${spec.id}-v2`))
         for (const rubric of spec.earlierRubrics.filter(({ scoredBy }) => scoredBy === "criterion"))
           expect(earlier.text).toContain(rubric.render(GROUPS))
+      })
+
+      test("its judge prompt asks for notes written directly, with no score figure, and for claims tied to what was observed", async () => {
+        const { text } = await Effect.runPromise(loadPrompt(spec.judgePromptVersion))
+        expect(text).toContain("judge/notes.md")
+        expect(text).toMatch(/directly with your file-writing tool/)
+        expect(text).toMatch(/no script that generates or rewrites their text/)
+        expect(text).toMatch(/notes hold no mean, total or other score figure/)
+        expect(text).toMatch(/each claim tied to/)
+        expect(text).toContain("`Corrections` list")
+        expect(text).not.toContain("Every number in the report is computed")
       })
 
       test("its judge prompt asks for one score and one line of evidence for each of the five groups, not for each criterion", async () => {
