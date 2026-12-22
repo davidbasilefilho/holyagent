@@ -1,9 +1,7 @@
-import { join } from "node:path"
-
 import { Data, Effect } from "effect"
 
-import { type Family, folderOf, INSTRUCTIONS_ROOT } from "./families.ts"
-import { type InstructionsError, listTree } from "./requirements.ts"
+import { type Family, INSTRUCTIONS_ROOT } from "./families.ts"
+import { type InstructionsError, listFamily } from "./requirements.ts"
 import { BABYSIT_SKILL, SKILLS_PATH } from "./skills.ts"
 
 /** A harness's output does not hold the instruction files it uses, or holds files it should not. */
@@ -30,18 +28,18 @@ export interface ExpectedFile {
 
 /**
  * The skill files a family's sources give, placed below `folder` of a harness's output: every file
- * below the family's `skills/` folder, which a harness carries as it is, and the shared `babysit`
- * skill, which `root` (the folder of the family folders, the installation's own by default) holds
- * for every family. A source tree supplied as `root` has no shared skill. A folder that cannot be
- * read is an `InstructionsError`.
+ * below the family's `skills/` folder, inherited ones included, which a harness carries as it is,
+ * and the shared `babysit` skill, which `root` (the folder of the family folders, the
+ * installation's own by default) holds for every family. A source tree supplied as `root` has no
+ * shared skill. A folder that cannot be read is an `InstructionsError`.
  */
 export const expectedSkillFiles = (
   family: Family,
   folder: string,
   root: string = INSTRUCTIONS_ROOT,
 ): Effect.Effect<ReadonlyArray<ExpectedFile>, InstructionsError> =>
-  listTree(join(folderOf(family, root), SKILLS_PATH), { plain: true }).pipe(
-    Effect.map(({ files }) =>
+  listFamily(family, SKILLS_PATH, root, { plain: true }).pipe(
+    Effect.map((files) =>
       [...files, ...(root === INSTRUCTIONS_ROOT ? [BABYSIT_SKILL.path] : [])]
         .toSorted()
         .map((skill) => ({ path: `${folder}/${skill}`, skill })),

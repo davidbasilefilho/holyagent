@@ -1,12 +1,12 @@
-import { join } from "node:path"
+import { posix } from "node:path"
 
 import { Effect } from "effect"
 
 import { readText } from "../../../core/src/platform/index.ts"
 import { AgentKind, RoleTask } from "../domain/route.ts"
 import babysit from "./babysit.md" with { type: "text" }
-import { type Family, folderOf, INSTRUCTIONS_ROOT } from "./families.ts"
-import { InstructionsError, listTree } from "./requirements.ts"
+import { type Family, familyFile, holderOf, INSTRUCTIONS_ROOT } from "./families.ts"
+import { InstructionsError, listFamily } from "./requirements.ts"
 import { withCatalogDescription } from "./skill-catalog.ts"
 
 /** The instruction sources of every family, relative to the repository root. */
@@ -14,6 +14,16 @@ export const INSTRUCTIONS_PATH = "packages/runtime/src/instructions"
 
 /** A family's instruction sources, relative to the repository root. */
 export const instructionsDirectory = (family: Family): string => `${INSTRUCTIONS_PATH}/${family}`
+
+/**
+ * The file that gives a family `path`, relative to the repository root: the family's own or, when
+ * it inherits the file, its base's. A generated note names this one, since it is the file to edit.
+ */
+export const instructionsFile = (
+  family: Family,
+  path: string,
+  root: string = INSTRUCTIONS_ROOT,
+): string => posix.join(instructionsDirectory(holderOf(family, path, root)), path)
 
 /**
  * The one source of the materiality definition (which visual discrepancies are repaired and which
@@ -245,15 +255,15 @@ export const BABYSIT_SKILL: SkillFile = {
 }
 
 /**
- * The files below a family's `skills/` folder, in path order, ready to write below a harness's
- * skills folder. Each `SKILL.md` gets the materiality definition and, for a design skill, the
- * shared design core. `note(source)` uses the file's path from the repository root and becomes a
- * frontmatter comment after {@link stripCitations} drops maintainer notes. The `variant` picks the
- * HolyAgent copy (the default) or the standalone copy (see {@link forVariant}). Other Markdown
- * files, such as a skill's `references/`, get the same variant and citation handling without a
- * catalog description or note; every other file is carried as it is, except dotfiles and symbolic
- * links. `root` is the folder of the family folders. A failed read or an invalid marker is an
- * `InstructionsError`.
+ * The files below a family's `skills/` folder, inherited ones included, in path order, ready to
+ * write below a harness's skills folder. Each `SKILL.md` gets the materiality definition and, for a
+ * design skill, the shared design core. `note(source)` uses the file's path from the repository
+ * root and becomes a frontmatter comment after {@link stripCitations} drops maintainer notes. The
+ * `variant` picks the HolyAgent copy (the default) or the standalone copy (see {@link forVariant}).
+ * Other Markdown files, such as a skill's `references/`, get the same variant and citation handling
+ * without a catalog description or note; every other file is carried as it is, except dotfiles and
+ * symbolic links. `root` is the folder of the family folders. A failed read or an invalid marker is
+ * an `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
@@ -263,25 +273,24 @@ export const skillFiles = (
 ): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
   Effect.gen(function* () {
     const variant = options.variant ?? "holyagent"
-    const folder = folderOf(family, root)
-    const directory = instructionsDirectory(family)
     // A separately supplied source tree stays independent of the installation's owned catalog.
     const ownedCatalog = root === INSTRUCTIONS_ROOT
     const read = (path: string) =>
       Effect.tryPromise({
-        try: () => readText(join(folder, path)),
-        catch: (cause) => new InstructionsError({ path: `${directory}/${path}`, cause }),
+        try: () => readText(familyFile(family, path, root)),
+        catch: (cause) =>
+          new InstructionsError({ path: instructionsFile(family, path, root), cause }),
       })
     const materiality = yield* read(MATERIALITY_PATH)
     const core = yield* embedMateriality(
       yield* read(DESIGN_CORE_PATH),
       materiality,
-      `${directory}/${DESIGN_CORE_PATH}`,
+      instructionsFile(family, DESIGN_CORE_PATH, root),
     )
-    const { files } = yield* listTree(join(folder, SKILLS_PATH), { plain: true })
+    const files = yield* listFamily(family, SKILLS_PATH, root, { plain: true })
     const familyFiles = yield* Effect.forEach(files, (path) =>
       Effect.gen(function* () {
-        const source = `${directory}/${SKILLS_PATH}/${path}`
+        const source = instructionsFile(family, `${SKILLS_PATH}/${path}`, root)
         const text = yield* read(`${SKILLS_PATH}/${path}`)
         if (/\/references\/[^/]+\.md$/.test(path))
           // A reference file has no frontmatter or catalog description: the copy's variant blocks

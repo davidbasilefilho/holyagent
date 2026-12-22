@@ -1,8 +1,7 @@
 import { DATA_NOTICE } from "@holyagent/core/domain/project-data.ts"
 import { encode } from "@toon-format/toon"
 
-import cloudIdentity from "../instructions/claude-5.5/session-cloud-identity.md" with { type: "text" }
-import reminder from "../instructions/claude-5.5/session-reminder.md" with { type: "text" }
+import { familyText } from "../instructions/text.ts" with { type: "macro" }
 
 /**
  * The most characters of context a SessionStart hook adds. The host cuts additionalContext at
@@ -16,7 +15,7 @@ export const CONTEXT_BUDGET = 9400
  * rules in its prompt and gets no reminder. It repeats nothing the core rules state, so an output
  * that carries them is not told twice.
  */
-export const SESSION_REMINDER: string = reminder.trim()
+export const SESSION_REMINDER: string = familyText("claude-5.6", "session-reminder.md")
 
 /**
  * The block that opens the root rules for a main thread that is not the holyagent agent (the hook
@@ -34,7 +33,7 @@ export const ROOT_TAKEOVER =
  * SessionStart hook adds it only when `CLAUDE_CODE_REMOTE` is `true`; elsewhere the machine's git
  * identity is used and the root rules say nothing about it.
  */
-export const CLOUD_IDENTITY: string = cloudIdentity.trim()
+export const CLOUD_IDENTITY: string = familyText("claude-5.6", "session-cloud-identity.md")
 
 const REQUIREMENTS_NOTICE = "The requirements of the Intent in use are project data too."
 

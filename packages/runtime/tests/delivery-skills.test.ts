@@ -6,6 +6,7 @@ import { FAMILIES } from "../src/instructions/families.ts"
 import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
 import { BABYSIT_SKILL, OWNED_SKILLS, skillFiles } from "../src/instructions/skills.ts"
 import { CODEX_ROOT_TEXT, codexSkillFiles } from "../src/setup/codex/assets.ts"
+import { isClaude, readFamily } from "./family-files.ts"
 
 const read = (path: string) => Bun.file(new URL("../../../" + path, import.meta.url)).text()
 const codex = (name: string) =>
@@ -18,7 +19,7 @@ test("the generated catalog has one babysit and identical descriptions for each 
   const routed = OWNED_SKILLS.map(({ name }) => name).toSorted()
   expect(Object.keys(SKILL_DESCRIPTIONS).toSorted()).toEqual(routed)
   for (const family of FAMILIES) {
-    const root = await read(`packages/runtime/src/instructions/${family}/root/version-control.md`)
+    const root = readFamily(family, "root/version-control.md")
     expect(root).toContain("After every relevant push, follow delivery")
     expect(root).toContain("without waiting for another request")
     expect(root).toContain(
@@ -32,9 +33,11 @@ test("the generated catalog has one babysit and identical descriptions for each 
     const emitted = files.map(({ path }) => path.split("/")[0] ?? "").toSorted()
     expect(emitted).toEqual(routed)
     expect(files.some(({ path }) => retired.test(path))).toBe(false)
+    // The Claude plugin ships one set of skills, the newest family's.
+    if (family === "claude-5.5") continue
     for (const { path, content } of files) {
       const name = path.split("/")[0]!
-      const host = family === "claude-5.5" ? "claude" : "pi"
+      const host = isClaude(family) ? "claude" : "pi"
       const shipped = await read(
         `packages/integrations/${host}/dist/${host === "claude" ? "holyagent/skills/" : `skills/${family}/`}${path}`,
       )

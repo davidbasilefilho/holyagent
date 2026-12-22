@@ -2,10 +2,17 @@ import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 
 import { piRootCore } from "../src/hooks/pi-context.ts"
-import { ROOT_CORE } from "../src/instructions/claude-5.5/root-core.ts"
-import { FAMILIES, INSTRUCTIONS_ROOT, type PiFamily } from "../src/instructions/families.ts"
+import { ROOT_CORE } from "../src/instructions/claude-5.6/root-core.ts"
+import {
+  FAMILIES,
+  type Family,
+  familyFile,
+  INSTRUCTIONS_ROOT,
+  type PiFamily,
+} from "../src/instructions/families.ts"
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
 import { CODEX_ROOT_TEXT } from "../src/setup/codex/assets.ts"
+import { isClaude } from "./family-files.ts"
 
 /** The generated Claude root agent: the opening core plus the sections the root reads on demand. */
 const CLAUDE_AGENT = join(
@@ -14,12 +21,17 @@ const CLAUDE_AGENT = join(
 )
 
 /** The requirements tree and every family, which mirror each other file for file. */
-const SETS = ["requirements", ...FAMILIES]
+const SETS = ["requirements", ...FAMILIES] as const
+
+/** The file that gives a set `path`: a family's may be its base's. */
+const fileOf = (set: "requirements" | Family, path: string): string =>
+  set === "requirements" ? join(INSTRUCTIONS_ROOT, set, path) : familyFile(set, path)
 
 /** The question tool each set names in the asking rules, so a set naming another set's tool fails. */
 const ASKING_TOOL: Readonly<Record<string, string>> = {
   requirements: "the question tool",
   "claude-5.5": "AskUserQuestion",
+  "claude-5.6": "AskUserQuestion",
   "kimi-k3.1": "`ask_user_question`",
   "minimax-m4": "`ask_user_question`",
   "glm-5.4": "`ask_user_question`",
@@ -53,12 +65,10 @@ const sectionOf = (prompt: string, heading: string): string => {
 }
 
 describe.each(SETS)("approval gate: %s", (set) => {
-  const section = (name: string) =>
-    Bun.file(join(INSTRUCTIONS_ROOT, set, "root", `${name}.md`)).text()
+  const section = (name: string) => Bun.file(fileOf(set, `root/${name}.md`)).text()
   // The no-ask test, the questions it settles and the ambiguity rule moved out of the root
   // into the root-internal asking-questions skill, loaded before any question is asked.
-  const askingSkill = () =>
-    Bun.file(join(INSTRUCTIONS_ROOT, set, "skills", "asking-questions", "SKILL.md")).text()
+  const askingSkill = () => Bun.file(fileOf(set, "skills/asking-questions/SKILL.md")).text()
   const askingTool = ASKING_TOOL[set] ?? ""
 
   test("names hosting-platform settings changes among the approvals, and a broad request grants none", async () => {
@@ -172,7 +182,7 @@ describe.each(SETS)("approval gate: %s", (set) => {
 })
 
 describe("approval gate: the core a session gets without the rest of the root prompt", () => {
-  const piFamilies = FAMILIES.filter((family): family is PiFamily => family !== "claude-5.5")
+  const piFamilies = FAMILIES.filter((family): family is PiFamily => !isClaude(family))
   const cores: ReadonlyArray<readonly [string, string]> = [
     ["claude", ROOT_CORE],
     ...piFamilies.map((family) => [`pi ${family}`, piRootCore("/pkg", family)] as const),

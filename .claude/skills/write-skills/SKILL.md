@@ -5,7 +5,7 @@ description: Use when a skill that HolyAgent distributes is written, changed, re
 
 # Writing distributed skills
 
-HolyAgent ships each skill once per model family, from `packages/runtime/src/instructions/<family>/skills/<skill>/`. A skill is done when each family's copy loads on its trigger, works from its body alone and was checked on that family's smallest model. Each family's `guide.md` stays the authority for translating requirements; the files below hold only the skill-text subset and cite that guide's labels.
+HolyAgent ships each skill once per model family, from `packages/runtime/src/instructions/<family>/skills/<skill>/`, or from the base family's folder when the family inherits the file. A skill is done when each family's copy loads on its trigger, works from its body alone and was checked on that family's smallest model. Each family's `guide.md` stays the authority for translating requirements; the files below hold only the skill-text subset and cite that guide's labels.
 
 Read first:
 
@@ -14,7 +14,7 @@ Read first:
 
 Then read the file of each family the skill ships to:
 
-- [references/models/claude-5.5.md](references/models/claude-5.5.md): Claude Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5.
+- [references/models/claude-5.5.md](references/models/claude-5.5.md): Claude Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5, and the base of Claude 5.6 (Opus 5.6, Sonnet 5.6), which adds only the skill files that points G85 and up of its `guide.md` change.
 - [references/models/gpt-6.md](references/models/gpt-6.md): GPT-6 Astra, GPT-6.1 Sol and Terra, GPT-6 Luna.
 - [references/models/gpt-6.2.md](references/models/gpt-6.2.md): GPT-6.2 Sol and Astra, and the text that serves GPT-6.3.
 - [references/models/gpt-6.3.md](references/models/gpt-6.3.md): GPT-6.3 Astra, which has a guide and no text of its own.

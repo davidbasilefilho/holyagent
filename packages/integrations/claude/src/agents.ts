@@ -1,3 +1,5 @@
+import { basename } from "node:path"
+
 import { Effect } from "effect"
 
 import {
@@ -5,6 +7,7 @@ import {
   BASE_AGENT_EFFORT,
   BASE_AGENTS,
   type BaseAgent,
+  baseAgentNamed,
   ROLE_PURPOSES,
   type Route,
   ROUTES,
@@ -16,8 +19,10 @@ import {
   ROOT_CORE_FILES,
   WRITING_FILE,
 } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
+import { FAMILIES, type Family } from "../../../runtime/src/instructions/families.ts"
 import {
   embedMateriality,
+  instructionsFile,
   MATERIALITY_PATH,
   type SkillAccess,
   skillRouter,
@@ -25,12 +30,14 @@ import {
   stripCitations,
 } from "../../../runtime/src/instructions/skills.ts"
 import {
+  CLAUDE_FAMILY,
+  familyOfTier,
   PLUGIN_NAME,
   ROOT_PLUGIN_DIRECTORY,
   type GeneratedFile,
   generatedNote,
-  INSTRUCTIONS_DIRECTORY,
   readSource,
+  sourceFolder,
 } from "./files.ts"
 
 export { PLUGIN_NAME }
@@ -227,7 +234,7 @@ const JUDGING_ROLES: ReadonlySet<string> = new Set([
  * The one source of the materiality definition, relative to the repository root: the Claude
  * family's copy of the runtime's {@link MATERIALITY_PATH}.
  */
-export const MATERIALITY_FILE = `${INSTRUCTIONS_DIRECTORY}/${MATERIALITY_PATH}`
+export const MATERIALITY_FILE = instructionsFile(CLAUDE_FAMILY, MATERIALITY_PATH)
 
 /** The interface inspection rules, a file of `specialist/` for the agents that inspect renders. */
 export const INSPECTION_SECTION = "interface-inspection.md"
@@ -274,13 +281,17 @@ const baseShape = ({ kind, tier }: BaseAgent): AgentShape => ({
   inspects: kind === "visual" || kind === "inspector",
 })
 
+/** The sections `names` of a family's `folder`, each from the family or its base. */
 const readSections = async (
-  directory: string,
+  family: Family,
+  folder: string,
   names: ReadonlyArray<string>,
 ): Promise<ReadonlyArray<string>> =>
-  (await Promise.all(names.map((name) => readSource(`${directory}/${name}`)))).map((text) =>
-    stripCitations(text).trim(),
-  )
+  (
+    await Promise.all(
+      names.map((name) => readSource(instructionsFile(family, `${folder}/${name}`))),
+    )
+  ).map((text) => stripCitations(text).trim())
 
 /**
  * The built-in tools of a base agent: reading and searching for all, then what its kind calls for.
@@ -414,17 +425,20 @@ export interface SpecialistHost {
 }
 
 /** Reads the conduct and the conditional sections of a family once, with the materiality embedded. */
-const sharedOf = async (instructions: string): Promise<Shared> => {
-  const directory = `${instructions}/specialist`
+const sharedOf = async (family: Family): Promise<Shared> => {
   const files = CONDITIONAL_SECTIONS.map(({ file }) => file)
   const [conduct, texts, materiality] = await Promise.all([
-    readSections(directory, SPECIALIST_SECTIONS),
-    readSections(directory, files),
-    readSource(`${instructions}/${MATERIALITY_PATH}`).then(stripCitations),
+    readSections(family, "specialist", SPECIALIST_SECTIONS),
+    readSections(family, "specialist", files),
+    readSource(instructionsFile(family, MATERIALITY_PATH)).then(stripCitations),
   ])
   const embedded = await Effect.runPromise(
     Effect.forEach(files, (file, at) =>
-      embedMateriality(texts[at] ?? "", materiality, `${directory}/${file}`),
+      embedMateriality(
+        texts[at] ?? "",
+        materiality,
+        instructionsFile(family, `specialist/${file}`),
+      ),
     ),
   )
   return {
@@ -475,6 +489,13 @@ const specialist = (host: SpecialistHost, route: Route, shared: Shared): Generat
   return { path: host.path(route), content: `${head}\n\n${body}\n` }
 }
 
+/** The family a host's instruction folder is of, which the folder's name states. */
+const familyOf = (instructions: string): Family => {
+  const family = FAMILIES.find((name) => name === basename(instructions))
+  if (family === undefined) throw new Error(`no instruction family at ${instructions}`)
+  return family
+}
+
 /**
  * One agent file for each role, built from the host's instructions: the role's purpose, the shared
  * conduct, the conditional sections its shape needs and its owned-skill router, with the
@@ -484,7 +505,7 @@ const specialist = (host: SpecialistHost, route: Route, shared: Shared): Generat
 export const specialistFiles = async (
   host: SpecialistHost,
 ): Promise<ReadonlyArray<GeneratedFile>> => {
-  const shared = await sharedOf(host.instructions)
+  const shared = await sharedOf(familyOf(host.instructions))
   return ROUTES.map((route) => specialist(host, route, shared))
 }
 
@@ -493,8 +514,7 @@ export const specialistFiles = async (
  * `root/` in order.
  */
 const rootAgent = async (): Promise<GeneratedFile> => {
-  const source = `${INSTRUCTIONS_DIRECTORY}/root`
-  const head = frontmatter(generatedNote(source), [
+  const head = frontmatter(generatedNote(sourceFolder(CLAUDE_FAMILY, "root")), [
     `name: ${PLUGIN_NAME}`,
     `description: ${JSON.stringify(ROOT_DESCRIPTION)}`,
     "model: opus",
@@ -507,7 +527,7 @@ const rootAgent = async (): Promise<GeneratedFile> => {
   ])
   // The history rules continue the bullet list of the version-control rules, so no blank line
   // splits it; every other section is a paragraph of its own.
-  const body = (await readSections(source, ROOT_SECTIONS))
+  const body = (await readSections(CLAUDE_FAMILY, "root", ROOT_SECTIONS))
     .map((text, at) =>
       at === 0 ? text : `${ROOT_SECTIONS[at] === HISTORY_RULES_FILE ? "\n" : "\n\n"}${text}`,
     )
@@ -531,14 +551,14 @@ const BASE_EFFORT = BASE_AGENT_EFFORT
  * effort.
  */
 const agentHead = (
-  source: string,
+  tier: Tier,
   name: string,
   description: string,
   model: string,
   effort: string,
   kind: AgentKind,
 ): string =>
-  frontmatter(generatedNote(source), [
+  frontmatter(generatedNote(sourceFolder(familyOfTier(tier), "specialist")), [
     `name: ${name}`,
     `description: ${JSON.stringify(description)}`,
     `model: ${model}`,
@@ -553,36 +573,40 @@ const agentHead = (
  * Intent that names one still launches. An alias has the base agent's prompt and tools and runs on
  * its tier's model at the base effort ({@link BASE_EFFORT}), as a base agent does when the launch
  * passes none. A read-only visual role (`reviewer-visual`) is an alias of an inspector, so it keeps
- * the read-only tools of the role it replaced.
+ * the read-only tools of the role it replaced. A body comes from the family of its tier's model
+ * ({@link familyOfTier}).
  */
 const specialistAgents = async (): Promise<ReadonlyArray<GeneratedFile>> => {
-  const shared = await sharedOf(INSTRUCTIONS_DIRECTORY)
-  const source = `${INSTRUCTIONS_DIRECTORY}/specialist`
   const prompts = new Map(
-    BASE_AGENTS.map((agent) => [
-      agent.name,
-      promptOf(
-        [
-          `You are the ${PLUGIN_NAME} ${agent.name} specialist. Your brief names the role and the focus of the Assignment.`,
-        ],
-        baseShape(agent),
-        agent.kind,
-        CLAUDE_SKILLS,
-        shared,
+    await Promise.all(
+      BASE_AGENTS.map(
+        async (agent) =>
+          [
+            agent.name,
+            promptOf(
+              [
+                `You are the ${PLUGIN_NAME} ${agent.name} specialist. Your brief names the role and the focus of the Assignment.`,
+              ],
+              baseShape(agent),
+              agent.kind,
+              CLAUDE_SKILLS,
+              await sharedOf(familyOfTier(agent.tier)),
+            ),
+          ] as const,
       ),
-    ]),
+    ),
   )
   const prompt = (name: string): string => prompts.get(name) ?? ""
   const folder = `${ROOT_PLUGIN_DIRECTORY}/agents`
   return [
     ...BASE_AGENTS.map((agent) => ({
       path: `${folder}/${agent.name}.md`,
-      content: `${agentHead(source, agent.name, describeBase(agent), agent.model, BASE_EFFORT, agent.kind)}\n\n${prompt(agent.name)}\n`,
+      content: `${agentHead(agent.tier, agent.name, describeBase(agent), agent.model, BASE_EFFORT, agent.kind)}\n\n${prompt(agent.name)}\n`,
     })),
     ...ROUTES.map((route) => ({
       path: `${folder}/${route.agent}.md`,
       content: `${agentHead(
-        source,
+        baseAgentNamed(route.baseAgent)?.tier ?? "default",
         route.agent,
         `Alias of ${PLUGIN_NAME}:${route.baseAgent}, kept for one version.`,
         route.model,

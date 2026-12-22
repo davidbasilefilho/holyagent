@@ -1028,7 +1028,10 @@ const EXISTING_COVERAGE = {
     },
   },
 } satisfies Readonly<
-  Record<Exclude<Family, "gpt-6.2" | "minimax-m4" | "glm-5.4">, Readonly<Record<string, Coverage>>>
+  Record<
+    Exclude<Family, "claude-5.6" | "gpt-6.2" | "minimax-m4" | "glm-5.4">,
+    Readonly<Record<string, Coverage>>
+  >
 >
 
 const EVIDENCE_AND_STEERING = {
@@ -1671,7 +1674,10 @@ const PI_NATIVE_TOOLS_CARRIED = {
  * fails it.
  */
 const REVISED: Readonly<
-  Record<Exclude<Family, "minimax-m4" | "glm-5.4">, Readonly<Record<string, Coverage>>>
+  Record<
+    Exclude<Family, "claude-5.6" | "minimax-m4" | "glm-5.4">,
+    Readonly<Record<string, Coverage>>
+  >
 > = {
   "claude-5.5": {
     "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
@@ -2418,7 +2424,9 @@ const SKILL_MOVES_KIMI = {
   },
 } as const satisfies Record<string, Coverage>
 
-const SKILL_MOVES: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
+const SKILL_MOVES: Readonly<
+  Record<Exclude<Family, "claude-5.6">, Readonly<Record<string, Coverage>>>
+> = {
   "claude-5.5": {
     ...SKILL_MOVES_SHARED,
     "R-COMMIT-ATOMIC": {
@@ -2601,41 +2609,60 @@ const CALIBRATION_COVERAGE = {
   },
 } as const satisfies Record<string, Coverage>
 
+/** The anchors of the Claude 5.5 text, which Claude 5.6 inherits with the files. */
+const CLAUDE_COVERAGE: Readonly<Record<string, Coverage>> = {
+  ...EXISTING_COVERAGE["claude-5.5"],
+  ...standaloneSkills("claude-5.5", "the host's effort setting"),
+  ...EVIDENCE_AND_STEERING,
+  ...CONSOLIDATED,
+  "R-PERFORMANCE-ROUTE": {
+    section: "root/skills.md",
+    phrase:
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+  },
+  ...DELIVERY_COVERAGE,
+  ...ANSWER_COVERAGE,
+  ...APPROVAL_COVERAGE,
+  ...ORCHESTRATION_COVERAGE,
+  ...QUALITY_AXES_COVERAGE,
+  ...PI_TOOL_NAMES,
+  ...PI_NATIVE_TOOLS_CARRIED,
+  ...LIBRARIAN_WEB["claude-5.5"],
+  ...methodsAndTiers("claude-5.5"),
+  ...webDesign("claude-5.5"),
+  ...DESIGN_UX,
+  ...reminder("claude-5.5"),
+  ...SMALL_MACHINE_COVERAGE,
+  ...COUNCIL_COVERAGE,
+  ...COST_COVERAGE,
+  ...CALIBRATION_COVERAGE,
+  ...ROLE_COVERAGE,
+  ...WRITING_COVERAGE,
+  ...REVISED["claude-5.5"],
+  ...SKILL_MOVES["claude-5.5"],
+}
+
 /**
  * Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6, and MiniMax M4
- * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from.
+ * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from. Claude 5.6 reuses those of its
+ * base and names only the anchors its own files reword.
  */
 export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
-  "claude-5.5": {
-    ...EXISTING_COVERAGE["claude-5.5"],
-    ...standaloneSkills("claude-5.5", "the host's effort setting"),
-    ...EVIDENCE_AND_STEERING,
-    ...CONSOLIDATED,
-    "R-PERFORMANCE-ROUTE": {
-      section: "root/skills.md",
-      phrase:
-        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+  "claude-5.5": CLAUDE_COVERAGE,
+  "claude-5.6": {
+    ...CLAUDE_COVERAGE,
+    "R-S-CHECK": {
+      section: "specialist/working.md",
+      phrase: "run the ones that exercise your change once",
     },
-    ...DELIVERY_COVERAGE,
-    ...ANSWER_COVERAGE,
-    ...APPROVAL_COVERAGE,
-    ...ORCHESTRATION_COVERAGE,
-    ...QUALITY_AXES_COVERAGE,
-    ...PI_TOOL_NAMES,
-    ...PI_NATIVE_TOOLS_CARRIED,
-    ...LIBRARIAN_WEB["claude-5.5"],
-    ...methodsAndTiers("claude-5.5"),
-    ...webDesign("claude-5.5"),
-    ...DESIGN_UX,
-    ...reminder("claude-5.5"),
-    ...SMALL_MACHINE_COVERAGE,
-    ...COUNCIL_COVERAGE,
-    ...COST_COVERAGE,
-    ...CALIBRATION_COVERAGE,
-    ...ROLE_COVERAGE,
-    ...WRITING_COVERAGE,
-    ...REVISED["claude-5.5"],
-    ...SKILL_MOVES["claude-5.5"],
+    "R-CHECK-PROPORTION": {
+      section: "root/assignments.md",
+      phrase: "Check once, on the final code",
+    },
+    "R-SHELL-READABLE": {
+      section: "shared/records.md",
+      phrase: "Run a short list of items as plain commands in the same call",
+    },
   },
   "gpt-6": {
     ...EXISTING_COVERAGE["gpt-6"],

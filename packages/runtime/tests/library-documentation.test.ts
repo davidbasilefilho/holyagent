@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test"
-import { join } from "node:path"
 
 import { agentFiles, specialistFiles } from "../../integrations/claude/src/agents.ts"
 import { ROUTES } from "../src/domain/route.ts"
-import { FAMILIES, type Family } from "../src/instructions/families.ts"
+import { FAMILIES, type Family, familyFile } from "../src/instructions/families.ts"
 import { instructionsDirectory } from "../src/instructions/skills.ts"
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
 import { piSkillAccess } from "../src/pi/skills.ts"
@@ -26,13 +25,7 @@ test("the read-only library lookup instructions are one reference of the methods
       expect(content, subject).toContain("methods")
     }
     const lookup = await Bun.file(
-      join(
-        instructionsDirectory(family),
-        "skills",
-        "methods",
-        "references",
-        "library-documentation.md",
-      ),
+      familyFile(family, "skills/methods/references/library-documentation.md"),
     ).text()
     const subject = `${family} library-documentation`
     expect(lookup, subject).toMatch(/`ctx7 library`[\s\S]+?`ctx7 docs`/)
@@ -61,9 +54,9 @@ test("roots arbitrate evidence through the root-internal orchestration skill, wi
     // only to the root; the root points to it.
     expect(content, name).not.toContain("## Evidence arbitration")
     expect(content, name).toMatch(/`orchestration` skill[^.]*evidence arbitration/)
-    const family = name === "Claude" ? "claude-5.5" : name
+    const family = name === "Claude" ? "claude-5.6" : name
     const skill = await Bun.file(
-      join(instructionsDirectory(family as Family), "skills", "orchestration", "SKILL.md"),
+      familyFile(family as Family, "skills/orchestration/SKILL.md"),
     ).text()
     const sections = skill.split("## Evidence arbitration")
     expect(sections, name).toHaveLength(2)

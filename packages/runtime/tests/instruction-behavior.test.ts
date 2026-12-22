@@ -8,6 +8,7 @@ import { skillFiles, standaloneSkillFiles } from "../src/instructions/skills.ts"
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
 import { CODEX_ROOT_TEXT, codexSkillFiles } from "../src/setup/codex/assets.ts"
 import { codexStartupFiles } from "../src/setup/codex/startup.ts"
+import { readFamily } from "./family-files.ts"
 
 const claude = join(import.meta.dir, "../../integrations/claude/dist/holyagent/agents/holyagent.md")
 
@@ -256,9 +257,7 @@ test("throwaway files and extra worktrees stay outside the project in every fami
     "never inside the project",
   ]
   for (const family of FAMILIES) {
-    const text = await Bun.file(
-      join(import.meta.dir, `../src/instructions/${family}/shared/writing.md`),
-    ).text()
+    const text = readFamily(family, "shared/writing.md")
     for (const phrase of rule) expect(text, `${family}: ${phrase}`).toContain(phrase)
   }
   // The shared section reaches the roots and the Claude specialists as built.
@@ -274,13 +273,12 @@ test("throwaway files and extra worktrees stay outside the project in every fami
 
 test("friction that slows the iteration loop is fixed on the spot, in the hillclimb skill and the root's fix rule", async () => {
   for (const family of FAMILIES) {
-    const base = join(import.meta.dir, `../src/instructions/${family}`)
-    const hillclimb = await Bun.file(join(base, "skills/hillclimb/SKILL.md")).text()
+    const hillclimb = readFamily(family, "skills/hillclimb/SKILL.md")
     expect(hillclimb, family).toContain("fix on the spot as part of the loop")
     // The root's fix rule holds the no-proposal rule; the standalone copy has no root, so it keeps its own.
     expect(hillclimb, family).toContain("without proposing it to the user first")
     expect(hillclimb, family).toContain("leaves files that fail its gates")
-    const root = await Bun.file(join(base, "root/task-list.md")).text()
+    const root = readFamily(family, "root/task-list.md")
     expect(root, family).toContain("Friction that slows the iteration loop itself")
     expect(root, family).toContain("without proposing it to the user first")
   }

@@ -4,7 +4,7 @@
 
 | Harness     | Family                          | Where the skills ship                                                 | How a role loads one                                                                                        |
 | ----------- | ------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Claude Code | `claude-5.5`                    | `skills/<name>/SKILL.md` of the plugin, beside the `setup` skill      | The Skill tool, by name (`holyagent:<name>`); the roles routed a skill have the tool                        |
+| Claude Code | `claude-5.6` over `claude-5.5`  | `skills/<name>/SKILL.md` of the plugin, beside the `setup` skill      | The Skill tool, by name (`holyagent:<name>`); the roles routed a skill have the tool                        |
 | Pi and T3   | `kimi-k3.1`, `gpt-6`, `gpt-6.2` | `skills/<family>/<name>/SKILL.md` of the package, as native Pi skills | The extension adds the folder of the active model's family when Pi discovers resources; roles read the path |
 | Codex       | `gpt-6.2`                       | `skills/<name>/SKILL.md` of the native plugin                         | The host's own skill discovery                                                                              |
 

@@ -17,6 +17,7 @@ import {
   agentsFor,
   BASE_AGENT_ALIASES,
   BASE_AGENTS,
+  baseAgentNamed,
   routeFor,
   ROUTES,
   TIER_MODELS,
@@ -24,18 +25,21 @@ import {
 import {
   PRECEDENCE_FILE,
   RECORDS_FILE,
-  ROOT_CORE,
   ROOT_CORE_FILES,
   WRITING_FILE,
 } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
+import { ROOT_CORE } from "../../../runtime/src/instructions/claude-5.6/root-core.ts"
 import { REQUIREMENT_COVERAGE } from "../../../runtime/src/instructions/coverage.ts"
+import type { Family } from "../../../runtime/src/instructions/families.ts"
 import { parseRequirements } from "../../../runtime/src/instructions/requirements.ts"
 import {
   DESIGN_SKILLS,
   embedMateriality,
   OWNED_SKILLS,
   SKILL_CATEGORIES,
+  skillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
+import { familyPaths, readFamily } from "../../../runtime/tests/family-files.ts"
 import {
   HILLCLIMB_REFERENCES,
   METHODS_REFERENCES,
@@ -58,14 +62,21 @@ import {
   SPECIALIST_SECTIONS,
   WRITER_SECTION,
 } from "../src/agents.ts"
-import { DIST_DIRECTORY, ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
+import {
+  CLAUDE_FAMILY,
+  DIST_DIRECTORY,
+  familyOfTier,
+  generatedNote,
+  ROOT_PLUGIN_DIRECTORY,
+} from "../src/files.ts"
 import { DESCRIPTION, generate, GENERATED_PATHS, MARKETPLACE_PATH } from "../src/generate.ts"
 import { field, fresh, freshPlugin, PLUGIN, ROOT } from "./built.ts"
 import { hostMatches, isExecutable } from "./host.ts"
 import "../../../runtime/tests/fixtures.ts"
 
 const read = (...path: Array<string>) => readFileSync(join(ROOT, ...path), "utf8")
-const CLAUDE = "packages/runtime/src/instructions/claude-5.5"
+/** A text source of the family the root, the skills and the heavier agents are built from. */
+const sourceText = (...path: Array<string>) => readFamily(CLAUDE_FAMILY, path.join("/"))
 /** Every requirements file of the instruction sources, joined: the requirements as one text. */
 const REQUIREMENTS = readdirSync(join(ROOT, "packages/runtime/src/instructions/requirements"), {
   recursive: true,
@@ -86,11 +97,19 @@ const BASE_NAMES = BASE_AGENTS.map(({ name }) => name)
 const ALIAS_NAMES = ROUTES.map(({ agent }) => agent)
 /** Every specialist file of the plugin: the base agents, then the aliases. */
 const SPECIALISTS = [...BASE_NAMES, ...ALIAS_NAMES]
+/** The tier of a specialist file: a base agent's own, or its base agent's for an alias. */
+const tierOfAgent = (name: string) =>
+  baseAgentNamed(ROUTES.find((route) => route.agent === name)?.baseAgent ?? name)?.tier ?? "default"
+/** A file of `specialist/` as the family of an agent's tier gives it. */
+const conduct = (name: string, file: string) =>
+  readFamily(familyOfTier(tierOfAgent(name)), `specialist/${file}`)
 /** The kind of a specialist file: a base agent's own, or the kind of the alias's route. */
 const kindOfAgent = (name: string): AgentKind =>
   BASE_AGENTS.find((entry) => entry.name === name)?.kind ??
   ROUTES.find((route) => route.agent === name)?.agentKind ??
   "reader"
+/** Every agent and alias of the light tier, the one that runs Haiku. */
+const LIGHT_AGENTS = SPECIALISTS.filter((name) => tierOfAgent(name) === "light")
 /** The light readers, which explore, look up and validate: the agent and the aliases of its roles. */
 const LIGHT_READERS = [
   "light-reader",
@@ -823,12 +842,54 @@ describe("agents", () => {
     }
   })
 
+  test("the root, the default and heavy agents, the skills and the hooks come from Claude 5.6, and the light agents from Claude 5.5", async () => {
+    const files = ["working.md", RECORDS_FILE]
+    for (const name of SPECIALISTS) {
+      const text = agent(name)?.content ?? ""
+      const light = LIGHT_AGENTS.includes(name)
+      for (const file of files)
+        for (const family of ["claude-5.5", "claude-5.6"] as const)
+          expect({
+            name,
+            file,
+            family,
+            holds: text.includes(readFamily(family, `specialist/${file}`).trim()),
+          }).toEqual({ name, file, family, holds: (family === "claude-5.5") === light })
+    }
+    const root = agent("holyagent")?.content ?? ""
+    expect(root).toContain(readFamily("claude-5.6", "root/task-list.md").trim())
+    expect(root).not.toContain(readFamily("claude-5.5", "root/task-list.md").trim())
+
+    const skills = await Effect.runPromise(skillFiles("claude-5.6", generatedNote))
+    expect(skills.length).toBeGreaterThan(0)
+    for (const { path, content } of skills)
+      expect({
+        path,
+        same: readFileSync(join(PLUGIN, "skills", path), "utf8") === content,
+      }).toEqual({ path, same: true })
+
+    // The hooks inject the core from their bundle, where it is a string with escaped line breaks.
+    const line = (family: Family) => {
+      const rule = readFamily(family, "root/task-list.md")
+        .split("\n")
+        .find((text) => text.startsWith("Keep a task list"))
+      return rule ?? "no such rule"
+    }
+    expect(line("claude-5.6")).not.toBe(line("claude-5.5"))
+    const bundles = readdirSync(join(PLUGIN, "scripts"), { recursive: true })
+      .map(String)
+      .filter((path) => path.endsWith(".js"))
+      .map((path) => readFileSync(join(PLUGIN, "scripts", path), "utf8"))
+    expect(bundles.some((text) => text.includes(line("claude-5.6")))).toBe(true)
+    expect(bundles.some((text) => text.includes(line("claude-5.5")))).toBe(false)
+  })
+
   test("the root's body is the files of root/ in the fixed order", () => {
     // The history rules continue the bullet list before them; every other section is a paragraph.
     const body = ROOT_SECTIONS.map(
       (name, at) =>
-        `${at === 0 ? "" : name === HISTORY_RULES_FILE ? "\n" : "\n\n"}${read(
-          `${CLAUDE}/root`,
+        `${at === 0 ? "" : name === HISTORY_RULES_FILE ? "\n" : "\n\n"}${sourceText(
+          "root",
           name,
         ).trim()}`,
     ).join("")
@@ -860,7 +921,7 @@ describe("agents", () => {
       "Do not poll or send status nudges",
       "Never force-push",
       "a harness demand for visible output after an empty reply",
-      "recheck the affected evidence on the final head before pushing",
+      "Check once, on the final code",
       "Read the detail you need to verify the result",
     ])
       expect({ rule, count: content.split(rule).length - 1 }).toEqual({ rule, count: 1 })
@@ -874,11 +935,11 @@ describe("agents", () => {
     const rule = "Never work on a branch the platform assigns"
     expect({ rule, count: content.split(rule).length - 1 }).toEqual({ rule, count: 1 })
     expect(ROOT_CORE).toContain(rule)
-    expect(read(`${CLAUDE}/root`, "version-control.md")).not.toContain("platform assigns")
+    expect(sourceText("root", "version-control.md")).not.toContain("platform assigns")
   })
 
   test("the precedence has one source file that the root core and the specialist text embed, and every prompt carries it once", () => {
-    const source = read(CLAUDE, PRECEDENCE_FILE.replace("../", "")).trim()
+    const source = sourceText(PRECEDENCE_FILE.replace("../", "")).trim()
     expect(source).toContain("1. mergeability in the target repository")
     expect(source).toContain("2. user standards and project patterns;")
     expect(source).toContain("3. HolyAgent defaults;")
@@ -896,10 +957,10 @@ describe("agents", () => {
     }
     // No other source states the order, so there is nothing to keep in step with the shared file.
     for (const folder of ["root", "specialist"])
-      for (const name of readdirSync(join(ROOT, CLAUDE, folder)))
+      for (const name of familyPaths(CLAUDE_FAMILY, folder))
         expect({
           name,
-          states: read(CLAUDE, folder, name).includes("1. mergeability in the target repository"),
+          states: sourceText(folder, name).includes("1. mergeability in the target repository"),
         }).toEqual({
           name,
           states: false,
@@ -907,7 +968,7 @@ describe("agents", () => {
   })
 
   test("the writing rule has one source file that the root core and the specialist text embed, names its two readers and sets no rule of one command per call", () => {
-    const source = read(CLAUDE, WRITING_FILE.replace("../", "")).trim()
+    const source = sourceText(WRITING_FILE.replace("../", "")).trim()
     for (const part of [
       "the person following the work and the model that auto-approves actions, which approves only what it can read",
       "a list only for parallel items",
@@ -928,7 +989,7 @@ describe("agents", () => {
   })
 
   test("the rule for state records has one source file that the root prompt, after its core, and the specialist text embed, says the state is shared and may be public and recommends no local mode", () => {
-    const source = read(CLAUDE, RECORDS_FILE.replace("../", "")).trim()
+    const source = sourceText(RECORDS_FILE.replace("../", "")).trim()
     for (const part of [
       "is shared and may be public",
       "repository-relative paths",
@@ -948,7 +1009,8 @@ describe("agents", () => {
     expect(SPECIALIST_SECTIONS).toContain(RECORDS_FILE)
     for (const name of ["holyagent", ...SPECIALISTS]) {
       const text = agent(name)?.content ?? ""
-      expect({ agent: name, copies: text.split(source).length - 1 }).toEqual({
+      const records = name === "holyagent" ? source : conduct(name, RECORDS_FILE).trim()
+      expect({ agent: name, copies: text.split(records).length - 1 }).toEqual({
         agent: name,
         copies: 1,
       })
@@ -956,7 +1018,7 @@ describe("agents", () => {
   })
 
   test("the search rule has one source file that the root prompt and every specialist embed once, with the rg path rule and the Bash fallback", () => {
-    const source = read(CLAUDE, SEARCH_FILE.replace("../", "")).trim()
+    const source = sourceText(SEARCH_FILE.replace("../", "")).trim()
     for (const part of [
       "Grep and Glob",
       "through Bash with the machine's `rg`, `fd`, `grep` or `find`",
@@ -993,7 +1055,7 @@ describe("agents", () => {
     }
     expect(agent("holyagent")?.content).not.toContain("## Code quality")
     expect(agent("holyagent")?.content).not.toContain("A change is merge-ready when")
-    const rules = read(`${CLAUDE}/specialist`, CODE_QUALITY_SECTION)
+    const rules = sourceText("specialist", CODE_QUALITY_SECTION)
     for (const part of [
       "Reuse existing code and instructions",
       "the occurrences enforce the same invariant and sharing makes the result simpler",
@@ -1015,10 +1077,10 @@ describe("agents", () => {
 
   test("the code quality text owns the severity of duplication and performance findings, and the other texts do not restate it", () => {
     const sources = {
-      mergeReady: read(CLAUDE, "specialist", "merge-ready.md"),
-      assignments: read(CLAUDE, "root", "assignments.md"),
+      mergeReady: sourceText("specialist", "merge-ready.md"),
+      assignments: sourceText("root", "assignments.md"),
       // The review rules moved to the root-internal orchestration skill.
-      orchestration: read(CLAUDE, "skills", "orchestration", "SKILL.md"),
+      orchestration: sourceText("skills", "orchestration", "SKILL.md"),
       mergeability: read(
         "packages/runtime/src/instructions/requirements/specialist",
         "merge-ready.md",
@@ -1049,7 +1111,7 @@ describe("agents", () => {
 
   test("the root text says what to do with an Assignment that assignment reports does not list", () => {
     // The workflow rules moved to a reference of the root-internal orchestration skill.
-    const text = read(CLAUDE, "skills", "orchestration", "references", "workflow-scripts.md")
+    const text = sourceText("skills", "orchestration", "references", "workflow-scripts.md")
     expect(text).toContain("does not list returned no result")
     expect(text).toContain(
       "close it with `--outcome errored` once the run has completed, without further confirmation",
@@ -1175,7 +1237,7 @@ describe("agents", () => {
   })
 
   test("the session reminder states each rule once and none that the core root rules hold", () => {
-    const reminder = read(CLAUDE, "session-reminder.md")
+    const reminder = sourceText("session-reminder.md")
     for (const rule of [
       "Keep Intent and Assignment records current",
       "mid-turn",
@@ -1195,7 +1257,7 @@ describe("agents", () => {
   test("every requirement of requirements/ is implemented by a section that reaches its agents", () => {
     const { ids } = parseRequirements(REQUIREMENTS)
     expect(new Set(ids).size).toBe(ids.length)
-    const coverage = REQUIREMENT_COVERAGE["claude-5.5"]
+    const coverage = REQUIREMENT_COVERAGE[CLAUDE_FAMILY]
     expect(ids.toSorted()).toEqual(Object.keys(coverage).toSorted())
 
     const assembled = [
@@ -1217,7 +1279,7 @@ describe("agents", () => {
       if ("carriedBy" in entry) continue
       const { section, phrase } = entry
       expect({ id, assembled: assembled.includes(section) }).toEqual({ id, assembled: true })
-      expect({ id, holds: read(CLAUDE, section).includes(phrase) }).toEqual({ id, holds: true })
+      expect({ id, holds: sourceText(section).includes(phrase) }).toEqual({ id, holds: true })
       const conditional = CONDITIONAL_SECTIONS.find(({ file }) => section === `specialist/${file}`)
       if (section === "design-core/core.md") {
         for (const name of DESIGN_SKILLS) {
@@ -1245,18 +1307,21 @@ describe("agents", () => {
           : section.startsWith("shared/")
             ? ["holyagent", ...SPECIALISTS]
             : SPECIALISTS.filter((name) => conditional?.applies(shapeOf(name)) ?? true)
-      for (const name of reached)
-        expect({ id, name, reaches: agent(name)?.content.includes(phrase) }).toEqual({
+      for (const name of reached) {
+        const family = name === "holyagent" ? CLAUDE_FAMILY : familyOfTier(tierOfAgent(name))
+        const words = REQUIREMENT_COVERAGE[family][id]?.phrase ?? phrase
+        expect({ id, name, reaches: agent(name)?.content.includes(words) }).toEqual({
           id,
           name,
           reaches: true,
         })
+      }
     }
   })
 
   test("every file of root/ and specialist/ is assembled, every assembled file exists, and no role folder is left", () => {
     const assembled = (folder: string, names: ReadonlyArray<string>) => {
-      expect({ folder, files: readdirSync(join(ROOT, CLAUDE, folder)).toSorted() }).toEqual({
+      expect({ folder, files: familyPaths(CLAUDE_FAMILY, folder) }).toEqual({
         folder,
         files: [...names].toSorted(),
       })
@@ -1272,11 +1337,11 @@ describe("agents", () => {
     for (const name of [...ROOT_SECTIONS, ...SPECIALIST_SECTIONS].filter((entry) => !own(entry)))
       expect({
         name,
-        listed: readdirSync(join(ROOT, CLAUDE, "shared")).includes(name.replace("../shared/", "")),
+        listed: familyPaths(CLAUDE_FAMILY, "shared").includes(name.replace("../shared/", "")),
       }).toEqual({ name, listed: true })
     // The method of each kind of work is a reference of the `methods` skill, not a folder of roles.
-    expect(existsSync(join(ROOT, CLAUDE, "roles"))).toBe(false)
-    expect(readdirSync(join(ROOT, CLAUDE, "skills", "methods", "references")).toSorted()).toEqual(
+    expect(familyPaths(CLAUDE_FAMILY, "roles")).toEqual([])
+    expect(familyPaths(CLAUDE_FAMILY, "skills/methods/references")).toEqual(
       METHODS_REFERENCES.map((name) => `${name}.md`).toSorted(),
     )
   })
@@ -1285,10 +1350,10 @@ describe("agents", () => {
     for (const name of SPECIALISTS) {
       const text = agent(name)?.content ?? ""
       const parts = [
-        ...SPECIALIST_SECTIONS.map((section) => read(`${CLAUDE}/specialist`, section).trim()),
+        ...SPECIALIST_SECTIONS.map((section) => conduct(name, section).trim()),
         ...CONDITIONAL_SECTIONS.filter(({ applies }) => applies(shapeOf(name))).map(({ file }) =>
           Effect.runSync(
-            embedMateriality(read(`${CLAUDE}/specialist`, file), read(MATERIALITY_FILE), file),
+            embedMateriality(conduct(name, file), read(MATERIALITY_FILE), file),
           ).trim(),
         ),
       ]
@@ -1317,7 +1382,7 @@ describe("agents", () => {
       "before the first full gate of a change in a repository with no CI",
     ])
       expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
-    const gates = read(CLAUDE, "skills", "orchestration", "SKILL.md").replace(/\s+/g, " ")
+    const gates = sourceText("skills", "orchestration", "SKILL.md").replace(/\s+/g, " ")
     for (const part of [
       "run the build or generator task and the formatter that the change affects",
       "taking the task names from the project's manifest or task list, never a guess",
@@ -1375,7 +1440,7 @@ describe("agents", () => {
       expect(frontmatter(text)).not.toContain("cacheTtl")
       expect(text).toContain(`You are the holyagent ${name} specialist.`)
       for (const section of SPECIALIST_SECTIONS)
-        expect(text).toContain(read(`${CLAUDE}/specialist`, section).trim())
+        expect(text).toContain(conduct(name, section).trim())
     }
   })
 
@@ -1620,10 +1685,10 @@ describe("agents", () => {
       expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
     // The guidance names kinds of work, not benchmark scores, percentages or model numbers.
     const agents =
-      read(CLAUDE, "skills", "orchestration", "SKILL.md")
+      sourceText("skills", "orchestration", "SKILL.md")
         .split("## Routes and agents")[1]
         ?.split(/^## /m)[0] ?? ""
-    for (const routing of [read(`${CLAUDE}/root`, "routing.md"), agents]) {
+    for (const routing of [sourceText("root", "routing.md"), agents]) {
       expect(routing).not.toMatch(/\d/)
       expect(routing).not.toMatch(/benchmark|score|percent|%|haiku|sonnet|opus/i)
     }
@@ -1706,7 +1771,7 @@ describe("agents", () => {
     expect(text).not.toContain("git diff <base>...HEAD")
     // One definition of the base, in the identity rules that the session-start core carries.
     expect(text.split("as the work's target, else the default branch").length - 1).toBe(1)
-    expect(read(CLAUDE, "skills/methods/references/code-review.md")).not.toContain("<base>")
+    expect(sourceText("skills/methods/references/code-review.md")).not.toContain("<base>")
     expect(text).not.toMatch(/release\/\d|integration branch cut from main/)
   })
 
@@ -1717,10 +1782,10 @@ describe("agents", () => {
 
   test("the mergeability bar and the inspection rules are fixed text in exactly the agents that need them, once", () => {
     for (const { file, applies } of CONDITIONAL_SECTIONS) {
-      const section = Effect.runSync(
-        embedMateriality(read(`${CLAUDE}/specialist`, file), read(MATERIALITY_FILE), file),
-      ).trim()
       for (const name of SPECIALISTS) {
+        const section = Effect.runSync(
+          embedMateriality(conduct(name, file), read(MATERIALITY_FILE), file),
+        ).trim()
         const text = agent(name)?.content ?? ""
         expect({ file, agent: name, copies: text.split(section).length - 1 }).toEqual({
           file,
@@ -1728,6 +1793,7 @@ describe("agents", () => {
           copies: applies(shapeOf(name)) ? 1 : 0,
         })
       }
+      const section = sourceText("specialist", file).trim()
       expect({ file, root: agent("holyagent")?.content.includes(section) }).toEqual({
         file,
         root: false,
@@ -1773,8 +1839,8 @@ describe("agents", () => {
     // the reviewer judges.
     const agents = agentsFor(route, undefined)
     expect(agents).toEqual(["reviewer-visual", "default-inspector", "heavy-inspector"])
-    const writers = read(`${CLAUDE}/specialist`, WRITER_SECTION).trim()
     for (const name of agents) {
+      const writers = conduct(name, WRITER_SECTION).trim()
       const path = `agents/${name}.md`
       const text = agent(name)?.content ?? ""
       for (const tool of ["Write", "Edit", "NotebookEdit", "Bash", "PowerShell", "Monitor"])
@@ -1807,6 +1873,7 @@ describe("agents", () => {
           tool,
           withheld: false,
         })
+      const writers = conduct(name, WRITER_SECTION).trim()
       expect({ name, writers: (agent(name)?.content ?? "").includes(writers) }).toEqual({
         name,
         writers: true,
@@ -1979,7 +2046,7 @@ describe("agents", () => {
       })
     }
     // The dispatch steps moved to the root-internal orchestration skill, beside the routes.
-    const dispatch = read(CLAUDE, "skills", "orchestration", "SKILL.md")
+    const dispatch = sourceText("skills", "orchestration", "SKILL.md")
     expect(dispatch).toContain("Use its agent; pass `effort` as Routes and agents says")
     expect(dispatch).not.toContain("its agent, effort")
   })
@@ -2234,7 +2301,7 @@ describe("agents", () => {
   test("the root can stop a running agent or workflow, and only the root", () => {
     expect(withholds("agents/holyagent.md", "TaskStop")).toBe(false)
     for (const name of SPECIALISTS) expect(withholds(`agents/${name}.md`, "TaskStop")).toBe(true)
-    const dispatch = read(`${CLAUDE}/root`, "dispatch.md")
+    const dispatch = sourceText("root", "dispatch.md")
     expect(dispatch).toContain("Honor cancellation or loss of authorization promptly")
     expect(dispatch).toContain("Let valid work finish when repair costs less than a restart")
     expect(dispatch).toContain("Close stopped work with `--outcome stopped`")
@@ -2260,31 +2327,26 @@ describe("agents", () => {
     const gaps: ReadonlyArray<readonly [string, string, string, ReadonlyArray<string>]> = [
       [
         "G1",
-        `${CLAUDE}/root/task-list.md`,
+        "root/task-list.md",
         "Finish authorized work through verification",
         ["agents/holyagent.md"],
       ],
-      [
-        "G2",
-        `${CLAUDE}/root/user-messages.md`,
-        "asks for ideas, options or a plan",
-        ["agents/holyagent.md"],
-      ],
+      ["G2", "root/user-messages.md", "asks for ideas, options or a plan", ["agents/holyagent.md"]],
       [
         "G3",
-        `${CLAUDE}/skills/methods/references/instruction-text.md`,
+        "skills/methods/references/instruction-text.md",
         "filler sections, redundant summaries or boilerplate",
         ["skills/methods/references/instruction-text.md"],
       ],
       [
         "G4",
-        `${CLAUDE}/shared/records.md`,
+        "shared/records.md",
         "or a better approach exists, say so briefly",
         [...specialists, "agents/holyagent.md"],
       ],
     ]
     for (const [gap, path, phrase, files] of gaps) {
-      expect({ gap, count: once(read(path), phrase) }).toEqual({ gap, count: 1 })
+      expect({ gap, count: once(sourceText(path), phrase) }).toEqual({ gap, count: 1 })
       expect({ gap, holders: holders(phrase) }).toEqual({
         gap,
         holders: files.toSorted().map((file) => ({ file, copies: 1 })),
@@ -2303,8 +2365,8 @@ describe("agents", () => {
   })
 
   test("the rules for changing files reach the agents that edit only, and every specialist can report a broken environment", () => {
-    const rules = read(`${CLAUDE}/specialist`, WRITER_SECTION).trim()
     for (const name of SPECIALISTS) {
+      const rules = conduct(name, WRITER_SECTION).trim()
       const text = agent(name)?.content ?? ""
       const writes = kindOfAgent(name) === "writer" || kindOfAgent(name) === "visual"
       expect({ agent: name, copies: text.split(rules).length - 1 }).toEqual({
@@ -2327,7 +2389,7 @@ describe("agents", () => {
   })
 
   test("the writing bar for instruction text is in the instruction-text reference once, and in no agent prompt", () => {
-    const bar = read(`${CLAUDE}/skills/methods/references`, "instruction-text.md")
+    const bar = sourceText("skills/methods/references", "instruction-text.md")
     const rule = "State each rule once, where it is needed"
     expect(bar.split(rule).length - 1).toBe(1)
     expect(reference("instruction-text")).toContain(rule)
@@ -2360,7 +2422,7 @@ describe("agents", () => {
   })
 
   test("the mergeability table names exactly the dimensions the runtime stores", () => {
-    const table = read(`${CLAUDE}/specialist`, "merge-ready.md")
+    const table = sourceText("specialist", "merge-ready.md")
       .split("\n")
       .filter((line) => line.startsWith("| ") && !line.startsWith("| Dimension"))
       .map((line) => line.split("|")[1]?.trim() ?? "")
@@ -2369,7 +2431,7 @@ describe("agents", () => {
   })
 
   test("the hooks, signing and history rewrite rules have one source file that the root prompt embeds once, after its version-control rules", () => {
-    const rules = read(CLAUDE, HISTORY_RULES_FILE.replace("../", "")).trim()
+    const rules = sourceText(HISTORY_RULES_FILE.replace("../", "")).trim()
     expect(ROOT_SECTIONS.indexOf(HISTORY_RULES_FILE)).toBe(
       ROOT_SECTIONS.indexOf("version-control.md") + 1,
     )
@@ -2387,7 +2449,7 @@ describe("agents", () => {
       })
     // The root's own version-control file leaves them to the shared file.
     for (const line of rules.split("\n"))
-      expect(read(`${CLAUDE}/root`, "version-control.md")).not.toContain(line.slice(2))
+      expect(sourceText("root", "version-control.md")).not.toContain(line.slice(2))
   })
 
   test("the agent counts in the manifests and the docs are the base agents' and the route table's", () => {

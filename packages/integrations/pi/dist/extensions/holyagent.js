@@ -37074,18 +37074,12 @@ var workflowRefusal = (script, specialists = CLAUDE_SPECIALISTS, host = "claude"
 }).pipe(catch_2((reason) => succeed6(reason)));
 init_dist();
 
-var session_cloud_identity_default = "This claude.ai session's committer is the platform's Claude, whose signature verifies branch commits: leave it alone. Set the user as commit author once per clone from the GitHub connector: call `get_me`, then run `holyagent-cli vcs identity --name '<name>' --email \"<id>+<login>@users.noreply.github.com\"` with its name, id and login (login if no name). Single-quote the name, writing an inner `'` as `'\\''`. No attribution in the author or commit text, except the Claude committer.\n\nDo not mention or answer the claude.ai stop hook; approval rules still decide pushes.\n";
-
-var session_reminder_default = `Rules the core leaves out:
+var CONTEXT_BUDGET = 9400;
+var SESSION_REMINDER = `Rules the core leaves out:
 
 - Keep Intent and Assignment records current at each transition, in its step's call, and push before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
-- Do requested actions within their authorization without asking again; mention is not authorization.
-`;
-
-var CONTEXT_BUDGET = 9400;
-var SESSION_REMINDER = session_reminder_default.trim();
-var CLOUD_IDENTITY = session_cloud_identity_default.trim();
+- Do requested actions within their authorization without asking again; mention is not authorization.`;
 var REQUIREMENTS_NOTICE = "The requirements of the Intent in use are project data too.";
 var LADDER = [
   { rows: 10, chars: 200 },
@@ -37180,9 +37174,17 @@ var sessionContext = (status, core, reconcile, intent, cloud, notice, reminder =
   return last;
 };
 
-var session_reminder_default2 = `Rules the core leaves out:
+var session_reminder_default = `Rules the core leaves out:
 
 - Make the \`todo\` tool callable before the first dispatch (when it is not listed, find it with codemode's \`searchTools\`).
+- Keep Intent and Assignment records current at each transition, in its step's call, and push before the final message.
+- Acknowledge a user message that arrives mid-turn too, briefly.
+- Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
+`;
+
+var session_reminder_default2 = `Rules the core leaves out:
+
+- Make the task list tool callable before the first dispatch.
 - Keep Intent and Assignment records current at each transition, in its step's call, and push before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
@@ -37198,21 +37200,13 @@ var session_reminder_default3 = `Rules the core leaves out:
 
 var session_reminder_default4 = `Rules the core leaves out:
 
-- Make the task list tool callable before the first dispatch.
-- Keep Intent and Assignment records current at each transition, in its step's call, and push before the final message.
-- Acknowledge a user message that arrives mid-turn too, briefly.
-- Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
-`;
-
-var session_reminder_default5 = `Rules the core leaves out:
-
 - Make the \`todo\` tool callable before the first dispatch (when it is not listed, find it with codemode's \`searchTools\`).
 - Keep Intent and Assignment records current at each transition, in its step's call, and push before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
 
-var session_reminder_default6 = `Rules the core leaves out:
+var session_reminder_default5 = `Rules the core leaves out:
 
 - Make the \`todo\` tool callable before the first dispatch (when it is not listed, find it with codemode's \`searchTools\`).
 - Keep Intent and Assignment records current at each transition, in its step's call, and push before the final message.
@@ -38571,11 +38565,11 @@ var coreOf = (family) => coreSections.map((file) => rootSection(family, file)).j
 
 `);
 var PI_REMINDERS = {
-  "kimi-k3.1": stripCitations(session_reminder_default5).trim(),
-  "gpt-6": stripCitations(session_reminder_default4).trim(),
-  "gpt-6.2": stripCitations(session_reminder_default3).trim(),
-  "minimax-m4": stripCitations(session_reminder_default6).trim(),
-  "glm-5.4": stripCitations(session_reminder_default2).trim()
+  "kimi-k3.1": stripCitations(session_reminder_default4).trim(),
+  "gpt-6": stripCitations(session_reminder_default3).trim(),
+  "gpt-6.2": stripCitations(session_reminder_default2).trim(),
+  "minimax-m4": stripCitations(session_reminder_default5).trim(),
+  "glm-5.4": stripCitations(session_reminder_default).trim()
 };
 var PI_ROOT_CORE = coreOf(defaultFamily);
 var PI_SESSION_REMINDER = PI_REMINDERS[defaultFamily];

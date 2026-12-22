@@ -14,7 +14,7 @@ import {
   newestInstalledVersion,
   versionChangeNotice,
 } from "../hooks/version-notice.ts"
-import { ROOT_CORE } from "../instructions/claude-5.5/root-core.ts"
+import { ROOT_CORE } from "../instructions/claude-5.6/root-core.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import type { Payload } from "./hook-payload.ts"
 import { bareContext, CLOUD_IDENTITY, ROOT_TAKEOVER } from "./sessioncontext.ts"

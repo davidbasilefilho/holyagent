@@ -173,7 +173,7 @@ describe("standalone skills on every host", () => {
     // Claude and Codex ship the text of their own family, so the same family is built for the
     // other generator: Pi's for Claude's text, and `standaloneSkillFiles` with the GPT-6.2 family
     // for Codex's.
-    const fromPi = await generateStandalone("claude-5.5")
+    const fromPi = await generateStandalone("claude-5.6")
     const claudeFiles = claude.flatMap(({ files }) => files)
     for (const { path, content } of fromPi) {
       const skillPath = path.slice(path.indexOf("/skills/") + "/skills/".length)

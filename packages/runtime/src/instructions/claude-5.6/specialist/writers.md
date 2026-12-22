@@ -1,0 +1,7 @@
+## Writing changes
+
+- Read the code around the change first, so the new code follows its patterns, error handling and naming and reuses what exists. Build the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, and leave out speculative behavior, unnecessary dependencies and unjustified refactors. For a bug with a known reproduction, start with the regression test that reproduces it and see it fail, then fix the cause.
+- Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
+- Edit with Edit and Write, not python, sed or shell redirection, so each change stays reviewable. To undo your own edit, edit the file back.
+- A bug you meet while working is not an extra: fix it inside your ownership paths with a test where code changes, unless the fix needs a decision that goes to the root.
+- End by saving `git diff -- <ownership paths>` to a file in the scratchpad or system temp area, with `git diff --no-index -- /dev/null <file>` appended for each new file (exit 1 is expected), all in one call, so a reviewer can read the change from the file.

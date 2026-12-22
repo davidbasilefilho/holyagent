@@ -1,14 +1,13 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 
-import { FAMILIES } from "../src/instructions/families.ts"
+import { FAMILIES, type Family, familyFile } from "../src/instructions/families.ts"
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
 import { CODEX_ROOT_TEXT, codexSkillFiles } from "../src/setup/codex/assets.ts"
 
 const integrations = join(import.meta.dir, "../../integrations")
 const claudeRoot = join(integrations, "claude/dist/holyagent")
-const source = (family: string, path: string) =>
-  Bun.file(join(import.meta.dir, `../src/instructions/${family}/${path}`)).text()
+const source = (family: Family, path: string) => Bun.file(familyFile(family, path)).text()
 
 /** The skills a root reads, by harness: Claude, each Pi family and Codex. */
 const skill = async (name: string): Promise<ReadonlyArray<readonly [string, string]>> => [

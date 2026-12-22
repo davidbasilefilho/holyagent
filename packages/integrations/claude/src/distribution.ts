@@ -10,7 +10,7 @@ import {
 } from "../../../runtime/src/instructions/distribution.ts"
 import { type InstructionsError, listTree } from "../../../runtime/src/instructions/requirements.ts"
 import { skillCategories } from "../../../runtime/src/instructions/skills.ts"
-import { DIST_DIRECTORY, PLUGIN_NAME, SKILLS_FOLDER } from "./files.ts"
+import { CLAUDE_FAMILY, DIST_DIRECTORY, PLUGIN_NAME, SKILLS_FOLDER } from "./files.ts"
 
 /** The folder that marks a plugin's root, and holds its manifest. */
 const MANIFEST_FOLDER = ".claude-plugin"
@@ -26,7 +26,7 @@ export const expectedClaudeFiles = (): Effect.Effect<
   InstructionsError
 > =>
   Effect.gen(function* () {
-    const skills = yield* expectedSkillFiles("claude-5.5", `${PLUGIN_NAME}/${SKILLS_FOLDER}`)
+    const skills = yield* expectedSkillFiles(CLAUDE_FAMILY, `${PLUGIN_NAME}/${SKILLS_FOLDER}`)
     const categories = yield* skillCategories()
     return [
       ...skills,
