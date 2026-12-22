@@ -1,0 +1,73 @@
+{
+  "id": "assignment-0mxyw7o75-c6k0",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "instruction writer",
+    "kind": "writer",
+    "focus": "fewer calls"
+  },
+  "slug": "fix-the-defects-a-prompt-audit-found-and",
+  "objective": "Fix the defects a prompt audit found, and apply the cuts the maintainer approved, in the text the Claude Code plugin ships, so that the instructions stop contradicting each other and stop costing calls and agent runs a task does not need. The audit is /tmp/claude-0/s/524566509227/scratchpad/uh/final-audit.md; its line numbers refer to the copy in /tmp/claude-0/s/524566509227/scratchpad/uh/audited-text. The maintainer: 'o problema são as chamadas, não o tamanho do prompt. o prompt estimula chamadas a mais do que precisam / tem que arrumar sem perder a essência do holyagent'.",
+  "state": "Running",
+  "scope": [
+    "Fix D1, D2, D3, D4, D6, D7, D8, D9, D10, D11, D12, D13, D17, D18, D20, D21, D22, D23, D24, D25 and D26 from the audit. Check each against the source before changing it: the auditor read only the built text. When a finding does not hold, leave the text and say why. Its replacement wording is a starting point.",
+    "D5, not in the audit's direction: each parallel writer keeps its own git worktree, which is the maintainer's rule. Fix the other side: the root and specialist sentences that state that specialists share one tree say instead that a tree may be shared (a reader or reviewer beside a writer, writers of one item), so the no-git-writes rule keeps its reason.",
+    "D8: also the root's own rule about reading a long instruction file by sections, if it makes a file that one Read returns whole cost several calls.",
+    "D24: build the sections by agent kind only as far as the existing section mechanism carries it; otherwise word the sentence so that it is true for every kind.",
+    "Approved by the maintainer on 2026-12-22 for claude-5.6 (his earlier rules, softened by him): (a) J4: the root answers a documentation question itself when a few calls settle it (the tool's help, the installed source, ctx7), and wider research still goes to a Librarian; keep the root's rule to run doctor before saying setup is complete. (b) J2: before the first step the root reads only the open Intents that may be the same work as the request; the others wait until the requested work is done and then go into one question, landed ones closed with their evidence. An Intent another live session may be using is not closed. (c) D16: a request to resume or clean up still authorizes the catch-up clean-up; a question about status ('what happened to this') reports the finding and asks before a pull request is closed or a worktree removed.",
+    "Approved the same day, not from earlier decisions of his: (d) J3, first two changes: for delegated visual work the builder captures the baseline before its first edit, in the same Assignment, with no separate collector, and the root stops the target itself by the recorded stop command, whoever started it for this work. The independent visual review stays, and so does the root's own acceptance on the captures: read those behind each finding plus the narrowest and widest final capture of each item. (e) J1: a specialist reaches the method file of its role directly, by path, instead of loading the methods router first; a lookup or a specified mechanical edit needs none. Pick the place that costs least and stays true for every role a base agent serves (the brief knows the role; the agent file does not). (f) J12: remove the 18 alias agents from the Claude plugin with their tests and docs; records and resumed Intents that hold an old name still decode and dispatch prints the base agent; a workflow that launches an old name gets the host's own error, and the docs say so. Pi and Codex keep their role agents. (g) J6: independent decisions go in one question call, and one that can change or remove a later question is asked alone. J10: the writer saves a diff file only when the brief asks for one, so make sure the brief asks when a review is planned (D2). J11: a long command runs in the foreground with a timeout, Monitor or the background only when it would outlast that. J14: a visual worker whose brief names no target starts one, stops it when done and puts its record in the report; the inspector keeps the blocked report. (h) D14: the first security review runs the built-in scan in full; a re-review reads the repair's diff and the affected trust boundary on the final head, and runs the scan again only when the repair adds a source of input, a sensitive operation or a dependency, or when the reviewer cannot tell. Update the test that pins the old wording.",
+    "Leave alone: D19 and the hillclimb trigger (the maintainer's decisions, which stay), J5, J7, J8, J9 and J13. D15 needs no change: dispatch already prints a short prompt that points to the brief file."
+  ],
+  "constraints": [
+    "Work only in /home/user/holyagent-fewer (branch feat/fewer-calls). It is cut from the tier change, which is about to merge into dev.",
+    "No commits, pushes or edits under .git or .holyagent.",
+    "Approval gates, denial and stop rules, git-history rules and the security review keep their strength.",
+    "The Pi root's session context stays within its budget (a test checks it).",
+    "Run bun, bunx and mise from /tmp/claude-0/s/524566509227/scratchpad/bin (put it first on PATH). Run 'bunx --no-install mise run build' once at the end, the targeted tests of what you change, and also scripts/root-question-policy.test.ts and scripts/standalone-parity.test.ts, which read the shipped text; the full suite and repo-wide validation are left to CI. bun fmt only as 'bun fmt --no-script <files>', never without files."
+  ],
+  "criteria": [
+    {
+      "text": "Every listed defect and approved cut is in the built text, or left with the reason it does not hold",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No fix adds a contradiction, a mandatory step or an agent run, and none weakens an approval, denial, git-history or security rule",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Tests fail if the costliest contradictions return (the full suite per writer, the platform design skill for work that does not render, the forced question over open Intents), and lock the approved cuts",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Requirements, coverage, bun check, bun lint on the changed files and the targeted tests pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "changed-paths",
+    "checks-run",
+    "item-by-item"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "scripts",
+    "docs",
+    "plugins",
+    ".claude/skills/requirements"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T16:03:02.849Z"
+  },
+  "createdAt": "2026-12-22T16:03:02.849Z"
+}
