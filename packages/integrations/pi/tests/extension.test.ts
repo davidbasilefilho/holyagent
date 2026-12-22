@@ -422,6 +422,8 @@ const fakeApi = (
         // The auto-review gate reads the active model's provider on every tool call; the model is
         // absent unless a test gives one, which keeps the gate inert.
         if (key === "model") return session.model
+        // The launch record reads the session's level for a launch that passed none.
+        if (key === "thinkingLevel") return undefined
         if (typeof key === "string" && session.members !== undefined && key in session.members)
           return session.members[key]
         touched.push(String(key))
