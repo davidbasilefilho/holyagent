@@ -1,0 +1,57 @@
+{
+  "id": "assignment-0mxyo6200-1ff4",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "prompting-guide researcher",
+    "kind": "reader"
+  },
+  "slug": "decide-on-evidence-whether-holyagent",
+  "objective": "Decide on evidence whether HolyAgent needs a separate `claude-5.6` instruction family or whether the existing `claude-5.5` family (packages/runtime/src/instructions/claude-5.5/, guided by its guide.md) should only gain the 5.6 points. The maintainer's words, verbatim: \"se não tiver tem que ver se tem diferença nos guias do 5.5 e 5.6 pra não duplicar desnecesssariamente\" and \"ah então provavelmente tem que criar se ele checa mais\". Read in full Anthropic's pages prompting-claude-opus-5-5, prompting-claude-sonnet-5-5, prompting-claude-opus-5-6 and prompting-claude-sonnet-5-6 (if it exists) under platform.claude.com/docs/en/build-with-claude/prompt-engineering/, plus the best-practices page if it changed for 5.6, and the Opus 5.6 article saved at /tmp/claude-0/s/524566509227/scratchpad/opus56/post.txt. Then read claude-5.5/guide.md and list, point by point: (a) guidance that is the same for 5.5 and 5.6; (b) guidance new in 5.6 or reversed from 5.5, each with the page, section and exact quote, and whether following it would make the instruction text for 5.6 differ from the text 5.5 needs (a real divergence) or could be written once for both (for example a 5.6 behavior like extra checking that a sentence already present for 5.5 handles); (c) what the 5.6 pages say about reusing 5.5 prompts. Also check which three rules were already added for 5.6 in branch feat/opus-5-6-guidance (worktree /home/user/holyagent-opus56: requirements R-PEER-OBJECTION, R-CHECK-PROPORTION, R-PERFORMANCE-TIER) and whether they cover the divergences. Finish with a recommendation: a new family (only if real divergences exist that one text cannot serve both models; name them), or extend claude-5.5's guide with 5.6 labels (and whether the family should be renamed, for example to cover both), with the reason.",
+  "state": "Running",
+  "scope": [
+    "Anthropic's public prompting pages and the saved article",
+    "packages/runtime/src/instructions (read only)",
+    "/home/user/holyagent-opus56 (read only)"
+  ],
+  "constraints": [
+    "Quote the sources; label every inference as such; a page you cannot open is named as not read, never paraphrased from memory.",
+    "Read only; change no files."
+  ],
+  "criteria": [
+    {
+      "text": "Each 5.6 point new or reversed from 5.5 is listed with page, section and exact quote, classed as real divergence or writable once for both",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "States what the 5.6 pages say about reusing 5.5 prompts, quoted",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Says which divergences the three rules in feat/opus-5-6-guidance already cover",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Ends with a reasoned recommendation: new claude-5.6 family or extend claude-5.5, naming the deciding divergences",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "sources-read"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T12:17:50.496Z"
+  },
+  "createdAt": "2026-12-22T12:17:50.496Z"
+}
