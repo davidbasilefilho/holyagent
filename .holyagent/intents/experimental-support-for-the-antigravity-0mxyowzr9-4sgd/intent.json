@@ -3,7 +3,8 @@
   "slug": "experimental-support-for-the-antigravity",
   "objective": "Experimental support for the Antigravity CLI (agy) running HolyAgent on Gemini 4 Neon and Gemini Helium",
   "requirements": [
-    "entra no 0.5.2: suporte experimental ao agy para o uso do gemini 4 neon e gemini helium (neon root, heavy, default e light helium). neon é ótimo pra encontrar ganhos de performance também"
+    "entra no 0.5.2: suporte experimental ao agy para o uso do gemini 4 neon e gemini helium (neon root, heavy, default e light helium). neon é ótimo pra encontrar ganhos de performance também",
+    "neon: root, heavy / helium: default, light / isso que quis dizer"
   ],
   "revision": 1,
   "state": "Open",
