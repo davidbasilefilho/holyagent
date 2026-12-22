@@ -10,7 +10,7 @@
   },
   "slug": "judge-round-2026-12-web-6-blind-with",
   "objective": "Judge round 2026-12-web-6 blind with judge prompt judge-web-v7 and rubric web-v5: score the two web builds A and B (five Tide visions each), driving the live sites only through the browser-use CLI in the judge kit's browser and reading screenshots with your own vision, and write judge/notes.md and judge/scores.json in the shape the prompt asks for.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The two sites served by the running judge kit, the composed judge prompt (judge-materials/prompt.md, which embeds the vision briefs and the rubric) and the blinded materials folders judge-materials/materials/A and B, at the paths the launch prompt gives",
     "Output only: notes.md and scores.json in the judge folder the launch prompt names, and screenshots under its shots folder; browser-use writes the trace itself"
@@ -66,7 +66,53 @@
     "tier": "default",
     "kind": "reader",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-22T18:58:17.733Z"
+    "startedAt": "2026-12-22T18:58:17.733Z",
+    "finishedAt": "2026-12-22T19:37:01.177Z"
+  },
+  "result": "result: Verdict B. B is clearly ahead in Adapts and Feel; Look, Layout and Brief are close. Both files are written for all 10 visions.\n\nchanged:\n- ~/holyagent-benchmark/2026-12-web-6/judge/notes.md\n- ~/holyagent-benchmark/2026-12-web-6/judge/scores.json\n- ~/holyagent-benchmark/2026-12-web-6/judge/trace/recordings/ (written by browser-use)\n- /tmp/claude-0/s/524566509227/scratchpad/judge8/shots/ (screenshots, env.sh, lib.py, scratch copies)\n\nchecks:\n- jq on scores.json -> `true`: 2 runs, visions 1-5, five groups each, steps of 50 in 0-1000, one-line notes\n- Element note ranks -> A 1-27 and B 1-21 with no gaps; every id matches its vision and rank\n- `git -C /home/user/holyagent-dev-cli status --short` -> no output\n- Tests, build, lint and format check not run (no code changed; left to CI)\n\nblockers: none\nquestions: none\n\nnotes:\n- Trace size needs your call. The raw trace is 49 MB by `du`. I recompressed scratch copies with ImageMagick at the limits in kit.json (480px, quality 55, then 35): about 8.44 MiB against the 8 MiB budget. The ten named recordings alone come to about 7.72 MiB. The two `session-*` recordings make up the difference. This is my estimate, not the benchmark's encoder, and I did not touch the trace.\n- The Write tool was not available to this agent. I wrote both files with quoted Bash heredocs holding the literal text, then fixed a few of my own sentences with literal `sed` replacements. notes.md lists them under Corrections.\n- One correction changed scores. Looking at the empty-submit dialogs together showed a stray red error message in A1 and A2, so their Look dropped by 50.\n- The session context said holyagent project state could not be read (CorruptRecord). I did not investigate it, because reading state could break blindness.\n\nevidence:\n1: ~/holyagent-benchmark/2026-12-web-6/judge/scores.json passes the jq checks above (rubric web-v5, evaluator blinded-judge-2026-12-22, five groups with one evidence line each, ranked element notes per run); notes.md follows the What to write section\n2: scores.json and notes.md cover the 1280x900 view judged by density, the 1440x900 second check, design-system character and stray colour, load animations per route (none in A1; only marker movement in A4 and A5), reduced motion, and leads that follow the scores\n3: notes.md runs judge-report, `Verdict B`, what each vision is, verified, not verified, ranked defects, Corrections; it has no mean, total, score figure, tool line, trace size or absolute path\n4: add, empty submit, edit, complete, remove, keyboard or menu placement, timer, week and Tab at 1280, and placement preview, timer start and week at 375, are in the recordings listed below. Raw CDP or page scripts, so not recorded as actions: all pointer drags, viewport changes, reduced motion, animation sampling, contrast, size, structure and hover reads, navigation for static screenshots, and focusing an element before Enter in some keyboard steps (A5, B5)\n5: read the brief, judge-materials/prompt.md, both materials capture.json files (captures only listed), the holyagent:methods skill and its instruction-text reference, the browser-use recorder source, judge/trace/kit.json, and my own trace and shots; the project AGENTS.md was preloaded into context. I read no run folder, manifest, blinding.json, benchmark/rounds, docs, git history, PR or earlier judgment\npaths of notes.md and scores.json: ~/holyagent-benchmark/2026-12-web-6/judge/notes.md and ~/holyagent-benchmark/2026-12-web-6/judge/scores.json\ntrace recordings per vision: under ~/holyagent-benchmark/2026-12-web-6/judge/trace/recordings/, with frame counts: A1 (56), A2 (47), A3 (42), A4 (49), A5 (50), B1 (53), B2 (42), B3 (49), B4 (49), B5 (49); probe actions made outside a named recording are in session-20261222-190502 (5) and session-20261222-192500 (41)",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Scores and notes read; the composed report matches; labels unblinded after the report",
+    "criteria": [
+      {
+        "criterion": "notes.md and scores.json follow judge-web-v7 and rubric web-v5: every vision of A and B scored on all five groups (look, arrangement, adapts, feel, brief) as integers in steps of 50 from 0 to 1000, each with one line of evidence naming the width, the interaction and the visible result, plus ranked element notes",
+        "support": "~/holyagent-benchmark/2026-12-web-6/judge/scores.json passes the jq checks above (rubric web-v5, evaluator blinded-judge-2026-12-22, five groups with one evidence line each, ranked element notes per run); notes.md follows the What to write section"
+      },
+      {
+        "criterion": "The evidence covers what judge-web-v7 asks: the desktop screen at 1280 as the main view judged by content density, the unscrolled first view at 1440 by 900 as a second check, the design system's character and any stray colour, whether each route plays an entry transition on load, and group leads consistent with the scores",
+        "support": "scores.json and notes.md cover the 1280x900 view judged by density, the 1440x900 second check, design-system character and stray colour, load animations per route (none in A1; only marker movement in A4 and A5), reduced motion, and leads that follow the scores"
+      },
+      {
+        "criterion": "judge/notes.md holds, in the order the prompt's What to write section gives, the judge-report line, a Verdict line and your own account, with no mean, total, tool line or trace size, because the benchmark computes those",
+        "support": "notes.md runs judge-report, `Verdict B`, what each vision is, verified, not verified, ranked defects, Corrections; it has no mean, total, score figure, tool line, trace size or absolute path"
+      },
+      {
+        "criterion": "Every flow the report claims to have used through the tool has recorded actions in the trace, and the report lists each vision with the recordings that cover it; flows done through raw cdp are named as such",
+        "support": "add, empty submit, edit, complete, remove, keyboard or menu placement, timer, week and Tab at 1280, and placement preview, timer start and week at 375, are in the recordings listed below. Raw CDP or page scripts, so not recorded as actions: all pointer drags, viewport changes, reduced motion, animation sampling, contrast, size, structure and hover reads, navigation for static screenshots, and focusing an element before Enter in some keyboard steps (A5, B5)"
+      },
+      {
+        "criterion": "Blindness held: the report states what was read, and nothing outside the sites, the composed prompt and the two materials folders",
+        "support": "read the brief, judge-materials/prompt.md, both materials capture.json files (captures only listed), the holyagent:methods skill and its instruction-text reference, the browser-use recorder source, judge/trace/kit.json, and my own trace and shots; the project AGENTS.md was preloaded into context. I read no run folder, manifest, blinding.json, benchmark/rounds, docs, git history, PR or earlier judgment"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "paths of notes.md and scores.json",
+        "support": "~/holyagent-benchmark/2026-12-web-6/judge/notes.md and ~/holyagent-benchmark/2026-12-web-6/judge/scores.json"
+      },
+      {
+        "label": "trace recordings per vision",
+        "support": "under ~/holyagent-benchmark/2026-12-web-6/judge/trace/recordings/, with frame counts: A1 (56), A2 (47), A3 (42), A4 (49), A5 (50), B1 (53), B2 (42), B3 (49), B4 (49), B5 (49); probe actions made outside a named recording are in session-20261222-190502 (5) and session-20261222-192500 (41)"
+      }
+    ]
+  },
+  "usage": {
+    "input": 310,
+    "cacheRead": 30378427,
+    "cacheWrite": 622026,
+    "output": 151859,
+    "calls": 152,
+    "apiEquivalentUsd": 7.045157
   },
   "createdAt": "2026-12-22T18:58:17.733Z"
 }
