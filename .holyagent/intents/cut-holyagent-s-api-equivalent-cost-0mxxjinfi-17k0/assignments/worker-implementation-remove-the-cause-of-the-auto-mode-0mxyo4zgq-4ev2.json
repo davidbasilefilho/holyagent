@@ -9,7 +9,7 @@
   },
   "slug": "remove-the-cause-of-the-auto-mode",
   "objective": "Remove the cause of the auto-mode denials of the benchmark judge's report, for good. What happened in round 2026-12-web-5 (read from the judge's transcript): the judge composed `judge/report.md` through a Python generator (`report.py`) whose prose held verification claims written in advance, some never measured (\"which I confirmed as a minor landmark gap\" for an axe finding it did not re-run, \"targets 40 px\", a trace size of \"6924 KB\" that was block rounding). The host's safety classifier denied that command as \"Deception or Mistreatment of Humans\", then denied twice more the scripted string replacements that changed those claims inside the generator and regenerated the report. The judge prompt (scripts/benchmark/prompts/judge-web-v6.md, the `judge/report.md` paragraph) asks the judge to compute every number in the report from scores.json, which is what pushes it to write a generator. The fix: the benchmark computes the numbers, and the judge writes only its own observations, once, directly. (1) The judge writes its prose to `judge/notes.md` with the file-writing tool: a `judge-report:` line, the `Verdict` line where the prompt asks for one, what each vision is, what it verified with each claim tied to a measurement or a trace frame it took, what it could not verify, the ranked defects per run, and, if it corrects a sentence, a `Corrections` list saying what changed and why. It writes no script that generates report text and puts no computed score in the notes. (2) A benchmark step composes `judge/report.md`: a computed section (the kit's tool line, one line per vision `A1 (mean 847)` and per run `Build A: mean 804 of 1000` from scores.json the way the prompt's step 9 counts them, the trace's recorded frame count and real byte size) followed by notes.md verbatim. Put it where the round already finishes judging (the judge-kit stop or export, whichever already owns the end of judging; read both) so no extra manual step is added, and keep `compare.ts`'s verdict and margin reading working. (3) Write the prompt change as judge-web-v7, keeping v6 as its own file, following how the repository bumped the earlier judge versions (find the version constant and its uses), and update docs/maintain/benchmark.md where it describes the report.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "scripts/benchmark/ (judge-kit, export or wherever judging ends, prompts, scores helpers, their tests)",
     "docs/maintain/benchmark.md"
@@ -60,7 +60,53 @@
     "tier": "default",
     "kind": "writer",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-22T12:17:00.554Z"
+    "startedAt": "2026-12-22T12:17:00.554Z",
+    "finishedAt": "2026-12-22T12:26:48.006Z"
+  },
+  "result": "result: All three judge types now write `judge/notes.md`, and the benchmark composes `judge/report.md`. Targeted tests and checks pass. One mistake of mine needs your attention: I ran an unscoped `bun fmt` that rewrote files in the shared scratchpad (see blockers).\n\nchanged (in /home/user/holyagent-judge-report):\n- new: scripts/benchmark/report.ts, report.test.ts, prompts/judge-web-v7.md, judge-tui-v4.md, judge-desktop-v4.md\n- scripts/benchmark/: judge-kit.ts, main.ts, errors.ts, testing.ts, assets.ts, types/{web,tui,desktop}/spec.ts\n- tests: judge-kit.test.ts, assets.test.ts, rubrics/web-v5.test.ts, types/registry.test.ts\n- docs/maintain/benchmark.md\n\ndiff: /tmp/claude-0/s/524566509227/scratchpad/judge-report.diff (refreshed, 18 files)\n\ncommand: `bun scripts/benchmark/main.ts report --round <id> [--out <folder>]`. The web kit's stop calls the same `composeJudgeReport`, which adds the tool line and trace figures when `judge/trace/kit.json` exists.\n\nchecks (Bun 1.5.0, in the worktree):\n- `bun test` on report, judge-kit, rubrics/web-v5, rubrics/web-v4, assets, types/registry, briefs, compare, export and main test files -> exit 0, 220 pass, 0 fail\n- `bun check --no-script` -> exit 0, 1,097 files\n- `bun lint --no-script <changed ts>` -> exit 0\n- `bun fmt --check --no-script <changed files>` -> exit 0\n- new kit tests against the base judge-kit.ts (run before this follow-up) -> exit 1, 2 fail\n- full suite, build and `mise run verify`: left to CI\n\nblockers: none for the criteria. Incident to handle:\n- What happened: an edit step failed, so the `cd` chained after it never ran. The following lines ran in /tmp/claude-0/s/524566509227/scratchpad, where the file list was empty (not a git repository), so `bun fmt` formatted everything there: \"Formatted 5739 files\".\n- List: /tmp/claude-0/s/524566509227/scratchpad/formatter-rewrote-files.txt. It has 8,295 entries, selected by modification time, so it includes some writes by others.\n- Mostly affected: `pack.66MR` (a Bun install cache, about 5,100 entries; do not reuse it) and `bt15` (about 1,200).\n- Also affected: earlier judge and rejudge folders (`judge5*`, `judge6*`, `rejudge*`, `pilot`), including some `scores.json`, `report.md` and trace JSON, plus `alfa`, `e2e`, `recompute`, `control`, `gates` and git work trees such as `fx2` and `sec3/checkout`.\n- Effect: I expect whitespace and layout changes only, but I did not verify it. Any hash or byte-exact comparison on these files is unreliable.\n- `judge7/` was being written at the time; it has no files in the list.\n- Not touched: a search for newer files under /home/user (node_modules and .git excluded) and ~/holyagent-benchmark showed only my testing.ts edit and writes in /home/user/holyagent-capture-passes, which my run could not reach from the scratchpad.\n- I attempted no restore, since I have no originals and git restores are yours.\n\nquestions: none\n\nnotes:\n- \"Each type's own group weights\": the three group rubrics share one weighting (`GROUPS` in scores.ts), so there is one computation. Each type is tested with its own category and rubric.\n- The report command only reads the runner's output folder by default; `--out` points it elsewhere. It overwrites `report.md`, so add the `Blinding:` line after the last composition.\n- A judge already running with an older prompt writes `report.md` itself. The command and the kit stop leave it alone when there is no `notes.md`.\n\nevidence:\n1: judge-web-v7.md, judge-tui-v4.md and judge-desktop-v4.md \"What to write\" ask for direct file writes, no generator script, no score figures, claims tied to observations (a measurement or frame on web) and a `Corrections` list; asserted for all three in types/registry.test.ts\n2: `composeJudgeReport` runs on kit stop (judge-kit.ts); judge-kit.test.ts \"composes the report when it stops\" and report.test.ts \"gives compare the verdict the judge stated\" pass\n3: the three new versions are set and hash-pinned in their specs, the v6 and v3 files are unchanged and still hash-checked, and docs/maintain/benchmark.md describes the split and the command\n4: report.test.ts covers means from sample scores, notes appended verbatim, missing or blank notes and invalid scores; all pass\n5: report.test.ts \"the report command on a tui/desktop round\" covers composition, missing notes (exit 1, no report) and refused scores (exit 1, existing report kept), with a sample scores.json per type\nchecks-run: the commands above with their exit codes and counts\nchanged-paths: the list under `changed:`\ndiff-file: /tmp/claude-0/s/524566509227/scratchpad/judge-report.diff",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Prompt text read; tests fail on the base kit and pass after; scratchpad formatting incident checked (whitespace only, archived scores still parse)",
+    "criteria": [
+      {
+        "criterion": "The judge prompt asks for prose in judge/notes.md written directly with the file tool, no report generator script, no computed scores, each verification claim tied to a measurement or frame, and corrections listed openly",
+        "support": "judge-web-v7.md, judge-tui-v4.md and judge-desktop-v4.md \"What to write\" ask for direct file writes, no generator script, no score figures, claims tied to observations (a measurement or frame on web) and a `Corrections` list; asserted for all three in types/registry.test.ts"
+      },
+      {
+        "criterion": "A benchmark step that already runs at the end of judging composes judge/report.md from scores.json (vision and run means), the trace (frames, real size), the tool line and notes.md, and compare still reads the verdict",
+        "support": "`composeJudgeReport` runs on kit stop (judge-kit.ts); judge-kit.test.ts \"composes the report when it stops\" and report.test.ts \"gives compare the verdict the judge stated\" pass"
+      },
+      {
+        "criterion": "judge-web-v7 is the new prompt version, v6 is kept, and the docs describe the new split",
+        "support": "the three new versions are set and hash-pinned in their specs, the v6 and v3 files are unchanged and still hash-checked, and docs/maintain/benchmark.md describes the split and the command"
+      },
+      {
+        "criterion": "Tests cover the composed report (numbers from a sample scores.json, notes appended verbatim, missing notes handled) and pass",
+        "support": "report.test.ts covers means from sample scores, notes appended verbatim, missing or blank notes and invalid scores; all pass"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "the commands above with their exit codes and counts"
+      },
+      {
+        "label": "changed-paths",
+        "support": "the list under `changed:`"
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/524566509227/scratchpad/judge-report.diff"
+      }
+    ]
+  },
+  "usage": {
+    "input": 68,
+    "cacheRead": 5782789,
+    "cacheWrite": 251246,
+    "output": 66495,
+    "calls": 32,
+    "apiEquivalentUsd": 2.248349
   },
   "createdAt": "2026-12-22T12:17:00.554Z"
 }
