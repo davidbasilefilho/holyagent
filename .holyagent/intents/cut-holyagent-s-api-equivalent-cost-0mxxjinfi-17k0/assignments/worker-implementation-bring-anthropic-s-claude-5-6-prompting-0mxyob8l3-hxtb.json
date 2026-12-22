@@ -1,0 +1,63 @@
+{
+  "id": "assignment-0mxyob8l3-hxtb",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "instruction requirements writer",
+    "kind": "writer"
+  },
+  "slug": "bring-anthropic-s-claude-5-6-prompting",
+  "objective": "Bring Anthropic's Claude 5.6 prompting guidance into the existing `claude-5.5` family without creating a duplicate family. Research (Anthropic's prompting-claude-opus-5-6 and prompting-claude-sonnet-5-6 pages, compared with the 5.5 pages; downloaded copies in /tmp/claude-0/s/524566509227/scratchpad/pages.LvOmzg/, the Opus 5.6 article at /tmp/claude-0/s/524566509227/scratchpad/opus56/post.txt) found no 5.6 point that needs a second text; the Opus 5.6 page says \"Keep the prompts you run on Claude Opus 5.5, and change them only where you see a behavior that this guide describes.\" (1) Update packages/runtime/src/instructions/claude-5.5/guide.md: retitle it to cover Claude 5.5 and 5.6, add O56, S56 and ART rows to the Pages table, add the 5.6 points with their page and section (reversed: S56 'Reduce thinking' says asking to think less now works with low effort, while S55 said it did not, so scope G52 and its use in skills/instruction-writing/SKILL.md to 5.5 and add the 5.6 point; new: other agents' warnings treated as rules, more self-checking, long-running commands, reading more than needed, more concise written work, literal formatting on Sonnet 5.6, unrequested changes, tool calls before stating a plan, incomplete reports, simple visual work unless asked; note that 'publish before testing' from S56 does not apply to HolyAgent and why). Keep each point one line with its quote-backed source, as the guide's existing points are written. (2) Widen R-PEER-OBJECTION (requirements/shared/precedence.md) to the rest of the O56 'Reduce unnecessary check-ins' guidance: warnings from other agents, notes and its own earlier plans are things to check, not rules, and a minor side effect is reported rather than a reason to stop; update its translation in all six families and the coverage phrases if they change. Follow the repository's `requirements` skill (.claude/skills/requirements/SKILL.md) and each family's guide.md. Change no other instruction text: the maintainer's rule is to change prompts only where a described behavior is seen.",
+  "state": "Running",
+  "scope": [
+    "packages/runtime/src/instructions (claude-5.5/guide.md, skills/instruction-writing in each family if G52 is cited there, requirements/shared/precedence.md and its six translations, coverage.ts)",
+    "generated output rebuilt by mise run build"
+  ],
+  "constraints": [
+    "This worktree also holds an uncommitted edit to scripts/routing-data/build.ts that is not yours: leave it untouched.",
+    "Validation runs in CI; run locally only the targeted instruction tests (instructions, requirements, budget, plugin text) and `bunx --no-install mise run build` (Bun 1.5 and mise at /tmp/claude-0/s/524566509227/scratchpad/bin; put it first on PATH).",
+    "Make no git commits, checkouts or edits under .git/ or .holyagent/; report changed paths and write a sources-only diff to /tmp/claude-0/s/524566509227/scratchpad/guide56.diff."
+  ],
+  "criteria": [
+    {
+      "text": "claude-5.5/guide.md covers 5.5 and 5.6: pages table, each 5.6 point with page and section, G52 scoped to 5.5 with the reversed 5.6 point, publish-before-testing marked not applicable with the reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "R-PEER-OBJECTION covers warnings, notes and earlier plans as things to check, and minor side effects reported instead of stopping, translated in all six families with coverage",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No other instruction text changes",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Targeted instruction tests pass and the rebuilt output is included",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations",
+    "packages/runtime/src/setup/codex"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T12:21:52.311Z"
+  },
+  "createdAt": "2026-12-22T12:21:52.311Z"
+}
