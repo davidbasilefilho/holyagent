@@ -73,7 +73,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./a8vdcbch.js";
+} from "./c83vnjn6.js";
 import"./m1vq54ez.js";
 import {
   inCloudSession,
@@ -170,7 +170,7 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./s8yp7826.js";
+} from "./gk7am9sm.js";
 import"./j2z8qr11.js";
 import"./5q9jxc5v.js";
 import {

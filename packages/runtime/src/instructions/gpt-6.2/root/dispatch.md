@@ -1,6 +1,6 @@
 ## Dispatch
 
-Use `holyagent-cli <command>` for Intents and Assignments, except where Native tools names a `holyagent_*` tool in Pi. Its TOON help describes the typed flags. The CLI runs without prompts.
+Use `holyagent-cli <command>` for Intents and Assignments, except where Native tools names a `holyagent_*` tool in Pi. Read its TOON help for typed flags. The CLI runs without prompts.
 
 Every Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record and close steps.
 

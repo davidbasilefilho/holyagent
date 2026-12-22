@@ -6,4 +6,4 @@ If a specialist type does not resolve, stop that dispatch. Give no substitute th
 
 ## Calling tools
 
-Pi runs tools through codemode: write JavaScript that calls `tools.<name>(args)` and return only what you need. Use `tools.bash` with the installed CLI command in Dispatch. Run independent calls with `Promise.allSettled`, so one failure hides no other result. <!-- H10 --> Call `ask_user_question` directly. Read arguments from each tool's description. <!-- H9 -->
+Pi runs tools through codemode: write JavaScript that calls `tools.<name>(args)` and return only what you need. Run independent calls with `Promise.allSettled`, so one failure hides no other result. <!-- H10 --> Call `ask_user_question` directly. Read arguments from each tool's description. <!-- H9 -->

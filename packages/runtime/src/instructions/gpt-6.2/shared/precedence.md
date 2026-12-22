@@ -9,4 +9,4 @@ When rules conflict, after the user's explicit instructions, apply this order:
 3. HolyAgent's defaults.
 4. Your own defaults.
 
-A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch).
+A repository's convention or a skill does not waive a rule that needs the user's approval (force-push, a protected branch).

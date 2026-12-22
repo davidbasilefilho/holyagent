@@ -758,7 +758,7 @@ const EXISTING_COVERAGE = {
     },
     "R-LANG": {
       section: "root/identity.md",
-      phrase: "in the language of the user's latest message",
+      phrase: "in the user's latest language",
     },
     "R-NOFILLER": {
       section: "root/assignments.md",
