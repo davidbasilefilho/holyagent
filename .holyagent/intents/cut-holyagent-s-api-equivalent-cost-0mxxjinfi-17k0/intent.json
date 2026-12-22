@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Root effort stays high (maintainer: \"tem que ser em high\"); the medium round 2026-12-web-6-medium was stopped before its first run finished and no effort PR follows. Web-5 is being re-judged blind from scratch (assignment-0mxynzz16-wxcf, fresh labels; the earlier judging is set aside). PR #430 (objection, proportional checks, adaptive performance tier) in CI. Next: Opus 5.5 control at 29f3435 for the delegation cause, then prompt and skill changes measured against cost below baseline and score above it.",
+  "status": "Maintainer: the problem is the calls, not the prompt size (\"o prompt estimula chamadas a mais do que precisam\"), fix without losing the essence. Diagnosis on web-5 r2: the HolyAgent root spent about 17 of 55 calls in a capture, one-off fix script, recheck loop (fix1 to fix19, an 18-width audit) against about 6 of 45 for the baseline. Writer assignment-0mxyo2ksj-ij0e (branch feat/design-capture-passes) adds a pass-based capture rule with a two-pass stop; then a benchmark round measures it against cost below and score above the baseline. Running: blind re-judge of web-5 (assignment-0mxynzz16-wxcf); PR #430 in CI. Root effort stays high.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
