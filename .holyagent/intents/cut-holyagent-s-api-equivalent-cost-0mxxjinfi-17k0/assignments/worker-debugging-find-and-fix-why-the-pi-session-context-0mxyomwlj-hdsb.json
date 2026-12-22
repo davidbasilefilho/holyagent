@@ -9,7 +9,7 @@
   },
   "slug": "find-and-fix-why-the-pi-session-context",
   "objective": "Find and fix why the Pi session context exceeds its budget and drops its status row for some instruction families. Reported measurement (a writer on another branch, inferred to hold on dev too, not yet run there): with packages/runtime/src/hooks/pi-context.ts the session context is over the 9400-character budget for minimax-m4 and glm-5.4 (about 9937), gpt-6 (about 12147) and gpt-6.2 (about 12025), and the status row is dropped; the default kimi-k3.1 path fits with about 11 characters to spare. First reproduce it on this branch (dev) with a test that measures each Pi family's assembled session context at the long install path the existing budget tests use, and read why the budget is 9400 and what the code does when it is exceeded (a deliberate fallback or a defect). Then fix it so every Pi family's context fits with its status row, choosing the least invasive correct fix: trim text that the session context repeats or that a family need not load at session start, or set per-family budgets if the budget's rationale (the comment, docs or git history) shows a single number was not meant to cover families with longer texts. Keep the behavior the dropped text carried; do not delete requirements. If the cause or the right fix needs a decision only the maintainer can make (for example raising the budget for everyone), stop and report the options with numbers.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/runtime/src/hooks/pi-context.ts and its tests",
     "the Pi-loaded instruction text of the affected families, if trimming is the fix",
@@ -64,7 +64,57 @@
     "tier": "default",
     "kind": "writer",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-22T12:30:56.648Z"
+    "startedAt": "2026-12-22T12:30:56.648Z",
+    "finishedAt": "2026-12-22T12:47:15.045Z"
+  },
+  "result": "result: fixed by trimming the GPT-6, GPT-6.2, MiniMax and GLM instruction text; `CONTEXT_BUDGET` stays 9400, and every Pi family's plain-session context now fits with its status row.\n\nCause: the `session` role (`--holyagent-role session`) sends the family's root core plus reminder plus status. Those families' cores were too long, and only the Kimi default was ever tested. The default `root` role gets no core, so it was not affected.\n\nSizes in characters at the long install path, with a full Bun path and one Intent:\n\n| family | before | after | spare after |\n| --- | --- | --- | --- |\n| kimi-k3.1 | 9318 | 9318 | 82 |\n| gpt-6 | 12019 | 9344 | 56 |\n| gpt-6.2 | 11897 | 9336 | 64 |\n| minimax-m4, glm-5.4 | 9884 | 9350 | 50 |\n\nThe \"before\" figures for the four over-budget families are already narrowed to counts only, with the status row gone.\n\nWhy trim rather than add per-family budgets: the 9400 comment gives Claude Code's 10,000 cut as the reason, and docs/guide/hooks.md says Pi uses the same number. The body of commit b56549d72 (#246) already recorded that the GPT cores exceeded it and said \"Trimming those cores is a separate change.\"\n\nWhat the trim does:\n- **Moved out of the core (GPT only), where the other families already keep it:** the hillclimb route paragraph to `root/skills.md`, and the no-filler rule to `root/assignments.md`. `coverage.ts` is updated for both.\n- **Moved out of the core (GPT only), to `root/user-messages.md`:** the bias-to-action, finish-before-approval, main-point-first and \"X, not Y\", and thread-reply sentences.\n- **Removed repetitions:**\n  - \"host's question tool\" in Dispatch (task-list says it)\n  - the second long CLI command in Calling tools\n  - \"A skill never outranks these\" (GPT precedence)\n  - \"none has a role's grants or independence\"\n  - MiniMax/GLM \"loaded first if the host defers it\" (the session reminder says it)\n  - `git worktree add -b` (the `version-control` skill holds it)\n- **Condensed wording:** the rest, mostly toward Kimi's translation of the same requirements.\n\nchanged (all under /home/user/holyagent-pi-budget):\n- packages/integrations/pi/tests/session-context.test.ts\n- packages/runtime/src/instructions/coverage.ts\n- packages/runtime/src/instructions/{gpt-6,gpt-6.2}~/{identity,delegating,dispatch,task-list,skills,assignments,user-messages}.md\n- packages/runtime/src/instructions/{gpt-6,gpt-6.2}/shared/{precedence,writing}.md\n- packages/runtime/src/instructions/{minimax-m4,glm-5.4}~/{identity,delegating,task-list}.md\n- packages/runtime/src/instructions/{minimax-m4,glm-5.4}/shared/writing.md\n- Rebuilt output: packages/runtime/src/setup/codex/instructions/, packages/integrations/pi/dist/, packages/integrations/claude/dist/\n- `pi-context.ts` is unchanged.\n- The Claude dist bundle chunks were renamed, so stage both the deletions and the untracked new files.\n\nchecks:\n- `bun test packages/integrations/pi/tests/session-context.test.ts` with the new tests before any source change -> exit 1, 20 pass, 8 fail (gpt-6, gpt-6.2, minimax-m4, glm-5.4, two tests each).\n- `bunx --no-install mise run build` on the final tree -> exit 0.\n- `bun test` on 26 instruction, context, budget, Codex, Pi and generated-output test files, on the final tree -> exit 0, 1026 pass, 3 skip, 0 fail.\n- The full suite, lint, type-check and format check are left to CI.\n\nblockers: none\nquestions: none\n\nnotes:\n- **Review wanted:** this rewrites wording in the GPT root prompts, which also become the Codex `AGENTS.md`. The shared precedence and writing edits also reach the GPT, MiniMax and GLM specialist files. Tests check phrases, not model behavior, so an independent instruction review is worth it.\n- **Thin margin:** 50 to 82 characters spare. A longer status is narrowed (shorter objectives, then counts only), and a status with many lists can still lose its rows, Kimi included.\n- **Alternative not taken:** a Pi-only budget. I found no documented Pi cut on extension messages (not checked in Pi's source), but raising the number is the maintainer's call.\n- **Still over elsewhere:** `telemetry context` still shows every Pi family over the stricter 8400 static limit (1000 kept for status), Kimi by 617. The Codex `AGENTS.md` is still 307 bytes over 32,768, down from 1418.\n- **Stale doc outside my paths:** docs/pi/extensions.md:33 says the `session` role gets the core \"in the Kimi family's words\", but the code uses the model's family.\n\nevidence:\n1: Red run of session-context.test.ts before the source edits: exit 1, 8 fail. Received 12019 (gpt-6), 11897 (gpt-6.2) and 9884 (minimax-m4, glm-5.4) against <= 9400.\n2: The same tests pass after. For each of the five families they assert length <= 9400 with the full status row, the whole core and the reminder, and that a row survives 300 open Intents. The install path is the long one from sessioncontext.test.ts, plus a full Bun path. The budget is unchanged, for the reason given above.\n3: requirements, approval-gate, instruction-behavior, root-prompt and coverage tests pass. Moved text is still in the root prompt (skills, assignments, user-messages) with `coverage.ts` updated. A plain `session` no longer gets the moved GPT text at start; the other families' session cores do not carry those rules either, and the hillclimb skill description still gives its trigger. Smaller losses with no other copy: gpt-6 \"through the shell\" and \"use the result fields directly\"; GPT \"do not guess [arguments]\" and the pointer to `help [command]` in Calling tools (Dispatch still points at the TOON help); some TURN-FIX examples. The requirement rules themselves remain.\n4: Final run exit 0, 1026 pass, 3 skip, 0 fail; build exit 0 with the output in the tree.\nreproduction: `bun test packages/integrations/pi/tests/session-context.test.ts` on the unchanged sources, 8 failures as under 1.\nchecks-run: the red run, `bunx --no-install mise run build`, and the targeted `bun test` run listed under checks.\nchanged-paths: listed under changed.\ndiff-file: /tmp/claude-0/s/524566509227/scratchpad/pi-budget.diff (everything, including rebuilt output and new files); /tmp/claude-0/s/524566509227/scratchpad/pi-budget-sources.diff (instruction sources and the test only, 569 lines, for review).",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Reproduced before, passes after, budget unchanged; the wording goes to an independent review before the PR",
+    "criteria": [
+      {
+        "criterion": "A test reproduces the over-budget context and dropped status row for the affected families on dev and fails before the fix",
+        "support": "Red run of session-context.test.ts before the source edits: exit 1, 8 fail. Received 12019 (gpt-6), 11897 (gpt-6.2) and 9884 (minimax-m4, glm-5.4) against <= 9400."
+      },
+      {
+        "criterion": "Every Pi family's session context fits its budget with the status row present after the fix, with the budget's rationale respected and explained",
+        "support": "The same tests pass after. For each of the five families they assert length <= 9400 with the full status row, the whole core and the reminder, and that a row survives 300 open Intents. The install path is the long one from sessioncontext.test.ts, plus a full Bun path. The budget is unchanged, for the reason given above."
+      },
+      {
+        "criterion": "No requirement loses its translation; any trimmed text is either repeated elsewhere or not needed at session start, shown in the report",
+        "support": "requirements, approval-gate, instruction-behavior, root-prompt and coverage tests pass. Moved text is still in the root prompt (skills, assignments, user-messages) with `coverage.ts` updated. A plain `session` no longer gets the moved GPT text at start; the other families' session cores do not carry those rules either, and the hillclimb skill description still gives its trigger. Smaller losses with no other copy: gpt-6 \"through the shell\" and \"use the result fields directly\"; GPT \"do not guess [arguments]\" and the pointer to `help [command]` in Calling tools (Dispatch still points at the TOON help); some TURN-FIX examples. The requirement rules themselves remain."
+      },
+      {
+        "criterion": "Targeted tests pass and rebuilt output is included",
+        "support": "Final run exit 0, 1026 pass, 3 skip, 0 fail; build exit 0 with the output in the tree."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "reproduction",
+        "support": "`bun test packages/integrations/pi/tests/session-context.test.ts` on the unchanged sources, 8 failures as under 1."
+      },
+      {
+        "label": "checks-run",
+        "support": "the red run, `bunx --no-install mise run build`, and the targeted `bun test` run listed under checks."
+      },
+      {
+        "label": "changed-paths",
+        "support": "listed under changed."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/524566509227/scratchpad/pi-budget.diff (everything, including rebuilt output and new files); /tmp/claude-0/s/524566509227/scratchpad/pi-budget-sources.diff (instruction sources and the test only, 569 lines, for review)."
+      }
+    ]
+  },
+  "usage": {
+    "input": 156,
+    "cacheRead": 15795485,
+    "cacheWrite": 319187,
+    "output": 111546,
+    "calls": 77,
+    "apiEquivalentUsd": 3.972069
   },
   "createdAt": "2026-12-22T12:30:56.648Z"
 }
