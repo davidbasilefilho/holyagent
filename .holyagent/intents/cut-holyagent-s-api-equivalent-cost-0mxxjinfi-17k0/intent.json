@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Merged into dev on 2026-12-22: #436, #437, #438, #439 (audit defects and the approved cuts) and #440 (Pi and Codex launches record the model that ran). No PR open. Running: benchmark round 2026-12-web-6 on dev 7e88af911, one run of holyagent and one of the baseline, root on opus high; judge it blind with judge-web-v7, add a second run when the scores differ by less than 50. A rule that makes results worse comes back. Then audit the real holyagent session of the round, as the maintainer asked (\"vou aplicar todos. depois a gente faz uma auditoria numa sessão com tudo isso pra ver se sai certinho\"): calls, agents, skills loaded, repeated steps, rules followed. Then the dev to main release PR, which waits for approval. Kept as his: ctx7 installed when missing, the hillclimb trigger, a worktree per parallel writer. Not adopted: the native remaining-context countdown.",
+  "status": "Round 2026-12-web-6 on dev 7e88af911, first repeat judged blind: holyagent 765 at $14.21, baseline 730 at $9.82. The gap is under 50, so the second repeat of both is running. Session audit so far: no agent was used, three skills loaded, 23 of 69 calls came after the pages were built and part of them ran a general tester several times; more code and more captures than the baseline. The 400000-token compaction window is cost-neutral and stays. Open PR #441 (work branch feat/visual-check-scope) sizes the behavior checks and has the first desktop view counted; it merges only after a round on it does not lower the score. Next: judge the second repeat, run a round on the PR branch, then the dev to main release PR, which waits for approval.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
