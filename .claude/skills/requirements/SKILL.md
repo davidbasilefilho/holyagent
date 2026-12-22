@@ -53,7 +53,7 @@ For each family in `FAMILIES`:
 
 1. Read that family's `guide.md` first. It sets the wording, structure and tags for the model, and it is the only place those live.
 2. Write the family's file from the requirement: cover every id in it, with the wording, structure and tags the guide asks for. The id-coverage test fails on an uncovered id.
-3. Apply the `instruction-writing` skill (`packages/runtime/src/instructions/claude-5.5/skills/instruction-writing/SKILL.md`) for any text a Claude model reads; each family's own guide is the authority for its family.
+3. Apply the `instruction-writing` skill (`packages/runtime/src/instructions/claude-5.6/skills/instruction-writing/SKILL.md`) for any text a Claude model reads; each family's own guide is the authority for its family.
 4. Translate the meaning, not the sentence: a requirement that reads well to one model can be wrong for another, and each translation keeps the behavior and drops the phrasing.
 
 ## Coverage

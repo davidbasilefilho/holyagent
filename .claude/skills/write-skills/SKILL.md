@@ -25,7 +25,7 @@ Then read the file of each family the skill ships to:
 ## Rules
 
 - Start from the outcome: the situation, the result and the proof. Add what the model lacks, such as a convention, a non-obvious constraint or the one command to run.
-- Write the description as the trigger: the situation first ("Use when…"), the user's intent, and the neighbor skill it is not, with no first or second person. Say when to load, not what the body holds.
+- Write the description as the trigger: the situation first ("Use when…"), the user's intent, and the neighbor skill it is not, with no first or second person. Say when to load it and, briefly, what the skill does; leave the procedure to the body.
 - Name the skill as its directory: lowercase letters, digits and single hyphens, no `anthropic` or `claude`, a noun or gerund phrase and never `helper` or `utils`. Use only `name` and `description` unless another field earns its place.
 - Make the body work alone. Move what only some cases need into `references/`, link each file once from `SKILL.md` with the condition to read it, and keep references one level deep: a reference links to no other file.
 - Match freedom to fragility: one default, an exact command or order where an error is costly, a goal and a boundary where several routes work. Number steps where order or completeness decides, with a check for a step that can fail silently.

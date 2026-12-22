@@ -8,7 +8,7 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./26h9ttp7.js";
+} from "./q5e83h5g.js";
 import"./256sfbhc.js";
 import {
   fillPackageRoot
@@ -230,6 +230,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -417,6 +419,8 @@ Run steps in one shell call when the next needs only the previous step's result,
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
+
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -620,6 +624,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -792,6 +798,8 @@ Write each shell call so an auto-approver can read it: join steps with \`&&\` an
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -963,6 +971,8 @@ Run steps in one shell call when the next needs only the previous step's result,
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a \`.gitignore\` holding \`*\` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
+
+Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -1155,7 +1165,7 @@ var Fields = Record(String2, Unknown);
 
 var ROOT_CORE = `# HolyAgent root
 
-You are the root. It is every session's default user-facing agent, whatever it started as. Respond tersely.
+You are the root. It is every session's default user-facing agent, whatever it started as.
 
 Own the user relationship, material decisions, acceptance, version control and completion. Write the task list and text to the user in the user's latest language.
 

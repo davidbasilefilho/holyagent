@@ -40,6 +40,7 @@ import {
   SKILL_CATEGORIES,
   skillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
+import { codexMarketplaceFiles } from "../../../runtime/src/setup/codex/assets.ts"
 import { familyPaths, readFamily } from "../../../runtime/tests/family-files.ts"
 import {
   HILLCLIMB_REFERENCES,
@@ -70,7 +71,13 @@ import {
   generatedNote,
   ROOT_PLUGIN_DIRECTORY,
 } from "../src/files.ts"
-import { DESCRIPTION, generate, GENERATED_PATHS, MARKETPLACE_PATH } from "../src/generate.ts"
+import {
+  DESCRIPTION,
+  generate,
+  GENERATED_PATHS,
+  MARKETPLACE_PATH,
+  withHostAudit,
+} from "../src/generate.ts"
 import { field, fresh, freshPlugin, PLUGIN, ROOT } from "./built.ts"
 import { hostMatches, isExecutable } from "./host.ts"
 import "../../../runtime/tests/fixtures.ts"
@@ -863,7 +870,7 @@ describe("agents", () => {
     expect(root).toContain(readFamily("claude-5.6", "root/task-list.md").trim())
     expect(root).not.toContain(readFamily("claude-5.5", "root/task-list.md").trim())
 
-    const skills = await Effect.runPromise(skillFiles("claude-5.6", generatedNote))
+    const skills = withHostAudit(await Effect.runPromise(skillFiles("claude-5.6", generatedNote)))
     expect(skills.length).toBeGreaterThan(0)
     for (const { path, content } of skills)
       expect({
@@ -1064,7 +1071,7 @@ describe("agents", () => {
       "the occurrences enforce the same invariant and sharing makes the result simpler",
       "repeated I/O, quadratic loops over data that grows, unbounded memory, blocking calls on hot paths and redundant process spawns",
       "Skip micro-optimization that costs readability without a measured or obvious gain",
-      "comments that explain why, not what",
+      "match the surrounding code, and let a comment give the reason",
       "Report duplication outside them as a note",
     ])
       expect({ part, found: rules.includes(part) }).toEqual({ part, found: true })
@@ -1201,7 +1208,9 @@ describe("agents", () => {
       "a fact a specialist can establish",
       "Ask only a question that passes this test",
       "These common questions fail the test",
-      "whether or how to merge, and whether to push the reviewed branches and open their PRs (Version control)",
+      "whether or how to merge once the user's own words authorize it",
+      "without one that covers it, the merge still needs their approval",
+      "whether to push the reviewed work branches and open their PRs (Version control)",
       "whether to delete branches",
       "confirmation of a plan the user did not ask for",
       "whether to continue or to wait",
@@ -1752,9 +1761,15 @@ describe("agents", () => {
       .map((file) => file.path.split("/").at(-2) ?? "")
       .toSorted()
     expect(names).toEqual(SKILLS)
-    expect(reference("code-review")).toContain(
-      "Start every review, re-reviews included, with the built-in `/code-review`",
-    )
+    const codeReview = reference("code-review")
+    for (const part of [
+      "Start a first review with the built-in `/code-review`",
+      "`low` at Exploration depth, `medium` at Routine or when the brief names no depth, `high` at Critical",
+      "A re-review does not run it again: read the repair's diff",
+      "At Critical depth, read the final head in full as well",
+    ])
+      expect({ part, found: codeReview.includes(part) }).toEqual({ part, found: true })
+    expect(reference("security-review")).toContain("Start every review, re-reviews included")
     expect(reference("security-review")).toContain("built-in `/security-review`")
     for (const text of generated.map((file) => file.content))
       expect(text).not.toMatch(/`assignments` skill|grill-me|stacks-and-ci|continue-work/)
@@ -2224,7 +2239,7 @@ describe("agents", () => {
         "US English",
         "prompting guidance",
         "Length, token and time budgets belong to the harness",
-        "Audit text a model reads",
+        "`/doctor prompt-audit`",
         "`<example>` tags",
       ],
       // The root-internal skills that took the root's orchestration, version-control and asking detail.
@@ -2275,15 +2290,107 @@ describe("agents", () => {
     )
   })
 
-  test("every agent prompt, the root's and each specialist's, says 'Respond tersely.'", () => {
+  test("no agent says 'Respond tersely.', since every tier runs a 5.6 model", () => {
     const agents = generated.filter((file) => file.path.includes("/agents/"))
     expect(agents).toHaveLength(1 + BASE_NAMES.length + ALIAS_NAMES.length)
-    for (const file of agents)
-      expect({ path: file.path, found: file.content.includes("Respond tersely.") }).toEqual({
-        path: file.path,
-        found: true,
+    for (const file of agents) {
+      const name = file.path.split("/").at(-1)?.replace(/\.md$/, "") ?? ""
+      expect({ name, terse: /respond tersely/i.test(read(file.path)) }).toEqual({
+        name,
+        terse: false,
       })
-    for (const file of agents) expect(read(file.path)).toContain("Respond tersely.")
+    }
+    expect(ROOT_CORE).not.toMatch(/respond tersely/i)
+  })
+
+  test("no agent is asked for a short report, a repair limit nobody sets or a merge without approval", () => {
+    for (const name of SPECIALISTS) {
+      const text = agent(name)?.content ?? ""
+      expect({ name, compact: /compact report/i.test(text) }).toEqual({ name, compact: false })
+      expect(text).toContain("give every change, finding, failure and assumption in full")
+    }
+    expect(reference("reviewing")).toContain("with no limit on the report's length")
+    expect(reference("visual")).toContain("until the inspection is clean")
+    expect(reference("visual")).not.toMatch(/repair round|its limit/)
+    expect(ownedSkill("asking-questions")?.content).not.toMatch(/whether or how to merge(?! once)/)
+  })
+
+  test("the 5.6 text keeps short work with the root and leaves out advice the models follow unprompted", () => {
+    const root = agent("holyagent")?.content ?? ""
+    expect(root).toContain("A check of a few calls stays yours")
+    expect(root).not.toContain("Run no probe")
+    expect(root).toContain("Answer a question about the code yourself when a few calls settle it")
+    const devServer = ownedSkill("dev-server")?.content ?? ""
+    expect(devServer).toContain(
+      "For direct visual work, detect, start and stop the target yourself",
+    )
+    expect(devServer).toContain("When several specialists share it, dispatch Worker.operations")
+    const web = ownedSkill("web-design")?.content ?? ""
+    expect(web).toContain("an entry for each axis the change can affect")
+    expect(web.slice(web.indexOf("## Refuse list"))).toContain("pill-shaped buttons")
+    expect(web).toContain("a distinctive, lively character")
+    expect(web).not.toMatch(/chance to try something new|reach for every time/)
+    const catchUp = ownedSkill("catch-up")?.content ?? ""
+    expect(catchUp).not.toMatch(/15 seconds|four short lines/)
+    for (const label of ["What it is", "Where it stands", "What is left", "Next step"])
+      expect(catchUp).toContain(`- ${label}:`)
+    expect(reference("debugging")).not.toContain("one variable at a time")
+    const writing = ownedSkill("instruction-writing")?.content ?? ""
+    expect(writing).toContain("S56 Sonnet 5.6, O56 Opus 5.6")
+    expect(writing).not.toMatch(/three to five|three rules/)
+  })
+
+  test("the root and every specialist stop only a process they started and never free a taken port by force", () => {
+    for (const name of ["holyagent", ...SPECIALISTS]) {
+      const text = agent(name)?.content ?? ""
+      expect({
+        name,
+        own: text.includes("Stop only a process you started, by the id you recorded"),
+        port: text.includes("When a port is taken, use another one"),
+      }).toEqual({ name, own: true, port: true })
+    }
+  })
+
+  test("Claude Code gets its own prompt audit, and Pi and Codex keep the audit section", async () => {
+    const file = "instruction-writing/SKILL.md"
+    const dist = "packages/integrations"
+    for (const path of [
+      `${dist}/claude/dist/holyagent/skills/${file}`,
+      `${dist}/claude/dist/prompting/skills/${file}`,
+    ]) {
+      const text = read(path)
+      expect({ path, section: text.includes("## Auditing instructions") }).toEqual({
+        path,
+        section: false,
+      })
+      expect(text).toContain("`/doctor prompt-audit`")
+      expect(text).toContain("## Repository instructions")
+      expect(field(text, "description")).toContain("the host's own prompt audit where it has one")
+    }
+    const others = [
+      ...readdirSync(join(ROOT, dist, "pi/dist/skills")).map((family) =>
+        read(dist, "pi/dist/skills", family, file),
+      ),
+      read(dist, "pi/dist-standalone/skills", file),
+      ...codexMarketplaceFiles()
+        .filter(({ path }) => path.endsWith(`/skills/${file}`))
+        .map(({ content }) => content),
+      // A Pi build on a Claude model takes the shared generator's text, not this plugin's.
+      ...(await Effect.runPromise(skillFiles(CLAUDE_FAMILY, generatedNote)))
+        .filter(({ path }) => path === file)
+        .map(({ content }) => content),
+    ]
+    expect(others.length).toBeGreaterThan(4)
+    for (const text of others) {
+      expect(text).toContain("## Auditing instructions")
+      expect(text).not.toContain("/doctor prompt-audit")
+    }
+  })
+
+  test("a skill without the audit section fails the build instead of shipping unchanged", () => {
+    expect(() =>
+      withHostAudit([{ path: "instruction-writing/SKILL.md", content: "# Writing\n" }]),
+    ).toThrow('no "Auditing instructions" section')
   })
 
   test("the root and every specialist with routed skills load them proactively, not on demand", () => {
