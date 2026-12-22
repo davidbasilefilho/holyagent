@@ -1784,6 +1784,12 @@ const REVISED: Readonly<
     },
   },
   "kimi-k3.1": {
+    // Shorter than the other families: the default Pi root has little room left in its context.
+    "R-PEER-OBJECTION": {
+      section: "shared/precedence.md",
+      phrase:
+        "Don't stop or ask over their objections or warnings, notes or old plans. Report minor side effects.",
+    },
     "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
     "R-BRANCH-ASSIGNED": {
       section: "root/identity.md",
@@ -2578,7 +2584,8 @@ const COST_COVERAGE = {
 const CALIBRATION_COVERAGE = {
   "R-PEER-OBJECTION": {
     section: "shared/precedence.md",
-    phrase: "objection is evidence, no reason to stop or ask permission",
+    phrase:
+      "objection or warning, a note or your earlier plan is evidence, not a rule or reason to stop or ask permission; report minor side effects, go on",
   },
   "R-CHECK-PROPORTION": {
     section: "root/assignments.md",
