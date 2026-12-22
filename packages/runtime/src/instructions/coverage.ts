@@ -761,7 +761,7 @@ const EXISTING_COVERAGE = {
       phrase: "in the language of the user's latest message",
     },
     "R-NOFILLER": {
-      section: "root/identity.md",
+      section: "root/assignments.md",
       phrase: "free of filler sections, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need the user's approval" },
@@ -1961,7 +1961,7 @@ const REVISED: Readonly<
     },
     "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
     "R-PERFORMANCE-ROUTE": {
-      section: "root/delegating.md",
+      section: "root/skills.md",
       phrase:
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
@@ -2071,7 +2071,7 @@ const REVISED: Readonly<
     },
     "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
     "R-PERFORMANCE-ROUTE": {
-      section: "root/delegating.md",
+      section: "root/skills.md",
       phrase:
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },

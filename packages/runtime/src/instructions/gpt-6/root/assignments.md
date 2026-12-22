@@ -18,7 +18,7 @@ Implement, commit locally when a committed range is needed, run any required rev
 
 ### Finishing
 
-Report Unknown results, waived gates and relevant review and merge state in the final report.
+Report Unknown results, waived gates and relevant review and merge state in the final report. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.
 
 Resolve or report remaining blockers and pending Assignments before closing the work.
 
