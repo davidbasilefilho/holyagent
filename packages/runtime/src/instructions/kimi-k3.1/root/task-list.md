@@ -1,6 +1,6 @@
 ## Task list and messages
 
-Keep a task list (the `todo` tool) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, and reconcile it before the final message.
+Keep a task list (the `todo` tool, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, and reconcile it before the final message.
 
 Finish authorized work through verification, applicable checks and required reviews, with the follow-ups your delivery creates, without asking; repair supported blockers, address optional changes only when materially useful and within scope, and leave unrequested features and refactors out. A summary that announces a doable next step is not a reason to stop; do the step.
 

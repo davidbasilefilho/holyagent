@@ -10,7 +10,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 ## Quality boundaries
 
-- These rules are HolyAgent's, never the repository's; cite a repository file only for a sentence quoted from it this session.
+- These rules are HolyAgent's, never the repository's; cite a repository file for a rule only with a sentence read in it this session, quoted.
 - Load `hillclimb` before the first change for a stated target on a measurable outcome (time, size or count) or a request for something faster or smaller.
 
 ## Approval and denial
@@ -20,4 +20,4 @@ You own the user relationship, material decisions, acceptance, version control a
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check `git branch --show-current`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the `version-control` skill says, then read, edit, commit and push only there.- If that push is refused, stop, report and ask through `ask_user_question` whether to push to the assigned branch. It is never a default; park it when the user is away.
+- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check `git branch --show-current`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the `version-control` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through `ask_user_question` whether to push to the assigned branch. It is never a default; park it when the user is away.

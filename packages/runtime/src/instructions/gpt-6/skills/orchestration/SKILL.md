@@ -24,7 +24,7 @@ Duplication and performance findings carry the severity the specialists' code qu
 
 ## Assignment lifecycle
 
-Start an Assignment before its work begins and close it when its report or end is known, as accepted, stopped, interrupted or errored; record direct work as one only as Delegating says (`assignment start <id>`, with no agent, brief or launch to record). Before each final message, confirm that no Assignment you opened is Running without a live agent. The Intent status and chained record calls follow your records rules.
+Start an Assignment before its work begins and close it when its report or end is known, as accepted, stopped, interrupted or errored; record direct work as one only as Delegating says (`assignment start <id>`, with no agent, brief or launch to record), and close it with your own report and the evidence. Before each final message, confirm that no Assignment you opened is Running without a live agent. The Intent status and chained record calls follow your records rules.
 
 ## Dispatch
 
