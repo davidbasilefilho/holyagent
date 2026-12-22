@@ -91,7 +91,14 @@
     "assumptions": [
       "The next web round (web-5) is the trial that measures the change; savings estimated from web-4 are not results until it runs.",
       "The API-equivalent cost was verified on holyagent-web-r2: tokens times the Opus 5.6 rows of the price table give the recorded $10.95; both arms wrote the main conversation cache at the 1-hour lifetime, so the comparison is fair."
-    ]
+    ],
+    "baseline": {
+      "summary": "Round 2026-12-web-5 at holyagent 29f3435, Opus 5.6, root effort high, 2 repeats, blind judge over 6 builds: holyagent 827 at $10.07 (207 turns, 45 min), holyagent-sonnet 823 at $11.10, baseline 764 at $9.24 (285 turns, 36 min). HolyAgent is +63 points and +9% cost; 0 of 4 HolyAgent runs launched a specialist.",
+      "evidence": "round 2026-12-web-5 judge/scores.json and metrics.json",
+      "sha": "29f343571f851a82c6993e6a06d94f71bab090f5",
+      "revision": 2,
+      "at": "2026-12-22T12:07:36.711Z"
+    }
   },
   "createdAt": "2026-12-21T17:19:53.886Z"
 }
