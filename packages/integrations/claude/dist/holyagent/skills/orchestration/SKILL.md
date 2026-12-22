@@ -68,7 +68,9 @@ The tier sets the model and fits a kind of work:
 
 - `light` takes bounded work whose result is easy to check: finding a fact or a file, a specified mechanical edit at listed sites (a rename or codemod, data, list or count corrections, conflicts in tests or generated files), a gate run, a build, a screenshot capture, a check of work against stated requirements.
 - `default` takes ordinary work that needs judgment: implementing a feature, integrating components, debugging an unknown cause, code, test, security and artifact reviews, research across sources, tracing a behavior, visual work.
-- `heavy` is for work that really needs it: a design with trade-offs across several components, a subtle cross-cutting bug that `default` could not resolve, a review where a miss would be costly. Start on `default` and move up when the evidence shows it falls short, not out of caution.
+- `heavy` is for work that really needs it: a design with trade-offs across several components, a subtle cross-cutting bug that `default` could not resolve, a review where a miss would be costly, an open-ended performance target (below). Start on `default` and move up when the evidence shows it falls short, not out of caution.
+
+Performance work is the exception and starts by how open it is: `heavy` for an open-ended target (a time or size to beat with no known approach, a search for new approaches, a hard trade-off), `default` or `light` for a known approach (a stated optimization, a mechanical change at listed sites, measuring), and up or down from there on what its trials show.
 
 The agent and tier `assignment dispatch` prints are the launch default. Launch above that tier only for a heavy case above or a `default` attempt that fell short, never from caution alone, and record the reason before the launch with `holyagent-cli assignment raise <id> --reason "<why>"`; when a launch goes up with none recorded, the launch hook tells you, so record it or relaunch the printed agent. Work that fits `light` goes to `light` agents (a tier below the printed one needs no reason): gate runs, captures, checks against stated requirements, bounded lookups and mechanical edits.
 

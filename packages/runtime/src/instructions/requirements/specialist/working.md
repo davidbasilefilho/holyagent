@@ -1,2 +1,2 @@
 - R-S-CHECK: Run the project's real checks now on the reported tree and report each as command, exit code and counts, naming any not run. Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI (R-CI-OVER-LOCAL): report them as left to CI and run locally only the targeted tests of what the role changed.
-- See: R-S-REVIEW-FILE
+- See: R-S-REVIEW-FILE, R-CHECK-PROPORTION

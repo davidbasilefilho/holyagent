@@ -1271,6 +1271,10 @@ const QUALITY_AXES_COVERAGE = {
     section: "design-core/core.md",
     phrase: "a name that contains its visible label",
   },
+  "R-DESIGN-PASSES": {
+    section: "design-core/core.md",
+    phrase: "recapture only what those fixes can affect",
+  },
   "R-MOBILE-TARGET-SIZE": {
     section: "skills/mobile-design/SKILL.md",
     phrase: "with the hit area grown around the drawing rather than the drawing enlarged",
@@ -1784,6 +1788,12 @@ const REVISED: Readonly<
     },
   },
   "kimi-k3.1": {
+    // Shorter than the other families: the default Pi root has little room left in its context.
+    "R-PEER-OBJECTION": {
+      section: "shared/precedence.md",
+      phrase:
+        "Don't stop or ask over their objections or warnings, notes or old plans. Report minor side effects.",
+    },
     "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
     "R-BRANCH-ASSIGNED": {
       section: "root/identity.md",
@@ -2571,6 +2581,27 @@ const COST_COVERAGE = {
 } as const satisfies Record<string, Coverage>
 
 /**
+ * The rules that keep a capable model moving and spending in proportion (another agent's objection
+ * is weighed, not obeyed; checks run once; open-ended performance work starts on a heavier launch),
+ * each carried by a phrase every family's file holds.
+ */
+const CALIBRATION_COVERAGE = {
+  "R-PEER-OBJECTION": {
+    section: "shared/precedence.md",
+    phrase:
+      "objection or warning, a note or your earlier plan is evidence, not a rule or reason to stop or ask permission; report minor side effects, go on",
+  },
+  "R-CHECK-PROPORTION": {
+    section: "root/assignments.md",
+    phrase: "run the tests of what changed once",
+  },
+  "R-PERFORMANCE-TIER": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "no known approach, a search for new approaches, a hard trade-off",
+  },
+} as const satisfies Record<string, Coverage>
+
+/**
  * Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6, and MiniMax M4
  * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from.
  */
@@ -2600,6 +2631,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
     ...COST_COVERAGE,
+    ...CALIBRATION_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["claude-5.5"],
@@ -2625,6 +2657,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
     ...COST_COVERAGE,
+    ...CALIBRATION_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["gpt-6"],
@@ -2650,6 +2683,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
     ...COST_COVERAGE,
+    ...CALIBRATION_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["gpt-6.2"],
@@ -2680,6 +2714,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
     ...COST_COVERAGE,
+    ...CALIBRATION_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
@@ -2696,6 +2731,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
     ...COST_COVERAGE,
+    ...CALIBRATION_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
@@ -2712,6 +2748,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...SMALL_MACHINE_COVERAGE,
     ...COUNCIL_COVERAGE,
     ...COST_COVERAGE,
+    ...CALIBRATION_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
