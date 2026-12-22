@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Round 2026-12-web-6 on dev 7e88af911, first repeat judged blind: holyagent 765 at $14.21, baseline 730 at $9.82. The gap is under 50, so the second repeat of both is running. Session audit so far: no agent was used, three skills loaded, 23 of 69 calls came after the pages were built and part of them ran a general tester several times; more code and more captures than the baseline. The 400000-token compaction window is cost-neutral and stays. Open PR #441 (work branch feat/visual-check-scope) sizes the behavior checks and has the first desktop view counted; it merges only after a round on it does not lower the score. Next: judge the second repeat, run a round on the PR branch, then the dev to main release PR, which waits for approval.",
+  "status": "web-6 judged blind with both repeats: holyagent mean 741 at about $12.54, baseline mean 727 at about $9.85, so the score gap is noise and the cost is higher. PR #441 (green, held) is being measured in round web-7: its first run cost $9.60 with 61 captures; the second is running. Next: judge web-7 blind, merge #441 into dev only if the score does not drop, export web-5 to web-7, finish the session audit.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
