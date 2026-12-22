@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Merged into dev: #430 (three 5.6 rules, claude-5.6 guide, wider R-PEER-OBJECTION), #431 (capture in passes) and #432 (judges write notes.md, benchmark composes report.md). In flight: claude-5.6 family that inherits claude-5.5 (assignment-0mxyp4out-6m7o, branch feat/claude-5-6-family); Pi session context (assignment-0mxyomwlj-hdsb, branch fix/pi-context-budget, review findings B1 to B3 being restored, PR not open yet); blind re-judge of web-5 (assignment-0mxynzz16-wxcf). Next: once the judge is done, a benchmark round on dev with the claude-5.6 family measures cost below and score above the baseline. Root effort stays high.",
+  "status": "Merged into dev: #430, #431, #432. Open: #433 (Pi session context fits its budget in all five families) and #434 (claude-5.6 family inheriting claude-5.5), both merge into dev when green. Web-5 judged blind twice, means over two repeats: holyagent 827 then 807, holyagent-sonnet 823 then 832, baseline 764 both times; API-equivalent cost 10.07, 11.10 and 9.24 USD. Running: control round 2026-12-web-5-opus55 (Opus 5.5 at the web-5 commit) to tell whether the missing delegation comes from the model or the instructions. Next: a round on dev after #433 and #434 measures cost below and score above the baseline; the four requirements that may add calls (R-DESIGN-SCALE, R-ROOT-NO-PROBE, R-DEVSERVER, R-RC) wait for that measurement before a proposal. Root effort stays high.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
