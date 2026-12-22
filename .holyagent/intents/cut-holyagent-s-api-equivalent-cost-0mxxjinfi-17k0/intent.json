@@ -10,7 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Round 2026-12-web-5 judged blind over both repeats (scores.json final, unblinded; two unmeasured phrases struck). Means per condition (score, API-equivalent cost, turns, wall): holyagent 827, $10.07, 207, 45 min; holyagent-sonnet 823, $11.10, 208, 56 min; baseline 764, $9.24, 285, 36 min. No HolyAgent run launched a specialist (4 of 4), so the Sonnet arm measured run-to-run noise only. Blocker: auto mode denied writing judge/report.md three times (Deception or Mistreatment of Humans), even after the maintainer approved it; export waits. In progress on branch feat/opus-5-6-guidance: routing data refresh with Opus 5.6 and Sonnet 5.6 to set the root effort, then the approved instruction lines (independent thinking, proportional checking, performance work on the heavy tier).",
+  "status": "web-5 recorded (holyagent 827 / $10.07 / 207 turns; sonnet-builders 823; baseline 764 / $9.24 / 285 turns); judge report.md blocked by auto mode (three denials). Root effort: primary data read 2026-12-22 (FrontierCode 2.0, Claude Code harness): Opus 5.6 xhigh 57.6, low 56.2, medium 56.0, high 55.7, max 56.0, so the heavy rule (cheapest within 2 points of the best, no low) picks medium; Sonnet 5.6 xhigh 52.1 vs high 49.5 keeps xhigh. MyPriors general index: Opus 5.6 medium 58.9, high 61.2, xhigh 62.0. Round 2026-12-web-6-medium (same commit, effort medium) running to confirm before changing ROOT_EFFORTS. Routing refresh blocked: artificialanalysis.ai answers 403 to headless Chromium (200 to curl). Writer assignment-0mxymzqi9-k33s adding the three approved instruction lines (performance heavy adaptively).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
