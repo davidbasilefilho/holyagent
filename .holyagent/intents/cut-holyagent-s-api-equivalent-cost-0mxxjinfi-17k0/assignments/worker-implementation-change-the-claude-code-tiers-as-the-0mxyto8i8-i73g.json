@@ -10,7 +10,7 @@
   },
   "slug": "change-the-claude-code-tiers-as-the",
   "objective": "Change the Claude Code tiers as the maintainer decided on 2026-12-22, in one consistent step through code, agent files, instructions, tests and docs: light = Sonnet 5.6 at low, default = Opus 5.6 at low, heavy = Opus 5.6 at high; Haiku 5.5 leaves the tiers. The root keeps Opus at high and Sonnet at xhigh. He also asked: 'as instruções usadas em cada agente têm que ser baseadas na família de instruções que usam'. The data is already on this branch (section E13 of docs/reference/routing-evidence.md, estimated on the publishers' scale): Opus 5.6 low 63.2 at $0.0126 per task on the plan, high 64.2 at $0.0192, xhigh 65.6 at $0.0303; Sonnet 5.6 low 52.2 at $0.0066, xhigh 62.1 at $0.0336; Haiku 5.5 xhigh 37.9 at $0.0142.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/core/src/domain/route.ts: TIER_MODELS, a default effort per tier (low, low, high) in place of the single BASE_AGENT_EFFORT, `low` in the route Effort schema, every role's effort, and the comments. Two tiers now share a model, so nothing may recover a tier from a model alias (tierOfModel); keep 'haiku' decodable, because existing records hold it.",
     "launch.ts, council/members.ts, selection.ts and whatever else reads those values: a launch with no effort is recorded at its tier's own effort.",
@@ -76,7 +76,57 @@
     "tier": "heavy",
     "kind": "writer",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-22T14:51:56.817Z"
+    "startedAt": "2026-12-22T14:51:56.817Z",
+    "finishedAt": "2026-12-22T15:35:50.441Z"
+  },
+  "result": "result: The Claude Code tiers now run light = Sonnet at low, default = Opus at low and heavy = Opus at high, in code, built agents, instructions, tests, evidence page, docs and script comments. One thing to decide: a Pi or Codex launch that passes no effort is now recorded as `low` (see questions).\nchanged: in the feat/routing-5-6-evidence work tree, uncommitted. The full list is under `changed-paths`.\nchecks: all run in the work tree.\n- `bun test <every changed test file + agent-usage, screen, store, plan, hook, budget, assignment-edit, readiness, workflow-check, cli/report, pi/journal, claude hooks>` -> exit 0, 1297 pass, 0 fail, 26 files\n- `bun check` -> exit 0, no type errors in 1,102 files\n- `bun lint <changed .ts files>` -> exit 0\n- `bunx --no-install mise run build` -> exit 0. Only tests and docs/guide/state.md changed after it.\n- An earlier wider run (56 files: the runtime Pi and Codex suites, instructions, coverage, requirements, core) -> 1422 pass, 1 fail. The failure was an old Claude expectation in pi-reports-e2e.test.ts; it is updated and passes in the final run.\n- Not completed: two attempts at the other test files that mention launches or models hit my 580 s limit, so about 125 files were not all run. The failures seen were three old expectations, now updated and passing, and the designbench one under notes. The full suite is left to CI.\nblockers: none\nquestions: How should a Pi or Codex launch that passes no effort be recorded? The record takes its model and effort from Claude's route table on every host, so it now says `opus`/`low` where it said `sonnet`/`xhigh`. Neither is what Pi or Codex ran. Pi and Codex dispatch and routes are unchanged. I updated the expectation in packages/integrations/pi/tests/launch-record.test.ts to `low`. The proper fix is to record the host's own route, which changes the record contract, so I left it to you.\nnotes:\n- Commit the regenerated dist together with the sources: the build changes tracked files and adds untracked chunks under packages/integrations/claude/dist, and it also changes packages/integrations/pi/dist.\n- Reviewer.security still dispatches on default, while the skill says to start a security-relevant review on heavy, so each one needs an `assignment raise` reason. Routing that role to heavy would remove the step; that is your decision.\n- With the root run on Sonnet through ANTHROPIC_DEFAULT_OPUS_MODEL, the default agents now move to Sonnet too, at `low`. usage.md says so.\n- For Opus 5.5 as root, the evidence rule says xhigh while setup writes high. The page reports it and the setting is unchanged.\n- The claude-5.5 orchestration skill got the tier and effort facts but keeps its fan-out order, because the maintainer limited the delegation change to the 5.6 family. No shipped agent uses 5.5 text now except as the base of 5.6.\n- packages/designbench/tests/run-facts.test.ts failed once in a shared `bun test` process (\"No renderer found\", from the opentui JSX runtime) and passes alone (7 pass). This change does not touch that package. I did not test it on the base.\n- I made many edits with small replacement scripts rather than Edit, and read the instruction, agent and evidence changes back in the diff. I stopped one leftover test run of my own.\n- Diffs for the reviewer: /tmp/claude-0/s/524566509227/scratchpad/tiers-source.diff (40 files, no dist) and /tmp/claude-0/s/524566509227/scratchpad/tiers-full.diff (with dist and new files).\nevidence:\n1: The built agent files read `sonnet`/`low` (light), `opus`/`low` (default) and `opus`/`high` (heavy), and the root `opus`/`high`. `familyOfModel` in packages/integrations/claude/src/files.ts picks the text by model (sonnet and opus: 5.6, haiku: 5.5). plugin.test.ts checks all of this, aliases included, and passes.\n2: `launchProfile` in packages/core/src/domain/launch.ts falls back to `TIER_EFFORTS`. launch-record.test.ts covers low/low/high for launches without an effort and decodes an old record that holds `haiku`; it passes.\n3: `git diff --stat` is empty for packages/core/src/pi/codex, packages/core/src/setup and packages/core/src/config. The runtime Pi and Codex suites passed in the wider run, apart from the Claude expectation named above. The root efforts are asserted in routing-evidence.test.ts. The exception is the recorded fallback effort under questions.\n4: R-TIERS, R-ROUTE and R-EFFORT, both orchestration skills, the agent descriptions, the `assignment raise` note and the launch hook message were changed together and say the same thing: start at the printed effort; go up when the work is open-ended, a miss is costly or an attempt fell short; heavy is default's model with more thought. The coverage, requirements and plugin tests pass. The remaining conflict is in root text I do not own (last label).\n5: routing-evidence.test.ts checks that each `TIER_EFFORTS` value equals the effort `tierChoice` derives from the E13 index and E2 cost, and that the page matches its generated tables. Targeted tests, `bun check` and `bun lint` exit 0.\nchanged-paths:\n  packages/core/src: domain/route.ts, domain/launch.ts, domain/directive.ts, domain/lifecycle.ts, council/members.ts, routing/selection.ts, pi/role-evidence.ts\n  packages/integrations: claude/src/agents.ts, claude/src/files.ts, claude/tests/plugin.test.ts, pi/tests/launch-record.test.ts, generated claude/dist and pi/dist\n  packages/runtime/src: cli/assignment.ts, cli/agent-launch.ts, instructions/coverage.ts, and skills/orchestration/SKILL.md under instructions/claude-5.5, instructions/claude-5.6 and instructions/requirements\n  packages/runtime/tests: cli, council-members, council-output, council-run, directive, launch-record, lifecycle, pi-reports-e2e, route, routing-dispatch, routing-evidence, routing-quality (.test.ts)\n  scripts/benchmark: conditions.ts, main.ts, schema.ts (comments only)\n  docs: guide/routing.md, guide/state.md, guide/usage.md, maintain/benchmark.md, maintain/development.md, pi/claude-parity.md, reference/decisions.md, reference/routing-evidence.md\nchecks-run: final targeted tests exit 0 (1297 pass, 0 fail); `bun check` exit 0; `bun lint` on the changed .ts files exit 0; `mise run build` exit 0; `bun fmt --no-script` run on the changed files. Full suite and repo-wide validation left to CI.\ntext-I-would-change-elsewhere:\n  packages/runtime/src/instructions/claude-5.5/root/context.md:7 (check whether claude-5.6 overrides it) and requirements/root/context.md:11 (R-ROOT-NO-PROBE) still send every probe, harness or data check to a light Worker.operations or Worker.validation. That contradicts the approved rule to delegate only when it repays opening another agent.\n  The claude-5.5 instruction-writing skill (lines 8 and 15) still cites Haiku 5.5 guidance, which no tier runs now; optional trim.\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Diff read: tiers, efforts, family by model, records with haiku decode; Pi and Codex routes unchanged. I moved Reviewer.security to heavy so dispatch and the skill agree. Targeted tests, type check, lint and build pass",
+    "criteria": [
+      {
+        "criterion": "The built Claude agents run the decided model and effort per tier, and each one's text comes from its model's family",
+        "support": "The built agent files read `sonnet`/`low` (light), `opus`/`low` (default) and `opus`/`high` (heavy), and the root `opus`/`high`. `familyOfModel` in packages/integrations/claude/src/files.ts picks the text by model (sonnet and opus: 5.6, haiku: 5.5). plugin.test.ts checks all of this, aliases included, and passes."
+      },
+      {
+        "criterion": "A launch without an effort is recorded at its tier's effort, and records that hold haiku still decode",
+        "support": "`launchProfile` in packages/core/src/domain/launch.ts falls back to `TIER_EFFORTS`. launch-record.test.ts covers low/low/high for launches without an effort and decodes an old record that holds `haiku`; it passes."
+      },
+      {
+        "criterion": "Pi and Codex routes and the root's effort are unchanged",
+        "support": "`git diff --stat` is empty for packages/core/src/pi/codex, packages/core/src/setup and packages/core/src/config. The runtime Pi and Codex suites passed in the wider run, apart from the Claude expectation named above. The root efforts are asserted in routing-evidence.test.ts. The exception is the recorded fallback effort under questions."
+      },
+      {
+        "criterion": "The delegation, tier and effort guidance agrees across the requirement, the skill, the agent descriptions and the text dispatch prints",
+        "support": "R-TIERS, R-ROUTE and R-EFFORT, both orchestration skills, the agent descriptions, the `assignment raise` note and the launch hook message were changed together and say the same thing: start at the printed effort; go up when the work is open-ended, a miss is costly or an attempt fell short; heavy is default's model with more thought. The coverage, requirements and plugin tests pass. The remaining conflict is in root text I do not own (last label)."
+      },
+      {
+        "criterion": "Tests lock the derived efforts to the data, and the targeted tests, bun check and bun lint on the changed files pass",
+        "support": "routing-evidence.test.ts checks that each `TIER_EFFORTS` value equals the effort `tierChoice` derives from the E13 index and E2 cost, and that the page matches its generated tables. Targeted tests, `bun check` and `bun lint` exit 0."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "changed-paths",
+        "support": "packages/core/src: domain/route.ts, domain/launch.ts, domain/directive.ts, domain/lifecycle.ts, council/members.ts, routing/selection.ts, pi/role-evidence.ts; packages/integrations: claude/src/agents.ts, claude/src/files.ts, claude/tests/plugin.test.ts, pi/tests/launch-record.test.ts, generated claude/dist and pi/dist; packages/runtime/src: cli/assignment.ts, cli/agent-launch.ts, instructions/coverage.ts, and skills/orchestration/SKILL.md under instructions/claude-5.5, instructions/claude-5.6 and instructions/requirements; packages/runtime/tests: cli, council-members, council-output, council-run, directive, launch-record, lifecycle, pi-reports-e2e, route, routing-dispatch, routing-evidence, routing-quality (.test.ts); scripts/benchmark: conditions.ts, main.ts, schema.ts (comments only); docs: guide/routing.md, guide/state.md, guide/usage.md, maintain/benchmark.md, maintain/development.md, pi/claude-parity.md, reference/decisions.md, reference/routing-evidence.md"
+      },
+      {
+        "label": "checks-run",
+        "support": "final targeted tests exit 0 (1297 pass, 0 fail); `bun check` exit 0; `bun lint` on the changed .ts files exit 0; `mise run build` exit 0; `bun fmt --no-script` run on the changed files. Full suite and repo-wide validation left to CI."
+      },
+      {
+        "label": "text-I-would-change-elsewhere",
+        "support": "packages/runtime/src/instructions/claude-5.5/root/context.md:7 (check whether claude-5.6 overrides it) and requirements/root/context.md:11 (R-ROOT-NO-PROBE) still send every probe, harness or data check to a light Worker.operations or Worker.validation. That contradicts the approved rule to delegate only when it repays opening another agent.; The claude-5.5 instruction-writing skill (lines 8 and 15) still cites Haiku 5.5 guidance, which no tier runs now; optional trim."
+      }
+    ]
+  },
+  "usage": {
+    "input": 64,
+    "cacheRead": 5595322,
+    "cacheWrite": 469053,
+    "output": 65068,
+    "calls": 31,
+    "apiEquivalentUsd": 6.173104
   },
   "createdAt": "2026-12-22T14:51:56.817Z"
 }
