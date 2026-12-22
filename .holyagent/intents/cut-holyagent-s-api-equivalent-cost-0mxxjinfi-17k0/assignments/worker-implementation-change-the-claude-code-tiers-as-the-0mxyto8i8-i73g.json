@@ -1,0 +1,79 @@
+{
+  "id": "assignment-0mxyto8i8-i73g",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "routing engineer",
+    "kind": "writer",
+    "focus": "the Claude Code tiers"
+  },
+  "slug": "change-the-claude-code-tiers-as-the",
+  "objective": "Change the Claude Code tiers as the maintainer decided on 2026-12-22, in one consistent step through code, agent files, instructions, tests and docs: light = Sonnet 5.6 at low, default = Opus 5.6 at low, heavy = Opus 5.6 at high; Haiku 5.5 leaves the tiers. The root keeps Opus at high and Sonnet at xhigh. He also asked: 'as instruções usadas em cada agente têm que ser baseadas na família de instruções que usam'. The data is already on this branch (section E13 of docs/reference/routing-evidence.md, estimated on the publishers' scale): Opus 5.6 low 63.2 at $0.0126 per task on the plan, high 64.2 at $0.0192, xhigh 65.6 at $0.0303; Sonnet 5.6 low 52.2 at $0.0066, xhigh 62.1 at $0.0336; Haiku 5.5 xhigh 37.9 at $0.0142.",
+  "state": "Running",
+  "scope": [
+    "packages/core/src/domain/route.ts: TIER_MODELS, a default effort per tier (low, low, high) in place of the single BASE_AGENT_EFFORT, `low` in the route Effort schema, every role's effort, and the comments. Two tiers now share a model, so nothing may recover a tier from a model alias (tierOfModel); keep 'haiku' decodable, because existing records hold it.",
+    "launch.ts, council/members.ts, selection.ts and whatever else reads those values: a launch with no effort is recorded at its tier's own effort.",
+    "packages/integrations/claude/src: the family of an agent's text follows the model it runs, not the tier's name (opus and sonnet read claude-5.6, haiku would read claude-5.5), so a later tier change carries the family with it; and the agent descriptions, which say 'Runs on haiku' and that heavy is 'the strongest model', now say what differs: light is the cheaper model for bounded work, default and heavy are the same model and heavy thinks more. A description names the work first and stays as short as today's.",
+    "The effort and tier guidance of the orchestration skill in claude-5.6, and R-TIERS, R-ROUTE and any requirement it changes: a launch starts at the effort the dispatch prints and goes up when the work is open-ended, when a miss is costly, or when an attempt fell short; heavy is for more thought on the same model, so raising the effort of a default launch and choosing heavy are one decision, not two. Replace the standing order to fan out ('fan bounded pieces out to light agents in parallel', 'Work that fits light goes to light agents') with the maintainer's approved rule: delegate when the work is long enough or independent enough to repay opening another agent. When it is delegated and fits light, light is the tier. Keep security-relevant review and open-ended performance work on heavy. Families whose host has no tiers (Pi, Codex) keep their behavior and their text.",
+    "packages/core/src/pi/role-evidence.ts and the evidence page: add Opus 5.6 and Sonnet 5.6 to the dataset map and the root table; derive the Claude efforts from the index per effort of E13 (marked estimated): light and default step up only while a step buys at least the model's own best points per dollar, which gives low for both; heavy takes the cheapest effort within 2 points of the best up to xhigh, which gives high. Remove the pin for the Haiku light roles. State the tiers as the maintainer's decision of 2026-12-22 with these numbers, the cost caveat (Haiku's plan cost rose 12 to 15 times since 2026-12-14 with no reason on the page; at API prices Haiku still costs about half of Sonnet low per FrontierCode task), and that the arena boards have not been read again for the 5.6 models, so the visual roles rest on the coding index. Pi and Codex derivations do not change; if a shared helper changes for them, keep their results.",
+    "Docs that state the tiers or the floor 'no route uses low': docs/guide/routing.md, docs/guide/usage.md, docs/reference/decisions.md (add the decision, keep history), docs/reference/routing-evidence.md, docs/maintain/development.md, docs/pi/claude-parity.md and any other that names them. `low` is allowed for Claude Code only; Pi and Codex keep the medium floor.",
+    "The benchmark and ablation scripts where they name the tiers' models."
+  ],
+  "constraints": [
+    "Work only in /home/user/holyagent-routing (branch feat/routing-5-6-evidence). No commits, pushes or edits under .git or .holyagent.",
+    "Another writer is changing the claude-5.6 family in a different worktree: touch in packages/runtime/src/instructions only the orchestration skill (each family's own file only if its text must change), its requirements file, any requirement line that states tiers, models or launch effort, and the coverage table. Report anything else you would change there.",
+    "No change to the root's effort settings, to Pi or Codex routes, or to approval, denial or git rules.",
+    "The orchestration skill holds no benchmark numbers (a test checks it).",
+    "Run bun, bunx and mise from /tmp/claude-0/s/524566509227/scratchpad/bin (put it first on PATH). Run 'bunx --no-install mise run build' once at the end and the targeted tests of what you change; the full suite and repo-wide validation are left to CI. After regenerating the evidence page (UPDATE_ROUTING_EVIDENCE=1 bun test packages/runtime/tests/routing-evidence.test.ts) run bun fmt on it. bun fmt only as 'bun fmt --no-script <files>', never without files."
+  ],
+  "criteria": [
+    {
+      "text": "The built Claude agents run the decided model and effort per tier, and each one's text comes from its model's family",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A launch without an effort is recorded at its tier's effort, and records that hold haiku still decode",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Pi and Codex routes and the root's effort are unchanged",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The delegation, tier and effort guidance agrees across the requirement, the skill, the agent descriptions and the text dispatch prints",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests lock the derived efforts to the data, and the targeted tests, bun check and bun lint on the changed files pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "changed-paths",
+    "checks-run",
+    "text-I-would-change-elsewhere"
+  ],
+  "ownershipPaths": [
+    "packages/core",
+    "packages/runtime",
+    "packages/integrations",
+    "scripts",
+    "docs",
+    "plugins"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T14:51:56.817Z"
+  },
+  "createdAt": "2026-12-22T14:51:56.817Z"
+}
