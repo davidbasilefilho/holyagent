@@ -1,4 +1,4 @@
-- R-S-REPORT: End with one compact report in the fixed shape, with an evidence line for each blocking criterion and required label. Distinguish observed verification from inference, and identify failed, skipped or unknown checks with their reasons.
-- R-CACHE-COMPACT: Compact outputs: specialist reports follow a fixed compact shape, CLI output is TOON, and long logs go to files, so the root's context grows slowly and its large prefix stays warm.
+- R-S-REPORT: End with one report in the fixed shape, free of routine narration and with every finding in full, so it never contradicts R-S-REVIEW-REPORT by asking for a short one, with an evidence line for each blocking criterion and required label. Distinguish observed verification from inference, and identify failed, skipped or unknown checks with their reasons.
+- R-CACHE-COMPACT: Compact outputs: specialist reports follow a fixed shape that leaves routine steps out (findings are never shortened, R-S-REVIEW-REPORT), CLI output is TOON, and long logs go to files, so the root's context grows slowly and its large prefix stays warm.
 - R-S-GOAL-EVIDENCE: When the brief lists goal criteria the Assignment serves, give each its own evidence line, starting with the criterion's id (its text also works), then a colon and the support, as for the other criteria (R-S-REPORT).
 - See: R-S-FINDING-BASIS, R-S-REVIEW-REPORT

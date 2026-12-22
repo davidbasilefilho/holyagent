@@ -4,6 +4,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { withHostAudit } from "../packages/integrations/claude/src/generate.ts"
 import { generateStandalone } from "../packages/integrations/pi/src/standalone.ts"
 import { FAMILIES } from "../packages/runtime/src/instructions/families.ts"
 import {
@@ -173,10 +174,15 @@ describe("standalone skills on every host", () => {
     // Claude and Codex ship the text of their own family, so the same family is built for the
     // other generator: Pi's for Claude's text, and `standaloneSkillFiles` with the GPT-6.2 family
     // for Codex's.
-    const fromPi = await generateStandalone("claude-5.6")
+    // Claude Code ships its own prompt audit, so its copy alone names that one (`withHostAudit`).
+    const fromPi = withHostAudit(
+      (await generateStandalone("claude-5.6")).map(({ path, content }) => ({
+        path: path.slice(path.indexOf("/skills/") + "/skills/".length),
+        content,
+      })),
+    )
     const claudeFiles = claude.flatMap(({ files }) => files)
-    for (const { path, content } of fromPi) {
-      const skillPath = path.slice(path.indexOf("/skills/") + "/skills/".length)
+    for (const { path: skillPath, content } of fromPi) {
       if (!STANDALONE_SKILLS.includes(skillPath.split("/")[0] ?? "")) continue
       expect({ skillPath, text: withoutNote(content) }).toEqual({
         skillPath,

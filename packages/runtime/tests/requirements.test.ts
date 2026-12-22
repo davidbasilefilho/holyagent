@@ -297,8 +297,8 @@ describe("a family that inherits", () => {
     expect(familyFile("claude-5.6", "root/task-list.md")).toBe(
       join(folderOf("claude-5.6"), "root/task-list.md"),
     )
-    expect(familyFile("claude-5.6", "root/identity.md")).toBe(
-      join(folderOf("claude-5.5"), "root/identity.md"),
+    expect(familyFile("claude-5.6", "root/asking.md")).toBe(
+      join(folderOf("claude-5.5"), "root/asking.md"),
     )
     // Without a base, a missing file is the family's own to report.
     expect(familyFile("gpt-6", "root/absent.md")).toBe(join(folderOf("gpt-6"), "root/absent.md"))

@@ -1,6 +1,6 @@
 ## Report
 
-End with one compact report, answer first, no narration. It is your last message, in exactly this shape: <!-- K1, K7: shape and length stated -->
+End with one report, answer first, no narration, with every finding in full. It is your last message, in exactly this shape: <!-- K1, K7: shape and length stated -->
 
 ```
 result: <one line>

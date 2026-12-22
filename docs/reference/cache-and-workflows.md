@@ -8,7 +8,7 @@ The model never reasons about the prompt cache, its lifetime or cost. The design
 
 **Cache lifetimes.** `holyagent setup` writes `subagentPromptCacheTtl: "5m"` into your user settings (Claude Code 2.1.242 or later), which covers subagents, workflows and Claude Code's own helper requests, and the generated specialist files set no lifetime of their own, so your value wins. Specialists call the model back to back, so the dearer 1-hour cache write (Opus 5.5: $8 against $5 per million tokens) bought nothing in the audited run, where no specialist paused more than 266 seconds. The root waits between wakes and keeps the 1-hour cache Claude Code gives the main thread. Set `subagentPromptCacheTtl` to `"1h"` when you resume specialists after pauses of more than five minutes: the 1-hour write then saves a cold rewrite of the whole prefix. On Pi the extension keeps `PI_CACHE_RETENTION=long` for the root and drops the one-hour lifetime from each specialist's own Anthropic requests ([configuration](../pi/configuration.md)).
 
-**Compact outputs.** CLI output is TOON, `status`, `show` and `list` print one row per record, specialists end with a fixed compact report (`result`, `changed`, `checks`, `blockers`, `questions`, `notes`, then an `evidence:` block) and long logs go to files outside the repository. The root's large prefix therefore grows slowly and stays warm.
+**Compact outputs.** CLI output is TOON, `status`, `show` and `list` print one row per record, specialists end with a report in a fixed shape that leaves routine steps out (`result`, `changed`, `checks`, `blockers`, `questions`, `notes`, then an `evidence:` block) and long logs go to files outside the repository. The root's large prefix therefore grows slowly and stays warm.
 
 ## Workflows
 

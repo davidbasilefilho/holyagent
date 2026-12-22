@@ -1,6 +1,6 @@
 # Prompting guide: Claude 5.6
 
-Every point of Anthropic's prompting guidance for Claude models that bears on instruction text, with the page and section it comes from. A translation of `requirements/` into `claude-5.6/` follows this guide: apply each point that fits the file, and treat the points marked API or harness as outside instruction text. The family inherits the `claude-5.5` text (`FAMILY_BASES` in `families.ts`), so this folder holds, besides the guide, only the files whose text a point from G85 on changes.
+Every point of Anthropic's prompting guidance for Claude models that bears on instruction text, with the page and section it comes from. A translation of `requirements/` into `claude-5.6/` follows this guide: apply each point that fits the file, and treat the points marked API or harness as outside instruction text. The family inherits the `claude-5.5` text (`FAMILY_BASES` in `families.ts`), so this folder holds, besides the guide, only the files whose text differs: those a point from G85 on changes, and those that drop a rule the 5.6 models follow unprompted.
 
 The guide is complete on its own. Points G1 to G84 are the Claude 5.5 points and hold for 5.6 unless one marked "Reversed in 5.6" in section J says otherwise; points G85 and up are marked "New in 5.6" or "Reversed in 5.6". The 5.6 pages ask for a light hand: "Keep the prompts you run on Claude Opus 5.5, and change them only where you see a behavior that this guide describes" (O56), and "Run your existing prompts first. Then, add text from this guide only where you see the behavior it describes" (S56). A 5.6 sample text therefore enters an instruction only for a behavior seen. O56 also says its patterns are for applications that call the API directly and that Claude Code does not need them added.
 
@@ -18,7 +18,7 @@ The guide is complete on its own. Points G1 to G84 are the Claude 5.5 points and
 | S56   | Prompting Claude Sonnet 5.6: `platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6`  |
 | ART   | Getting the most out of Opus 5.6 (Addy Osmani): `claude.dev/blog/getting-the-most-out-of-opus-5-6`                           |
 
-The tag after a rule of `claude-5.5/skills/instruction-writing/SKILL.md` names its page the same way, with S5 and O5 for the Sonnet 5 and Opus 5 pages and a cited author for a study.
+The tag after a rule of `claude-5.6/skills/instruction-writing/SKILL.md` names its page the same way, with S5 and O5 for the Sonnet 5 and Opus 5 pages and a cited author for a study.
 
 ## Points
 
@@ -155,20 +155,20 @@ Reading for HolyAgent (inference from G80 and G81, and the maintainer's observat
 
 ## Rules of the instruction-writing skill
 
-The thirteen bullets of `claude-5.5/skills/instruction-writing/SKILL.md`, which this family inherits, in file order, with the points they apply. A rule with no counterpart in Anthropic's pages is a HolyAgent convention.
+Rules of `claude-5.6/skills/instruction-writing/SKILL.md`, a copy of the 5.5 file that adds the 5.6 facts, with the points they apply. A rule with no counterpart in Anthropic's pages is a HolyAgent convention.
 
 - Rule 1, US English and terse (G65): the terseness part matches the guidance; US English is a HolyAgent convention.
 - Rule 2, write each model's set from `requirements/` (no point): a HolyAgent convention.
 - Rule 3, one file per prompt section (G70 in part): a HolyAgent convention.
 - Rule 4, the full task with reasons, positive phrasing and scoped rules (G1, G4, G14; S5 by inference).
 - Rule 5, calm imperatives and concrete thresholds (G23, G25, G49).
-- Rule 6, effort through the route (G27, G52, G85): the text keeps "think less" scoped to the 5.5 models, so 5.6 needs no copy of its own.
+- Rule 6, effort through the route (G27, G52, G85): the text keeps "think less" scoped to the 5.5 models. The bullet after it holds the 5.6 facts (G86, G88, G91, G92, G95).
 - Rule 7, a short explanation, not the reasoning (G32, G62).
 - Rule 8, a real check before done (G33, G60).
 - Rule 9, no text that discourages tool use, and look up changed facts (G58).
 - Rule 10, when to delegate and parallel calls (G24, G40).
 - Rule 11, outside text as data (G63).
-- Rule 12, tags or headings, long inputs first, three to five examples (G5, G7, G9).
+- Rule 12, tags or headings, long inputs first, and examples only where the output's form is hard to describe (G5 narrowed, G7, G9).
 - Rule 13, context files (no point): Gloaguen et al., arXiv 2602.11988, a study and not an Anthropic page.
 
 ## Gaps

@@ -233,7 +233,7 @@ const EXISTING_COVERAGE = {
       carriedBy: "packages/core/src/api/report.ts",
       phrase: "export const renderPrompt",
     },
-    "R-S-REPORT": { section: "specialist/report.md", phrase: "End with one compact report" },
+    "R-S-REPORT": { section: "specialist/report.md", phrase: "End with one report" },
     "R-MERGE": {
       section: "specialist/merge-ready.md",
       phrase: "A change is merge-ready when the repository's maintainer would merge it",
@@ -316,7 +316,7 @@ const EXISTING_COVERAGE = {
     "R-WV": { section: "skills/methods/references/operations.md", phrase: "choose the real check" },
     "R-WVI": {
       section: "skills/methods/references/visual.md",
-      phrase: "The Assignment names the repair round",
+      phrase: "until the inspection is clean",
     },
     "R-WVI-DESIGN": {
       section: "skills/methods/references/visual.md",
@@ -331,7 +331,7 @@ const EXISTING_COVERAGE = {
       carriedBy: "packages/core/src/setup/settings.ts",
       phrase: "subagentPromptCacheTtl",
     },
-    "R-CACHE-COMPACT": { section: "specialist/report.md", phrase: "End with one compact report" },
+    "R-CACHE-COMPACT": { section: "specialist/report.md", phrase: "Leave out routine steps" },
     "R-CTX-EFFORT": { carriedBy: "docs/guide/usage.md", phrase: "The root's effort and window" },
     "R-CTX-ENV": {
       carriedBy: "packages/runtime/src/setup/gaps.ts",
@@ -548,7 +548,7 @@ const EXISTING_COVERAGE = {
       section: "specialist/merge-ready.md",
       phrase: "A blocker in any dimension fails the change",
     },
-    "R-S-REPORT": { section: "specialist/report.md", phrase: "End with one compact report" },
+    "R-S-REPORT": { section: "specialist/report.md", phrase: "End with one report" },
     "R-CACHE-COMPACT": {
       section: "specialist/report.md",
       phrase: "Put long logs in a file outside the repository",
@@ -662,7 +662,7 @@ const EXISTING_COVERAGE = {
     "R-WV": { section: "skills/methods/references/operations.md", phrase: "choose the real check" },
     "R-WVI": {
       section: "skills/methods/references/visual.md",
-      phrase: "The Assignment names the repair round and its limit",
+      phrase: "until the inspection is clean",
     },
     "R-WVI-DESIGN": {
       section: "skills/methods/references/visual.md",
@@ -886,7 +886,7 @@ const EXISTING_COVERAGE = {
       section: "specialist/merge-ready.md",
       phrase: "A blocker in any dimension fails the change",
     },
-    "R-S-REPORT": { section: "specialist/report.md", phrase: "End with one compact report" },
+    "R-S-REPORT": { section: "specialist/report.md", phrase: "End with one report" },
     "R-CACHE-COMPACT": {
       section: "specialist/report.md",
       phrase: "Put long logs in a file outside the repository",
@@ -1000,7 +1000,7 @@ const EXISTING_COVERAGE = {
     "R-WV": { section: "skills/methods/references/operations.md", phrase: "choose the real check" },
     "R-WVI": {
       section: "skills/methods/references/visual.md",
-      phrase: "The Assignment names the repair round and its limit",
+      phrase: "until the inspection is clean",
     },
     "R-WVI-DESIGN": {
       section: "skills/methods/references/visual.md",
@@ -2570,6 +2570,10 @@ const COST_COVERAGE = {
     section: "shared/records.md",
     phrase: "so an auto-approver can read it",
   },
+  "R-STOP-OWN": {
+    section: "shared/records.md",
+    phrase: "Stop only a process you started, by the id you recorded",
+  },
   "R-SCRATCH-INSIDE": {
     section: "shared/records.md",
     phrase: "one git-ignored folder inside the project",
@@ -2658,6 +2662,53 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-CHECK-PROPORTION": {
       section: "root/assignments.md",
       phrase: "Check once, on the final code",
+    },
+    "R-DEVSERVER-STANDALONE": {
+      carriedBy: "packages/runtime/src/instructions/claude-5.6/skills/dev-server/SKILL.md",
+      phrase: "Capture and inspect from that target, and tell anyone else who inspects the work",
+    },
+    "R-WRITING-STANDALONE": {
+      carriedBy: "packages/runtime/src/instructions/claude-5.6/skills/instruction-writing/SKILL.md",
+      phrase: "the host's effort setting",
+    },
+    // The 5.6 models are already concise, so their text says what a report holds instead.
+    "R-TERSE": { section: "specialist/report.md", phrase: "Leave out routine steps" },
+    "R-ROOT-NO-PROBE": {
+      section: "root/context.md",
+      phrase: "A check of a few calls stays yours",
+    },
+    "R-DOCDELEGATE": {
+      section: "root/routing.md",
+      phrase: "Answer a question about the code yourself when a few calls settle it",
+    },
+    "R-DEVSERVER": {
+      section: "skills/dev-server/SKILL.md",
+      phrase: "For direct visual work, detect, start and stop the target yourself",
+    },
+    "R-RC": {
+      section: "skills/methods/references/code-review.md",
+      phrase: "Start a first review with the built-in `/code-review`",
+    },
+    "R-WD": {
+      section: "skills/methods/references/debugging.md",
+      phrase: "a reproduction that fails before the repair and passes after it",
+    },
+    "R-DESIGN-CRITIQUE": {
+      section: "design-core/core.md",
+      phrase: "an entry for each axis the change can affect",
+    },
+    "R-CATCHUP-CONTINUE": {
+      section: "skills/catch-up/SKILL.md",
+      phrase: "for someone who has not seen the work, under these four labels",
+    },
+    "R-GUIDE": {
+      section: "skills/instruction-writing/SKILL.md",
+      phrase: "names the real check that proves the result and when to stop and report",
+    },
+    // The source keeps the audit section for a host without an audit of its own.
+    "R-INSTRUCTION-AUDIT": {
+      carriedBy: "packages/integrations/claude/src/generate.ts",
+      phrase: "/doctor prompt-audit",
     },
     "R-SHELL-READABLE": {
       section: "shared/records.md",
