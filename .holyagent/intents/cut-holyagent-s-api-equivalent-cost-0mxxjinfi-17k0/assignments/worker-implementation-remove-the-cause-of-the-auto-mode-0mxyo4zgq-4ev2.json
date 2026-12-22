@@ -1,0 +1,63 @@
+{
+  "id": "assignment-0mxyo4zgq-4ev2",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "benchmark tooling writer",
+    "kind": "writer"
+  },
+  "slug": "remove-the-cause-of-the-auto-mode",
+  "objective": "Remove the cause of the auto-mode denials of the benchmark judge's report, for good. What happened in round 2026-12-web-5 (read from the judge's transcript): the judge composed `judge/report.md` through a Python generator (`report.py`) whose prose held verification claims written in advance, some never measured (\"which I confirmed as a minor landmark gap\" for an axe finding it did not re-run, \"targets 40 px\", a trace size of \"6924 KB\" that was block rounding). The host's safety classifier denied that command as \"Deception or Mistreatment of Humans\", then denied twice more the scripted string replacements that changed those claims inside the generator and regenerated the report. The judge prompt (scripts/benchmark/prompts/judge-web-v6.md, the `judge/report.md` paragraph) asks the judge to compute every number in the report from scores.json, which is what pushes it to write a generator. The fix: the benchmark computes the numbers, and the judge writes only its own observations, once, directly. (1) The judge writes its prose to `judge/notes.md` with the file-writing tool: a `judge-report:` line, the `Verdict` line where the prompt asks for one, what each vision is, what it verified with each claim tied to a measurement or a trace frame it took, what it could not verify, the ranked defects per run, and, if it corrects a sentence, a `Corrections` list saying what changed and why. It writes no script that generates report text and puts no computed score in the notes. (2) A benchmark step composes `judge/report.md`: a computed section (the kit's tool line, one line per vision `A1 (mean 847)` and per run `Build A: mean 804 of 1000` from scores.json the way the prompt's step 9 counts them, the trace's recorded frame count and real byte size) followed by notes.md verbatim. Put it where the round already finishes judging (the judge-kit stop or export, whichever already owns the end of judging; read both) so no extra manual step is added, and keep `compare.ts`'s verdict and margin reading working. (3) Write the prompt change as judge-web-v7, keeping v6 as its own file, following how the repository bumped the earlier judge versions (find the version constant and its uses), and update docs/maintain/benchmark.md where it describes the report.",
+  "state": "Running",
+  "scope": [
+    "scripts/benchmark/ (judge-kit, export or wherever judging ends, prompts, scores helpers, their tests)",
+    "docs/maintain/benchmark.md"
+  ],
+  "constraints": [
+    "Follow AGENTS.md code rules: Effect for effects and errors, Effect Schema at data boundaries, Bun APIs, JSDoc on exports, a regression test for the fix.",
+    "Validation runs in CI; run locally only the targeted tests of the files you change (bun test on those files) plus `bun check --no-script`, `bun lint --no-script` and `bun fmt --check --no-script` on the changed files' package (Bun 1.5 and mise are at /tmp/claude-0/s/524566509227/scratchpad/bin; put it first on PATH).",
+    "Do not touch /root/holyagent-benchmark/ (a judge is working there now).",
+    "Make no git commits, checkouts or edits under .git/ or .holyagent/; report changed paths and write a diff to /tmp/claude-0/s/524566509227/scratchpad/judge-report.diff."
+  ],
+  "criteria": [
+    {
+      "text": "The judge prompt asks for prose in judge/notes.md written directly with the file tool, no report generator script, no computed scores, each verification claim tied to a measurement or frame, and corrections listed openly",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A benchmark step that already runs at the end of judging composes judge/report.md from scores.json (vision and run means), the trace (frames, real size), the tool line and notes.md, and compare still reads the verdict",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "judge-web-v7 is the new prompt version, v6 is kept, and the docs describe the new split",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Tests cover the composed report (numbers from a sample scores.json, notes appended verbatim, missing notes handled) and pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/maintain/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T12:17:00.554Z"
+  },
+  "createdAt": "2026-12-22T12:17:00.554Z"
+}
