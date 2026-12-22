@@ -9,7 +9,7 @@
   },
   "slug": "put-the-maintainer-s-analysis-method",
   "objective": "Put the maintainer's analysis method into the repository: for each model and reasoning effort, take the average cost per task, relate it to the score on each Coding Agent Index component, use an estimated curve only where a value was not measured, and compute the index by its current method (equal-weight mean of FrontierCode, Terminal-Bench and SWE-Atlas-QnA). His words: 'tem que pegar apenas o custo médio por tarefa por modelo e reasoning effort e relacionar com o score de cada fonte primária, usando uma curva estimada se necessário. e usar esses resultados e calcular usando a metodologia atual do coding agent index'. Today docs/maintain/routing-data-refresh.md (rule 2, 'No estimates', and rule 8), AGENTS.md ('Routing evidence'), primary-data.ts and packages/core/tests/routing-primary-data.test.ts forbid any estimate; that rule is replaced by this method. A working prototype is /tmp/claude-0/s/524566509227/scratchpad/curve-prototype.py (run: python3 <it> <dump dir> <csv dir>, with dump dir /tmp/claude-0/s/524566509227/scratchpad/routing-1425c and csv dir /tmp/claude-0/s/524566509227/scratchpad/routing-1425c-out, both from today's successful refresh, 2026-12-22). What it showed: AA's Coding Agent Index page now carries, per agent variant, each component's mean reward (evals[].mean.reward), so Opus 5.6 and Sonnet 5.6 are measured on all three components at all five efforts; no publisher lists either model on Terminal-Bench 4.1 or SWE-Atlas-QnA yet; Haiku 5.5 is measured by AA at max only.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Record AA's per-component scores per effort as their own rows with source and date, clearly told apart from the publishers' rows (a new CSV or a source column; choose the smaller change), read from the same dump the refresh already takes.",
     "A small module that computes, for a harness, model and effort, the three components and the index, each marked measured (publisher), measured (AA) or estimated, with one evaluator's scale per comparison: publishers' SWE-Atlas-QnA v1.1 reads about 1.24 times AA's, so the two are never mixed inside one index without the calibration the prototype uses.",
@@ -77,7 +77,57 @@
     "tier": "heavy",
     "kind": "writer",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-22T14:39:01.159Z"
+    "startedAt": "2026-12-22T14:39:01.159Z",
+    "finishedAt": "2026-12-22T14:51:19.256Z"
+  },
+  "result": "result: The index per effort, with marked estimates on the publishers' scale, is in the repository with its table, tests and docs. No route, tier, model or effort changed. All criteria are met; two stale texts outside my paths need a fix (notes).\n\nchanged: see `changed-paths` in the evidence.\n\nchecks (run on the final tree):\n- `bun test scripts/routing-data packages/core/tests/coding-index.test.ts packages/core/tests/routing-primary-data.test.ts packages/runtime/tests/routing-evidence.test.ts` plus `routing-quality.test.ts` -> 116 pass, 0 fail\n- `bun check <11 changed ts files>` -> exit 0, no type errors in 83 files\n- `bun lint <same files>` -> exit 0\n- `bun fmt --no-script --check <same files and the 3 docs>` -> exit 0\n- Left to CI: full suite, build, repo-wide validation.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Defect, outside my paths: `packages/core/src/pi/domains.ts:135` and `:141`.** The evidence strings hold old costs, and the evidence page generates its provider orders from them (page line 593).\n  - `$0.0228317 = 1,677 points per dollar` should be `$0.0211445 = 1,811`.\n  - `GLM-5.3-Flash $0.02 per task` should be `$0.13`.\n  - After the fix, regenerate with `UPDATE_ROUTING_EVIDENCE=1 bun test packages/runtime/tests/routing-evidence.test.ts`.\n- **Defect, outside my paths: `docs/guide/routing.md:49`.** It still says \"the index exists only at max\" and \"no proxy, estimate or interpolation\", which contradicts the new rule.\n- **For the next writer (Claude tiers):**\n  - The pin to remove is in `packages/runtime/tests/routing-evidence.test.ts`, \"each route's effort is the one the evidence derives, except the light roles, kept at xhigh against medium\".\n  - `DATASET` and `ROOT_MODELS` in `role-evidence.ts` do not hold the 5.6 models yet.\n  - By hand, today's near-tie rule on FrontierCode gives medium for an Opus 5.6 root (55.99, against 57.6 at xhigh), not high, and xhigh for Sonnet 5.6.\n- **Curve error, leaving one model out, in index points:** mean 2.54 and worst 13.23 with all three components on the curve; mean 2.04 and worst 9.99 as used, with FrontierCode measured. The worst case is GPT-6.2 Astra low in both.\n- **Output tokens as a second predictor: not kept, because the mean error rose.** It went from 2.54 to 2.60 (all three) and from 2.04 to 2.08 (as used). The worst case improved slightly, to 13.03 and 9.69. The page reports the means only.\n- **These errors cover the curve only.** Opus 5.6 and Sonnet 5.6 use the calibration instead, whose QnA ratio rests on three models: Fable 1.39, Opus 5.5 1.18, Sonnet 5.5 1.15 (mean 1.24). Haiku (1.83) is left out, and the page says so. Treat small gaps between the 5.6 values with care.\n- **Cost rise:** the data gives 1.9 to 4.6 times for Claude without Haiku, and 12.2 to 14.8 times for Haiku. The page therefore says \"about 2 to 4.6 times\" instead of the brief's \"2 to 4\", and that the source does not say why.\n- **GPT-6.1 Sol has no cost now.** That would stop the refresh guard, so the CSVs were built into a new folder, compared and copied, as the procedure allows. A rebuild from the dump reproduced the four given CSVs exactly.\n- **Opus 5.5 costs could not be compared by eye.** The visible text of its MyPriors page was an error, so they come from the page's embedded data. The evidence page says so.\n- **Existing 5.6 and MyPriors retry changes:** kept, with tests added. I moved the pause and retry into an exported `paced` function so it can be tested.\n- **Narrow tie-break:** Terra still beats Sol on cost at max, but only just ($0.0483 against $0.0510).\n\nevidence:\n1: met. `packages/core/tests/coding-index.test.ts` passes with these values, low to max. Opus 5.6: 63.2, 63.4, 64.2, 65.6, 65.6. Sonnet 5.6: 52.2, 55.8, 57.4, 62.1, 62.6. Both are marked estimated and name Terminal-Bench and SWE-Atlas-QnA. Haiku 5.5: 24.2, 28.5, 34.2, 37.9 estimated, then 43.68 measured at max. The generated table is under E13 in `docs/reference/routing-evidence.md`.\n2: met. `git status` shows no route, tier or settings file changed; under `packages/core/src/pi` only `role-evidence.ts` did. The routes the data would move are listed below and pinned by a test.\n3: met. I broke `coding-index.ts` in three ways, ran its 12 tests each time, then restored it (`cmp` clean). Estimate loses its mark: 7 fail. Estimate replaces a measured value: 7 fail. AA score used without calibration: 3 fail.\n4: met. `docs/maintain/routing-data-refresh.md` (rules 1, 2 and 8, \"The estimates\") and `docs/reference/routing-evidence.md` (E13) state the method, error and sources. The `AGENTS.md` \"Routing evidence\" bullet states the rule and the sources, and leaves the error figures to those two pages.\n5: met. 116 tests pass; `bun check`, `bun lint` and the format check on the changed files exit 0.\nchanged-paths: AGENTS.md; docs/maintain/routing-data-refresh.md; docs/reference/routing-evidence.md; packages/core/src/pi/role-evidence.ts; packages/core/src/routing/primary-data.ts; packages/core/src/routing/coding-index.ts (new); packages/core/src/routing/data/{components,index,cost,joined}.csv; packages/core/src/routing/data/aa-components.csv (new); packages/core/tests/coding-index.test.ts (new); packages/core/tests/routing-primary-data.test.ts; packages/runtime/tests/routing-evidence.test.ts; scripts/routing-data/{build,build.test,extract,guard,refresh}.ts. Full diff, new files included: /tmp/claude-0/s/524566509227/scratchpad/routing-5-6-evidence.diff\nchecks-run: the commands under `checks` above, plus the three temporary breaks under criterion 3.\nroutes-the-data-would-move: six Claude Code light roles on Haiku 5.5 (Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation). The rule now gives medium; they are kept at the shipped xhigh, because the step from medium to high buys 1,304 points per dollar, under Sonnet 5.5's best of 1,338. No Pi or Codex route moved with the new data. Worker.visual and Reviewer.visual on GPT-6.2 Sol keep their earlier pin (rule says medium, shipped xhigh). The Claude root rule still says xhigh for Opus 5.5 and Fable 5.2, where setup writes high, as before.\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Values match the prototype's publisher scale, estimates are marked, no route moved; 116 targeted tests pass and three deliberate breaks fail; the two stale texts it reported are fixed in the same commit",
+    "criteria": [
+      {
+        "criterion": "The index per effort of Opus 5.6 and Sonnet 5.6 comes out as the prototype's measured values and Haiku 5.5 below max is marked estimated",
+        "support": "met. `packages/core/tests/coding-index.test.ts` passes with these values, low to max. Opus 5.6: 63.2, 63.4, 64.2, 65.6, 65.6. Sonnet 5.6: 52.2, 55.8, 57.4, 62.1, 62.6. Both are marked estimated and name Terminal-Bench and SWE-Atlas-QnA. Haiku 5.5: 24.2, 28.5, 34.2, 37.9 estimated, then 43.68 measured at max. The generated table is under E13 in `docs/reference/routing-evidence.md`."
+      },
+      {
+        "criterion": "No shipped route, tier or root effort changes and the routes the new data would move are listed in the report",
+        "support": "met. `git status` shows no route, tier or settings file changed; under `packages/core/src/pi` only `role-evidence.ts` did. The routes the data would move are listed below and pinned by a test."
+      },
+      {
+        "criterion": "Tests fail when an estimate loses its mark, replaces a measured value or mixes the two scales",
+        "support": "met. I broke `coding-index.ts` in three ways, ran its 12 tests each time, then restored it (`cmp` clean). Estimate loses its mark: 7 fail. Estimate replaces a measured value: 7 fail. AA score used without calibration: 3 fail."
+      },
+      {
+        "criterion": "The refresh procedure, AGENTS.md and the evidence page state the method, its error and its sources",
+        "support": "met. `docs/maintain/routing-data-refresh.md` (rules 1, 2 and 8, \"The estimates\") and `docs/reference/routing-evidence.md` (E13) state the method, error and sources. The `AGENTS.md` \"Routing evidence\" bullet states the rule and the sources, and leaves the error figures to those two pages."
+      },
+      {
+        "criterion": "Targeted tests, bun check and bun lint on the changed files pass",
+        "support": "met. 116 tests pass; `bun check`, `bun lint` and the format check on the changed files exit 0."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "changed-paths",
+        "support": "AGENTS.md; docs/maintain/routing-data-refresh.md; docs/reference/routing-evidence.md; packages/core/src/pi/role-evidence.ts; packages/core/src/routing/primary-data.ts; packages/core/src/routing/coding-index.ts (new); packages/core/src/routing/data/{components,index,cost,joined}.csv; packages/core/src/routing/data/aa-components.csv (new); packages/core/tests/coding-index.test.ts (new); packages/core/tests/routing-primary-data.test.ts; packages/runtime/tests/routing-evidence.test.ts; scripts/routing-data/{build,build.test,extract,guard,refresh}.ts. Full diff, new files included: /tmp/claude-0/s/524566509227/scratchpad/routing-5-6-evidence.diff"
+      },
+      {
+        "label": "checks-run",
+        "support": "the commands under `checks` above, plus the three temporary breaks under criterion 3."
+      },
+      {
+        "label": "routes-the-data-would-move",
+        "support": "six Claude Code light roles on Haiku 5.5 (Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation). The rule now gives medium; they are kept at the shipped xhigh, because the step from medium to high buys 1,304 points per dollar, under Sonnet 5.5's best of 1,338. No Pi or Codex route moved with the new data. Worker.visual and Reviewer.visual on GPT-6.2 Sol keep their earlier pin (rule says medium, shipped xhigh). The Claude root rule still says xhigh for Opus 5.5 and Fable 5.2, where setup writes high, as before."
+      }
+    ]
+  },
+  "usage": {
+    "input": 56,
+    "cacheRead": 4791244,
+    "cacheWrite": 493982,
+    "output": 88923,
+    "calls": 26,
+    "apiEquivalentUsd": 6.688789
   },
   "createdAt": "2026-12-22T14:39:01.159Z"
 }
