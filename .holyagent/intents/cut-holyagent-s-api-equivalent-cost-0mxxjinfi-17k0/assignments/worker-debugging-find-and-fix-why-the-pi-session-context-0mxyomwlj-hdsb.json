@@ -1,0 +1,67 @@
+{
+  "id": "assignment-0mxyomwlj-hdsb",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Worker.debugging",
+  "role": {
+    "name": "Pi session-context debugger",
+    "kind": "writer"
+  },
+  "slug": "find-and-fix-why-the-pi-session-context",
+  "objective": "Find and fix why the Pi session context exceeds its budget and drops its status row for some instruction families. Reported measurement (a writer on another branch, inferred to hold on dev too, not yet run there): with packages/runtime/src/hooks/pi-context.ts the session context is over the 9400-character budget for minimax-m4 and glm-5.4 (about 9937), gpt-6 (about 12147) and gpt-6.2 (about 12025), and the status row is dropped; the default kimi-k3.1 path fits with about 11 characters to spare. First reproduce it on this branch (dev) with a test that measures each Pi family's assembled session context at the long install path the existing budget tests use, and read why the budget is 9400 and what the code does when it is exceeded (a deliberate fallback or a defect). Then fix it so every Pi family's context fits with its status row, choosing the least invasive correct fix: trim text that the session context repeats or that a family need not load at session start, or set per-family budgets if the budget's rationale (the comment, docs or git history) shows a single number was not meant to cover families with longer texts. Keep the behavior the dropped text carried; do not delete requirements. If the cause or the right fix needs a decision only the maintainer can make (for example raising the budget for everyone), stop and report the options with numbers.",
+  "state": "Running",
+  "scope": [
+    "packages/runtime/src/hooks/pi-context.ts and its tests",
+    "the Pi-loaded instruction text of the affected families, if trimming is the fix",
+    "generated output rebuilt by mise run build"
+  ],
+  "constraints": [
+    "Follow AGENTS.md code rules (Effect, Effect Schema, Bun APIs, JSDoc, a regression test for the fix).",
+    "Instruction text changes follow the repository's requirements skill (.claude/skills/requirements/SKILL.md): a family file changes only in line with its requirement and guide.md.",
+    "Validation runs in CI; run locally only the targeted tests (the pi-context, sessioncontext and budget tests and any instruction tests your change touches) and `bunx --no-install mise run build` (Bun 1.5 and mise at /tmp/claude-0/s/524566509227/scratchpad/bin; put it first on PATH).",
+    "Make no git commits, checkouts or edits under .git/ or .holyagent/; report changed paths and write a diff to /tmp/claude-0/s/524566509227/scratchpad/pi-budget.diff."
+  ],
+  "criteria": [
+    {
+      "text": "A test reproduces the over-budget context and dropped status row for the affected families on dev and fails before the fix",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Every Pi family's session context fits its budget with the status row present after the fix, with the budget's rationale respected and explained",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No requirement loses its translation; any trimmed text is either repeated elsewhere or not needed at session start, shown in the report",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Targeted tests pass and rebuilt output is included",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "reproduction",
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/hooks",
+    "packages/runtime/src/instructions",
+    "packages/integrations",
+    "packages/runtime/src/setup/codex"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T12:30:56.648Z"
+  },
+  "createdAt": "2026-12-22T12:30:56.648Z"
+}
