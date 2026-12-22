@@ -4,7 +4,7 @@ import { Effect } from "effect"
 
 import { CLAUDE_SKILLS } from "../../integrations/claude/src/agents.ts"
 import { ROUTES } from "../src/domain/route.ts"
-import { FAMILIES } from "../src/instructions/families.ts"
+import { FAMILIES, type Family } from "../src/instructions/families.ts"
 import {
   OWNED_SKILLS,
   skillFiles,
@@ -13,10 +13,14 @@ import {
   validateOwnedSkills,
 } from "../src/instructions/skills.ts"
 import { piSkillAccess } from "../src/pi/skills.ts"
+import { isClaude } from "./family-files.ts"
+
+const accessOf = (family: Family) =>
+  isClaude(family) ? CLAUDE_SKILLS : piSkillAccess(family, "/package")
 
 describe("owned skill routing", () => {
   test.each(FAMILIES)("maps every and only relevant skill for each role in %s", async (family) => {
-    const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/package")
+    const access = accessOf(family)
     const files = await Effect.runPromise(skillFiles(family, (source) => source))
     expect(() => validateOwnedSkills(files)).not.toThrow()
     for (const role of ROUTES.map((route) => route.roleTask)) {
@@ -36,7 +40,7 @@ describe("owned skill routing", () => {
   test.each(FAMILIES)(
     "has no router for the root, which learns the skills from the host's skill list, in %s",
     (family) => {
-      const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/package")
+      const access = accessOf(family)
       expect(skillRouter("root", access)).toBe("")
       for (const entry of OWNED_SKILLS) expect(entry.roles).not.toContain("root")
     },
@@ -45,7 +49,7 @@ describe("owned skill routing", () => {
   test.each(FAMILIES)(
     "routes hillclimb only to the roles and kinds that change or validate work, not to a reader, in %s",
     (family) => {
-      const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/package")
+      const access = accessOf(family)
       const hillclimb = access.reference("hillclimb")
       for (const role of ["Worker.validation", "writer", "visual"])
         expect(skillRouter(role, access)).toContain(hillclimb)
@@ -58,7 +62,7 @@ describe("owned skill routing", () => {
   test.each(FAMILIES)(
     "routes the platform design skills to the inspectors, which judge renders, in %s",
     (family) => {
-      const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/package")
+      const access = accessOf(family)
       const router = skillRouter("inspector", access)
       for (const name of ["web-design", "mobile-design", "desktop-design", "tui-design", "methods"])
         expect(router).toContain(access.reference(name))
@@ -68,7 +72,7 @@ describe("owned skill routing", () => {
   test.each(FAMILIES)(
     "tells a specialist to load a matching skill itself, without waiting for its brief, in %s",
     (family) => {
-      const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/package")
+      const access = accessOf(family)
       const router = skillRouter("Worker.visual", access)
       expect(access.load).toContain(SPECIALIST_SKILL_TIMING)
       expect(router).toContain(
@@ -87,7 +91,7 @@ describe("owned skill routing", () => {
   })
 
   test("rejects an unmapped skill and a missing mapped skill", async () => {
-    const files = await Effect.runPromise(skillFiles("claude-5.5", (source) => source))
+    const files = await Effect.runPromise(skillFiles("claude-5.6", (source) => source))
     expect(() =>
       validateOwnedSkills([...files, { path: "performance/SKILL.md", content: "" }]),
     ).toThrow("no routing map entry")

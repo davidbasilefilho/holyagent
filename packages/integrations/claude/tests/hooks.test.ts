@@ -25,7 +25,7 @@ import {
 import { BUNDLED_VERSION } from "../../../runtime/src/cli/version.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
 import { BASE_AGENTS, ROUTES } from "../../../runtime/src/domain/route.ts"
-import { ROOT_CORE } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
+import { ROOT_CORE } from "../../../runtime/src/instructions/claude-5.6/root-core.ts"
 import { PROCESS_TIMEOUT_MS, TELEMETRY_OFF } from "../../../runtime/tests/fixtures.ts"
 import { completeSetup } from "../../../runtime/tests/setup-fixture.ts"
 import { freshPlugin } from "./built.ts"

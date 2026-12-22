@@ -189,10 +189,10 @@ describe("skillCategories", () => {
 })
 
 describe("standaloneSkillFiles", () => {
-  const owned = Effect.runPromise(skillFiles("claude-5.5", generatedNote))
+  const owned = Effect.runPromise(skillFiles("claude-5.6", generatedNote))
 
   test("returns exactly the standalone skills", async () => {
-    const files = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+    const files = await Effect.runPromise(standaloneSkillFiles("claude-5.6", generatedNote))
     expect([...new Set(files.map(({ path }) => path.split("/")[0] ?? ""))].toSorted()).toEqual(
       [...STANDALONE_SKILLS].toSorted(),
     )
@@ -207,7 +207,7 @@ describe("standaloneSkillFiles", () => {
       ["Then load `babysit`.", "babysit"],
       ["Hand it to a specialist.", "specialist"],
     ] as const) {
-      const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+      const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.6", generatedNote))
       const files = standalone.map((file) =>
         file.path === "hillclimb/SKILL.md"
           ? { ...file, content: `${file.content}\n${leak}\n` }
@@ -219,7 +219,7 @@ describe("standaloneSkillFiles", () => {
   })
 
   test("lets a skill name a skill of its own plugin", async () => {
-    const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+    const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.6", generatedNote))
     const files = standalone.map((file) =>
       file.path === "web-design/SKILL.md"
         ? { ...file, content: `${file.content}\nStart the target with \`dev-server\`.\n` }
@@ -229,7 +229,7 @@ describe("standaloneSkillFiles", () => {
   })
 
   test("drops the HolyAgent-only text that the HolyAgent copy keeps, in each new standalone skill", async () => {
-    const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+    const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.6", generatedNote))
     const pick = (files: ReadonlyArray<{ path: string; content: string }>, skill: string) =>
       files.find(({ path }) => path === `${skill}/SKILL.md`)?.content ?? ""
     for (const [skill, holyagentOnly, standaloneOnly] of [
@@ -246,7 +246,7 @@ describe("standaloneSkillFiles", () => {
   })
 
   test("drops the HolyAgent-only text that the HolyAgent copy keeps", async () => {
-    const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+    const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.6", generatedNote))
     const hillclimb = (files: ReadonlyArray<{ path: string; content: string }>) =>
       files.find(({ path }) => path === "hillclimb/SKILL.md")?.content ?? ""
     expect(hillclimb(await owned)).toContain("intent baseline")

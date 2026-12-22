@@ -8,6 +8,7 @@ import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import { BASE_AGENTS } from "../../../runtime/src/domain/route.ts"
 import {
   DESIGN_CORE_PATH,
+  instructionsFile,
   type SkillFile,
   skillFiles,
   skillCategories,
@@ -19,10 +20,10 @@ import { TUI_BUNDLE, TUI_SOURCE } from "../../../runtime/src/setup/tui/files.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { agentFiles } from "./agents.ts"
 import {
+  CLAUDE_FAMILY,
   DIST_DIRECTORY,
   type GeneratedFile,
   generatedNote,
-  INSTRUCTIONS_DIRECTORY,
   jsonText,
   noteInFrontmatter,
   PLUGIN_NAME,
@@ -296,11 +297,11 @@ const setupSkill = async (): Promise<ReadonlyArray<GeneratedFile>> => {
  * The one source of the shared design core, relative to the repository root: the Claude family's
  * copy of the runtime's {@link DESIGN_CORE_PATH}.
  */
-export const DESIGN_CORE_FILE = `${INSTRUCTIONS_DIRECTORY}/${DESIGN_CORE_PATH}`
+export const DESIGN_CORE_FILE = instructionsFile(CLAUDE_FAMILY, DESIGN_CORE_PATH)
 
 /** The skills of the Claude family, from the runtime's shared skill generator. */
 const ownedSkills = (): Promise<ReadonlyArray<SkillFile>> =>
-  Effect.runPromise(skillFiles("claude-5.5", generatedNote)).then((files) => {
+  Effect.runPromise(skillFiles(CLAUDE_FAMILY, generatedNote)).then((files) => {
     validateOwnedSkills(files)
     return files
   })
@@ -325,7 +326,7 @@ const categoryPlugins = async (): Promise<{
   const categories = await Effect.runPromise(skillCategories())
   if (categories.some(({ name }) => name === PLUGIN_NAME))
     throw new Error(`a skill category cannot share the root plugin's name: ${PLUGIN_NAME}`)
-  const own = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+  const own = await Effect.runPromise(standaloneSkillFiles(CLAUDE_FAMILY, generatedNote))
   const categoryOf = (skill: string): string =>
     categories.find(({ skills: members }) => members.includes(skill))?.name ?? ""
   return {

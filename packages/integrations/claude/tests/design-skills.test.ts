@@ -15,8 +15,9 @@ import {
   MATERIALITY_MARKER,
   skillBody,
 } from "../../../runtime/src/instructions/skills.ts"
+import { familyPaths, isClaude, readFamily } from "../../../runtime/tests/family-files.ts"
 import { MATERIALITY_FILE } from "../src/agents.ts"
-import { INSTRUCTIONS_DIRECTORY } from "../src/files.ts"
+import { CLAUDE_FAMILY } from "../src/files.ts"
 import { DESIGN_CORE_FILE, generate } from "../src/generate.ts"
 import { field, ROOT } from "./built.ts"
 
@@ -35,11 +36,6 @@ const INSTRUCTION_FILES = (
   .toSorted()
 /** The instruction folder of a family, relative to the repository root. */
 const familyDirectory = (family: string) => `packages/runtime/src/instructions/${family}`
-/** The sources of a family folder, as paths relative to it. */
-const familySources = (family: string) =>
-  INSTRUCTION_FILES.filter((path) => path.startsWith(`${familyDirectory(family)}/`)).map((path) =>
-    path.slice(familyDirectory(family).length + 1),
-  )
 const materiality = read(MATERIALITY_FILE).trim()
 const core = Effect.runSync(
   embedMateriality(read(DESIGN_CORE_FILE), materiality, DESIGN_CORE_FILE).pipe(
@@ -137,7 +133,7 @@ describe("the platform design skills", () => {
 
   test("take the shared core from its one source file, which no skill source repeats", () => {
     for (const name of DESIGN_SKILLS) {
-      const source = read(`${INSTRUCTIONS_DIRECTORY}/skills/${name}/SKILL.md`)
+      const source = readFamily(CLAUDE_FAMILY, `skills/${name}/SKILL.md`)
       const markers = source.split("\n").filter((line) => line === DESIGN_CORE_MARKER)
       expect({ name, markers }).toEqual({ name, markers: [DESIGN_CORE_MARKER] })
       expect({ name, repeats: source.includes("### Focus expressive detail") }).toEqual({
@@ -161,7 +157,7 @@ describe("the platform design skills", () => {
     for (const name of DESIGN_SKILLS) {
       expect({
         name,
-        source: read(`${INSTRUCTIONS_DIRECTORY}/skills/${name}/SKILL.md`).includes(
+        source: readFamily(CLAUDE_FAMILY, `skills/${name}/SKILL.md`).includes(
           "Report only checks actually run",
         ),
       }).toEqual({ name, source: false })
@@ -258,10 +254,9 @@ describe("the materiality definition", () => {
         marker: file.content.split("\n").includes(MATERIALITY_MARKER),
       }).toEqual({ path: file.path, marker: false })
     for (const family of FAMILIES) {
-      const sources = familySources(family).filter((path) =>
-        read(`${familyDirectory(family)}/${path}`)
-          .split("\n")
-          .includes(MATERIALITY_MARKER),
+      const sources = familyPaths(family).filter(
+        (path) =>
+          path.endsWith(".md") && readFamily(family, path).split("\n").includes(MATERIALITY_MARKER),
       )
       expect({ family, sources: sources.toSorted() }).toEqual({
         family,
@@ -323,7 +318,7 @@ describe("the materiality definition", () => {
 describe("the rendered-design audit in every published skill", () => {
   for (const family of FAMILIES) {
     test(`${family} ships the audit, signature, dependency order and source credit on all four platforms`, () => {
-      const host = family === "claude-5.5" ? "claude" : "pi"
+      const host = isClaude(family) ? "claude" : "pi"
       for (const name of DESIGN_SKILLS) {
         const body = read(
           `packages/integrations/${host}/dist/${host === "claude" ? "holyagent/skills/" : `skills/${family}/`}${name}/SKILL.md`,
@@ -344,7 +339,7 @@ describe("the rendered-design audit in every published skill", () => {
 describe("the hover-diff and narrow-column checks in every published skill", () => {
   for (const family of FAMILIES) {
     test(`${family} asks every platform skill for distinct hover and pressed states and the web skill for a measured use of the desktop width`, () => {
-      const host = family === "claude-5.5" ? "claude" : "pi"
+      const host = isClaude(family) ? "claude" : "pi"
       const body = (name: string) =>
         read(
           `packages/integrations/${host}/dist/${host === "claude" ? "holyagent/skills/" : `skills/${family}/`}${name}/SKILL.md`,

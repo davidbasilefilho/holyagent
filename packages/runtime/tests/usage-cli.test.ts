@@ -263,7 +263,7 @@ describe("context through the CLI", () => {
     const meter = contextMeter(PI_ROOT_PLACEHOLDER)
     const text = renderMeterText(meter)
     const json = renderMeterJson(meter)
-    expect(text).toContain("claude-5.5 on claude:")
+    expect(text).toContain("claude-5.6 on claude:")
     expect(text).toContain("on pi:")
 
     expect(await full(["telemetry", "context"])).toEqual({

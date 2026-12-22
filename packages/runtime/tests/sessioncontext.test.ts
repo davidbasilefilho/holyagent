@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { readFileSync } from "node:fs"
-import { join } from "node:path"
+import { posix } from "node:path"
 
 import {
   bareContext,
@@ -12,7 +11,10 @@ import {
   sessionContext,
 } from "../src/cli/sessioncontext.ts"
 import { piContext } from "../src/hooks/pi-context.ts"
-import { ROOT_CORE, ROOT_CORE_FILES } from "../src/instructions/claude-5.5/root-core.ts"
+import { ROOT_CORE_FILES } from "../src/instructions/claude-5.5/root-core.ts"
+import { ROOT_CORE } from "../src/instructions/claude-5.6/root-core.ts"
+import { readFamily } from "./family-files.ts"
+
 const LONG = "Make every part of the system reliable and observable. ".repeat(40)
 
 const bigStatus = (intents: number, assignments: number) => ({
@@ -50,10 +52,7 @@ describe("the core of the root rules", () => {
 
   test("equals the text of its files joined as the root prompt joins them", () => {
     const joined = ROOT_CORE_FILES.map((name) =>
-      readFileSync(
-        join(import.meta.dir, "../src/instructions/claude-5.5/root", name),
-        "utf8",
-      ).trim(),
+      readFamily("claude-5.6", posix.join("root", name)).trim(),
     ).join("\n\n")
     expect(ROOT_CORE).toBe(joined)
   })
@@ -79,10 +78,7 @@ describe("the core of the root rules", () => {
     expect(core).not.toContain("boundary in Asking")
     // The launch steps moved to the root-internal orchestration skill, which the plugin offers
     // to every session, so a root with only the core still reaches them through its pointer.
-    const orchestration = readFileSync(
-      join(import.meta.dir, "../src/instructions/claude-5.5/skills/orchestration/SKILL.md"),
-      "utf8",
-    )
+    const orchestration = readFamily("claude-5.6", "skills/orchestration/SKILL.md")
     for (const part of [
       "Start a single specialist with Agent",
       "--follow-up-of",
@@ -255,10 +251,7 @@ describe("the rules block that ends the session context", () => {
   const status = { intents: [{ id: "intent-a", revision: 1, objective: "Ship it" }] }
 
   test("is a block of rules the core rules leave out, kept in its own instruction file", () => {
-    const file = readFileSync(
-      join(import.meta.dir, "../src/instructions/claude-5.5/session-reminder.md"),
-      "utf8",
-    )
+    const file = readFamily("claude-5.6", "session-reminder.md")
     expect(SESSION_REMINDER).toBe(file.trim())
     const rules = SESSION_REMINDER.split("\n").filter((line) => line.startsWith("- "))
     expect(rules.length).toBeGreaterThanOrEqual(1)

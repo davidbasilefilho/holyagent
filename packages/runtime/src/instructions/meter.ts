@@ -6,7 +6,7 @@ import {
 } from "../cli/sessioncontext.ts"
 import { PI_REMINDERS, piRootCore } from "../hooks/pi-context.ts"
 import { CODEX_PROJECT_DOC_BYTES, CODEX_ROOT_TEXT } from "../setup/codex/assets.ts"
-import { ROOT_CORE } from "./claude-5.5/root-core.ts"
+import { ROOT_CORE } from "./claude-5.6/root-core.ts"
 import type { Family, PiFamily } from "./families.ts"
 
 /**
@@ -140,7 +140,7 @@ export const contextMeter = (piRoot: string, claudeRoot?: string): ContextMeter 
     headroom: STATUS_HEADROOM,
     claudeRootFilled: claudeRoot !== undefined,
     rows: [
-      row("claude-5.5", "claude", [
+      row("claude-5.6", "claude", [
         ["root core", fill(ROOT_CORE)],
         ["takeover", fill(ROOT_TAKEOVER)],
         ["cloud identity", CLOUD_IDENTITY],

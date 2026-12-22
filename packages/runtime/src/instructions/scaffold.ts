@@ -6,6 +6,7 @@ import { Console, Effect } from "effect"
 import { toPosix } from "../domain/paths.ts"
 import {
   FAMILIES,
+  FAMILY_BASES,
   folderOf,
   INSTRUCTIONS_ROOT,
   isMirrored,
@@ -42,8 +43,9 @@ const createEmpty = (path: string): Effect.Effect<boolean, InstructionsError> =>
  * Copies the folder tree of `requirements/` under `root` into each folder of `families` as empty
  * files: every folder, and every mirrored Markdown file (see `isMirrored`) with the same path. It
  * adds the paths that are missing and touches nothing that exists, so running it again creates
- * nothing and a translated file keeps its content. Returns the files it created, as paths from
- * `root` in the order of the families and then of the requirements files.
+ * nothing and a translated file keeps its content. A family with a base is left out: the files it
+ * lacks are the base's, and an empty one would replace them. Returns the files it created, as paths
+ * from `root` in the order of the families and then of the requirements files.
  */
 export const scaffold = (
   root: string = INSTRUCTIONS_ROOT,
@@ -53,7 +55,7 @@ export const scaffold = (
     const { directories, files } = yield* listTree(folderOf(REQUIREMENTS_FOLDER, root))
     const mirrored = files.filter(isMirrored)
     const created: Array<string> = []
-    for (const family of families) {
+    for (const family of families.filter((name) => FAMILY_BASES[name] === undefined)) {
       const target = folderOf(family, root)
       const folders = ["", ...directories]
       for (const folder of folders) {

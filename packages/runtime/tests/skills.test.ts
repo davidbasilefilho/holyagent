@@ -71,6 +71,34 @@ describe("the skill files", () => {
   })
 })
 
+describe("the skill files of a family that inherits", () => {
+  test("take its own file over its base's, list the rest and name the file each came from", async () => {
+    const root = await makeRoot()
+    const base = join(root, "claude-5.5", "skills", "a")
+    await mkdir(join(base, "references"), { recursive: true })
+    await writeFile(join(base, "SKILL.md"), "---\nname: a\n---\nbase\n")
+    await writeFile(join(base, "references", "deep.md"), "deep\n")
+    const own = join(root, "claude-5.6", "skills", "a")
+    await mkdir(own, { recursive: true })
+    await writeFile(join(own, "SKILL.md"), "---\nname: a\n---\nown\n")
+
+    const files = await Effect.runPromise(skillFiles("claude-5.6", (source) => source, root))
+
+    expect(files.map(({ path, content }) => ({ path, content }))).toEqual([
+      {
+        path: "a/SKILL.md",
+        content:
+          "---\n# packages/runtime/src/instructions/claude-5.6/skills/a/SKILL.md\nname: a\n---\nown\n",
+      },
+      {
+        path: "a/references/deep.md",
+        content:
+          "<!-- packages/runtime/src/instructions/claude-5.5/skills/a/references/deep.md -->\ndeep\n",
+      },
+    ])
+  })
+})
+
 describe("stripCitations", () => {
   test("removes a comment after text with the spaces before it, and keeps the text around it", () => {
     expect(stripCitations("Run it. <!-- K5 --> Then stop.\nNext <!-- K6, K7 -->\n")).toBe(
