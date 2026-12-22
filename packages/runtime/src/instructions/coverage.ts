@@ -2440,7 +2440,7 @@ const SKILL_MOVES: Readonly<
     "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "A hook records a spawn" },
     "R-EFFORT": {
       section: "skills/orchestration/SKILL.md",
-      phrase: "Pass `effort` with each launch by how open-ended the task is",
+      phrase: "Start each launch at the agent and effort `assignment dispatch` prints",
     },
     "R-ROUTE": {
       section: "skills/orchestration/SKILL.md",
@@ -2448,7 +2448,7 @@ const SKILL_MOVES: Readonly<
     },
     "R-TIERS": {
       section: "skills/orchestration/SKILL.md",
-      phrase: "Launch above that tier only for a heavy case above",
+      phrase: "raising the effort of a `default` launch and choosing `heavy` are one decision",
     },
   },
   "gpt-6": {
@@ -2662,6 +2662,10 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-SHELL-READABLE": {
       section: "shared/records.md",
       phrase: "Run a short list of items as plain commands in the same call",
+    },
+    "R-ROUTE": {
+      section: "skills/orchestration/SKILL.md",
+      phrase: "long enough or independent enough to repay opening another agent",
     },
   },
   "gpt-6": {

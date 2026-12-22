@@ -196,9 +196,9 @@ export type TierRaise = typeof TierRaise.Type
 
 /**
  * Records why the Running Assignment's specialist launches above the tier `assignment dispatch`
- * printed: one of the heavy cases or a default attempt that fell short. It is bookkeeping for the
- * root, which gives the reason before the launch; a repeat replaces the earlier reason. Direct work
- * has no launch, and an Assignment that is not Running has nothing to launch.
+ * printed: the work is open-ended, a miss is costly or an attempt fell short. It is bookkeeping for
+ * the root, which gives the reason before the launch; a repeat replaces the earlier reason. Direct
+ * work has no launch, and an Assignment that is not Running has nothing to launch.
  *
  * @example
  *   raiseTier(project, id, {

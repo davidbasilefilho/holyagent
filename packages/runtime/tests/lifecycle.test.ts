@@ -28,7 +28,7 @@ describe("dispatch", () => {
     const result = ok(go([assignment()]))
     expect(result.assignment).toMatchObject({
       state: "Running",
-      specialist: { model: "sonnet", effort: "xhigh", startedAt: NOW },
+      specialist: { model: "opus", effort: "low", startedAt: NOW },
     })
     expect(result.assignments).toEqual([result.assignment])
     expect(result.directive).toMatchObject({ agent: "worker-implementation" })
@@ -138,8 +138,8 @@ describe("dispatch", () => {
     const result = ok(go([assignment({ followUpOf: "assignment-old" })]))
     expect(result.directive).toEqual({
       agent: "worker-implementation",
-      model: "sonnet",
-      effort: "xhigh",
+      model: "opus",
+      effort: "low",
     })
     expect(result.assignment.specialist).not.toHaveProperty("agentId")
     expect(result).not.toHaveProperty("registry")

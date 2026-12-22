@@ -2,9 +2,9 @@ import type { Assignment } from "./assignment.ts"
 import type { AgentHost } from "./host.ts"
 import {
   agentFor,
+  type AgentModel,
   type Effort,
   type IntendedLaunch,
-  type Model,
   routeFor,
   type ScreenForm,
 } from "./route.ts"
@@ -48,7 +48,7 @@ export const PI_WORKFLOW_AGENT_PREFIX = "pi-workflow:"
 /** How the root launches an Assignment: the agent, model and effort of a new specialist. */
 export interface Directive {
   readonly agent: string
-  readonly model: Model
+  readonly model: AgentModel
   readonly effort: Effort
 }
 

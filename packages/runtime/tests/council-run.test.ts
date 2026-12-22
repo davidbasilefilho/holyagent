@@ -276,9 +276,9 @@ describe.skipIf(process.platform === "win32")("assignment council run", () => {
       args: expect.arrayContaining([
         "-p",
         "--model",
-        "sonnet",
+        "opus",
         "--effort",
-        "xhigh",
+        "low",
         "--permission-mode",
         "plan",
         "--tools",

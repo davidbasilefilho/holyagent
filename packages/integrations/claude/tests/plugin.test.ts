@@ -20,6 +20,7 @@ import {
   baseAgentNamed,
   routeFor,
   ROUTES,
+  TIER_EFFORTS,
   TIER_MODELS,
 } from "../../../runtime/src/domain/route.ts"
 import {
@@ -65,7 +66,7 @@ import {
 import {
   CLAUDE_FAMILY,
   DIST_DIRECTORY,
-  familyOfTier,
+  familyOfModel,
   generatedNote,
   ROOT_PLUGIN_DIRECTORY,
 } from "../src/files.ts"
@@ -100,16 +101,16 @@ const SPECIALISTS = [...BASE_NAMES, ...ALIAS_NAMES]
 /** The tier of a specialist file: a base agent's own, or its base agent's for an alias. */
 const tierOfAgent = (name: string) =>
   baseAgentNamed(ROUTES.find((route) => route.agent === name)?.baseAgent ?? name)?.tier ?? "default"
-/** A file of `specialist/` as the family of an agent's tier gives it. */
+/** The instruction family of a specialist file: that of the model its tier runs. */
+const familyOfAgent = (name: string) => familyOfModel(TIER_MODELS[tierOfAgent(name)])
+/** A file of `specialist/` as the family of an agent's model gives it. */
 const conduct = (name: string, file: string) =>
-  readFamily(familyOfTier(tierOfAgent(name)), `specialist/${file}`)
+  readFamily(familyOfAgent(name), `specialist/${file}`)
 /** The kind of a specialist file: a base agent's own, or the kind of the alias's route. */
 const kindOfAgent = (name: string): AgentKind =>
   BASE_AGENTS.find((entry) => entry.name === name)?.kind ??
   ROUTES.find((route) => route.agent === name)?.agentKind ??
   "reader"
-/** Every agent and alias of the light tier, the one that runs Haiku. */
-const LIGHT_AGENTS = SPECIALISTS.filter((name) => tierOfAgent(name) === "light")
 /** The light readers, which explore, look up and validate: the agent and the aliases of its roles. */
 const LIGHT_READERS = [
   "light-reader",
@@ -817,7 +818,7 @@ describe("agents", () => {
       "worker-visual": "default-visual",
       "reviewer-code": "default-reader",
       "reviewer-testing": "default-reader",
-      "reviewer-security": "default-reader",
+      "reviewer-security": "heavy-reader",
       "reviewer-artifact": "default-reader",
       "reviewer-audit": "light-reader",
       "reviewer-visual": "default-inspector",
@@ -842,11 +843,13 @@ describe("agents", () => {
     }
   })
 
-  test("the root, the default and heavy agents, the skills and the hooks come from Claude 5.6, and the light agents from Claude 5.5", async () => {
+  test("an agent's text comes from the family of the model it runs: 5.6 for sonnet and opus, 5.5 for haiku", async () => {
+    expect(familyOfModel("haiku")).toBe("claude-5.5")
+
     const files = ["working.md", RECORDS_FILE]
     for (const name of SPECIALISTS) {
       const text = agent(name)?.content ?? ""
-      const light = LIGHT_AGENTS.includes(name)
+      expect(["sonnet", "opus"]).toContain(field(text, "model") ?? "")
       for (const file of files)
         for (const family of ["claude-5.5", "claude-5.6"] as const)
           expect({
@@ -854,7 +857,7 @@ describe("agents", () => {
             file,
             family,
             holds: text.includes(readFamily(family, `specialist/${file}`).trim()),
-          }).toEqual({ name, file, family, holds: (family === "claude-5.5") === light })
+          }).toEqual({ name, file, family, holds: family === "claude-5.6" })
     }
     const root = agent("holyagent")?.content ?? ""
     expect(root).toContain(readFamily("claude-5.6", "root/task-list.md").trim())
@@ -1308,7 +1311,7 @@ describe("agents", () => {
             ? ["holyagent", ...SPECIALISTS]
             : SPECIALISTS.filter((name) => conditional?.applies(shapeOf(name)) ?? true)
       for (const name of reached) {
-        const family = name === "holyagent" ? CLAUDE_FAMILY : familyOfTier(tierOfAgent(name))
+        const family = name === "holyagent" ? CLAUDE_FAMILY : familyOfAgent(name)
         const words = REQUIREMENT_COVERAGE[family][id]?.phrase ?? phrase
         expect({ id, name, reaches: agent(name)?.content.includes(words) }).toEqual({
           id,
@@ -1415,26 +1418,28 @@ describe("agents", () => {
       )
   })
 
-  test("the base agents run in the background with a warm cache, each on its tier's model, with the conduct and the sections of its kind", () => {
-    const models: Record<string, string> = {
-      "light-reader": "haiku",
-      "default-reader": "sonnet",
-      "heavy-reader": "opus",
-      "light-writer": "haiku",
-      "default-writer": "sonnet",
-      "heavy-writer": "opus",
-      "default-visual": "sonnet",
-      "heavy-visual": "opus",
-      "default-inspector": "sonnet",
-      "heavy-inspector": "opus",
+  test("the base agents run in the background with a warm cache, each on its tier's model and effort, with the conduct and the sections of its kind", () => {
+    const launches: Record<string, string> = {
+      "light-reader": "sonnet low",
+      "default-reader": "opus low",
+      "heavy-reader": "opus high",
+      "light-writer": "sonnet low",
+      "default-writer": "opus low",
+      "heavy-writer": "opus high",
+      "default-visual": "opus low",
+      "heavy-visual": "opus high",
+      "default-inspector": "opus low",
+      "heavy-inspector": "opus high",
     }
-    expect(Object.keys(models).toSorted()).toEqual(BASE_NAMES.toSorted())
+    expect(Object.keys(launches).toSorted()).toEqual(BASE_NAMES.toSorted())
     for (const entry of BASE_AGENTS) expect(entry.model).toBe(TIER_MODELS[entry.tier])
-    for (const [name, model] of Object.entries(models)) {
+    for (const [name, launch] of Object.entries(launches)) {
       const text = agent(name)?.content ?? ""
-      expect({ name, model: field(text, "model") }).toEqual({ name, model })
-      // The effort a launch passes wins; this one applies when it passes none.
-      expect(field(text, "effort")).toBe("high")
+      // The effort a launch passes wins; the file's own applies when it passes none.
+      expect({ name, launch: `${field(text, "model")} ${field(text, "effort")}` }).toEqual({
+        name,
+        launch,
+      })
       expect(field(text, "background")).toBe("true")
       // The cache lifetime is the user's `subagentPromptCacheTtl`, which setup defaults to 5 minutes.
       expect(frontmatter(text)).not.toContain("cacheTtl")
@@ -1619,12 +1624,12 @@ describe("agents", () => {
     expect(research).toContain("`WebFetch`")
   })
 
-  test("the root declares high effort, and a base agent and an alias of its role declare it as the fallback for a launch that passes none", () => {
+  test("the root declares high effort, and a base agent and an alias of its role declare their tier's for a launch that passes none", () => {
     expect(field(agent("holyagent")?.content ?? "", "effort")).toBe("high")
     for (const name of SPECIALISTS)
       expect({ name, effort: field(agent(name)?.content ?? "", "effort") }).toEqual({
         name,
-        effort: "high",
+        effort: TIER_EFFORTS[tierOfAgent(name)],
       })
   })
 
@@ -1656,7 +1661,7 @@ describe("agents", () => {
     expect(text).not.toContain("Read screenshots yourself")
   })
 
-  test("the root picks a base agent by kind and tier and passes effort per launch, in natural guidance without numbers, and heavy is only for work that needs it", () => {
+  test("the root picks a base agent by kind and tier, starts at the printed effort and goes up by choosing heavy, in natural guidance without numbers", () => {
     // The agent kinds, tiers and effort moved to the root-internal orchestration skill.
     const text = rootWithSkills()
     for (const part of [
@@ -1671,15 +1676,15 @@ describe("agents", () => {
       "It has no light tier",
       "- `light` takes bounded work whose result is easy to check",
       "- `default` takes ordinary work that needs judgment",
-      "- `heavy` is for work that really needs it",
-      "Start on `default` and move up when the evidence shows it falls short, not out of caution",
-      "Pass `effort` with each launch by how open-ended the task is",
-      "`xhigh` or `max` only for open-ended work",
-      "Effort and tier are separate",
-      "The agent `assignment dispatch` prints is the launch default",
-      "Launch above that tier only for a heavy case above or a `default` attempt that fell short, never from caution alone",
+      "- `heavy` takes work that repays more thought",
+      "`assignment dispatch` prints this tier for Reviewer.security",
+      "Start each launch at the agent and effort `assignment dispatch` prints",
+      "Go up when the work is open-ended",
+      "when a miss is costly or when an attempt fell short, never from caution alone",
+      "raising the effort of a `default` launch and choosing `heavy` are one decision",
       '`holyagent-cli assignment raise <id> --reason "<why>"`',
-      "Work that fits `light` goes to `light` agents",
+      "Delegate a piece when it is long enough or independent enough to repay opening another agent",
+      "Delegated work that fits `light` runs on `light`",
       "Run several agents on the same open-ended question",
     ])
       expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
@@ -1693,6 +1698,7 @@ describe("agents", () => {
       expect(routing).not.toMatch(/benchmark|score|percent|%|haiku|sonnet|opus/i)
     }
     expect(agents).toContain("Pick the base agent by what the task needs and how hard it is")
+    expect(agents).not.toMatch(/fan bounded pieces out|goes to `light` agents/i)
     // The guard that once refused a launch on the root's own model is gone from the text.
     expect(text).not.toMatch(/launch on it states why|same model|Same model because/)
   })
@@ -2010,7 +2016,7 @@ describe("agents", () => {
       }).toEqual({ agent: name, points: false })
   })
 
-  test("each base agent description names only work its kind can do, and the heavy ones say they are for work that needs them", () => {
+  test("each base agent description names only work its kind can do, and the heavy ones say they are for work that needs more thought", () => {
     const edits = /implementation|integration|debugging|mechanical edit|build or an operational/i
     for (const base of BASE_AGENTS) {
       const description = field(agent(base.name)?.content ?? "", "description") ?? ""
@@ -2023,7 +2029,13 @@ describe("agents", () => {
         tier: base.tier === "heavy",
       })
       expect(description).not.toContain("Use for only")
-      expect(description).toContain(`Runs on ${base.model}`)
+      expect(description).toContain(
+        {
+          light: "Runs on sonnet, the cheaper model;",
+          default: "Runs on opus;",
+          heavy: "Runs on opus like default, at a higher effort;",
+        }[base.tier],
+      )
       if (base.kind === "reader")
         expect({ name: base.name, edits: edits.test(description) }).toEqual({
           name: base.name,
@@ -2177,7 +2189,7 @@ describe("agents", () => {
     )
   })
 
-  test("each old role name runs on the model of its tier, and no role maps to heavy: the root picks heavy per launch", () => {
+  test("each old role name runs on the model of its tier, and only the security review maps to heavy: the root picks it per launch for the rest", () => {
     for (const route of ROUTES) {
       const text = agent(route.agent)?.content ?? ""
       expect({ agent: route.agent, model: field(text, "model") }).toEqual({
@@ -2188,10 +2200,10 @@ describe("agents", () => {
         agent: route.agent,
         base: `${route.tier}-${route.agentKind}`,
       })
-      expect(route.tier).not.toBe("heavy")
+      expect(route.tier === "heavy").toBe(route.roleTask === "Reviewer.security")
     }
-    expect(field(agent("reviewer-artifact")?.content ?? "", "model")).toBe("sonnet")
-    expect(field(agent("reviewer-audit")?.content ?? "", "model")).toBe("haiku")
+    expect(field(agent("reviewer-artifact")?.content ?? "", "model")).toBe("opus")
+    expect(field(agent("reviewer-audit")?.content ?? "", "model")).toBe("sonnet")
     for (const id of ["R-ROUTE", "R-TIERS", "R-EFFORT"])
       expect({ id, found: REQUIREMENTS.includes(`- ${id}:`) }).toEqual({ id, found: true })
   })

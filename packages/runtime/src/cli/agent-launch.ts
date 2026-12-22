@@ -98,7 +98,7 @@ export interface LaunchedAgent {
    * is not an effort level, or none, records the agent file's own effort.
    */
   readonly effort?: unknown
-  /** The host the launch ran on; Claude Code's agent files fix an effort of their own. */
+  /** The host the launch ran on, which decides the prefix its agent type carries. */
   readonly host?: AgentHost
   /**
    * The agent id to record, already checked with {@link safeAgentId}; nothing when the result named
@@ -169,7 +169,7 @@ export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | un
     const raised = unexplainedRaise(specialist)
     return raised === undefined
       ? recorded
-      : `${recorded} It launched on the ${raised.to} tier, above the ${raised.from} agent dispatch printed, and no reason is recorded. Launch above the dispatched tier only for a heavy case or a default attempt that fell short, never from caution alone: record the reason with \`holyagent-cli assignment raise ${id} --reason "<why>"\`, or stop it and launch the dispatched agent.`
+      : `${recorded} It launched on the ${raised.to} tier, above the ${raised.from} agent dispatch printed, and no reason is recorded. Go above the dispatched tier when the work is open-ended, a miss is costly or an attempt fell short, never from caution alone: record the reason with \`holyagent-cli assignment raise ${id} --reason "<why>"\`, or stop it and launch the dispatched agent.`
   })
   return (launch.waitMs === undefined ? attempt : attempt.pipe(Effect.timeout(launch.waitMs))).pipe(
     Effect.catch((error) => {

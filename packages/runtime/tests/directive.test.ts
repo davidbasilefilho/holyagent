@@ -11,8 +11,8 @@ describe("execution directive", () => {
   test("names the route's agent, model and effort of a new specialist", () => {
     expect(directive()).toEqual({
       agent: "worker-implementation",
-      model: "sonnet",
-      effort: "xhigh",
+      model: "opus",
+      effort: "low",
     })
   })
 })

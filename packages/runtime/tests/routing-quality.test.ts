@@ -440,7 +440,7 @@ describe("increment (a): no writer shares a provider with its reviewer", () => {
   })
 })
 
-describe("c16: no route uses low thinking", () => {
+describe("c16: no Pi or Codex route uses low thinking", () => {
   const levels = ["off", "minimal", "low"]
 
   test("no table row, profile or screen route of any provider is below medium", async () => {
@@ -471,10 +471,9 @@ describe("c16: no route uses low thinking", () => {
     }
   })
 
-  test("the native Codex role files and the Claude role specs have no low level", () => {
+  test("the native Codex role files have no low level", () => {
     for (const file of codexRoleFiles())
       expect(file.content).not.toMatch(/model_reasoning_effort = "(low|minimal|off)"/)
-    for (const role of roles) expect(levels).not.toContain(routeFor(role).effort)
   })
 })
 

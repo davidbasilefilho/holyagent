@@ -10,10 +10,10 @@ import { Effect, Schema } from "effect"
 import { recordedLaunch } from "../src/cli/agent-launch.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { launchOfAssignment } from "../src/domain/assignment.ts"
-import { BASE_AGENT_EFFORT, routeFor, TIER_MODELS, tierOfModel } from "../src/domain/route.ts"
+import { launchOfAssignment, Specialist } from "../src/domain/assignment.ts"
+import { routeFor } from "../src/domain/route.ts"
 import { LaunchNote } from "../src/state/launches.ts"
-import { TELEMETRY_OFF } from "./fixtures.ts"
+import { running, TELEMETRY_OFF } from "./fixtures.ts"
 
 describe("what a launch ran as", () => {
   const writer = routeFor("Worker.implementation")
@@ -22,20 +22,29 @@ describe("what a launch ran as", () => {
     expect(
       launchProfile(writer, { type: "holyagent:heavy-writer", effort: "max", host: "claude" }),
     ).toEqual({ tier: "heavy", kind: "writer", model: "opus", effort: "max" })
-    expect(TIER_MODELS.heavy).toBe("opus")
-    expect(tierOfModel("opus")).toBe("heavy")
   })
 
-  test("a launch that passed no effort ran at the agent file's own", () => {
-    expect(launchProfile(writer, { type: "default-writer" })).toEqual({
+  test("a launch that passed no effort ran at its tier's own, and its tier is not read from its model", () => {
+    const ran = (type: string, roleTask: "Worker.implementation" | "Explorer.lookup") =>
+      launchProfile(routeFor(roleTask), { type, host: "claude" })
+    expect(ran("default-writer", "Worker.implementation")).toEqual({
       tier: "default",
       kind: "writer",
-      model: "sonnet",
-      effort: BASE_AGENT_EFFORT,
+      model: "opus",
+      effort: "low",
     })
-    expect(
-      launchProfile(routeFor("Explorer.lookup"), { type: "holyagent:light-reader" }),
-    ).toMatchObject({ tier: "light", kind: "reader", model: "haiku" })
+    expect(ran("holyagent:heavy-writer", "Worker.implementation")).toEqual({
+      tier: "heavy",
+      kind: "writer",
+      model: "opus",
+      effort: "high",
+    })
+    expect(ran("holyagent:light-reader", "Explorer.lookup")).toEqual({
+      tier: "light",
+      kind: "reader",
+      model: "sonnet",
+      effort: "low",
+    })
   })
 
   test("an effort that is no level counts as none, a level in any case counts", () => {
@@ -43,17 +52,15 @@ describe("what a launch ran as", () => {
     expect(passedEffort("low")).toBe("low")
     for (const value of ["ultra", "", 3, null, undefined, {}])
       expect(passedEffort(value)).toBeUndefined()
-    expect(launchProfile(writer, { type: "default-writer", effort: "ultra" }).effort).toBe(
-      BASE_AGENT_EFFORT,
-    )
+    expect(launchProfile(writer, { type: "default-writer", effort: "ultra" }).effort).toBe("low")
   })
 
-  test("a role-named agent is the route's tier and kind, at the host's own default effort", () => {
+  test("a role-named agent is the route's tier and kind, at the tier's effort", () => {
     expect(launchProfile(writer, { type: "worker-implementation", host: "claude" })).toEqual({
       tier: "default",
       kind: "writer",
-      model: "sonnet",
-      effort: BASE_AGENT_EFFORT,
+      model: "opus",
+      effort: "low",
     })
     expect(launchProfile(writer, { type: "worker-implementation", host: "pi" })).toMatchObject({
       tier: "default",
@@ -62,13 +69,13 @@ describe("what a launch ran as", () => {
     expect(launchProfile(routeFor("Explorer.map"), { type: "explorer-map" })).toMatchObject({
       tier: "light",
       kind: "reader",
-      model: "haiku",
+      model: "sonnet",
     })
   })
 
   test("a launch that says nothing of its agent is as the route pins it, with no base agent", () => {
-    expect(launchProfile(writer, {})).toEqual({ model: "sonnet", effort: writer.effort })
-    expect(launchProfile(writer, { effort: "low" })).toEqual({ model: "sonnet", effort: "low" })
+    expect(launchProfile(writer, {})).toEqual({ model: "opus", effort: "low" })
+    expect(launchProfile(writer, { effort: "max" })).toEqual({ model: "opus", effort: "max" })
   })
 
   test("a known specialist keeps what it ran as", () => {
@@ -102,6 +109,23 @@ describe("what a launch ran as", () => {
     expect(agentTypeName("holyagent-default-writer", "claude")).toBe("holyagent-default-writer")
     expect(agentTypeName("holyagent-default-writer")).toBe("holyagent-default-writer")
     expect(agentTypeName("worker-implementation")).toBe("worker-implementation")
+  })
+
+  test("a record of a launch on haiku, from before the tiers left it, still decodes and shows", () => {
+    const old = {
+      agentId: "agent-1",
+      model: "haiku",
+      effort: "xhigh",
+      tier: "light",
+      kind: "reader",
+      dispatchedTier: "light",
+      startedAt: "2026-12-01T10:00:00.000Z",
+    } as const
+    const decoded = Schema.decodeUnknownSync(Specialist, { onExcessProperty: "error" })(old)
+    expect(decoded).toEqual(old)
+    expect(launchOfAssignment({ ...running(), specialist: decoded })).toBe(
+      "light-reader haiku xhigh",
+    )
   })
 
   test("a launch note written before tiers still decodes, and a new one keeps them", () => {
@@ -210,8 +234,8 @@ describe("the launch hook records what the launch ran as", () => {
     await launched(started.prompt, "holyagent:light-reader", undefined, "agent-light")
 
     expect((await shown(ctx, started.assignment.id)).specialist).toMatchObject({
-      model: "haiku",
-      effort: BASE_AGENT_EFFORT,
+      model: "sonnet",
+      effort: "low",
       tier: "light",
       kind: "reader",
     })
@@ -366,8 +390,8 @@ describe("a follow-up of a finished specialist", () => {
     const ctx = await context()
     await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
     const first = await dispatched(ctx)
-    // Reviewer.code runs on the default tier at xhigh, as the finished specialist did.
-    await launched(first.prompt, "holyagent:default-reader", "xhigh", "agent-done")
+    // Reviewer.code runs on the default tier at low, as the finished specialist did.
+    await launched(first.prompt, "holyagent:default-reader", "low", "agent-done")
     await closed(ctx, first.assignment.id)
     const again = await dispatched(ctx, {
       objective: "Check the lexer",

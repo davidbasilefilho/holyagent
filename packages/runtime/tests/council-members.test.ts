@@ -39,9 +39,9 @@ describe("a member's model", () => {
     })
     expect(
       memberLaunch(base, "claude", { role: "delegate", roleTask: "Worker.implementation" }),
-    ).toMatchObject({ model: "sonnet", effort: "xhigh" })
+    ).toMatchObject({ model: "opus", effort: "low" })
     expect(memberLaunch(base, "claude", { role: "delegate", roleTask: "Explorer.map" }).model).toBe(
-      "haiku",
+      "sonnet",
     )
   })
 

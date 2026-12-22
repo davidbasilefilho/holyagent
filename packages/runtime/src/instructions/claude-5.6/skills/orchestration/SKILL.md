@@ -48,11 +48,11 @@ When the user states a limit that holds for the project and not only this task, 
 
 ## Routes and agents
 
-Pick the base agent by what the task needs and how hard it is, and one whose result you can verify: `holyagent:<tier>-<kind>`, which is also the `agentType` of a workflow `agent()`. The kind (`reader`, `writer`, `visual`, `inspector`) sets what it can do and the tier (`light`, `default`, `heavy`) sets the model, as the lists below explain. Choose the tier by the task, not by your own model.
+Pick the base agent by what the task needs and how hard it is, and one whose result you can verify: `holyagent:<tier>-<kind>`, which is also the `agentType` of a workflow `agent()`. The kind (`reader`, `writer`, `visual`, `inspector`) sets what it can do and the tier (`light`, `default`, `heavy`) sets the model and the effort it starts at, as the lists below explain. Choose the tier by the task, not by your own model.
 
-Pass `effort` with each launch by how open-ended the task is: `low` for a lookup or an edit at listed sites, `medium` for bounded work with a clear path, `high` for ordinary implementation, review and debugging, and `xhigh` or `max` only for open-ended work (an unknown cause, a retry after a failed attempt, a review of security-relevant code). Effort and tier are separate: raise effort when the approach is clear but the work is wide, and the tier when the model's ability is what falls short.
+Start each launch at the agent and effort `assignment dispatch` prints. Go up when the work is open-ended (a design with trade-offs, a cause with no lead), when a miss is costly or when an attempt fell short, never from caution alone. Up from `light` is `default`, a stronger model. Up from `default` is `heavy`: they run one model and `heavy` thinks more, so raising the effort of a `default` launch and choosing `heavy` are one decision. Launch the `heavy` agent for it, at `high`, and pass `xhigh` or `max` only when an attempt at `high` fell short.
 
-The agent `assignment dispatch` prints is the launch default, and its effort is where to start. Set the effort as above, move the tier only as the tier list below says, and fan bounded pieces out to `light` agents in parallel. Several agents on one open question follow the fan-out bullet under Order of work.
+Delegate a piece when it is long enough or independent enough to repay opening another agent, and do the rest yourself. Delegated work that fits `light` runs on `light`. Several agents on one open question follow the fan-out bullet under Order of work.
 
 A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
 
@@ -63,15 +63,15 @@ The kind sets what the agent can do:
 - `visual` is a writer that also inspects renders: building and inspecting a rendered interface. It has no light tier.
 - `inspector` inspects renders and reads files but neither edits nor runs commands: reviewing a render (Reviewer.visual). It has no light tier either.
 
-The tier sets the model and fits a kind of work:
+Each tier fits a kind of work:
 
 - `light` takes bounded work whose result is easy to check: finding a fact or a file, a specified mechanical edit at listed sites (a rename or codemod, data, list or count corrections, conflicts in tests or generated files), a gate run, a build, a screenshot capture, a check of work against stated requirements.
-- `default` takes ordinary work that needs judgment: implementing a feature, integrating components, debugging an unknown cause, code, test, security and artifact reviews, research across sources, tracing a behavior, visual work.
-- `heavy` is for work that really needs it: a design with trade-offs across several components, a subtle cross-cutting bug that `default` could not resolve, a review where a miss would be costly, an open-ended performance target (below). Start on `default` and move up when the evidence shows it falls short, not out of caution.
+- `default` takes ordinary work that needs judgment: implementing a feature, integrating components, debugging, code, test and artifact reviews, research across sources, tracing a behavior, visual work.
+- `heavy` takes work that repays more thought: a design with trade-offs across several components, a subtle cross-cutting bug, a security-relevant review or another where a miss is costly, an open-ended performance target (below). `assignment dispatch` prints this tier for Reviewer.security.
 
-Performance work is the exception and starts by how open it is: `heavy` for an open-ended target (a time or size to beat with no known approach, a search for new approaches, a hard trade-off), `default` or `light` for a known approach (a stated optimization, a mechanical change at listed sites, measuring), and up or down from there on what its trials show.
+Performance work starts by how open it is: `heavy` for an open-ended target (a time or size to beat with no known approach, a search for new approaches, a hard trade-off), `default` or `light` for a known approach (a stated optimization, a mechanical change at listed sites, measuring), and up or down from there on what its trials show.
 
-The agent and tier `assignment dispatch` prints are the launch default. Launch above that tier only for a heavy case above or a `default` attempt that fell short, never from caution alone, and record the reason before the launch with `holyagent-cli assignment raise <id> --reason "<why>"`; when a launch goes up with none recorded, the launch hook tells you, so record it or relaunch the printed agent. Work that fits `light` goes to `light` agents (a tier below the printed one needs no reason): gate runs, captures, checks against stated requirements, bounded lookups and mechanical edits.
+Record the reason for a launch above the printed tier before it starts, with `holyagent-cli assignment raise <id> --reason "<why>"`; when a launch goes up with none recorded, the launch hook tells you, so record it or relaunch the printed agent. A tier below the printed one needs no reason.
 
 ## Review
 

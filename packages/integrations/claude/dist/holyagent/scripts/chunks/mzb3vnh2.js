@@ -36,10 +36,10 @@ import {
   Tier,
   AgentModel,
   TIER_MODELS,
+  TIER_EFFORTS,
   AgentKind,
   baseAgentNamed,
   LaunchEffort,
-  BASE_AGENT_EFFORT,
   IntendedLaunch,
   routeFor,
   agentFor,
@@ -48,7 +48,7 @@ import {
   BASE_AGENT_ALIASES,
   isWriter,
   isReviewer
-} from "./1fqyyp3y.js";
+} from "./3z1w9s8f.js";
 import {
   Slug,
   slugOf,
@@ -67,7 +67,7 @@ import {
   legacyPullFile,
   localFile,
   userConfigFile
-} from "./s7tryzkx.js";
+} from "./1hc6mnwq.js";
 import {
   Ship,
   UnknownRecord,
@@ -167,7 +167,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./2q8y1hcg.js";
+} from "./g3efe4pa.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -195,7 +195,7 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./8bhc28ry.js";
+} from "./qf6wpw9m.js";
 import {
   isBun,
   spawnProcess,
@@ -214,7 +214,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./cmhcz6cr.js";
+} from "./94j19h9v.js";
 import {
   SetupFailure,
   errorMessage
@@ -223,7 +223,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./gfa18pnr.js";
+} from "./z0a28q92.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -262,7 +262,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./qqf528vc.js";
+} from "./xhj0kdhs.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -1323,12 +1323,11 @@ var launchProfile = (route, facts, known) => {
   const passed = passedEffort(facts.effort);
   const tier = base?.tier ?? (name === undefined ? undefined : route.tier);
   const kind = base?.kind ?? (name === undefined ? undefined : route.agentKind);
-  const fileEffort = base !== undefined || facts.host === "claude" ? BASE_AGENT_EFFORT : route.effort;
   return {
     ...tier === undefined ? {} : { tier },
     ...kind === undefined ? {} : { kind },
     model: tier === undefined ? route.model : TIER_MODELS[tier],
-    effort: passed ?? (name === undefined ? route.effort : fileEffort)
+    effort: passed ?? (tier === undefined ? route.effort : TIER_EFFORTS[tier])
   };
 };
 
@@ -4387,7 +4386,7 @@ var selectConfiguredRoute = (config, written, host, role, screen, profile, now, 
   const configuredProviders = new Set(enabled);
   const candidates = settings.candidates.filter((candidate) => candidate.role === role && candidate.harness === host && candidate.tier === profile).map((candidate) => {
     const compatibleProvider = host === "pi" ? candidate.provider !== "anthropic" && configuredProviders.has(candidate.provider) : candidate.provider === "anthropic" && ["sonnet", "opus", "haiku", "fable"].includes(candidate.model);
-    const compatibleEffort = host === "pi" ? !(candidate.model === "gpt-6.1-terra" && !["low", "medium", "high", "xhigh"].includes(candidate.effort)) && !(screen && ["off", "minimal", "low"].includes(candidate.effort)) : ["medium", "high", "xhigh"].includes(candidate.effort);
+    const compatibleEffort = host === "pi" ? !(candidate.model === "gpt-6.1-terra" && !["low", "medium", "high", "xhigh"].includes(candidate.effort)) && !(screen && ["off", "minimal", "low"].includes(candidate.effort)) : ["low", "medium", "high", "xhigh"].includes(candidate.effort);
     const compatibleOverride = override === undefined || (override.provider === undefined || override.provider === candidate.provider) && (override.model === undefined || override.model === candidate.model) && (override.thinking === undefined || override.thinking === candidate.effort);
     const route = host === "pi" && compatibleProvider && candidate.provider !== "anthropic" ? enabledProviderRoute(role, candidate.provider, { model: candidate.model, thinking: candidate.effort }, screen) : undefined;
     const compatibleScreen = !explicit || route === undefined || route.model === candidate.model && route.thinking === candidate.effort;
@@ -5586,7 +5585,7 @@ var memberLaunch = (config, member, target) => {
   const screens = target.role === "delegate" && target.screen === true;
   switch (member) {
     case "claude": {
-      const row = key === "root" ? { model: TIER_MODELS.heavy, effort: BASE_AGENT_EFFORT } : (() => {
+      const row = key === "root" ? { model: TIER_MODELS.heavy, effort: TIER_EFFORTS.heavy } : (() => {
         const route = routeFor(key);
         return { model: route.model, effort: route.effort };
       })();
@@ -10117,7 +10116,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./vbhhy1ng.js"));
+var loadSettings = () => promise(() => import("./99nrkaj1.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10369,7 +10368,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./8zjm14sc.js"));
+var setupCommands = () => promise(() => import("./8wnzmc4c.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

@@ -10,7 +10,7 @@ The data below replaces both. A score counts as measured only when the publisher
 
 - The index is measured only at max. Terminal-Bench 4.1 and SWE-Atlas-QnA publish max only, for every model, so no lower effort has all three components from their publishers.
 - FrontierCode 2.0 is the only component measured at every level. It is one of the index's three components, so it is labelled "1 of 3 components" wherever it is shown, and it is the signal for the effort, never a stand-in for the index.
-- The index at every effort is in [E13](#e13-the-index-at-every-effort-estimates-marked), beside the cost per task. The rules that derive a route do not read it: they still use the measured index at max and FrontierCode per level.
+- The index at every effort is in [E13](#e13-the-index-at-every-effort-estimates-marked), beside the cost per task. It chooses the effort of the [Claude Code tiers](#claude-code), whose 5.6 models have no measured index at any effort. The rules for Pi and Codex do not read it: they still use the measured index at max and FrontierCode per level.
 
 Retrieved on 2026-12-22 (Opus 5.6 and Sonnet 5.6 added; every row restated): Cognition, the Terminal-Bench leaderboard, Scale AI, AA and MyPriors with a headless Chromium on rendered pages (`scripts/routing-data/`). The arena.ai boards and plan subsidies (E3, E5 to E11) were read on 2026-12-07, arena.ai through Claude in Chrome on the maintainer's computer (the leaderboards answer a bot check to headless browsers). The routing dataset is versioned in the repository: the five CSVs in `packages/core/src/routing/data/` hold the scores and costs with their source URL and retrieval date, `packages/core/src/routing/primary-data.ts` reads them, `packages/core/src/routing/coding-index.ts` computes the index per effort and marks its estimates, and `packages/core/src/pi/role-evidence.ts` derives the rows the routes rest on. A test keeps the generated tables in this page equal to them. Rows are labelled E1 to E13 so a code comment can cite one.
 
@@ -25,7 +25,7 @@ Retrieved on 2026-12-22 (Opus 5.6 and Sonnet 5.6 added; every row restated): Cog
 | E2    | [MyPriors subscription cost per task](https://www.mypriors.com/benchmarks/methodology#cost-per-task), model pages `https://www.mypriors.com/models/<slug>?r=general&tab=effort`                                                                                                                                                                                                                                                                           | Subscription cost per task and effort, cost only                                                                                           | Read for 16 models, three of them without any cost (GPT-6.1 Sol, GLM-5.3, Kimi K3.1 Pro). The method multiplies the measured cost by the model's share of API price on a subscription plan; it is not an API bill or an account quota |
 | E3    | [MyPriors plan subsidies](https://www.mypriors.com/subsidies)                                                                                                                                                                                                                                                                                                                                                                                             | Plan value, API value per subscription dollar                                                                                              | Read 2026-12-07                                                                                                                                                                                                                       |
 | E4    | E1 divided by E2 (at max), and E12 divided by E2 (per level)                                                                                                                                                                                                                                                                                                                                                                                              | Points per subscription dollar                                                                                                             | Derived                                                                                                                                                                                                                               |
-| E13   | E1's method at every effort: the publishers' scores where they exist, else an estimate from AA's own runs or from the fitted curve, joined with E2                                                                                                                                                                                                                                                                                                        | The index per cost and effort, shown beside the rules, which do not read it                                                                | Computed. Every estimate is marked                                                                                                                                                                                                    |
+| E13   | E1's method at every effort: the publishers' scores where they exist, else an estimate from AA's own runs or from the fitted curve, joined with E2                                                                                                                                                                                                                                                                                                        | The effort of the Claude Code tiers and of the root's data reading; the Pi and Codex rules do not read it                                  | Computed. Every estimate is marked                                                                                                                                                                                                    |
 | E5    | [arena.ai WebDev](https://arena.ai/leaderboard/code/webdev), Dec 4, 2026 (168 models)                                                                                                                                                                                                                                                                                                                                                                     | Visual and frontend quality                                                                                                                | Read 2026-12-07                                                                                                                                                                                                                       |
 | E6    | [arena.ai WebDev 3D](https://arena.ai/leaderboard/code/webdev/3d), Dec 4, 2026 (97 models)                                                                                                                                                                                                                                                                                                                                                                | Visual quality                                                                                                                             | Read 2026-12-07                                                                                                                                                                                                                       |
 | E7    | [arena.ai Agent Task Outcome Index](https://arena.ai/leaderboard/agent/task-feedback), Dec 3, 2026 (78 models)                                                                                                                                                                                                                                                                                                                                            | Root and orchestration                                                                                                                     | Read 2026-12-07                                                                                                                                                                                                                       |
@@ -108,12 +108,12 @@ The consequence of using the publishers' numbers: Cognition's leaderboard, the T
 
 ## How a role's model and effort are chosen
 
-The quality board of each role (`ROLE_BOARDS`): visual work is judged on E5, E6 and E9; writing on E10; the root and orchestration on E7 and E8; implementation, debugging, review, tracing and the light roles on E1 (the index at max) with E12 beside it for the effort, and E11 beside both for the code roles. The cost is E2 at the route's effort (never low and never above xhigh: xhigh, high or medium).
+The quality board of each role (`ROLE_BOARDS`): visual work is judged on E5, E6 and E9; writing on E10; the root and orchestration on E7 and E8; implementation, debugging, review, tracing and the light roles on E1 (the index at max) with E12 beside it for the effort, and E11 beside both for the code roles. The cost is E2 at the route's effort, never above xhigh and, on Pi and Codex, never low. Claude Code differs: its tiers rest on E13 for every role ([Claude Code](#claude-code)), and the rules below are those of Pi and Codex.
 
 - **The model** is chosen by the full index, E1, computed at max: the best quality on the role's boards, where cost decides only a near-tie, E1 within 2 points or arena intervals that overlap. A model without an index (GPT-6.1 Terra has no FrontierCode row at any effort; GLM-5.3-Flash, Kimi K3.1 Pro and GLM-5.3 have their components on different harnesses; MiniMax M4 is on none of the three) takes no part in E1: it is judged on the role's other boards, and its E1 reads `none`.
-- **The effort** is chosen by FrontierCode 2.0 per level (E12, 1 of 3 components) crossed with the MyPriors cost per task (E2). The candidates are medium, high and xhigh: `max` is priced but never chosen, because past xhigh the returns diminish and max takes away a model's room to think less on an easy step, at several times the cost. The maintainer's standing rule goes further: no route of any harness, provider or profile runs above xhigh, whether the data chooses its effort or not ([Thinking ceiling](#thinking-ceiling)).
-  - **Heavy roles** (every role that is not light, the root included where the data is read for it): the cheapest candidate whose FrontierCode score is within 2 points of the model's best candidate. A board of the role where the model has arena rows at two or more priced efforts decides first, by interval (Sonnet 5.5's xhigh and high rows on E5 and E6).
-  - **Light roles** (Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation): the model's index at max must reach a floor of 30 (Haiku 5.5 is 43.68, GPT-6 Luna 29.57, so Luna is out). The role starts at the cheapest candidate and steps up while each step's extra FrontierCode points per extra dollar are at least the best FrontierCode points per dollar of the heavy roles' model on the harness (Sonnet 5.5 for Haiku 5.5; Sol for itself on Codex): raising the cheap model's effort is then a cheaper way to buy quality than handing the work to the stronger model.
+- **The effort**, on Pi and Codex, is chosen by FrontierCode 2.0 per level (E12, 1 of 3 components) crossed with the MyPriors cost per task (E2). The candidates are medium, high and xhigh: `max` is priced but never chosen, because past xhigh the returns diminish and max takes away a model's room to think less on an easy step, at several times the cost. The maintainer's standing rule goes further: no route of any harness, provider or profile runs above xhigh, whether the data chooses its effort or not ([Thinking ceiling](#thinking-ceiling)).
+  - **Heavy roles** (every role that is not light, the root included where the data is read for it): the cheapest candidate whose FrontierCode score is within 2 points of the model's best candidate. A board of the role where the model has arena rows at two or more priced efforts decides first, by interval (no routed model has such rows now; Sonnet 5.5 did, on E5 and E6).
+  - **Light roles** (Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation): the model's index at max must reach a floor of 30 (GPT-6.2 Sol is 55.52, GPT-6 Luna 29.57, so Luna is out). The role starts at the cheapest candidate and steps up while each step's extra FrontierCode points per extra dollar are at least the model's own best FrontierCode points per dollar. Sol stops at medium.
 - **Held where the role's own boards cannot separate the efforts.** E12 alone would also move the root, Worker.visual and Reviewer.visual on Sol to medium (38.29 against 39.78 at xhigh). They stay at xhigh by the maintainer's decision of 2026-12-10: E12 is not on their boards, and the boards that judge them (E7 and E8 for the root, E5 and E6 for the visual roles) hold Sol's rows at max only, so no row of theirs separates one effort from another and "no data, no change" applies ([the 0.4.6 decisions](#routing-decisions-of-046)).
 - **No data, no change.** A model with no FrontierCode level and cost at two candidate efforts (GPT-6.1 Terra, Kimi, GLM, MiniMax, OpenCode Go) has no derived effort, and its route keeps the table's value. Pi refuses GPT-6.1 Terra above xhigh.
 - **Unknown cost.** MyPriors publishes no cost per task for GPT-6.1 Sol, Kimi K3.1 Pro (its page is "Kimi K3.1"), MiniMax M3.1 Flash (no page), MiniMax M4 at medium, high and xhigh, or any GLM-5.3 and GLM-5.3-Flash effort but max, and GLM-5.4's only figure on 2026-12-07 (2.1) was API pricing and is not in the rebuilt dataset, like MiniMax M3.1 Flash and Kimi's `kimi-for-coding`. Their cost is marked unknown and never estimated; their order and effort rest on the maintainer's ranking and on the quality rows, so their efforts are unchanged by cost.
@@ -627,7 +627,7 @@ Measured over every combination of two or more providers (320), the 16 reviewed 
 
 ### Thinking floor
 
-No route on any provider, role or profile uses `off`, `minimal` or `low`. The floor is `medium`, and `high` for a model without a `medium` level: both Kimi models and GLM, which Pi maps at low, high and max only. The same holds for the `fast` profile, the screen route, native Codex and Claude Code, and `fast` never changes the root. A test over every provider, role and profile enforces it. A user override in `pi.routes` can still name any level.
+No Pi or Codex route, on any provider, role or profile, uses `off`, `minimal` or `low`. The floor is `medium`, and `high` for a model without a `medium` level: both Kimi models and GLM, which Pi maps at low, high and max only. The same holds for the `fast` profile, the screen route and native Codex, and `fast` never changes the root. Claude Code alone may use `low`: its light and default tiers run at it by the maintainer's decision of 2026-12-22 ([Claude Code](#claude-code)). A test over every provider, role and profile enforces it. A user override in `pi.routes` can still name any level.
 
 ### Thinking ceiling
 
@@ -665,26 +665,26 @@ Every route of every harness with its model, effort, boards, quality rows, cost 
 
 #### Claude Code (the root is the session's own model, outside the table)
 
-| Role                  | Model  | Effort | Boards       | Quality                                                         | Cost                   | Arithmetic                                   |
-| --------------------- | ------ | ------ | ------------ | --------------------------------------------------------------- | ---------------------- | -------------------------------------------- |
-| Explorer.map          | haiku  | xhigh  | E1, E12      | E1 43.68 at max; E12 22.92 (1 of 3 components)                  | E2 $0.0142277 at xhigh | FrontierCode 22.92 / 0.0142277 = 1,611 per $ |
-| Explorer.lookup       | haiku  | xhigh  | E1, E12      | E1 43.68 at max; E12 22.92 (1 of 3 components)                  | E2 $0.0142277 at xhigh | FrontierCode 22.92 / 0.0142277 = 1,611 per $ |
-| Explorer.trace        | sonnet | xhigh  | E1, E12, E11 | E1 60.12 at max; E12 36.5 (1 of 3 components); E11 1516         | E2 $0.0589502 at xhigh | FrontierCode 36.5 / 0.0589502 = 619 per $    |
-| Librarian.lookup      | haiku  | xhigh  | E1, E12      | E1 43.68 at max; E12 22.92 (1 of 3 components)                  | E2 $0.0142277 at xhigh | FrontierCode 22.92 / 0.0142277 = 1,611 per $ |
-| Librarian.research    | sonnet | xhigh  | E10          | E10 1461                                                        | E2 $0.0589502 at xhigh | n/a                                          |
-| Worker.mechanical     | haiku  | xhigh  | E1, E12      | E1 43.68 at max; E12 22.92 (1 of 3 components)                  | E2 $0.0142277 at xhigh | FrontierCode 22.92 / 0.0142277 = 1,611 per $ |
-| Worker.implementation | sonnet | xhigh  | E1, E12, E11 | E1 60.12 at max; E12 36.5 (1 of 3 components); E11 1516         | E2 $0.0589502 at xhigh | FrontierCode 36.5 / 0.0589502 = 619 per $    |
-| Worker.integration    | sonnet | xhigh  | E1, E12, E11 | E1 60.12 at max; E12 36.5 (1 of 3 components); E11 1516         | E2 $0.0589502 at xhigh | FrontierCode 36.5 / 0.0589502 = 619 per $    |
-| Worker.operations     | haiku  | xhigh  | E1, E12      | E1 43.68 at max; E12 22.92 (1 of 3 components)                  | E2 $0.0142277 at xhigh | FrontierCode 22.92 / 0.0142277 = 1,611 per $ |
-| Worker.validation     | haiku  | xhigh  | E1, E12      | E1 43.68 at max; E12 22.92 (1 of 3 components)                  | E2 $0.0142277 at xhigh | FrontierCode 22.92 / 0.0142277 = 1,611 per $ |
-| Worker.debugging      | sonnet | xhigh  | E1, E12, E11 | E1 60.12 at max; E12 36.5 (1 of 3 components); E11 1516         | E2 $0.0589502 at xhigh | FrontierCode 36.5 / 0.0589502 = 619 per $    |
-| Worker.visual         | sonnet | xhigh  | E5, E6, E9   | E5 1772; E6 1863; E9 1264                                       | E2 $0.0589502 at xhigh | n/a                                          |
-| Reviewer.visual       | sonnet | xhigh  | E5, E6, E9   | E5 1772; E6 1863; E9 1264                                       | E2 $0.0589502 at xhigh | n/a                                          |
-| Reviewer.code         | sonnet | xhigh  | E1, E12, E11 | E1 60.12 at max; E12 36.5 (1 of 3 components); E11 1516         | E2 $0.0589502 at xhigh | FrontierCode 36.5 / 0.0589502 = 619 per $    |
-| Reviewer.testing      | sonnet | xhigh  | E1, E12, E11 | E1 60.12 at max; E12 36.5 (1 of 3 components); E11 1516         | E2 $0.0589502 at xhigh | FrontierCode 36.5 / 0.0589502 = 619 per $    |
-| Reviewer.audit        | haiku  | xhigh  | E1, E12, E11 | E1 43.68 at max; E12 22.92 (1 of 3 components); E11 (high) 1488 | E2 $0.0142277 at xhigh | FrontierCode 22.92 / 0.0142277 = 1,611 per $ |
-| Reviewer.security     | sonnet | xhigh  | E1, E12, E11 | E1 60.12 at max; E12 36.5 (1 of 3 components); E11 1516         | E2 $0.0589502 at xhigh | FrontierCode 36.5 / 0.0589502 = 619 per $    |
-| Reviewer.artifact     | sonnet | xhigh  | E10          | E10 1461                                                        | E2 $0.0589502 at xhigh | n/a                                          |
+| Role                  | Model  | Effort | Boards | Quality       | Cost                  | Arithmetic                                      |
+| --------------------- | ------ | ------ | ------ | ------------- | --------------------- | ----------------------------------------------- |
+| Explorer.map          | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Explorer.lookup       | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Explorer.trace        | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Librarian.lookup      | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Librarian.research    | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Worker.mechanical     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Worker.implementation | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Worker.integration    | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Worker.operations     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Worker.validation     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Worker.debugging      | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Worker.visual         | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Reviewer.visual       | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Reviewer.code         | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Reviewer.testing      | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Reviewer.audit        | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Reviewer.security     | opus   | high   | E13    | E13 64.2 est. | E2 $0.0191837 at high | Index 64.2 est. / 0.0191837 = 3,348 est. per $  |
+| Reviewer.artifact     | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
 
 #### Pi, provider `minimax`
 
@@ -786,76 +786,81 @@ Every route of every harness with its model, effort, boards, quality rows, cost 
 
 ## Claude Code
 
-Claude Code keeps one model alias and effort per role (`packages/core/src/domain/route.ts`); the alias schema holds `haiku` and `sonnet`, and the effort schema `medium`, `high` and `xhigh`, so neither `low` nor `max` can occur.
+Claude Code pins a model and an effort per tier, not per role (`TIER_MODELS` and `TIER_EFFORTS` in `packages/core/src/domain/route.ts`), and a role takes those of its tier. The tiers are the maintainer's decision of 2026-12-22:
 
-**The model** follows E1, the index at max: Sonnet 5.5 60.12, Haiku 5.5 43.68 (Opus 5.5 63.51 and Fable 5.2 65.95 are outside the alias schema, see [below](#kept-the-alias-schema)). Haiku clears the light-work floor of 30; every role that is not light, except Reviewer.audit, runs Sonnet.
+| Tier    | Model and effort | Index (E13) | Plan cost per task (E2) |
+| ------- | ---------------- | ----------- | ----------------------- |
+| light   | Sonnet 5.6, low  | 52.2 est.   | $0.0066                 |
+| default | Opus 5.6, low    | 63.2 est.   | $0.0126                 |
+| heavy   | Opus 5.6, high   | 64.2 est.   | $0.0192                 |
 
-**The effort** follows E12 and E2. Both models were measured by Cognition at every level and priced by MyPriors at every effort, so nothing is scaled: Sonnet 5.5 scores 14.96 at medium, 22.95 at high and 36.50 at xhigh (1 of 3 components), Haiku 5.5 14.05, 19.27 and 22.92. The arena measured Sonnet at two efforts on E5 and E6 (xhigh 1772 against high 1713; xhigh 1863 against 1818), which the visual roles use directly.
+**The model.** Haiku 5.5 leaves the tiers: at xhigh, its best effort below max, it has an index of 37.9 (estimated) for $0.0142, so Sonnet 5.6 at low is 14.3 points better at less than half the plan cost. Opus 5.6 at low (63.2, $0.0126) is 1.1 points above Sonnet 5.6 at xhigh (62.1, $0.0336) at 0.4 times the cost, so the default tier runs Opus. `default` and `heavy` therefore run one model, and heavy differs by its effort alone.
 
-The computation below is generated from the dataset and the costs, and the test locks each route's effort to it. A heavy role takes the cheapest effort within 2 points of the model's best, and Sonnet's xhigh is 13.55 points above its high, so every Sonnet role runs xhigh. For the light roles, whose reference is Sonnet's best FrontierCode points per dollar (1,338 at medium; 976 at high; 619 at xhigh), the rule now stops Haiku at medium: medium to high buys 1,304 points per dollar, just under the reference, and high to xhigh 692. Haiku at medium scores 14.05, 8.87 below its xhigh. Sonnet at medium scores 14.96, under Haiku's xhigh (22.92) at 0.8 times its cost, and Sonnet at high matches it (22.95) at 1.7 times its cost. Only Haiku's xhigh is within 2 points of Haiku's best (high is 3.65 below), so Reviewer.audit takes xhigh. Every Claude route stays at xhigh. For the six light roles that is no longer what the rule picks on the costs of 2026-12-22: they are kept as shipped until the maintainer's decision on the tiers is applied, and a test names them.
+**The effort** follows E13 and E2, over low to xhigh. Light and default start at the cheapest effort and step up only while a step buys at least the model's own best index points per dollar, which gives low for both. Heavy takes the cheapest effort within 2 points of the best: Opus has 65.6 at xhigh and 64.2 at high, so it takes high. The computation below is generated from the dataset, and a test locks each tier's effort to it.
+
+Three limits of this evidence:
+
+- **The index is estimated.** Terminal-Bench 4.1 and SWE-Atlas-QnA have no publisher's row for the 5.6 models, so both components are AA's scores calibrated to the publishers' scale ([E13](#e13-the-index-at-every-effort-estimates-marked)). FrontierCode is measured at every effort.
+- **The cost of Haiku moved.** Its plan cost rose 12 to 15 times between 2026-12-14 and 2026-12-22, with no reason on the page. At API prices Haiku still costs about half of what Sonnet at low does per FrontierCode task, so the comparison above holds on the plan, not on an API bill.
+- **The arena boards have not been read again for the 5.6 models.** They were read on 2026-12-07 and hold no Opus 5.6 or Sonnet 5.6 row, so the visual and writing roles rest on the coding index here, not on their own boards (E5, E6, E9 and E10).
 
 <!-- generated:efforts start -->
 
-#### Claude Haiku 5.5
+#### Claude Sonnet 5.6
 
-Index at max 43.68 (E1, the model's choice). FrontierCode 2.0 is measured at every level and is 1 of 3 components of that index; it is the signal for the effort, crossed with the MyPriors cost per task.
+| Effort             | Index (E13) | E2 cost     | Index points per dollar |
+| ------------------ | ----------- | ----------- | ----------------------- |
+| low                | 52.2 est.   | $0.00660548 | 7,908 est.              |
+| medium             | 55.8 est.   | $0.00880005 | 6,341 est.              |
+| high               | 57.4 est.   | $0.0169188  | 3,392 est.              |
+| xhigh              | 62.1 est.   | $0.0335988  | 1,849 est.              |
+| max (never chosen) | 62.6 est.   | $0.0936603  | 668 est.                |
 
-| Effort             | FrontierCode 2.0 (1 of 3 components) | E2 cost     | Points per dollar |
-| ------------------ | ------------------------------------ | ----------- | ----------------- |
-| xhigh              | 22.92                                | $0.0142277  | 1,611             |
-| high               | 19.27                                | $0.00895561 | 2,152             |
-| medium             | 14.05                                | $0.00495257 | 2,837             |
-| max (never chosen) | 28.93                                | $0.0244179  | 1,185             |
+#### Claude Opus 5.6
 
-#### Claude Sonnet 5.5
+| Effort             | Index (E13) | E2 cost    | Index points per dollar |
+| ------------------ | ----------- | ---------- | ----------------------- |
+| low                | 63.2 est.   | $0.012593  | 5,022 est.              |
+| medium             | 63.4 est.   | $0.0141574 | 4,479 est.              |
+| high               | 64.2 est.   | $0.0191837 | 3,348 est.              |
+| xhigh              | 65.6 est.   | $0.0303408 | 2,164 est.              |
+| max (never chosen) | 65.6 est.   | $0.100854  | 650 est.                |
 
-Index at max 60.12 (E1, the model's choice). FrontierCode 2.0 is measured at every level and is 1 of 3 components of that index; it is the signal for the effort, crossed with the MyPriors cost per task.
+#### Per tier
 
-| Effort             | FrontierCode 2.0 (1 of 3 components) | E2 cost    | Points per dollar |
-| ------------------ | ------------------------------------ | ---------- | ----------------- |
-| xhigh              | 36.5                                 | $0.0589502 | 619               |
-| high               | 22.95                                | $0.0235106 | 976               |
-| medium             | 14.96                                | $0.0111784 | 1,338             |
-| max (never chosen) | 42.24                                | $0.145465  | 290               |
+| Tier    | Model  | Effort | Derived | Rule                                                                                                         |
+| ------- | ------ | ------ | ------- | ------------------------------------------------------------------------------------------------------------ |
+| light   | sonnet | low    | low     | step up while a step buys at least 7,908 index points per dollar, the model's own best (low to medium 1,624) |
+| default | opus   | low    | low     | step up while a step buys at least 5,022 index points per dollar, the model's own best (low to medium 113)   |
+| heavy   | opus   | high   | high    | index best 65.6 est.; within 2 of it: high 64.2 est., xhigh 65.6 est.; cheapest high                         |
 
-#### Per role
-
-| Roles                                                                                                                                                                  | Model  | Effort                              | Rule                                                                                                                                                                                         |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation                                                               | haiku  | medium (the route is kept at xhigh) | light: step up while a step buys at least 1,338 FrontierCode points (1 of 3 components) per dollar, Claude Sonnet 5.5's best (medium to high 1,304); index at max 43.68 reaches the floor 30 |
-| Explorer.trace, Librarian.research, Worker.implementation, Worker.integration, Worker.debugging, Reviewer.code, Reviewer.testing, Reviewer.security, Reviewer.artifact | sonnet | xhigh                               | E12 best 36.5 (1 of 3 components); within 2 of it: xhigh 36.5; cheapest xhigh                                                                                                                |
-| Worker.visual, Reviewer.visual                                                                                                                                         | sonnet | xhigh                               | E5, E6 measure Claude Sonnet 5.5's efforts apart: xhigh alone leads                                                                                                                          |
-| Reviewer.audit                                                                                                                                                         | haiku  | xhigh                               | E12 best 22.92 (1 of 3 components); within 2 of it: xhigh 22.92; cheapest xhigh                                                                                                              |
+| Tier    | Roles                                                                                                                                                                               |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| light   | Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation, Reviewer.audit                                                            |
+| default | Explorer.trace, Librarian.research, Worker.implementation, Worker.integration, Worker.debugging, Worker.visual, Reviewer.visual, Reviewer.code, Reviewer.testing, Reviewer.artifact |
+| heavy   | Reviewer.security                                                                                                                                                                   |
 
 <!-- generated:efforts end -->
 
-| Roles                                                                                                                           | Before        | Now                  | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------- | ------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation                        | Haiku, xhigh  | Haiku, xhigh (kept)  | Light work: E1 Haiku 43.68 at max reaches the floor of 30. On the costs of 2026-12-22 the rule picks medium: the step to high buys 1,304 FrontierCode points per dollar, under Sonnet's best 1,338. Kept at xhigh as shipped. Sonnet at medium scores 14.96, under Haiku xhigh's 22.92, at 0.8 times the cost                                                                                                                            |
-| Reviewer.audit                                                                                                                  | Haiku, xhigh  | Haiku, xhigh (kept)  | A review role is chosen for quality, and E1 Sonnet 60.12 against Haiku 43.68 and E11 1516 against 1488 favour Sonnet, but the requirement R-ROUTE sends the read-only checks of work against requirements to the haiku routes, so the model follows it. Haiku's FrontierCode is 22.92 at xhigh and 19.27 at high: only xhigh is within 2 points of its best. Moving it to Sonnet needs that requirement and its per-family texts changed |
-| Explorer.trace, Worker.implementation, Worker.integration, Worker.debugging, Reviewer.code, Reviewer.testing, Reviewer.security | Sonnet, xhigh | Sonnet, xhigh (kept) | Quality roles on E1 and E11. E11 has one Sonnet row (xhigh), so it separates no effort; on E12 Sonnet scores 36.50 at xhigh against 22.95 at high, more than the 2-point near-tie                                                                                                                                                                                                                                                        |
-| Librarian.research, Reviewer.artifact                                                                                           | Sonnet, xhigh | Sonnet, xhigh (kept) | Writing roles on E10, which has one Sonnet row (xhigh) and so separates no effort; E12 decides as for the other roles. The writing board does not measure effort, so this rests on Sonnet's coding level alone                                                                                                                                                                                                                           |
-| Worker.visual, Reviewer.visual                                                                                                  | Sonnet, xhigh | Sonnet, xhigh (kept) | E5 and E6 measure Sonnet at xhigh and high with intervals apart (1772 [1764, 1781] against 1713 [1706, 1721]; 1863 [1843, 1882] against 1818 [1803, 1834]); a measurement on the role's own boards outranks E12, and cost decides only a tie                                                                                                                                                                                             |
+Reviewer.audit is on the light tier because the requirement R-ROUTE sends the read-only checks of work against requirements to the light routes. Reviewer.security is on heavy because a miss there costs the most. For the rest the root picks heavy per launch, for work that is open-ended, where a miss is costly or where an attempt fell short.
 
 ### The root's effort
 
-The root's effort per model is the maintainer's choice, written by setup (`ROOT_EFFORTS` in `packages/core/src/setup/settings.ts`) and not derived or changed here. The heavy rule over E12 and E2, read for the three models, says:
+The root's effort per model is the maintainer's choice, written by setup (`ROOT_EFFORTS` in `packages/core/src/setup/settings.ts`) and not derived or changed here. The rule of the heavy tier (the cheapest effort within 2 index points of the best, over low to xhigh, on E13 and E2) says:
 
 <!-- generated:root start -->
 
-| Model             | medium              | high                | xhigh               | max (never chosen) | Heavy rule picks | Setup writes |
-| ----------------- | ------------------- | ------------------- | ------------------- | ------------------ | ---------------- | ------------ |
-| Claude Fable 5.2  | 38.78 at $0.0937319 | 46.24 at $0.223639  | 50.18 at $0.371137  | 48.23 at $0.663203 | xhigh            | high         |
-| Claude Opus 5.5   | 31.43 at $0.0254075 | 36.27 at $0.036358  | 44.72 at $0.0645552 | 47.34 at $0.10665  | xhigh            | high         |
-| Claude Sonnet 5.5 | 14.96 at $0.0111784 | 22.95 at $0.0235106 | 36.5 at $0.0589502  | 42.24 at $0.145465 | xhigh            | xhigh        |
+| Model             | low                      | medium                   | high                    | xhigh                   | max (never chosen)      | Heavy rule picks | Setup writes |
+| ----------------- | ------------------------ | ------------------------ | ----------------------- | ----------------------- | ----------------------- | ---------------- | ------------ |
+| Claude Fable 5.2  | 57.9 est. at $0.0760177  | 63.1 est. at $0.0937319  | 66.3 est. at $0.223639  | 67.7 est. at $0.371137  | 65.95 at $0.663203      | high             | high         |
+| Claude Opus 5.6   | 63.2 est. at $0.012593   | 63.4 est. at $0.0141574  | 64.2 est. at $0.0191837 | 65.6 est. at $0.0303408 | 65.6 est. at $0.100854  | high             | high         |
+| Claude Sonnet 5.6 | 52.2 est. at $0.00660548 | 55.8 est. at $0.00880005 | 57.4 est. at $0.0169188 | 62.1 est. at $0.0335988 | 62.6 est. at $0.0936603 | xhigh            | xhigh        |
+| Claude Opus 5.5   | 31.5 est. at $0.0101598  | 52.5 est. at $0.0254075  | 53.8 est. at $0.036358  | 61.3 est. at $0.0645552 | 63.51 at $0.10665       | xhigh            | high         |
+| Claude Sonnet 5.5 | 25.0 est. at $0.00746325 | 32.3 est. at $0.0111784  | 41.4 est. at $0.0235106 | 54.9 est. at $0.0589502 | 60.12 at $0.145465      | xhigh            | xhigh        |
 
 <!-- generated:root end -->
 
-The data agrees with the maintainer for Sonnet 5.5 (xhigh) and says xhigh for Opus 5.5 and Fable 5.2, where setup writes high. Opus scores 44.72 at xhigh against 36.27 at high, and Fable 50.18 against 46.24: both gaps are above the 2-point near-tie, bought for $0.0282 more per task (Opus) and $0.1475 more (Fable) at MyPriors' prices. Two caveats keep this a report and not a change: FrontierCode is 1 of 3 components, and a root's work is orchestration, which the arena judges on E7 and E8; those boards carry Sonnet at max and high only and no Opus or Fable row, so no board measures the root's effort for the two models. Fable's FrontierCode is also lower at max (48.23) than at xhigh (50.18), which shows the per-level runs are not monotone.
-
-### Kept: the alias schema
-
-Fable 5.2 (index 65.95 at max) and Opus 5.5 (63.51) score above Sonnet (60.12), but neither alias is in the schema, and widening it is a maintainer decision. Opus is 3.39 index points above Sonnet at 0.7 times the cost ($0.10665 against $0.145465 at max, 595 points per dollar against 413), outside the 2-point near-tie; Fable is 5.83 above at 4.6 times the cost (99 points per dollar). By the data's rule Opus would lead the heavy roles on the index, at a lower cost at max, the choice the schema keeps from being made.
+The rule agrees with the maintainer for Opus 5.6 and Fable 5.2 (high) and for both Sonnets (xhigh). It says xhigh for Opus 5.5, where setup writes high: 61.3 against 53.8, for $0.0282 more per task. Two caveats keep this a report and not a change: every index below max is an estimate, and a root's work is orchestration, which the arena judges on E7 and E8; those boards carry Sonnet 5.5 at max and high only and no Opus, Fable or Sonnet 5.6 row, so no board measures the root's effort.
 
 ## Native Codex
 
@@ -934,7 +939,7 @@ The maintainer was away, so each open choice took the recommended default.
 - Providers with no cost at the efforts their routes run (MiniMax, Kimi, Z.ai, OpenCode Go) keep their efforts, apart from the ceiling at xhigh; the Kimi `kimi-for-coding` model has no board row and stays by decision.
 - The `fast` profile keeps Luna as Codex's flash model for heavy specialists although Luna is below the floor: `fast` trades quality for speed by design.
 - The screen route keeps Terra, whose image input is the verified one (E9 has no GPT-6.2 Sol row).
-- Claude Code light roles and Reviewer.audit stay on haiku, at xhigh; Reviewer.audit stays on haiku by the requirement R-ROUTE although the data favours Sonnet.
+- Claude Code's tiers are the maintainer's decision of 2026-12-22 ([Claude Code](#claude-code)), which replaced the settled default of haiku at xhigh for the light roles; Reviewer.audit stays on the light tier by the requirement R-ROUTE.
 - The MyPriors composite never places a provider.
 
 ## Not readable or missing

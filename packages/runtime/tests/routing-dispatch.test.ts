@@ -190,7 +190,7 @@ describe("actual subscription dispatch", () => {
     )
     try {
       const dispatched = await f.fields(["assignment", "dispatch"], draft)
-      expect(dispatched.model).toBe("sonnet")
+      expect(dispatched.model).toBe("opus")
       expect(dispatched.routing).toMatchObject({ kind: "unscored-policy", coverage: "pending" })
       expect(dispatched.routing).not.toHaveProperty("score")
     } finally {
@@ -288,9 +288,25 @@ describe("actual subscription dispatch", () => {
     const f = await fixture("claude", { routing: changed }, "fast")
     try {
       const result = await f.fields(["assignment", "dispatch"], draft)
-      expect(result.model).toBe("sonnet")
+      expect(result.model).toBe("opus")
       expect(result.routing).toMatchObject({ kind: "unscored-policy", coverage: "pending" })
       expect(result.routing).not.toHaveProperty("score")
+    } finally {
+      await rm(f.base, { recursive: true, force: true })
+    }
+  })
+
+  test("Claude ranks a candidate at low, the effort its light and default tiers run at", async () => {
+    const changed = {
+      ...routing,
+      candidates: [{ ...candidate("claude", "opus"), effort: "low" }],
+      evidence: { ...routing.evidence, rows: [{ ...row("claude", "opus", 1, 1), effort: "low" }] },
+    }
+    const f = await fixture("claude", { routing: changed }, "fast")
+    try {
+      const result = await f.fields(["assignment", "dispatch"], draft)
+      expect(result).toMatchObject({ model: "opus", effort: "low" })
+      expect(result.routing).toMatchObject({ kind: "ranked" })
     } finally {
       await rm(f.base, { recursive: true, force: true })
     }
@@ -306,7 +322,7 @@ describe("actual subscription dispatch", () => {
     const f = await fixture("claude", { routing: changed }, "fast")
     try {
       const result = await f.fields(["assignment", "dispatch"], draft)
-      expect(result.model).toBe("sonnet")
+      expect(result.model).toBe("opus")
       expect(result.routing).toMatchObject({ kind: "unscored-policy", coverage: "pending" })
     } finally {
       await rm(f.base, { recursive: true, force: true })
@@ -384,7 +400,7 @@ describe("actual subscription dispatch", () => {
     const f = await fixture("claude", { unsupportedOldSetting: true })
     try {
       const selected = await f.fields(["assignment", "dispatch"], draft)
-      expect(selected.model).toBe("sonnet")
+      expect(selected.model).toBe("opus")
       expect(selected).not.toHaveProperty("routing")
     } finally {
       await rm(f.base, { recursive: true, force: true })

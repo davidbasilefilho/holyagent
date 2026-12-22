@@ -93,7 +93,7 @@ describe.skipIf(process.platform === "win32")("the council in plan and dispatch"
     const dispatched = await fields(["assignment", "dispatch"], draft)
     const id = String(dispatched.id)
     // The routing is the session's own: Claude Code, on its tiers.
-    expect(dispatched.model).toBe("sonnet")
+    expect(dispatched.model).toBe("opus")
     expect(rowsOf(dispatched)).toEqual([
       {
         member: "codex",

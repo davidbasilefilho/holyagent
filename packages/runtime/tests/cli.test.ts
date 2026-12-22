@@ -139,8 +139,8 @@ describe("lifecycle", () => {
     expect(dispatched).toMatchObject({
       state: "Running",
       agent: "holyagent:default-writer",
-      model: "sonnet",
-      effort: "xhigh",
+      model: "opus",
+      effort: "low",
     })
     const id = String(dispatched.id)
 

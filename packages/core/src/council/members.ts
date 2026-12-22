@@ -2,10 +2,10 @@ import type { Integration } from "../config/integrations.ts"
 import type { Config, RouteKey } from "../config/schema.ts"
 import { type CouncilRole } from "../domain/council.ts"
 import {
-  BASE_AGENT_EFFORT,
   type IntendedLaunch,
   type RoleTask,
   routeFor,
+  TIER_EFFORTS,
   TIER_MODELS,
 } from "../domain/route.ts"
 import { CODEX_ROUTES, screenRoute } from "../pi/codex/routes.ts"
@@ -85,7 +85,7 @@ export const memberLaunch = (
     case "claude": {
       const row =
         key === "root"
-          ? { model: TIER_MODELS.heavy, effort: BASE_AGENT_EFFORT }
+          ? { model: TIER_MODELS.heavy, effort: TIER_EFFORTS.heavy }
           : (() => {
               const route = routeFor(key)
               return { model: route.model, effort: route.effort }

@@ -3,7 +3,7 @@
 import {
   MAX_LINE_CHARS,
   LEGACY_MACHINE2
-} from "./5q9jxc5v.js";
+} from "./s9xb8mxa.js";
 import {
   looksLikeCredential
 } from "./42jvhvf6.js";

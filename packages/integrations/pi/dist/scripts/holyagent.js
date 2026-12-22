@@ -12592,7 +12592,7 @@ var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
   if (only === undefined)
     return;
   return fits.length === 1 ? { name: only } : { refusal: `Role "${given}" fits ${fits.join(" and ")}; give the full Role.task` };
-}, RoleTaskName, Model, Tier, AgentModel, TIER_MODELS, AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name), Effort, LaunchEffort, BASE_AGENT_EFFORT = "high", IntendedLaunch, Mutability, Independence, Capability, spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities }), kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader", SPECS, routeFor = (roleTask) => {
+}, RoleTaskName, Tier, AgentModel, Effort, TIER_MODELS, TIER_EFFORTS, AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name), LaunchEffort, IntendedLaunch, Mutability, Independence, Capability, spec = (role, task, tier, mutability, independence, capabilities = []) => ({ role, task, tier, mutability, independence, capabilities }), kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader", SPECS, routeFor = (roleTask) => {
   const own = SPECS[roleTask];
   const kind = kindOf(own);
   return {
@@ -12601,6 +12601,7 @@ var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
     agentKind: kind,
     baseAgent: `${own.tier}-${kind}`,
     model: TIER_MODELS[own.tier],
+    effort: TIER_EFFORTS[own.tier],
     ...own
   };
 }, SCREEN_AGENT_SUFFIX = "-screen", HEADLESS_SCREEN_AGENT_SUFFIX, agentFor = (route, screen, form = "normal") => screen === true ? `${route.agent}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}` : route.agent, agentsFor = (route, screen) => screen === true ? [agentFor(route, true, "normal"), agentFor(route, true, "headless")] : [
@@ -12649,18 +12650,28 @@ var init_route = __esm(() => {
     "Reviewer.artifact"
   ]);
   RoleTaskName = caseInsensitive(RoleTask, "Role", roleTaskReading);
-  Model = Literals(["haiku", "sonnet"]);
   Tier = Literals(["light", "default", "heavy"]);
   AgentModel = Literals(["haiku", "sonnet", "opus"]);
+  Effort = Literals(["low", "medium", "high", "xhigh"]);
   TIER_MODELS = {
-    light: "haiku",
-    default: "sonnet",
+    light: "sonnet",
+    default: "opus",
     heavy: "opus"
+  };
+  TIER_EFFORTS = {
+    light: "low",
+    default: "low",
+    heavy: "high"
   };
   AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
   NO_LIGHT = new Set(["visual", "inspector"]);
-  BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
-  Effort = Literals(["medium", "high", "xhigh"]);
+  BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({
+    name: `${tier}-${kind}`,
+    tier,
+    kind,
+    model: TIER_MODELS[tier],
+    effort: TIER_EFFORTS[tier]
+  })));
   LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
   IntendedLaunch = Struct({
     host: Literals(["pi", "claude", "codex"]),
@@ -12678,29 +12689,39 @@ var init_route = __esm(() => {
   ]);
   Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
   SPECS = {
-    "Explorer.map": spec("Explorer", "map", "light", "xhigh", "ReadOnly", "DisjointWrites"),
-    "Explorer.lookup": spec("Explorer", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites"),
-    "Explorer.trace": spec("Explorer", "trace", "default", "xhigh", "ReadOnly", "DependenciesTerminal"),
-    "Librarian.lookup": spec("Librarian", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites", [
+    "Explorer.map": spec("Explorer", "map", "light", "ReadOnly", "DisjointWrites"),
+    "Explorer.lookup": spec("Explorer", "lookup", "light", "ReadOnly", "DisjointWrites"),
+    "Explorer.trace": spec("Explorer", "trace", "default", "ReadOnly", "DependenciesTerminal"),
+    "Librarian.lookup": spec("Librarian", "lookup", "light", "ReadOnly", "DisjointWrites", [
       "Search"
     ]),
-    "Librarian.research": spec("Librarian", "research", "default", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
-    "Worker.mechanical": spec("Worker", "mechanical", "light", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
-    "Worker.implementation": spec("Worker", "implementation", "default", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
-    "Worker.integration": spec("Worker", "integration", "default", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-    "Worker.operations": spec("Worker", "operations", "light", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
-    "Worker.validation": spec("Worker", "validation", "light", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
-    "Worker.debugging": spec("Worker", "debugging", "default", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-    "Worker.visual": spec("Worker", "visual", "default", "xhigh", "ScopedWrite", "DisjointWrites", [
+    "Librarian.research": spec("Librarian", "research", "default", "ReadOnly", "DependenciesTerminal", ["Search"]),
+    "Worker.mechanical": spec("Worker", "mechanical", "light", "ScopedWrite", "DisjointWrites", [
+      "Write"
+    ]),
+    "Worker.implementation": spec("Worker", "implementation", "default", "ScopedWrite", "DisjointWrites", ["Write"]),
+    "Worker.integration": spec("Worker", "integration", "default", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+    "Worker.operations": spec("Worker", "operations", "light", "ScopedWrite", "DisjointWrites", [
+      "Shell"
+    ]),
+    "Worker.validation": spec("Worker", "validation", "light", "ReadOnly", "DependenciesTerminal", [
+      "Shell"
+    ]),
+    "Worker.debugging": spec("Worker", "debugging", "default", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+    "Worker.visual": spec("Worker", "visual", "default", "ScopedWrite", "DisjointWrites", [
       "Write",
       "VisualInspection"
     ]),
-    "Reviewer.visual": spec("Reviewer", "visual", "default", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
-    "Reviewer.code": spec("Reviewer", "code", "default", "xhigh", "ReadOnly", "IndependentReview"),
-    "Reviewer.testing": spec("Reviewer", "testing", "default", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
-    "Reviewer.audit": spec("Reviewer", "audit", "light", "xhigh", "ReadOnly", "IndependentReview"),
-    "Reviewer.security": spec("Reviewer", "security", "default", "xhigh", "ReadOnly", "IndependentReview"),
-    "Reviewer.artifact": spec("Reviewer", "artifact", "default", "xhigh", "ReadOnly", "IndependentReview")
+    "Reviewer.visual": spec("Reviewer", "visual", "default", "ReadOnly", "IndependentReview", [
+      "VisualInspection"
+    ]),
+    "Reviewer.code": spec("Reviewer", "code", "default", "ReadOnly", "IndependentReview"),
+    "Reviewer.testing": spec("Reviewer", "testing", "default", "ReadOnly", "IndependentReview", [
+      "Shell"
+    ]),
+    "Reviewer.audit": spec("Reviewer", "audit", "light", "ReadOnly", "IndependentReview"),
+    "Reviewer.security": spec("Reviewer", "security", "heavy", "ReadOnly", "IndependentReview"),
+    "Reviewer.artifact": spec("Reviewer", "artifact", "default", "ReadOnly", "IndependentReview")
   };
   HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
   ROUTES = RoleTask.literals.map(routeFor);
@@ -15562,12 +15583,11 @@ var NAMESPACE_PREFIX = "holyagent:", CODEX_PREFIX = "holyagent-", agentTypeName 
   const passed = passedEffort(facts.effort);
   const tier = base?.tier ?? (name === undefined ? undefined : route.tier);
   const kind = base?.kind ?? (name === undefined ? undefined : route.agentKind);
-  const fileEffort = base !== undefined || facts.host === "claude" ? BASE_AGENT_EFFORT : route.effort;
   return {
     ...tier === undefined ? {} : { tier },
     ...kind === undefined ? {} : { kind },
     model: tier === undefined ? route.model : TIER_MODELS[tier],
-    effort: passed ?? (name === undefined ? route.effort : fileEffort)
+    effort: passed ?? (tier === undefined ? route.effort : TIER_EFFORTS[tier])
   };
 }, unexplainedRaise = (specialist) => {
   const { tier, dispatchedTier, raiseReason } = specialist;
@@ -18624,7 +18644,7 @@ var serviceKey = (route) => `${route.model.toLowerCase()}@${route.thinking}`, re
   const configuredProviders = new Set(enabled);
   const candidates = settings.candidates.filter((candidate) => candidate.role === role && candidate.harness === host && candidate.tier === profile).map((candidate) => {
     const compatibleProvider = host === "pi" ? candidate.provider !== "anthropic" && configuredProviders.has(candidate.provider) : candidate.provider === "anthropic" && ["sonnet", "opus", "haiku", "fable"].includes(candidate.model);
-    const compatibleEffort = host === "pi" ? !(candidate.model === "gpt-6.1-terra" && !["low", "medium", "high", "xhigh"].includes(candidate.effort)) && !(screen && ["off", "minimal", "low"].includes(candidate.effort)) : ["medium", "high", "xhigh"].includes(candidate.effort);
+    const compatibleEffort = host === "pi" ? !(candidate.model === "gpt-6.1-terra" && !["low", "medium", "high", "xhigh"].includes(candidate.effort)) && !(screen && ["off", "minimal", "low"].includes(candidate.effort)) : ["low", "medium", "high", "xhigh"].includes(candidate.effort);
     const compatibleOverride = override === undefined || (override.provider === undefined || override.provider === candidate.provider) && (override.model === undefined || override.model === candidate.model) && (override.thinking === undefined || override.thinking === candidate.effort);
     const route = host === "pi" && compatibleProvider && candidate.provider !== "anthropic" ? enabledProviderRoute(role, candidate.provider, { model: candidate.model, thinking: candidate.effort }, screen) : undefined;
     const compatibleScreen = !explicit || route === undefined || route.model === candidate.model && route.thinking === candidate.effort;
@@ -21252,7 +21272,7 @@ var CODEX_MEMBER_PROVIDER = "openai", reviewRowOf = (roleTask) => roleTask.start
   const screens = target.role === "delegate" && target.screen === true;
   switch (member) {
     case "claude": {
-      const row = key === "root" ? { model: TIER_MODELS.heavy, effort: BASE_AGENT_EFFORT } : (() => {
+      const row = key === "root" ? { model: TIER_MODELS.heavy, effort: TIER_EFFORTS.heavy } : (() => {
         const route = routeFor(key);
         return { model: route.model, effort: route.effort };
       })();
@@ -31162,7 +31182,7 @@ var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () 
     });
     const recorded = `holyagent: recorded agent ${agentId} for ${id}.`;
     const raised = unexplainedRaise(specialist);
-    return raised === undefined ? recorded : `${recorded} It launched on the ${raised.to} tier, above the ${raised.from} agent dispatch printed, and no reason is recorded. Launch above the dispatched tier only for a heavy case or a default attempt that fell short, never from caution alone: record the reason with \`holyagent-cli assignment raise ${id} --reason "<why>"\`, or stop it and launch the dispatched agent.`;
+    return raised === undefined ? recorded : `${recorded} It launched on the ${raised.to} tier, above the ${raised.from} agent dispatch printed, and no reason is recorded. Go above the dispatched tier when the work is open-ended, a miss is costly or an attempt fell short, never from caution alone: record the reason with \`holyagent-cli assignment raise ${id} --reason "<why>"\`, or stop it and launch the dispatched agent.`;
   });
   return (launch.waitMs === undefined ? attempt : attempt.pipe(timeout2(launch.waitMs))).pipe(catch_2((error) => {
     const { tag } = describeFailure(error);
@@ -32698,7 +32718,7 @@ var init_assignment4 = __esm(() => {
       usage: RAISE_USAGE,
       summary: "Record why a Running Assignment launches above the tier dispatch printed, before the launch",
       notes: [
-        "the agent and tier dispatch prints are the launch default: a higher tier needs one of the heavy cases (a design with trade-offs across components, a subtle cross-cutting bug the default tier could not resolve, a review where a miss is costly) or a default attempt that fell short, never caution alone",
+        "the agent and effort dispatch prints are where a launch starts: go to a higher tier when the work is open-ended (a design with trade-offs across components, a cause with no lead, a performance target with no known approach), when a miss is costly (a security-relevant review) or when an attempt fell short, never from caution alone. On Claude Code `heavy` is the model of `default` with more thought, so launch it rather than raise the effort of a `default` launch",
         "the reason is kept on the Assignment beside the dispatched and the launched tier; without it the launch hook says so when the launch is above the dispatched tier. It only informs and blocks nothing; a repeat replaces the reason",
         "only a Running Assignment with a specialist can take one; direct work has no launch"
       ],

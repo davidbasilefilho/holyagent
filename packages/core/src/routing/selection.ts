@@ -464,7 +464,7 @@ export const selectConfiguredRoute = (
               candidate.model === "gpt-6.1-terra" &&
               !["low", "medium", "high", "xhigh"].includes(candidate.effort)
             ) && !(screen && ["off", "minimal", "low"].includes(candidate.effort))
-          : ["medium", "high", "xhigh"].includes(candidate.effort)
+          : ["low", "medium", "high", "xhigh"].includes(candidate.effort)
       const compatibleOverride =
         override === undefined ||
         ((override.provider === undefined || override.provider === candidate.provider) &&
