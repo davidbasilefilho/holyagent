@@ -1,3 +1,4 @@
+import { AA_BENCHMARKS } from "../../packages/core/src/routing/primary-data.ts"
 import type {
   AaVariant,
   CognitionPayload,
@@ -7,10 +8,11 @@ import type {
 } from "./extract.ts"
 
 /**
- * Joins the extracted sources into the four routing CSVs (docs/maintain/routing-data-refresh.md,
- * step 7). Pure: the same inputs give the same text. A value a source does not publish is
- * `missing`, an index whose three components are not all present is `none`, and nothing is
- * estimated.
+ * Joins the extracted sources into the five routing CSVs (docs/maintain/routing-data-refresh.md,
+ * step 7). Pure: the same inputs give the same text. The CSVs hold measured values only: a value a
+ * source does not publish is `missing`, and an index whose three components are not all present is
+ * `none`. The estimates are computed from them, with their mark, in
+ * packages/core/src/routing/coding-index.ts.
  */
 
 /** Everything the extractors read, and the retrieval date to stamp on every row. */
@@ -25,9 +27,11 @@ export interface BuildInputs {
   readonly retrieved: string
 }
 
-/** The four CSV files as text, and AA's published rows for the target models (a cross-check file). */
+/** The five CSV files as text, and AA's published rows for the target models (a cross-check file). */
 export interface BuildOutputs {
   readonly components: string
+  /** AA's own runs of the three components, apart from the publishers' rows. */
+  readonly aaComponents: string
   readonly index: string
   readonly cost: string
   readonly joined: string
@@ -44,6 +48,7 @@ const URL_FC = "https://cognition.com/frontiercode"
 const URL_TB =
   "https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0"
 const URL_QNA = "https://labs.scale.com/leaderboard/swe-atlas"
+const URL_AA = "https://artificialanalysis.ai/agents/coding-agents"
 const mypriorsUrl = (slug: string): string =>
   `https://www.mypriors.com/models/${slug}?r=general&tab=effort`
 
@@ -56,6 +61,16 @@ const BENCH = {
   qna: "SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)",
 } as const
 type Bench = keyof typeof BENCH
+
+/**
+ * AA's own runs of the three components: the slug its page gives each, and the name
+ * `aa-components.csv` gives it, which differs from the publisher's so the two never read as one.
+ */
+const AA_BENCH = [
+  { slug: "FrontierCode 2.0", name: AA_BENCHMARKS.frontierCode },
+  { slug: "Terminal-Bench v4", name: AA_BENCHMARKS.terminalBench },
+  { slug: "SWE-Atlas-QnA", name: AA_BENCHMARKS.sweAtlasQna },
+] as const
 
 /**
  * One target model, with its name in each source. `grid` is the harness whose full low-to-max grid
@@ -81,6 +96,24 @@ export const MODELS: ReadonlyArray<Target> = [
     qna: "Claude Fable 5.2",
     aa: "Claude Fable 5.2",
     mp: "claude-fable-5.2",
+  },
+  {
+    model: "Opus 5.6",
+    grid: "Claude Code",
+    fc: "Claude Opus 5.6",
+    tb: "Opus 5.6",
+    qna: "Claude Opus 5.6",
+    aa: "Claude Opus 5.6",
+    mp: "claude-opus-5.6",
+  },
+  {
+    model: "Sonnet 5.6",
+    grid: "Claude Code",
+    fc: "Claude Sonnet 5.6",
+    tb: "Sonnet 5.6",
+    qna: "Claude Sonnet 5.6",
+    aa: "Claude Sonnet 5.6",
+    mp: "claude-sonnet-5.6",
   },
   {
     model: "Opus 5.5",
@@ -238,8 +271,9 @@ const effortOrder = (effort: string): number => {
 const percent = (fraction: number): number => Number((fraction * 100).toFixed(2))
 
 /**
- * Builds the four CSVs from the extracted sources. Throws when a MyPriors page is not in
- * subscription mode, or when a source has two rows for one harness, model, effort and benchmark.
+ * Builds the five CSVs from the extracted sources. Throws when a MyPriors page is not in
+ * subscription mode, when a source has two rows for one harness, model, effort and benchmark, or
+ * when the components of an AA variant are not the three of the index.
  */
 export const buildCsv = (inputs: BuildInputs): BuildOutputs => {
   const { retrieved } = inputs
@@ -320,8 +354,10 @@ export const buildCsv = (inputs: BuildInputs): BuildOutputs => {
     })
   }
 
-  // AA's published rows: a cross-check, never an input of the components or the index.
+  // AA's published rows: its index is a cross-check, and its own component scores go to
+  // aa-components.csv, never among the publishers' rows.
   const aaRows = new Map<string, { index: number; label: string }>()
+  const aaScores = new Map<string, ReadonlyArray<ReadonlyArray<string | number>>>()
   const seen = new Set<string>()
   for (const variant of inputs.aa) {
     if (seen.has(variant.id)) continue
@@ -330,10 +366,37 @@ export const buildCsv = (inputs: BuildInputs): BuildOutputs => {
     const target = MODELS.find(({ aa }) => aa === label?.[2])
     if (label === null || target === undefined || variant.indexScore === null) continue
     const effort = label[3] === undefined ? "unstated" : label[3].toLowerCase()
-    aaRows.set(`${label[1]}|${target.model}|${effort}`, {
-      index: percent(variant.indexScore),
-      label: variant.displayLabel,
-    })
+    const key = `${label[1]}|${target.model}|${effort}`
+    if (aaRows.has(key))
+      throw new Error(
+        `AA has two variants for ${key.replaceAll("|", " / ")}: "${aaRows.get(key)?.label}" and "${variant.displayLabel}"; the join cannot pick one`,
+      )
+    aaRows.set(key, { index: percent(variant.indexScore), label: variant.displayLabel })
+    const slugs = variant.evals.map(({ evaluationDatasetSlug }) => evaluationDatasetSlug)
+    if (slugs.length !== AA_BENCH.length || AA_BENCH.some(({ slug }) => !slugs.includes(slug)))
+      throw new Error(
+        `AA's "${variant.displayLabel}" has the components ${slugs.join(", ") || "none"}, not ${AA_BENCH.map(({ slug }) => slug).join(", ")}: the index changed, so read its method again`,
+      )
+    aaScores.set(
+      key,
+      AA_BENCH.flatMap(({ slug, name }) => {
+        const reward = variant.evals.find((row) => row.evaluationDatasetSlug === slug)?.mean.reward
+        return reward == null
+          ? []
+          : [
+              [
+                label[1] ?? "",
+                target.model,
+                effort,
+                name,
+                percent(reward),
+                URL_AA,
+                retrieved,
+                `"${variant.displayLabel}": evals[evaluationDatasetSlug="${slug}"].mean.reward=${reward}`,
+              ],
+            ]
+      }),
+    )
   }
 
   // The rows of index.csv: the grid of each grid harness, every harness and effort any source has.
@@ -444,10 +507,21 @@ export const buildCsv = (inputs: BuildInputs): BuildOutputs => {
     ])
   }
 
+  const scoreHeader = [
+    "harness",
+    "model",
+    "effort",
+    "benchmark",
+    "score",
+    "source_url",
+    "retrieved",
+    "note",
+  ]
   return {
-    components: csvFile(
-      ["harness", "model", "effort", "benchmark", "score", "source_url", "retrieved", "note"],
-      componentLines,
+    components: csvFile(scoreHeader, componentLines),
+    aaComponents: csvFile(
+      scoreHeader,
+      sorted.flatMap((row) => aaScores.get(`${row.harness}|${row.model}|${row.effort}`) ?? []),
     ),
     index: csvFile(
       ["harness", "model", "effort", "computed_index", "aa_published", "components_missing"],

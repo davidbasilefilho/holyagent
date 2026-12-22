@@ -125,13 +125,13 @@ describe("the launch record", () => {
       })
   })
 
-  // The package's `thinking` is the effort a launch ran at. Reviewer.testing's route pins xhigh,
-  // which a launch that passes none, or something that is not a level, keeps.
+  // The package's `thinking` is the effort a launch ran at. A launch that passes none, or
+  // something that is not a level, is recorded at the effort of the role's tier in `routeFor`.
   test.each([
     ["medium", "medium"],
     [" LOW ", "low"],
-    [undefined, "xhigh"],
-    ["turbo", "xhigh"],
+    [undefined, "low"],
+    ["turbo", "low"],
   ] as const)("records the effort of the launch (thinking %p) as %p", async (thinking, effort) => {
     const { id, prompt, agent, context } = await dispatched()
     const { emit } = register()

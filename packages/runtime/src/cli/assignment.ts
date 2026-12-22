@@ -211,7 +211,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     summary:
       "Record why a Running Assignment launches above the tier dispatch printed, before the launch",
     notes: [
-      "the agent and tier dispatch prints are the launch default: a higher tier needs one of the heavy cases (a design with trade-offs across components, a subtle cross-cutting bug the default tier could not resolve, a review where a miss is costly) or a default attempt that fell short, never caution alone",
+      "the agent and effort dispatch prints are where a launch starts: go to a higher tier when the work is open-ended (a design with trade-offs across components, a cause with no lead, a performance target with no known approach), when a miss is costly (a security-relevant review) or when an attempt fell short, never from caution alone. On Claude Code `heavy` is the model of `default` with more thought, so launch it rather than raise the effort of a `default` launch",
       "the reason is kept on the Assignment beside the dispatched and the launched tier; without it the launch hook says so when the launch is above the dispatched tier. It only informs and blocks nothing; a repeat replaces the reason",
       "only a Running Assignment with a specialist can take one; direct work has no launch",
     ],

@@ -24,13 +24,13 @@ import {
   roleTaskReading,
   AgentKind,
   LaunchEffort
-} from "./chunks/1fqyyp3y.js";
+} from "./chunks/3z1w9s8f.js";
 import {
   stateDirectory,
   hillclimbsFolder,
   hillclimbFile,
   localFile
-} from "./chunks/s7tryzkx.js";
+} from "./chunks/1hc6mnwq.js";
 import {
   INTEGRATIONS2,
   compareShip,
@@ -46,7 +46,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/svz5wfb9.js";
+} from "./chunks/g3efe4pa.js";
 import"./chunks/256sfbhc.js";
 import"./chunks/qyx90ddz.js";
 import {
@@ -164,7 +164,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/zbaz41cy.js";
+} from "./chunks/c5aav110.js";
 import {
   pathProblem,
   toPosix
@@ -172,7 +172,7 @@ import {
 import {
   inCloudSession,
   providerEnv
-} from "./chunks/q54qqp60.js";
+} from "./chunks/qf6wpw9m.js";
 import {
   isSemver,
   readJson2,
@@ -195,21 +195,21 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/0emvb3gg.js";
+} from "./chunks/94j19h9v.js";
 import"./chunks/mmsffbx1.js";
-import"./chunks/6h2c3kpw.js";
+import"./chunks/z0a28q92.js";
 import {
   detectForm
-} from "./chunks/990fv8sc.js";
+} from "./chunks/xhj0kdhs.js";
 import"./chunks/40t96jj4.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/2p6n1r8d.js";
-import"./chunks/5q9jxc5v.js";
-import"./chunks/j2z8qr11.js";
+} from "./chunks/qsa09g8t.js";
+import"./chunks/s9xb8mxa.js";
+import"./chunks/r9zqzb1h.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
@@ -2303,7 +2303,7 @@ var ASSIGNMENT_COMMANDS = [
     usage: RAISE_USAGE,
     summary: "Record why a Running Assignment launches above the tier dispatch printed, before the launch",
     notes: [
-      "the agent and tier dispatch prints are the launch default: a higher tier needs one of the heavy cases (a design with trade-offs across components, a subtle cross-cutting bug the default tier could not resolve, a review where a miss is costly) or a default attempt that fell short, never caution alone",
+      "the agent and effort dispatch prints are where a launch starts: go to a higher tier when the work is open-ended (a design with trade-offs across components, a cause with no lead, a performance target with no known approach), when a miss is costly (a security-relevant review) or when an attempt fell short, never from caution alone. On Claude Code `heavy` is the model of `default` with more thought, so launch it rather than raise the effort of a `default` launch",
       "the reason is kept on the Assignment beside the dispatched and the launched tier; without it the launch hook says so when the launch is above the dispatched tier. It only informs and blocks nothing; a repeat replaces the reason",
       "only a Running Assignment with a specialist can take one; direct work has no launch"
     ],
@@ -2459,7 +2459,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/syrbz1y8.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/ffc61871.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2482,7 +2482,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/a4stjedr.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/4mca9p8t.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3957,7 +3957,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/z62ffddw.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/4cv4ef3n.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat as stat2 } from "fs/promises";
@@ -4175,12 +4175,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/rjfczr98.js"));
-var scheduler = () => promise(() => import("./chunks/wqsrf3m8.js"));
+var repository = () => promise(() => import("./chunks/qka4exf3.js"));
+var scheduler = () => promise(() => import("./chunks/veg37cf1.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/5pgj63zt.js")),
-  promise(() => import("./chunks/znzyf0cy.js"))
+  promise(() => import("./chunks/k4g7jw72.js")),
+  promise(() => import("./chunks/g6smq3dj.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -4246,8 +4246,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/c782p4n4.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/ggr55wdj.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/rg0e33wv.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/n43fx0se.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -4386,7 +4386,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/azn4j32r.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/s9stt1jq.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -4417,10 +4417,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname4, join as join5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/zy9s34pz.js")),
+  promise(() => import("./chunks/z3mrfbmn.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/hgpz40vz.js"));
+var meterModule = () => promise(() => import("./chunks/dkev0dsg.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

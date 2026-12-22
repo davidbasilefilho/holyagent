@@ -24,9 +24,9 @@ export { TYPES }
 /**
  * The conditions of a round: HolyAgent at a named commit, the skill-only baseline, and
  * `holyagent-sonnet`, the HolyAgent condition whose subagents (the visual builders among them) all
- * run on the default tier, Sonnet, instead of the tier the root picks per launch (Opus for a heavy
- * builder). It loads the same plugin and settings as `holyagent`, so the two compare the tier
- * alone.
+ * run on Sonnet, the light tier's model, instead of the model of the tier the root picks per launch
+ * (Opus for a default or heavy builder). It loads the same plugin and settings as `holyagent`, so
+ * the two compare the model alone.
  */
 export const CONDITIONS = ["holyagent", "baseline", "holyagent-sonnet"] as const
 

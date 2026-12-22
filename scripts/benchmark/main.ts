@@ -213,7 +213,7 @@ const run = (argv: ReadonlyArray<string>) =>
         frontendDesignHash: undefined,
       },
       // The Sonnet-builder condition runs with the HolyAgent build above: same plugin and commit,
-      // every subagent on the default tier. A round continued with the flag adds its runs.
+      // every subagent on Sonnet. A round continued with the flag adds its runs.
       ...(values["sonnet-builders"]
         ? [
             {

@@ -23,7 +23,7 @@ import {
   ensureMachineId2,
   claudeMachineId2,
   MACHINE_META_FILE2
-} from "./5q9jxc5v.js";
+} from "./s9xb8mxa.js";
 import {
   markerSet2
 } from "./40t96jj4.js";
@@ -34,13 +34,13 @@ import {
   optedOut,
   SYNCED_FILE,
   SENT_FILE
-} from "./2p6n1r8d.js";
+} from "./qsa09g8t.js";
 import {
   telemetryEnabled2,
   telemetryAutosync2,
   telemetryMachineName2,
   telemetryConfigProblem2
-} from "./j2z8qr11.js";
+} from "./r9zqzb1h.js";
 import {
   EVENTS_FOLDER,
   harnessOf

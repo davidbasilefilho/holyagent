@@ -66,13 +66,14 @@ export const holyagentSetup = (
 
 /**
  * What the Sonnet-builder condition adds to its sessions' environment: every subagent runs on
- * Sonnet, the default tier. Claude Code takes the model of a subagent from the launch, then from
- * the agent's definition (`holyagent:heavy-writer` names Opus), and an environment model sits below
- * both unless `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` is on, which ignores the definition's `model` and
- * refuses the root's. This leaves the plugin, the prompt, the settings and the root unchanged, so
- * the condition differs from HolyAgent's by the builders' tier alone. In `2026-12-web-4` the only
- * subagents on another model were the five builders (`heavy-writer`, Opus); the reviewers and
- * repairers (`default-writer`) were already on Sonnet.
+ * Sonnet, the light tier's model. Claude Code takes the model of a subagent from the launch, then
+ * from the agent's definition (`holyagent:heavy-writer` names Opus), and an environment model sits
+ * below both unless `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` is on, which ignores the definition's
+ * `model` and refuses the root's. This leaves the plugin, the prompt, the settings and the root
+ * unchanged, so the condition differs from HolyAgent's by the subagents' model alone. In
+ * `2026-12-web-4` the only subagents on another model were the five builders (`heavy-writer`,
+ * Opus); the reviewers and repairers (`default-writer`) were already on Sonnet, the default tier's
+ * model then.
  */
 export const SONNET_SUBAGENTS: Readonly<Record<string, string>> = {
   CLAUDE_CODE_SUBAGENT_MODEL: "sonnet",
@@ -81,8 +82,8 @@ export const SONNET_SUBAGENTS: Readonly<Record<string, string>> = {
 
 /**
  * The setup of the Sonnet-builder condition: the HolyAgent setup of {@link holyagentSetup}, with
- * every subagent on the default tier through {@link SONNET_SUBAGENTS}. It is recorded as its own
- * condition (`holyagent-sonnet`), so a round compares it with `holyagent` and `baseline`.
+ * every subagent on Sonnet through {@link SONNET_SUBAGENTS}. It is recorded as its own condition
+ * (`holyagent-sonnet`), so a round compares it with `holyagent` and `baseline`.
  */
 export const holyagentSonnetSetup = (
   pluginDir: string,

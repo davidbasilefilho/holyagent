@@ -1,7 +1,7 @@
 import { join } from "node:path"
 
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
-import type { Tier } from "../../../runtime/src/domain/route.ts"
+import type { AgentModel } from "../../../runtime/src/domain/route.ts"
 import { type Family, FAMILY_BASES } from "../../../runtime/src/instructions/families.ts"
 import {
   type GeneratedFile as BaseFile,
@@ -34,14 +34,22 @@ export const SKILLS_FOLDER = "skills"
 
 /**
  * The family the root, the skills, the hooks and the session texts are built from. A skill or a
- * session text has one copy for every agent, so it follows the models of the root and of the
- * heavier tiers.
+ * session text has one copy for every agent, so it follows the root's model.
  */
 export const CLAUDE_FAMILY: Family = "claude-5.6"
 
-/** The family of a tier's agent bodies: the light tier runs Haiku 5.5, the others a 5.6 model. */
-export const familyOfTier = (tier: Tier): Family =>
-  tier === "light" ? "claude-5.5" : CLAUDE_FAMILY
+/**
+ * The family of the instructions an agent gets, by the model alias it runs, so an agent whose tier
+ * changes model changes text with it. Opus and Sonnet resolve to 5.6 models and Haiku to 5.5.
+ */
+const MODEL_FAMILIES = {
+  haiku: "claude-5.5",
+  sonnet: "claude-5.6",
+  opus: "claude-5.6",
+} as const satisfies Readonly<Record<AgentModel, Family>>
+
+/** The family of the agents that run on `model`. */
+export const familyOfModel = (model: AgentModel): Family => MODEL_FAMILIES[model]
 
 /**
  * The folder a prompt is joined from, for its generated note: the family's own and, for a family

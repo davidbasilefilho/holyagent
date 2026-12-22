@@ -3,9 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { Effect } from "effect"
+import { Effect, Fiber } from "effect"
+import { TestClock } from "effect/testing"
 
-import { parseCsv } from "../../packages/core/src/routing/primary-data.ts"
+import { AA_BENCHMARKS, parseCsv } from "../../packages/core/src/routing/primary-data.ts"
 import type { Dump } from "./browser.ts"
 import { buildCsv, type BuildInputs } from "./build.ts"
 import {
@@ -18,7 +19,7 @@ import {
   SOURCE_NAMES,
   terminalBenchEntries,
 } from "./extract.ts"
-import { execute, refreshFrom, SOURCES, type Pages } from "./refresh.ts"
+import { execute, paced, refreshFrom, SOURCES, type Pages } from "./refresh.ts"
 
 const flightPage = (...payloads: ReadonlyArray<string>): string =>
   payloads
@@ -40,6 +41,18 @@ const tbEntry = {
   metrics: { accuracy: 63.94 },
 }
 
+/** AA's variant of Sonnet 5.5 at max, as its page embeds it. */
+const aaVariant = {
+  id: "v1",
+  displayLabel: "Claude Code - Claude Sonnet 5.5 (Max)",
+  indexScore: 0.5633,
+  evals: [
+    { evaluationDatasetSlug: "FrontierCode 2.0", mean: { reward: 0.3909 } },
+    { evaluationDatasetSlug: "SWE-Atlas-QnA", mean: { reward: 0.6425 } },
+    { evaluationDatasetSlug: "Terminal-Bench v4", mean: { reward: 0.6566 } },
+  ],
+}
+
 describe("the extractors read each source's embedded data", () => {
   test("flightText joins and unescapes the chunks of a rendered page", async () => {
     expect(await run(flightText("test", flightPage('{"a":"x', 'y"}')))).toBe('{"a":"xy"}')
@@ -58,7 +71,7 @@ describe("the extractors read each source's embedded data", () => {
           `noise {"payload":{"models":["m"],"harness":{"m":"Claude Code"},"data":{}}} noise`,
           `{"rows":[${JSON.stringify({ ...tbEntry, extra: { kept: true } })}]}`,
           `"variants":[{"key":"qna","label":"QnA","entries":[]},{"key":"overall","entries":[{"model":"x","score":null}]}]`,
-          `{"agents":[{"id":"v1","displayLabel":"Claude Code - Claude Sonnet 5.5 (Max)","indexScore":0.5633}]}`,
+          `{"agents":[${JSON.stringify(aaVariant)}]}`,
         ),
       ),
     )
@@ -135,6 +148,13 @@ describe("a record that does not fit its schema fails the extraction and names t
     expect(error.message).toContain("indexScore")
   })
 
+  test("AA: a variant whose component has no reward field", async () => {
+    const broken = { ...aaVariant, evals: [{ ...aaVariant.evals[0], mean: { score: 0.4 } }] }
+    const error = await fails(aaVariants(await flightOf(JSON.stringify(broken))))
+    expect(error.message).toContain(SOURCE_NAMES.aa)
+    expect(error.message).toContain("reward")
+  })
+
   test("MyPriors: a cost that is not a number", async () => {
     const html = flightPage(
       `{"costBasis":"subscription"}{"id":"m@max","modelId":"m","name":"n","effort":"max","score":1,"costUsd":.`,
@@ -172,13 +192,7 @@ const inputs: BuildInputs = {
     label: "QnA",
     entries: [{ model: "Claude Sonnet 5.5 (Claude Code) max", score: 75, rank: 1 }],
   },
-  aa: [
-    {
-      id: "v1",
-      displayLabel: "Claude Code - Claude Sonnet 5.5 (Max)",
-      indexScore: 0.5633,
-    },
-  ],
+  aa: [aaVariant],
   costs: [
     {
       slug: "claude-sonnet-5.5",
@@ -224,6 +238,68 @@ describe("buildCsv applies AA's method to the publishers' numbers", () => {
     ).toMatchObject({ score: "missing" })
   })
 
+  test("AA's component scores go to their own file, never among the publishers' rows", () => {
+    const rows = parseCsv(built.aaComponents)
+    expect(rows.map(({ benchmark, score }) => [benchmark, score])).toEqual([
+      [AA_BENCHMARKS.frontierCode, "39.09"],
+      [AA_BENCHMARKS.terminalBench, "65.66"],
+      [AA_BENCHMARKS.sweAtlasQna, "64.25"],
+    ])
+    for (const row of rows)
+      expect(row).toMatchObject({
+        harness: "Claude Code",
+        model: "Sonnet 5.5",
+        effort: "max",
+        source_url: SOURCES.aaIndex,
+        retrieved: "2026-12-10",
+      })
+    for (const row of parseCsv(built.components))
+      expect(row.source_url).not.toContain("artificialanalysis")
+  })
+
+  test("an AA variant with other components than the index's three is refused", () => {
+    const evals = [
+      ...aaVariant.evals.slice(1),
+      { evaluationDatasetSlug: "FrontierCode 3.0", mean: { reward: 0.4 } },
+    ]
+    expect(() => buildCsv({ ...inputs, aa: [{ ...aaVariant, evals }] })).toThrow("FrontierCode 3.0")
+  })
+
+  test("two AA variants for one harness, model and effort are refused", () => {
+    expect(() => buildCsv({ ...inputs, aa: [aaVariant, { ...aaVariant, id: "v2" }] })).toThrow(
+      "two variants",
+    )
+  })
+
+  test("Opus 5.6 and Sonnet 5.6 are read under each source's spelling", () => {
+    const built = buildCsv({
+      ...inputs,
+      cognition: {
+        harness: { "Claude Opus 5.6": "Claude Code", "Claude Sonnet 5.6": "Claude Code" },
+        data: {
+          "Claude Opus 5.6": { low: { main: { new_score: 0.56, correct: 0.6 } } },
+          "Claude Sonnet 5.6": { low: { main: { new_score: 0.42, correct: 0.5 } } },
+        },
+      },
+      aa: [
+        { ...aaVariant, displayLabel: "Claude Code - Claude Opus 5.6 (Low, Default Fallback)" },
+        { ...aaVariant, id: "v2", displayLabel: "Claude Code - Claude Sonnet 5.6 (Low)" },
+      ],
+      costs: ["claude-opus-5.6", "claude-sonnet-5.6"].map((slug) => ({
+        ...inputs.costs[0]!,
+        slug,
+        rows: [{ effort: "low", score: 1, costUsd: 0.01 }],
+      })),
+    })
+    for (const model of ["Opus 5.6", "Sonnet 5.6"]) {
+      const lowOf = (text: string) =>
+        parseCsv(text).filter((row) => row.model === model && row.effort === "low")
+      expect(lowOf(built.components)[0]?.score, model).not.toBe("missing")
+      expect(lowOf(built.aaComponents), model).toHaveLength(3)
+      expect(lowOf(built.cost)[0]?.subscription_cost_usd, model).toBe("0.01")
+    }
+  })
+
   test("the join keeps the cost to six significant digits and divides only where both exist", () => {
     const joined = parseCsv(built.joined)
     const row = (effort: string) =>
@@ -254,7 +330,7 @@ describe("buildCsv applies AA's method to the publishers' numbers", () => {
         {
           ...entry,
           id: "e9",
-          metadata: { ...entry.metadata, model_display: { label: "Sonnet 5.6" } },
+          metadata: { ...entry.metadata, model_display: { label: "Sonnet 9" } },
         },
         {
           ...entry,
@@ -270,16 +346,16 @@ describe("buildCsv applies AA's method to the publishers' numbers", () => {
         ...inputs.scale,
         entries: [
           ...inputs.scale.entries,
-          { model: "Claude Sonnet 5.6 (Claude Code) max", score: 1, rank: 2 },
-          { model: "Claude Sonnet 5.6 (Other Agent) max", score: 1, rank: 3 },
-          { model: "Claude Sonnet 5.6 (Claude Code)", score: 1, rank: 4 },
+          { model: "Claude Sonnet 9 (Claude Code) max", score: 1, rank: 2 },
+          { model: "Claude Sonnet 9 (Other Agent) max", score: 1, rank: 3 },
+          { model: "Claude Sonnet 9 (Claude Code)", score: 1, rank: 4 },
         ],
       },
     })
     expect(built.unmatched).toEqual([
-      'Terminal-Bench 4.1: "Sonnet 5.6" / Claude Code / max (entry id e9) matches no target model',
-      'SWE-Atlas-QnA: "Claude Sonnet 5.6 (Claude Code) max" matches no target model',
-      'SWE-Atlas-QnA: "Claude Sonnet 5.6 (Claude Code)" matches no target model',
+      'Terminal-Bench 4.1: "Sonnet 9" / Claude Code / max (entry id e9) matches no target model',
+      'SWE-Atlas-QnA: "Claude Sonnet 9 (Claude Code) max" matches no target model',
+      'SWE-Atlas-QnA: "Claude Sonnet 9 (Claude Code)" matches no target model',
     ])
   })
 })
@@ -295,11 +371,7 @@ const page = (html: string, status: number | null = 200): Dump => ({
 
 const goodPages = (): Pages => ({
   method: page(""),
-  aa: page(
-    flightPage(
-      `{"agents":[{"id":"v1","displayLabel":"Claude Code - Claude Sonnet 5.5 (Max)","indexScore":0.5633}]}`,
-    ),
-  ),
+  aa: page(flightPage(`{"agents":[${JSON.stringify(aaVariant)}]}`)),
   cognition: page(
     flightPage(
       `{"payload":{"models":["Claude Sonnet 5.5"],"harness":{"Claude Sonnet 5.5":"Claude Code"},"data":{"Claude Sonnet 5.5":{"max":{"main":{"new_score":0.42,"correct":0.5}}}}}}`,
@@ -324,11 +396,54 @@ const goodPages = (): Pages => ({
   ],
 })
 
+describe("a MyPriors page is asked for slowly, and once more when it is refused", () => {
+  /** Runs `paced` over pages that answer `statuses` in turn; `visits` is read after each wait. */
+  const visitsAfter = (
+    statuses: ReadonlyArray<number>,
+    waits: ReadonlyArray<`${number} seconds`>,
+  ) =>
+    run(
+      Effect.gen(function* () {
+        let visits = 0
+        const fiber = yield* paced(Effect.sync(() => page("", statuses[visits++] ?? 500))).pipe(
+          Effect.forkChild,
+        )
+        const seen: Array<number> = []
+        for (const wait of waits) {
+          yield* TestClock.adjust(wait)
+          seen.push(visits)
+        }
+        return { seen, status: (yield* Fiber.join(fiber)).status }
+      }).pipe(Effect.provide(TestClock.layer())),
+    )
+
+  test("a page that answers is asked for once, after the pause", async () => {
+    expect(await visitsAfter([200], ["19 seconds", "1 seconds", "90 seconds"])).toEqual({
+      seen: [0, 1, 1],
+      status: 200,
+    })
+  })
+
+  test("a refused page is asked for once more after a longer wait", async () => {
+    expect(await visitsAfter([403, 200], ["20 seconds", "59 seconds", "1 seconds"])).toEqual({
+      seen: [1, 1, 2],
+      status: 200,
+    })
+  })
+
+  test("a second refusal stands", async () => {
+    expect(await visitsAfter([403, 403, 200], ["20 seconds", "60 seconds", "90 seconds"])).toEqual({
+      seen: [1, 2, 2],
+      status: 403,
+    })
+  })
+})
+
 describe("a refresh that cannot trust a source stops and writes no CSV", () => {
   let work: string
   let out: string
   const written = () => readdirSync(out).toSorted()
-  const files = ["components.csv", "cost.csv", "index.csv", "joined.csv"]
+  const files = ["aa-components.csv", "components.csv", "cost.csv", "index.csv", "joined.csv"]
 
   beforeEach(() => {
     const root = mkdtempSync(join(tmpdir(), "holyagent-routing-refresh-"))
@@ -341,7 +456,7 @@ describe("a refresh that cannot trust a source stops and writes no CSV", () => {
 
   const refresh = (pages: Pages) => refreshFrom(pages, { work, out }, "2026-12-10")
 
-  test("good pages write the four CSVs", async () => {
+  test("good pages write the five CSVs", async () => {
     const summary = await run(refresh(goodPages()))
     expect(written()).toEqual(files)
     expect(summary).toMatchObject({ terminalBenchEntries: 1, aaVariants: 1, unmatched: [] })
@@ -446,6 +561,15 @@ describe("a refresh that cannot trust a source stops and writes no CSV", () => {
     expect(error._tag).toBe("SourceIncomplete")
     expect(error.message).toContain("score of Sonnet 5.5 (Terminal-Bench 4.1)")
     expect(await Promise.all(files.map((name) => Bun.file(join(out, name)).text()))).toEqual(before)
+  })
+
+  test("a model AA no longer runs fails the refresh, since estimates rest on its scores", async () => {
+    await run(refresh(goodPages()))
+    const other = { ...aaVariant, displayLabel: "Claude Code - Claude Opus 5.5 (Max)" }
+    const error = await fails(
+      refresh({ ...goodPages(), aa: page(flightPage(`{"agents":[${JSON.stringify(other)}]}`)) }),
+    )
+    expect(error.message).toContain(`AA score of Sonnet 5.5 (${AA_BENCHMARKS.sweAtlasQna})`)
   })
 
   test("a model whose cost vanishes fails the refresh too", async () => {

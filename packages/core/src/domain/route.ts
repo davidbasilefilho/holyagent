@@ -119,40 +119,48 @@ export const roleTaskReading = (
  */
 export const RoleTaskName = caseInsensitive(RoleTask, "Role", roleTaskReading)
 
-/** Model alias a specialist is pinned to. */
-export const Model = Schema.Literals(["haiku", "sonnet"])
-/** One model alias. */
-export type Model = typeof Model.Type
-
 /**
- * The tier of a base agent, which fixes its model: `light` for bounded work, `default` for ordinary
- * work and `heavy` for work that needs the strongest model.
+ * The tier of a base agent, which fixes its model and the effort it starts at: `light` is the
+ * cheaper model for bounded work, `default` the stronger one for ordinary work, and `heavy` the
+ * same model as `default` with more thought.
  */
 export const Tier = Schema.Literals(["light", "default", "heavy"])
 /** One tier. */
 export type Tier = typeof Tier.Type
 
 /**
- * The model alias of a base agent: a {@link Model} for the tiers the route table uses, or opus for
- * the heavy tier. It is what a launch records, since the root may launch any tier.
+ * The model alias of a base agent, which a route pins and a launch records. No tier runs haiku now
+ * ({@link TIER_MODELS}); it stays because recorded launches hold it.
  */
 export const AgentModel = Schema.Literals(["haiku", "sonnet", "opus"])
 /** One base agent model alias. */
 export type AgentModel = typeof AgentModel.Type
 
+/** Reasoning effort a specialist is pinned to. Only Claude Code's routes use `low`. */
+export const Effort = Schema.Literals(["low", "medium", "high", "xhigh"])
+/** One effort level. */
+export type Effort = typeof Effort.Type
+
 /**
  * The model alias each tier runs on, the one place the tiers' models are named. Claude Code's agent
- * files, the route table and the tests all read it.
+ * files, the route table and the tests all read it. Tiers may share a model, so a model does not
+ * tell the tier: a launch records its tier beside its model.
  */
 export const TIER_MODELS = {
-  light: "haiku",
-  default: "sonnet",
+  light: "sonnet",
+  default: "opus",
   heavy: "opus",
 } as const satisfies Readonly<Record<Tier, AgentModel>>
 
-/** The tier whose model is `model`, the inverse of {@link TIER_MODELS}. */
-export const tierOfModel = (model: AgentModel): Tier =>
-  Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default"
+/**
+ * The effort each tier runs at when its launch passes none. The agent files, the route table and
+ * the launch record all read it, so a launch without an effort is recorded as it really ran.
+ */
+export const TIER_EFFORTS = {
+  light: "low",
+  default: "low",
+  heavy: "high",
+} as const satisfies Readonly<Record<Tier, Effort>>
 
 /**
  * What a base agent can do. A `reader` reads, searches, runs commands and uses the web and never
@@ -172,9 +180,11 @@ export interface BaseAgent {
   readonly kind: AgentKind
   /** The model alias of the tier ({@link TIER_MODELS}). */
   readonly model: AgentModel
+  /** The effort of the tier ({@link TIER_EFFORTS}). */
+  readonly effort: Effort
 }
 
-/** The kinds that have no light tier: inspecting a render takes the default model at least. */
+/** The kinds that have no light tier: inspecting a render takes the default tier at least. */
 const NO_LIGHT: ReadonlySet<AgentKind> = new Set<AgentKind>(["visual", "inspector"])
 
 /**
@@ -185,17 +195,18 @@ const NO_LIGHT: ReadonlySet<AgentKind> = new Set<AgentKind>(["visual", "inspecto
 export const BASE_AGENTS: ReadonlyArray<BaseAgent> = AgentKind.literals.flatMap((kind) =>
   Tier.literals
     .filter((tier) => tier !== "light" || !NO_LIGHT.has(kind))
-    .map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })),
+    .map((tier) => ({
+      name: `${tier}-${kind}`,
+      tier,
+      kind,
+      model: TIER_MODELS[tier],
+      effort: TIER_EFFORTS[tier],
+    })),
 )
 
 /** The base agent called `name`, such as `heavy-writer`; undefined for any other name. */
 export const baseAgentNamed = (name: string): BaseAgent | undefined =>
   BASE_AGENTS.find((agent) => agent.name === name)
-
-/** Reasoning effort a specialist is pinned to. */
-export const Effort = Schema.Literals(["medium", "high", "xhigh"])
-/** One effort level. */
-export type Effort = typeof Effort.Type
 
 /**
  * The reasoning effort a launch ran at: the levels the root may pass to a base agent, which reach
@@ -204,12 +215,6 @@ export type Effort = typeof Effort.Type
 export const LaunchEffort = Schema.Literals(["low", "medium", "high", "xhigh", "max"])
 /** One effort level of a launch. */
 export type LaunchEffort = typeof LaunchEffort.Type
-
-/**
- * The effort the agent file of a Claude Code base agent runs at when its launch passes none. The
- * generated agent files read it, so a launch without an effort is recorded as it really ran.
- */
-export const BASE_AGENT_EFFORT: LaunchEffort = "high"
 
 /** A planned profile launch; this records intent, not the model observed by the host. */
 export const IntendedLaunch = Schema.Struct({
@@ -242,9 +247,6 @@ export const Capability = Schema.Literals(["Search", "Shell", "VisualInspection"
 /** One capability. */
 export type Capability = typeof Capability.Type
 
-/** The tiers a role of the route table runs on: the roles use no heavy tier. */
-type RouteTier = Exclude<Tier, "heavy">
-
 /** Everything the runtime enforces about one specialist. */
 export interface Route {
   readonly roleTask: RoleTask
@@ -256,8 +258,8 @@ export interface Route {
    * as an alias of {@link Route.baseAgent}.
    */
   readonly agent: string
-  /** The tier the role runs on, which fixes {@link Route.model}. */
-  readonly tier: RouteTier
+  /** The tier the role runs on, which fixes {@link Route.model} and {@link Route.effort}. */
+  readonly tier: Tier
   /**
    * What the role's base agent can do, from the role's mutability and capabilities. It is not
    * called `kind`, which marks a profile routing decision in a dispatch result.
@@ -265,24 +267,23 @@ export interface Route {
   readonly agentKind: AgentKind
   /** The Claude Code base agent that launches the role: its tier and kind, as `default-writer`. */
   readonly baseAgent: string
-  readonly model: Model
+  readonly model: AgentModel
   readonly effort: Effort
   readonly mutability: Mutability
   readonly independence: Independence
   readonly capabilities: ReadonlyArray<Capability>
 }
 
-type Spec = Omit<Route, "roleTask" | "agent" | "model" | "agentKind" | "baseAgent">
+type Spec = Omit<Route, "roleTask" | "agent" | "model" | "effort" | "agentKind" | "baseAgent">
 
 const spec = (
   role: Role,
   task: Task,
-  tier: RouteTier,
-  effort: Effort,
+  tier: Tier,
   mutability: Mutability,
   independence: Independence,
   capabilities: ReadonlyArray<Capability> = [],
-): Spec => ({ role, task, tier, effort, mutability, independence, capabilities })
+): Spec => ({ role, task, tier, mutability, independence, capabilities })
 
 /**
  * The kind of base agent that carries a role: a visual one when the role inspects renders and may
@@ -299,56 +300,40 @@ const kindOf = (spec: Spec): AgentKind =>
       : "reader"
 
 /**
- * The role table. The tier of a role picks its model ({@link TIER_MODELS}: light haiku, default
- * sonnet; no role needs heavy, which the root picks per launch) and the efforts run medium to
- * xhigh, so the choice per role is between those: the light roles and Reviewer.audit (R-ROUTE sends
- * the read-only checks of work against requirements to the light routes) run on light and every
- * other role on default, at xhigh. The index at max, from each component's own publisher, is 60.12
- * for Sonnet 5.5 and 43.68 for Haiku 5.5 (no component but FrontierCode exists below max). The
- * effort comes from FrontierCode 2.0 per level (1 of the index's 3 components) crossed with the
- * MyPriors cost per task: Sonnet scores 36.5 at xhigh against 22.95 at high, and the arena boards
- * that carry effort rows put Sonnet xhigh above high (WebDev 1772 against 1713); Haiku steps up
- * from medium to xhigh because each step (34,674 and 20,994 FrontierCode points per dollar) buys
- * points more cheaply than Sonnet's best (4,714), at $0.000575 per task against $0.00025 at medium.
- * The per-role records are in docs/reference/routing-evidence.md.
+ * The role table. The tier of a role picks its model ({@link TIER_MODELS}) and its effort
+ * ({@link TIER_EFFORTS}): the light roles and Reviewer.audit (R-ROUTE sends the read-only checks of
+ * work against requirements to the light routes) run on light, Reviewer.security on heavy, because
+ * a miss there costs the most, and every other role on default. The root picks heavy per launch for
+ * other work that repays more thought.
+ *
+ * The tiers are the maintainer's decision of 2026-12-22, on the Coding Agent Index per effort
+ * (estimated below max and for the 5.6 models) and the MyPriors plan cost per task: Sonnet 5.6 at
+ * low has 52.2 for $0.0066, above Haiku 5.5 at xhigh (37.9 for $0.0142), and Opus 5.6 has 63.2 at
+ * low for $0.0126 and 64.2 at high for $0.0192. The derivation and the per-role records are in
+ * docs/reference/routing-evidence.md.
  */
 const SPECS: Readonly<Record<RoleTask, Spec>> = {
-  "Explorer.map": spec("Explorer", "map", "light", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.trace": spec(
-    "Explorer",
-    "trace",
-    "default",
-    "xhigh",
-    "ReadOnly",
-    "DependenciesTerminal",
-  ),
-  "Librarian.lookup": spec("Librarian", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites", [
+  "Explorer.map": spec("Explorer", "map", "light", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "light", "ReadOnly", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "default", "ReadOnly", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "light", "ReadOnly", "DisjointWrites", [
     "Search",
   ]),
   "Librarian.research": spec(
     "Librarian",
     "research",
     "default",
-    "xhigh",
     "ReadOnly",
     "DependenciesTerminal",
     ["Search"],
   ),
-  "Worker.mechanical": spec(
-    "Worker",
-    "mechanical",
-    "light",
-    "xhigh",
-    "ScopedWrite",
-    "DisjointWrites",
-    ["Write"],
-  ),
+  "Worker.mechanical": spec("Worker", "mechanical", "light", "ScopedWrite", "DisjointWrites", [
+    "Write",
+  ]),
   "Worker.implementation": spec(
     "Worker",
     "implementation",
     "default",
-    "xhigh",
     "ScopedWrite",
     "DisjointWrites",
     ["Write"],
@@ -357,78 +342,38 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "integration",
     "default",
-    "xhigh",
     "ScopedWrite",
     "DependenciesTerminal",
     ["Write"],
   ),
-  "Worker.operations": spec(
-    "Worker",
-    "operations",
-    "light",
-    "xhigh",
-    "ScopedWrite",
-    "DisjointWrites",
-    ["Shell"],
-  ),
-  "Worker.validation": spec(
-    "Worker",
-    "validation",
-    "light",
-    "xhigh",
-    "ReadOnly",
-    "DependenciesTerminal",
-    ["Shell"],
-  ),
+  "Worker.operations": spec("Worker", "operations", "light", "ScopedWrite", "DisjointWrites", [
+    "Shell",
+  ]),
+  "Worker.validation": spec("Worker", "validation", "light", "ReadOnly", "DependenciesTerminal", [
+    "Shell",
+  ]),
   "Worker.debugging": spec(
     "Worker",
     "debugging",
     "default",
-    "xhigh",
     "ScopedWrite",
     "DependenciesTerminal",
     ["Write"],
   ),
-  "Worker.visual": spec("Worker", "visual", "default", "xhigh", "ScopedWrite", "DisjointWrites", [
+  "Worker.visual": spec("Worker", "visual", "default", "ScopedWrite", "DisjointWrites", [
     "Write",
     "VisualInspection",
   ]),
-  "Reviewer.visual": spec(
-    "Reviewer",
-    "visual",
-    "default",
-    "xhigh",
-    "ReadOnly",
-    "IndependentReview",
-    ["VisualInspection"],
-  ),
-  "Reviewer.code": spec("Reviewer", "code", "default", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.testing": spec(
-    "Reviewer",
-    "testing",
-    "default",
-    "xhigh",
-    "ReadOnly",
-    "IndependentReview",
-    ["Shell"],
-  ),
-  "Reviewer.audit": spec("Reviewer", "audit", "light", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.security": spec(
-    "Reviewer",
-    "security",
-    "default",
-    "xhigh",
-    "ReadOnly",
-    "IndependentReview",
-  ),
-  "Reviewer.artifact": spec(
-    "Reviewer",
-    "artifact",
-    "default",
-    "xhigh",
-    "ReadOnly",
-    "IndependentReview",
-  ),
+  "Reviewer.visual": spec("Reviewer", "visual", "default", "ReadOnly", "IndependentReview", [
+    "VisualInspection",
+  ]),
+  "Reviewer.code": spec("Reviewer", "code", "default", "ReadOnly", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "default", "ReadOnly", "IndependentReview", [
+    "Shell",
+  ]),
+  "Reviewer.audit": spec("Reviewer", "audit", "light", "ReadOnly", "IndependentReview"),
+  "Reviewer.security": spec("Reviewer", "security", "heavy", "ReadOnly", "IndependentReview"),
+  "Reviewer.artifact": spec("Reviewer", "artifact", "default", "ReadOnly", "IndependentReview"),
 }
 
 /** The route of a specialist. */
@@ -441,6 +386,7 @@ export const routeFor = (roleTask: RoleTask): Route => {
     agentKind: kind,
     baseAgent: `${own.tier}-${kind}`,
     model: TIER_MODELS[own.tier],
+    effort: TIER_EFFORTS[own.tier],
     ...own,
   }
 }

@@ -4,10 +4,10 @@ import { Effect } from "effect"
 
 import {
   type AgentKind,
-  BASE_AGENT_EFFORT,
+  type AgentModel,
   BASE_AGENTS,
   type BaseAgent,
-  baseAgentNamed,
+  type Effort,
   ROLE_PURPOSES,
   type Route,
   ROUTES,
@@ -31,7 +31,7 @@ import {
 } from "../../../runtime/src/instructions/skills.ts"
 import {
   CLAUDE_FAMILY,
-  familyOfTier,
+  familyOfModel,
   PLUGIN_NAME,
   ROOT_PLUGIN_DIRECTORY,
   type GeneratedFile,
@@ -342,28 +342,28 @@ const FITS: Readonly<Record<AgentKind, Partial<Record<Tier, string>>>> = {
     light:
       "Use for bounded reading whose result is easy to check: finding or mapping code, a documentation lookup, a validation run, a check against stated requirements.",
     default:
-      "Use for ordinary reading that needs judgment: tracing code, research across sources, a code, test, security or artifact review.",
+      "Use for ordinary reading that needs judgment: tracing code, research across sources, a code, test or artifact review.",
     heavy:
-      "Use only for reading that really needs the strongest model: a review where a miss is costly, or research or a trace with trade-offs across components.",
+      "Use only for reading that needs more thought: a security-relevant review or another where a miss is costly, or research or a trace with trade-offs across components.",
   },
   writer: {
     light:
       "Use for bounded work whose result is easy to check: a specified mechanical edit, a gate run, a build or an operational task.",
     default: "Use for ordinary work that needs judgment: implementation, integration, debugging.",
     heavy:
-      "Use only for work that really needs the strongest model: a design with trade-offs across components, or a subtle cross-cutting bug.",
+      "Use only for work that needs more thought: a design with trade-offs across components, an open-ended performance target, or a subtle cross-cutting bug.",
   },
   visual: {
     default:
       "Use for ordinary visual work: building or reshaping an interface and checking its render as you go.",
     heavy:
-      "Use only for visual work that really needs the strongest model: hard trade-offs across many screens or states.",
+      "Use only for visual work that needs more thought: hard trade-offs across many screens or states.",
   },
   inspector: {
     default:
       "Use for ordinary visual review: judging a render against the request's visual and interaction criteria, with no change to the files.",
     heavy:
-      "Use only for visual review that really needs the strongest model: hard trade-offs across many screens or states.",
+      "Use only for visual review that needs more thought: hard trade-offs across many screens or states.",
   },
 }
 
@@ -377,9 +377,16 @@ const KIND_CAN: Readonly<Record<AgentKind, string>> = {
     "Reads, searches and drives a browser or the screen to inspect renders; cannot edit files or run commands.",
 }
 
+/** What sets a tier's launch apart from the other tiers', for the description of its agents. */
+const TIER_RUNS: Readonly<Record<Tier, string>> = {
+  light: ", the cheaper model",
+  default: "",
+  heavy: " like default, at a higher effort",
+}
+
 /** What the root reads to pick a base agent: the work its tier fits, then what its kind can do. */
 const describeBase = (agent: BaseAgent): string =>
-  `${FITS[agent.kind][agent.tier] ?? ""} ${KIND_CAN[agent.kind]} Runs on ${agent.model}; the brief names the role.`
+  `${FITS[agent.kind][agent.tier] ?? ""} ${KIND_CAN[agent.kind]} Runs on ${agent.model}${TIER_RUNS[agent.tier]}; the brief names the role.`
 
 /**
  * What the root reads to pick a role-named specialist: its purpose, then how it runs. `runtime` is
@@ -539,26 +546,17 @@ const rootAgent = async (): Promise<GeneratedFile> => {
 }
 
 /**
- * The effort a base agent, and the alias of an old role name, runs at when the launch passes none:
- * the root passes the effort of each launch by how open-ended the task is, so this is only the
- * fallback. The launch record reads the same value ({@link BASE_AGENT_EFFORT}), so a launch without
- * an effort is recorded as it ran.
- */
-const BASE_EFFORT = BASE_AGENT_EFFORT
-
-/**
  * The head of a Claude agent file: a base agent's, or an alias's with its own name, model and
  * effort.
  */
 const agentHead = (
-  tier: Tier,
   name: string,
   description: string,
-  model: string,
-  effort: string,
+  model: AgentModel,
+  effort: Effort,
   kind: AgentKind,
 ): string =>
-  frontmatter(generatedNote(sourceFolder(familyOfTier(tier), "specialist")), [
+  frontmatter(generatedNote(sourceFolder(familyOfModel(model), "specialist")), [
     `name: ${name}`,
     `description: ${JSON.stringify(description)}`,
     `model: ${model}`,
@@ -571,10 +569,10 @@ const agentHead = (
  * The agent files of the specialists: the ten base agents, then the eighteen old role names as
  * aliases of the base agent of their kind and tier, kept for one version so a resumed workflow or
  * Intent that names one still launches. An alias has the base agent's prompt and tools and runs on
- * its tier's model at the base effort ({@link BASE_EFFORT}), as a base agent does when the launch
- * passes none. A read-only visual role (`reviewer-visual`) is an alias of an inspector, so it keeps
- * the read-only tools of the role it replaced. A body comes from the family of its tier's model
- * ({@link familyOfTier}).
+ * its tier's model at its tier's effort, as the base agent does when the launch passes none (the
+ * launch record reads the same values). A read-only visual role (`reviewer-visual`) is an alias of
+ * an inspector, so it keeps the read-only tools of the role it replaced. A body comes from the
+ * family of the model the agent runs ({@link familyOfModel}).
  */
 const specialistAgents = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   const prompts = new Map(
@@ -590,7 +588,7 @@ const specialistAgents = async (): Promise<ReadonlyArray<GeneratedFile>> => {
               baseShape(agent),
               agent.kind,
               CLAUDE_SKILLS,
-              await sharedOf(familyOfTier(agent.tier)),
+              await sharedOf(familyOfModel(agent.model)),
             ),
           ] as const,
       ),
@@ -601,16 +599,15 @@ const specialistAgents = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   return [
     ...BASE_AGENTS.map((agent) => ({
       path: `${folder}/${agent.name}.md`,
-      content: `${agentHead(agent.tier, agent.name, describeBase(agent), agent.model, BASE_EFFORT, agent.kind)}\n\n${prompt(agent.name)}\n`,
+      content: `${agentHead(agent.name, describeBase(agent), agent.model, agent.effort, agent.kind)}\n\n${prompt(agent.name)}\n`,
     })),
     ...ROUTES.map((route) => ({
       path: `${folder}/${route.agent}.md`,
       content: `${agentHead(
-        baseAgentNamed(route.baseAgent)?.tier ?? "default",
         route.agent,
         `Alias of ${PLUGIN_NAME}:${route.baseAgent}, kept for one version.`,
         route.model,
-        BASE_EFFORT,
+        route.effort,
         route.agentKind,
       )}\n\n${prompt(route.baseAgent)}\n`,
     })),

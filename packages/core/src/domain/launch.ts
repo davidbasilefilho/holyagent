@@ -6,10 +6,10 @@ import {
   type AgentKind,
   type AgentModel,
   baseAgentNamed,
-  BASE_AGENT_EFFORT,
   LaunchEffort,
   type Route,
   Tier,
+  TIER_EFFORTS,
   TIER_MODELS,
 } from "./route.ts"
 import type { SpecialistEntry } from "./specialists.ts"
@@ -49,7 +49,7 @@ export interface LaunchFacts {
   readonly type?: string | undefined
   /** The `effort` the launch call passed; a value that is not a {@link LaunchEffort} counts as none. */
   readonly effort?: unknown
-  /** The host the launch ran on; Claude Code's agent files fix an effort of their own. */
+  /** The host the launch ran on, which decides the prefix its agent type carries. */
   readonly host?: AgentHost | undefined
 }
 
@@ -63,11 +63,10 @@ export const passedEffort = (value: unknown): LaunchEffort | undefined => {
  * What a launch of an Assignment's specialist really ran as, from what the launch says. The base
  * agent comes from the agent type: a base agent (`heavy-writer`) is its own tier and kind, and a
  * role-named agent (`worker-implementation`, a Pi or Codex profile or a Claude alias) is the
- * route's. The model is the tier's, opus included. The effort is the one the launch passed, else
- * the agent file's own: {@link BASE_AGENT_EFFORT} for a base agent or on Claude Code, and the
- * route's pin for a role-named agent of another host. With no agent type, only the model and effort
- * are given, as the route pins them. A launch that says nothing at all about itself and names an
- * agent the registry already holds (`known`) is what that specialist ran as.
+ * route's. The model is the tier's ({@link TIER_MODELS}), and the effort is the one the launch
+ * passed, else the tier's ({@link TIER_EFFORTS}). With no agent type, only the model and effort are
+ * given, as the route pins them. A launch that says nothing at all about itself and names an agent
+ * the registry already holds (`known`) is what that specialist ran as.
  */
 export const launchProfile = (
   route: Route,
@@ -85,13 +84,11 @@ export const launchProfile = (
   const passed = passedEffort(facts.effort)
   const tier = base?.tier ?? (name === undefined ? undefined : route.tier)
   const kind = base?.kind ?? (name === undefined ? undefined : route.agentKind)
-  const fileEffort =
-    base !== undefined || facts.host === "claude" ? BASE_AGENT_EFFORT : route.effort
   return {
     ...(tier === undefined ? {} : { tier }),
     ...(kind === undefined ? {} : { kind }),
     model: tier === undefined ? route.model : TIER_MODELS[tier],
-    effort: passed ?? (name === undefined ? route.effort : fileEffort),
+    effort: passed ?? (tier === undefined ? route.effort : TIER_EFFORTS[tier]),
   }
 }
 
