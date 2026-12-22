@@ -1271,6 +1271,10 @@ const QUALITY_AXES_COVERAGE = {
     section: "design-core/core.md",
     phrase: "a name that contains its visible label",
   },
+  "R-DESIGN-PASSES": {
+    section: "design-core/core.md",
+    phrase: "recapture only what those fixes can affect",
+  },
   "R-MOBILE-TARGET-SIZE": {
     section: "skills/mobile-design/SKILL.md",
     phrase: "with the hit area grown around the drawing rather than the drawing enlarged",
