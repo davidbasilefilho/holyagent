@@ -3,7 +3,7 @@
  * round, starts one isolated headless Chromium and prints the environment the blind judge drives
  * them with through the browser-use CLI, which leaves a trace of its actions in the round's
  * `judge/trace`. The judge's own scoring is unchanged: the kit only gives it hands and eyes it can
- * replay.
+ * replay. When the kit stops it composes the round's `judge/report.md` from the judge's notes.
  */
 import { lstatSync, realpathSync } from "node:fs"
 import { cp, lstat, readdir } from "node:fs/promises"
@@ -24,7 +24,14 @@ import {
 } from "../../packages/runtime/src/pi/browser-launch.ts"
 import { findChromium } from "../../packages/runtime/src/setup/chromium.ts"
 import { loadComposedPrompt } from "./briefs.ts"
-import { BenchmarkFile, BenchmarkUsage, JudgeKitFailed, JudgeToolInvalid } from "./errors.ts"
+import {
+  BenchmarkFile,
+  BenchmarkUsage,
+  JudgeKitFailed,
+  JudgeToolInvalid,
+  RecordInvalid,
+} from "./errors.ts"
+import { writeReport } from "./report.ts"
 import type { CaptureReport } from "./schema.ts"
 import {
   CAPTURE_FILE,
@@ -32,6 +39,7 @@ import {
   pathExists,
   readCapture,
   readManifest,
+  readTextIfExists,
   removePath,
   WORKSPACE_DIR,
 } from "./store.ts"
@@ -146,6 +154,13 @@ export interface ToolVersions {
   /** The Python of the tool's own environment, for example `3.13.18`. */
   readonly python: string
 }
+
+/** The line that names the browser tool of a round, as the kit prints it and the report says it. */
+export const toolLine = (
+  { browserUse, browserHarness, python }: ToolVersions,
+  range: string = BROWSER_USE_RANGE,
+) =>
+  `tool: browser-use ${browserUse} (browser-harness ${browserHarness}) on CPython ${python}, range ${range}`
 
 /** What a finished process left. */
 export interface Outcome {
@@ -515,6 +530,26 @@ export const capTrace = (trace: string) =>
     return { frames, bytes, unreadable } satisfies TraceSummary
   })
 
+/**
+ * Counts what the committed copy keeps of a trace ({@link keepInTrace}): the recorded frames and
+ * the bytes of the files, a symlink and anything the judge left beside the recordings excluded.
+ */
+export const measureTrace = (trace: string) =>
+  Effect.gen(function* () {
+    const files = yield* io(trace, () =>
+      Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: trace, onlyFiles: true })),
+    )
+    let frames = 0
+    let bytes = 0
+    for (const file of files) {
+      const path = join(trace, file)
+      if (!keepInTrace(trace, path) || !(yield* isRegularFile(path))) continue
+      if (file.endsWith(".jpg")) frames += 1
+      bytes += Bun.file(path).size
+    }
+    return { frames, bytes }
+  })
+
 /** The files of a trace the committed copy keeps: what a recording folder holds, and the kit file. */
 export const keepInTrace = (trace: string, source: string): boolean => {
   const inside = source.slice(trace.length + 1)
@@ -560,6 +595,42 @@ export const copyTrace = (from: string, to: string, budget: number = TRACE_BUDGE
         detail: `the judge trace of ${from} weighs ${describeSize(summary.bytes)} after capping its ${summary.frames} frames, over the ${describeSize(budget)} budget: have the judge record fewer actions, or keep the trace out of the committed round`,
       })
   })
+
+// --- the judge's report --------------------------------------------------------------------
+
+/** The whole of `kit.json`, as {@link runJudgeKit} writes it. */
+const KitTools = Schema.Struct({
+  browserUse: Schema.String,
+  browserHarness: Schema.String,
+  python: Schema.String,
+  commit: Schema.optionalKey(Schema.String),
+  range: Schema.String,
+  frame: Schema.Struct({
+    maxDimension: Schema.Number,
+    maxBytes: Schema.Number,
+    qualities: Schema.Array(Schema.Number),
+  }),
+})
+
+// The tool line and size of a trace; none for a round the judge drove without the kit.
+const traceFacts = (trace: string) =>
+  Effect.gen(function* () {
+    const path = join(trace, KIT_FILE)
+    const text = yield* readTextIfExists(path)
+    if (text === undefined) return undefined
+    const kit = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(KitTools), {
+      onExcessProperty: "error",
+    })(text).pipe(Effect.mapError((error) => new RecordInvalid({ path, detail: error.message })))
+    return { toolLine: toolLine(kit, kit.range), ...(yield* measureTrace(trace)) }
+  })
+
+/**
+ * Composes a round's `<judge>/report.md` (`report.ts`), with the tool line and trace figures when
+ * the judge folder holds the kit's trace, and gives its path. The kit calls it when it stops and
+ * the `report` command calls it for a round of any type.
+ */
+export const composeJudgeReport = (judge: string) =>
+  traceFacts(join(judge, TRACE_DIR)).pipe(Effect.flatMap((facts) => writeReport(judge, facts)))
 
 // --- the judge's folder --------------------------------------------------------------------
 
@@ -691,7 +762,8 @@ export const chromiumFor = (env: Readonly<Record<string, string | undefined>>) =
  * temporary profile; a browser-use daemon attaches to it, so the judge's calls reuse that daemon
  * and cannot start or find another browser; then the sites, the prompt and materials, the versions
  * and the environment are printed. Whatever ends the run, the daemon, Chromium, the sites and the
- * profile are stopped in reverse order, and then the frames of the trace are capped.
+ * profile are stopped in reverse order, and then the frames of the trace are capped. A kit that was
+ * ready then writes the round's `judge/report.md` (`report.ts`), and warns when it cannot.
  */
 export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
   Effect.scoped(
@@ -710,13 +782,18 @@ export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
         const judged = yield* writeJudgeMaterials(options.out, options.round, labelled)
         for (const label of judged.withoutCapture)
           yield* host.warn(`site ${label} has no capture.json, so the judge gets none for it`)
-        const trace = join(resolve(options.out), options.round, "judge", TRACE_DIR)
+        const judge = join(resolve(options.out), options.round, "judge")
+        const trace = join(judge, TRACE_DIR)
         yield* ensureDirectory(trace)
         yield* io(join(trace, KIT_FILE), () =>
           Bun.write(
             join(trace, KIT_FILE),
             `${JSON.stringify({ ...versions, ...(options.commit === undefined ? {} : { commit: options.commit }), range: BROWSER_USE_RANGE, frame: { maxDimension: MAX_FRAME_DIMENSION, maxBytes: MAX_FRAME_BYTES, qualities: FRAME_QUALITIES } }, null, 2)}\n`,
           ),
+        )
+        const report = composeJudgeReport(judge).pipe(
+          Effect.flatMap((path) => host.print(`report: ${path}`)),
+          Effect.catch((error) => host.warn(`judge/report.md was not composed: ${error.message}`)),
         )
         // Released after the browser and its daemon, which write frames until they are stopped.
         yield* Effect.acquireRelease(Effect.void, () =>
@@ -727,6 +804,8 @@ export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
               ),
             ),
             Effect.ignore,
+            // A kit that never printed its lines had no judge, so it composes nothing.
+            Effect.andThen(Effect.suspend(() => (ready ? report : Effect.void))),
           ),
         )
         const sites: Array<{ label: string; url: string }> = []
@@ -776,7 +855,7 @@ export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
               )
               for (const line of [
                 `judge kit for ${options.round}${options.commit === undefined ? "" : ` @ ${options.commit.slice(0, 7)}`}`,
-                `tool: browser-use ${versions.browserUse} (browser-harness ${versions.browserHarness}) on CPython ${versions.python}, range ${BROWSER_USE_RANGE}; write this line in the judge report`,
+                toolLine(versions),
                 "blinded sites, one server each on 127.0.0.1:",
                 ...sites.map((site) => `  ${site.label} ${site.url}`),
                 `judge prompt: ${judged.prompt}`,
@@ -789,7 +868,7 @@ export const runJudgeKit = (host: JudgeKitHost, options: JudgeKitOptions) =>
                 "the lines above are the judge's: its tool line, sites, prompt, materials and environment",
                 `frames are capped at ${MAX_FRAME_DIMENSION} px and ${MAX_FRAME_BYTES} bytes when the kit stops; the trace budget is ${describeSize(TRACE_BUDGET_BYTES)}`,
                 `for the root only: the labels map to runs in ${blinding}`,
-                "stop with Ctrl-C or SIGTERM: the daemon, Chromium, sites and profile are removed, then the frames are capped",
+                "stop with Ctrl-C or SIGTERM: the daemon, Chromium, sites and profile are removed, then the frames are capped and judge/report.md is composed from judge/notes.md and judge/scores.json",
               ])
                 yield* host.print(line)
               ready = true

@@ -39,7 +39,7 @@ import {
   TRACE_DIR,
   type ToolHost,
 } from "./judge-kit.ts"
-import { aCapture, aGate, aManifest } from "./testing.ts"
+import { aCapture, aGate, aManifest, anEvaluationText } from "./testing.ts"
 import { typeSpec } from "./types/registry.ts"
 
 const made: Array<string> = []
@@ -542,8 +542,60 @@ describe("running the kit", () => {
     await aRun(out, "r", "baseline-web-r1", "runner", "second")
     for (const runId of ["holyagent-web-r1", "baseline-web-r1"])
       await put(join(out, "r", runId, "capture.json"), JSON.stringify(aCapture(runId, "pass")))
+    // What the judge leaves before the kit stops, from which the kit composes the report.
+    await put(join(out, "r", "judge", "scores.json"), anEvaluationText({ A: 600, B: 800 }))
+    await put(join(out, "r", "judge", "notes.md"), NOTES)
     return out
   }
+
+  const NOTES = "judge-report: B holds up better.\n\nVerdict B\n"
+
+  test("composes the report when it stops: the tool line, the means, the trace it kept and the notes", async () => {
+    const out = await round()
+    const kit = machine()
+    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
+    await ready(kit)
+    const judge = join(out, "r", "judge")
+    const recording = join(judge, TRACE_DIR, "recordings", "session-1")
+    await put(join(recording, "0001.jpg"), await jpeg(1280, 800, 40))
+    await put(join(recording, "events.jsonl"), "{}\n")
+    // Left beside the recordings by the judge: not part of the recorded trace.
+    await put(join(judge, TRACE_DIR, "scratch.jpg"), await jpeg(32, 32, 0))
+    kit.stop()
+    expect(await finished).toBe(0)
+
+    const report = await Bun.file(join(judge, "report.md")).text()
+    const bytes = [
+      join(judge, TRACE_DIR, KIT_FILE),
+      ...["0001.jpg", "events.jsonl"].map((name) => join(recording, name)),
+    ]
+      .map((path) => Bun.file(path).size)
+      .reduce((sum, size) => sum + size, 0)
+    expect(report).toStartWith(
+      "tool: browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.13.18",
+    )
+    expect(report).toContain("Build A: mean 600 of 1000\nBuild B: mean 800 of 1000")
+    expect(report).toContain(`Trace: 1 frames, ${bytes} bytes`)
+    expect(report).toEndWith(NOTES)
+    expect(kit.warnings).toEqual([])
+    expect(kit.lines).toContain(`report: ${join(judge, "report.md")}`)
+  })
+
+  test("warns and leaves a report that is there when the judge wrote no notes", async () => {
+    const out = await round()
+    const judge = join(out, "r", "judge")
+    await rm(join(judge, "notes.md"))
+    await put(join(judge, "report.md"), "# by hand\n")
+    const kit = machine()
+    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
+    await ready(kit)
+    kit.stop()
+    expect(await finished).toBe(0)
+    expect(kit.warnings).toEqual([
+      `judge/report.md was not composed: ${join(judge, "notes.md")} is missing or empty`,
+    ])
+    expect(await Bun.file(join(judge, "report.md")).text()).toBe("# by hand\n")
+  })
 
   const options = (out: string) => ({
     round: "r",

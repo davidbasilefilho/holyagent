@@ -9,6 +9,8 @@ import type {
   WebCaptureReport,
 } from "./schema.ts"
 import { GATES, MOBILE_WIDTH, VISION_COUNT, WIDTHS } from "./schema.ts"
+import { typeSpec } from "./types/registry.ts"
+import type { TypeId } from "./types/registry.ts"
 import { TUI_GATES, TUI_SIZES } from "./types/tui/spec.ts"
 
 /** Test builders for the benchmark's records; not part of any command. */
@@ -45,6 +47,31 @@ export const aManifest = (condition: Condition, overrides: Partial<Manifest> = {
   ],
   ...overrides,
 })
+
+/**
+ * The text of a `judge/scores.json` on a type's current group rubric (web's by default): each run,
+ * by label, with every group of its five visions at the given score.
+ */
+export const anEvaluationText = (runs: Readonly<Record<string, number>>, type: TypeId = "web") =>
+  JSON.stringify({
+    schemaVersion: 1,
+    category: type,
+    rubric: typeSpec(type).rubric.version,
+    evaluator: { kind: "judge", id: "blinded-judge" },
+    runs: Object.entries(runs).map(([runId, score]) => ({
+      runId,
+      visions: Array.from({ length: VISION_COUNT }, (_, index) => ({
+        vision: index + 1,
+        groups: Object.fromEntries(
+          ["look", "arrangement", "adapts", "feel", "brief"].map((id) => [
+            id,
+            { score, note: "seen" },
+          ]),
+        ),
+        elementNotes: [],
+      })),
+    })),
+  })
 
 /** A gate that passed or failed. */
 export const aGate = (status: Gate["status"], findings: ReadonlyArray<string> = []): Gate => ({
