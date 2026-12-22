@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxyxn1fo-cuq8",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "launch record writer",
+    "kind": "writer"
+  },
+  "slug": "a-launch-recorded-on-pi-or-codex-states",
+  "objective": "A launch recorded on Pi or Codex states the model and effort that ran there. Today launchProfile in packages/core/src/domain/launch.ts records the Claude tier table's model and effort (TIER_MODELS, TIER_EFFORTS) whatever the host, so a Pi or Codex launch shows as opus or sonnet at a level that never ran. Usage, telemetry and the root's reading of a record all rely on it.",
+  "state": "Running",
+  "scope": [
+    "Record the host's own model and effort for a Pi or Codex launch, from what the launch itself says when it says it, else from the route or profile that host uses for the role. When neither is known, record nothing rather than a guess.",
+    "Specialist.model and the registry and launch files hold a Claude alias (AgentModel), so the record format needs a place for another host's model. Choose the smallest change; records already written, on every host, still decode, and an old Pi or Codex record is not shown as if its Claude alias were what ran.",
+    "Everything that prints or aggregates the launch (assignment show and list, status, reports, telemetry) shows the recorded host model for those hosts. Claude Code records and output do not change.",
+    "Update the docs that describe the record."
+  ],
+  "constraints": [
+    "Work only in /home/user/holyagent-hostmodel (branch fix/host-launch-model).",
+    "No commits, pushes or edits under .git or .holyagent.",
+    "Run bun, bunx and mise from /tmp/claude-0/s/524566509227/scratchpad/bin (put it first on PATH). Run only the targeted tests of what you change, then 'bun check' and 'bun lint' on the changed files and 'bunx --no-install mise run build' once at the end; the full suite is left to CI. bun fmt only as 'bun fmt --no-script <files>', never without files."
+  ],
+  "criteria": [
+    {
+      "text": "A Pi launch and a Codex launch record and print the model and effort of that host, not the Claude tier table's",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Existing records of all three hosts decode, and Claude Code records and output are unchanged",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "A regression test through the public command fails without the fix for Pi and for Codex, and covers a launch whose model is unknown",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "changed-paths",
+    "checks-run"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T16:42:59.460Z"
+  },
+  "createdAt": "2026-12-22T16:42:59.460Z"
+}
