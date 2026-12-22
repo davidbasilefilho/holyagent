@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Maintainer: the problem is the calls, not the prompt size (\"o prompt estimula chamadas a mais do que precisam\"), fix without losing the essence. Diagnosis on web-5 r2: the HolyAgent root spent about 17 of 55 calls in a capture, one-off fix script, recheck loop (fix1 to fix19, an 18-width audit) against about 6 of 45 for the baseline. Writer assignment-0mxyo2ksj-ij0e (branch feat/design-capture-passes) adds a pass-based capture rule with a two-pass stop; then a benchmark round measures it against cost below and score above the baseline. Running: blind re-judge of web-5 (assignment-0mxynzz16-wxcf); PR #430 in CI. Root effort stays high.",
+  "status": "Maintainer decisions 12:23Z: create a separate claude-5.6 instruction family reusing the 5.5 text with only what changes (\"melhor criar mais uma família\"), and replace the two-pass cap in R-DESIGN-PASSES with stopping when a pass finds nothing worth fixing. In flight: PR #430 (three 5.6 rules) gets the claude-5.6 guide and a wider R-PEER-OBJECTION; PR #431 (capture passes) gets the new stop rule; judge-report fix (judge-web-v7, notes.md, composed report) extended to tui and desktop judges; blind re-judge of web-5. After #430 merges: a PR that lists claude-5.6, copies the 5.5 text with the 5.6 changes and points the Claude plugin at it. Then a benchmark round measures cost and score against the baseline. Root effort stays high.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
