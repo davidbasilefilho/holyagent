@@ -167,7 +167,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./svz5wfb9.js";
+} from "./2q8y1hcg.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -195,7 +195,7 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./q54qqp60.js";
+} from "./8bhc28ry.js";
 import {
   isBun,
   spawnProcess,
@@ -214,7 +214,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./0emvb3gg.js";
+} from "./cmhcz6cr.js";
 import {
   SetupFailure,
   errorMessage
@@ -223,7 +223,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./6h2c3kpw.js";
+} from "./gfa18pnr.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -262,7 +262,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./990fv8sc.js";
+} from "./qqf528vc.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -4885,7 +4885,7 @@ var claudeAgentTranscript = (env, agentId) => gen(function* () {
   }
   return;
 });
-var pricer = tryPromise(() => import("./xb95h3pe.js")).pipe(map3((prices) => prices.requestCost), orElseSucceed(() => {
+var pricer = tryPromise(() => import("./anaaverf.js")).pipe(map3((prices) => prices.requestCost), orElseSucceed(() => {
   return;
 }));
 var measureClaudeAgent = (env, agentId) => gen(function* () {
@@ -10117,7 +10117,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./vg4371n2.js"));
+var loadSettings = () => promise(() => import("./vbhhy1ng.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10369,7 +10369,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./veq4j0hd.js"));
+var setupCommands = () => promise(() => import("./8zjm14sc.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

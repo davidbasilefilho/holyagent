@@ -249,12 +249,15 @@ const AaRecord = open({
   id: Schema.String,
   displayLabel: Schema.String,
   indexScore: Schema.NullOr(Schema.Finite),
+  evals: Schema.Array(
+    open({
+      evaluationDatasetSlug: Schema.String,
+      mean: open({ reward: Schema.NullOr(Schema.Finite) }),
+    }),
+  ),
 })
 
-/**
- * One AA agent variant: its label and index (0 to 1). Its per-component `evals` stay in the dump
- * and are read by no rule.
- */
+/** One AA agent variant: its label, its index and its mean reward per component (all 0 to 1). */
 export type AaVariant = typeof AaRecord.Type
 
 /** Every AA agent variant (an object with an `indexScore` key) in the flight text of AA's page. */

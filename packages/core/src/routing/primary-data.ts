@@ -1,5 +1,6 @@
 import { Schema, SchemaTransformation } from "effect"
 
+import aaComponentsCsv from "./data/aa-components.csv" with { type: "text" }
 import componentsCsv from "./data/components.csv" with { type: "text" }
 import costCsv from "./data/cost.csv" with { type: "text" }
 import indexCsv from "./data/index.csv" with { type: "text" }
@@ -7,11 +8,12 @@ import joinedCsv from "./data/joined.csv" with { type: "text" }
 
 /**
  * The routing dataset: scores from each Coding Agent Index component's own publisher, computed by
- * the index's method, joined with MyPriors' subscription cost per task. The four CSVs next to this
+ * the index's method, joined with MyPriors' subscription cost per task. The five CSVs next to this
  * file are the record, written only by `scripts/routing-data/`
- * (docs/maintain/routing-data-refresh.md); every row carries its source URL and retrieval date, and
- * a value a source does not publish is `missing`. Nothing here is estimated, interpolated or taken
- * from a proxy curve.
+ * (docs/maintain/routing-data-refresh.md); every score and cost row carries its source URL and
+ * retrieval date, and a value a source does not publish is `missing`. No estimate is stored here:
+ * `aa-components.csv` holds Artificial Analysis' (AA's) own runs, apart from the publishers'
+ * scores, and `coding-index.ts` estimates the gaps from them and marks each estimate.
  */
 
 /** The three components of the AA Coding Agent Index v2.1, spelled as `components.csv` spells them. */
@@ -21,8 +23,21 @@ export const BENCHMARKS = {
   sweAtlasQna: "SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)",
 } as const
 
+/** One component of the index, whoever ran it. */
+export type IndexComponent = keyof typeof BENCHMARKS
+
 /** One component benchmark's name. */
-export type Benchmark = (typeof BENCHMARKS)[keyof typeof BENCHMARKS]
+export type Benchmark = (typeof BENCHMARKS)[IndexComponent]
+
+/**
+ * The same three components as AA runs and grades them, spelled as `aa-components.csv` spells them:
+ * other names than the publishers', so a row of one never reads as a row of the other.
+ */
+export const AA_BENCHMARKS = {
+  frontierCode: "FrontierCode-AA 2.0",
+  terminalBench: "Terminal-Bench 4.1 (AA run)",
+  sweAtlasQna: "SWE-Atlas-QnA-AA",
+} as const satisfies Record<IndexComponent, string>
 
 const MISSING = "missing"
 const NONE = "none"
@@ -44,6 +59,17 @@ const ComponentRow = Schema.Struct({
   effort: Schema.String,
   benchmark: Schema.Literals(Object.values(BENCHMARKS)),
   score: valueOr(Schema.Literal(MISSING)),
+  source_url: Schema.String,
+  retrieved: Schema.String,
+  note: Schema.String,
+})
+
+const AaComponentRow = Schema.Struct({
+  harness: Schema.String,
+  model: Schema.String,
+  effort: Schema.String,
+  benchmark: Schema.Literals(Object.values(AA_BENCHMARKS)),
+  score: NumberCell,
   source_url: Schema.String,
   retrieved: Schema.String,
   note: Schema.String,
@@ -85,6 +111,21 @@ export interface ComponentValue {
   readonly effort: string
   readonly benchmark: Benchmark
   readonly score: number | typeof MISSING
+  readonly sourceUrl: string
+  readonly retrieved: string
+  readonly note: string
+}
+
+/**
+ * One component's score in AA's own run of one harness, model and effort: an input of the
+ * estimates, never a measured value of the index. A variant AA has not run has no row.
+ */
+export interface AaComponentValue {
+  readonly harness: string
+  readonly model: string
+  readonly effort: string
+  readonly benchmark: (typeof AA_BENCHMARKS)[IndexComponent]
+  readonly score: number
   readonly sourceUrl: string
   readonly retrieved: string
   readonly note: string
@@ -190,6 +231,21 @@ export const decodeComponentRows = (text: string): ReadonlyArray<ComponentValue>
 /** Every row of `components.csv`: each component benchmark for each harness, model and effort. */
 export const COMPONENT_ROWS: ReadonlyArray<ComponentValue> = decodeComponentRows(componentsCsv)
 
+/** Every row of `aa-components.csv`: AA's own run of each component. */
+export const AA_COMPONENT_ROWS: ReadonlyArray<AaComponentValue> = decode(
+  AaComponentRow,
+  aaComponentsCsv,
+).map((row) => ({
+  harness: row.harness,
+  model: row.model,
+  effort: row.effort,
+  benchmark: row.benchmark,
+  score: row.score,
+  sourceUrl: row.source_url,
+  retrieved: row.retrieved,
+  note: row.note,
+}))
+
 /** Every row of `index.csv`. */
 export const INDEX_ROWS: ReadonlyArray<IndexValue> = decode(IndexRow, indexCsv).map((row) => ({
   harness: row.harness,
@@ -243,8 +299,8 @@ export const componentScore = (
 
 /**
  * The index of one harness, model and effort from the three components' own publishers, or
- * `undefined` where one is missing. Only max has one for every model: Terminal-Bench 4.1 and
- * SWE-Atlas-QnA publish only max.
+ * `undefined` where one is missing. Only max has a measured one: Terminal-Bench 4.1 and
+ * SWE-Atlas-QnA publish only max. `CODING_INDEX` in `coding-index.ts` estimates the others.
  */
 export const computedIndex = (
   harness: string,

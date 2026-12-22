@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
-import * as evidence from "../src/pi/role-evidence.ts"
 import {
+  AA_BENCHMARKS,
+  AA_COMPONENT_ROWS,
   BENCHMARKS,
   COMPONENT_ROWS,
   COST_ROWS,
@@ -49,10 +50,35 @@ describe("the routing dataset's rows come only from primary sources", () => {
     }
   })
 
-  test("no row is an estimate, interpolation or proxy", () => {
-    for (const row of COMPONENT_ROWS) expect(row.note).not.toMatch(/proxy|estimat|interpolat/i)
-    const names = Object.keys(evidence).filter((name) => /proxy|curve/i.test(name))
-    expect(names).toEqual([])
+  test("no recorded row is an estimate: estimates are computed, with their mark, and never stored", () => {
+    for (const row of [...COMPONENT_ROWS, ...AA_COMPONENT_ROWS])
+      expect(row.note).not.toMatch(/proxy|estimat|interpolat|calibrat/i)
+  })
+
+  test("AA's own runs are rows of their own, from AA's page, under names no publisher row has", () => {
+    expect(AA_COMPONENT_ROWS.length).toBeGreaterThan(0)
+    for (const row of AA_COMPONENT_ROWS) {
+      expect(row.sourceUrl).toBe("https://artificialanalysis.ai/agents/coding-agents")
+      expect(row.retrieved).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(row.score).toBeGreaterThanOrEqual(0)
+      expect(row.score).toBeLessThanOrEqual(100)
+    }
+    const publishers = new Set<string>(Object.values(BENCHMARKS))
+    for (const name of Object.values(AA_BENCHMARKS)) expect(publishers.has(name)).toBe(false)
+  })
+
+  test("the mean of AA's three components is the index AA publishes for the variant", () => {
+    const published = INDEX_ROWS.filter((row) => row.aaPublished !== "not published")
+    expect(published.length).toBeGreaterThan(0)
+    for (const { harness, model, effort, aaPublished } of published) {
+      const parts = AA_COMPONENT_ROWS.filter(
+        (row) => row.harness === harness && row.model === model && row.effort === effort,
+      )
+      const label = `${harness} ${model} ${effort}`
+      expect(parts.length, label).toBe(3)
+      const mean = parts.reduce((sum, { score }) => sum + score, 0) / 3
+      expect(Math.abs(mean - Number(aaPublished)), label).toBeLessThan(0.011)
+    }
   })
 
   test("every cost row is a MyPriors model page with a retrieval date, and a cost is positive or missing", () => {
@@ -82,7 +108,7 @@ describe("the index and the join follow AA's method over the components", () => 
     }
   })
 
-  test("only max has an index: Terminal-Bench 4.1 and SWE-Atlas-QnA publish no other effort", () => {
+  test("only max has a measured index: Terminal-Bench 4.1 and SWE-Atlas-QnA publish no other effort", () => {
     const computed = INDEX_ROWS.filter((row) => row.computed !== "none")
     expect(computed.length).toBeGreaterThan(0)
     for (const row of computed) expect(row.effort).toBe("max")
@@ -98,7 +124,14 @@ describe("the index and the join follow AA's method over the components", () => 
   })
 
   test("FrontierCode 2.0 is the only component with per-effort rows for the Claude Code models", () => {
-    for (const model of ["Fable 5.2", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"])
+    for (const model of [
+      "Fable 5.2",
+      "Opus 5.6",
+      "Sonnet 5.6",
+      "Opus 5.5",
+      "Sonnet 5.5",
+      "Haiku 5.5",
+    ])
       for (const effort of ["low", "medium", "high", "xhigh", "max"])
         expect(
           componentScore("Claude Code", model, effort, BENCHMARKS.frontierCode),

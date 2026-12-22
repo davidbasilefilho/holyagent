@@ -132,13 +132,13 @@ export const DOMAIN_ORDER: Readonly<Record<Domain, ReadonlyArray<OrderEntry>>> =
     {
       provider: "openai-codex",
       basis: evidence(
-        "E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0228317 = 1,677 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi",
+        "E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0211445 = 1,811 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi",
       ),
     },
     {
       provider: "zai",
       basis: evidence(
-        "E2: MyPriors GLM-5.3-Flash $0.02 per task; Kimi has one tier and no published task cost",
+        "E2: MyPriors GLM-5.3-Flash $0.13 per task; Kimi has one tier and no published task cost",
       ),
     },
     {

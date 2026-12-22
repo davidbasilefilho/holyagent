@@ -1,5 +1,6 @@
 import { PROVIDER_ROUTES, type PiProvider, type RouteKey } from "../config/schema.ts"
 import { ROUTES } from "../domain/route.ts"
+import { CODING_INDEX, COMPONENTS, type Basis as ScoreBasis } from "../routing/coding-index.ts"
 import {
   BENCHMARKS,
   COMPONENT_ROWS,
@@ -16,10 +17,11 @@ import { DOMAIN_ORDER, ROLE_DOMAIN, type Basis, type Domain } from "./domains.ts
 /**
  * The evidence behind each role's model and effort and documented in
  * docs/reference/routing-evidence.md: the routing dataset (`../routing/primary-data.ts`, read
- * 2026-12-14: the Coding Agent Index at max and FrontierCode 2.0 per level from their publishers,
- * MyPriors' subscription cost per task), the arena.ai boards (read 2026-12-07) and the board each
- * role is judged on. The arena rows are the routed models plus GPT-6.1 Sol, which the conflicts
- * cite; the full boards are in the docs.
+ * 2026-12-22: the Coding Agent Index at max and FrontierCode 2.0 per level from their publishers,
+ * MyPriors' subscription cost per task), the index at every effort with its estimates marked
+ * (`../routing/coding-index.ts`, shown and read by no rule here), the arena.ai boards (read
+ * 2026-12-07) and the board each role is judged on. The arena rows are the routed models plus
+ * GPT-6.1 Sol, which the conflicts cite; the full boards are in the docs.
  */
 
 /**
@@ -45,12 +47,12 @@ export const BOARDS: Readonly<Record<BoardId, Board>> = {
   E1: {
     name: "Coding Agent Index at max (AA's method on the components' primary sources)",
     url: "https://artificialanalysis.ai/methodology/coding-agents-benchmarking",
-    date: "2026-12-14",
+    date: "2026-12-22",
   },
   E12: {
     name: "FrontierCode 2.0 per reasoning level (1 of 3 components of E1)",
     url: "https://cognition.com/frontiercode",
-    date: "2026-12-14",
+    date: "2026-12-22",
   },
   E5: {
     name: "arena.ai WebDev",
@@ -206,9 +208,9 @@ export interface DatasetModel {
  * The routed and cited models as the dataset (`../routing/data/`) names them. A model absent here
  * has no dataset row at all (MiniMax M3.1 Flash, GLM-5.4): its quality and cost are unknown, never
  * estimated. Kimi K3.1 Pro, GLM-5.3-Flash and MiniMax M4 are present for their cost rows, which are
- * `missing` or max only, and have no harness: no harness holds all three components of the index
- * for them. Opus 5.5 and Fable 5.2 are not routed (the Claude alias schema holds haiku and sonnet);
- * they are here for the root's effort (`ROOT_EFFORTS`).
+ * `missing` at most efforts, and have no harness: no harness holds all three components of the
+ * index for them. Opus 5.5 and Fable 5.2 are not routed (the Claude alias schema holds haiku and
+ * sonnet); they are here for the root's effort (`ROOT_EFFORTS`).
  */
 export const DATASET: Readonly<Record<string, DatasetModel>> = {
   "GPT-6.3 Astra": { model: "GPT-6.3 Astra", harness: "Codex" },
@@ -229,7 +231,7 @@ export const DATASET: Readonly<Record<string, DatasetModel>> = {
  * E1: the model's Coding Agent Index at max, the equal-weight mean of FrontierCode 2.0,
  * Terminal-Bench 4.1 and SWE-Atlas-QnA from their publishers on one harness, or `undefined` where a
  * component or the harness is missing. Terminal-Bench 4.1 and SWE-Atlas-QnA publish only max, so no
- * other effort has an index.
+ * other effort has a measured index; the rules read no estimate.
  */
 export const indexAtMax = (model: string): number | undefined => {
   const found = DATASET[model]
@@ -759,6 +761,99 @@ export const renderJoined = (): string =>
     ),
   ].join("\n")
 
+/** What the basis of an estimated component is called in the docs. */
+const ESTIMATE_LABEL: Readonly<Record<Exclude<ScoreBasis, "publisher">, string>> = {
+  "aa-ratio": "AA ratio",
+  curve: "curve",
+  calibrated: "calibrated",
+}
+
+/** A number with the mark of an estimate, which has one decimal and never reads as a measurement. */
+const markedCell = (value: string, mark: "measured" | "estimated"): string =>
+  mark === "estimated" ? `${value} est.` : value
+
+/**
+ * Markdown for the index at every effort joined with the subscription cost: each component, the
+ * index, which components are estimated and how, and the index points per dollar. Only a variant
+ * with FrontierCode at the effort and an index at max has rows.
+ */
+export const renderEffortIndex = (): string =>
+  [
+    "| Harness | Model | Effort | FrontierCode 2.0 | Terminal-Bench 4.1 | SWE-Atlas-QnA | Index | Estimated components | Plan cost per task | Index points per dollar |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ...frontierCodePairs().flatMap(({ harness, model }) =>
+      GRID.flatMap((effort) => {
+        const index = CODING_INDEX.at(harness, model, effort)
+        if (index === undefined) return []
+        const value = (score: number, mark: "measured" | "estimated") =>
+          markedCell(mark === "estimated" ? score.toFixed(1) : String(shown(score)), mark)
+        const parts = COMPONENTS.map((name) => {
+          const { score, mark } = index.components[name]
+          return value(score, mark)
+        })
+        const estimated = index.estimated.map((name) => {
+          const { basis } = index.components[name]
+          return `${BENCHMARKS[name].replace(/ \(.*/, "")} (${basis === "publisher" ? "" : ESTIMATE_LABEL[basis]})`
+        })
+        const cost = subscriptionCost(model, effort)
+        return [
+          `| ${harness} | ${model} | ${effort} | ${parts.join(" | ")} | ${value(index.score, index.mark)} | ${estimated.join(", ") || "none"} | ${cost === undefined ? "-" : dollars(cost)} | ${cost === undefined ? "-" : markedCell(grouped(index.score / cost), index.mark)} |`,
+        ]
+      }),
+    ),
+  ].join("\n")
+
+/**
+ * Markdown for what the estimates rest on: the fitted curve per component, how far it lands from
+ * the variants AA ran when their model is left out of the fit, and the calibration per harness.
+ */
+export const renderEstimates = (): string => {
+  const { curve, misses } = CODING_INDEX
+  const error = (label: string, of: (miss: (typeof misses)[number]) => number): string => {
+    const gaps = misses
+      .map((miss) => ({ miss, gap: of(miss) - miss.actual }))
+      .toSorted((a, b) => Math.abs(b.gap) - Math.abs(a.gap))
+    const [worst] = gaps
+    const average = gaps.reduce((sum, { gap }) => sum + Math.abs(gap), 0) / gaps.length
+    return worst === undefined
+      ? `| ${label} | - | - |`
+      : `| ${label} | ${average.toFixed(1)} | ${Math.abs(worst.gap).toFixed(1)} (${worst.miss.model} at ${worst.miss.effort}: ${worst.miss.actual.toFixed(1)} run, ${of(worst.miss).toFixed(1)} from the curve) |`
+  }
+  const harnesses = [...new Set(frontierCodePairs().map(({ harness }) => harness))]
+  return [
+    `The curve, fitted on ${misses.length} variants:`,
+    "",
+    "| Component | k |",
+    "| --- | --- |",
+    ...COMPONENTS.map((name) => `| ${BENCHMARKS[name]} | ${curve?.[name].toFixed(2) ?? "-"} |`),
+    "",
+    "Its error in index points, each model left out of the fit in turn:",
+    "",
+    "| What the curve carries | Mean | Worst |",
+    "| --- | --- | --- |",
+    error("All three components", ({ estimated }) => estimated),
+    error(
+      "Terminal-Bench and SWE-Atlas-QnA, as the table above uses it",
+      ({ estimatedTwo }) => estimatedTwo,
+    ),
+    "",
+    "The calibration, the publisher's score over AA's at max:",
+    "",
+    "| Harness | Component | Mean ratio | Models |",
+    "| --- | --- | --- | --- |",
+    ...harnesses.flatMap((harness) =>
+      COMPONENTS.filter((name) => name !== "frontierCode").flatMap((name) => {
+        const ratios = CODING_INDEX.calibration(harness, name)
+        if (ratios.length === 0) return []
+        const average = ratios.reduce((sum, { ratio }) => sum + ratio, 0) / ratios.length
+        return [
+          `| ${harness} | ${BENCHMARKS[name]} | ${average.toFixed(2)} | ${ratios.map(({ model, ratio }) => `${model} ${ratio.toFixed(2)}`).join(", ")} |`,
+        ]
+      }),
+    ),
+  ].join("\n")
+}
+
 /** The Claude Code models of the effort computation, as the route table names them. */
 const CLAUDE_MODELS = ["haiku", "sonnet"] as const
 
@@ -793,9 +888,11 @@ export const renderEfforts = (): string => {
     ].join("\n")
   })
   const groups = new Map<string, { roles: string[]; line: string }>()
-  for (const { roleTask, model } of ROUTES) {
+  for (const { roleTask, model, effort } of ROUTES) {
     const choice = effortChoice(roleTask, MODEL_NAME[model] ?? model)
-    const line = `${model} | ${choice?.effort ?? "none"} | ${choice?.rule ?? "no data"}`
+    const kept =
+      choice === undefined || choice.effort === effort ? "" : ` (the route is kept at ${effort})`
+    const line = `${model} | ${choice?.effort ?? "none"}${kept} | ${choice?.rule ?? "no data"}`
     const group = groups.get(line) ?? { roles: [], line }
     group.roles.push(roleTask)
     groups.set(line, group)
