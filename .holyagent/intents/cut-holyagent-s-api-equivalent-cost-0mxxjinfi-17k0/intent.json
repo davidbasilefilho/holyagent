@@ -8,7 +8,7 @@
     "Fix the measurement (\"tem que arrumar a medida também\").",
     "Before acting on a proposal, say it first and separate what was his decision (\"mas daí se for alguma decisão que eu fiz me fale\", \"daí toda proposta fala antes, mas separando o que fui eu que decidi\")."
   ],
-  "revision": 1,
+  "revision": 2,
   "state": "Open",
   "status": "web-5 recorded (holyagent 827 / $10.07 / 207 turns; sonnet-builders 823; baseline 764 / $9.24 / 285 turns); judge report.md blocked by auto mode (three denials). Root effort: primary data read 2026-12-22 (FrontierCode 2.0, Claude Code harness): Opus 5.6 xhigh 57.6, low 56.2, medium 56.0, high 55.7, max 56.0, so the heavy rule (cheapest within 2 points of the best, no low) picks medium; Sonnet 5.6 xhigh 52.1 vs high 49.5 keeps xhigh. MyPriors general index: Opus 5.6 medium 58.9, high 61.2, xhigh 62.0. Round 2026-12-web-6-medium (same commit, effort medium) running to confirm before changing ROOT_EFFORTS. Routing refresh blocked: artificialanalysis.ai answers 403 to headless Chromium (200 to curl). Writer assignment-0mxymzqi9-k33s adding the three approved instruction lines (performance heavy adaptively).",
   "ship": "0.5.1",
@@ -59,18 +59,39 @@
         "source": "addition",
         "why": "checkable",
         "kind": "check"
+      },
+      {
+        "id": "c8",
+        "text": "o objetivo é deixar mais barato do que o baseline assim como deixar a nota melhor do que o baseline ajustando as skills e prompts",
+        "source": "user",
+        "kind": "metric"
+      },
+      {
+        "id": "c9",
+        "text": "e tem que investigar o que aconteceu e resolver de forma definitiva",
+        "source": "user",
+        "kind": "observation"
+      },
+      {
+        "id": "c10",
+        "text": "Cheaper and better are judged per benchmark round: the HolyAgent arm mean API-equivalent cost below the baseline arm mean, and its blind judged mean above the baseline mean, both arms on the same model, effort, commit and cache lifetime, with the repeat rule applied",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric"
+      },
+      {
+        "id": "c11",
+        "text": "What happened is that no HolyAgent run on Opus 5.6 launched a specialist (4 of 4 in web-5, against 30 launches on Opus 5.5 in web-4); resolved means the cause is shown by a controlled run and the fix holds on a later round",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "observation"
       }
     ],
-    "issued": 7,
+    "issued": 11,
     "assumptions": [
-      "The next web round (web-5) is the trial that measures the change; savings estimated from web-4 are not results until it runs."
-    ],
-    "baseline": {
-      "summary": "Round 2026-12-web-4 at e05330150: HolyAgent $58.29 API-equivalent, 64.0 min wall (24.9 active), 220 turns, 907 model calls, judge 763, human 665; baseline $36.19, 40.6 min (12.9 active), 95 turns, 477 calls, judge 801. 71% of the extra cost was the five-vision review and repair round with no render.",
-      "evidence": "benchmark/rounds/2026-12-web-4",
-      "revision": 1,
-      "at": "2026-12-21T17:20:00.548Z"
-    }
+      "The next web round (web-5) is the trial that measures the change; savings estimated from web-4 are not results until it runs.",
+      "The API-equivalent cost was verified on holyagent-web-r2: tokens times the Opus 5.6 rows of the price table give the recorded $10.95; both arms wrote the main conversation cache at the 1-hour lifetime, so the comparison is fair."
+    ]
   },
   "createdAt": "2026-12-21T17:19:53.886Z"
 }
