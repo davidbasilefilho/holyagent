@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Maintainer decisions 12:23Z: create a separate claude-5.6 instruction family reusing the 5.5 text with only what changes (\"melhor criar mais uma família\"), and replace the two-pass cap in R-DESIGN-PASSES with stopping when a pass finds nothing worth fixing. In flight: PR #430 (three 5.6 rules) gets the claude-5.6 guide and a wider R-PEER-OBJECTION; PR #431 (capture passes) gets the new stop rule; judge-report fix (judge-web-v7, notes.md, composed report) extended to tui and desktop judges; blind re-judge of web-5. After #430 merges: a PR that lists claude-5.6, copies the 5.5 text with the 5.6 changes and points the Claude plugin at it. Then a benchmark round measures cost and score against the baseline. Root effort stays high.",
+  "status": "#431 merged into dev (capture in passes, stop when nothing is left to fix). Open: #430 (three 5.6 rules, claude-5.6 guide, wider R-PEER-OBJECTION; dev merged in, CI running) and #432 (judges write notes.md, benchmark composes report.md; CI running). In flight: claude-5.6 family that inherits claude-5.5 and holds only what differs (assignment-0mxyp4out-6m7o, branch feat/claude-5-6-family, to land after #430); Pi session context over budget (assignment-0mxyomwlj-hdsb); blind re-judge of web-5 (assignment-0mxynzz16-wxcf). Then a benchmark round on dev, once the judge is done so load does not disturb it, measures cost below and score above the baseline. Root effort stays high.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
