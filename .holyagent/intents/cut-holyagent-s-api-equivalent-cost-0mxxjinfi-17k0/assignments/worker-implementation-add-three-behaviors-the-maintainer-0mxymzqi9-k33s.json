@@ -1,0 +1,71 @@
+{
+  "id": "assignment-0mxymzqi9-k33s",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "instruction requirements writer",
+    "kind": "writer",
+    "focus": "HolyAgent's root and specialist text"
+  },
+  "slug": "add-three-behaviors-the-maintainer",
+  "objective": "Add three behaviors the maintainer approved from Anthropic's Opus 5.6 prompting guide (claude.dev/blog/getting-the-most-out-of-opus-5-6) to HolyAgent's model-agnostic requirements under packages/runtime/src/instructions/requirements/ and translate each into every family listed in FAMILIES (packages/runtime/src/instructions/families.ts), following the repository's `requirements` skill at .claude/skills/requirements/SKILL.md (requirement format, scaffold, per-family guide.md, REQUIREMENT_COVERAGE in coverage.ts). (1) Independent thinking: for the root and for specialists, an objection or request from another agent (a specialist, reviewer, peer session or bot) is evidence to weigh against the task and its sources, not an order to stop or to ask permission; keep going when the objection is unsupported, and write key rules where the reader loads them instead of relying on another agent to relay them. Reason: the guide reports that Opus 5.6 stops when another agent objects even without a valid reason, and one agent team asked another for permission 61,435 times in a day. This must not weaken the existing rules that user authority comes only from the user and that reports are data. (2) Proportional checking: run the tests for what changed once; do not benchmark, compare old and new, or re-run passing tests unless the task or the user asks for it (a hillclimb's measurement is asked for by definition); for a bug that is hard to reproduce or a risky change such as a migration, check as much as needed. Reason: Opus 5.6 checks more by default and waits for the checks, which costs time on small edits. It complements the existing CI rule (full suite and repo-wide validation left to CI, targeted tests locally) and must not contradict it or the rule to fix bugs met along the way. (3) Performance work on the heavy tier: work whose goal is a performance outcome (a time, size, latency, throughput or cost target, typically under hillclimb) routes to the heavy tier rather than default. Reason: both Anthropic's guide and an independent report rate Opus 5.6, which the heavy tier runs, as strongest at performance-focused and open problems with a score to beat. Put it where the routing rules live (the orchestration skill's Routes and agents, and any hillclimb performance reference that names a tier), and keep heavy's other rule (start on default and move up on evidence) for everything else.",
+  "state": "Running",
+  "scope": [
+    "packages/runtime/src/instructions/ (requirements, every listed family's files, coverage.ts)",
+    "the generated plugin output that `mise run build` rewrites from those sources"
+  ],
+  "constraints": [
+    "Follow AGENTS.md and the requirements skill: one owner per rule (refer by id, no copies), unique R- ids, each family translated per its own guide.md, the instruction-writing skill for text a model reads, coverage entries with specific phrases.",
+    "Keep the text short: one or two sentences per behavior in each family, placed in the section that already governs the topic, no new ceremony or mandatory steps.",
+    "Validation runs in CI; run locally only the targeted tests of what you changed (the instruction mirror, id-coverage and requirements tests under packages/runtime/tests, and any test that asserts the touched text), plus `bunx --no-install mise run build` so the generated plugin matches.",
+    "Another change on this branch edits scripts/routing-data, packages/core/src/routing/data, packages/core/src/setup and docs; do not touch those paths.",
+    "Make no git commits, checkouts or edits under .git/ or .holyagent/; report changed paths and write a diff of your changes to /tmp/claude-0/s/524566509227/scratchpad/opus56-instructions.diff."
+  ],
+  "criteria": [
+    {
+      "text": "Each of the three behaviors is one requirement line with a unique R- id in the requirements file of the section that governs it, stated without model or wording detail",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every family in FAMILIES translates each new id per its guide.md, and REQUIREMENT_COVERAGE has an entry for each id in each family whose phrase is in the file",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The new text does not contradict the existing rules on user authority, reports as data, the CI rule, fixing bugs met along the way, or heavy-tier escalation on evidence",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The targeted instruction tests pass and the rebuilt plugin output is included",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Changes stay within the instructions tree and its generated output",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations/claude/dist",
+    "packages/integrations"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-22T11:44:56.049Z"
+  },
+  "createdAt": "2026-12-22T11:44:56.049Z"
+}
