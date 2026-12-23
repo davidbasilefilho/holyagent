@@ -20,7 +20,7 @@ Then run one command, with a new or empty folder for the pages it downloads:
 bunx --no-install mise run routing:refresh /path/to/new-empty-scratch-dir
 ```
 
-It does steps 1 to 7 below. It dates every row with today's UTC date and writes five CSVs to `packages/core/src/routing/data/`. If anything is wrong it writes nothing and exits with 1 and the reason ([what to do then](#if-a-source-blocks-or-changes)). The downloaded pages stay in the folder either way.
+It does steps 2 to 7 below and saves the page of step 1, which you read yourself, because nothing checks whether AA changed its method. It dates every row with today's UTC date and writes five CSVs to `packages/core/src/routing/data/`. If anything is wrong it writes nothing and exits with 1 and the reason ([what to do then](#if-a-source-blocks-or-changes)). The downloaded pages stay in the folder either way.
 
 To write the CSVs somewhere else:
 

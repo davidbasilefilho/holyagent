@@ -36,7 +36,7 @@ The root normally runs these commands, and you can run them too. An Intent is th
 - `assignment council run <id> --member <claude|pi|codex> --role <review|delegate>` asks for a review of an Assignment's work, or for the work itself.
 - `intent council run [id] --member <claude|pi|codex> --question <text>` asks for an opinion on an open Intent. Without an id it uses the Intent in use.
 
-Both work in `holyagent`, which speaks JSON, and in `holyagent-cli`, which takes flags and prints rows.
+Run both with `holyagent-cli`, which takes flags and prints rows. The public `holyagent` command does not have them.
 
 A run takes minutes. Start it in the background if your shell tool times out sooner. The member has `--timeout` seconds to finish: 1800 by default and at most 14400.
 

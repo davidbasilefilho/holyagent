@@ -42,10 +42,10 @@ We checked this with the T3 Code 0.1.12 web client and Pi 1.5.0, and again with 
 
 These rows are about T3 Code:
 
-| Row                      | Starts | What it sets                                     | When you see it                                                                                     |
-| ------------------------ | ------ | ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| T3 Device Simulator      | on     | `enableDeviceSupport`, `enableAgentDeviceAccess` | Where an iOS simulator or Android SDK is found or can be prepared, and `pi.t3.deviceAccess` is true |
-| New threads in worktrees | on     | `defaultThreadEnvMode`                           | While `pi.t3.worktrees` is true                                                                     |
+| Row                      | Starts | What it sets                                     | When you see it                                                                                                                   |
+| ------------------------ | ------ | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| T3 Device Simulator      | off    | `enableDeviceSupport`, `enableAgentDeviceAccess` | On a computer with a desktop where the device tools are supported, even when some are missing, while `pi.t3.deviceAccess` is true |
+| New threads in worktrees | on     | `defaultThreadEnvMode`                           | While `pi.t3.worktrees` is true                                                                                                   |
 
 They appear when Pi is in use, the scope is `user`, T3 Code is installed, and you are not undoing or in a cloud session.
 

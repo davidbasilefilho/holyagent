@@ -265,7 +265,7 @@ Files of a session that nobody has written for 30 days are removed.
 
 When the root starts a specialist with the `Agent` tool and a prompt from `assignment dispatch`, this hook records which agent took the Assignment. It does what `assignment record <id> --agent <agentId>` does, and adds a line that says so. A launch with any other prompt gets no output.
 
-It records what really ran: the tier and kind of the agent, the model of that tier (opus for a heavy agent) and the effort passed, or the agent's default, `high`.
+It records what really ran: the tier and kind of the agent, the model of that tier (sonnet for a light agent, opus for a default or heavy one) and the effort passed, or the tier's default: `low` for a light or default agent, `high` for a heavy one.
 
 - **The kind must match.** A writer Assignment may start as `light-writer`, `default-writer` or `heavy-writer`, but never as a reader. The name can have the `holyagent:` prefix or not. A mismatch records nothing and tells the root to dispatch again with the agent that was printed.
 - **A stronger tier needs a reason.** If the agent is above the tier that `dispatch` printed and `assignment raise <id> --reason <text>` gave no reason, the line says that too. The launch still stands.

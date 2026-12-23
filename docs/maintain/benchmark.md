@@ -22,22 +22,26 @@ A round runs real sessions for hours, on your own Claude Code login and plan. Yo
 
    ```sh
    bun scripts/benchmark/main.ts run \
-     --round 2026-12-web-1 --holyagent <commit-or-ref> --model opus --effort high --repeats 3
+     --round 2026-12-web-1 --holyagent <commit-or-ref> --model opus --effort high
    ```
 
-3. **Start the judge's browser**, and give the judge the lines it prints ([the judge's browser](#the-judges-browser)). Stop it when the judge is done, and it writes the report.
+3. **Start the judge's browser**, and give the judge only the part marked as the judge's ([the judge's browser](#the-judges-browser)). Stop it when the judge is done, and it writes the report.
 
    ```sh
    bun scripts/benchmark/main.ts judge-kit --round <id>
    ```
 
-4. **See whether one run is enough.** This tells you when the gap is too small to trust ([the repeat rule](#the-repeat-rule)).
+   The kit is for `web` rounds. For `tui` and `desktop`, label the runs `A`, `B` and so on yourself. Give the judge the text of `bun scripts/benchmark/main.ts prompt --type <type> --judge`, and each run's build and captures under its label, without its manifest or run id. When it is done, run `bun scripts/benchmark/main.ts report --round <id>`.
+
+4. **Unblind the scores.** Open `<out>/<round>/judge/scores.json`. Replace the label in each `runId` with the run it stands for in `<out>/<round>/blinding.json`, and add that map as `blinding`: `"blinding": { "A": "holyagent-web-r1", "B": "baseline-web-r1" }`. It must name every run once. Until then `repeats`, `compare` and `agreement` find no scores.
+
+5. **See whether one run is enough.** This tells you when the gap is too small to trust ([the repeat rule](#the-repeat-rule)).
 
    ```sh
    bun scripts/benchmark/main.ts repeats --round <id>
    ```
 
-5. **Record it** in the repository and update the comparison:
+6. **Record it** in the repository and update the comparison:
 
    ```sh
    bun scripts/benchmark/main.ts export --round <id> --light
@@ -52,6 +56,7 @@ A round runs real sessions for hours, on your own Claude Code login and plan. Yo
 | ---------------------------------- | ----------------------------------------------------------------------------------------- |
 | `--type <web\|tui\|desktop>`       | What the agent builds. `web` by default                                                   |
 | `--out <folder>`                   | Where the round is kept while it runs. `~/holyagent-benchmark` by default                 |
+| `--repeats <n>`                    | How many runs of each condition. 1 by default ([the repeat rule](#the-repeat-rule))       |
 | `--timeout-minutes <n>`            | How long one session may run. 90 by default                                               |
 | `--max-wait-minutes <n>`           | How long to wait for a plan limit to reset. 330 by default                                |
 | `--no-reuse`                       | Runs the baseline again, even when a stored run would do                                  |
@@ -350,7 +355,7 @@ The first rounds were scored on the 15 criteria one by one (`*-v1` rubrics). Tho
 
 ### The judge's browser
 
-`judge-kit` serves the built sites and gives the judge a browser that records what it did. In order, it:
+`judge-kit` is for `web` rounds. It serves the built sites and gives the judge a browser that records what it did. In order, it:
 
 1. checks that `uv` and browser-use are there, with Python 3.11 or newer and a version in the range. If not, it names the install command (`JudgeToolInvalid`);
 2. serves each site on its own port of `127.0.0.1` and labels them `A`, `B` and so on, in random order. The labels go to `blinding.json`, which **the judge must not see**. Starting again keeps the same labels;
@@ -397,7 +402,7 @@ bun scripts/benchmark/main.ts report --round <id> [--out <folder>]
 
 If a file is missing or does not decode, no report is written, an older one stays, and the command exits with 1 and the name of the file.
 
-Before you commit the round, add the `Blinding:` line to the report, as the last step, because each new report overwrites it. Then remove the absolute paths of the machine from `report.md` and `notes.md`.
+Before you commit the round, add a line to the report that says which run each label was, such as `Blinding: A = holyagent-web-r1, B = baseline-web-r1`. Do it last, because each new report overwrites it. Then remove the absolute paths of the machine from `report.md` and `notes.md`.
 
 ## When a person and the judge part strongly
 
@@ -553,7 +558,7 @@ A round uses your plan. These are the costs the sessions of round 2 (`2026-12-we
 | Baseline  | $23.93 | 37    | 11,494        | 2.81 M      | 38 min            |
 | Round     | $53.88 |       |               |             |                   |
 
-The tokens are the main agent's only, so they do not explain the cost. The judge's use was not recorded. It is now, in its Assignment.
+The tokens are the main agent's only, so they do not explain the cost. The judge's use was not recorded. It is now, in the record HolyAgent keeps of the judge's work (its Assignment).
 
 Where the money goes to waste, and what stops it:
 
@@ -588,7 +593,7 @@ Older rounds carry a Deprecated label. When a new round becomes the current one,
 Press Evaluate on a round, and sign in with GitHub. You score the five visions of HolyAgent's build, never the baseline's, and you can stop and go on later.
 
 - **Score** each vision in Look, Layout, Adapts and Feel, with up to five stars (200 points each) and a mark: worse than, equal to or better than the baseline. The Baseline button opens the baseline's vision beside it.
-- **Leave notes** with Annotate, or the `A` key. Drag over an area, hold on a component, or right-click. Hold on empty space for a note on the whole page. On a terminal frame, drag with Alt held. Each note gets a numbered pin, where you can read, edit or delete it.
+- **Leave notes** with Annotate, or the `A` key. Click an element, or empty space for the whole page, and drag for an area. Either mouse button works. A finger taps, and holds before it drags. While Annotate is on, the design takes no clicks. Each note gets a numbered pin, where you can read, edit or delete it.
 - **Export** when all 20 scores of a run are in, from `GET /api/export/<round>`, and commit the file as `human/<id>.json`.
 
 ### Who may write

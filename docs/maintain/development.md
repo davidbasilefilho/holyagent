@@ -177,7 +177,7 @@ It moves each entry to the newest stable release. For an npm package it skips de
 
 **No install script runs during an update.** A later plain `bun install` does run the trusted ones, so read the lockfile's diff first.
 
-It covers the workflows' actions, the mise tools, `packages/core/src/config/pi-packages.json` and `pypi-packages.json`, and every `package.json`. It lists what it cannot read as skipped: a `uses:` line without a SHA or with another kind of comment, or a mise tool it has no source for. Versions come from `git ls-remote`, the npm registry and the PyPI JSON API. From PyPI it takes no prerelease, post release or yanked release.
+It covers the workflows' actions, the mise tools, `packages/core/src/config/pi-packages.json` and `pypi-packages.json`, every `package.json`, the schema URL in `hk.pkl`, and the npm CLI of `pr.yml` together with its checksum. It lists what it cannot read as skipped: a `uses:` line without a SHA or with another kind of comment, or a mise tool it has no source for. Versions come from `git ls-remote`, the npm registry and the PyPI JSON API. From PyPI it takes no prerelease, post release or yanked release.
 
 **Packages for Pi.** Setup passes Pi the range from `pi-packages.json`. On a command line the caret is left out (`2`, `0.6`, `0.0.5`), because `cmd.exe` treats `^` as an escape, and it means the same range. An installed package is accepted when its source names the range, that floor or an exact release inside it. The npm server of the `browser-use` capability (`@opencode/browse`) is in the table too, but Pi does not install it: it runs with `npx` from the public registry. Its headless form comes from PyPI, through `uvx --no-config`.
 

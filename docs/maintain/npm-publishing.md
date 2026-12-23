@@ -56,7 +56,7 @@ The [reconcile workflow](development.md#reconciling-after-a-squash) publishes no
 
 ## When a publication fails
 
-A published version can never be replaced. Find out what reached npm before you try again. If npm has the version and GitHub has no release, that has to be resolved by hand, by someone authorized to do it.
+A published version can never be replaced. Find out what reached npm before you try again. If npm has a stable version and GitHub has no release for it, someone authorized has to resolve that by hand. A development version usually repairs itself, as described below.
 
 **Stable.** A rerun refuses any version of `holyagent` that already exists. The skills package goes first because a rerun can accept it: it only has to hold the exact same bytes, or be a staged version that turns out to hold them once npm lists it.
 

@@ -84,7 +84,7 @@ You can run this in CI. It lists every problem it finds, not only the first, and
 
 1. It checks the registration against the arms and the key in the scratch folder, and stops if anything differs.
 2. It lays each arm out as a plugin under `<scratch>/run/<label>`, with the registered cases and `evals/lib` in its `evals/` folder.
-3. It runs the eval tool once per arm, in label order, with the registered models: `claude plugin eval <folder> --eval-dir evals --ablation none --scaffold --trust-plugin --no-publish --threshold 0 --runs <repeats> --max-cost-usd <ceiling> --json <raw file>`. This follows `evals/run.sh`.
+3. It runs the eval tool once per arm, in label order, with the registered models: `claude plugin eval <folder> --eval-dir evals --ablation none --scaffold --trust-plugin --no-publish --threshold 0 --runs <repeats> --max-cost-usd <ceiling> --json <raw file>`. This follows `evals/run.sh`. It also passes `--concurrency 2` and `--allow-tools Bash Write Edit`, so the sessions can run commands and change files without asking.
 4. It writes `results/scores.json` next to the registration, one row per run, under labels only.
 
 The eval tool's own output can name the plugin, so it stays in `<scratch>/raw`, outside the repository. When the tool reaches the cost ceiling it exits with code 2, and nothing is kept as a result. A finished ablation is never run again or rewritten.

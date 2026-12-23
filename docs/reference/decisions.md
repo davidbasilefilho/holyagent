@@ -106,7 +106,7 @@ The built-ins read commits, so the order is a local commit, the review, repairs 
 
 ### The root judges short evidence, not raw logs
 
-It reads a trace, a quote, a screenshot or a summary a specialist made. Long logs stay with the smaller models. Reviewing prose and instructions is a matter of judgment, so that role moved from Haiku to Sonnet.
+It reads a trace, a quote, a screenshot or a summary a specialist made. Long logs stay with the smaller models. Reviewing prose and instructions is a matter of judgment, so it runs on the default tier and not on light.
 
 ### The root has the last word on how something looks
 
@@ -346,7 +346,7 @@ claude.ai always brings the plugin from `main`, and its settings page takes no o
 
 ### Codex Cloud has two routes, both untested
 
-One line in the setup script is enough: `holyagent setup codex --cloud --non-interactive`. The older route, an installer with `setup codex cloud --apply`, stays until the new one is proven, since it checks things the line does not. Neither has run in a real Codex Cloud environment, and OpenAI documents no way to detect one. Help with testing is welcome ([Codex Cloud](../install/codex-cloud.md)).
+One line in the setup script is enough: `(cd ~ && bunx --bun holyagent@latest setup codex --cloud --non-interactive)`. The older route, an installer with `setup codex cloud --apply`, stays until the new one is proven, since it checks things the line does not. Neither has run in a real Codex Cloud environment, and OpenAI documents no way to detect one. Help with testing is welcome ([Codex Cloud](../install/codex-cloud.md)).
 
 ### CI runs on Windows
 

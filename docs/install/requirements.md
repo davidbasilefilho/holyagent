@@ -2,12 +2,12 @@
 
 What you need depends on where you work. Install what your row names, then go back to your [install guide](../../INSTALL.md).
 
-| You work in              | You need                                                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Claude Code              | Claude Code 2.1.295 or later, Bun, Node.js LTS, Git, and `gh` signed in                                            |
-| T3 Code with Pi          | T3 Code, Pi, Node.js 22.19 or newer, Bun, Git, and `gh` signed in. On Windows, also Git Bash from Git for Windows  |
-| Native Codex             | The Codex CLI ([versions](../../packages/integrations/codex/README.md)), Bun, Node.js LTS, Git, and `gh` signed in |
-| This repository's source | mise, which installs the rest                                                                                      |
+| You work in              | You need                                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code              | Claude Code 2.1.295 or later, Bun, Node.js LTS, Git, and `gh` signed in                                                                  |
+| T3 Code with Pi          | T3 Code, Pi, Node.js 22.19 or newer, Bun, Git, and `gh` signed in. On Windows, also Git Bash if you turn [just-bash](../pi/shell.md) off |
+| Native Codex             | The Codex CLI ([versions](../../packages/integrations/codex/README.md)), Bun, Node.js LTS, Git, and `gh` signed in                       |
+| This repository's source | mise, which installs the rest                                                                                                            |
 
 ## What each one is for
 
@@ -63,7 +63,7 @@ These come from Claude Code's [hooks](https://code.claude.com/docs/en/hooks.md),
 
 **Workflows** depend on your plan and settings. `enableWorkflows: false`, `disableWorkflows: true` or `CLAUDE_CODE_DISABLE_WORKFLOWS=1` turns them off, and `plan` then recommends launching agents directly ([workflows](../reference/cache-and-workflows.md)). Only the `workflow` hook uses `onFailure: "block"`.
 
-**The agent setting.** The plugin still sets its own default agent, for hosts that read it. Claude Code is retiring that, so setup writes the agent to your settings where it is unset. You can also [start the root by name](claude-code.md#local-installation).
+**The agent setting.** The plugin still sets its own default agent, for hosts that read it. Claude Code is retiring that, so setup writes the agent to your settings where it is unset. You can also [start the root by name](claude-code.md#start-the-root-by-name).
 
 ## Native Windows
 
@@ -73,7 +73,7 @@ Open a normal PowerShell window (5.1 or 7), not an elevated one. Install Git, No
 
 - **Hooks** need `bun.exe` on `PATH`, and no Git Bash. Claude Code's own Bash tool uses Git Bash when you have it, and PowerShell otherwise.
 - **The agent CLI** by hand: npm installs a native `holyagent-cli`. The Bun form in [How the hooks start](../guide/hooks.md#how-the-hooks-start) works in PowerShell, cmd and bash.
-- **Pi** needs Git Bash from Git for Windows for its `bash` tool. HolyAgent's own calls start Bun directly, and Pi's instructions name the installed `scripts/holyagent-cli.js` and its Bun config by full path ([Pi on Windows](../pi/orchestration.md#ci-and-windows)).
+- **Pi**'s own `bash` tool needs Git Bash from Git for Windows. HolyAgent replaces that tool with [just-bash](../pi/shell.md) by default, which does not, so you need Git Bash only if you turn just-bash off. HolyAgent's own calls start Bun directly, and Pi's instructions name the installed `scripts/holyagent-cli.js` and its Bun config by full path ([Pi on Windows](../pi/orchestration.md#ci-and-windows)).
 - **Developing here** needs no `grep`, `env` or `/dev/null`, because the tasks (such as `scripts/prepare.ts`) and Git hooks run on Bun.
 
 One thing to watch: HolyAgent assumes ctx7 keeps its files where it does on Linux (`~/.config`), and ctx7 may not put them there on Windows. The path handling is also unit tested with Windows separators, and the way the hooks start follows Claude Code's documentation.

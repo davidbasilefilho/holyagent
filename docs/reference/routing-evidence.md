@@ -6,7 +6,7 @@ This page shows why each agent runs the model it runs. HolyAgent picks a model a
 
 - To change a model, or to rank models with your own evidence, read [routing](../guide/routing.md).
 - To set up providers on Pi, read [providers](../pi/providers.md).
-- To update the data on this page, follow [refresh the routing data](../maintain/routing-data-refresh.md). It is the only way: nothing here is edited by hand.
+- To update the data on this page, follow [refresh the routing data](../maintain/routing-data-refresh.md). It is the only way: no score or cost here is edited by hand.
 
 ## The picks at a glance
 

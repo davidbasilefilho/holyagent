@@ -7,7 +7,7 @@ Codex keeps its settings in a **profile**, a folder that is `~/.codex` unless yo
 ## Install
 
 1. Check that you have the Codex CLI, 0.177.0 or later. The specialists for engineering and review run on GPT-6.3 Astra, which needs it. The other requirements are in the [Codex startup guide](../../packages/integrations/codex/README.md).
-2. In a terminal, run `holyagent setup` and choose Codex. To see the plan without writing anything, preview it:
+2. Install HolyAgent with `npm install -g holyagent@latest`. Then, in a terminal, run `holyagent setup` and choose Codex. To see the plan without writing anything, preview it:
 
    ```sh
    holyagent setup codex --non-interactive --dry-run

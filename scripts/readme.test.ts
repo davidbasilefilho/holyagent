@@ -14,10 +14,10 @@ describe("README.md", () => {
   test("keeps its sections in the order the maintainer set, so a reader finds the same things in the same place", async () => {
     expect(headings(await Bun.file(join(import.meta.dir, "../README.md")).text())).toEqual([
       "# HolyAgent",
-      "## 🚀 How do I install it?",
-      "## ✨ Why HolyAgent?",
+      "## 📦 How do I install it?",
+      "## 💡 Why HolyAgent?",
       "## 🔧 Development",
-      "## 🎉 Special thanks",
+      "## ❤️ Special thanks",
       "## 📄 License",
     ])
   })

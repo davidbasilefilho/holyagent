@@ -12,7 +12,7 @@ HolyAgent gives your coding agent a workflow that fits the work. A small fix is 
 
 It settles what it can by itself and asks you only what is yours to decide, with the stakes and a recommendation.
 
-## 🚀 How do I install it?
+## 📦 How do I install it?
 
 Paste this into your agent. It installs the release you choose from this repository and asks for what it needs.
 
@@ -38,7 +38,7 @@ Report what you verified and what remains.
 
 HolyAgent maintains official support for [Claude Code](docs/install/claude-code.md), [T3 Code with Pi](docs/install/t3-pi.md) and [native Codex](docs/install/codex-native.md). To install by hand, follow the guide for your host, or read [INSTALL.md](INSTALL.md).
 
-## ✨ Why HolyAgent?
+## 💡 Why HolyAgent?
 
 - **It lands.** The work has to merge, so the repository's CI, branch protections, review bar and conventions come before HolyAgent's own defaults.
 
@@ -46,9 +46,9 @@ HolyAgent maintains official support for [Claude Code](docs/install/claude-code.
 
 - **Tools for agents, prose for people.** Agents get typed commands and compact output. You get history, code and docs that read as a person wrote them.
 
-- **It delegates when it pays.** The root owns the plan and the final decision. Specialists take bounded Assignments with acceptance criteria and return evidence.
+- **It delegates when it pays.** The main agent owns the plan and the final decision. Specialists take bounded pieces of work with acceptance criteria and return evidence.
 
-- **It gets better every round.** Changes are measured against a baseline and climbed, and the ratings and notes you give refine the skills the next round starts from. When your ratings and the judge's part strongly, the judge is re-evaluated before its scores count ([benchmark](docs/maintain/benchmark.md)).
+- **It gets better every round.** Changes are measured against a baseline and climbed, and the ratings and notes you give refine the skills the next round starts from. When your ratings differ a lot from those of the model that scores the work, that model is re-evaluated before its scores count ([benchmark](docs/maintain/benchmark.md)).
 
 - **Commits you own.** Commits and pull requests go out under your identity, and nothing in the author line or the text names an agent ([commit authorship](docs/guide/commit-authorship.md)).
 
@@ -66,7 +66,7 @@ bunx --no-install mise install
 bunx --no-install mise run verify
 ```
 
-## 🎉 Special thanks
+## ❤️ Special thanks
 
 - [HolyClaude](docs/reference/decisions.md), [HolyCodex](https://github.com/davidbasilefilho/holycodex) and [HolyPi](https://github.com/davidbasilefilho/holypi), the projects that shaped HolyAgent.
 - [t3dotgg/tstack](https://github.com/t3dotgg/tstack), for the inspiration.

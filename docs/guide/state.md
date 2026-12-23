@@ -31,7 +31,7 @@ You remove an item by its position or its exact text. Positions count from 1, an
 
 An Assignment's `objective`, `followUpOf` and `screen` are single values, and `--clear-follow-up-of` clears the second. An Intent's `status` is one value too: `--status` replaces it whole.
 
-Over JSON, a list takes `{"add": [item], "remove": [position or text], "replace": [{"at": n, "with": item}]}`. On an Intent the fields are `editRequirements` and `editAssumptions`; on an Assignment, the list's own name. `requirements` replaces the whole list, and `[]` clears it.
+Over JSON (the internal `scripts/holyagent.js`), a list takes `{"add": [item], "remove": [position or text], "replace": [{"at": n, "with": item}]}`. On an Intent the fields are `editRequirements` and `editAssumptions`; on an Assignment, the list's own name. `requirements` replaces the whole list, and `[]` clears it.
 
 An edit is refused when it is ambiguous or does nothing: replacing the whole list and editing items at once, naming an item twice, a position outside the list, a text that matches no item or several, or a change that leaves the list as it was.
 

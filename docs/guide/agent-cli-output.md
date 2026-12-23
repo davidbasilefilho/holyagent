@@ -44,7 +44,7 @@ The result holds the specialist's `prompt`, to be decoded before use, and `workT
 
 ### Work in another work tree
 
-By default the specialist works in the checkout you run the command in. To send it elsewhere, pass `--work-tree <path>`, on `assignment start` too. In the JSON input of `holyagent assignment dispatch` the key is `workTree`.
+By default the specialist works in the checkout you run the command in. To send it elsewhere, pass `--work-tree <path>`, on `assignment start` too. In the JSON input of the internal `scripts/holyagent.js assignment dispatch`, the key is `workTree`.
 
 The path can be absolute or relative to the current folder. It must be an existing work tree of the same clone (`git worktree list`). Otherwise `InvalidDraft` lists the ones there are.
 

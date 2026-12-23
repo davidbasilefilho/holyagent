@@ -22,7 +22,7 @@ The maintainer has not tested the Codex Cloud route and does not plan to; local 
 
 T3 Code is the interface, and Pi is the engine behind it. Commands in the terminal install and configure Pi, but you start your work in T3 Code. A Pi session on its own is not the supported way in.
 
-1. Install [T3 Code](https://github.com/pingdotgg/t3code) and open it once, so it creates its settings folder. You also need [Bun](https://bun.sh), Node.js 22.19 or newer, Git, and the GitHub CLI (`gh`) signed in. On Windows, install Git for Windows with Git Bash. The full list is in [requirements](../install/requirements.md).
+1. Install [T3 Code](https://github.com/pingdotgg/t3code) and open it once, so it creates its settings folder. You also need [Bun](https://bun.sh), Node.js 22.19 or newer, Git, and the GitHub CLI (`gh`) signed in. On Windows, install Git for Windows. The full list is in [requirements](../install/requirements.md).
 2. Keep a compatible Pi on your `PATH`. If you have none, use the [official Pi installer](https://docs.pi.dev/latest/quickstart) or run `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest`. To update an old one, use the method you installed it with, and compare versions first so you do not downgrade.
 3. Install HolyAgent for your user, with the [version](https://www.npmjs.com/package/holyagent?activeTab=versions) you want in place of `<version>`:
 

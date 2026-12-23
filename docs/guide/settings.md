@@ -93,7 +93,7 @@ Only your own file decides both keys. A project can neither turn the council on 
 
 The two vendor pages were read on 2026-12-21. `holyagent doctor` prints a line per member: `ok` with its roles, or `~` with the reason it is skipped. `holyagent-cli setup status` reports the skipped ones too. A skipped member fails nothing, and the council goes on without it.
 
-**Answering at setup.** `holyagent-cli setup status` raises the question once, and only when at least one other tool could take part. Session start never mentions it. You can also answer with flags: `holyagent setup <integration> --council true|false --council-members <list>`. The list looks like `codex,pi:review+opine`, and it replaces the saved one.
+**Answering at setup.** `holyagent-cli setup status` raises the question once, and only when at least one other tool could take part. Session start never mentions it. You can also answer with flags on `holyagent setup claude` or `holyagent setup pi`: `--council true|false --council-members <list>`. `holyagent setup codex` does not take them, so use `holyagent settings set council.enable true` there. The list looks like `codex,pi:review+opine`, and it replaces the saved one.
 
 How a member runs, and what each role may touch, is on [the council page](council.md).
 
