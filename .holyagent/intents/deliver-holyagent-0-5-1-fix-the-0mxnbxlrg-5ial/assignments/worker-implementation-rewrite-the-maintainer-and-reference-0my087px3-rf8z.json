@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0my087px3-rf8z",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "documentation writer",
+    "kind": "writer"
+  },
+  "slug": "rewrite-the-maintainer-and-reference",
+  "objective": "Rewrite the maintainer and reference pages so they read as a person wrote them for a person, in the voice of README.md, with every fact a reader acts on kept exact.",
+  "state": "Running",
+  "scope": [
+    "Pages: docs/maintain, docs/reference/decisions.md, docs/reference/routing-evidence.md, docs/reference/cache-and-workflows.md, docs/reference/attributions.md",
+    "The launch prompt names a file with the voice to aim for and a before and after example; read it and README.md first"
+  ],
+  "constraints": [
+    "Work only in the git worktree /home/user/holyagent-docs (branch docs/written-for-people, dependencies installed); paths are relative to it. Three other writers rewrite the other pages of docs/ there at the same time: edit only your own paths. No version-control writes and no edits under .git or .holyagent",
+    "The maintainer's words: \"atualiza o docs pra ser humano também igual o readme\"",
+    "English, no agent or session names in the text, no em dashes, repository-relative links",
+    "Keep file names. A heading another file links to (search the whole repository for `<page>.md#`, AGENTS.md, INSTALL.md, README.md, source comments and tests included) keeps its anchor, or you change the links inside your own pages and report the links in other files for the root to change",
+    "Tests read some pages: before you start, find the ones that name your pages under packages/, scripts/ and packages/integrations/ (`*.test.ts`), and packages/runtime/src/instructions/coverage.ts, whose `carriedBy` entries hold phrases that must stay in the named page. Keep pinned text, or report the exact test line that should change with the new text; do not edit tests",
+    "Generated blocks, data tables and recorded numbers stay as they are; docs/reference/research is out of scope",
+    "Put /tmp/claude-0/s/524566509227/scratchpad/bin first on PATH (Bun 1.5 and mise). Run bun fmt --no-script on your pages and only the tests that read them; the repository's CI runs the rest",
+    "Work page by page: read a page, check unclear facts against the code, write the whole page anew. Do not polish sentence by sentence"
+  ],
+  "criteria": [
+    {
+      "text": "Each page opens with what it is for in words a newcomer understands, puts the common path first, and reads in the README's voice throughout, with no paragraph left in the old specification style",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No command, flag, key, default, limit, exit code, security boundary, source or measured number was lost or changed, except those the report lists with the reason",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Links and anchors resolve, the tests that read the pages pass or their needed change is reported, and the formatter is clean",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "changed paths with word counts before and after",
+    "facts removed or corrected, each with its reason"
+  ],
+  "ownershipPaths": [
+    "docs/maintain",
+    "docs/reference/decisions.md",
+    "docs/reference/routing-evidence.md",
+    "docs/reference/cache-and-workflows.md",
+    "docs/reference/attributions.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-23T14:26:46.647Z"
+  },
+  "createdAt": "2026-12-23T14:26:46.647Z"
+}
