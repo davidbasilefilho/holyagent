@@ -1,5 +1,7 @@
 import { Effect, Schema, SchemaGetter, SchemaIssue } from "effect"
 
+import { INTEGRATIONS } from "../config/integrations.ts"
+
 /** The kind of specialist: what it is for. */
 export const Role = Schema.Literals(["Explorer", "Librarian", "Worker", "Reviewer"])
 /** One role. */
@@ -218,7 +220,7 @@ export type LaunchEffort = typeof LaunchEffort.Type
 
 /** A planned profile launch; this records intent, not the model observed by the host. */
 export const IntendedLaunch = Schema.Struct({
-  host: Schema.Literals(["pi", "claude", "codex"]),
+  host: Schema.Literals(INTEGRATIONS),
   provider: Schema.String,
   model: Schema.String,
   effort: Schema.String,

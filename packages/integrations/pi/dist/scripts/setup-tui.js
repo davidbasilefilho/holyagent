@@ -7159,7 +7159,7 @@ var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tie
 })));
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
-  host: Literals(["pi", "claude", "codex"]),
+  host: Literals(INTEGRATIONS),
   provider: String5,
   model: String5,
   effort: String5,

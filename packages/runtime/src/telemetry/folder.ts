@@ -2,13 +2,14 @@ import { existsSync, lstatSync, readdirSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, isAbsolute, join, resolve } from "node:path"
 
+import { INTEGRATIONS, type Integration } from "@holyagent/core/config/integrations.ts"
 import { Effect } from "effect"
 
 /** The harnesses whose runs are recorded; the host variable of the CLI names one. */
-export type Harness = "claude" | "pi" | "codex"
+export type Harness = Integration
 
 /** Every harness, each with a telemetry repository of its own. */
-export const HARNESSES: ReadonlyArray<Harness> = ["claude", "pi", "codex"]
+export const HARNESSES: ReadonlyArray<Harness> = INTEGRATIONS
 
 /** The folder of the repository that holds the run records, below the telemetry folder. */
 export const EVENTS_FOLDER = "events"

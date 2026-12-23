@@ -7310,6 +7310,8 @@ import { dirname as dirname5, isAbsolute as isAbsolute3, join as join5 } from "p
 
 import { join as join2 } from "path";
 
+var INTEGRATIONS = ["claude", "pi", "codex"];
+
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
   "map",
@@ -7398,7 +7400,7 @@ var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tie
 })));
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
-  host: Literals(["pi", "claude", "codex"]),
+  host: Literals(INTEGRATIONS),
   provider: String5,
   model: String5,
   effort: String5,
@@ -7502,7 +7504,7 @@ import { dirname as dirname4, join as join4 } from "path";
 import { existsSync as existsSync3, lstatSync as lstatSync2, readdirSync as readdirSync2 } from "fs";
 import { homedir as homedir3 } from "os";
 import { dirname as dirname3, isAbsolute as isAbsolute2, join as join3, resolve as resolve4 } from "path";
-var HARNESSES = ["claude", "pi", "codex"];
+var HARNESSES = INTEGRATIONS;
 var EVENTS_FOLDER = "events";
 var DEFAULT_CLAUDE_DATA = "holyagent";
 var LOCAL_TELEMETRY_FOLDER = ".holyagent-telemetry";

@@ -15,6 +15,8 @@ import {
   fail3
 } from "./ve77fh3h.js";
 
+var INTEGRATIONS2 = ["claude", "pi", "codex"];
+
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
   "map",
@@ -104,7 +106,7 @@ var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tie
 var baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name);
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
-  host: Literals(["pi", "claude", "codex"]),
+  host: Literals(INTEGRATIONS2),
   provider: String2,
   model: String2,
   effort: String2,
@@ -181,4 +183,4 @@ var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, 
 var isWriter = (roleTask) => SPECS[roleTask].mutability === "ScopedWrite";
 var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 
-export { RoleTask, caseInsensitive, roleTaskReading, RoleTaskName, Tier, AgentModel, TIER_MODELS, TIER_EFFORTS, AgentKind, baseAgentNamed, LaunchEffort, IntendedLaunch, routeFor, agentFor, agentsFor, isHeadlessScreenAgent, ROUTES, BASE_AGENT_ALIASES, isWriter, isReviewer };
+export { INTEGRATIONS2, RoleTask, caseInsensitive, roleTaskReading, RoleTaskName, Tier, AgentModel, TIER_MODELS, TIER_EFFORTS, AgentKind, baseAgentNamed, LaunchEffort, IntendedLaunch, routeFor, agentFor, agentsFor, isHeadlessScreenAgent, ROUTES, BASE_AGENT_ALIASES, isWriter, isReviewer };

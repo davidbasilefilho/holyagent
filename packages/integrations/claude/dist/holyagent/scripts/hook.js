@@ -10880,6 +10880,11 @@ var init_errors = __esm(() => {
   };
 });
 
+var INTEGRATIONS;
+var init_integrations = __esm(() => {
+  INTEGRATIONS = ["claude", "pi", "codex"];
+});
+
 var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
   return;
 }) => String6.pipe(decodeTo2(names, {
@@ -10920,6 +10925,7 @@ var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
 ], ROUTES, BASE_AGENT_ALIASES, isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 var init_route = __esm(() => {
   init_dist();
+  init_integrations();
   Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
   Task = Literals([
     "map",
@@ -10984,7 +10990,7 @@ var init_route = __esm(() => {
   })));
   LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
   IntendedLaunch = Struct({
-    host: Literals(["pi", "claude", "codex"]),
+    host: Literals(INTEGRATIONS),
     provider: String6,
     model: String6,
     effort: String6,
@@ -11100,11 +11106,6 @@ var init_primitives = __esm(() => {
   INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
   Timestamp = String6.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
   TextList = ArraySchema(Text);
-});
-
-var INTEGRATIONS;
-var init_integrations = __esm(() => {
-  INTEGRATIONS = ["claude", "pi", "codex"];
 });
 
 var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
@@ -16155,8 +16156,9 @@ var HARNESSES, EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", LOCA
   return join32(folder, "holyagent", "telemetry");
 };
 var init_folder = __esm(() => {
+  init_integrations();
   init_dist();
-  HARNESSES = ["claude", "pi", "codex"];
+  HARNESSES = INTEGRATIONS;
 });
 
 var MAX_FILE_BYTES, MAX_TOTAL_BYTES, MAX_META_BYTES = 4096, MAX_LINE_CHARS = 4096, MAX_RUN_FILES = 20000, MAX_MACHINES = 1000, sizeOf = (path) => fileSize(path), tooLarge = (name, size) => `${name} is ${size} bytes, over the limit of ${MAX_FILE_BYTES}, and was skipped`, tooMany = (left) => `${left} run files or machine folders beyond the limits (${MAX_RUN_FILES} files, ${MAX_MACHINES} machines) were skipped`, withinTotal = (files, size) => {
@@ -16569,7 +16571,7 @@ var isRecord2 = (value) => typeof value === "object" && value !== null && !Array
 })), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryAutosyncAny = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => HARNESSES.some((integration) => resolved(config, integration, "autosync") === true)), orElseSucceed2(() => false)), telemetrySyncInterval = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => {
   const value = objectAt2(objectAt2(config, "telemetry"), "syncInterval");
   return isSyncInterval(value) ? value : DEFAULT_SYNC_INTERVAL;
-}), orElseSucceed2(() => DEFAULT_SYNC_INTERVAL)), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryConfigured = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, "claude", "pi", "codex"].some((integration) => ["enable", "autosync"].some((name) => flagAt(config, [
+}), orElseSucceed2(() => DEFAULT_SYNC_INTERVAL)), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryConfigured = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, ...HARNESSES].some((integration) => ["enable", "autosync"].some((name) => flagAt(config, [
   ...integration === undefined ? [] : [integration],
   "telemetry",
   name
@@ -19129,12 +19131,14 @@ import { constants as constants9, fstatSync } from "fs";
 import { open as open9, stat as stat6 } from "fs/promises";
 import { resolve as resolve12 } from "path";
 
+init_integrations();
+
 init_route();
 var WORKFLOW_AGENT_PREFIX = "workflow:";
 var PI_WORKFLOW_AGENT_PREFIX = "pi-workflow:";
 
 init_route();
-var AGENT_HOSTS = ["claude", "pi", "codex"];
+var AGENT_HOSTS = INTEGRATIONS;
 var CLAUDE_WORDS = {
   workflowTool: "Workflow",
   workflowsUnavailable: "the Workflow tool is disabled or unavailable",

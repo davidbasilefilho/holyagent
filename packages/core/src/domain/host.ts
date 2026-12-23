@@ -1,3 +1,4 @@
+import { INTEGRATIONS } from "../config/integrations.ts"
 import { PI_WORKFLOW_AGENT_PREFIX, WORKFLOW_AGENT_PREFIX } from "./directive.ts"
 import { BASE_AGENT_ALIASES } from "./route.ts"
 
@@ -5,7 +6,7 @@ import { BASE_AGENT_ALIASES } from "./route.ts"
  * The agent hosts the runtime serves: Claude Code, pi with the `@tintinweb/pi-subagents` launcher,
  * and Codex with its native multi-agent tools.
  */
-export const AGENT_HOSTS = ["claude", "pi", "codex"] as const
+export const AGENT_HOSTS = INTEGRATIONS
 
 /** The agent host a command runs under. */
 export type AgentHost = (typeof AGENT_HOSTS)[number]

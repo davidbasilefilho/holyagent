@@ -175,10 +175,12 @@ describe("the approved cuts", () => {
     ])
   })
 
-  test("each capture is opened once in every design skill", () => {
+  test("the captures of a view are read on one sheet in every design skill", () => {
     for (const platform of ["web", "mobile", "desktop", "tui"])
       states(`skills/${platform}-design/SKILL.md`, [
-        "Open each capture once: look at a view again only after a fix changed it",
+        "lay the captures of each view side by side on one sheet",
+        "Open a single capture only for the first screen at the widest size and for a detail a sheet cannot settle",
+        "Look at a view again only after a fix changed it",
       ])
   })
 

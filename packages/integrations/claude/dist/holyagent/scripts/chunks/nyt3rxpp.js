@@ -37,11 +37,11 @@ import {
   cronFor,
   registrationFailure,
   optedOut
-} from "./dwe0cc6m.js";
+} from "./1m8e7kvs.js";
 import {
   telemetryAutosyncAny2,
   telemetrySyncInterval2
-} from "./12hbzcpx.js";
+} from "./ch7jzs5q.js";
 import {
   version
 } from "./3snq6g98.js";

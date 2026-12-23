@@ -19,12 +19,13 @@ import {
   writeFileAtomic
 } from "./r4q6m9sr.js";
 import"./693937k6.js";
-import"./drmth7wg.js";
+import {
+  INTEGRATIONS2
+} from "./pswkqnsa.js";
 import {
   userConfigFile
-} from "./c5m0kvpq.js";
+} from "./g5eyxbem.js";
 import {
-  INTEGRATIONS2,
   CouncilRole,
   BROWSE_PACKAGE,
   CAPABILITIES,
@@ -53,7 +54,7 @@ import {
   cloudFix,
   CACHE_TTLS,
   DEFAULT_CACHE_TTL
-} from "./h8cfnc0g.js";
+} from "./nym6nfpj.js";
 import"./256sfbhc.js";
 import"./qyx90ddz.js";
 import {
@@ -76,12 +77,12 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./djhh933a.js";
+} from "./t297rmys.js";
 import"./4f4q464j.js";
 import {
   inCloudSession,
   enabledPiProviders
-} from "./48wf0hgc.js";
+} from "./hc606nsx.js";
 import {
   isBun,
   sha256Hex,
@@ -108,7 +109,7 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./zpcggsms.js";
+} from "./tg4dyyd3.js";
 import {
   SetupFailure,
   errorMessage,
@@ -119,7 +120,7 @@ import {
   installedScope,
   scopeNotices,
   describeScope
-} from "./c9qmrycf.js";
+} from "./p6q08p8c.js";
 import {
   FORM_CHOICES,
   hasDisplay,
@@ -151,7 +152,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./9r5dvgnr.js";
+} from "./gr1pczfz.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -166,18 +167,18 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./nc7005c6.js";
-import"./12hbzcpx.js";
-import"./ex14ssg5.js";
+} from "./2jr9qyss.js";
+import"./ch7jzs5q.js";
+import"./eccjj1jk.js";
 import {
   savedRemoteProblem,
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./dwe0cc6m.js";
+} from "./1m8e7kvs.js";
 import {
   reconcileSchedule2
-} from "./k3z7xsv7.js";
+} from "./nyt3rxpp.js";
 import"./dq4pv8s0.js";
 import {
   telemetryDecided,
@@ -186,7 +187,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./r9ps5dk7.js";
+} from "./2gv6fsbt.js";
 import {
   shellLive
 } from "./m38v0adv.js";
@@ -195,7 +196,7 @@ import {
   harnessOf,
   telemetryFolder,
   claudeDefaultFolder
-} from "./ddzpkmw3.js";
+} from "./tx4r959c.js";
 import {
   version
 } from "./3snq6g98.js";
@@ -5253,7 +5254,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./nvdxexgm.js"));
+var repository = () => promise(() => import("./v1qn12mf.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

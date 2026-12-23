@@ -449,6 +449,7 @@ What a round shows to be weak becomes a requirement in `packages/runtime/src/ins
 | `2026-12-web-11` | R-DESIGN-AFFORDANCE: a secondary button is easy to see at rest, and a field's border is quieter than its text                                                                                                                  | human notes on visions 1, 2 and 3 (`nmy0e8srr`, `nmy0ejvip`, `nmy0ex78j`): "no clarity at all", "lacking visibility while idle", "the border has too much contrast"                                                                                      |
 | `2026-12-web-11` | R-DESIGN-ACCENT, R-DESIGN-ICONS and R-DESIGN-OVERVIEW: no single hue washes over the screen, an action on every row is an icon button, and progress is drawn beside its number                                                 | human notes on visions 2, 3 and 4 (`nmy0ezmps`, `nmy0et4vl`, `nmy0eiwn7`): "why is everything yellow", "should have been just an icon button"                                                                                                            |
 | `2026-12-web-11` | R-DESIGN-COMPOSITION and R-DESIGN-MOTION-SPRING: a date stays smaller than the work it heads, and a press moves its own item only a little                                                                                     | human notes on visions 1 and 3 (`nmy0e4lki`, `nmy0eyftm`): "hate that it's not a smaller size", "it's too disorienting"                                                                                                                                  |
+| `2026-12-web-12` | R-DESIGN-PASSES: the captures of a view are read together on one sheet                                                                                                                                                         | the first run opened 86 captures one at a time, about 91 thousand tokens, and cost more than the baseline almost only by what it read                                                                                                                    |
 
 ## Record and compare rounds
 
@@ -624,12 +625,13 @@ Anyone below that is forgotten at once, sessions included, and leaves no row in 
 
 The OAuth app's callback is `https://designbench.holyagent.workers.dev/api/auth/callback/github`. You set no secret for Better Auth: the Worker makes one on its first start and keeps it in D1.
 
-To try it on your machine, in `packages/designbench`:
+To try it on your machine:
 
 ```sh
-bun run build
-bun scripts/deploy.ts migrate-local
+mise run designbench-app:build
+mise run designbench-app:deploy migrate-local
+cd packages/designbench
 bunx wrangler dev --local --config .output/server/wrangler.deploy.json --var DESIGNBENCH_GITHUB_CLIENT_ID:<id> --var DESIGNBENCH_GITHUB_CLIENT_SECRET:<secret> --var DESIGNBENCH_BASE_URL:http://localhost:8787
 ```
 
-The site runs on TanStack Start, Elysia and Drizzle, on Cloudflare Workers and D1. Its data is also kept in your browser, so a later visit opens at once. After a change of the schema in `src/server/schema.ts`, `bunx drizzle-kit generate` writes the migration.
+The site runs on TanStack Start, Elysia and Drizzle, on Cloudflare Workers and D1. Its data is also kept in your browser, so a later visit opens at once. After a change of the schema in `src/server/schema.ts`, `mise run designbench-app:schema` writes the migration.

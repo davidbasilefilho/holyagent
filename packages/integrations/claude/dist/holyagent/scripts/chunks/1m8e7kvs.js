@@ -5,7 +5,7 @@ import {
 } from "./r4q6m9sr.js";
 import {
   holyagentHome
-} from "./c5m0kvpq.js";
+} from "./g5eyxbem.js";
 import {
   readByteRange,
   spawnProcess,
@@ -20,18 +20,18 @@ import {
   sharedMachineFile2,
   ensureMachineId2,
   claudeMachineId2
-} from "./ex14ssg5.js";
+} from "./eccjj1jk.js";
 import {
   telemetryFlags2,
   telemetryAutosyncAny2,
   telemetrySyncInterval2
-} from "./12hbzcpx.js";
+} from "./ch7jzs5q.js";
 import {
   EVENTS_FOLDER,
   DEFAULT_CLAUDE_DATA,
   localTelemetryFolder,
   telemetryFolder
-} from "./ddzpkmw3.js";
+} from "./tx4r959c.js";
 import {
   version
 } from "./3snq6g98.js";
