@@ -1,0 +1,6 @@
+{
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y", "nextjs", "import"],
+  "options": { "typeAware": true, "typeCheck": true },
+  "categories": { "correctness": "error" },
+  "ignorePatterns": [".next", "out", "next-env.d.ts"]
+}

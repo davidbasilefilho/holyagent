@@ -1,0 +1,61 @@
+/* What reaches outside the vision's own markup: its tokens, for dialogs and notices, the page's
+   ground and the hard cut between the day and the week. */
+:root:has([data-vision="4"]) {
+  --black: #000000;
+  --white: #ffffff;
+  --hot: #ffde00;
+  --dark: #4a4a4a;
+  --rule: 3px;
+  background: var(--white);
+}
+
+:root:has([data-vision="4"]) body {
+  background: var(--white);
+  color: var(--black);
+  font-family: var(--type);
+  font-size: 16px;
+  line-height: 20px;
+}
+
+:root:has([data-vision="4"]) ::selection {
+  background: var(--black);
+  color: var(--white);
+}
+
+:root:has([data-vision="4"]) * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--black) var(--white);
+}
+
+/* White inside black, so it shows on every ground the vision has. */
+:where(:root:has([data-vision="4"]) :focus-visible) {
+  outline: 3px solid var(--black);
+  outline-offset: -6px;
+  box-shadow:
+    inset 0 0 0 3px var(--white),
+    inset 0 0 0 6px var(--black);
+}
+
+:root:has([data-vision="4"])::view-transition-old(root) {
+  animation: cut-out 120ms steps(1, end) both;
+}
+
+:root:has([data-vision="4"])::view-transition-new(root) {
+  animation: cut-in 240ms steps(4, end) both;
+}
+
+@keyframes cut-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cut-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}

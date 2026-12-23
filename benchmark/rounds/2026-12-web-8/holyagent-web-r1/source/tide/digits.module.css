@@ -1,0 +1,12 @@
+.digits {
+  display: inline-flex;
+}
+
+.digits span {
+  width: var(--cell, 0.6em);
+  text-align: center;
+}
+
+.digits [data-colon] {
+  width: var(--colon, 0.3em);
+}
