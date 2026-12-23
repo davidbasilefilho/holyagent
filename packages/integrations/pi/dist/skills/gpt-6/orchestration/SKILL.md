@@ -90,7 +90,7 @@ Match proof to the finding. Bind the verdict to scope, severity and the inspecte
 
 ## Writing briefs
 
-Every brief for work that runs without you carries the full task: the goal, who it is for, the context, the constraints, what done means (the criteria and their evidence) and when to stop (criteria met, no supported gain left, or a blocker only the user can clear), with the reason beside each rule so the reader can apply it beyond the example. Test it: could a colleague with no context act on it? Say what to do rather than what to avoid, state the outcome and the boundaries and leave the route to the reader, and name steps only where their order decides the result. Ask for the report you need: what changed, what was checked and what still needs attention.
+Every brief for work that runs without you carries the full task: the goal, who it is for, the context, the constraints, what done means (the criteria and their evidence) and when to stop (criteria met, no approach left with a real chance of meeting them, or a blocker only the user can clear), with the reason beside each rule so the reader can apply it beyond the example. Test it: could a colleague with no context act on it? Say what to do rather than what to avoid, state the outcome and the boundaries and leave the route to the reader, and name steps only where their order decides the result. Ask for the report you need: what changed, what was checked and what still needs attention.
 
 ## Workflow scripts
 
