@@ -1,8 +1,10 @@
 import { Database } from "bun:sqlite"
 import { afterEach, describe, expect, test } from "bun:test"
 
+import { createApiClient } from "../src/db/api.ts"
 import { boot } from "../src/db/boot.ts"
 import type { Db } from "../src/db/boot.ts"
+import { readJson } from "../src/db/read.ts"
 
 const realFetch = globalThis.fetch
 afterEach(() => {
@@ -66,5 +68,28 @@ describe("the rounds show when the browser's cache does not work", () => {
     expect(await roundsOf(db)).toEqual(["2026-12-web-1"])
     const replaced = await Promise.race([db.replacement, Bun.sleep(50).then(() => undefined)])
     expect(replaced).toBeUndefined()
+  })
+})
+
+describe("a connection that gives no answer", () => {
+  test("fails a read after the limit instead of holding the page", async () => {
+    const server = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) })
+    try {
+      await expect(readJson(server.url.href, 50)).rejects.toThrow("timed out")
+    } finally {
+      await server.stop(true)
+    }
+  })
+
+  test("is bounded for the API's reads and never cuts a write", async () => {
+    const signals: Array<AbortSignal | null | undefined> = []
+    const api = createApiClient(async (_, init) => {
+      signals.push(init?.signal)
+      return Response.json([])
+    })
+    await api.scores()
+    await api.deleteNote("n1")
+    expect(signals[0]).toBeInstanceOf(AbortSignal)
+    expect(signals[1]).toBeUndefined()
   })
 })
