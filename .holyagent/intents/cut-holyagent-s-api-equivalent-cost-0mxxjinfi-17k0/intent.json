@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "#448 and #449 merged. Open: #447 (merges only if round web-11 keeps the lead and costs web-9 level or less). The maintainer evaluated web-10 r2: 18 of 20 cells agree with the judge. Rubric web-v6 and judge-web-v8 are on feat/judge-web-v8 and web-10 is being judged again on them. Next: judge web-11 on the same judge, then turn the web-10 notes into design rules (feat/design-notes-web-10) and measure them in web-12.",
+  "status": "Merged since the last note: #450, #451 (Designbench actions menu, tokens and cost by kind). Open: #452 (adaptive delegation and lean specialists on Claude 5.6, chosen by the maintainer as adaptive and never forced) waits for round web-12, which runs now; compare it with web-10. #447 (visual overflow) waits for the blind judging of web-11, which runs now. Branch feat/judge-web-v8 holds judge web-v6/judge-web-v8, not pushed: its first pass on web-10 agreed with the maintainer in 19 of 20 cells, the last cell led to the short-band rule, and web-10 is judged once more after web-11 before its PR. Branch feat/design-notes-web-10 holds the design rules from the maintainer notes and follows #447.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
