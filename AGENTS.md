@@ -6,6 +6,12 @@ Repository-specific rules live in this file. The active harness's project-instru
 
 HolyAgent is ergonomic for agents and for humans, human first: the history, the code and the docs read as a person wrote them, and a person can read, search and review them without knowing which tool made them. This repository takes the commit titles and the code habits of [Elysia](https://github.com/elysiajs/elysia) and [Eden](https://github.com/elysiajs/eden); where a rule below says otherwise, the rule wins. It governs this repository only: the instructions HolyAgent distributes and the messages it writes into other repositories keep following the target repository's own convention.
 
+## Consistency
+
+- Do the same thing the same way everywhere, in titles, names, commands, texts, pages, tests and code, so that when two things differ, the difference means something.
+- Before you add something, look at how the repository already does it and follow that. When that way is bad, change it everywhere or leave it; never leave two ways.
+- A list or a rule that has to agree in two places has one source and a test that fails when the other drifts, as the title pattern of `scripts/commit-title.ts` and its copy in the workflow do.
+
 ## The session agent
 
 - The root owns the user request, scope, verification, and version control. Follow the HolyAgent guidance for the active harness. Claude Code uses the root agent of the HolyAgent plugin the developer installed; `packages/integrations/claude/dist/holyagent/agents/holyagent.md` is this checkout's build of it. Pi uses the root prompt assembled by `packages/runtime/src/pi/root-prompt.ts` from the active family. Use the installed HolyAgent integration in Codex; repository skills are not a substitute for it. Handle small, low-risk work directly. Record substantive coordinated work as an Intent and use scoped Assignments when complexity, risk, independent work or review requires it.
@@ -36,7 +42,7 @@ HolyAgent is ergonomic for agents and for humans, human first: the history, the 
 
 ## Commits
 
-- Write commit messages and pull request titles in English as `<emoji> <type>(<scope>): <summary>`: Conventional Commits led by an ASCII shortcode, as Elysia writes them, never the Unicode character. A title that does not fit is refused with the emoji and type pairs and an example (`scripts/commit-title.ts`, run by the `commit-msg` hook and the `branch-model` check). The summary is short, imperative and lowercase, with no final period, and the detail goes in the PR description.
+- Write commit messages and pull request titles in English as `<emoji> <type>(<scope>): <summary>`: Conventional Commits led by an ASCII shortcode, as Elysia writes them, never the Unicode character. The scope is optional and comes from the list in `scripts/commit-title.ts`, which says what each covers, so one part of the project has one name: `designbench` is the rounds and the judge, `designbench-app` the site. Add a scope there before you use it. A title that does not fit is refused with the emoji and type pairs, the scopes and an example (the `commit-msg` hook and the `branch-model` check run that script's rules). The summary is short, imperative and lowercase, with no final period, and the detail goes in the PR description.
 - A PR merges by squash with its title as the commit message, so the title follows the same grammar. A release PR is titled `:tada: release: HolyAgent <version>`, and the version bump commit `:broom: chore(release): bump the version to <version>`.
 - Write as the author, in first person or neutral voice, about what the change does and why. Keep agents, Claude, sessions and "the user" out of the text and leave attribution trailers off: only `holyagent-cli vcs` refuses those words, and other harnesses commit with plain Git.
 

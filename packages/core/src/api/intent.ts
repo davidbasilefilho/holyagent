@@ -236,7 +236,12 @@ import { Data } from "effect"
 /** No explicit or active Intent was provided for reopening. */
 export class NoReopenTarget extends Data.TaggedError("NoReopenTarget")<{
   readonly reason: "missing"
-}> {}
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return "No Intent is in use, so there is none to reopen"
+  }
+}
 
 /** Selects an open Intent for this worktree. */
 export const use = (context: Context, input: typeof schemas.use.Encoded) =>

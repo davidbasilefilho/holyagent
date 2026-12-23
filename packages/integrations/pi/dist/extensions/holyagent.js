@@ -23350,6 +23350,9 @@ var reopen = (context, input) => gen2(function* () {
 });
 
 class NoReopenTarget extends TaggedError2("NoReopenTarget") {
+  get message() {
+    return "No Intent is in use, so there is none to reopen";
+  }
 }
 var use = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas2.use, input);
@@ -23437,7 +23440,7 @@ var VCS_HINTS = {
   GitFailed: "Fix what git reports above (a failing commit hook included), then run the command again.",
   GitHubFailed: "Check `gh auth status`, the repository's access and that the branch is pushed; the message names the call.",
   AgentIdentity: "Set the user's own identity for this repository: `git config user.name <name>` and `git config user.email <email>`, then commit again.",
-  CloudAuthor: "Set the user as the author of this clone, once: call the GitHub connector's get_me (mcp__github__get_me), run `holyagent vcs identity --name <name> --email <id>+<login>@users.noreply.github.com` with the name, id and login it returns (the login when the name is empty), then commit again. The committer stays Claude, which keeps the branch commits Verified.",
+  CloudAuthor: "Set the user as the author of this clone, once: call the GitHub connector's get_me (mcp__github__get_me), run `holyagent-cli vcs identity --name <name> --email <id>+<login>@users.noreply.github.com` with the name, id and login it returns (the login when the name is empty), then commit again. The committer stays Claude, which keeps the branch commits Verified.",
   MessageRefused: "Reword the message to say what changed and why; a project whose domain uses the word can list it in vcs.allowWords of .holyagent/config.json.",
   NothingToCommit: "Check the paths; commit only after the files changed.",
   StagedOutsideScope: "Unstage them with `git restore --staged <path>` or name them in the commit.",
@@ -38853,6 +38856,12 @@ var stripCitations = (text) => {
   return kept.join(`
 `);
 };
+var DESIGN_SKILLS = [
+  "web-design",
+  "mobile-design",
+  "desktop-design",
+  "tui-design"
+];
 var BABYSIT_SKILL = {
   path: "babysit/SKILL.md",
   content: withCatalogDescription("babysit", babysit_default)
@@ -38954,6 +38963,13 @@ var OWNED_SKILLS = [
   }
 ];
 var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);
+var WRITING_SKILLS = [
+  ...DESIGN_SKILLS,
+  "babysit",
+  "version-control",
+  "hillclimb",
+  "instruction-writing"
+];
 
 import { sep as sep6 } from "node:path";
 var PI_ROOT_PLACEHOLDER = "${HOLYAGENT_PI_ROOT}";
@@ -39145,9 +39161,13 @@ var records_default = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
-## Common working rules
+## Text and consistency
 
 Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
+Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
+
+## Common working rules
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -39345,9 +39365,13 @@ var records_default2 = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
-## Common working rules
+## Text and consistency
 
 Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
+Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
+
+## Common working rules
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -39559,9 +39583,13 @@ var records_default3 = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
-## Common working rules
+## Text and consistency
 
 Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
+Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
+
+## Common working rules
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -39756,9 +39784,13 @@ var records_default4 = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
-## Common working rules
+## Text and consistency
 
 Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
+Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
+
+## Common working rules
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -39953,9 +39985,13 @@ var records_default5 = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
-## Common working rules
+## Text and consistency
 
 Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
+Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
+
+## Common working rules
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -42747,6 +42783,7 @@ var USAGE_ERRORS = new Set([
   "Usage",
   "StdinMissing",
   "NoActiveIntent",
+  "NoReopenTarget",
   "InvalidDraft",
   "InvalidPath",
   "MissingOwnership",
@@ -42785,32 +42822,33 @@ var REFUSED_ERRORS = new Set([
   "CouncilRefused",
   ...VCS_REFUSED_ERRORS
 ]);
-var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
+var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent-cli assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent-cli assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
 var HINTS = {
   StdinMissing: "Give the input as --input '<json>' or pipe it in, for example: echo '...' | holyagent <command>; see --help.",
-  NoActiveIntent: "Pick one with `holyagent intent use <id>`, or start one with `holyagent intent create`.",
+  NoActiveIntent: "Pick one with `holyagent-cli intent use <id>`, or start one with `holyagent-cli intent create`.",
   InvalidDraft: "Send JSON in the shape `holyagent <command> --help` shows; unknown fields are refused.",
   InvalidPath: "Use relative portable paths such as packages/runtime/src.",
   MissingOwnership: "Give a writing role task an ownershipPaths entry or operationalResources entry.",
-  UnknownRecord: "List ids with `holyagent intent list` or `holyagent assignment list --all`.",
+  UnknownRecord: "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`.",
   DuplicateRecord: "Retry the command; ids are generated.",
-  StaleRevision: "Reread with `holyagent intent show`, reassess the work at the live revision, then retry.",
-  IntentClosed: "Reopen it with `holyagent intent reopen <id>`, or use an open Intent.",
+  StaleRevision: "Reread with `holyagent-cli intent show`, reassess the work at the live revision, then retry.",
+  NoReopenTarget: "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
+  IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",
   IntentHasOpenWork: "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
-  InvalidTransition: "Check the state with `holyagent assignment show <id>` and use the command that fits it.",
-  DirectStartRefused: "Dispatch it to a specialist with `holyagent assignment dispatch <id>`; direct work is for the root's own writing.",
+  InvalidTransition: "Check the state with `holyagent-cli assignment show <id>` and use the command that fits it.",
+  DirectStartRefused: "Dispatch it to a specialist with `holyagent-cli assignment dispatch <id>`; direct work is for the root's own writing.",
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
   OverBudget: "The Assignment is still Ready. Wait for what the message names, then dispatch it again; a session on any machine can resume it.",
-  DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
-  UnknownCriterion: "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
+  DependencyNotAccepted: "Close and accept the dependency first (`holyagent-cli assignment accept <id>`), then dispatch.",
+  UnknownCriterion: "List the goal criterion ids with `holyagent-cli intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
   ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
-  CriterionLocked: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
-  CriteriaChangeNotMaterial: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
-  BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
-  NoGoalCriteria: "Give the Intent goal criteria first, with `holyagent intent update --criterion <text> --material`.",
+  CriterionLocked: "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
+  CriteriaChangeNotMaterial: "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
+  BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one.",
+  NoGoalCriteria: "Give the Intent goal criteria first, with `holyagent-cli intent update --criterion <text> --material`.",
   SpecialistMismatch: "Record the agent that was actually launched, or dispatch again.",
-  SpecialistNotRecorded: "Run `holyagent assignment record <id> --agent <agentId>` first, or close with another outcome.",
+  SpecialistNotRecorded: "Run `holyagent-cli assignment record <id> --agent <agentId>` first, or close with another outcome.",
   MigrationRefused: "Run `holyagent-cli migrate --dry-run` to see everything that blocks it. Settle a Running legacy Assignment with the legacy tool first; the command never overwrites an existing .holyagent record.",
   NothingToMigrate: "Run it in a project that has a .holyclaude or .holycodex folder with state in it, or check that you are in the project root.",
   MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",

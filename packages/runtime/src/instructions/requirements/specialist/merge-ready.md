@@ -15,5 +15,6 @@ The mergeability rubric is fixed text in the instructions of every specialist th
 
 - R-MERGE-BLOCKER: A blocker in any dimension fails the change. Acceptance needs support for every blocking criterion.
 - R-TEST-CHECK: A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug to fix at its cause, never retried or skipped to get green.
+- R-TEST-PLACE: Extend the test that already covers a case, and add one only for a failure no other test would catch. The depth of a test follows the damage that failure would do, since each test costs time on every later run.
 - R-TEST-KIND: For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals, because they prove what a caller sees and survive a refactor.
 - R-TEST-CHANGE: A change to an existing test comes with the reason in the specialist's report, from which the root carries it into the PR text (R-COMMIT-PR); an unexplained change reads as a weakened test.

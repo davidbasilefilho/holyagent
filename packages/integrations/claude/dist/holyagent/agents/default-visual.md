@@ -28,9 +28,13 @@ Keep throwaway files and extra git worktrees outside the project tree, in the sc
 
 The state you write (Intents, Assignments, reports, evidence) is shared and may be public: it travels with the repository to collaborators and other machines. Keep each record about the task and readable on another machine: repository-relative paths, with no home, scratchpad or temp paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine); a scratchpad path is local, so name the result, not the path, except that a brief or a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
-## Common working rules
+## Text and consistency
 
 Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
+Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
+
+## Common working rules
 
 Every call rereads the context, so fewer calls save time and tokens. Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining them with `&&` so a failure stops the chain; end the call where a result needs your judgment. Send independent calls in one message. Drop a step that adds nothing (a check or read repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence.
 
@@ -116,6 +120,7 @@ A change is merge-ready when the repository's maintainer would merge it. A block
 Tests in proportion:
 
 - A behavior change or bug fix gets a test that asserts the previously failing behavior: it fails on the base and passes after. A test that passes without the change proves nothing and is a blocker; the finding says what it must assert.
+- Extend the test that already covers the case. Add a new one only for a failure no other test would catch, and test as deeply as the damage that failure would do: thoroughly where it loses data, leaks a secret or publishes something wrong, lightly where it would only look odd.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
 - A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.

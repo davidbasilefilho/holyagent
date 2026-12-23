@@ -20,6 +20,40 @@ const orList = (words: ReadonlyArray<string>) =>
 export const PAIRS_TEXT = pairs.map(([emoji, types]) => `${emoji} ${orList(types)}`).join("; ")
 
 /**
+ * The scopes a title may name, each with what it covers, so one part of the project has one name in
+ * the history. A change that spans parts, or fits none, leaves the scope out.
+ */
+export const SCOPES = {
+  agents: "what the root and the specialists may do and how they are launched",
+  ci: "the workflows, their checks and how the tests are chosen and run",
+  claude: "the Claude Code integration",
+  cli: "the commands and what they print",
+  codex: "the Codex integration",
+  core: "packages/core: the records, the configuration and the public API",
+  council: "the council of other agents",
+  deps: "the dependencies and their updater",
+  designbench: "the design benchmark: its rounds, briefs, judge and results",
+  "designbench-app": "the site that shows the design benchmark",
+  evals: "the evaluations and ablations of the instructions",
+  history: "the measurements of merged pull requests",
+  hooks: "the hooks",
+  instructions: "the text the root and the specialists read",
+  pi: "the Pi integration",
+  pricing: "the API price table",
+  release: "the version, the packages and their publication",
+  routing: "the choice of model and effort, and its data",
+  runtime: "packages/runtime where no narrower scope fits",
+  setup: "the setup and its checks (doctor)",
+  skills: "the skills HolyAgent distributes, and this repository's own",
+  state: "Intents, Assignments and where they are kept",
+  telemetry: "the telemetry",
+  vcs: "commits, pull requests, branches and their checks",
+} as const
+
+/** The scopes in one line, for example `agents, ci or vcs`. */
+export const SCOPES_TEXT = orList(Object.keys(SCOPES))
+
+/**
  * The title pattern as `.github/workflows/validation.yml` holds it, which Bash's `=~` and
  * JavaScript read alike. The workflow runs before any checkout and cannot import this module, so
  * its test keeps the two equal.
@@ -28,7 +62,7 @@ export const TITLE_PATTERN = `^(${pairs
   .map(([emoji, types]) =>
     types.length === 1 ? `${emoji} ${types[0]}` : `${emoji} (${types.join("|")})`,
   )
-  .join("|")})(\\([a-z0-9._/-]+\\))?!?: [^ ]`
+  .join("|")})(\\((${Object.keys(SCOPES).join("|")})\\))?!?: [^ ]`
 
 /** A title that does not follow the grammar. */
 export class CommitTitleRefused extends Data.TaggedError("CommitTitleRefused")<{
@@ -36,7 +70,7 @@ export class CommitTitleRefused extends Data.TaggedError("CommitTitleRefused")<{
 }> {
   /** The description shown to the user. */
   override get message() {
-    return `${JSON.stringify(this.title)} is not "<emoji> <type>(<scope>): <summary>", where the emoji follows the type (${PAIRS_TEXT}), the scope is optional and lowercase and the summary comes right after ": "; for example ":wrench: fix(setup): keep the recorded answers"`
+    return `${JSON.stringify(this.title)} is not "<emoji> <type>(<scope>): <summary>", where the emoji follows the type (${PAIRS_TEXT}), the scope is optional and one of ${SCOPES_TEXT}, and the summary comes right after ": "; for example ":wrench: fix(setup): keep the recorded answers"`
   }
 }
 

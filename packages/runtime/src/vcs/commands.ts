@@ -59,7 +59,7 @@ export const VCS_COMMANDS: ReadonlyArray<Command> = [
     summary:
       "Commit the named paths with the configured Git identity and record the commit on the active Intent",
     notes: [
-      "state mode (holyagent state mode; with none chosen it is local): in branch, Intent state is committed on the state branch as it changes and a path under .holyagent/ is refused; in local it is in no commit and such a path is refused; in work the changed state files (not config.json unless named) are staged with the named paths; .holyagent/config.json, the project's settings, may be named in every mode",
+      "state mode (holyagent-cli state mode; with none chosen it is local): in branch, Intent state is committed on the state branch as it changes and a path under .holyagent/ is refused; in local it is in no commit and such a path is refused; in work the changed state files (not config.json unless named) are staged with the named paths; .holyagent/config.json, the project's settings, may be named in every mode",
       "a notice field appears when the commit carries a change of stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide",
       "the message is cleaned of agent attribution and refused when it talks about the user or the agent; an identity that is exactly an agent's own (the email noreply@anthropic.com or noreply@openai.com, or the name Claude, Claude Code or Codex) is refused; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) it is the author that is checked, and the committer is left as the platform set it",
       "Git runs the repository's commit-msg hook when configured",

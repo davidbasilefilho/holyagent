@@ -2,7 +2,9 @@ import { constants, fstatSync, type Stats } from "node:fs"
 import { open, stat } from "node:fs/promises"
 import { resolve } from "node:path"
 
+import { UnknownRecord } from "@holyagent/core/domain/errors.ts"
 import { type AgentHost, type HostWords, wordsFor } from "@holyagent/core/domain/host.ts"
+import { AssignmentId, IntentId } from "@holyagent/core/domain/ids.ts"
 import { StateIo } from "@holyagent/core/state/errors.ts"
 import { stateDirectory } from "@holyagent/core/state/layout.ts"
 import { WorkTree } from "@holyagent/core/state/local.ts"
@@ -164,10 +166,21 @@ const agentCommandHelp = (
   }
 }
 
+// `settings` and `--help` exist in both programs, so the shared text names the person's and the
+// agent's copy names its own. Every other command is written with the one program that has it.
 const agentCommandNames = (text: string) =>
-  text.replaceAll(/(`|Usage: )holyagent (?=[a-z-])/g, (prefix) =>
-    prefix.replace("holyagent", "holyagent-cli"),
-  )
+  text.replaceAll(/(`|Usage: )holyagent (?=settings\b|--help|<command>)/g, "$1holyagent-cli ")
+
+/**
+ * Refuses, as a record nobody has, a first argument that cannot be the id its command takes: the
+ * answer is the one a well-formed unknown id gets. `assignment reports` takes a path instead.
+ */
+const refuseBadId = ([group, action]: ReadonlyArray<string>, id: string | undefined) => {
+  if ((group !== "intent" && group !== "assignment") || action === "reports") return Effect.void
+  if (id === undefined || Schema.is(group === "intent" ? IntentId : AssignmentId)(id))
+    return Effect.void
+  return Effect.fail(new UnknownRecord({ kind: group, id }))
+}
 
 const showHelp = (
   commands: ReadonlyArray<Command>,
@@ -510,6 +523,7 @@ const execute = (
         message: `Expected ${command.positionals} argument(s), got ${count}`,
         hint: `Usage: ${surface === "agent" ? "holyagent-cli" : "holyagent"} ${usage}`,
       })
+    yield* refuseBadId(command.path, args.positionals[0])
     const emitted: Array<string> = []
     const capture = (text: string) => Effect.sync(() => void emitted.push(text))
     const write = surface === "agent" ? capture : (host.emit ?? capture)

@@ -10794,6 +10794,140 @@ var init_dist = __esm(() => {
   init_Version();
 });
 
+var SHIP_WORDS, RELEASE, SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)", isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value), Ship, parts2 = (release) => release.split(".").map(Number), compareShip = (a, b) => {
+  const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
+  if (rank(a) !== rank(b))
+    return rank(a) - rank(b);
+  if (a === undefined || b === undefined || rank(a) !== 0)
+    return 0;
+  const [left, right] = [parts2(a), parts2(b)];
+  return left.reduce((order, part, at) => order === 0 ? part - (right[at] ?? 0) : order, 0) || 0;
+};
+var init_ship = __esm(() => {
+  init_dist();
+  SHIP_WORDS = ["future", "whenever"];
+  RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+  Ship = String6.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
+});
+
+var UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired;
+var init_errors = __esm(() => {
+  init_dist();
+  init_ship();
+  UnknownRecord = class UnknownRecord extends TaggedError2("UnknownRecord") {
+    get message() {
+      return `Unknown ${this.kind} ${this.id}`;
+    }
+  };
+  DuplicateRecord = class DuplicateRecord extends TaggedError2("DuplicateRecord") {
+    get message() {
+      return `A ${this.kind} with id ${this.id} already exists`;
+    }
+  };
+  InvalidPath = class InvalidPath extends TaggedError2("InvalidPath") {
+    get message() {
+      return `Invalid path "${this.path}": ${this.reason}`;
+    }
+  };
+  InvalidDraft = class InvalidDraft extends TaggedError2("InvalidDraft") {
+  };
+  MissingOwnership = class MissingOwnership extends TaggedError2("MissingOwnership") {
+    get message() {
+      return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
+    }
+  };
+  StaleRevision = class StaleRevision extends TaggedError2("StaleRevision") {
+    get message() {
+      return `Stale intent revision ${this.given}; the live revision is ${this.live}`;
+    }
+  };
+  IntentClosed = class IntentClosed extends TaggedError2("IntentClosed") {
+    get message() {
+      return `Intent ${this.intentId} is closed; reopen it first`;
+    }
+  };
+  IntentHasOpenWork = class IntentHasOpenWork extends TaggedError2("IntentHasOpenWork") {
+    get message() {
+      return `Intent ${this.intentId} has Running (${this.running.join(", ")}) or unaccepted (${this.unaccepted.join(", ")}) Assignments; settle them or give a reason to drop them`;
+    }
+  };
+  InvalidTransition = class InvalidTransition extends TaggedError2("InvalidTransition") {
+    get message() {
+      return `Cannot ${this.action} ${this.id} while it is ${this.state}`;
+    }
+  };
+  DirectStartRefused = class DirectStartRefused extends TaggedError2("DirectStartRefused") {
+    get message() {
+      return `${this.id} cannot be started as direct work: ${this.reason}`;
+    }
+  };
+  OwnershipConflict = class OwnershipConflict extends TaggedError2("OwnershipConflict") {
+    get message() {
+      return `${this.id} cannot start: ${this.runningId} is Running and owns an overlapping path (${this.path})`;
+    }
+  };
+  OverBudget = class OverBudget extends TaggedError2("OverBudget") {
+    get message() {
+      return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
+    }
+  };
+  DependencyNotAccepted = class DependencyNotAccepted extends TaggedError2("DependencyNotAccepted") {
+    get message() {
+      return `${this.id} cannot start: dependency ${this.dependency} ${this.reason}`;
+    }
+  };
+  InsufficientAcceptance = class InsufficientAcceptance extends TaggedError2("InsufficientAcceptance") {
+    get message() {
+      return `Acceptance of ${this.id} rejected: ${this.detail}`;
+    }
+  };
+  SpecialistMismatch = class SpecialistMismatch extends TaggedError2("SpecialistMismatch") {
+    get message() {
+      return `Specialist ${this.agentId}: ${this.detail}`;
+    }
+  };
+  SpecialistNotRecorded = class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
+    get message() {
+      return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`;
+    }
+  };
+  CriterionLocked = class CriterionLocked extends TaggedError2("CriterionLocked") {
+    get message() {
+      return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
+    }
+  };
+  CriteriaChangeNotMaterial = class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
+    get message() {
+      return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+    }
+  };
+  AdditionWithoutWhy = class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
+    get message() {
+      return `The addition "${this.text}" needs a why: checkable or guardrail`;
+    }
+  };
+  UnknownCriterion = class UnknownCriterion extends TaggedError2("UnknownCriterion") {
+    get message() {
+      return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
+    }
+  };
+  BaselineAlreadyRecorded = class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
+    get message() {
+      return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
+    }
+  };
+  NoGoalCriteria = class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
+    get message() {
+      return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+    }
+  };
+  ShipRequired = class ShipRequired extends TaggedError2("ShipRequired") {
+    get message() {
+      return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
+    }
+  };
+});
+
 var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
   return;
 }) => String6.pipe(decodeTo2(names, {
@@ -10953,7 +11087,7 @@ var init_route = __esm(() => {
 });
 
 var StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly;
-var init_errors = __esm(() => {
+var init_errors2 = __esm(() => {
   init_dist();
   StateIo = class StateIo extends TaggedError2("StateIo") {
     get message() {
@@ -11031,144 +11165,10 @@ var init_integrations = __esm(() => {
   INTEGRATIONS = ["claude", "pi", "codex"];
 });
 
-var SHIP_WORDS, RELEASE, SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)", isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value), Ship, parts2 = (release) => release.split(".").map(Number), compareShip = (a, b) => {
-  const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
-  if (rank(a) !== rank(b))
-    return rank(a) - rank(b);
-  if (a === undefined || b === undefined || rank(a) !== 0)
-    return 0;
-  const [left, right] = [parts2(a), parts2(b)];
-  return left.reduce((order, part, at) => order === 0 ? part - (right[at] ?? 0) : order, 0) || 0;
-};
-var init_ship = __esm(() => {
-  init_dist();
-  SHIP_WORDS = ["future", "whenever"];
-  RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
-  Ship = String6.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
-});
-
-var UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired;
-var init_errors2 = __esm(() => {
-  init_dist();
-  init_ship();
-  UnknownRecord = class UnknownRecord extends TaggedError2("UnknownRecord") {
-    get message() {
-      return `Unknown ${this.kind} ${this.id}`;
-    }
-  };
-  DuplicateRecord = class DuplicateRecord extends TaggedError2("DuplicateRecord") {
-    get message() {
-      return `A ${this.kind} with id ${this.id} already exists`;
-    }
-  };
-  InvalidPath = class InvalidPath extends TaggedError2("InvalidPath") {
-    get message() {
-      return `Invalid path "${this.path}": ${this.reason}`;
-    }
-  };
-  InvalidDraft = class InvalidDraft extends TaggedError2("InvalidDraft") {
-  };
-  MissingOwnership = class MissingOwnership extends TaggedError2("MissingOwnership") {
-    get message() {
-      return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
-    }
-  };
-  StaleRevision = class StaleRevision extends TaggedError2("StaleRevision") {
-    get message() {
-      return `Stale intent revision ${this.given}; the live revision is ${this.live}`;
-    }
-  };
-  IntentClosed = class IntentClosed extends TaggedError2("IntentClosed") {
-    get message() {
-      return `Intent ${this.intentId} is closed; reopen it first`;
-    }
-  };
-  IntentHasOpenWork = class IntentHasOpenWork extends TaggedError2("IntentHasOpenWork") {
-    get message() {
-      return `Intent ${this.intentId} has Running (${this.running.join(", ")}) or unaccepted (${this.unaccepted.join(", ")}) Assignments; settle them or give a reason to drop them`;
-    }
-  };
-  InvalidTransition = class InvalidTransition extends TaggedError2("InvalidTransition") {
-    get message() {
-      return `Cannot ${this.action} ${this.id} while it is ${this.state}`;
-    }
-  };
-  DirectStartRefused = class DirectStartRefused extends TaggedError2("DirectStartRefused") {
-    get message() {
-      return `${this.id} cannot be started as direct work: ${this.reason}`;
-    }
-  };
-  OwnershipConflict = class OwnershipConflict extends TaggedError2("OwnershipConflict") {
-    get message() {
-      return `${this.id} cannot start: ${this.runningId} is Running and owns an overlapping path (${this.path})`;
-    }
-  };
-  OverBudget = class OverBudget extends TaggedError2("OverBudget") {
-    get message() {
-      return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
-    }
-  };
-  DependencyNotAccepted = class DependencyNotAccepted extends TaggedError2("DependencyNotAccepted") {
-    get message() {
-      return `${this.id} cannot start: dependency ${this.dependency} ${this.reason}`;
-    }
-  };
-  InsufficientAcceptance = class InsufficientAcceptance extends TaggedError2("InsufficientAcceptance") {
-    get message() {
-      return `Acceptance of ${this.id} rejected: ${this.detail}`;
-    }
-  };
-  SpecialistMismatch = class SpecialistMismatch extends TaggedError2("SpecialistMismatch") {
-    get message() {
-      return `Specialist ${this.agentId}: ${this.detail}`;
-    }
-  };
-  SpecialistNotRecorded = class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
-    get message() {
-      return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`;
-    }
-  };
-  CriterionLocked = class CriterionLocked extends TaggedError2("CriterionLocked") {
-    get message() {
-      return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
-    }
-  };
-  CriteriaChangeNotMaterial = class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
-    get message() {
-      return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
-    }
-  };
-  AdditionWithoutWhy = class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
-    get message() {
-      return `The addition "${this.text}" needs a why: checkable or guardrail`;
-    }
-  };
-  UnknownCriterion = class UnknownCriterion extends TaggedError2("UnknownCriterion") {
-    get message() {
-      return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
-    }
-  };
-  BaselineAlreadyRecorded = class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
-    get message() {
-      return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
-    }
-  };
-  NoGoalCriteria = class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
-    get message() {
-      return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
-    }
-  };
-  ShipRequired = class ShipRequired extends TaggedError2("ShipRequired") {
-    get message() {
-      return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
-    }
-  };
-});
-
 var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
 var init_input = __esm(() => {
   init_dist();
-  init_errors2();
+  init_errors();
 });
 
 var findIntent = (project, id) => {
@@ -11180,7 +11180,7 @@ var findIntent = (project, id) => {
 }, requireOpen = (intent) => intent.state === "Open" ? void_3 : fail5(new IntentClosed({ intentId: intent.id })), requireLive = (intent, revision) => revision === intent.revision ? void_3 : fail5(new StaleRevision({ given: revision, live: intent.revision }));
 var init_project = __esm(() => {
   init_dist();
-  init_errors2();
+  init_errors();
 });
 
 var CouncilRole, CouncilOutcome, CouncilStep, addIntentCouncilStep = (project, intentId, input) => gen2(function* () {
@@ -11197,7 +11197,7 @@ var CouncilRole, CouncilOutcome, CouncilStep, addIntentCouncilStep = (project, i
 var init_council = __esm(() => {
   init_dist();
   init_integrations();
-  init_errors2();
+  init_errors();
   init_input();
   init_primitives();
   init_project();
@@ -11259,7 +11259,7 @@ var io = (path, run) => tryPromise2({ try: run, catch: (cause) => new StateIo({ 
 var init_files = __esm(() => {
   init_dist();
   init_atomic_file();
-  init_errors();
+  init_errors2();
   strict = { onExcessProperty: "error" };
 });
 
@@ -12909,7 +12909,7 @@ var StateMode, STATE_MODE_KEY = "holyagent.stateMode", STATE_BRANCH_KEY = "holya
 })));
 var init_mode = __esm(() => {
   init_dist();
-  init_errors();
+  init_errors2();
   StateMode = Literals(["branch", "work", "local"]);
 });
 
@@ -17218,9 +17218,14 @@ var integrationOf = (name) => INTEGRATIONS.find((integration) => integration ===
       return similar.length > 0 ? `Did you mean ${similar.join(", ")}? Run \`holyagent settings list\` for every setting.` : "Run `holyagent settings list` for every setting.";
     })()
   }));
-}, refuseIgnored = (key, scope, value, user, userPath) => {
-  if (scope === "user")
-    return void_3;
+}, STATE_COMMANDS, refuseIgnored = (key, scope, value, user, userPath) => {
+  if (scope === "user") {
+    const command = STATE_COMMANDS[key.path];
+    return command === undefined || value === undefined ? void_3 : fail5(new SettingRefused({
+      message: `${key.path} is not read from the user's config, so a value there would be ignored`,
+      hint: `Run \`${command} <value>\` for your own choice in this project, or add --project to set it for everyone who works on it.`
+    }));
+  }
   if (key.userOnly)
     return fail5(new SettingRefused({
       message: `${key.path} is read from the user's config alone, so a value in the project file would be ignored`,
@@ -17348,7 +17353,10 @@ var init_settings3 = __esm(() => {
       "This integration's own value of telemetry.autosync; unset inherits the shared one"
     ],
     ["vcs.allowWords", "Phrases of the commit and PR text check that this project uses legitimately"],
-    ["vcs.stateMode", "Where the project keeps its state: branch, work or local"],
+    [
+      "vcs.stateMode",
+      "Where the project keeps its state: branch, work or local. Read from the default branch; `holyagent-cli state mode` shows and sets the mode in use"
+    ],
     ["vcs.stateBranch", "The state branch's name, used in branch mode"],
     [
       "intents.requireShip",
@@ -17412,6 +17420,10 @@ var init_settings3 = __esm(() => {
     };
   });
   COLLAPSED_PREFIXES = ["pi.routes"];
+  STATE_COMMANDS = {
+    "vcs.stateMode": "holyagent-cli state mode",
+    "vcs.stateBranch": "holyagent-cli state branch"
+  };
 });
 
 var exports_marker = {};
@@ -18061,7 +18073,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     "-f",
     `base=${BRANCH}`,
     "-f",
-    "body=HolyAgent telemetry records from one machine, proposed by `holyagent telemetry sync` because the protected main branch refused a direct push. Different machines write different folders below events/, so their pull requests do not conflict. The harnesses of one machine (Claude Code, Pi, Codex) share its folder and each keeps its own branch, so after you merge one of those pull requests, the others may show a conflict on the same day file; leave them, because the next sync of each harness merges main and brings its branch up to date."
+    "body=HolyAgent telemetry records from one machine, proposed by `holyagent-cli telemetry sync` because the protected main branch refused a direct push. Different machines write different folders below events/, so their pull requests do not conflict. The harnesses of one machine (Claude Code, Pi, Codex) share its folder and each keeps its own branch, so after you merge one of those pull requests, the others may show a conflict on the same day file; leave them, because the next sync of each harness merges main and brings its branch up to date."
   ]);
   const page = created.code === 0 ? getOrUndefined(decodePull(created.stdout)) : undefined;
   if (page !== undefined && PULL_PAGE.test(page.html_url))
@@ -18285,7 +18297,7 @@ var launcher_default = `// The HolyAgent telemetry launcher. \`holyagent setup\`
 // home or whose record that another account owns or that others can write, or the group can write
 // unless it is the account's own private group (the group named like the user, which is the
 // account's primary group). A file it refuses it names in schedule-failed, a line the session start
-// notice and \`holyagent telemetry\` show, and the line goes when a sync refuses nothing.
+// notice and \`holyagent-cli telemetry\` show, and the line goes when a sync refuses nothing.
 import {
   existsSync,
   readdirSync,
@@ -19304,6 +19316,7 @@ var init_scheduled = __esm(() => {
   init_setting();
 });
 
+init_errors();
 import { constants as constants9, fstatSync } from "fs";
 import { open as open9, stat as stat9 } from "fs/promises";
 import { resolve as resolve15 } from "path";
@@ -19361,13 +19374,6 @@ var CODEX_WORDS = {
 var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS;
 var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
 
-init_errors();
-init_layout();
-
-init_dist();
-import { createHash } from "crypto";
-import { lstat } from "fs/promises";
-
 init_dist();
 var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`)));
 var IntentId = identifier2("intent");
@@ -19381,17 +19387,23 @@ var newId = (kind) => gen2(function* () {
   return `${kind}-${time}-${digits.map((digit) => digit.toString(36)).join("")}`;
 });
 
+init_errors2();
+init_layout();
+
+init_dist();
+import { createHash } from "crypto";
+import { lstat } from "fs/promises";
 init_primitives();
 
 init_dist();
 
 init_dist();
 init_council();
-init_errors2();
+init_errors();
 import { isAbsolute } from "path";
 
 init_dist();
-init_errors2();
+init_errors();
 
 var MARKER = /^\[(?:non-)?blocking\]\s*/i;
 var DIMENSION = /\s*\((?:behavior|regressions|tests|scope|style|repo-standards)\)$/i;
@@ -19629,7 +19641,7 @@ var unexplainedRaise = (specialist) => {
 };
 
 init_dist();
-init_errors2();
+init_errors();
 init_primitives();
 var Position = Int.check(isGreaterThanOrEqualTo2(1));
 var ItemRef = Union2([Position, Text]);
@@ -19731,7 +19743,7 @@ init_primitives();
 init_project();
 
 init_dist();
-init_errors2();
+init_errors();
 init_input();
 init_primitives();
 
@@ -20308,7 +20320,7 @@ var settle = (assignment, outcome, result, now, usage) => ({
   ...assignment.specialist === undefined ? {} : { specialist: { ...assignment.specialist, finishedAt: now } }
 });
 
-init_errors2();
+init_errors();
 init_primitives();
 init_route();
 var SpecialistEntry = Struct({
@@ -20382,7 +20394,7 @@ var bindSpecialist = (registry, assignment, launch) => gen2(function* () {
   }));
 });
 
-init_errors();
+init_errors2();
 init_files();
 init_layout();
 var ActiveIntentFile = Struct({ intentId: IntentId });
@@ -20447,7 +20459,7 @@ import { join as join13, relative as relative2, sep as sep3 } from "path";
 
 init_dist();
 init_council();
-init_errors2();
+init_errors();
 init_input();
 init_primitives();
 init_project();
@@ -20647,7 +20659,7 @@ var droppableBranches = (links, intentId, known = []) => {
   return [...new Set([...branchesOf(links, intentId), ...own.map(({ branch }) => branch)])].filter((branch) => !kept.has(branch));
 };
 
-init_errors();
+init_errors2();
 init_files();
 
 init_dist();
@@ -20657,7 +20669,7 @@ import { join as join2 } from "path";
 init_dist();
 
 init_dist();
-init_errors2();
+init_errors();
 init_input();
 init_primitives();
 init_project();
@@ -20740,7 +20752,7 @@ var accept = (project, assignmentId, input) => gen2(function* () {
   return { assignment: accepted, assignments: [accepted] };
 });
 
-init_errors2();
+init_errors();
 init_route();
 var GIB = 1024 ** 3;
 var WRITER_MEMORY_BYTES = 1.5 * GIB;
@@ -20822,12 +20834,12 @@ var budgetBlock = (project, assignment, budget) => {
   });
 };
 
-init_errors2();
+init_errors();
 init_input();
 init_primitives();
 init_project();
 
-init_errors2();
+init_errors();
 init_route();
 var targetsOf = (assignment) => (assignment.operationalResources ?? []).map(({ target }) => target);
 var comparable = (path) => path.replaceAll("\\", "/").replace(/\/+$/, "");
@@ -21107,7 +21119,7 @@ var discardLaunchNotes = (directory, seen) => forEach2(seen, ({ note, text }) =>
 init_layout();
 
 init_dist();
-init_errors();
+init_errors2();
 init_files();
 init_layout();
 import { link as link2, lstat as lstat2, mkdir, open, rename, rm as rm2, stat } from "fs/promises";
@@ -21204,7 +21216,7 @@ var withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void
 init_dist();
 import { lstat as lstat3, mkdir as mkdir2, readdir as readdir2, readFile as readFile2, rename as rename2, rm as rm3, rmdir } from "fs/promises";
 import { dirname as dirname3, join as join3 } from "path";
-init_errors();
+init_errors2();
 init_files();
 init_layout();
 var entriesOf = (path) => io(path, () => readdir2(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
@@ -21287,7 +21299,7 @@ import { join as join7 } from "path";
 
 init_dist();
 init_platform();
-init_errors();
+init_errors2();
 init_files();
 import { lstat as lstat5, mkdir as mkdir5, open as open4, rm as rm5, writeFile as writeFile2 } from "fs/promises";
 import { tmpdir, userInfo } from "os";
@@ -21465,7 +21477,7 @@ import {
   writeFile as writeFile4
 } from "fs/promises";
 import { basename as basename3, dirname as dirname9, join as join12, relative, sep as sep2 } from "path";
-init_errors();
+init_errors2();
 init_files();
 init_layout();
 
@@ -22158,7 +22170,7 @@ var readMigrationSource = (options) => operation2(options.root, async () => {
 });
 
 init_dist();
-init_errors();
+init_errors2();
 init_files();
 init_process();
 import { createHash as createHash4, randomUUID as randomUUID2 } from "crypto";
@@ -22535,7 +22547,7 @@ var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env
 init_process();
 
 init_dist();
-init_errors();
+init_errors2();
 init_layout();
 init_mode();
 var PROJECT_FILE = `refs/remotes/origin/HEAD:${STATE_DIRECTORY}/${CONFIG_FILE}`;
@@ -25676,7 +25688,7 @@ var VCS_HINTS = {
   GitFailed: "Fix what git reports above (a failing commit hook included), then run the command again.",
   GitHubFailed: "Check `gh auth status`, the repository's access and that the branch is pushed; the message names the call.",
   AgentIdentity: "Set the user's own identity for this repository: `git config user.name <name>` and `git config user.email <email>`, then commit again.",
-  CloudAuthor: "Set the user as the author of this clone, once: call the GitHub connector's get_me (mcp__github__get_me), run `holyagent vcs identity --name <name> --email <id>+<login>@users.noreply.github.com` with the name, id and login it returns (the login when the name is empty), then commit again. The committer stays Claude, which keeps the branch commits Verified.",
+  CloudAuthor: "Set the user as the author of this clone, once: call the GitHub connector's get_me (mcp__github__get_me), run `holyagent-cli vcs identity --name <name> --email <id>+<login>@users.noreply.github.com` with the name, id and login it returns (the login when the name is empty), then commit again. The committer stays Claude, which keeps the branch commits Verified.",
   MessageRefused: "Reword the message to say what changed and why; a project whose domain uses the word can list it in vcs.allowWords of .holyagent/config.json.",
   NothingToCommit: "Check the paths; commit only after the files changed.",
   StagedOutsideScope: "Unstage them with `git restore --staged <path>` or name them in the commit.",
@@ -25791,6 +25803,7 @@ var USAGE_ERRORS = new Set([
   "Usage",
   "StdinMissing",
   "NoActiveIntent",
+  "NoReopenTarget",
   "InvalidDraft",
   "InvalidPath",
   "MissingOwnership",
@@ -25829,32 +25842,33 @@ var REFUSED_ERRORS = new Set([
   "CouncilRefused",
   ...VCS_REFUSED_ERRORS
 ]);
-var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
+var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent-cli assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent-cli assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
 var HINTS = {
   StdinMissing: "Give the input as --input '<json>' or pipe it in, for example: echo '...' | holyagent <command>; see --help.",
-  NoActiveIntent: "Pick one with `holyagent intent use <id>`, or start one with `holyagent intent create`.",
+  NoActiveIntent: "Pick one with `holyagent-cli intent use <id>`, or start one with `holyagent-cli intent create`.",
   InvalidDraft: "Send JSON in the shape `holyagent <command> --help` shows; unknown fields are refused.",
   InvalidPath: "Use relative portable paths such as packages/runtime/src.",
   MissingOwnership: "Give a writing role task an ownershipPaths entry or operationalResources entry.",
-  UnknownRecord: "List ids with `holyagent intent list` or `holyagent assignment list --all`.",
+  UnknownRecord: "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`.",
   DuplicateRecord: "Retry the command; ids are generated.",
-  StaleRevision: "Reread with `holyagent intent show`, reassess the work at the live revision, then retry.",
-  IntentClosed: "Reopen it with `holyagent intent reopen <id>`, or use an open Intent.",
+  StaleRevision: "Reread with `holyagent-cli intent show`, reassess the work at the live revision, then retry.",
+  NoReopenTarget: "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
+  IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",
   IntentHasOpenWork: "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
-  InvalidTransition: "Check the state with `holyagent assignment show <id>` and use the command that fits it.",
-  DirectStartRefused: "Dispatch it to a specialist with `holyagent assignment dispatch <id>`; direct work is for the root's own writing.",
+  InvalidTransition: "Check the state with `holyagent-cli assignment show <id>` and use the command that fits it.",
+  DirectStartRefused: "Dispatch it to a specialist with `holyagent-cli assignment dispatch <id>`; direct work is for the root's own writing.",
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
   OverBudget: "The Assignment is still Ready. Wait for what the message names, then dispatch it again; a session on any machine can resume it.",
-  DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
-  UnknownCriterion: "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
+  DependencyNotAccepted: "Close and accept the dependency first (`holyagent-cli assignment accept <id>`), then dispatch.",
+  UnknownCriterion: "List the goal criterion ids with `holyagent-cli intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
   ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
-  CriterionLocked: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
-  CriteriaChangeNotMaterial: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
-  BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
-  NoGoalCriteria: "Give the Intent goal criteria first, with `holyagent intent update --criterion <text> --material`.",
+  CriterionLocked: "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
+  CriteriaChangeNotMaterial: "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
+  BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one.",
+  NoGoalCriteria: "Give the Intent goal criteria first, with `holyagent-cli intent update --criterion <text> --material`.",
   SpecialistMismatch: "Record the agent that was actually launched, or dispatch again.",
-  SpecialistNotRecorded: "Run `holyagent assignment record <id> --agent <agentId>` first, or close with another outcome.",
+  SpecialistNotRecorded: "Run `holyagent-cli assignment record <id> --agent <agentId>` first, or close with another outcome.",
   MigrationRefused: "Run `holyagent-cli migrate --dry-run` to see everything that blocks it. Settle a Running legacy Assignment with the legacy tool first; the command never overwrites an existing .holyagent record.",
   NothingToMigrate: "Run it in a project that has a .holyclaude or .holycodex folder with state in it, or check that you are in the project root.",
   MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
@@ -25972,7 +25986,7 @@ init_load();
 import { readFile as readFile9, realpath as realpath6, stat as stat8 } from "fs/promises";
 import { tmpdir as tmpdir3 } from "os";
 import { basename as basename7, resolve as resolve9 } from "path";
-init_errors2();
+init_errors();
 
 var BEFORE = String.raw`(?<![\w.~-])`;
 var AFTER = String.raw`(?![\w-]|\.[\w-])`;
@@ -26544,7 +26558,7 @@ init_files();
 init_layout();
 
 init_dist();
-init_errors2();
+init_errors();
 init_files();
 import { lstat as lstat9, realpath as realpath5 } from "fs/promises";
 import { basename as basename5, dirname as dirname11, isAbsolute as isAbsolute6, join as join19, resolve as resolve7, sep as sep4 } from "path";
@@ -26868,7 +26882,7 @@ var artifactFile = (context, root, directory, kind, id) => spawn("git", ["rev-pa
 
 init_dist();
 init_input();
-init_errors();
+init_errors2();
 class Unauthorized extends TaggedError2("Unauthorized") {
   get message() {
     return `The current host does not authorize ${this.capability}.`;
@@ -27139,7 +27153,7 @@ var matchCriterion = (key, candidates) => {
   return best.score - (second?.score ?? 0) >= MIN_MARGIN ? best.item : undefined;
 };
 
-init_errors2();
+init_errors();
 
 import { join as join24 } from "path";
 var ROLE_METHODS = {
@@ -28029,7 +28043,7 @@ var reports = (context, input) => gen2(function* () {
 });
 init_dist();
 init_load();
-init_errors2();
+init_errors();
 import { rm as rm13 } from "fs/promises";
 init_project();
 init_files();
@@ -28135,6 +28149,9 @@ var reopen = (context, input) => gen2(function* () {
 });
 
 class NoReopenTarget extends TaggedError2("NoReopenTarget") {
+  get message() {
+    return "No Intent is in use, so there is none to reopen";
+  }
 }
 var use = (context, input) => gen2(function* () {
   const request = yield* decode5(schemas2.use, input);
@@ -32809,7 +32826,7 @@ var stateBranch2 = (context, input) => gen2(function* () {
   }));
 });
 init_dist();
-init_errors();
+init_errors2();
 init_files();
 init_layout();
 import { copyFile as copyFile2, lstat as lstat11, mkdir as mkdir11, readdir as readdir11 } from "fs/promises";
@@ -33436,7 +33453,7 @@ var migrate = (context, input) => gen2(function* () {
 init_dist();
 init_load();
 import { join as join41 } from "path";
-init_errors2();
+init_errors();
 init_environment();
 init_files();
 init_layout();
@@ -33526,7 +33543,7 @@ var loadConfig2 = (env, root) => gen2(function* () {
   return yield* executionConfig({ cwd: root, env, host, authorize: () => true }, root).pipe(mapError2((error) => new Usage({ message: error.message, hint: "Check HolyAgent execution settings." })));
 });
 
-init_errors2();
+init_errors();
 init_dist();
 
 init_dist();
@@ -33714,7 +33731,14 @@ var agentCommandHelp = (entry, words, detailed, inputHelp) => {
     ...detailed && notes !== undefined ? { notes: notes.map(agentCommandNames) } : {}
   };
 };
-var agentCommandNames = (text) => text.replaceAll(/(`|Usage: )holyagent (?=[a-z-])/g, (prefix) => prefix.replace("holyagent", "holyagent-cli"));
+var agentCommandNames = (text) => text.replaceAll(/(`|Usage: )holyagent (?=settings\b|--help|<command>)/g, "$1holyagent-cli ");
+var refuseBadId = ([group, action], id) => {
+  if (group !== "intent" && group !== "assignment" || action === "reports")
+    return void_3;
+  if (id === undefined || is2(group === "intent" ? IntentId : AssignmentId)(id))
+    return void_3;
+  return fail5(new UnknownRecord({ kind: group, id }));
+};
 var showHelp = (commands, agent, surface, profile, path = []) => {
   const words = wordsFor(agent);
   if (surface === "agent" && profile.agent !== undefined) {
@@ -33934,6 +33958,7 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
       message: `Expected ${command.positionals} argument(s), got ${count}`,
       hint: `Usage: ${surface === "agent" ? "holyagent-cli" : "holyagent"} ${usage}`
     });
+  yield* refuseBadId(command.path, args.positionals[0]);
   const emitted = [];
   const capture = (text) => sync2(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;
@@ -34378,10 +34403,10 @@ var scheduleNotice = (env) => gen2(function* () {
   const failure = yield* registrationFailure(folder);
   if (failure === undefined)
     return;
-  return failure.startsWith(LAUNCHER_REFUSED) ? `holyagent: the background telemetry sync job refused something it would run or read (${failure.slice(LAUNCHER_REFUSED.length)}); fix the owner or mode of what it names (for example \`chmod go-w\`); \`holyagent telemetry\` shows this.` : `holyagent: the background telemetry sync job could not be registered (${failure}); \`holyagent telemetry\` shows it and \`holyagent setup\` tries again.`;
+  return failure.startsWith(LAUNCHER_REFUSED) ? `holyagent: the background telemetry sync job refused something it would run or read (${failure.slice(LAUNCHER_REFUSED.length)}); fix the owner or mode of what it names (for example \`chmod go-w\`); \`holyagent-cli telemetry\` shows this.` : `holyagent: the background telemetry sync job could not be registered (${failure}); \`holyagent-cli telemetry\` shows it and \`holyagent setup\` tries again.`;
 });
 
-init_errors2();
+init_errors();
 init_project();
 init_route();
 init_dist();
@@ -35101,7 +35126,7 @@ init_council();
 init_project();
 init_dist();
 
-init_errors2();
+init_errors();
 init_route();
 init_mode();
 init_dist();
@@ -35965,14 +35990,14 @@ var coreCommand = (name) => (call) => gen2(function* () {
       if (agent !== undefined === failed)
         return yield* new Usage({
           message: "Give exactly one of --agent and --failed",
-          hint: "Usage: holyagent assignment record <id> (--agent <agentId> | --failed)"
+          hint: "Usage: holyagent-cli assignment record <id> (--agent <agentId> | --failed)"
         });
       const type = stringFlag(call.args, "type");
       const rawEffort = stringFlag(call.args, "effort");
       if (agent === undefined && (type !== undefined || rawEffort !== undefined))
         return yield* new Usage({
           message: "--type and --effort go with --agent",
-          hint: "Usage: holyagent assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)"
+          hint: "Usage: holyagent-cli assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)"
         });
       const effort = rawEffort === undefined ? undefined : yield* choiceFlag(LaunchEffort, "effort", rawEffort, "assignment record <id> --agent <agentId> --effort low|medium|high|xhigh|max");
       if (agent !== undefined && type === undefined && effort === undefined) {
@@ -36091,7 +36116,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
         return present4({ ...yield* stateMode2(context, {}) });
       const mode = yield* decodeUnknownEffect2(StateMode)(given).pipe(mapError2(() => new Usage({
         message: `"${given}" is not a state mode`,
-        hint: "Usage: holyagent state mode [branch|work|local]"
+        hint: "Usage: holyagent-cli state mode [branch|work|local]"
       })));
       const changed = yield* stateMode2(context, { mode, scope });
       return present4({
@@ -36132,7 +36157,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
         ...result.counts,
         reloaded: result.reloaded,
         mentions: result.mentions,
-        next: `Nothing was deleted; the records are written where the state mode keeps them (on the state branch in the branch mode, committed there; in the work tree otherwise, where the work mode commits them with the work and the local mode keeps them out of git). Check the result with \`holyagent intent list\`, point the files under mentions at .holyagent/, then delete ${folders.join(" and ")} (the root does it)`
+        next: `Nothing was deleted; the records are written where the state mode keeps them (on the state branch in the branch mode, committed there; in the work tree otherwise, where the work mode commits them with the work and the local mode keeps them out of git). Check the result with \`holyagent-cli intent list\`, point the files under mentions at .holyagent/, then delete ${folders.join(" and ")} (the root does it)`
       });
     }
     default:
@@ -44360,7 +44385,7 @@ var writeTelemetrySetting = (env, integration, name, value) => gen2(function* ()
 });
 var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env, harness, "enable", true).pipe(tap2(() => marker().pipe(flatMap2(({ clearMarker }) => clearMarker(folder)))), map5((changed) => ({ changed }))) : writeTelemetrySetting(env, harness, "enable", false).pipe(map5((changed) => ({ changed })), catch_2((error) => marker().pipe(flatMap2(({ writeMarker }) => writeMarker(folder)), as2({
   changed: true,
-  hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
+  hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`
 }))));
 
 init_dist();
@@ -44498,7 +44523,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const shown = yield* status2(call);
       return shown.autosync ? shown : {
         ...shown,
-        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (a job on this machine, every 30 minutes unless telemetry.syncInterval says otherwise), run \`${AUTOSYNC_COMMAND}\`: the next session start registers the job, or \`holyagent setup\` does now.`
+        hint: `Records are shared only when you run \`holyagent-cli telemetry sync\`. To share them in the background (a job on this machine, every 30 minutes unless telemetry.syncInterval says otherwise), run \`${AUTOSYNC_COMMAND}\`: the next session start registers the job, or \`holyagent setup\` does now.`
       };
     })
   },

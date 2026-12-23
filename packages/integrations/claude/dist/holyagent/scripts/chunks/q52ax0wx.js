@@ -98,7 +98,7 @@ var launcher_default = `// The HolyAgent telemetry launcher. \`holyagent setup\`
 // home or whose record that another account owns or that others can write, or the group can write
 // unless it is the account's own private group (the group named like the user, which is the
 // account's primary group). A file it refuses it names in schedule-failed, a line the session start
-// notice and \`holyagent telemetry\` show, and the line goes when a sync refuses nothing.
+// notice and \`holyagent-cli telemetry\` show, and the line goes when a sync refuses nothing.
 import {
   existsSync,
   readdirSync,

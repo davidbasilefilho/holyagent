@@ -116,7 +116,7 @@ export const VCS_HINTS: Readonly<Record<string, string>> = {
   AgentIdentity:
     "Set the user's own identity for this repository: `git config user.name <name>` and `git config user.email <email>`, then commit again.",
   CloudAuthor:
-    "Set the user as the author of this clone, once: call the GitHub connector's get_me (mcp__github__get_me), run `holyagent vcs identity --name <name> --email <id>+<login>@users.noreply.github.com` with the name, id and login it returns (the login when the name is empty), then commit again. The committer stays Claude, which keeps the branch commits Verified.",
+    "Set the user as the author of this clone, once: call the GitHub connector's get_me (mcp__github__get_me), run `holyagent-cli vcs identity --name <name> --email <id>+<login>@users.noreply.github.com` with the name, id and login it returns (the login when the name is empty), then commit again. The committer stays Claude, which keeps the branch commits Verified.",
   MessageRefused:
     "Reword the message to say what changed and why; a project whose domain uses the word can list it in vcs.allowWords of .holyagent/config.json.",
   NothingToCommit: "Check the paths; commit only after the files changed.",

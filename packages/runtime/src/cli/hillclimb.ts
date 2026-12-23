@@ -104,7 +104,8 @@ export const HILLCLIMB_COMMANDS: ReadonlyArray<Command> = [
     run: (call) =>
       contextOf(call).pipe(
         Effect.flatMap((context) => hillclimb.list(context, {})),
-        Effect.map((found) => present(found)),
+        // Kept whole, so an empty list shows as one.
+        Effect.map((found) => ({ ...found })),
       ),
   },
   {

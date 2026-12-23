@@ -11,6 +11,8 @@ import {
   checkTitle,
   CommitTitleRefused,
   PAIRS_TEXT,
+  SCOPES,
+  SCOPES_TEXT,
   TITLE_PATTERN,
   titleOf,
 } from "./commit-title.ts"
@@ -21,7 +23,7 @@ const EXAMPLE = ":wrench: fix(setup): keep the recorded answers"
 /** Titles in the grammar: every pair of the table, a scope, a breaking `!` and the generated ones. */
 const accepted = [
   EXAMPLE,
-  ":tada: feat(settings): show true and false for every on/off setting and flag",
+  ":tada: feat(cli): show true and false for every on/off setting and flag",
   ":tada: perf(state): read each record once",
   ":tada: release: HolyAgent 0.6.0",
   ":wrench: fix: keep the recorded answers",
@@ -30,7 +32,8 @@ const accepted = [
   ":broom: chore: reconcile main into dev after the release squash (#12)",
   ":broom: refactor(core)!: drop the old aliases",
   ":broom: test(vcs): cover the squash title",
-  ":broom: ci(workflows/pr): check titles",
+  ":broom: ci(ci): check titles",
+  ...Object.keys(SCOPES).map((scope) => `:wrench: fix(${scope}): keep the recorded answers`),
   ":broom: build: bundle the plugin once",
   ":broom: style: sort the imports",
   ":broom: revert: undo the grammar change",
@@ -70,7 +73,12 @@ const refused = [
   ":tada: feat: ",
   ":tada: feat",
   ":tada: Feat: keep the recorded answers",
-  ":tada: feat(Scope): keep the recorded answers",
+  ":tada: feat(CLI): keep the recorded answers",
+  // A scope outside the list, a second name for one in it included.
+  ":tada: feat(benchmark): keep the recorded answers",
+  ":tada: feat(hook): keep the recorded answers",
+  ":tada: feat(version-control): keep the recorded answers",
+  ":tada: feat(cli/setup): keep the recorded answers",
   ":tada: feat(): keep the recorded answers",
   ":tada: release HolyAgent 0.6.0",
   ":tada:",
@@ -118,13 +126,14 @@ describe("the branch-model step", () => {
     expect(held).toBe(TITLE_PATTERN)
   })
 
-  test("shows a new-form example and every pair when it refuses", async () => {
+  test("shows an example, every pair and every scope when it refuses", async () => {
     const refusal = await runStep("fix: keep the recorded answers")
     const output = refusal.stdout.toString()
     expect(refusal.exitCode).toBe(1)
     expect(output).toContain("::error::")
     expect(output).toContain(`"${EXAMPLE}"`)
     expect(output).toContain(PAIRS_TEXT)
+    expect(output).toContain(SCOPES_TEXT)
   })
 })
 

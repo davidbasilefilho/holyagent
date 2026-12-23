@@ -48,3 +48,9 @@ Code quality: good code on the final head is part of merge-ready, and one read o
 ## Handoff
 
 If the turn cannot continue, use only authorized durable monitoring actually available, such as a scheduled task or a CI notification. Record the responsible owner, repo, ref, SHA, expected checks or outputs, pending evidence and the completion condition in a place the next session or the user will find, such as the pull request description or a handoff note. If no durable mechanism exists, report the blocker and say monitoring did not continue.
+
+## Text and consistency
+
+Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
+Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.

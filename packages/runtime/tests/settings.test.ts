@@ -1148,7 +1148,7 @@ describe("telemetry on and off, which change telemetry.enable", () => {
     expect(await read(userFile())).toEqual({ telemetry: { enable: true } })
   })
 
-  test("leave the host protocol unblocked, which is how a person's `holyagent telemetry` runs", async () => {
+  test("leave the host protocol unblocked, which serves a person too", async () => {
     const off = await cli("host", ["telemetry", "off"])
     expect(off.code).toBe(0)
     expect(off.stdout).toContain("recording: false")

@@ -61,7 +61,7 @@ export const commit = (
           request.messages.length === 0
             ? "Missing -m <headline>"
             : "Name the paths to commit after --",
-        hint: "Usage: holyagent vcs commit -m <headline> [-m <body>] -- <paths…>",
+        hint: "Usage: holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>",
       })
     const settings = yield* readSettings([stateDirectory(root)], context.env)
     const message = yield* prepareMessage(request.messages, settings.allowWords ?? [])

@@ -61,7 +61,7 @@ export const setRecording = (env: Env, harness: Harness, folder: string, on: boo
             Effect.flatMap(({ writeMarker }) => writeMarker(folder)),
             Effect.as<RecordingChange>({
               changed: true,
-              hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`,
+              hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`,
             }),
           ),
         ),

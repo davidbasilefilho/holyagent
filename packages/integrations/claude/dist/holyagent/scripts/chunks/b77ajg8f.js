@@ -76,7 +76,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./smd1n9qr.js";
+} from "./4qmhw9r5.js";
 import"./06fra3cj.js";
 import {
   inCloudSession,
@@ -166,7 +166,7 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./j7pqbef6.js";
+} from "./3888ep3w.js";
 import"./r9zqzb1h.js";
 import"./yrz09b3q.js";
 import {
@@ -177,7 +177,7 @@ import {
 } from "./cwgsavvj.js";
 import {
   reconcileSchedule2
-} from "./9kwqk3w7.js";
+} from "./q52ax0wx.js";
 import"./40t96jj4.js";
 import {
   telemetryDecided,
@@ -5253,7 +5253,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./bt6q0phh.js"));
+var repository = () => promise(() => import("./h1jytfh7.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {
@@ -5531,7 +5531,7 @@ Record how HolyAgent runs on this machine?`, ["Yes, record it (recommended)", "N
   if (remote !== undefined || current !== undefined) {
     const sync = yield* choose(ask, "Share the records with the remote in the background (a job on this machine, every 30 minutes by default)?", [
       "Yes, sync in the background (recommended)",
-      "No, only when I run `holyagent telemetry sync`"
+      "No, only when I run `holyagent-cli telemetry sync`"
     ]);
     if (sync === undefined)
       unanswered("the background sync");

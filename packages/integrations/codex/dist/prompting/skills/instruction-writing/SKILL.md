@@ -42,3 +42,9 @@ For a published skill, describe both the concrete situation that calls for it an
 ## Auditing instructions
 
 Audit text a model reads, from any harness or project (a root or agent prompt, a skill, an `AGENTS.md`, a brief), against the rules above. Give each finding its file and line, the rule it breaks, what it costs (quality, time or tokens) and the replacement or deletion, and list what earns its place with the reason. Look for friction in particular (the budget and ritual rules above). When the harness can run representative tasks, measure the change before and after and judge by the results, not by how the text reads.
+
+## Text and consistency
+
+Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
+Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
