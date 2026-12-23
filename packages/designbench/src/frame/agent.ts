@@ -3,6 +3,7 @@
 // a pointer gesture picked and draws the saved notes, and otherwise leaves the design alone.
 import {
   CHANNEL,
+  dotsOf,
   DRAG_PX,
   HIT_SLACK,
   HOLD_MS,
@@ -14,6 +15,7 @@ import {
   patternOf,
   picksOnMenu,
   PIN_PX,
+  pinName,
   SECONDARY,
 } from "./protocol.ts"
 import type { Box, FromFrame, Mark, Pick } from "./protocol.ts"
@@ -73,6 +75,10 @@ root.innerHTML = `<style>
   .pin { position: absolute; left: calc(-12px * var(--k, 1)); top: calc(-12px * var(--k, 1)); width: calc(${PIN_PX}px * var(--k, 1)); height: calc(${PIN_PX}px * var(--k, 1)); border-radius: 50%; display: grid; border: 0; padding: 0;
     place-items: center; background: ${ACCENT}; color: #fff; font: 700 calc(12px * var(--k, 1))/1 system-ui, sans-serif;
     box-shadow: 0 2px 6px rgb(0 0 0 / .3); }
+  .dots { display: grid; grid-template-columns: repeat(2, auto); gap: calc(2.5px * var(--k, 1)); }
+  .dots.many { grid-template-columns: repeat(3, auto); gap: calc(2px * var(--k, 1)); }
+  .dots i { width: calc(4.5px * var(--k, 1)); height: calc(4.5px * var(--k, 1)); border-radius: 50%; background: currentColor; }
+  .dots.many i { width: calc(3.5px * var(--k, 1)); height: calc(3.5px * var(--k, 1)); }
   .corner { position: fixed; left: calc(12px * var(--k, 1)); bottom: calc(12px * var(--k, 1)); display: flex; flex-wrap: wrap; gap: calc(6px * var(--k, 1)); }
   .corner .pin { position: static; }
   .marks.on .pin { pointer-events: auto; cursor: pointer; }
@@ -670,14 +676,24 @@ root.addEventListener("click", (event) => {
   send({ type: "pin", id, anchor: { x: rect.left, y: rect.top } })
 })
 
-/** A note's numbered pin: a button, so it opens from the keyboard too while annotating is on. */
+/**
+ * The pin of a note or of the notes on one thing: a button, so it opens from the keyboard too while
+ * annotating is on.
+ */
 const pinOf = (mark: Mark): HTMLButtonElement => {
   const pin = document.createElement("button")
   pin.type = "button"
   pin.className = "pin"
   pin.dataset["id"] = mark.id
-  pin.textContent = mark.label
-  pin.setAttribute("aria-label", `Open note ${mark.label}`)
+  const count = dotsOf(mark.count)
+  if (count === 0) pin.textContent = mark.label
+  else {
+    const dots = document.createElement("span")
+    dots.className = count > 4 ? "dots many" : "dots"
+    dots.append(...Array.from({ length: count }, () => document.createElement("i")))
+    pin.append(dots)
+  }
+  pin.setAttribute("aria-label", pinName(mark))
   pin.tabIndex = annotating ? 0 : -1
   return pin
 }

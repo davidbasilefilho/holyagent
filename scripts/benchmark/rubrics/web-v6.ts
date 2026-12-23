@@ -51,7 +51,7 @@ const BAND =
   "and an empty band of a quarter of the viewport or more below the content are sparseness. A shorter band under a screen that is otherwise full of the task is a minor point of about 50 and leads no comparison."
 
 /** What a group's judge checks beyond its criteria's anchors: web-v5's notes and one more each. */
-const GROUP_NOTES: Readonly<Record<string, string>> = {
+export const GROUP_NOTES_V6: Readonly<Record<string, string>> = {
   look: `${GROUP_NOTES_V5["look"]} The strongest contrast on a screen belongs to its main action or its focal point: a selected tab or another secondary control that outshines it is a defect. So is a palette with too few colours to tell the kinds of item apart, and an icon or a drawing whose meaning a person cannot name and nothing on the page says.`,
   arrangement: `${GROUP_NOTES_V5["arrangement"]?.replace(BAND_V5, BAND)} Look at the actions of a selected item: beside bare icons and words that read as links, the run that draws them as buttons near their item is better.`,
   adapts:
@@ -66,7 +66,7 @@ export const renderWebV6GroupRubric = (groups: ReadonlyArray<RubricGroup>) =>
       version: WEB_RUBRIC_V6,
       scaleAnchors: SCALE_ANCHORS_V4,
       criteria: CRITERIA_V6,
-      groupNotes: GROUP_NOTES,
+      groupNotes: GROUP_NOTES_V6,
       defectGuide: SCALE_GUIDE_V4,
     },
     groups,

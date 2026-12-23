@@ -50,9 +50,10 @@ import { useEvaluator } from "../db/evaluate.ts"
 import type { Target } from "../db/evaluate.ts"
 import { useBenchmark, useHuman, useSession } from "../db/hooks.ts"
 import { PIN_PX } from "../frame/protocol.ts"
-import type { Mark, Pick } from "../frame/protocol.ts"
+import type { Pick } from "../frame/protocol.ts"
 import { frameOf } from "../lib/captures.ts"
 import { cn } from "../lib/cn.ts"
+import { marksOf, sameSpot } from "../lib/marks.ts"
 import { useMedia } from "../lib/media.ts"
 import { oneOfNumber } from "../lib/search.ts"
 import { CONDITION_LABELS, VISIONS } from "../shared/benchmark.ts"
@@ -61,6 +62,7 @@ import { scoreKey, scoreToStars } from "../shared/evaluation.ts"
 import type { NoteRow, Reply } from "../shared/evaluation.ts"
 import { GROUPS, HUMAN_GROUPS, HUMAN_GROUP_IDS, VERSUS, VERSUS_LABELS } from "../shared/groups.ts"
 import type { Versus } from "../shared/groups.ts"
+import { refsOf } from "../shared/refs.ts"
 import { ALL_WIDTHS, isTerminal, sizeOf } from "../shared/types.ts"
 
 /**
@@ -226,31 +228,15 @@ function EvaluatePage() {
       row.condition === EVALUATED &&
       row.vision === search.vision,
   )
-  const marks: ReadonlyArray<Mark> = mine.flatMap((row, position) =>
-    row.widths === undefined || row.widths.includes(frameWidth)
-      ? [
-          {
-            id: row.id,
-            label: String(position + 1),
-            ...(row.selector === undefined ? {} : { selector: row.selector }),
-            ...(row.region === undefined ? {} : { region: row.region }),
-          },
-        ]
-      : [],
+  const numbered = mine.map((row, position) => ({ number: position + 1, row }))
+  // The notes drawn on the design: the ones about this width or size, or about every one.
+  const shown = numbered.filter(({ row }) =>
+    terminal
+      ? row.sizes === undefined || row.sizes.includes(terminalSize.label)
+      : row.widths === undefined || row.widths.includes(frameWidth),
   )
-
-  // The notes drawn on a terminal frame: the ones about this size, or about every size.
-  const areaMarks = mine.flatMap((row, position) =>
-    terminal && (row.sizes === undefined || row.sizes.includes(terminalSize.label))
-      ? [
-          {
-            id: row.id,
-            label: String(position + 1),
-            ...(row.region === undefined ? {} : { region: row.region }),
-          },
-        ]
-      : [],
-  )
+  const marks = marksOf(shown)
+  const refs = [...new Set(mine.flatMap((row) => refsOf(row.note)))]
 
   const go = (patch: Partial<typeof search>) =>
     void navigate({ search: (current) => ({ ...current, ...patch }), replace: true })
@@ -511,7 +497,7 @@ function EvaluatePage() {
               </span>
             }
             baselineHeading={baselinePick}
-            marks={areaMarks}
+            marks={marks}
             draft={noteOpen ? draft?.pick.region : undefined}
             annotating={annotating}
             onPin={openPin}
@@ -887,21 +873,24 @@ function EvaluatePage() {
         open={noteOpen}
         draft={draft}
         anchor={anchor}
+        known={refs}
         onSave={saveNote}
         onClose={closeNote}
       />
       <SavedNotePopover
         open={savedOpen}
         note={saved?.note}
+        here={saved === undefined ? [] : sameSpot(saved.note, shown)}
+        notes={numbered}
+        known={refs}
         anchor={saved?.at}
         canWrite={canWrite}
-        onSave={(words) => {
-          if (saved !== undefined) evaluator.editNote(saved.note.id, words)
-          setSavedOpen(false)
-        }}
+        onOpen={(note) =>
+          setSaved((current) => (current === undefined ? current : { ...current, note }))
+        }
+        onSave={(noteId, words) => evaluator.editNote(noteId, words)}
         onRemove={() => {
           if (saved !== undefined) evaluator.removeNote(saved.note.id)
-          setSavedOpen(false)
         }}
         onClose={() => setSavedOpen(false)}
       />

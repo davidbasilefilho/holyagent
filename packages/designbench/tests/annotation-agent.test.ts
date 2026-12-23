@@ -38,6 +38,7 @@ declare global {
     __drawn: () =>
       | { x: number; y: number; width: number; height: number; label: string }
       | undefined
+    __pin: () => { dots: number; name: string; words: string; inside: boolean }
   }
 }
 
@@ -49,6 +50,22 @@ Element.prototype.attachShadow = function (init) {
     if (box.hidden) return undefined
     const { x, y, width, height } = box.getBoundingClientRect()
     return { x, y, width, height, label: root.querySelector(".chip").textContent }
+  }
+  window.__pin = () => {
+    const pin = root.querySelector(".pin")
+    const dots = [...pin.querySelectorAll("i")]
+    const edge = pin.getBoundingClientRect()
+    const middle = { x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 }
+    return {
+      dots: dots.length,
+      name: pin.getAttribute("aria-label"),
+      words: pin.textContent,
+      inside: dots.every((dot) => {
+        const { x, y, width } = dot.getBoundingClientRect()
+        const away = Math.hypot(x + width / 2 - middle.x, y + width / 2 - middle.y)
+        return width > 2 && away + width / 2 < edge.width / 2
+      }),
+    }
   }
   return root
 }`
@@ -276,6 +293,24 @@ describe.skipIf(browser === undefined || agent === undefined)(
       expect((await seen(page, 1)).messages).toMatchObject([
         { type: "pin", id: "n1", anchor: { x: 290, y: 110 } },
       ])
+      await page.close()
+    })
+
+    test("shows a dot for each note a pin stands for, inside the pin", async () => {
+      const page = await open(instance)
+      for (const [count, dots] of [
+        [2, 2],
+        [4, 4],
+        [9, 9],
+        [30, 9],
+      ] as const) {
+        await tell(page, {
+          type: "marks",
+          marks: [{ id: "n1", label: "1", count, selector: "#card" }],
+        })
+        const pin = await page.evaluate(() => window.__pin())
+        expect(pin).toEqual({ dots, name: `Open ${count} notes`, words: "", inside: true })
+      }
       await page.close()
     })
 
