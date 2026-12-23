@@ -1,4 +1,4 @@
-import { fileSize } from "../../../core/src/platform/index.ts"
+import { fileSize } from "@holyagent/core/platform/index.ts"
 /**
  * The most a run file may hold before it is skipped with a warning. A day of one machine is a few
  * hundred kilobytes at most; a remote can carry anything, and every reader loads a file whole.

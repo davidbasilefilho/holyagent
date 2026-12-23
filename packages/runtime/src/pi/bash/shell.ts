@@ -3,6 +3,7 @@ import { constants as osConstants } from "node:os"
 import { posix } from "node:path"
 
 import { cmdExeArguments, isBatchFile } from "@holyagent/core/pi/bash/cmd.ts"
+import { spawnProcess } from "@holyagent/core/platform/index.ts"
 import { Data, Effect, Stream } from "effect"
 import {
   Bash,
@@ -23,7 +24,6 @@ import {
   unsafeBytesFromLatin1,
 } from "just-bash"
 
-import { spawnProcess } from "../../../../core/src/platform/index.ts"
 import { installStableWaitAsync } from "./atomics.ts"
 import { withNullDevice } from "./devices.ts"
 import { DONE, SNAPSHOT, watchExit } from "./exit.ts"

@@ -3,9 +3,6 @@ import { userInfo } from "node:os"
 import { basename, dirname, join, posix, win32 } from "node:path"
 import { pathToFileURL } from "node:url"
 
-import { type Env, firstNonEmpty, homeDirectory } from "@holyagent/core/setup/environment.ts"
-import { Data, Effect } from "effect"
-
 import {
   isBun,
   readJson,
@@ -13,7 +10,10 @@ import {
   resolveModule,
   sha256Hex,
   writeFileAt,
-} from "../../../../core/src/platform/index.ts"
+} from "@holyagent/core/platform/index.ts"
+import { type Env, firstNonEmpty, homeDirectory } from "@holyagent/core/setup/environment.ts"
+import { Data, Effect } from "effect"
+
 import { EMPTY_BUNFIG, Shell } from "../shell.ts"
 import { TUI_BUNDLE, TUI_MANIFEST_NAME } from "./files.ts"
 import { TUI_LOCK, TUI_PACKAGES } from "./packages.ts"

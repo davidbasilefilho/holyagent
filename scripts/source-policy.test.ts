@@ -339,6 +339,19 @@ describe("the source tree", () => {
     expect(allowed.toSorted()).toEqual(Object.keys(DIRECT_SPAWNS).toSorted())
   })
 
+  test("a package imports the core by its name, and its tests sit in tests/", () => {
+    // The Codex integration has no package.json, so the name does not resolve there.
+    const source = ALL.filter(
+      (path) =>
+        /^packages\/.*\/src\//.test(path) && !path.startsWith("packages/integrations/codex/"),
+    )
+    const byPath = source.filter((path) =>
+      /"(?:\.\.\/)+core\/src\//.test(readFileSync(join(root, path), "utf8")),
+    )
+    expect(byPath).toEqual([])
+    expect(source.filter(isTest)).toEqual([])
+  })
+
   test("the scans read the tree they are meant to", () => {
     expect(ALL).toContain("scripts/source-policy.ts")
     expect(ALL.some((path) => path.startsWith("packages/runtime/src/"))).toBe(true)

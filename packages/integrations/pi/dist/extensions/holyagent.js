@@ -40251,9 +40251,9 @@ import { stat as stat9 } from "node:fs/promises";
 init_dist();
 var hasStateFolder = (directory) => io(directory, () => stat9(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
-init_dist();
 import { readdir as readdir12, readFile as readFile10 } from "node:fs/promises";
 import { basename as basename10, dirname as dirname17, join as join42 } from "node:path";
+init_dist();
 var VERSION3 = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 var LONGEST_VERSION = 64;
 var isVersion = (text) => text !== undefined && text.length <= LONGEST_VERSION && VERSION3.test(text);

@@ -70357,6 +70357,74 @@ var init_dist2 = __esm(() => {
   };
 });
 
+var bunRuntime = () => globalThis.Bun;
+import * as nodeModule from "node:module";
+var STRING_END = "(?:\\u001b\\\\|\\u009c)";
+var ANSI = new RegExp([
+  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
+  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
+  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
+  "\\u001b[ -/]*[0-~]?"
+].join("|"), "g");
+var transpiler;
+var nodeStrip = nodeModule.stripTypeScriptTypes;
+var nodeTransforms;
+var nodeTranspile = (code) => {
+  if (nodeTransforms !== false) {
+    try {
+      const out = nodeStrip(code, { mode: "transform" });
+      nodeTransforms = true;
+      return out;
+    } catch (error) {
+      if (error.code !== "ERR_INVALID_ARG_VALUE")
+        throw error;
+      nodeTransforms = false;
+    }
+  }
+  return nodeStrip(code);
+};
+var transpileTypeScript = (code) => {
+  const bun = bunRuntime();
+  if (bun === undefined)
+    return nodeTranspile(code);
+  transpiler ??= new bun.Transpiler({ loader: "ts" });
+  return transpiler.transformSync(code);
+};
+import { text } from "node:stream/consumers";
+var readStdin = () => {
+  const bun = bunRuntime();
+  return bun === undefined ? text(process.stdin) : bun.stdin.text();
+};
+import { spawn as spawn2, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { existsSync as existsSync2, realpathSync as realpathSync3, statSync as statSync2 } from "node:fs";
+import { constants as constants2 } from "node:os";
+import { basename, dirname as dirname2, resolve as resolve3, win32 as win323 } from "node:path";
+import { Readable } from "node:stream";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+
+var UNQUOTABLE = /["%^!]|\p{Cc}/u;
+var BARE_SYNTAX = /[&|<>()]/;
+var cmdExeArguments = (command, args) => {
+  for (const word of [command, ...args]) {
+    if (UNQUOTABLE.test(word))
+      return {
+        ok: false,
+        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
+      };
+    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
+      return {
+        ok: false,
+        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
+      };
+  }
+  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
+};
+var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
+
+import * as sync4 from "node:fs";
+import * as promises from "node:fs/promises";
+
 var pipeArguments = (self2, args) => {
   let ret = self2;
   for (let i = 0;i < args.length; i++)
@@ -77461,73 +77529,6 @@ var runForEach2 = /* @__PURE__ */ dual(2, (self2, f) => runForEach(self2.channel
     step: constVoid
   });
 }));
-var bunRuntime = () => globalThis.Bun;
-import * as nodeModule from "node:module";
-var STRING_END = "(?:\\u001b\\\\|\\u009c)";
-var ANSI = new RegExp([
-  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
-  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
-  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
-  "\\u001b[ -/]*[0-~]?"
-].join("|"), "g");
-var transpiler;
-var nodeStrip = nodeModule.stripTypeScriptTypes;
-var nodeTransforms;
-var nodeTranspile = (code) => {
-  if (nodeTransforms !== false) {
-    try {
-      const out = nodeStrip(code, { mode: "transform" });
-      nodeTransforms = true;
-      return out;
-    } catch (error) {
-      if (error.code !== "ERR_INVALID_ARG_VALUE")
-        throw error;
-      nodeTransforms = false;
-    }
-  }
-  return nodeStrip(code);
-};
-var transpileTypeScript = (code) => {
-  const bun = bunRuntime();
-  if (bun === undefined)
-    return nodeTranspile(code);
-  transpiler ??= new bun.Transpiler({ loader: "ts" });
-  return transpiler.transformSync(code);
-};
-import { text } from "node:stream/consumers";
-var readStdin = () => {
-  const bun = bunRuntime();
-  return bun === undefined ? text(process.stdin) : bun.stdin.text();
-};
-import { spawn as spawn2, spawnSync } from "node:child_process";
-import { once } from "node:events";
-import { existsSync as existsSync2, realpathSync as realpathSync3, statSync as statSync2 } from "node:fs";
-import { constants as constants2 } from "node:os";
-import { basename, dirname as dirname2, resolve as resolve3, win32 as win323 } from "node:path";
-import { Readable } from "node:stream";
-import { fileURLToPath as fileURLToPath2 } from "node:url";
-
-var UNQUOTABLE = /["%^!]|\p{Cc}/u;
-var BARE_SYNTAX = /[&|<>()]/;
-var cmdExeArguments = (command, args) => {
-  for (const word of [command, ...args]) {
-    if (UNQUOTABLE.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
-      };
-    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
-      };
-  }
-  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
-};
-var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
-
-import * as sync4 from "node:fs";
-import * as promises from "node:fs/promises";
 var nodeFileSystem = {
   get chmod() {
     return promises.chmod;

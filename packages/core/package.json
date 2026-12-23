@@ -17,7 +17,9 @@
     "./routing/*": "./src/routing/*",
     "./pricing/*": "./src/pricing/*",
     "./setup/*": "./src/setup/*",
-    "./vcs/*": "./src/vcs/*"
+    "./vcs/*": "./src/vcs/*",
+    "./platform/*": "./src/platform/*",
+    "./ports/*": "./src/ports/*"
   },
   "dependencies": {
     "@toon-format/toon": "^4.0.0",

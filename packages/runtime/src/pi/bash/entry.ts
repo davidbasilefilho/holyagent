@@ -1,6 +1,6 @@
+import { isEntry, readStdin } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
-import { isEntry, readStdin } from "../../../../core/src/platform/index.ts"
 import { frameLine, parseRequest, type ShellFrame } from "./protocol.ts"
 import { runShell } from "./shell.ts"
 

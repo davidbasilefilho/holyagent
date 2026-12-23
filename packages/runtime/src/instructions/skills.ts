@@ -1,9 +1,9 @@
 import { posix } from "node:path"
 
 import { RoleTask } from "@holyagent/core/domain/route.ts"
+import { readText } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
-import { readText } from "../../../core/src/platform/index.ts"
 import babysit from "./babysit.md" with { type: "text" }
 import { type Family, familyFile, holderOf, INSTRUCTIONS_ROOT } from "./families.ts"
 import { InstructionsError, listFamily } from "./requirements.ts"

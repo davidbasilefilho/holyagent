@@ -9,11 +9,11 @@ import {
   signalGroup,
   withLease,
 } from "@holyagent/core/lease/lease.ts"
+import { spawnProcess } from "@holyagent/core/platform/index.ts"
 import { definedEnv } from "@holyagent/core/setup/environment.ts"
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Effect } from "effect"
 
-import { spawnProcess } from "../../../core/src/platform/index.ts"
 import { Usage } from "./errors.ts"
 import { type Command, Verbatim } from "./types.ts"
 

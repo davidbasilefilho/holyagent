@@ -1,5 +1,6 @@
 import { join } from "node:path"
 
+import { fileExists } from "@holyagent/core/platform/index.ts"
 import {
   claimRulesDelivery,
   isSessionId,
@@ -8,7 +9,6 @@ import {
 import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect } from "effect"
 
-import { fileExists } from "../../../core/src/platform/index.ts"
 import {
   compareVersions,
   isVersion,

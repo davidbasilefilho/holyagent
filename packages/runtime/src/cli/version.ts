@@ -1,7 +1,7 @@
+import { isSemver, readJson } from "@holyagent/core/platform/index.ts"
 import { Effect, Schema } from "effect"
 
 import { version as bundledVersion } from "../../../../package.json" with { type: "json" }
-import { isSemver, readJson } from "../../../core/src/platform/index.ts"
 
 const PackageIdentity = Schema.Struct({ name: Schema.Literal("holyagent"), version: Schema.String })
 

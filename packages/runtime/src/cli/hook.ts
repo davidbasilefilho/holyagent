@@ -7,6 +7,7 @@ import {
   openIntentsNotice,
   otherOpenIntents,
 } from "@holyagent/core/domain/reminder.ts"
+import { readText, writeFileAt } from "@holyagent/core/platform/index.ts"
 import { setupNotice } from "@holyagent/core/setup/check.ts"
 import { cloudRunNotice } from "@holyagent/core/setup/cloud-run.ts"
 import {
@@ -29,7 +30,6 @@ import { cleanMessage, forbiddenPhrases } from "@holyagent/core/vcs/message.ts"
 import { readSettings } from "@holyagent/core/vcs/settings.ts"
 import { Clock, Effect, Schema } from "effect"
 
-import { readText, writeFileAt } from "../../../core/src/platform/index.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
 import { SESSION_STATE_MODE_NOTICE, stateModeUnset } from "../hooks/state-mode-notice.ts"
 import { setupGaps } from "../setup/gaps.ts"

@@ -1,4 +1,4 @@
-import { stripAnsi } from "../../../../core/src/platform/data.ts"
+import { stripAnsi } from "@holyagent/core/platform/data.ts"
 
 // Unicode format characters (category Cf): the bidi controls (U+202A-U+202E, U+2066-U+2069, U+200E,
 // U+200F, U+061C) that reorder a line, zero-width characters (U+200B-U+200D) and the like, which

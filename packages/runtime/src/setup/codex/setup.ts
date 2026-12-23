@@ -28,25 +28,25 @@ import {
   win32,
 } from "node:path"
 
-import { Effect, Option, Schema } from "effect"
-
 import {
   globMatch,
   importBunFfi,
   parseToml as parseTomlText,
   semverOrder,
   sha256Hex,
-} from "../../../../core/src/platform/index.ts"
+} from "@holyagent/core/platform/index.ts"
 import {
   type Env,
   firstNonEmpty,
   homeDirectory,
   nativeEnvValue,
   nativeUserHome,
-} from "../../../../core/src/setup/environment.ts"
-import { reportSetupActivity, withSetupPhase } from "../../../../core/src/setup/progress.ts"
-import type { ManagedSetupConflict } from "../../../../core/src/setup/report.ts"
-import { Shell } from "../../../../core/src/setup/shell.ts"
+} from "@holyagent/core/setup/environment.ts"
+import { reportSetupActivity, withSetupPhase } from "@holyagent/core/setup/progress.ts"
+import type { ManagedSetupConflict } from "@holyagent/core/setup/report.ts"
+import { Shell } from "@holyagent/core/setup/shell.ts"
+import { Effect, Option, Schema } from "effect"
+
 import {
   type CodexAsset,
   CODEX_ASSET_VERSION,

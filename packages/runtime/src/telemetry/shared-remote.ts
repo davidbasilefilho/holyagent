@@ -1,9 +1,9 @@
 import { readFileSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
 
+import { writeFileAtomic } from "@holyagent/core/setup/atomic-file.ts"
 import { Data, Effect, Option, Schema } from "effect"
 
-import { writeFileAtomic } from "../../../core/src/setup/atomic-file.ts"
 import { sharedMachineFile } from "./machine.ts"
 import { savedRemoteProblem } from "./remote.ts"
 

@@ -1,6 +1,6 @@
+import { mainScript } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
-import { mainScript } from "../../../core/src/platform/index.ts"
 import { HARNESSES, telemetryFolder } from "./folder.ts"
 import { telemetryConfigured } from "./setting.ts"
 import { hasOrigin, readSharedRemote } from "./shared-remote.ts"

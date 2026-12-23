@@ -1,6 +1,5 @@
+import { transpileTypeScript } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
-
-import { transpileTypeScript } from "../../../../core/src/platform/index.ts"
 
 /** The language a piece of code ran as: TypeScript with its types removed, or JavaScript as written. */
 export type CodeLanguage = "typescript" | "javascript"

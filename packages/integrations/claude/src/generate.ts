@@ -1,9 +1,9 @@
 import { join } from "node:path"
 
+import { BASE_AGENTS } from "@holyagent/core/domain/route.ts"
+import { CLOUD_SETUP_COMMAND } from "@holyagent/core/setup/settings.ts"
 import { Effect } from "effect"
 
-import { BASE_AGENTS } from "../../../core/src/domain/route.ts"
-import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
 import { bundleModule } from "../../../runtime/src/bundle.ts"
 import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import {

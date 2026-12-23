@@ -3,9 +3,9 @@ import { readdir } from "node:fs/promises"
 import { basename, join } from "node:path"
 
 import { isMachineName } from "@holyagent/core/config/machine-name.ts"
+import { readText } from "@holyagent/core/platform/index.ts"
 import { Effect, Schema } from "effect"
 
-import { readText } from "../../../core/src/platform/index.ts"
 import {
   MAX_FILE_BYTES,
   MAX_MACHINES,

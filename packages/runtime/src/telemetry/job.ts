@@ -14,11 +14,10 @@ import { userInfo } from "node:os"
 import { join, resolve } from "node:path"
 
 import { holyagentHome } from "@holyagent/core/config/user-file.ts"
+import { cronScheduler, spawnProcessSync } from "@holyagent/core/platform/index.ts"
+import type { AtomicWriteOptions } from "@holyagent/core/setup/atomic-file.ts"
 import { homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { Context, Effect, Option } from "effect"
-
-import { cronScheduler, spawnProcessSync } from "../../../core/src/platform/index.ts"
-import type { AtomicWriteOptions } from "../../../core/src/setup/atomic-file.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 

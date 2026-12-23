@@ -1,9 +1,9 @@
 import { mkdtemp } from "node:fs/promises"
 import { isAbsolute, join } from "node:path"
 
+import { readText, sha256Hex, writeFileAt } from "@holyagent/core/platform/index.ts"
 import { Data, Effect, Schema } from "effect"
 
-import { readText, sha256Hex, writeFileAt } from "../../../../core/src/platform/index.ts"
 import {
   CODEX_ASSET_VERSION,
   CODEX_ROOT_ONLY_EFFORT,

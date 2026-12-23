@@ -1,6 +1,6 @@
+import { mainScript } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
-import { mainScript } from "../../../core/src/platform/index.ts"
 import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
 import { savedRemoteProblem } from "../telemetry/remote.ts"
 import type { TelemetryStatus } from "../telemetry/repository.ts"
