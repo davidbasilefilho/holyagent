@@ -1,0 +1,54 @@
+{
+  "id": "assignment-0my066i54-ukyp",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Explorer.trace",
+  "role": {
+    "name": "code the repository keeps without need",
+    "kind": "reader"
+  },
+  "slug": "list-the-code-this-repository-maintains",
+  "objective": "List the code this repository maintains by hand although something it already has, or an established library or platform feature, does the same job, and the code nothing uses any more, so the maintainer can decide what to remove. Cover the whole repository, packages/designbench first.",
+  "state": "Running",
+  "scope": [
+    "Read only: packages/, scripts/, .github/, mise.toml, hk.pkl of the work tree /home/user/holyagent-charts (branch feat/designbench-charts)",
+    "Leave out generated output (dist/, routeTree.gen.ts), benchmark/rounds, tests and instruction texts"
+  ],
+  "constraints": [
+    "The maintainer asked, verbatim: \"tem que migrar pro tanstack charts / e me fala se tiver mais código sendo mantido desnecessariamente\". The charts part is done; answer the second line.",
+    "Make no edits and no version-control writes. Run no test suite and no build.",
+    "AGENTS.md rules hold: add only tools that do something Bun and the configured toolchain do not do; prefer Bun and web-standard APIs. So the replacement is first Bun 1.5, a web standard or a dependency already declared, and only then a new library.",
+    "Confirm each candidate by reading the code and its callers: a file that looks duplicated often exists for a reason stated in its comment, a doc or a test. Check a library's current feature in its installed types or official docs before you claim it covers the need. Put what you could not confirm in its own list.",
+    "Legacy or migration code counts as unneeded only when you can say which released version stopped needing it."
+  ],
+  "criteria": [
+    {
+      "text": "Each finding names the files with their line counts, what would replace them, what the change would lose or risk, and a rough count of lines saved",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Findings are ranked by lines saved against risk, with a clear recommendation of remove, replace or keep for each, and at most fifteen of them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Dead code is shown dead by a search of its callers, dynamic ones and entry points included",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "ranked findings with paths and lines"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-23T13:29:50.681Z"
+  },
+  "createdAt": "2026-12-23T13:29:50.681Z"
+}
