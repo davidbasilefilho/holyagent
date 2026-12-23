@@ -10,7 +10,7 @@
   },
   "slug": "judge-round-2026-12-web-10-blind-with",
   "objective": "Judge round 2026-12-web-10 blind with judge prompt judge-web-v8 and rubric web-v6: score the four web builds A to D (five Tide visions each), driving the live sites only through the browser-use CLI in the judge kit's browser and reading screenshots with your own vision, and write judge/notes.md and judge/scores.json in the shape the prompt asks for.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The four sites served by the running judge kit, the composed judge prompt (judge-materials/prompt.md, which embeds the vision briefs and the rubric) and the blinded materials folders judge-materials/materials/A to D, at the paths the launch prompt gives",
     "Output only: notes.md and scores.json in the judge folder the launch prompt names, and screenshots under its shots folder; browser-use writes the trace itself"
@@ -67,7 +67,53 @@
     "tier": "default",
     "kind": "reader",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-23T12:05:05.816Z"
+    "startedAt": "2026-12-23T12:05:05.816Z",
+    "finishedAt": "2026-12-23T12:49:24.540Z"
+  },
+  "result": "result: Round 2026-12-web-10 is judged blind and both files are written; Verdict D, with A close behind. The trace is far over its budget (46M on disk against 8 MiB; see notes).\nchanged: ~/holyagent-benchmark/2026-12-web-10/judge/notes.md, ~/holyagent-benchmark/2026-12-web-10/judge/scores.json. browser-use wrote judge/trace/. No repository edits and no version-control writes.\nchecks: Inline Python check of scores.json -> passed: 4 runs, visions 1-5 each, all five groups in order, integers in steps of 50, single-line evidence, note ids equal to run+vision-rank, ranks contiguous per run (A 13, B 15, C 14, D 10). Re-read notes.md for forbidden content -> no absolute path, mean or total. I viewed all but one of the cited trace frames again and they match their claims; recordings/D3/0020.jpg, the middle of a cited range, was seen only as a thumbnail. No repository tests apply (no code change).\nblockers: none\nquestions: none\nnotes:\n- Trace budget exceeded. `du -sh` gives 46M for judge/trace. Raw frames are roughly 100 KB each. kit.json declares a 480 px / 24 KB frame limit, but I did not see that compaction applied. Compact the trace before committing it.\n- The Write tool was not available, so both files were written by quoted heredoc. After that I changed two sentences of notes.md (the edit and Tab-order claims) and one list, using a small literal replace. The first wording claimed that editing worked in all 20 when I had only opened the dialog. I then tested saving on all 20 and it worked.\n- D2 and C2 end about 130 px and 100 px above the fold at 1280x900. The rubric's strict reading puts an empty band at 100-300 in Layout. I scored both 550 because the rest of the screen is filled, and notes.md says so. A stricter reading would lower D and C, and could change how close A and D are.\n- Not done: screen reader speech, touch input, typed commands in vision 4, task flows at 375/768 (only tabs, week and measurements there), timing of dialog close, my own axe run (capture.json findings are named as read there), and the capture PNGs and video (not opened).\n- A keyboard placement landed in 19 of 20 visions. In B3 I only reached the overlap refusal.\n- The kit is still running, as instructed. An automatic 3-frame recording, `session-20261223-122617`, also exists.\nevidence:\n1: Checked by the script above. Every vision A-D has look, arrangement, adapts, feel and brief, each with one evidence line, plus ranked element notes carrying their identifier in `id`.\n2: 1280x900 was the main view and 1440x900 the second check (C1's timer pane is cut there). notes.md covers design character and stray colour. Entry transitions were captured per route: all of A and D, B3, and C3-C5 play one; B1, B2, B4, B5, C1 and C2 do not. It also covers phone screens per vision (1.6 to 3.4 for the stacked pages), whether actions read as buttons, and how drops settle. The leads were compared with the scores.\n3: notes.md runs in this order: judge-report line, `Verdict D`, what each vision is, verified, leads, not verified, ranked defects. It holds no mean, total, tool line or trace size. There is no Corrections section, although I did change those two sentences before finishing; add one if you want it recorded.\n4: Every vision has its own recording (listed below). Done with raw cdp and so not recorded as steps: pointer drags, hover and press, Escape, the fast-clock switch, some reselect and menu clicks, saving an edit, marking done, reduced motion, the Tab pass, phone tabs and week at 375, and first-second captures. B1's valid drag and A4's landed drag were raw only. notes.md names these raw flows too, except Escape and the fast-clock switch.\n5: Read only prompt.md, the four capture.json files, the captures folder listing, the live sites, my own shots folder and this round's trace, plus the brief. I did not open rounds/, docs/, blinding.json, run folders, manifests, git history or PRs. AGENTS.md was in my context at launch and names no run or condition.\npaths of notes.md and scores.json: ~/holyagent-benchmark/2026-12-web-10/judge/notes.md and ~/holyagent-benchmark/2026-12-web-10/judge/scores.json\ntrace recordings per vision: under judge/trace/recordings/, with frame counts: A1 27, A2 25, A3 22, A4 22, A5 22; B1 16, B2 16, B3 16, B4 16, B5 17; C1 16, C2 16, C3 21, C4 23, C5 17; D1 20, D2 20, D3 21, D4 23, D5 22. Each covers opening the route, selecting, an empty submit, adding, keyboard placement, start/pause/stop, opening the edit dialog, removing and the week. The C3, C4 and D1-D5 folders include a second short run for a placement that lands, and for the timer buttons in C3, C4, D3 and D4. The first frame of each recording shows the page that was open before it. `survey` (3 frames) covers only opening tabs.",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "All five criteria hold; the pass agreed with the person's evaluation in 19 of 20 cells and led to one more rubric change.",
+    "criteria": [
+      {
+        "criterion": "notes.md and scores.json follow judge-web-v8 and rubric web-v6: every vision of A to D scored on all five groups (look, arrangement, adapts, feel, brief) as integers in steps of 50 from 0 to 1000, each with one line of evidence naming the width, the interaction and the visible result, plus ranked element notes",
+        "support": "Checked by the script above. Every vision A-D has look, arrangement, adapts, feel and brief, each with one evidence line, plus ranked element notes carrying their identifier in `id`."
+      },
+      {
+        "criterion": "The evidence covers what judge-web-v8 asks: the desktop screen at 1280 as the main view judged by content density, the unscrolled first view at 1440 by 900 as a second check, the design system's character and any stray colour, whether each route plays an entry transition on load, and group leads consistent with the scores, how many screens the phone view at 375 takes from one main part to another, whether a selected task's actions read as buttons beside it, and how movement settles",
+        "support": "1280x900 was the main view and 1440x900 the second check (C1's timer pane is cut there). notes.md covers design character and stray colour. Entry transitions were captured per route: all of A and D, B3, and C3-C5 play one; B1, B2, B4, B5, C1 and C2 do not. It also covers phone screens per vision (1.6 to 3.4 for the stacked pages), whether actions read as buttons, and how drops settle. The leads were compared with the scores."
+      },
+      {
+        "criterion": "judge/notes.md holds, in the order the prompt's What to write section gives, the judge-report line, a Verdict line and your own account, with no mean, total, tool line or trace size, because the benchmark computes those",
+        "support": "notes.md runs in this order: judge-report line, `Verdict D`, what each vision is, verified, leads, not verified, ranked defects. It holds no mean, total, tool line or trace size. There is no Corrections section, although I did change those two sentences before finishing; add one if you want it recorded."
+      },
+      {
+        "criterion": "Every flow the report claims to have used through the tool has recorded actions in the trace, and the report lists each vision with the recordings that cover it; flows done through raw cdp are named as such",
+        "support": "Every vision has its own recording (listed below). Done with raw cdp and so not recorded as steps: pointer drags, hover and press, Escape, the fast-clock switch, some reselect and menu clicks, saving an edit, marking done, reduced motion, the Tab pass, phone tabs and week at 375, and first-second captures. B1's valid drag and A4's landed drag were raw only. notes.md names these raw flows too, except Escape and the fast-clock switch."
+      },
+      {
+        "criterion": "Blindness held: the report states what was read, and nothing outside the sites, the composed prompt and the four materials folders",
+        "support": "Read only prompt.md, the four capture.json files, the captures folder listing, the live sites, my own shots folder and this round's trace, plus the brief. I did not open rounds/, docs/, blinding.json, run folders, manifests, git history or PRs. AGENTS.md was in my context at launch and names no run or condition."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "paths of notes.md and scores.json",
+        "support": "~/holyagent-benchmark/2026-12-web-10/judge/notes.md and ~/holyagent-benchmark/2026-12-web-10/judge/scores.json"
+      },
+      {
+        "label": "trace recordings per vision",
+        "support": "under judge/trace/recordings/, with frame counts: A1 27, A2 25, A3 22, A4 22, A5 22; B1 16, B2 16, B3 16, B4 16, B5 17; C1 16, C2 16, C3 21, C4 23, C5 17; D1 20, D2 20, D3 21, D4 23, D5 22. Each covers opening the route, selecting, an empty submit, adding, keyboard placement, start/pause/stop, opening the edit dialog, removing and the week. The C3, C4 and D1-D5 folders include a second short run for a placement that lands, and for the timer buttons in C3, C4, D3 and D4. The first frame of each recording shows the page that was open before it. `survey` (3 frames) covers only opening tabs."
+      }
+    ]
+  },
+  "usage": {
+    "input": 118,
+    "cacheRead": 7692305,
+    "cacheWrite": 616127,
+    "output": 70376,
+    "calls": 48,
+    "apiEquivalentUsd": 7.875469
   },
   "createdAt": "2026-12-23T12:05:05.816Z"
 }
