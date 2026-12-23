@@ -77,17 +77,17 @@ import type { NoteRow, Reply } from "../shared/evaluation.ts"
 import { GROUPS, HUMAN_GROUPS, HUMAN_GROUP_IDS, VERSUS, VERSUS_LABELS } from "../shared/groups.ts"
 import type { Versus } from "../shared/groups.ts"
 import { refsOf } from "../shared/refs.ts"
-import { ALL_WIDTHS, isTerminal, nearestWidth, sizeOf } from "../shared/types.ts"
+import { fullscreenSize, ALL_WIDTHS, isTerminal, nearestWidth, sizeOf } from "../shared/types.ts"
 
 /**
  * Evaluating one round: the built design of one HolyAgent vision, live, under the toolbar, with the
  * scoring panel docked beside it (a sheet below it on a narrow screen) and the design centred in
  * the room the panel leaves. The baseline's vision opens beside it on demand, at the same size and
  * scroll, to compare against. The search names the vision, the width, the group scored and, while
- * the baseline is open, which of its visions (`against`). Under `/fullscreen` one design takes the
- * whole window (`show` names which) at the window's own width, and the tools and the scoring float
- * over it. Without a width the build fits the screen (the phone build on a phone). A group past the
- * first unscored one is never shown, so none is skipped.
+ * the baseline is open, which of its visions (`against`). Under `/fullscreen` one design (`show`
+ * names which) takes the whole window, or keeps the shape of the phone or tablet it is viewed at,
+ * and the tools and the scoring float over it. Without a width the build fits the screen (the phone
+ * build on a phone). A group past the first unscored one is never shown, so none is skipped.
  */
 export const Route = createFileRoute("/evaluate/$round")({
   validateSearch: (
@@ -119,6 +119,8 @@ export const Route = createFileRoute("/evaluate/$round")({
 /** The gap around the floating tools, and the room the toolbar takes above the design. */
 const GAP = 12
 const TOOLBAR = 64
+/** The space kept around a phone or a tablet in full screen, in CSS pixels. */
+const DEVICE_EDGE = 16
 /**
  * How much of the panel shows on a phone while it is folded down: the group, its stars and its
  * comparison.
@@ -173,7 +175,7 @@ function EvaluatePage() {
   // In full screen the design has the window to itself until the tools or the scoring are opened.
   const [toolsOpen, setToolsOpen] = useState(false)
   const [scoring, setScoring] = useState(false)
-  const floating = useFloating({ x: 0.5, y: 1 }, () => setToolsOpen((open) => !open))
+  const floating = useFloating({ x: 1, y: 1 }, () => setToolsOpen((open) => !open))
   const [panelOpen, setPanelOpen] = useState(true)
   const [sheetUp, setSheetUp] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
@@ -205,13 +207,16 @@ function EvaluatePage() {
   const terminal = isTerminal(type)
   // Without a chosen width the build that fits the screen is shown at its real scale; a terminal is
   // shown at the size its type opens at.
-  const frameWidth = terminal
+  const chosenWidth = terminal
     ? sizeOf(type, search.width).width
-    : fullscreen
-      ? windowWidth
-      : (search.width ?? (wide ? 1280 : tablet ? 768 : 375))
-  // A note made in full screen also belongs to the offered width nearest to the window's, so its pin
-  // shows there too.
+    : (search.width ?? (wide ? 1280 : tablet ? 768 : 375))
+  const device: ReturnType<typeof fullscreenSize> =
+    fullscreen && !terminal
+      ? fullscreenSize(type, chosenWidth, windowWidth)
+      : { width: chosenWidth }
+  const frameWidth = device.width
+  // A note made on a design that takes the whole window also belongs to the offered width nearest to
+  // the window's, so its pin shows there too.
   const offeredWidth = fullscreen && !terminal ? nearestWidth(frameWidth) : frameWidth
   const terminalSize = sizeOf(type, search.width)
   const hints = evaluationHints(type)
@@ -496,8 +501,9 @@ function EvaluatePage() {
   // On a wide screen the panel is docked at the right and the design is centred in the room left
   // beside it (scaled down when that is narrower than the design); below that the panel is a sheet
   // under the design, whose room ends above the part of the sheet that shows.
+  const edge = device.height === undefined ? 0 : DEVICE_EDGE
   const insets = fullscreen
-    ? { top: 0, right: 0, bottom: 0, left: 0 }
+    ? { top: edge, right: edge, bottom: edge, left: edge }
     : wide
       ? { top: TOOLBAR, right: panelOpen ? PANEL + GAP * 2 : GAP, bottom: GAP, left: GAP }
       : { top: TOOLBAR - 6, right: 8, bottom: PEEK + 8, left: 8 }
@@ -606,9 +612,10 @@ function EvaluatePage() {
           <Stage
             panes={panes}
             width={frameWidth}
+            deviceHeight={device.height}
             insets={insets}
             stacked={!tablet}
-            bare={fullscreen}
+            bare={fullscreen && device.height === undefined}
             onScale={setScale}
           />
         )}
@@ -693,19 +700,13 @@ function EvaluatePage() {
               vision={search.vision}
               onGo={goVision}
             />
-            <span
-              aria-hidden
-              className={cn(
-                "h-5 w-px shrink-0 bg-line max-sm:hidden",
-                fullscreen && !terminal && "hidden",
-              )}
-            />
+            <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />
             <SizePicker
               type={type}
               label={terminal ? "Size" : "Width"}
-              width={frameWidth}
+              width={chosenWidth}
               onWidth={(width) => go({ width })}
-              className={cn("shrink-0", fullscreen && !terminal && "hidden")}
+              className={cn("shrink-0", fullscreen && !terminal && "max-sm:hidden")}
             />
             <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />
             <Segmented
