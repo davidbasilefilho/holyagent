@@ -100,9 +100,11 @@ describe.skipIf(browser === undefined || agent === undefined)(
   "the annotation script in a design",
   () => {
     let instance: Browser
-    beforeAll(() => {
+    // A busy machine can take longer than one test may to open a cold browser's first page.
+    beforeAll(async () => {
       instance = browser as Browser
-    })
+      await (await open(instance)).close()
+    }, 60_000)
     afterAll(() => browser?.close())
 
     test("handles no gesture until annotating is turned on", async () => {
