@@ -151,6 +151,7 @@ function EvaluatePage() {
   // The saved note opened from its pin; it stays while its popover folds away.
   const [saved, setSaved] = useState<{ note: NoteRow; at: Anchor } | undefined>(undefined)
   const [savedOpen, setSavedOpen] = useState(false)
+  const [scale, setScale] = useState(1)
   // Where the design in view is scrolled to, so a baseline opened later starts at the same place.
   const scrolled = useRef({ x: 0, y: 0 })
 
@@ -347,20 +348,18 @@ function EvaluatePage() {
     setSavedOpen(true)
   }
 
-  /** A point of the design's own viewport, or a square there, as an anchor on the page. */
+  /** A point of the design's own viewport, or a square of the screen there, as an anchor. */
   const placeOfFrame = (at: { readonly x: number; readonly y: number }, size = 0): Anchor => {
     const rect = frame.ref.current?.getBoundingClientRect()
-    const scale = rect === undefined ? 1 : rect.width / frameWidth
-    return boxAnchor(
-      (rect?.left ?? 0) + at.x * scale,
-      (rect?.top ?? 0) + at.y * scale,
-      size * scale,
-    )
+    const drawn = rect === undefined ? 1 : rect.width / frameWidth
+    return boxAnchor((rect?.left ?? 0) + at.x * drawn, (rect?.top ?? 0) + at.y * drawn, size)
   }
 
   const frame = useFrame({
     marks,
     annotating,
+    reading: !canWrite,
+    scale,
     onPin: (noteId, at) => openPin(noteId, placeOfFrame(at, PIN_PX)),
     onPick: (pick: Pick) => beginNote(pick, placeOfFrame(pick.anchor)),
     onEscape: () => {
@@ -525,7 +524,13 @@ function EvaluatePage() {
             }
           />
         ) : (
-          <Stage panes={panes} width={frameWidth} insets={insets} stacked={!tablet} />
+          <Stage
+            panes={panes}
+            width={frameWidth}
+            insets={insets}
+            stacked={!tablet}
+            onScale={setScale}
+          />
         )}
       </ViewTransition>
 

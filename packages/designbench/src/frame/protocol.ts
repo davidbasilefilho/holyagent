@@ -64,10 +64,11 @@ export const markBox = (mark: Mark, found: Box | undefined): Box | undefined => 
 
 /**
  * What the page tells the design: the saved notes to draw, to drop the picked box once the note is
- * saved or dismissed, to scroll to where the other design in a side-by-side comparison is, and to
- * switch annotating on or off. A design starts with annotating off, so it is used as it is until
- * the page turns it on; the baseline beside the design being evaluated is only looked at and is
- * never turned on.
+ * saved or dismissed, to scroll to where the other design in a side-by-side comparison is, how much
+ * the page scales it down (so pins and names are drawn at one size on the screen), and to switch
+ * annotating on or off. A design starts with annotating off, so it is used as it is until the page
+ * turns it on, and with `reading` its pins open but nothing is picked; the baseline beside the
+ * design being evaluated is only looked at and is never turned on.
  */
 export type ToFrame =
   | {
@@ -82,7 +83,14 @@ export type ToFrame =
       readonly x: number
       readonly y: number
     }
-  | { readonly channel: typeof CHANNEL; readonly type: "annotate"; readonly on: boolean }
+  | { readonly channel: typeof CHANNEL; readonly type: "scale"; readonly scale: number }
+  | {
+      readonly channel: typeof CHANNEL
+      readonly type: "annotate"
+      readonly on: boolean
+      /** On for someone who reads the notes and writes none. */
+      readonly reading?: boolean
+    }
 
 /** What the design tells the page. */
 export type FromFrame =
@@ -157,16 +165,17 @@ export const isFromFrame = (data: unknown): data is FromFrame => {
 }
 
 /**
- * Whether a message is one of the page's, by its channel and type; `annotate` also needs its
- * switch.
+ * Whether a message is one of the page's, by its channel and type; `annotate` also needs its switch
+ * and `scale` a positive number.
  */
 export const isToFrame = (data: unknown): data is ToFrame => {
   if (!isRecord(data) || data["channel"] !== CHANNEL) return false
   if (data["type"] === "annotate") return typeof data["on"] === "boolean"
+  if (data["type"] === "scale") return isNumber(data["scale"]) && data["scale"] > 0
   return data["type"] === "marks" || data["type"] === "clear" || data["type"] === "scroll"
 }
 
-/** The size of a saved note's pin on the design, in pixels of the frame. */
+/** The size of a saved note's pin, in pixels of the screen at any scale of the design. */
 export const PIN_PX = 24
 
 /** How long a press is held before it annotates instead of using the design. */
@@ -174,6 +183,24 @@ export const HOLD_MS = 420
 
 /** How far a press moves before it draws an area instead of picking a component. */
 export const DRAG_PX = 6
+
+/**
+ * How far outside a component its own hit area may reach, in pixels. A small control often takes
+ * presses a little around what is drawn, and is still what the pointer means there; further away (a
+ * link stretched over a card) the pointer means whatever is drawn under it.
+ */
+export const HIT_SLACK = 12
+
+/** Whether a point is on a box or within `slack` pixels of it. */
+export const near = (
+  box: Box,
+  point: { readonly x: number; readonly y: number },
+  slack: number,
+): boolean =>
+  point.x >= box.x - slack &&
+  point.x <= box.x + box.width + slack &&
+  point.y >= box.y - slack &&
+  point.y <= box.y + box.height + slack
 
 /** The button of a right click, the one that also asks for the browser's menu. */
 export const SECONDARY = 2

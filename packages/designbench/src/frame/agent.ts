@@ -5,11 +5,13 @@ import {
   CHANNEL,
   DRAG_PX,
   drawsAreaOnDrag,
+  HIT_SLACK,
   HOLD_MS,
   isToFrame,
   kindLabel,
   kindOf,
   markBox,
+  near,
   patternOf,
   picksOnMenu,
   picksOnRelease,
@@ -60,16 +62,20 @@ const host = document.createElement("designbench-layer")
 const root = host.attachShadow({ mode: "closed" })
 root.innerHTML = `<style>
   :host { all: initial; position: absolute; inset: 0 auto auto 0; z-index: 2147483647; pointer-events: none; }
-  .box { position: absolute; box-sizing: border-box; border: 2px solid ${ACCENT}; border-radius: 4px;
-    background: color-mix(in srgb, ${ACCENT} 10%, transparent); transition: all 120ms cubic-bezier(.2,.8,.2,1); }
-  .box[hidden] { display: none; }
-  .chip { position: absolute; left: -2px; top: -26px; padding: 2px 8px; border-radius: 6px; white-space: nowrap;
-    background: ${ACCENT}; color: #fff; font: 600 12px/20px system-ui, sans-serif; }
-  .mark { position: absolute; box-sizing: border-box; border: 2px dashed ${ACCENT}; border-radius: 4px; }
-  .pin { position: absolute; left: -12px; top: -12px; width: ${PIN_PX}px; height: ${PIN_PX}px; border-radius: 12px; display: grid; border: 0; padding: 0;
-    place-items: center; background: ${ACCENT}; color: #fff; font: 700 12px/1 system-ui, sans-serif;
+  /* --k undoes the scale the page draws the design at, so what is drawn here keeps its size on the screen. */
+  .box { position: absolute; box-sizing: border-box; border: calc(2px * var(--k, 1)) solid ${ACCENT}; border-radius: calc(4px * var(--k, 1));
+    background: color-mix(in srgb, ${ACCENT} 16%, transparent); box-shadow: 0 0 0 calc(1.5px * var(--k, 1)) #fff; }
+  .box.page { background: none; box-shadow: none; }
+  .box.large { background: color-mix(in srgb, ${ACCENT} 6%, transparent); }
+  .box[hidden], .chip[hidden] { display: none; }
+  .chip { position: absolute; box-sizing: border-box; padding: calc(2px * var(--k, 1)) calc(8px * var(--k, 1)); border-radius: calc(6px * var(--k, 1));
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: ${ACCENT}; color: #fff;
+    font: 600 calc(12px * var(--k, 1))/calc(20px * var(--k, 1)) system-ui, sans-serif; box-shadow: 0 0 0 calc(1.5px * var(--k, 1)) #fff; }
+  .mark { position: absolute; box-sizing: border-box; border: calc(2px * var(--k, 1)) dashed ${ACCENT}; border-radius: calc(4px * var(--k, 1)); }
+  .pin { position: absolute; left: calc(-12px * var(--k, 1)); top: calc(-12px * var(--k, 1)); width: calc(${PIN_PX}px * var(--k, 1)); height: calc(${PIN_PX}px * var(--k, 1)); border-radius: 50%; display: grid; border: 0; padding: 0;
+    place-items: center; background: ${ACCENT}; color: #fff; font: 700 calc(12px * var(--k, 1))/1 system-ui, sans-serif;
     box-shadow: 0 2px 6px rgb(0 0 0 / .3); }
-  .corner { position: fixed; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .corner { position: fixed; left: calc(12px * var(--k, 1)); bottom: calc(12px * var(--k, 1)); display: flex; flex-wrap: wrap; gap: calc(6px * var(--k, 1)); }
   .corner .pin { position: static; }
   .marks.on .pin { pointer-events: auto; cursor: pointer; }
   .pin:hover { filter: brightness(1.15); } .pin:active { filter: brightness(.9); }
@@ -80,11 +86,11 @@ root.innerHTML = `<style>
   .ring.armed { opacity: 1; transform: scale(.55); transition: transform 160ms cubic-bezier(.16,1,.3,1); }
   @keyframes hold { to { opacity: 1; transform: scale(1); } }
   @media (prefers-reduced-motion: reduce) {
-    .box { transition: none; } .ring.on { animation: none; opacity: 1; transform: none; }
+    .ring.on { animation: none; opacity: 1; transform: none; }
   }
-</style><div class="marks"></div><div class="box" hidden><span class="chip"></span></div><div class="ring"></div>`
+</style><div class="marks"></div><div class="box" hidden></div><div class="chip" hidden></div><div class="ring"></div>`
 const hover = root.querySelector<HTMLDivElement>(".box")
-const chip = root.querySelector<HTMLSpanElement>(".chip")
+const chip = root.querySelector<HTMLDivElement>(".chip")
 const marksLayer = root.querySelector<HTMLDivElement>(".marks")
 const ring = root.querySelector<HTMLDivElement>(".ring")
 
@@ -95,11 +101,78 @@ let holding = false
 // while off, no gesture, key or menu of the design's is handled here. The baseline shown beside the
 // design is never turned on.
 let annotating = false
+// Annotating by someone who may write; a reader's opens pins and picks nothing.
+let noting = false
+// Where a mouse or a pen is over the design, for the preview of what it would pick.
+let pointer: { readonly x: number; readonly y: number } | undefined
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight })
 
+const INLINE = new Set(["SPAN", "STRONG", "EM", "B", "I", "SMALL", "MARK", "SUB", "SUP", "BR"])
+
+const hasInk = (color: string): boolean => color !== "transparent" && !/[,/]\s*0\)$/.test(color)
+
+/** Whether an element draws something of its own: a fill, a picture, an edge or a shadow. */
+const isPainted = (element: Element): boolean => {
+  const style = getComputedStyle(element)
+  return (
+    hasInk(style.backgroundColor) ||
+    style.backgroundImage !== "none" ||
+    style.boxShadow !== "none" ||
+    (["Top", "Right", "Bottom", "Left"] as const).some(
+      (side) =>
+        Number.parseFloat(style[`border${side}Width`]) > 0 && hasInk(style[`border${side}Color`]),
+    )
+  )
+}
+
+const hasText = (element: Element): boolean => (element.textContent ?? "").trim() !== ""
+
+/** The box of an element, or of its words alone when nothing is drawn around them. */
+const drawnRect = (element: Element): DOMRect => {
+  const own = element.getBoundingClientRect()
+  const wordsOnly =
+    [...element.children].every((child) => INLINE.has(child.tagName)) &&
+    hasText(element) &&
+    !isPainted(element)
+  if (!wordsOnly) return own
+  const range = document.createRange()
+  range.selectNodeContents(element)
+  const words = range.getBoundingClientRect()
+  return words.width === 0 || words.height === 0 ? own : words
+}
+
+/**
+ * The box a person sees as the component, in the frame's viewport. Text with nothing drawn around
+ * it is as wide as its words, not as the column it sits in, and what a scrolling container cuts off
+ * is left out.
+ */
+const seenRect = (element: Element): DOMRect => {
+  const { left, top, right, bottom } = drawnRect(element)
+  const seen = { left, top, right, bottom }
+  for (
+    let parent = element.parentElement;
+    parent !== null && parent !== document.body;
+    parent = parent.parentElement
+  ) {
+    const { overflowX, overflowY } = getComputedStyle(parent)
+    if (overflowX === "visible" && overflowY === "visible") continue
+    const cut = parent.getBoundingClientRect()
+    seen.left = Math.max(seen.left, cut.left)
+    seen.top = Math.max(seen.top, cut.top)
+    seen.right = Math.min(seen.right, cut.right)
+    seen.bottom = Math.min(seen.bottom, cut.bottom)
+  }
+  return new DOMRect(
+    seen.left,
+    seen.top,
+    Math.max(0, seen.right - seen.left),
+    Math.max(0, seen.bottom - seen.top),
+  )
+}
+
 const documentBox = (element: Element): Box => {
-  const rect = element.getBoundingClientRect()
+  const rect = seenRect(element)
   return {
     x: Math.round(rect.left + window.scrollX),
     y: Math.round(rect.top + window.scrollY),
@@ -107,8 +180,14 @@ const documentBox = (element: Element): Box => {
     height: Math.round(rect.height),
   }
 }
+/** The largest side of a picture that is an icon and not a chart or a drawing, in pixels. */
+const ICON_PX = 64
 
-const INLINE = new Set(["SPAN", "STRONG", "EM", "B", "I", "SMALL", "MARK", "SUB", "SUP", "BR"])
+const isIcon = (svg: Element): boolean => {
+  const { width, height } = svg.getBoundingClientRect()
+  return Math.max(width, height) <= ICON_PX
+}
+
 const INTERACTIVE =
   "a,button,input,select,textarea,label,summary,[role=button],[role=tab],[role=link]"
 // What keeps its own drag: a press that starts here and moves is the design's, not an area.
@@ -123,32 +202,66 @@ const componentAt = (target: EventTarget | null): Element | null => {
   if (target === document.documentElement || target === document.body) return null
   const interactive = target.closest(INTERACTIVE)
   if (interactive !== null) return interactive
+  // An icon is one thing; in a chart or a drawing each shape is.
   const svg = target.closest("svg")
-  if (svg !== null) return svg
+  if (svg !== null) return isIcon(svg) ? svg : target
   let element: Element = target
   while (INLINE.has(element.tagName) && element.parentElement !== null)
     element = element.parentElement
   return element === document.body ? null : element
 }
 
+/** What an element shows by itself, so a pointer over it means it and not what is under it. */
+const isSeen = (element: Element): boolean =>
+  element.childElementCount > 0 ||
+  hasText(element) ||
+  !(element instanceof HTMLElement) ||
+  element.matches(`${INTERACTIVE},img,picture,canvas,video,audio,iframe,progress,meter,hr`) ||
+  isPainted(element)
+
+/**
+ * The component a person means at a point, which the preview shows and the pick takes. An empty,
+ * invisible layer over the design is looked through, and a component is meant only on what is seen
+ * of it, or just beside it; elsewhere in its reach the point means what contains it.
+ */
+const componentAtPoint = (x: number, y: number): Element | null => {
+  const top = document
+    .elementsFromPoint(x, y)
+    .find((element) => element !== host && isSeen(element))
+  let element = componentAt(top ?? null)
+  while (element !== null && !near(seenRect(element), { x, y }, HIT_SLACK)) {
+    const parent: Element | null = element.parentElement
+    element = parent === document.body || parent === document.documentElement ? null : parent
+  }
+  return element
+}
+
 const looksLikeCard = (element: Element): boolean => {
   if (element.tagName === "ARTICLE") return true
-  const style = getComputedStyle(element)
-  const framed = style.boxShadow !== "none" || style.borderStyle !== "none"
   const siblings = element.parentElement?.children ?? []
   const alike = [...siblings].filter(
     (sibling) => sibling !== element && sibling.className === element.className,
   )
+  const style = getComputedStyle(element)
+  const framed = style.boxShadow !== "none" || style.borderStyle !== "none"
   return framed && element.className !== "" && alike.length >= 2
 }
 
+const patternAt = (element: Element): string =>
+  element.tagName.toLowerCase() === "svg" && !isIcon(element)
+    ? "image"
+    : patternOf(element.tagName, element.getAttribute("role"), looksLikeCard(element))
+
 const nameOf = (element: Element): string => {
-  const pattern = patternOf(element.tagName, element.getAttribute("role"), looksLikeCard(element))
+  const pattern = patternAt(element)
   const label =
     element.getAttribute("aria-label") ??
     element.getAttribute("alt") ??
     element.querySelector("h1,h2,h3,h4,h5,h6")?.textContent ??
-    (element instanceof HTMLElement ? element.innerText : element.textContent) ??
+    // The texts of a drawing run into one another, so only its title names it.
+    (element instanceof HTMLElement
+      ? element.innerText
+      : element.querySelector("title")?.textContent) ??
     ""
   const words = label.replaceAll(/\s+/g, " ").trim()
   const short = words.length > 40 ? `${words.slice(0, 39)}…` : words
@@ -176,20 +289,48 @@ const selectorOf = (element: Element): string => {
   return ["body", ...parts].join(" > ")
 }
 
-const showBox = (box: Box, label: string) => {
+/**
+ * Draws the box of what would be noted, or is being noted, with its name on a chip: above the box,
+ * else under it, else inside its top edge, and never past the design's sides.
+ */
+const showBox = (box: Box, label: string, page = false) => {
   if (hover === null || chip === null) return
   hover.hidden = false
+  hover.classList.toggle("page", page)
+  // A tint over much of the design would hide what is being judged.
+  const { width, height } = viewport()
+  hover.classList.toggle("large", box.width * box.height > (width * height) / 5)
   Object.assign(hover.style, {
     left: `${box.x}px`,
     top: `${box.y}px`,
     width: `${box.width}px`,
     height: `${box.height}px`,
   })
+  const view = {
+    left: window.scrollX,
+    top: window.scrollY,
+    width: document.documentElement.clientWidth,
+    bottom: window.scrollY + window.innerHeight,
+  }
+  chip.hidden = false
   chip.textContent = label
+  chip.style.maxWidth = `${view.width}px`
+  const gap = 4
+  const above = box.y - chip.offsetHeight - gap
+  const below = box.y + box.height + gap
+  const top =
+    above >= view.top
+      ? above
+      : below + chip.offsetHeight <= view.bottom
+        ? below
+        : Math.max(box.y, view.top) + gap
+  chip.style.top = `${top}px`
+  chip.style.left = `${Math.max(view.left, Math.min(page ? box.x + gap : box.x, view.left + view.width - chip.offsetWidth))}px`
 }
 
 const hideBox = () => {
   if (hover !== null) hover.hidden = true
+  if (chip !== null) chip.hidden = true
 }
 
 const pageBox = (): Box => ({
@@ -199,23 +340,20 @@ const pageBox = (): Box => ({
   height: window.innerHeight,
 })
 
-/** What the pointer is over right now, as the gesture would pick it without dragging. */
-const describe = (target: EventTarget | null) => {
-  const element = componentAt(target)
+const describe = (element: Element | null) => {
   const box = element === null ? null : documentBox(element)
-  const kind = kindOf(false, box, viewport())
-  return { element, box, kind }
+  return { box, kind: kindOf(false, box, viewport()) }
 }
 
-const pickAt = (target: EventTarget | null, x: number, y: number): Pick => {
-  const { element, box, kind } = describe(target)
+const pickOf = (element: Element | null, x: number, y: number): Pick => {
+  const { box, kind } = describe(element)
   if (kind === "page" || element === null || box === null)
     return { kind: "page", element: "Whole page", anchor: { x, y } }
   return {
     kind: "component",
     element: nameOf(element),
     selector: selectorOf(element),
-    pattern: patternOf(element.tagName, element.getAttribute("role"), looksLikeCard(element)),
+    pattern: patternAt(element),
     region: box,
     anchor: { x, y },
   }
@@ -237,6 +375,8 @@ interface Press {
   readonly x: number
   readonly y: number
   readonly target: EventTarget | null
+  /** The component the press began on, which a hold or a right click picks. */
+  readonly component: Element | null
   armed: boolean
   dragged: boolean
   timers: ReadonlyArray<number>
@@ -263,10 +403,24 @@ const hideRing = () => {
   if (ring !== null) ring.className = "ring"
 }
 
-const showTarget = (target: EventTarget | null) => {
-  const { element, box, kind } = describe(target)
-  if (kind === "page" || element === null || box === null) showBox(pageBox(), "Whole page")
+const showTarget = (element: Element | null) => {
+  const { box, kind } = describe(element)
+  if (kind === "page" || element === null || box === null) showBox(pageBox(), "Whole page", true)
   else showBox(box, nameOf(element))
+}
+
+// The preview: while annotating, what is under a mouse or a pen is outlined and named before any
+// press, so it is known what a note would be on. It is drawn once per frame, and again when the
+// design scrolls or changes under a pointer that stays still.
+let previewing = 0
+const preview = () => {
+  if (previewing !== 0) return
+  previewing = window.requestAnimationFrame(() => {
+    previewing = 0
+    if (!noting || holding || press !== null) return
+    if (pointer === undefined) hideBox()
+    else showTarget(componentAtPoint(pointer.x, pointer.y))
+  })
 }
 
 const arm = (started: Press) => {
@@ -281,7 +435,7 @@ const arm = (started: Press) => {
   } catch {
     // The pointer may be gone already; the release then ends the press as it always does.
   }
-  showTarget(started.target)
+  showTarget(started.component)
 }
 
 const settle = () => {
@@ -298,14 +452,14 @@ const onLayer = (event: Event): boolean => event.target === host
 const pick = (value: Pick) => {
   holding = true
   if (value.region !== undefined) showBox(value.region, value.element)
-  else showBox(pageBox(), value.element)
+  else showBox(pageBox(), value.element, true)
   send({ type: "pick", pick: value })
 }
 
 window.addEventListener(
   "pointerdown",
   (event) => {
-    if ((event.button !== 0 && event.button !== SECONDARY) || !annotating || onLayer(event)) return
+    if ((event.button !== 0 && event.button !== SECONDARY) || !noting || onLayer(event)) return
     if (holding) {
       holding = false
       hideBox()
@@ -317,6 +471,7 @@ window.addEventListener(
       x: event.clientX,
       y: event.clientY,
       target: event.target,
+      component: componentAtPoint(event.clientX, event.clientY),
       armed: false,
       dragged: false,
       timers: [],
@@ -363,12 +518,24 @@ window.addEventListener(
       if (press.dragged) showBox(areaBetween(press, { x: event.clientX, y: event.clientY }), "Area")
       return
     }
-    if (holding || !annotating || onLayer(event)) return
-    if (event.altKey) showTarget(event.target)
-    else hideBox()
+    // A finger has no hover, a button held down is the design's own drag, and a pin is a note.
+    const hovers = event.pointerType !== "touch" && event.buttons === 0 && !onLayer(event)
+    pointer = hovers ? { x: event.clientX, y: event.clientY } : undefined
+    preview()
   },
   { capture: true },
 )
+
+window.addEventListener(
+  "pointerout",
+  (event) => {
+    if (event.relatedTarget !== null) return
+    pointer = undefined
+    preview()
+  },
+  { capture: true },
+)
+window.addEventListener("scroll", preview, { capture: true, passive: true })
 
 // A held finger must not scroll the page while it draws an area.
 window.addEventListener(
@@ -409,14 +576,14 @@ window.addEventListener(
             region: areaBetween(ended, { x: event.clientX, y: event.clientY }),
             anchor: { x: event.clientX, y: event.clientY },
           }
-        : pickAt(ended.target, event.clientX, event.clientY),
+        : pickOf(ended.component, event.clientX, event.clientY),
     )
   },
   { capture: true },
 )
 
 window.addEventListener("pointercancel", () => {
-  if (annotating && press?.armed !== true) settle()
+  if (noting && press?.armed !== true) settle()
 })
 
 window.addEventListener(
@@ -453,17 +620,17 @@ window.addEventListener(
 window.addEventListener(
   "contextmenu",
   (event) => {
-    if (!annotating) return
+    if (!noting) return
     event.preventDefault()
     if (onLayer(event) || !picksOnMenu(event.button) || press?.armed === true) return
     settle()
-    pick(pickAt(event.target, event.clientX, event.clientY))
+    pick(pickOf(componentAtPoint(event.clientX, event.clientY), event.clientX, event.clientY))
   },
   { capture: true },
 )
 
 window.addEventListener("keydown", (event) => {
-  if (!annotating) return
+  if (!noting) return
   if (event.key === "Escape") {
     holding = false
     hideBox()
@@ -478,14 +645,11 @@ window.addEventListener("keydown", (event) => {
       return
     }
     const rect = focused.getBoundingClientRect()
-    pick(pickAt(focused, rect.left + rect.width / 2, rect.bottom))
+    pick(pickOf(componentAt(focused), rect.left + rect.width / 2, rect.bottom))
   }
 })
 window.addEventListener("keyup", (event) => {
-  if (annotating && event.key === "Alt") {
-    document.documentElement.style.cursor = ""
-    if (!holding) hideBox()
-  }
+  if (noting && event.key === "Alt") document.documentElement.style.cursor = ""
 })
 
 // ---- Saved notes ----
@@ -558,9 +722,10 @@ window.addEventListener("message", (event) => {
   }
   if (message.type === "annotate") {
     annotating = message.on
+    noting = message.on && message.reading !== true
     marksLayer?.classList.toggle("on", annotating)
     drawMarks()
-    if (!annotating) {
+    if (!noting) {
       // Hand the design back as it was: no pick waits, no press counts, no crosshair stays.
       holding = false
       swallowClick = false
@@ -568,6 +733,7 @@ window.addEventListener("message", (event) => {
       hideBox()
     }
   }
+  if (message.type === "scale") host.style.setProperty("--k", String(1 / message.scale))
   if (message.type === "scroll") {
     // The page asks for the position the other design is at; the scroll this causes is not sent
     // back, or the two would chase each other.
@@ -612,6 +778,7 @@ new MutationObserver((records) => {
   redraw = requestAnimationFrame(() => {
     redraw = 0
     drawMarks()
+    preview()
   })
 }).observe(document.documentElement, {
   subtree: true,

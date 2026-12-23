@@ -35,8 +35,23 @@ interface Seen {
 declare global {
   interface Window {
     __seen: Seen
+    __drawn: () =>
+      | { x: number; y: number; width: number; height: number; label: string }
+      | undefined
   }
 }
+
+const CATCH_LAYER = `const attach = Element.prototype.attachShadow
+Element.prototype.attachShadow = function (init) {
+  const root = attach.call(this, init)
+  window.__drawn = () => {
+    const box = root.querySelector(".box")
+    if (box.hidden) return undefined
+    const { x, y, width, height } = box.getBoundingClientRect()
+    return { x, y, width, height, label: root.querySelector(".chip").textContent }
+  }
+  return root
+}`
 
 /** A page running the script, with a record of what the script sent and what the design received. */
 const open = async (instance: Browser): Promise<Page> => {
@@ -55,6 +70,8 @@ const open = async (instance: Browser): Promise<Page> => {
     )
     document.getElementById("app")?.addEventListener("click", () => (window.__seen.clicks += 1))
   }, CHANNEL)
+  // The script's layer is a closed shadow root, so it is caught as it is made to read the preview.
+  await page.addScriptTag({ content: CATCH_LAYER })
   await page.addScriptTag({ content: agent ?? "" })
   return page
 }
@@ -132,6 +149,69 @@ describe.skipIf(browser === undefined || agent === undefined)(
       expect(result.menus).toEqual([false])
       expect(result.clicks).toBe(1)
       expect(result.messages).toEqual([])
+      await page.close()
+    })
+
+    test("previews under the pointer what a pick there would note, and only while it is on", async () => {
+      const page = await open(instance)
+      await page.evaluate(() => {
+        document.body.insertAdjacentHTML(
+          "beforeend",
+          `<p id="words" style="position:absolute;left:20px;top:300px;width:600px;margin:0">Short</p>
+           <div id="veil" style="position:absolute;inset:0"></div>`,
+        )
+      })
+      const outlined = () => page.evaluate(() => window.__drawn())
+      await page.mouse.move(400, 200)
+      await page.waitForTimeout(60)
+      expect(await outlined()).toBeUndefined()
+      await tell(page, { type: "annotate", on: true })
+      // The empty layer over the design is looked through.
+      await page.mouse.move(410, 200)
+      await page.waitForTimeout(60)
+      expect(await outlined()).toMatchObject({ x: 300, y: 120, width: 300, height: 160 })
+      // Text is as wide as its words, and beside them the pointer means the page.
+      await page.mouse.move(30, 308)
+      await page.waitForTimeout(60)
+      expect((await outlined())?.width).toBeLessThan(80)
+      await page.mouse.move(400, 308)
+      await page.waitForTimeout(60)
+      expect((await outlined())?.label).toBe("Whole page")
+      await page.mouse.click(410, 200, { button: "right" })
+      expect((await seen(page, 1)).messages).toMatchObject([
+        { pick: { selector: "#card", region: { x: 300, y: 120, width: 300, height: 160 } } },
+      ])
+      await page.close()
+    })
+
+    test("previews only what a scrolling container shows, and each shape of a drawing", async () => {
+      const page = await open(instance)
+      await page.evaluate(() =>
+        document.body.insertAdjacentHTML(
+          "beforeend",
+          `<div style="position:absolute;left:20px;top:100px;width:200px;height:100px;overflow:auto">
+             <ul id="long" style="margin:0;height:900px;background:#ddd"><li>One</li></ul></div>
+           <svg style="position:absolute;left:640px;top:100px" width="200" height="200">
+             <rect id="bar" x="20" y="20" width="40" height="150" /><text x="80" y="60">8</text></svg>`,
+        ),
+      )
+      await tell(page, { type: "annotate", on: true })
+      await page.mouse.move(100, 170)
+      await page.waitForTimeout(60)
+      expect(await page.evaluate(() => window.__drawn())).toMatchObject({ y: 100, height: 100 })
+      await page.mouse.move(680, 200)
+      await page.waitForTimeout(60)
+      expect(await page.evaluate(() => window.__drawn())).toMatchObject({ x: 660, width: 40 })
+      await page.close()
+    })
+
+    test("picks nothing for a reader, whose pins still open", async () => {
+      const page = await open(instance)
+      await tell(page, { type: "marks", marks: [{ id: "n1", label: "1", selector: "#card" }] })
+      await tell(page, { type: "annotate", on: true, reading: true })
+      await page.mouse.click(450, 200, { button: "right" })
+      await page.mouse.click(300, 120)
+      expect((await seen(page, 1)).messages.map((message) => message.type)).toEqual(["pin"])
       await page.close()
     })
 

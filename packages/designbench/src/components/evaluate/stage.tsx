@@ -32,6 +32,8 @@ export const useFrame = ({
   onReady,
   onPin,
   annotating = false,
+  reading = false,
+  scale = 1,
 }: {
   readonly marks: ReadonlyArray<Mark>
   readonly onPick: (pick: Pick) => void
@@ -41,6 +43,10 @@ export const useFrame = ({
   /** Called with the saved note whose pin was clicked and where it is, in the frame's viewport. */
   readonly onPin?: (id: string, at: { readonly x: number; readonly y: number }) => void
   readonly annotating?: boolean
+  /** Whether the person only reads the notes: pins open and nothing is picked. */
+  readonly reading?: boolean
+  /** How much the stage scales the design down, so its pins keep one size on the screen. */
+  readonly scale?: number
 }) => {
   const ref = useRef<HTMLIFrameElement | null>(null)
   const [loads, setLoads] = useState(0)
@@ -68,10 +74,14 @@ export const useFrame = ({
 
   useEffect(() => {
     ref.current?.contentWindow?.postMessage(
-      { type: "annotate", on: annotating, channel: CHANNEL },
+      { type: "annotate", on: annotating, reading, channel: CHANNEL },
       "*",
     )
-  }, [annotating, loads])
+  }, [annotating, reading, loads])
+
+  useEffect(() => {
+    ref.current?.contentWindow?.postMessage({ type: "scale", scale, channel: CHANNEL }, "*")
+  }, [scale, loads])
 
   useEffect(() => {
     ref.current?.contentWindow?.postMessage({ type: "marks", marks, channel: CHANNEL }, "*")
@@ -110,12 +120,15 @@ export function Stage({
   width,
   insets,
   stacked = false,
+  onScale,
 }: {
   readonly panes: ReadonlyArray<Pane>
   readonly width: number
   readonly insets: Insets
   /** Stack the designs instead of setting them side by side, for a room that is narrow. */
   readonly stacked?: boolean
+  /** Called with the scale the designs are drawn at, each time it changes. */
+  readonly onScale?: (scale: number) => void
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null)
   const [room, setRoom] = useState({ width: 0, height: 0 })
@@ -139,6 +152,9 @@ export function Stage({
   const freeHeight = Math.max(0, room.height - insets.top - insets.bottom)
   const across = side ? count * width + (count - 1) * BETWEEN : width
   const scale = freeWidth === 0 ? 1 : Math.min(1, freeWidth / across)
+  useEffect(() => {
+    if (scale > 0) onScale?.(scale)
+  }, [scale, onScale])
   // A stacked room shares its height between the designs; otherwise one design takes all of it.
   const rows = stacked ? count : 1
   const paneHeight = Math.max(0, (freeHeight - (rows - 1) * BETWEEN) / rows - label)
