@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
+import { chooseForm } from "@holyagent/core/setup/form.ts"
 import { Effect, Layer, Option } from "effect"
 
 import { PiProbeTransport } from "../../core/src/setup/pi-host.ts"
 import { PiRegistrationReview } from "../../core/src/setup/pi-install.ts"
-import { chooseForm } from "../src/setup/form.ts"
 import { Shell } from "../src/setup/shell.ts"
 import { runInteractive, tuiFallbackReason } from "../src/setup/tui/session.ts"
 import type { SetupTuiModule, TuiInput } from "../src/setup/tui/types.ts"

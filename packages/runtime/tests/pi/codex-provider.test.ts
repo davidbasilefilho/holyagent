@@ -1,13 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
-import { Effect, Schema } from "effect"
-
-import { piPackages } from "../../src/config/packages.ts"
-import { Config, KIMI_ROUTES, PROVIDER_ROUTES } from "../../src/config/schema.ts"
-import { RoleTask, routeFor } from "../../src/domain/route.ts"
-import { checkModelCatalog } from "../../src/pi/catalog.ts"
-import { APPLY_PATCH_TOOL } from "../../src/pi/codex/apply-patch.ts"
-import { ASTRA, CODEX_ROUTES, LUNA, SOL, TERRA } from "../../src/pi/codex/routes.ts"
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { Config, KIMI_ROUTES, PROVIDER_ROUTES } from "@holyagent/core/config/schema.ts"
+import { RoleTask, routeFor } from "@holyagent/core/domain/route.ts"
+import { ASTRA, CODEX_ROUTES, LUNA, SOL, TERRA } from "@holyagent/core/pi/codex/routes.ts"
 import {
   providerEnv,
   providerProfile,
@@ -16,9 +12,13 @@ import {
   routedModels,
   routeModel,
   webChoice,
-} from "../../src/pi/provider.ts"
+} from "@holyagent/core/pi/provider.ts"
+import { toolArgs, toolSettings } from "@holyagent/core/pi/tools.ts"
+import { Effect, Schema } from "effect"
+
+import { checkModelCatalog } from "../../src/pi/catalog.ts"
+import { APPLY_PATCH_TOOL } from "../../src/pi/codex/apply-patch.ts"
 import { type CommandRunner, providerReadiness } from "../../src/pi/readiness.ts"
-import { toolArgs, toolSettings } from "../../src/pi/tools.ts"
 import { DEFAULT_CONFIG } from "../config/defaults.ts"
 
 const decode = (value: unknown) =>

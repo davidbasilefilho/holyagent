@@ -4,9 +4,9 @@ import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, sep } from "node:path"
 
+import { BROWSER_USE_MCP_SERVER, CHROMIUM_FIX } from "@holyagent/core/config/capabilities.ts"
 import { Effect } from "effect"
 
-import { BROWSER_USE_MCP_SERVER, CHROMIUM_FIX } from "../../src/config/capabilities.ts"
 import {
   BrowserLaunchFailed,
   type BrowserServerOptions,

@@ -12567,11 +12567,76 @@ var init_platform = __esm(() => {
   init_process2();
 });
 
-var Usage;
-var init_usage = __esm(() => {
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "fs";
+import { dirname as dirname4 } from "path";
+var AtomicWriteFailed, writeFileAtomic = (file, text, options = {}) => {
+  const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}${options.suffix ?? ""}`;
+  const step = (run) => try_2({
+    try: run,
+    catch: (cause) => new AtomicWriteFailed({
+      path: file,
+      detail: cause instanceof Error ? cause.message : String(cause),
+      cause
+    })
+  });
+  return step(() => {
+    mkdirSync(dirname4(file), {
+      recursive: true,
+      ...options.folderMode === undefined ? {} : { mode: options.folderMode }
+    });
+    writeFileSync(temporary, text, {
+      flag: "wx",
+      ...options.mode === undefined ? {} : { mode: options.mode }
+    });
+  }).pipe(andThen2(step(() => renameSync(temporary, file))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
+};
+var init_atomic_file = __esm(() => {
   init_dist2();
-  Usage = class Usage extends TaggedError2("Usage") {
+  AtomicWriteFailed = class AtomicWriteFailed extends TaggedError2("AtomicWriteFailed") {
+    get message() {
+      return `cannot write ${this.path}: ${this.detail}`;
+    }
   };
+});
+
+var StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly;
+var init_errors = __esm(() => {
+  init_dist2();
+  StateIo = class StateIo extends TaggedError2("StateIo") {
+    get message() {
+      return `State I/O failed for ${this.path}: ${String(this.cause)}`;
+    }
+  };
+  CorruptRecord = class CorruptRecord extends TaggedError2("CorruptRecord") {
+    get message() {
+      return `${this.path} is not a valid state file: ${this.reason}`;
+    }
+  };
+  StateLocked = class StateLocked extends TaggedError2("StateLocked") {
+    get message() {
+      return `State is locked by another process. If none is running, delete ${this.lockFile}`;
+    }
+  };
+  StateModeRefused = class StateModeRefused extends TaggedError2("StateModeRefused") {
+    get message() {
+      return `The state mode stays as it is: ${this.reason}`;
+    }
+  };
+  StateConfigReadOnly = class StateConfigReadOnly extends TaggedError2("StateConfigReadOnly") {
+    get message() {
+      return `${this.where} is read-only here, so ${this.key} cannot be recorded (${this.reason}); set it where git config is writable, or choose local, which needs no record`;
+    }
+  };
+});
+
+import { readFile as readFile3 } from "fs/promises";
+var io = (path, run) => tryPromise2({ try: run, catch: (cause) => new StateIo({ path, cause }) }), hasCode = (cause, code) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === code, readText2 = (path) => io(path, () => readFile3(path, "utf8")).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(undefined))), strict, readJson2 = (schema, path) => readText2(path).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(schema), strict)(text).pipe(mapError2((error) => new CorruptRecord({ path, reason: error.message }))))), encodeJson = (schema, value) => encodeEffect(schema)(value).pipe(map5((encoded) => `${JSON.stringify(encoded, null, 2)}
+`)), commitFile = (path, content) => writeFileAtomic(path, content, { suffix: ".tmp" }).pipe(mapError2(({ cause }) => new StateIo({ path, cause })));
+var init_files2 = __esm(() => {
+  init_dist2();
+  init_atomic_file();
+  init_errors();
+  strict = { onExcessProperty: "error" };
 });
 
 var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
@@ -12732,349 +12797,6 @@ var init_route = __esm(() => {
   BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
 });
 
-var DEFAULT_CONFIG, WORKFLOW_AGENT_PREFIX = "workflow:", PI_WORKFLOW_AGENT_PREFIX = "pi-workflow:", directiveFor = (assignment, config) => {
-  const route = routeFor(assignment.roleTask);
-  return {
-    agent: agentFor(route, assignment.screen, config.screenForm),
-    model: route.model,
-    effort: route.effort
-  };
-};
-var init_directive = __esm(() => {
-  init_route();
-  DEFAULT_CONFIG = {
-    workflowsAvailable: false,
-    host: "claude"
-  };
-});
-
-var AGENT_HOSTS, CLAUDE_WORDS, PI_WORDS, CODEX_WORDS, wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS, launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
-var init_host = __esm(() => {
-  init_directive();
-  init_route();
-  AGENT_HOSTS = ["claude", "pi", "codex"];
-  CLAUDE_WORDS = {
-    workflowTool: "Workflow",
-    workflowsUnavailable: "the Workflow tool is disabled or unavailable",
-    agentTool: "Agent",
-    readTool: "Read",
-    confirmGone: "SendMessage or transcript",
-    workflowAgentPrefix: WORKFLOW_AGENT_PREFIX,
-    journal: "Workflow run's journal",
-    recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
-  };
-  PI_WORDS = {
-    workflowTool: "subagent_workflow",
-    workflowsUnavailable: "the subagent_workflow tool is disabled or unavailable",
-    agentTool: "agent",
-    readTool: "read",
-    confirmGone: "get_subagent_result or transcript",
-    workflowAgentPrefix: PI_WORKFLOW_AGENT_PREFIX,
-    journal: "workflow run's journal",
-    recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns",
-    reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
-    agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns, and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
-    launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
-  };
-  CODEX_WORDS = {
-    workflowsUnavailable: "Codex has no workflow tool",
-    agentTool: "spawn_agent",
-    readTool: "shell",
-    confirmGone: "wait_agent or transcript",
-    recordNote: "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns",
-    agentIdNote: "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
-    launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
-  };
-});
-
-var init_host2 = __esm(() => {
-  init_host();
-});
-
-var GitFailed, GitHubFailed, AgentIdentity, CloudAuthor, MessageRefused, NothingToCommit, StagedOutsideScope, RemoteMismatch, DetachedHead, VCS_REFUSED_ERRORS, VCS_HINTS;
-var init_errors = __esm(() => {
-  init_dist2();
-  GitFailed = class GitFailed extends TaggedError2("GitFailed") {
-    get message() {
-      return `git ${this.args.join(" ")} exited ${this.code}: ${this.output}`;
-    }
-  };
-  GitHubFailed = class GitHubFailed extends TaggedError2("GitHubFailed") {
-    get message() {
-      const status = this.status === undefined ? "" : ` (HTTP ${this.status})`;
-      return `GitHub ${this.what} failed${status}: ${this.reason}`;
-    }
-  };
-  AgentIdentity = class AgentIdentity extends TaggedError2("AgentIdentity") {
-    get message() {
-      return `The git identity ${this.identity} is the agent's own, so the commit would not be the user's`;
-    }
-  };
-  CloudAuthor = class CloudAuthor extends TaggedError2("CloudAuthor") {
-    get message() {
-      return `The commit author ${this.author} is missing or is the agent's own identity, so the commit would not be the user's`;
-    }
-  };
-  MessageRefused = class MessageRefused extends TaggedError2("MessageRefused") {
-    get message() {
-      return `The message contains ${this.phrases.map((phrase) => `"${phrase}"`).join(", ")}; a commit message describes the change, not who asked for it or how it was made`;
-    }
-  };
-  NothingToCommit = class NothingToCommit extends TaggedError2("NothingToCommit") {
-    get message() {
-      return `Nothing changed in ${this.paths.join(", ")}`;
-    }
-  };
-  StagedOutsideScope = class StagedOutsideScope extends TaggedError2("StagedOutsideScope") {
-    get message() {
-      return `Staged changes outside the named paths would join the commit: ${this.paths.join(", ")}`;
-    }
-  };
-  RemoteMismatch = class RemoteMismatch extends TaggedError2("RemoteMismatch") {
-    get message() {
-      return this.reason;
-    }
-  };
-  DetachedHead = class DetachedHead extends TaggedError2("DetachedHead") {
-    get message() {
-      return "HEAD is detached, so there is no branch to commit to";
-    }
-  };
-  VCS_REFUSED_ERRORS = [
-    "AgentIdentity",
-    "CloudAuthor",
-    "MessageRefused",
-    "NothingToCommit",
-    "StagedOutsideScope",
-    "RemoteMismatch",
-    "DetachedHead"
-  ];
-  VCS_HINTS = {
-    GitFailed: "Fix what git reports above (a failing commit hook included), then run the command again.",
-    GitHubFailed: "Check `gh auth status`, the repository's access and that the branch is pushed; the message names the call.",
-    AgentIdentity: "Set the user's own identity for this repository: `git config user.name <name>` and `git config user.email <email>`, then commit again.",
-    CloudAuthor: "Set the user as the author of this clone, once: call the GitHub connector's get_me (mcp__github__get_me), run `holyagent vcs identity --name <name> --email <id>+<login>@users.noreply.github.com` with the name, id and login it returns (the login when the name is empty), then commit again. The committer stays Claude, which keeps the branch commits Verified.",
-    MessageRefused: "Reword the message to say what changed and why; a project whose domain uses the word can list it in vcs.allowWords of .holyagent/config.json.",
-    NothingToCommit: "Check the paths; commit only after the files changed.",
-    StagedOutsideScope: "Unstage them with `git restore --staged <path>` or name them in the commit.",
-    RemoteMismatch: "Set origin to the GitHub repository (`git remote add origin <url>`) and retry.",
-    DetachedHead: "Check out a branch: in a cloud session, work in a git worktree (`git worktree add -b <name> <path>`), not the primary checkout; otherwise `git switch -c <name>`."
-  };
-});
-
-var init_errors2 = __esm(() => {
-  init_errors();
-});
-
-var StdinMissing, AgentIdMissing, StateFolderMissing, AgentMismatch, NoActiveIntent, EXIT, USAGE_ERRORS, REFUSED_ERRORS, insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`, HINTS, hasHint = (error) => typeof error === "object" && error !== null && "hint" in error && typeof error.hint === "string", plainText = (text) => {
-  let result = "";
-  for (const character of text) {
-    const code = character.charCodeAt(0);
-    result += code < 32 && code !== 9 && code !== 10 || code >= 127 && code <= 159 ? `\\u${code.toString(16).padStart(4, "0")}` : character;
-  }
-  return result;
-}, describeFailure = (error, words = CLAUDE_WORDS) => {
-  const tag = typeof error === "object" && error !== null && "_tag" in error ? String(error._tag) : "Defect";
-  const message = (typeof error === "object" && error !== null && "message" in error ? String(error.message) : String(error)).replace(/\s+/g, " ").trim();
-  return {
-    tag,
-    message: plainText(message),
-    hint: plainText(error instanceof Usage || tag === "SettingRefused" && hasHint(error) ? error.hint : tag === "InsufficientAcceptance" ? insufficientAcceptanceHint(words, typeof error === "object" && error !== null && "id" in error ? String(error.id) : "<id>") : HINTS[tag] ?? "Run `holyagent --help` for the commands."),
-    code: USAGE_ERRORS.has(tag) ? EXIT.usage : REFUSED_ERRORS.has(tag) ? EXIT.refused : EXIT.state
-  };
-};
-var init_errors3 = __esm(() => {
-  init_usage();
-  init_dist2();
-  init_host2();
-  init_errors2();
-  StdinMissing = class StdinMissing extends TaggedError2("StdinMissing") {
-    get message() {
-      return `This command needs input on stdin: ${this.reason}`;
-    }
-  };
-  AgentIdMissing = class AgentIdMissing extends TaggedError2("AgentIdMissing") {
-    get message() {
-      return "The tool response has no usable agent id";
-    }
-  };
-  StateFolderMissing = class StateFolderMissing extends TaggedError2("StateFolderMissing") {
-    get message() {
-      return "This project has no .holyagent folder";
-    }
-  };
-  AgentMismatch = class AgentMismatch extends TaggedError2("AgentMismatch") {
-    get message() {
-      return `The Assignment was dispatched to ${this.expected}, but ${this.launched ?? "no agent type"} was launched`;
-    }
-  };
-  NoActiveIntent = class NoActiveIntent extends TaggedError2("NoActiveIntent") {
-    get message() {
-      return this.open.length === 0 ? "No Intent is open" : `${this.open.length} Intents are open and none is in use: ${this.open.map((intent) => `${intent.id} (${intent.objective})`).join("; ")}`;
-    }
-  };
-  EXIT = { usage: 2, refused: 3, state: 4 };
-  USAGE_ERRORS = new Set([
-    "Usage",
-    "StdinMissing",
-    "NoActiveIntent",
-    "InvalidDraft",
-    "InvalidPath",
-    "MissingOwnership",
-    "UnknownRecord",
-    "UnknownCriterion",
-    "AdditionWithoutWhy",
-    "ShipRequired",
-    "UnknownHillclimb"
-  ]);
-  REFUSED_ERRORS = new Set([
-    "DuplicateRecord",
-    "StaleRevision",
-    "IntentClosed",
-    "IntentHasOpenWork",
-    "InvalidTransition",
-    "DirectStartRefused",
-    "OwnershipConflict",
-    "OverBudget",
-    "DependencyNotAccepted",
-    "InsufficientAcceptance",
-    "CriterionLocked",
-    "CriteriaChangeNotMaterial",
-    "BaselineAlreadyRecorded",
-    "NoGoalCriteria",
-    "SpecialistMismatch",
-    "SpecialistNotRecorded",
-    "MigrationRefused",
-    "NothingToMigrate",
-    "StateModeRefused",
-    "StateConfigReadOnly",
-    "StateSyncRefused",
-    "Unauthorized",
-    "SettingRefused",
-    "HillclimbPending",
-    "HillclimbSkillRefused",
-    "CouncilRefused",
-    ...VCS_REFUSED_ERRORS
-  ]);
-  HINTS = {
-    StdinMissing: "Give the input as --input '<json>' or pipe it in, for example: echo '...' | holyagent <command>; see --help.",
-    NoActiveIntent: "Pick one with `holyagent intent use <id>`, or start one with `holyagent intent create`.",
-    InvalidDraft: "Send JSON in the shape `holyagent <command> --help` shows; unknown fields are refused.",
-    InvalidPath: "Use relative portable paths such as packages/runtime/src.",
-    MissingOwnership: "Give a writing role task an ownershipPaths entry or operationalResources entry.",
-    UnknownRecord: "List ids with `holyagent intent list` or `holyagent assignment list --all`.",
-    DuplicateRecord: "Retry the command; ids are generated.",
-    StaleRevision: "Reread with `holyagent intent show`, reassess the work at the live revision, then retry.",
-    IntentClosed: "Reopen it with `holyagent intent reopen <id>`, or use an open Intent.",
-    IntentHasOpenWork: "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
-    InvalidTransition: "Check the state with `holyagent assignment show <id>` and use the command that fits it.",
-    DirectStartRefused: "Dispatch it to a specialist with `holyagent assignment dispatch <id>`; direct work is for the root's own writing.",
-    OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
-    OverBudget: "The Assignment is still Ready. Wait for what the message names, then dispatch it again; a session on any machine can resume it.",
-    DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
-    UnknownCriterion: "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
-    AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
-    ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
-    CriterionLocked: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
-    CriteriaChangeNotMaterial: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
-    BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
-    NoGoalCriteria: "Give the Intent goal criteria first, with `holyagent intent update --criterion <text> --material`.",
-    SpecialistMismatch: "Record the agent that was actually launched, or dispatch again.",
-    SpecialistNotRecorded: "Run `holyagent assignment record <id> --agent <agentId>` first, or close with another outcome.",
-    MigrationRefused: "Run `holyagent-cli migrate --dry-run` to see everything that blocks it. Settle a Running legacy Assignment with the legacy tool first; the command never overwrites an existing .holyagent record.",
-    NothingToMigrate: "Run it in a project that has a .holyclaude or .holycodex folder with state in it, or check that you are in the project root.",
-    MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
-    BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
-    StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
-    StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
-    UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
-    HillclimbPending: "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
-    HillclimbSkillRefused: "Move the file aside, or pass --force to replace a generated skill that was edited by hand; change what a hillclimb says in its definition and save it again.",
-    CouncilRefused: "Nothing was launched or recorded. Fix what the message names, then run the command again: the council is on only when the user's own config says so (council.enable), members are listed in council.members, and `holyagent doctor` says which members can take part and why a skipped one cannot.",
-    CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
-    CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
-    StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
-    StateLocked: "Another process holds the state lock; retry in a moment.",
-    Unauthorized: "Use the operation only through a host that grants the required authority.",
-    StateIo: "Check the path, permissions and Git state named in the error. Resolve any branch name conflict and retry.",
-    CorruptRecord: "Fix or delete the file the message names, or restore it from version control.",
-    ConfigInvalid: "Fix the field the message names in that config.json (the keys and values are listed in docs/pi/configuration.md), or delete the file to use the defaults.",
-    ...VCS_HINTS
-  };
-});
-
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "fs";
-import { dirname as dirname4 } from "path";
-var AtomicWriteFailed, writeFileAtomic = (file, text, options = {}) => {
-  const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}${options.suffix ?? ""}`;
-  const step = (run) => try_2({
-    try: run,
-    catch: (cause) => new AtomicWriteFailed({
-      path: file,
-      detail: cause instanceof Error ? cause.message : String(cause),
-      cause
-    })
-  });
-  return step(() => {
-    mkdirSync(dirname4(file), {
-      recursive: true,
-      ...options.folderMode === undefined ? {} : { mode: options.folderMode }
-    });
-    writeFileSync(temporary, text, {
-      flag: "wx",
-      ...options.mode === undefined ? {} : { mode: options.mode }
-    });
-  }).pipe(andThen2(step(() => renameSync(temporary, file))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
-};
-var init_atomic_file = __esm(() => {
-  init_dist2();
-  AtomicWriteFailed = class AtomicWriteFailed extends TaggedError2("AtomicWriteFailed") {
-    get message() {
-      return `cannot write ${this.path}: ${this.detail}`;
-    }
-  };
-});
-
-var StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly;
-var init_errors4 = __esm(() => {
-  init_dist2();
-  StateIo = class StateIo extends TaggedError2("StateIo") {
-    get message() {
-      return `State I/O failed for ${this.path}: ${String(this.cause)}`;
-    }
-  };
-  CorruptRecord = class CorruptRecord extends TaggedError2("CorruptRecord") {
-    get message() {
-      return `${this.path} is not a valid state file: ${this.reason}`;
-    }
-  };
-  StateLocked = class StateLocked extends TaggedError2("StateLocked") {
-    get message() {
-      return `State is locked by another process. If none is running, delete ${this.lockFile}`;
-    }
-  };
-  StateModeRefused = class StateModeRefused extends TaggedError2("StateModeRefused") {
-    get message() {
-      return `The state mode stays as it is: ${this.reason}`;
-    }
-  };
-  StateConfigReadOnly = class StateConfigReadOnly extends TaggedError2("StateConfigReadOnly") {
-    get message() {
-      return `${this.where} is read-only here, so ${this.key} cannot be recorded (${this.reason}); set it where git config is writable, or choose local, which needs no record`;
-    }
-  };
-});
-
-import { readFile as readFile3 } from "fs/promises";
-var io = (path, run) => tryPromise2({ try: run, catch: (cause) => new StateIo({ path, cause }) }), hasCode = (cause, code) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === code, readText2 = (path) => io(path, () => readFile3(path, "utf8")).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(undefined))), strict, readJson2 = (schema, path) => readText2(path).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(schema), strict)(text).pipe(mapError2((error) => new CorruptRecord({ path, reason: error.message }))))), encodeJson = (schema, value) => encodeEffect(schema)(value).pipe(map5((encoded) => `${JSON.stringify(encoded, null, 2)}
-`)), commitFile = (path, content) => writeFileAtomic(path, content, { suffix: ".tmp" }).pipe(mapError2(({ cause }) => new StateIo({ path, cause })));
-var init_files2 = __esm(() => {
-  init_dist2();
-  init_atomic_file();
-  init_errors4();
-  strict = { onExcessProperty: "error" };
-});
-
 var Slug, MAX_LENGTH = 40, READ_LENGTH = 512, slugOf = (text) => {
   const words = text.slice(0, READ_LENGTH).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/[^a-z0-9]+/).filter((word) => word !== "");
   let slug = "";
@@ -13103,7 +12825,7 @@ var init_layout = __esm(() => {
 });
 
 var ConfigInvalid, SettingRefused;
-var init_errors5 = __esm(() => {
+var init_errors2 = __esm(() => {
   init_dist2();
   ConfigInvalid = class ConfigInvalid extends TaggedError2("ConfigInvalid") {
     get message() {
@@ -13136,7 +12858,7 @@ var init_ship = __esm(() => {
 });
 
 var UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired;
-var init_errors6 = __esm(() => {
+var init_errors3 = __esm(() => {
   init_dist2();
   init_ship();
   UnknownRecord = class UnknownRecord extends TaggedError2("UnknownRecord") {
@@ -13256,7 +12978,7 @@ var init_errors6 = __esm(() => {
 var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
 var init_input = __esm(() => {
   init_dist2();
-  init_errors6();
+  init_errors3();
 });
 
 var Text, Revision, INSTANT, isInstant = (text) => {
@@ -13285,7 +13007,7 @@ var findIntent = (project, id) => {
 }, requireOpen = (intent) => intent.state === "Open" ? void_3 : fail5(new IntentClosed({ intentId: intent.id })), requireLive = (intent, revision) => revision === intent.revision ? void_3 : fail5(new StaleRevision({ given: revision, live: intent.revision }));
 var init_project = __esm(() => {
   init_dist2();
-  init_errors6();
+  init_errors3();
 });
 
 var CouncilRole, CouncilOutcome, CouncilStep, addAssignmentCouncilStep = (project, assignmentId, input) => gen2(function* () {
@@ -13307,7 +13029,7 @@ var CouncilRole, CouncilOutcome, CouncilStep, addAssignmentCouncilStep = (projec
 var init_council = __esm(() => {
   init_dist2();
   init_integrations();
-  init_errors6();
+  init_errors3();
   init_input();
   init_primitives();
   init_project();
@@ -13758,7 +13480,7 @@ var StateMode, STATE_MODE_KEY = "holyagent.stateMode", STATE_BRANCH_KEY = "holya
 })));
 var init_mode = __esm(() => {
   init_dist2();
-  init_errors4();
+  init_errors();
   StateMode = Literals(["branch", "work", "local"]);
 });
 
@@ -14581,7 +14303,7 @@ var init_load = __esm(() => {
   init_filesystem();
   init_files2();
   init_layout();
-  init_errors5();
+  init_errors2();
   init_schema();
   init_user_file();
   init_user_file();
@@ -14606,12 +14328,274 @@ var init_load = __esm(() => {
   JsonValue = fromJsonString2(Unknown2);
 });
 
-var init_load2 = __esm(() => {
-  init_load();
+var Usage;
+var init_usage = __esm(() => {
+  init_dist2();
+  Usage = class Usage extends TaggedError2("Usage") {
+  };
 });
 
-var init_errors7 = __esm(() => {
+var DEFAULT_CONFIG, WORKFLOW_AGENT_PREFIX = "workflow:", PI_WORKFLOW_AGENT_PREFIX = "pi-workflow:", directiveFor = (assignment, config) => {
+  const route = routeFor(assignment.roleTask);
+  return {
+    agent: agentFor(route, assignment.screen, config.screenForm),
+    model: route.model,
+    effort: route.effort
+  };
+};
+var init_directive = __esm(() => {
+  init_route();
+  DEFAULT_CONFIG = {
+    workflowsAvailable: false,
+    host: "claude"
+  };
+});
+
+var AGENT_HOSTS, CLAUDE_WORDS, PI_WORDS, CODEX_WORDS, wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS, launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
+var init_host = __esm(() => {
+  init_directive();
+  init_route();
+  AGENT_HOSTS = ["claude", "pi", "codex"];
+  CLAUDE_WORDS = {
+    workflowTool: "Workflow",
+    workflowsUnavailable: "the Workflow tool is disabled or unavailable",
+    agentTool: "Agent",
+    readTool: "Read",
+    confirmGone: "SendMessage or transcript",
+    workflowAgentPrefix: WORKFLOW_AGENT_PREFIX,
+    journal: "Workflow run's journal",
+    recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
+  };
+  PI_WORDS = {
+    workflowTool: "subagent_workflow",
+    workflowsUnavailable: "the subagent_workflow tool is disabled or unavailable",
+    agentTool: "agent",
+    readTool: "read",
+    confirmGone: "get_subagent_result or transcript",
+    workflowAgentPrefix: PI_WORKFLOW_AGENT_PREFIX,
+    journal: "workflow run's journal",
+    recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns",
+    reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
+    agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns, and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
+    launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
+  };
+  CODEX_WORDS = {
+    workflowsUnavailable: "Codex has no workflow tool",
+    agentTool: "spawn_agent",
+    readTool: "shell",
+    confirmGone: "wait_agent or transcript",
+    recordNote: "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns",
+    agentIdNote: "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
+    launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
+  };
+});
+
+var GitFailed, GitHubFailed, AgentIdentity, CloudAuthor, MessageRefused, NothingToCommit, StagedOutsideScope, RemoteMismatch, DetachedHead, VCS_REFUSED_ERRORS, VCS_HINTS;
+var init_errors4 = __esm(() => {
+  init_dist2();
+  GitFailed = class GitFailed extends TaggedError2("GitFailed") {
+    get message() {
+      return `git ${this.args.join(" ")} exited ${this.code}: ${this.output}`;
+    }
+  };
+  GitHubFailed = class GitHubFailed extends TaggedError2("GitHubFailed") {
+    get message() {
+      const status = this.status === undefined ? "" : ` (HTTP ${this.status})`;
+      return `GitHub ${this.what} failed${status}: ${this.reason}`;
+    }
+  };
+  AgentIdentity = class AgentIdentity extends TaggedError2("AgentIdentity") {
+    get message() {
+      return `The git identity ${this.identity} is the agent's own, so the commit would not be the user's`;
+    }
+  };
+  CloudAuthor = class CloudAuthor extends TaggedError2("CloudAuthor") {
+    get message() {
+      return `The commit author ${this.author} is missing or is the agent's own identity, so the commit would not be the user's`;
+    }
+  };
+  MessageRefused = class MessageRefused extends TaggedError2("MessageRefused") {
+    get message() {
+      return `The message contains ${this.phrases.map((phrase) => `"${phrase}"`).join(", ")}; a commit message describes the change, not who asked for it or how it was made`;
+    }
+  };
+  NothingToCommit = class NothingToCommit extends TaggedError2("NothingToCommit") {
+    get message() {
+      return `Nothing changed in ${this.paths.join(", ")}`;
+    }
+  };
+  StagedOutsideScope = class StagedOutsideScope extends TaggedError2("StagedOutsideScope") {
+    get message() {
+      return `Staged changes outside the named paths would join the commit: ${this.paths.join(", ")}`;
+    }
+  };
+  RemoteMismatch = class RemoteMismatch extends TaggedError2("RemoteMismatch") {
+    get message() {
+      return this.reason;
+    }
+  };
+  DetachedHead = class DetachedHead extends TaggedError2("DetachedHead") {
+    get message() {
+      return "HEAD is detached, so there is no branch to commit to";
+    }
+  };
+  VCS_REFUSED_ERRORS = [
+    "AgentIdentity",
+    "CloudAuthor",
+    "MessageRefused",
+    "NothingToCommit",
+    "StagedOutsideScope",
+    "RemoteMismatch",
+    "DetachedHead"
+  ];
+  VCS_HINTS = {
+    GitFailed: "Fix what git reports above (a failing commit hook included), then run the command again.",
+    GitHubFailed: "Check `gh auth status`, the repository's access and that the branch is pushed; the message names the call.",
+    AgentIdentity: "Set the user's own identity for this repository: `git config user.name <name>` and `git config user.email <email>`, then commit again.",
+    CloudAuthor: "Set the user as the author of this clone, once: call the GitHub connector's get_me (mcp__github__get_me), run `holyagent vcs identity --name <name> --email <id>+<login>@users.noreply.github.com` with the name, id and login it returns (the login when the name is empty), then commit again. The committer stays Claude, which keeps the branch commits Verified.",
+    MessageRefused: "Reword the message to say what changed and why; a project whose domain uses the word can list it in vcs.allowWords of .holyagent/config.json.",
+    NothingToCommit: "Check the paths; commit only after the files changed.",
+    StagedOutsideScope: "Unstage them with `git restore --staged <path>` or name them in the commit.",
+    RemoteMismatch: "Set origin to the GitHub repository (`git remote add origin <url>`) and retry.",
+    DetachedHead: "Check out a branch: in a cloud session, work in a git worktree (`git worktree add -b <name> <path>`), not the primary checkout; otherwise `git switch -c <name>`."
+  };
+});
+
+var StdinMissing, AgentIdMissing, StateFolderMissing, AgentMismatch, NoActiveIntent, EXIT, USAGE_ERRORS, REFUSED_ERRORS, insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`, HINTS, hasHint = (error) => typeof error === "object" && error !== null && "hint" in error && typeof error.hint === "string", plainText = (text) => {
+  let result = "";
+  for (const character of text) {
+    const code = character.charCodeAt(0);
+    result += code < 32 && code !== 9 && code !== 10 || code >= 127 && code <= 159 ? `\\u${code.toString(16).padStart(4, "0")}` : character;
+  }
+  return result;
+}, describeFailure = (error, words = CLAUDE_WORDS) => {
+  const tag = typeof error === "object" && error !== null && "_tag" in error ? String(error._tag) : "Defect";
+  const message = (typeof error === "object" && error !== null && "message" in error ? String(error.message) : String(error)).replace(/\s+/g, " ").trim();
+  return {
+    tag,
+    message: plainText(message),
+    hint: plainText(error instanceof Usage || tag === "SettingRefused" && hasHint(error) ? error.hint : tag === "InsufficientAcceptance" ? insufficientAcceptanceHint(words, typeof error === "object" && error !== null && "id" in error ? String(error.id) : "<id>") : HINTS[tag] ?? "Run `holyagent --help` for the commands."),
+    code: USAGE_ERRORS.has(tag) ? EXIT.usage : REFUSED_ERRORS.has(tag) ? EXIT.refused : EXIT.state
+  };
+};
+var init_errors5 = __esm(() => {
+  init_usage();
+  init_host();
   init_errors4();
+  init_dist2();
+  StdinMissing = class StdinMissing extends TaggedError2("StdinMissing") {
+    get message() {
+      return `This command needs input on stdin: ${this.reason}`;
+    }
+  };
+  AgentIdMissing = class AgentIdMissing extends TaggedError2("AgentIdMissing") {
+    get message() {
+      return "The tool response has no usable agent id";
+    }
+  };
+  StateFolderMissing = class StateFolderMissing extends TaggedError2("StateFolderMissing") {
+    get message() {
+      return "This project has no .holyagent folder";
+    }
+  };
+  AgentMismatch = class AgentMismatch extends TaggedError2("AgentMismatch") {
+    get message() {
+      return `The Assignment was dispatched to ${this.expected}, but ${this.launched ?? "no agent type"} was launched`;
+    }
+  };
+  NoActiveIntent = class NoActiveIntent extends TaggedError2("NoActiveIntent") {
+    get message() {
+      return this.open.length === 0 ? "No Intent is open" : `${this.open.length} Intents are open and none is in use: ${this.open.map((intent) => `${intent.id} (${intent.objective})`).join("; ")}`;
+    }
+  };
+  EXIT = { usage: 2, refused: 3, state: 4 };
+  USAGE_ERRORS = new Set([
+    "Usage",
+    "StdinMissing",
+    "NoActiveIntent",
+    "InvalidDraft",
+    "InvalidPath",
+    "MissingOwnership",
+    "UnknownRecord",
+    "UnknownCriterion",
+    "AdditionWithoutWhy",
+    "ShipRequired",
+    "UnknownHillclimb"
+  ]);
+  REFUSED_ERRORS = new Set([
+    "DuplicateRecord",
+    "StaleRevision",
+    "IntentClosed",
+    "IntentHasOpenWork",
+    "InvalidTransition",
+    "DirectStartRefused",
+    "OwnershipConflict",
+    "OverBudget",
+    "DependencyNotAccepted",
+    "InsufficientAcceptance",
+    "CriterionLocked",
+    "CriteriaChangeNotMaterial",
+    "BaselineAlreadyRecorded",
+    "NoGoalCriteria",
+    "SpecialistMismatch",
+    "SpecialistNotRecorded",
+    "MigrationRefused",
+    "NothingToMigrate",
+    "StateModeRefused",
+    "StateConfigReadOnly",
+    "StateSyncRefused",
+    "Unauthorized",
+    "SettingRefused",
+    "HillclimbPending",
+    "HillclimbSkillRefused",
+    "CouncilRefused",
+    ...VCS_REFUSED_ERRORS
+  ]);
+  HINTS = {
+    StdinMissing: "Give the input as --input '<json>' or pipe it in, for example: echo '...' | holyagent <command>; see --help.",
+    NoActiveIntent: "Pick one with `holyagent intent use <id>`, or start one with `holyagent intent create`.",
+    InvalidDraft: "Send JSON in the shape `holyagent <command> --help` shows; unknown fields are refused.",
+    InvalidPath: "Use relative portable paths such as packages/runtime/src.",
+    MissingOwnership: "Give a writing role task an ownershipPaths entry or operationalResources entry.",
+    UnknownRecord: "List ids with `holyagent intent list` or `holyagent assignment list --all`.",
+    DuplicateRecord: "Retry the command; ids are generated.",
+    StaleRevision: "Reread with `holyagent intent show`, reassess the work at the live revision, then retry.",
+    IntentClosed: "Reopen it with `holyagent intent reopen <id>`, or use an open Intent.",
+    IntentHasOpenWork: "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
+    InvalidTransition: "Check the state with `holyagent assignment show <id>` and use the command that fits it.",
+    DirectStartRefused: "Dispatch it to a specialist with `holyagent assignment dispatch <id>`; direct work is for the root's own writing.",
+    OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
+    OverBudget: "The Assignment is still Ready. Wait for what the message names, then dispatch it again; a session on any machine can resume it.",
+    DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
+    UnknownCriterion: "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
+    AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
+    ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
+    CriterionLocked: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
+    CriteriaChangeNotMaterial: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
+    BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
+    NoGoalCriteria: "Give the Intent goal criteria first, with `holyagent intent update --criterion <text> --material`.",
+    SpecialistMismatch: "Record the agent that was actually launched, or dispatch again.",
+    SpecialistNotRecorded: "Run `holyagent assignment record <id> --agent <agentId>` first, or close with another outcome.",
+    MigrationRefused: "Run `holyagent-cli migrate --dry-run` to see everything that blocks it. Settle a Running legacy Assignment with the legacy tool first; the command never overwrites an existing .holyagent record.",
+    NothingToMigrate: "Run it in a project that has a .holyclaude or .holycodex folder with state in it, or check that you are in the project root.",
+    MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
+    BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
+    StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
+    StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
+    UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
+    HillclimbPending: "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
+    HillclimbSkillRefused: "Move the file aside, or pass --force to replace a generated skill that was edited by hand; change what a hillclimb says in its definition and save it again.",
+    CouncilRefused: "Nothing was launched or recorded. Fix what the message names, then run the command again: the council is on only when the user's own config says so (council.enable), members are listed in council.members, and `holyagent doctor` says which members can take part and why a skipped one cannot.",
+    CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
+    CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
+    StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
+    StateLocked: "Another process holds the state lock; retry in a moment.",
+    Unauthorized: "Use the operation only through a host that grants the required authority.",
+    StateIo: "Check the path, permissions and Git state named in the error. Resolve any branch name conflict and retry.",
+    CorruptRecord: "Fix or delete the file the message names, or restore it from version control.",
+    ConfigInvalid: "Fix the field the message names in that config.json (the keys and values are listed in docs/pi/configuration.md), or delete the file to use the defaults.",
+    ...VCS_HINTS
+  };
 });
 
 var PI_PROJECT_FLAG = "--project", projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
@@ -14706,7 +14690,7 @@ var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, Baseline, Goal, Crit
 });
 var init_goal = __esm(() => {
   init_dist2();
-  init_errors6();
+  init_errors3();
   init_key();
   init_primitives();
   CriterionId = String6.check(isPattern2(/^c[1-9]\d*$/));
@@ -14843,7 +14827,7 @@ var AcceptanceInput, coverageProblem = (assignment, intent, input) => {
 });
 var init_acceptance = __esm(() => {
   init_dist2();
-  init_errors6();
+  init_errors3();
   init_goal();
   init_input();
   init_primitives();
@@ -15001,7 +14985,7 @@ var Position, ItemRef, listEdit = (item) => Struct({
 }, immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey2(Unknown2)]));
 var init_list_edit = __esm(() => {
   init_dist2();
-  init_errors6();
+  init_errors3();
   init_primitives();
   Position = Int.check(isGreaterThanOrEqualTo2(1));
   ItemRef = Union2([Position, Text]);
@@ -15153,7 +15137,7 @@ var MAX_SNOOZE_STOPS = 100, Snooze, Parked, SnoozeInput, ParkInput, isOpenAssign
 };
 var init_reminder = __esm(() => {
   init_dist2();
-  init_errors6();
+  init_errors3();
   init_input();
   init_primitives();
   init_project();
@@ -15460,7 +15444,7 @@ var Dimension, Criterion, CriterionInput2, Acceptance, Specialist, AssignmentSta
 var init_assignment = __esm(() => {
   init_dist2();
   init_council();
-  init_errors6();
+  init_errors3();
   init_goal();
   init_ids();
   init_input();
@@ -15665,7 +15649,7 @@ var GIB, WRITER_MEMORY_BYTES, HEAVY_MEMORY_BYTES, WRITERS_PER_CORE = 2, WRITER_C
   });
 };
 var init_budget = __esm(() => {
-  init_errors6();
+  init_errors3();
   init_route();
   GIB = 1024 ** 3;
   WRITER_MEMORY_BYTES = 1.5 * GIB;
@@ -15731,7 +15715,7 @@ var targetsOf = (assignment) => (assignment.operationalResources ?? []).map(({ t
   return;
 };
 var init_readiness = __esm(() => {
-  init_errors6();
+  init_errors3();
   init_paths();
   init_route();
 });
@@ -15790,7 +15774,7 @@ var SpecialistEntry, union2 = (a, b) => [
 var init_specialists = __esm(() => {
   init_dist2();
   init_assignment();
-  init_errors6();
+  init_errors3();
   init_ids();
   init_launch();
   init_primitives();
@@ -15957,7 +15941,7 @@ var init_lifecycle = __esm(() => {
   init_assignment();
   init_budget();
   init_directive();
-  init_errors6();
+  init_errors3();
   init_ids();
   init_input();
   init_launch();
@@ -16253,7 +16237,7 @@ var init_local = __esm(() => {
   init_ids();
   init_primitives();
   init_specialists();
-  init_errors4();
+  init_errors();
   init_files2();
   init_layout();
   ActiveIntentFile = Struct({ intentId: IntentId });
@@ -16330,7 +16314,7 @@ var LockOwner, UNREADABLE_STALE_MS = 30000, readOwner = (file) => readJson2(Lock
 }).pipe(retry2({ schedule: spaced(RELEASE_RETRY.delay), times: RELEASE_RETRY.times }), ignore2), withFileLock = (file, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(authorize.pipe(andThen2(io(file, () => mkdir4(dirname6(file), { recursive: true }))), andThen2(acquire(file, patience, authorize))), () => use, (token) => release(file, token)), withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(ensureLocalDirectory(directory, authorize).pipe(andThen2(acquire(localFile(directory, "lock"), patience, authorize))), () => use, (token) => release(localFile(directory, "lock"), token));
 var init_lock = __esm(() => {
   init_dist2();
-  init_errors4();
+  init_errors();
   init_files2();
   init_layout();
   init_local();
@@ -17248,7 +17232,7 @@ var defaultRunner = ({ cwd, args, env, stdin }) => spawn("git", args, { cwd, env
 });
 var init_migration_index = __esm(() => {
   init_dist2();
-  init_errors4();
+  init_errors();
   init_files2();
   init_process();
   repositoryVariables = new Set([
@@ -17475,7 +17459,7 @@ var PROJECT_FILE, PROJECT_FILE_NAME, ProjectFile, entries2 = (stdout) => {
 });
 var init_settings2 = __esm(() => {
   init_dist2();
-  init_errors4();
+  init_errors();
   init_layout();
   init_mode();
   PROJECT_FILE = `refs/remotes/origin/HEAD:${STATE_DIRECTORY}/${CONFIG_FILE}`;
@@ -18401,7 +18385,7 @@ ${ran.stdout}`.trim().split(`
 var init_tree = __esm(() => {
   init_dist2();
   init_paths();
-  init_errors4();
+  init_errors();
   init_files2();
   init_layout();
   init_lock();
@@ -19009,7 +18993,7 @@ var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) 
 });
 var init_operational = __esm(() => {
   init_dist2();
-  init_errors6();
+  init_errors3();
   init_files2();
 });
 
@@ -20704,7 +20688,7 @@ var init_intent = __esm(() => {
   init_dist2();
   init_assignment();
   init_council();
-  init_errors6();
+  init_errors3();
   init_goal();
   init_ids();
   init_input();
@@ -20897,7 +20881,7 @@ var init_migration_names = __esm(() => {
   init_assignment();
   init_intent();
   init_links();
-  init_errors4();
+  init_errors();
   init_files2();
   init_layout();
 });
@@ -20924,7 +20908,7 @@ var SAFE_SESSION, isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id
 var init_delivery = __esm(() => {
   init_dist2();
   init_platform();
-  init_errors4();
+  init_errors();
   init_files2();
   SAFE_SESSION = /^[\w.-]{1,80}$/;
   claimRulesDelivery = create2;
@@ -21252,7 +21236,7 @@ var init_store = __esm(() => {
   init_intent();
   init_links();
   init_paths();
-  init_errors4();
+  init_errors();
   init_files2();
   init_launches();
   init_layout();
@@ -21323,7 +21307,7 @@ var Unauthorized, requireCapability = (context, capability) => suspend2(() => co
 var init_context = __esm(() => {
   init_dist2();
   init_input();
-  init_errors4();
+  init_errors();
   init_local();
   init_store();
   init_tree();
@@ -21995,7 +21979,7 @@ var init_report = __esm(() => {
   init_dist2();
   init_criterion_match();
   init_directive();
-  init_errors6();
+  init_errors3();
   init_host();
   init_key();
   init_methods();
@@ -22350,7 +22334,7 @@ var init_assignment2 = __esm(() => {
   init_acceptance();
   init_assignment();
   init_budget();
-  init_errors6();
+  init_errors3();
   init_host();
   init_ids();
   init_launch();
@@ -22513,7 +22497,7 @@ var schemas2, now2, requiresShip = (env, root) => loadConfig({ projectDirectorie
 var init_intent2 = __esm(() => {
   init_dist2();
   init_load();
-  init_errors6();
+  init_errors3();
   init_goal();
   init_ids();
   init_intent();
@@ -22584,7 +22568,7 @@ ${result.stdout}`.trim().split(`
 var init_git = __esm(() => {
   init_dist2();
   init_usage();
-  init_errors();
+  init_errors4();
   init_process3();
   Git = class Git extends Service()("holyagent/vcs/Git") {
   };
@@ -22761,7 +22745,7 @@ var init_commit = __esm(() => {
   init_layout();
   init_mode();
   init_settings2();
-  init_errors();
+  init_errors4();
   init_git();
   init_identity();
   init_settings_notice();
@@ -22843,7 +22827,7 @@ var SESSION_TRAILER, GENERATED_FOOTER, PI_GENERATED_FOOTER, CODEX_GENERATED_FOOT
 var init_message = __esm(() => {
   init_dist2();
   init_usage();
-  init_errors();
+  init_errors4();
   init_identity();
   SESSION_TRAILER = /^\s*claude-session\s*:/i;
   GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\b.*\bclaude\s+code\b/iu;
@@ -22894,7 +22878,7 @@ var GitHub, apiPath = (path) => path.split("/").map(encodeURIComponent).join("/"
 })));
 var init_github = __esm(() => {
   init_dist2();
-  init_errors();
+  init_errors4();
   init_process3();
   GitHub = class GitHub extends Service()("holyagent/vcs/GitHub") {
   };
@@ -23038,7 +23022,7 @@ var init_pr = __esm(() => {
   init_paths();
   init_filesystem();
   init_files2();
-  init_errors();
+  init_errors4();
   init_git();
   init_github();
   init_message();
@@ -23239,7 +23223,7 @@ var init_context7 = __esm(() => {
 });
 
 var SetupFailure, errorMessage = (error) => error instanceof Error ? error.message : String(error), errorDetail = (error) => typeof error === "object" && error !== null && "detail" in error ? String(error.detail) : errorMessage(error);
-var init_errors8 = __esm(() => {
+var init_errors6 = __esm(() => {
   init_dist2();
   SetupFailure = class SetupFailure extends TaggedError2("SetupFailure") {
   };
@@ -23379,7 +23363,7 @@ var JsonObjectText, strict2, empty5, fileOperation = (path, what, run) => tryPro
 var init_json_file = __esm(() => {
   init_dist2();
   init_filesystem();
-  init_errors8();
+  init_errors6();
   JsonObjectText = fromJsonString2(Record(String6, Unknown2), {
     space: 2
   });
@@ -23388,7 +23372,7 @@ var init_json_file = __esm(() => {
 });
 
 import { isAbsolute as isAbsolute9, join as join29, resolve as resolve10 } from "path";
-var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, NPM_PACKAGE_SOURCE, isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute9(source)), PackageSource, RecordFile, recordPath = (env) => join29(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf = (file) => resolve10(file), load2 = (env) => gen2(function* () {
+var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, NPM_PACKAGE_SOURCE, isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute9(source)), PackageSource, RecordFile, recordPath = (env) => join29(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf = (file) => resolve10(file), load = (env) => gen2(function* () {
   const path = recordPath(env);
   const raw = yield* readJsonObject(path);
   if (Object.keys(raw).length === 0)
@@ -23416,7 +23400,7 @@ var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, NPM_PACKAGE_SOURCE, isPackageS
 var init_record2 = __esm(() => {
   init_dist2();
   init_environment();
-  init_errors8();
+  init_errors6();
   init_json_file();
   GIT_ANSWERS = ["apply", "keep"];
   COMPACTION_ANSWERS = ["apply", "keep"];
@@ -23435,13 +23419,13 @@ var init_record2 = __esm(() => {
     }))
   });
   readRecorded = fn2("readRecorded")(function* (env, file) {
-    return (yield* load2(env))[keyOf(file)]?.keys ?? [];
+    return (yield* load(env))[keyOf(file)]?.keys ?? [];
   });
   readCompactionAnswer = fn2("readCompactionAnswer")(function* (env, file) {
-    return (yield* load2(env))[keyOf(file)]?.compaction;
+    return (yield* load(env))[keyOf(file)]?.compaction;
   });
   recordGitAnswer = fn2("recordGitAnswer")(function* (env, file, answer) {
-    const files = yield* load2(env);
+    const files = yield* load(env);
     const key = keyOf(file);
     yield* save(env, {
       ...files,
@@ -23449,7 +23433,7 @@ var init_record2 = __esm(() => {
     });
   });
   recordCompactionAnswer = fn2("recordCompactionAnswer")(function* (env, file, answer) {
-    const files = yield* load2(env);
+    const files = yield* load(env);
     const key = keyOf(file);
     yield* save(env, {
       ...files,
@@ -23459,14 +23443,14 @@ var init_record2 = __esm(() => {
   addRecorded = fn2("addRecorded")(function* (env, file, added) {
     if (added.length === 0)
       return;
-    const files = yield* load2(env);
+    const files = yield* load(env);
     const key = keyOf(file);
     const names = new Set(added.map((item) => item.path.join("\x00")));
     const earlier = (files[key]?.keys ?? []).filter((item) => !names.has(item.path.join("\x00")));
     yield* save(env, { ...files, [key]: { ...files[key], keys: [...earlier, ...added] } });
   });
   clearRecorded = fn2("clearRecorded")(function* (env, file) {
-    const files = yield* load2(env);
+    const files = yield* load(env);
     const key = keyOf(file);
     if (!(key in files))
       return;
@@ -23475,14 +23459,14 @@ var init_record2 = __esm(() => {
     yield* save(env, Object.fromEntries(packages.length === 0 ? others : [...others, [key, { keys: [], packages }]]));
   });
   listRecordedPackages = fn2("listRecordedPackages")(function* (env) {
-    return Object.entries(yield* load2(env)).flatMap(([file, { packages = [] }]) => packages.length === 0 ? [] : [{ file, packages }]);
+    return Object.entries(yield* load(env)).flatMap(([file, { packages = [] }]) => packages.length === 0 ? [] : [{ file, packages }]);
   });
   addRecordedPackage = fn2("addRecordedPackage")(function* (env, file, source) {
     if (!isPackageSource(source))
       return yield* new SetupFailure({
         message: `${JSON.stringify(source)} is not npm:<name>[@<specifier>] or an absolute path`
       });
-    const files = yield* load2(env);
+    const files = yield* load(env);
     const key = keyOf(file);
     const earlier = files[key]?.packages ?? [];
     if (earlier.includes(source))
@@ -23495,7 +23479,7 @@ var init_record2 = __esm(() => {
   removeRecordedPackages = fn2("removeRecordedPackages")(function* (env, file, removed) {
     if (removed.length === 0)
       return;
-    const files = yield* load2(env);
+    const files = yield* load(env);
     const key = keyOf(file);
     const current = files[key];
     const left = (current?.packages ?? []).filter((source) => !removed.includes(source));
@@ -23509,7 +23493,7 @@ var init_record2 = __esm(() => {
   removeRecorded = fn2("removeRecorded")(function* (env, file, removed) {
     if (removed.length === 0)
       return;
-    const files = yield* load2(env);
+    const files = yield* load(env);
     const key = keyOf(file);
     const names = new Set(removed.map((path) => path.join("\x00")));
     const current = files[key];
@@ -23834,7 +23818,7 @@ var init_scope = __esm(() => {
   init_dist2();
   init_filesystem();
   init_environment();
-  init_errors8();
+  init_errors6();
   init_json_file();
   init_settings4();
   init_shell();
@@ -24504,7 +24488,7 @@ var init_pi_host = __esm(() => {
   init_filesystem();
   init_process();
   init_environment();
-  init_errors8();
+  init_errors6();
   init_json_file();
   init_pi_profile();
   init_shell();
@@ -25920,7 +25904,7 @@ var init_t3_settings = __esm(() => {
   init_files2();
   init_device_toolchains();
   init_environment();
-  init_errors8();
+  init_errors6();
   init_json_file();
   init_pi_check();
   init_record2();
@@ -26399,7 +26383,7 @@ var init_pi_check = __esm(() => {
   init_browse();
   init_chromium();
   init_environment();
-  init_errors8();
+  init_errors6();
   init_form();
   init_json_file();
   init_pi_host();
@@ -26524,7 +26508,7 @@ var init_pi_settings = __esm(() => {
   init_provider();
   init_tools();
   init_environment();
-  init_errors8();
+  init_errors6();
   init_json_file();
   init_pi_check();
   init_record2();
@@ -26827,7 +26811,7 @@ var init_capabilities2 = __esm(() => {
   init_load();
   init_provider();
   init_layout();
-  init_errors8();
+  init_errors6();
   init_json_file();
   init_pi_check();
   init_scope();
@@ -27032,7 +27016,7 @@ var init_ctx7_anonymous = __esm(() => {
   init_process();
   init_context7();
   init_environment();
-  init_errors8();
+  init_errors6();
   init_shell();
   props = Record(String6, Unknown2);
   Library = StructWithRest(Struct({ id: String6 }), [props]);
@@ -27181,7 +27165,7 @@ var init_pi_install = __esm(() => {
   init_provider();
   init_filesystem();
   init_environment();
-  init_errors8();
+  init_errors6();
   init_json_file();
   init_package_runner();
   init_pi_check();
@@ -27951,7 +27935,7 @@ var init_doctor = __esm(() => {
   init_identity();
   init_channel();
   init_context7();
-  init_errors8();
+  init_errors6();
   init_form();
   init_integration();
   init_pi_check();
@@ -30680,7 +30664,7 @@ var NothingToMigrate, MigrationRefused, MigrationUnverified, exists2 = (path) =>
 });
 var init_migrate = __esm(() => {
   init_dist2();
-  init_errors4();
+  init_errors();
   init_files2();
   init_layout();
   init_legacy();
@@ -30772,7 +30756,7 @@ var init_construct = __esm(() => {
   init_dist2();
   init_load();
   init_directive();
-  init_errors6();
+  init_errors3();
   init_selection();
   init_environment();
   init_files2();
@@ -30869,7 +30853,7 @@ var INPUT_FLAG = "input", readFlags = (args, spec, usage) => gen2(function* () {
 })));
 var init_args = __esm(() => {
   init_dist2();
-  init_errors3();
+  init_errors5();
 });
 
 var HOST_VARIABLE = "HOLYAGENT_HOST", hostList, agentHostOf = (env) => {
@@ -30884,22 +30868,10 @@ var HOST_VARIABLE = "HOLYAGENT_HOST", hostList, agentHostOf = (env) => {
 });
 var init_config = __esm(() => {
   init_src();
+  init_host();
   init_dist2();
-  init_host2();
-  init_errors3();
+  init_errors5();
   hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`;
-});
-
-var init_assignment3 = __esm(() => {
-  init_assignment();
-});
-
-var init_links2 = __esm(() => {
-  init_links();
-});
-
-var init_usage3 = __esm(() => {
-  init_usage2();
 });
 
 var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0))), oneLine3 = (text) => text.replace(/\s+/g, " ").trim(), byId2 = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0), assignmentRow = (row) => ({
@@ -30985,10 +30957,6 @@ var init_status_views = __esm(() => {
   init_assignment();
   init_ship();
   init_usage2();
-});
-
-var init_status_views2 = __esm(() => {
-  init_status_views();
 });
 
 var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0))), oneLine4 = (text) => text.replace(/\s+/g, " ").trim(), councilView = (steps) => steps?.map((step) => present4({
@@ -31098,16 +31066,12 @@ var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, 
   ...intent.parked === undefined ? {} : { parked: oneLine4(intent.parked.reason) }
 }), byId3 = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 var init_views = __esm(() => {
+  init_status_views();
+  init_assignment();
   init_launch();
+  init_links();
   init_role();
-  init_assignment3();
-  init_links2();
-  init_usage3();
-  init_status_views2();
-});
-
-var init_directive2 = __esm(() => {
-  init_directive();
+  init_usage2();
 });
 
 var valueOf = (args, name) => args.values[name]?.[0], requiredValue = (args, name, usage) => {
@@ -31119,11 +31083,7 @@ var valueOf = (args, name) => args.values[name]?.[0], requiredValue = (args, nam
 };
 var init_arguments = __esm(() => {
   init_dist2();
-  init_errors3();
-});
-
-var init_author2 = __esm(() => {
-  init_author();
+  init_errors5();
 });
 
 var coreContext = (call) => agentHostOf(call.env).pipe(map5((host) => ({
@@ -31138,14 +31098,14 @@ var coreContext = (call) => agentHostOf(call.env).pipe(map5((host) => ({
 }))), short = (sha) => sha.slice(0, 7), COMMIT_USAGE = "vcs commit -m <headline> [-m <body>] -- <paths\u2026>", PR_USAGE = "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]", VCS_COMMANDS;
 var init_commands = __esm(() => {
   init_src();
+  init_directive();
+  init_author();
   init_dist2();
   init_args();
   init_config();
-  init_errors3();
+  init_errors5();
   init_views();
-  init_directive2();
   init_arguments();
-  init_author2();
   VCS_COMMANDS = [
     {
       path: ["vcs", "commit"],
@@ -31245,47 +31205,11 @@ var init_commands = __esm(() => {
   ];
 });
 
-var init_route2 = __esm(() => {
-  init_route();
-});
-
-var init_errors9 = __esm(() => {
-  init_errors6();
-});
-
-var init_lifecycle2 = __esm(() => {
-  init_lifecycle();
-});
-
-var init_project2 = __esm(() => {
-  init_project();
-});
-
-var init_files3 = __esm(() => {
-  init_files2();
-});
-
 import { stat as stat9 } from "fs/promises";
 var hasStateFolder = (directory) => io(directory, () => stat9(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 var init_state_folder = __esm(() => {
+  init_files2();
   init_dist2();
-  init_files3();
-});
-
-var init_launches2 = __esm(() => {
-  init_launches();
-});
-
-var init_store2 = __esm(() => {
-  init_store();
-});
-
-var init_tree2 = __esm(() => {
-  init_tree();
-});
-
-var init_report2 = __esm(() => {
-  init_report();
 });
 
 var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () {
@@ -31348,18 +31272,18 @@ var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () 
 };
 var init_agent_launch = __esm(() => {
   init_host_route();
-  init_launch();
-  init_dist2();
-  init_errors9();
-  init_lifecycle2();
-  init_project2();
-  init_route2();
-  init_state_folder();
-  init_launches2();
-  init_store2();
-  init_tree2();
+  init_report();
   init_errors3();
-  init_report2();
+  init_launch();
+  init_lifecycle();
+  init_project();
+  init_route();
+  init_launches();
+  init_store();
+  init_tree();
+  init_dist2();
+  init_state_folder();
+  init_errors5();
   SAFE_ID2 = /^[\w.:-]{1,80}$/;
   HAND_BACK = {
     AgentMismatch: "The wrong agent was launched: dispatch the Assignment again with the printed agent.",
@@ -31524,10 +31448,6 @@ var init_command = __esm(() => {
   };
 });
 
-var init_provider2 = __esm(() => {
-  init_provider();
-});
-
 var DETAIL_CHARS = 400, ProviderNotReady, ProviderInvalid, outputDetail = ({ stdout, stderr }, fallback) => [stderr.trim(), stdout.trim()].filter(Boolean).join(`
 `).slice(0, DETAIL_CHARS) || fallback, providerReadiness = (run, config, provider) => {
   const { id, loginFix } = provider === undefined ? providerProfile(config) : PROVIDERS[provider];
@@ -31547,8 +31467,8 @@ var DETAIL_CHARS = 400, ProviderNotReady, ProviderInvalid, outputDetail = ({ std
   }));
 };
 var init_readiness2 = __esm(() => {
+  init_provider();
   init_dist2();
-  init_provider2();
   ProviderNotReady = class ProviderNotReady extends TaggedError2("ProviderNotReady") {
     get message() {
       return `Provider ${this.provider} is not ready. ${this.fix}.`;
@@ -31559,18 +31479,6 @@ var init_readiness2 = __esm(() => {
       return `Provider ${this.provider} is invalid: ${this.detail}`;
     }
   };
-});
-
-var init_environment3 = __esm(() => {
-  init_environment();
-});
-
-var init_integration2 = __esm(() => {
-  init_integration();
-});
-
-var init_scope2 = __esm(() => {
-  init_scope();
 });
 
 var shellLive = (env) => {
@@ -31588,14 +31496,10 @@ var shellLive = (env) => {
 };
 var init_shell2 = __esm(() => {
   init_shell();
+  init_environment();
   init_dist2();
   init_platform();
   init_shell();
-  init_environment3();
-});
-
-var init_layout2 = __esm(() => {
-  init_layout();
 });
 
 var LOGIN_COMMANDS, PROBE_TIMEOUT = "20 seconds", notLoggedIn = (integration, config, env) => gen2(function* () {
@@ -31648,13 +31552,13 @@ var init_eligibility = __esm(() => {
   init_integrations();
   init_load();
   init_command();
+  init_environment();
+  init_integration();
+  init_scope();
+  init_layout();
   init_dist2();
   init_readiness2();
-  init_environment3();
-  init_integration2();
-  init_scope2();
   init_shell2();
-  init_layout2();
   LOGIN_COMMANDS = {
     claude: { command: "claude", args: ["auth", "status"], login: "claude auth login" },
     codex: { command: "codex", args: ["login", "status"], login: "codex login" }
@@ -31697,8 +31601,8 @@ var CatalogUnavailable, NoModelsListed, ListingNotRecognised, MODELS_FIX = "Chan
   }));
 }));
 var init_catalog = __esm(() => {
+  init_provider();
   init_dist2();
-  init_provider2();
   init_readiness2();
   CatalogUnavailable = class CatalogUnavailable extends TaggedError2("CatalogUnavailable") {
     get message() {
@@ -31748,12 +31652,12 @@ var cliPiModelCatalog = (cwd, env) => (config) => gen2(function* () {
   }), timeoutOrElse2({ duration: 2000, orElse: () => succeed6(undefined) }));
 });
 var init_cli_catalog = __esm(() => {
+  init_provider();
+  init_environment();
   init_process();
   init_dist2();
-  init_environment3();
   init_shell2();
   init_catalog();
-  init_provider2();
 });
 
 var code_review_default = `---
@@ -31850,14 +31754,6 @@ var init_prompts = __esm(() => {
   ARGUMENTS_DEFAULT = /\$\{@:-([^}]*)\}/g;
 });
 
-var init_form2 = __esm(() => {
-  init_form();
-});
-
-var init_mode2 = __esm(() => {
-  init_mode();
-});
-
 import { dirname as dirname17, join as join44 } from "path";
 var claudeRootOf = (call) => gen2(function* () {
   const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
@@ -31877,14 +31773,6 @@ var claudeRootOf = (call) => gen2(function* () {
 var init_plugin_root = __esm(() => {
   init_dist2();
   init_platform();
-});
-
-var init_git2 = __esm(() => {
-  init_git();
-});
-
-var init_identity2 = __esm(() => {
-  init_identity();
 });
 
 var REFLOG_MOVE, FULL_ID, SAFE_BRANCH, safeBranch = (name) => SAFE_BRANCH.test(name) ? gitMaybe(["check-ref-format", "--branch", name]).pipe(map5((out) => out === name)) : succeed6(false), startBranch, returnBranch = (start) => gen2(function* () {
@@ -31918,9 +31806,9 @@ var REFLOG_MOVE, FULL_ID, SAFE_BRANCH, safeBranch = (name) => SAFE_BRANCH.test(n
   return `The primary checkout of this cloud session ${moved}, so the session panel shows its diff against the assigned branch as a stray change and offers a PR for it. Return it with \`git switch ${branch}\`, and do work and review checkouts in a git worktree.`;
 }).pipe(provide4(call.vcs)) : succeed6(undefined);
 var init_status = __esm(() => {
+  init_git();
+  init_identity();
   init_dist2();
-  init_git2();
-  init_identity2();
   REFLOG_MOVE = /^checkout: moving from (\S+) to (\S+)$/;
   FULL_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
   SAFE_BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
@@ -32389,25 +32277,25 @@ var settingNotes = (changed, scope, setting, value) => ({
 });
 var init_core2 = __esm(() => {
   init_src();
+  init_status_views();
+  init_assignment();
+  init_directive();
+  init_errors3();
+  init_host();
+  init_route();
+  init_usage2();
+  init_form();
+  init_mode();
   init_dist2();
   init_eligibility();
-  init_assignment3();
-  init_directive2();
-  init_errors9();
-  init_host2();
-  init_route2();
-  init_usage3();
   init_state_mode_notice();
   init_cli_catalog();
   init_prompts();
-  init_form2();
   init_shell2();
-  init_mode2();
   init_args();
   init_config();
-  init_errors3();
+  init_errors5();
   init_plugin_root();
-  init_status_views2();
   init_status();
   init_synonyms();
   init_views();
@@ -32714,13 +32602,13 @@ var init_council_run = __esm(() => {
   init_command();
   init_prompt();
   init_council();
+  init_project();
+  init_store();
   init_dist2();
   init_run();
-  init_project2();
   init_shell2();
-  init_store2();
   init_args();
-  init_errors3();
+  init_errors5();
   ASSIGNMENT_RUN_FLAGS = {
     member: "string",
     role: "string",
@@ -32786,12 +32674,12 @@ var DRAFT_SHAPE, DRAFT_NOTES, LIST_FIELDS = "scope, constraints, criteria, evide
   "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
   ...words.reportsNote === undefined ? [] : [words.reportsNote]
 ], RECORD_USAGE = "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)", CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json | --from-agent]", LIST_USAGE = "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]", RAISE_USAGE = "assignment raise <id> --reason <text>", COUNCIL_USAGE = "assignment council <id> [--input <json>]", REPORTS_USAGE = "assignment reports <journal.jsonl>", ASSIGNMENT_COMMANDS;
-var init_assignment4 = __esm(() => {
+var init_assignment3 = __esm(() => {
   init_council();
+  init_host();
   init_lifecycle();
+  init_route();
   init_dist2();
-  init_host2();
-  init_route2();
   init_agent_launch();
   init_args();
   init_core2();
@@ -33017,10 +32905,6 @@ var init_assignment4 = __esm(() => {
   ];
 });
 
-var init_capabilities3 = __esm(() => {
-  init_capabilities();
-});
-
 import { mkdir as mkdir12, mkdtemp as mkdtemp5, rm as rm17 } from "fs/promises";
 import { tmpdir as tmpdir7 } from "os";
 import { join as join46 } from "path";
@@ -33107,10 +32991,10 @@ var BrowserLaunchFailed, READY_TIMEOUT_MS = 20000, POLL_MS = 100, STOP_GRACE_MS 
   yield* killGroup(child, platform);
 }), liveHost;
 var init_browser_launch = __esm(() => {
+  init_environment();
+  init_tree();
   init_dist2();
   init_platform();
-  init_environment3();
-  init_tree2();
   BrowserLaunchFailed = class BrowserLaunchFailed extends TaggedError2("BrowserLaunchFailed") {
     get message() {
       return this.reason;
@@ -33205,16 +33089,12 @@ var init_browser_launch = __esm(() => {
   };
 });
 
-var init_chromium2 = __esm(() => {
-  init_chromium();
-});
-
 var BROWSER_SERVER_COMMANDS;
 var init_browser_server = __esm(() => {
+  init_capabilities();
+  init_chromium();
   init_dist2();
-  init_capabilities3();
   init_browser_launch();
-  init_chromium2();
   BROWSER_SERVER_COMMANDS = [
     {
       path: [BROWSER_SERVER_COMMAND],
@@ -33537,7 +33417,7 @@ var SECTIONS, fail11 = (line, message) => new InvalidDraft({ message: `The defin
 });
 var init_hillclimb_definition = __esm(() => {
   init_dist2();
-  init_errors6();
+  init_errors3();
   init_hillclimb();
   SECTIONS = [
     "name",
@@ -33726,7 +33606,7 @@ var init_hillclimb_skills = __esm(() => {
   init_dist2();
   init_hillclimb_skill();
   init_hillclimb();
-  init_errors4();
+  init_errors();
   init_files2();
   init_tree();
   SKILL_TARGETS = [
@@ -33812,7 +33692,7 @@ var init_hillclimbs = __esm(() => {
   init_hillclimb();
   init_paths();
   init_primitives();
-  init_errors4();
+  init_errors();
   init_files2();
   init_layout();
   init_local();
@@ -33986,7 +33866,7 @@ var schemas6, now3, isApproved = (approvals, stored) => approvals[stored.record.
 });
 var init_hillclimb2 = __esm(() => {
   init_dist2();
-  init_errors6();
+  init_errors3();
   init_hillclimb_definition();
   init_hillclimb_skill();
   init_hillclimb();
@@ -34044,13 +33924,13 @@ var contextOf = (call) => gen2(function* () {
 }), DEFINITION_GRAMMAR = "the definition is Markdown: `# <title>`, then sections `## Name`, `## Use when`, `## Objective`, `## Criteria` (a list; nested `- kind:`, `- threshold:`, `- checks:`), `## Additions` (the same, with `- why: checkable|guardrail`), `## Checks` (`- k1: <what it judges>` with nested `- how: command|rubric|observation`, `- command:`, `- repeat:`, `- cost:`), `## Levers`, `## Frozen`, `## Stop` (`- target:`, `- no gain: <trials>`, `- ceiling:`) and `## Record` (a path in the repository); an unknown section or field is refused with its line", SKILL_NOTES, HILLCLIMB_COMMANDS;
 var init_hillclimb4 = __esm(() => {
   init_hillclimb2();
+  init_directive();
+  init_form();
   init_dist2();
-  init_directive2();
   init_hillclimb3();
-  init_form2();
   init_args();
   init_config();
-  init_errors3();
+  init_errors5();
   init_views();
   SKILL_NOTES = [
     "an approved hillclimb is generated as hillclimb-<name>/SKILL.md in .claude/skills/ (Claude Code) and .agents/skills/ (Pi and Codex) of the work tree, excluded from git through .git/info/exclude in every state mode; the output names the path to read now (`read`) and says when the session lists it",
@@ -34159,32 +34039,6 @@ var init_hillclimb4 = __esm(() => {
   ];
 });
 
-var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
-  if (gapMs > 0 && (yield* firedWithin(directory, sessionId, gapMs)))
-    return;
-  if ((yield* runningChildren(directory, sessionId)).length > 0)
-    return;
-  const touched = yield* readTouched(directory, sessionId);
-  if (touched.assignments.length === 0)
-    return;
-  const { project } = yield* readOpenState(directory);
-  const counts = yield* readCounts(directory).pipe(orElseSucceed2(() => ({})));
-  const reminder = remind(project, touched, counts);
-  yield* countStops(directory, counts, reminder.snoozed, snoozeKeys(project)).pipe(ignore2);
-  if (reminder.assignments.length === 0)
-    return;
-  yield* markFired(directory, sessionId).pipe(ignore2);
-  return reminderText(reminder);
-}).pipe(orElseSucceed2(() => {
-  return;
-}));
-var init_idle_reminder = __esm(() => {
-  init_dist2();
-  init_reminder();
-  init_reminders();
-  init_store();
-});
-
 import { basename as basename11 } from "path";
 var setupLacks = (env, cwd) => {
   const cloud = inCloudSession(env);
@@ -34246,10 +34100,6 @@ var init_check = __esm(() => {
   init_scope();
   init_settings4();
   init_shell();
-});
-
-var init_check2 = __esm(() => {
-  init_check();
 });
 
 import { readFileSync as readFileSync3 } from "fs";
@@ -34325,8 +34175,30 @@ var init_cloud_run = __esm(() => {
   decodeManifest = decodeUnknownOption2(fromJsonString2(Struct({ version: String6 })));
 });
 
-var init_cloud_run2 = __esm(() => {
-  init_cloud_run();
+var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
+  if (gapMs > 0 && (yield* firedWithin(directory, sessionId, gapMs)))
+    return;
+  if ((yield* runningChildren(directory, sessionId)).length > 0)
+    return;
+  const touched = yield* readTouched(directory, sessionId);
+  if (touched.assignments.length === 0)
+    return;
+  const { project } = yield* readOpenState(directory);
+  const counts = yield* readCounts(directory).pipe(orElseSucceed2(() => ({})));
+  const reminder = remind(project, touched, counts);
+  yield* countStops(directory, counts, reminder.snoozed, snoozeKeys(project)).pipe(ignore2);
+  if (reminder.assignments.length === 0)
+    return;
+  yield* markFired(directory, sessionId).pipe(ignore2);
+  return reminderText(reminder);
+}).pipe(orElseSucceed2(() => {
+  return;
+}));
+var init_idle_reminder = __esm(() => {
+  init_dist2();
+  init_reminder();
+  init_reminders();
+  init_store();
 });
 
 import { existsSync as existsSync4, lstatSync as lstatSync2, readdirSync as readdirSync4 } from "fs";
@@ -34729,7 +34601,7 @@ var init_cloud = __esm(() => {
 });
 
 var ERROR_NAMES, UNLISTED_ERROR = "Other", NAMES, errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
-var init_errors10 = __esm(() => {
+var init_errors7 = __esm(() => {
   ERROR_NAMES = [
     "AdditionWithoutWhy",
     "AgentIdMissing",
@@ -34924,9 +34796,9 @@ var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json"
 }));
 var init_job = __esm(() => {
   init_user_file();
+  init_environment();
   init_dist2();
   init_platform();
-  init_environment3();
   Cron = class Cron extends Service()("holyagent/Cron") {
   };
   OWNER_ONLY = { mode: 384, folderMode: 448 };
@@ -35073,7 +34945,7 @@ var init_record3 = __esm(() => {
   init_package();
   init_platform();
   init_cloud();
-  init_errors10();
+  init_errors7();
   init_folder();
   init_job();
   init_machine();
@@ -35085,14 +34957,6 @@ var init_record3 = __esm(() => {
   Sent = Struct({ at: String6, command: String6 });
   decodeLine2 = decodeUnknownOption2(fromJsonString2(Sent));
   TAIL_BYTES = 64 * 1024;
-});
-
-var init_channel2 = __esm(() => {
-  init_channel();
-});
-
-var init_json_file2 = __esm(() => {
-  init_json_file();
 });
 
 var TELEMETRY_QUESTION = "telemetry", CHANNEL_QUESTION = "release channel", COUNCIL_QUESTION = "council", EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL", setupGaps = (env, cwd) => gen2(function* () {
@@ -35126,28 +34990,16 @@ var TELEMETRY_QUESTION = "telemetry", CHANNEL_QUESTION = "release channel", COUN
   return places.length === 0 ? undefined : `${EFFORT_VARIABLE} is set in ${places.join(" and ")}; it overrides the effort of every specialist, which the routes set, so unset it`;
 });
 var init_gaps = __esm(() => {
+  init_channel();
+  init_check();
+  init_environment();
+  init_integration();
+  init_json_file();
+  init_scope();
+  init_identity();
   init_dist2();
   init_decided();
   init_record3();
-  init_identity2();
-  init_channel2();
-  init_check2();
-  init_environment3();
-  init_integration2();
-  init_json_file2();
-  init_scope2();
-});
-
-var init_delivery2 = __esm(() => {
-  init_delivery();
-});
-
-var init_legacy2 = __esm(() => {
-  init_legacy();
-});
-
-var init_lock2 = __esm(() => {
-  init_lock();
 });
 
 var scheduleNotice = (env) => gen2(function* () {
@@ -35160,20 +35012,12 @@ var scheduleNotice = (env) => gen2(function* () {
   return failure.startsWith(LAUNCHER_REFUSED) ? `holyagent: the background telemetry sync job refused something it would run or read (${failure.slice(LAUNCHER_REFUSED.length)}); fix the owner or mode of what it names (for example \`chmod go-w\`); \`holyagent telemetry\` shows this.` : `holyagent: the background telemetry sync job could not be registered (${failure}); \`holyagent telemetry\` shows it and \`holyagent setup\` tries again.`;
 });
 var init_notice = __esm(() => {
+  init_integration();
   init_dist2();
-  init_integration2();
   init_cloud();
   init_job();
   init_record3();
   init_setting();
-});
-
-var init_message2 = __esm(() => {
-  init_message();
-});
-
-var init_settings6 = __esm(() => {
-  init_settings3();
 });
 
 var decodeJson2, SERVER = "mcp__claude-code-remote__", CHILD_TOOLS, CHILD_TOOL_MATCHER, SESSION_ID, ENDED_BUCKETS, valuesOf2 = (response) => {
@@ -35253,10 +35097,6 @@ var init_drops = __esm(() => {
     branches: ArraySchema(Text)
   });
   DROP_WINDOW_MS = 60 * 60 * 1000;
-});
-
-var init_local2 = __esm(() => {
-  init_local();
 });
 
 var NESTING = 3, SEPARATORS, SPACES, PREFIXES, WRAPPER_VALUES, WRAPPER_CHDIR, WRAPPER_OPERANDS, SHELLS, POWERSHELLS, ASSIGNMENT, POWERSHELL_ASSIGNMENT, POWERSHELL_ASSIGN_OPERATOR, GIT_PROGRAM, GH_PROGRAM, PROGRAM, GIT_PLACE, MOVERS, HEREDOC_DELIMITER, closes = (line, at, shell) => {
@@ -35782,12 +35622,12 @@ var SHELL_TOOLS, markedBranches = (cwd, env) => gen2(function* () {
 var init_destructive_git_hook = __esm(() => {
   init_context();
   init_drops();
+  init_local();
+  init_lock();
+  init_store();
+  init_tree();
   init_dist2();
   init_state_folder();
-  init_local2();
-  init_lock2();
-  init_store2();
-  init_tree2();
   init_destructive();
   SHELL_TOOLS = new Set(["Bash", "PowerShell"]);
 });
@@ -35835,17 +35675,17 @@ var defaultBranches, SHIP_VALUES = "<version>|future|whenever", openIntents = (s
 var init_intent3 = __esm(() => {
   init_council();
   init_links();
+  init_project();
   init_reminder();
   init_drops();
+  init_store();
+  init_git();
   init_dist2();
-  init_project2();
-  init_store2();
-  init_git2();
   init_args();
   init_core2();
   init_council_run();
   init_council_step();
-  init_errors3();
+  init_errors5();
   init_views();
   defaultBranches = gen2(function* () {
     const remote = (yield* gitMaybe([
@@ -36327,10 +36167,10 @@ var ROOT_AGENTS, isSpecialist = (type) => type !== undefined && type.startsWith(
 };
 var init_root_rules_hook = __esm(() => {
   init_delivery();
+  init_identity();
   init_dist2();
   init_platform();
   init_version_notice();
-  init_identity2();
   init_sessioncontext();
   init_version();
   ROOT_AGENTS = new Set([
@@ -43226,9 +43066,9 @@ var isNode = (value) => typeof value === "object" && value !== null && "type" in
   catch: (cause) => `cannot read the script: ${String(cause)}`
 }).pipe(catch_2((reason) => succeed6(reason)));
 var init_workflow_check = __esm(() => {
+  init_route();
   init_acorn();
   init_dist2();
-  init_route2();
   TEXT_COUNTS = new Set(["repeat", "padStart", "padEnd"]);
   GROWING_METHODS = new Set(["push", "unshift", "splice"]);
   CALLBACK_ARGUMENTS = new Map([
@@ -43525,39 +43365,39 @@ var NOTHING, output2 = (hookSpecificOutput) => new Verbatim(`${JSON.stringify({ 
 })), commentPrefix, REMINDER_GAP_MS = 30000, isEmptyList = (value) => Array.isArray(value) && value.length === 0, isIdleStop = (payload) => payload.hook_event_name === "Stop" && payload.stop_hook_active === false && isEmptyList(payload.background_tasks) && isEmptyList(payload.session_crons) && isMainThread(payload), HOOK_COMMANDS;
 var init_hook = __esm(() => {
   init_intent2();
+  init_status_views();
+  init_host();
   init_reminder();
+  init_check();
+  init_cloud_run();
+  init_delivery();
+  init_files2();
   init_idle_reminder();
+  init_layout();
+  init_legacy();
+  init_lock();
   init_reminders();
+  init_store();
+  init_tree();
+  init_errors4();
+  init_git();
+  init_identity();
+  init_message();
+  init_settings3();
   init_dist2();
   init_platform();
-  init_host2();
   init_state_folder();
   init_state_mode_notice();
-  init_check2();
-  init_cloud_run2();
   init_gaps();
-  init_delivery2();
-  init_files3();
-  init_layout2();
-  init_legacy2();
-  init_lock2();
-  init_store2();
-  init_tree2();
   init_notice();
-  init_errors2();
-  init_git2();
-  init_identity2();
-  init_message2();
-  init_settings6();
   init_agent_launch();
   init_cloud_children();
   init_destructive_git_hook();
-  init_errors3();
+  init_errors5();
   init_hook_payload();
   init_intent3();
   init_root_rules_hook();
   init_sessioncontext();
-  init_status_views2();
   init_status();
   init_version();
   init_workflow_hook();
@@ -43758,11 +43598,11 @@ var SIGNALS3, endingOnSignals2 = (directory, use) => acquireUseRelease2(sync2(()
 }))), leaseRun, LEASE_COMMANDS;
 var init_lease2 = __esm(() => {
   init_lease();
+  init_environment();
   init_process();
   init_dist2();
   init_platform();
-  init_environment3();
-  init_errors3();
+  init_errors5();
   SIGNALS3 = [
     ["SIGINT", 130],
     ["SIGTERM", 143],
@@ -43856,11 +43696,11 @@ var planNotes = (words) => [
   `\`fallback\` is the same work as direct subagents, for a session where ${words.workflowsUnavailable}: its writers launch together, and the \`afterwards\` reviews launch once the writers they depend on are terminal`
 ], planSummary = (words) => `Choose ${words.workflowTool === undefined ? "direct agents" : "direct agents or a workflow"} for the Ready Assignments of the Intent in use`, OVERVIEW_COMMANDS;
 var init_overview2 = __esm(() => {
-  init_host2();
-  init_store2();
+  init_status_views();
+  init_host();
+  init_store();
   init_core2();
   init_council_step();
-  init_status_views2();
   OVERVIEW_COMMANDS = [
     {
       path: ["plan"],
@@ -44013,8 +43853,8 @@ var EXECUTABLE_VARIABLES, SYSTEM_NAMES, LAUNCH_SECONDS = 20, LAUNCH_ARGUMENTS, P
   return { attempts };
 });
 var init_detect = __esm(() => {
+  init_environment();
   init_dist2();
-  init_environment3();
   init_shell2();
   EXECUTABLE_VARIABLES = [
     "CHROME_BIN",
@@ -44373,7 +44213,7 @@ var integrationOf = (name) => INTEGRATIONS.find((integration) => integration ===
     hint: "Nothing was written. Run the command again."
   });
 }), setSetting = (sources, scope, key, value) => apply(sources, scope, key, (raw) => setIn(raw, key.segments, value), value), unsetSetting = (sources, scope, key) => apply(sources, scope, key, (raw) => removeIn(raw, key.segments), undefined);
-var init_settings7 = __esm(() => {
+var init_settings6 = __esm(() => {
   init_dist2();
   init_usage();
   init_json_file();
@@ -44381,7 +44221,7 @@ var init_settings7 = __esm(() => {
   init_layout();
   init_boolean();
   init_capabilities();
-  init_errors5();
+  init_errors2();
   init_integrations();
   init_load();
   init_schema();
@@ -44497,7 +44337,7 @@ var init_settings7 = __esm(() => {
   COLLAPSED_PREFIXES = ["pi.routes"];
 });
 
-var loadSettings = () => promise2(() => Promise.resolve().then(() => (init_settings7(), exports_settings)));
+var loadSettings = () => promise2(() => Promise.resolve().then(() => (init_settings6(), exports_settings)));
 var init_settings_lazy = __esm(() => {
   init_dist2();
 });
@@ -44541,10 +44381,8 @@ var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char)
 var init_approval = __esm(() => {
   init_dist2();
   init_args();
-  init_errors3();
+  init_errors5();
 });
-
-var init_report3 = () => {};
 
 var councilDoctorLines = (env, cwd) => gen2(function* () {
   const config = yield* councilConfig(env, cwd);
@@ -44559,7 +44397,6 @@ var councilDoctorLines = (env, cwd) => gen2(function* () {
 });
 var init_doctor2 = __esm(() => {
   init_dist2();
-  init_report3();
   init_eligibility();
 });
 
@@ -45208,14 +45045,6 @@ var init_browser_discovery = __esm(() => {
   });
 });
 
-var init_cmd2 = __esm(() => {
-  init_cmd();
-});
-
-var init_errors11 = __esm(() => {
-  init_errors8();
-});
-
 import { get as get2 } from "http";
 import { posix as posix11, win32 as win3216 } from "path";
 var DEFAULT_PORT = 19988, validPort = (value) => typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 65535, RelayVersion, browseRelaySafe = (port) => callback2((resume) => {
@@ -45246,11 +45075,11 @@ var DEFAULT_PORT = 19988, validPort = (value) => typeof value === "number" && Nu
   });
 }).pipe(timeoutOption2(800), map5(getOrElse(() => false))), checkLocalBrowseRelay;
 var init_browse_local_relay = __esm(() => {
+  init_environment();
+  init_errors6();
   init_dist2();
   init_filesystem();
   init_json_file();
-  init_environment3();
-  init_errors11();
   RelayVersion = fromJsonString2(Struct({ version: String6, runtime: optionalKey2(String6) }));
   checkLocalBrowseRelay = fn2("checkBrowseDesktopRelay")(function* (env, probe, platform = process.platform) {
     const refuse = (message) => new SetupFailure({ message });
@@ -45310,10 +45139,6 @@ var init_browse_local_relay = __esm(() => {
         return yield* refuse("an existing listener could not be verified as a native Browse relay; use Browse's own instructions so setup does not replace it");
     }
   });
-});
-
-var init_browse2 = __esm(() => {
-  init_browse();
 });
 
 var TUI_BUNDLE = "setup-tui.js", TUI_MANIFEST_NAME = "holyagent-setup-tui";
@@ -46431,10 +46256,10 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
     return yield* new TuiUnavailable({ reason: `${target} does not export runSetupTui` });
   return loaded;
 });
-var init_load3 = __esm(() => {
+var init_load2 = __esm(() => {
+  init_environment();
   init_dist2();
   init_platform();
-  init_environment3();
   init_shell2();
   init_text();
   init_text();
@@ -46470,17 +46295,16 @@ var NAME2 = "OpenCode Browse", PACKAGE, Receipt, receiptFile = (env) => join63(d
   return entry?.pairedAt !== undefined && entry.lastSeen !== undefined && started <= entry.pairedAt && entry.pairedAt <= entry.lastSeen && entry.lastSeen <= finished ? { ...entry, lastSeen: entry.lastSeen } : undefined;
 }, configureBrowse;
 var init_browse_setup = __esm(() => {
+  init_load();
+  init_browse();
+  init_environment();
+  init_errors6();
   init_dist2();
   init_capabilities();
   init_json_file();
   init_package_runner();
-  init_load2();
-  init_browse2();
-  init_environment3();
-  init_errors11();
-  init_report3();
   init_shell2();
-  init_load3();
+  init_load2();
   PACKAGE = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
   Receipt = Struct({ version: String6.check(isPattern2(/^\d+\.\d+\.\d+$/)) });
   browseEnv = { OPENCODE_BROWSER_AUTO_UPDATE: "off" };
@@ -46666,10 +46490,10 @@ var init_browse_setup = __esm(() => {
 import { dirname as dirname29, join as join64 } from "path";
 var Selection, readBrowserPreference, writeBrowserPreference = (preference, browsers) => writeJsonObjectIfUnchanged(preference.file, { browsers }, preference.text, { mode: 384 }).pipe(flatMap2((written) => written ? void_3 : fail5(new SetupFailure({ message: "Browser selection changed since it was read" }))));
 var init_browser_preferences = __esm(() => {
+  init_load();
+  init_errors6();
   init_dist2();
   init_json_file();
-  init_load2();
-  init_errors11();
   Selection = Struct({
     browsers: ArraySchema(String6.check(isPattern2(/^[a-z][a-z0-9-]{0,99}$/)))
   });
@@ -46742,19 +46566,18 @@ var NAME3 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PRO
   return yield* raceFirst2(check.pipe(timeoutOption2(wait.timeoutMs ?? INSTALL_WAIT_MS)), received.pipe(as2("cancelled")));
 })), runTerminalBrowse;
 var init_browse_handoff = __esm(() => {
+  init_cmd();
+  init_browse();
+  init_environment();
+  init_errors6();
+  init_form();
   init_dist2();
   init_platform();
   init_browser_discovery();
-  init_cmd2();
   init_browser_launch();
   init_browse_local_relay();
   init_browse_setup();
-  init_browse2();
   init_browser_preferences();
-  init_environment3();
-  init_errors11();
-  init_form2();
-  init_report3();
   init_shell2();
   BrowserId = String6.check(isPattern2(/^[a-z][a-z0-9-]{0,99}$/));
   isBrowserId = is2(BrowserId);
@@ -46988,14 +46811,10 @@ var init_babysit = () => {};
 
 var init_families = () => {};
 
-var init_paths2 = __esm(() => {
-  init_paths();
-});
-
 var InstructionsError;
 var init_requirements = __esm(() => {
+  init_paths();
   init_dist2();
-  init_paths2();
   init_families();
   InstructionsError = class InstructionsError extends TaggedError2("InstructionsError") {
     get message() {
@@ -47061,8 +46880,8 @@ var MATERIALITY_MARKER = "<!-- materiality -->", DESIGN_CORE_MARKER = "<!-- desi
 `);
 }, BABYSIT_SKILL, SKILL_CATEGORIES, OWNED_SKILLS, STANDALONE_SKILLS;
 var init_skills = __esm(() => {
+  init_route();
   init_platform();
-  init_route2();
   init_babysit();
   init_families();
   init_requirements();
@@ -53650,7 +53469,7 @@ var Receipt2, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
   const agents = record4(settings.agents);
   const features = record4(settings.features);
   return agents.enabled === false || features.multi_agent === false || features.collab === false || record4(features.multi_agent_v2).disable_native_tools === true;
-}, managedDelegationEdit, hostVariable = "HOLYAGENT_HOST", planCodexHost, replaceWindowsConfig, replaceProfileText, store2, checkNativeCodex, setupCodex, ownedBySetup = (path) => {
+}, managedDelegationEdit, hostVariable = "HOLYAGENT_HOST", planCodexHost, replaceWindowsConfig, replaceProfileText, store, checkNativeCodex, setupCodex, ownedBySetup = (path) => {
   const pieces = path.split(/[\\/]/);
   return path === "AGENTS.md" || path === "root-only-models.json" || pieces.length === 2 && pieces[0] === "agents" && (pieces[1] ?? "").startsWith("holyagent-") || pieces[0] === "holyagent" && pieces[1] === "marketplace";
 }, withoutRootBlock = (before) => {
@@ -54200,7 +54019,7 @@ var init_setup2 = __esm(() => {
       yield* io3(lockPath, () => rm21(lockPath, { force: true })).pipe(ignore2);
     }));
   });
-  store2 = fn2("writeOwnedCodexSetupFile")(function* (home, relativePath, expected, content, during = "during setup") {
+  store = fn2("writeOwnedCodexSetupFile")(function* (home, relativePath, expected, content, during = "during setup") {
     if (expected === content)
       return;
     const path = yield* inside3(home, relativePath);
@@ -54555,7 +54374,7 @@ var init_setup2 = __esm(() => {
           yield* io3(home, () => mkdir14(home, { recursive: true, mode: 448 }));
           if (beforeConfig === undefined) {
             const questions = freshProfile && rootOnlyPolicy === undefined && verifiedRootOnly(nativeRelease);
-            yield* store2(home, "config.toml", undefined, questions ? auditableCodexQuestionConfig : config);
+            yield* store(home, "config.toml", undefined, questions ? auditableCodexQuestionConfig : config);
             if (questions)
               lines.push(`+ Codex config: enabled question input for this new Codex ${nativeRelease} profile`);
           }
@@ -54572,13 +54391,13 @@ var init_setup2 = __esm(() => {
               }
               continue;
             }
-            const replace = store2(home, asset.path, asset.before, asset.content);
+            const replace = store(home, asset.path, asset.before, asset.content);
             if (!asset.conflict || asset.before === undefined) {
               yield* replace;
               continue;
             }
             const backup = join66(backupRoot, asset.path);
-            yield* store2(home, backup, undefined, asset.before);
+            yield* store(home, backup, undefined, asset.before);
             const backupFile = join66(home, backup);
             backups.push(backupFile);
             yield* replace.pipe(uninterruptible2, onError2(() => gen2(function* () {
@@ -54590,7 +54409,7 @@ var init_setup2 = __esm(() => {
             lines.push(`+ Codex instructions: backup saved in ${backupFile}`);
           }
           yield* checkPluginTree(home, sourceRoot, pluginAssets, true);
-          yield* store2(home, receiptFile2, beforeReceipt, nextReceipt);
+          yield* store(home, receiptFile2, beforeReceipt, nextReceipt);
         })
       },
       ...link.kind === "add" || relinkedConfig !== undefined ? [
@@ -54601,7 +54420,7 @@ var init_setup2 = __esm(() => {
               if (!same3(yield* marketplaceLink(registered, market), link))
                 return yield* fail12("The previous HolyAgent marketplace changed. Review setup again.");
               yield* gen2(function* () {
-                yield* store2(home, "config.toml", beforeConfig, relinkedConfig);
+                yield* store(home, "config.toml", beforeConfig, relinkedConfig);
                 relinked = true;
               }).pipe(uninterruptible2);
               return;
@@ -54635,8 +54454,8 @@ var init_setup2 = __esm(() => {
           run: gen2(function* () {
             const marked = receiptText(true);
             const changed = yield* result2(gen2(function* () {
-              yield* store2(home, receiptFile2, nextReceipt, marked);
-              yield* replaceProfileText(home, migration.before, migration.after).pipe(onError2(() => store2(home, receiptFile2, marked, nextReceipt).pipe(ignore2)));
+              yield* store(home, receiptFile2, nextReceipt, marked);
+              yield* replaceProfileText(home, migration.before, migration.after).pipe(onError2(() => store(home, receiptFile2, marked, nextReceipt).pipe(ignore2)));
             }).pipe(uninterruptible2));
             if (changed._tag === "Failure")
               return yield* changed.failure;
@@ -54653,7 +54472,7 @@ var init_setup2 = __esm(() => {
               return yield* fail12("Codex config.toml disappeared during setup.");
             const applied = yield* planCodexHost(live);
             if (applied.kind === "append")
-              yield* store2(home, "config.toml", live, applied.next);
+              yield* store(home, "config.toml", live, applied.next);
             else if (applied.kind === "kept")
               lines.push(`~ Codex host: left config.toml unchanged (${applied.reason}); set ${hostVariable} = "codex" under [shell_environment_policy.set]`);
           })
@@ -54663,7 +54482,7 @@ var init_setup2 = __esm(() => {
     yield* forEach2(steps, ({ label, run }, index) => withSetupPhase({ index: index + 1, total: steps.length, label }, run)).pipe(catchTag2("StartupStageError", (error) => gen2(function* () {
       const detail = [error.detail];
       if (relinked && beforeConfig !== undefined && relinkedConfig !== undefined) {
-        const rollback = yield* result2(store2(home, "config.toml", relinkedConfig, beforeConfig));
+        const rollback = yield* result2(store(home, "config.toml", relinkedConfig, beforeConfig));
         detail.push(rollback._tag === "Success" ? "Restored the previous marketplace source." : "The profile changed after relinking. Kept those changes and the original marketplace files. Review config.toml before retrying.");
       }
       if (rootWrite !== undefined) {
@@ -54671,7 +54490,7 @@ var init_setup2 = __esm(() => {
         if (restored._tag === "Success") {
           if ((yield* read2(home, receiptFile2)) === nextReceipt) {
             if (beforeReceipt !== undefined)
-              yield* store2(home, receiptFile2, nextReceipt, beforeReceipt).pipe(ignore2);
+              yield* store(home, receiptFile2, nextReceipt, beforeReceipt).pipe(ignore2);
           }
           detail.push("Restored the previous AGENTS.md.");
         } else
@@ -54751,7 +54570,7 @@ var init_setup2 = __esm(() => {
           if (split.text.trim() === "")
             yield* dropOwnedFile(home, path, current);
           else
-            yield* store2(home, path, current, split.text, WHILE_OFF);
+            yield* store(home, path, current, split.text, WHILE_OFF);
         }
         lines.push(`- ${label(path)}: ${outcome("removed the managed block, kept your instructions", "would remove the managed block and keep your instructions (dry run, nothing written)")}`);
         continue;
@@ -54778,32 +54597,12 @@ var init_setup2 = __esm(() => {
       if (Object.keys(remaining).length === 0)
         yield* dropOwnedFile(home, receiptFile2, text);
       else
-        yield* store2(home, receiptFile2, text, next, WHILE_OFF);
+        yield* store(home, receiptFile2, text, next, WHILE_OFF);
     }
     lines.push(`- ${label(receiptFile2)}: ${Object.keys(remaining).length === 0 ? outcome("removed", "would remove (dry run, nothing written)") : outcome("kept the entries still needed", "would keep the entries still needed")}`);
     notes();
     return { ok: true, lines };
   });
-});
-
-var init_pi_check2 = __esm(() => {
-  init_pi_check();
-});
-
-var init_record4 = __esm(() => {
-  init_record2();
-});
-
-var init_settings8 = __esm(() => {
-  init_settings4();
-});
-
-var init_steps2 = __esm(() => {
-  init_steps();
-});
-
-var init_t3_settings2 = __esm(() => {
-  init_t3_settings();
 });
 
 var browserSubject = (detail, mark) => {
@@ -54915,8 +54714,8 @@ var saveSetupResult, setupResultLines = (result) => [
 `) + `
 `;
 var init_result_file = __esm(() => {
+  init_load();
   init_dist2();
-  init_load2();
   init_text();
   saveSetupResult = fn2("saveSetupResult")(function* (report, dryRun, env) {
     const directory = resolve20(dirname31(userConfigFile(env)), "setup-reports");
@@ -54944,10 +54743,6 @@ var init_result_file = __esm(() => {
   });
 });
 
-var init_schema2 = __esm(() => {
-  init_schema();
-});
-
 import { constants as constants13 } from "fs";
 import { posix as posix14, win32 as win3220 } from "path";
 var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlbamekndcpllcnffbgeohgkmjh", CODEX_CHROME_STORE, CODEX_EDGE_STORE, desktopPlatforms, decodePlatform, windowsDesktop, windowsDrivePath, powershell = (env) => {
@@ -54963,7 +54758,7 @@ var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlba
   if (platform === "linux" && firstNonEmpty(env["WSL_DISTRO_NAME"], env["WSL_INTEROP"]) !== undefined)
     return "Use the native desktop outside WSL to connect your browser.";
   return hasDisplay(env, platform) ? undefined : "No local desktop display was detected.";
-}, browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix14.isAbsolute(executable)), profileName, decodeProfileName, UnusedMetadata, ProfileIndex, absoluteProfileRoot = (root, platform) => !/[\p{Cc}"]/u.test(root) && (platform === "win32" ? windowsDrivePath.test(root) : posix14.isAbsolute(root)), existingProfile, readProfiles, storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE, openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]), decodeExtensionSettings, decodeExtensionRegistration, decodeExtensionManifest, versionDirectory, readMetadata, detectLocalExtension, steps2, detectCodexBrowserHandoff, openExistingBrowser = (command, args, options) => gen2(function* () {
+}, browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix14.isAbsolute(executable)), profileName, decodeProfileName, UnusedMetadata, ProfileIndex, absoluteProfileRoot = (root, platform) => !/[\p{Cc}"]/u.test(root) && (platform === "win32" ? windowsDrivePath.test(root) : posix14.isAbsolute(root)), existingProfile, readProfiles, storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE, openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]), decodeExtensionSettings, decodeExtensionRegistration, decodeExtensionManifest, versionDirectory, readMetadata, detectLocalExtension, steps, detectCodexBrowserHandoff, openExistingBrowser = (command, args, options) => gen2(function* () {
   const fs = yield* fileSystem;
   const stats = yield* tryPromise2(() => fs.stat(command)).pipe(option2);
   if (isNone2(stats) || !stats.value.isFile())
@@ -54971,15 +54766,14 @@ var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlba
   yield* liveBrowseDesktop.open(command, args, options);
 }), openCodexBrowserHandoff;
 var init_codex_browser_handoff = __esm(() => {
+  init_environment();
+  init_errors6();
+  init_form();
+  init_identity();
   init_dist2();
   init_filesystem();
   init_browser_discovery();
-  init_identity2();
   init_browse_handoff();
-  init_environment3();
-  init_errors11();
-  init_form2();
-  init_report3();
   init_shell2();
   CODEX_CHROME_STORE = `https://chromewebstore.google.com/detail/chatgpt/${chromeStoreId}`;
   CODEX_EDGE_STORE = `https://microsoftedge.microsoft.com/addons/detail/chatgpt/${edgeStoreId}`;
@@ -55125,7 +54919,7 @@ var init_codex_browser_handoff = __esm(() => {
     const reasons = entry.disable_reasons;
     return { disabled: typeof reasons === "number" ? reasons !== 0 : (reasons?.length ?? 0) > 0 };
   });
-  steps2 = [
+  steps = [
     "Add the official ChatGPT extension in the selected profile and review the browser's native permission prompt.",
     "In ChatGPT desktop, use Settings > Computer Use, expand More browsers if needed, and follow any plugin prompt.",
     "Confirm Manage in Computer Use and @-mention that browser and profile in a new Work or Codex chat."
@@ -55181,7 +54975,7 @@ var init_codex_browser_handoff = __esm(() => {
       desktop,
       browsers: choices,
       detail: "Setup can open the extension store in the selected browser, not install the extension or confirm a connection.",
-      steps: steps2
+      steps
     };
   });
   openCodexBrowserHandoff = fn2("openCodexBrowserHandoff")(function* (env, offer, selected, options) {
@@ -55343,27 +55137,26 @@ var DEFAULT_CHOICES, tuiFallbackReason = (options) => {
 }), decodeOutcome, BROWSE_HANDOFF = "OpenCode Browse: close this screen to ", CODEX_BROWSER_HANDOFF = "ChatGPT browser extension: close this screen to check ", runInteractive, oneLine6 = (cause) => (cause instanceof Error ? cause.message : String(cause)).trim().split(`
 `)[0] ?? "";
 var init_session = __esm(() => {
+  init_capabilities();
+  init_schema();
+  init_browse();
+  init_errors6();
+  init_form();
+  init_pi_check();
+  init_t3_settings();
+  init_identity();
   init_dist2();
   init_provider();
   init_browser_discovery();
   init_device_toolchains();
   init_pi_install();
   init_progress();
-  init_capabilities3();
-  init_schema2();
-  init_identity2();
   init_browse_handoff();
   init_browse_local_relay();
   init_browse_setup();
-  init_browse2();
   init_browser_preferences();
   init_codex_browser_handoff();
-  init_errors11();
-  init_form2();
-  init_pi_check2();
-  init_report3();
-  init_t3_settings2();
-  init_load3();
+  init_load2();
   init_types();
   DEFAULT_CHOICES = { worktrees: true, deviceAccess: true, capabilities: {} };
   t3Offer = fn2("t3Offer")(function* (env, cwd, options) {
@@ -55897,8 +55690,8 @@ var REPOSITORY_NAME = "holyagent-telemetry", GH_TIMEOUT = "60 seconds", TIMED_OU
   });
 }).pipe(timeoutOrElse2({ duration: GH_TIMEOUT, orElse: () => succeed6(TIMED_OUT) })), LOGIN;
 var init_gh = __esm(() => {
+  init_environment();
   init_dist2();
-  init_environment3();
   init_shell2();
   TIMED_OUT = { exitCode: 124, stdout: "", stderr: "timed out after 60 seconds" };
   LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
@@ -56617,12 +56410,12 @@ var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launche
 });
 var init_schedule2 = __esm(() => {
   init_sync_interval();
+  init_environment();
+  init_errors6();
   init_dist2();
   init_package();
   init_platform();
   init_atomic_file();
-  init_environment3();
-  init_errors11();
   init_cloud();
   init_job();
   init_launcher();
@@ -56680,8 +56473,8 @@ var marker = () => promise2(() => Promise.resolve().then(() => (init_marker(), e
 }))));
 var init_switch = __esm(() => {
   init_settings_lazy();
+  init_errors6();
   init_dist2();
-  init_errors11();
 });
 
 var exports_repository = {};
@@ -56740,7 +56533,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     stdout: new TextDecoder().decode(stdout).trim(),
     stderr: stderr.trim()
   })), catchDefect2(() => succeed6({ code: -2, stdout: "", stderr: `${name} could not be started` })));
-}, IDENTITY, git5 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve21(folder), ...IDENTITY, ...args]), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git5(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
+}, IDENTITY, git4 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve21(folder), ...IDENTITY, ...args]), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git4(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git4(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
   try: () => void mkdirSync6(folder, { recursive: true }),
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
 }), INFO_FILES, writeInfoFiles = (folder) => try_2({
@@ -56759,7 +56552,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   detail: result.stderr || `exit ${result.code}`
 }))))).pipe(andThen2(writeInfoFiles(folder))), recordingAllowed = (folder, env) => optedOut(env) || markerSet(folder) ? succeed6(false) : telemetryEnabled(env, harnessOf2(env)), setRemote = (folder, env, url) => gen2(function* () {
   yield* ensureRepository(folder, env);
-  const known = (yield* git5(folder, env, ["remote", "get-url", "origin"])).code === 0;
+  const known = (yield* git4(folder, env, ["remote", "get-url", "origin"])).code === 0;
   const added = known ? false : (yield* gitConfigWrite(folder, env, ["remote", "add", "origin", url])).code === 0;
   if (!added) {
     const set = yield* gitConfigWrite(folder, env, ["remote", "set-url", "origin", url]);
@@ -56772,11 +56565,11 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   rmSync7(join70(folder, SYNCED_FILE), { force: true });
 }), adoptRemote = (folder, env, url) => gen2(function* () {
   yield* ensureRepository(folder, env);
-  if ((yield* git5(folder, env, ["remote", "get-url", "origin"])).code === 0)
+  if ((yield* git4(folder, env, ["remote", "get-url", "origin"])).code === 0)
     return false;
   const added = yield* gitConfigWrite(folder, env, ["remote", "add", "origin", url]);
   if (added.code !== 0) {
-    if ((yield* git5(folder, env, ["remote", "get-url", "origin"])).code === 0)
+    if ((yield* git4(folder, env, ["remote", "get-url", "origin"])).code === 0)
       return false;
     return yield* new TelemetryFailed({
       step: "remote",
@@ -56791,7 +56584,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }).pipe(as2(false)))), clearRemote = (folder, env) => gen2(function* () {
   if (!existsSync11(join70(folder, ".git")))
     return false;
-  if ((yield* git5(folder, env, ["remote", "get-url", "origin"])).code !== 0)
+  if ((yield* git4(folder, env, ["remote", "get-url", "origin"])).code !== 0)
     return false;
   const removed = yield* gitConfigWrite(folder, env, ["remote", "remove", "origin"]);
   if (removed.code !== 0)
@@ -56800,13 +56593,13 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       detail: removed.stderr || `exit ${removed.code}`
     });
   return true;
-}), configuredRemotes = (folder, env) => existsSync11(join70(folder, ".git")) ? git5(folder, env, ["config", "--get-all", "remote.origin.url"]).pipe(map5((result) => result.code === 0 ? result.stdout.split(`
+}), configuredRemotes = (folder, env) => existsSync11(join70(folder, ".git")) ? git4(folder, env, ["config", "--get-all", "remote.origin.url"]).pipe(map5((result) => result.code === 0 ? result.stdout.split(`
 `) : []), map5((urls) => urls.filter((url) => url !== ""))) : succeed6([]), scrub = (url) => url.replace(/\/\/[^/]*@/, "//"), urlsOf = (folder, env) => gen2(function* () {
   const lines = (text) => text.split(`
 `).filter((line) => line !== "");
-  const configured = yield* git5(folder, env, ["config", "--get-all", "remote.origin.url"]);
-  const fetching = yield* git5(folder, env, ["remote", "get-url", "--all", "origin"]);
-  const pushing = yield* git5(folder, env, ["remote", "get-url", "--push", "--all", "origin"]);
+  const configured = yield* git4(folder, env, ["config", "--get-all", "remote.origin.url"]);
+  const fetching = yield* git4(folder, env, ["remote", "get-url", "--all", "origin"]);
+  const pushing = yield* git4(folder, env, ["remote", "get-url", "--push", "--all", "origin"]);
   return {
     configured: lines(configured.stdout),
     all: [
@@ -56881,7 +56674,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     return;
   }));
   const repository = existsSync11(join70(folder, ".git"));
-  const dirty = repository ? (yield* git5(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout : "";
+  const dirty = repository ? (yield* git4(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout : "";
   const problem = yield* telemetryConfigProblem(env);
   return {
     recording: yield* recordingAllowed(folder, env),
@@ -56937,7 +56730,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     writeFileSync5(file, body);
   },
   catch: (cause) => new TelemetryFailed({ step: "meta", detail: String(cause) })
-}), clean = (text, limit = 300) => text.replaceAll(/[\p{Cc}\p{Cf}]/gu, " ").replaceAll(/\s+/g, " ").trim().slice(0, limit), shown = (url) => clean(scrub(url), 120), TIMED_OUT2, remoteGit = (folder, env, args) => git5(folder, env, [
+}), clean = (text, limit = 300) => text.replaceAll(/[\p{Cc}\p{Cf}]/gu, " ").replaceAll(/\s+/g, " ").trim().slice(0, limit), shown = (url) => clean(scrub(url), 120), TIMED_OUT2, remoteGit = (folder, env, args) => git4(folder, env, [
   "-c",
   "protocol.file.allow=never",
   "-c",
@@ -56964,7 +56757,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 `;
 }, CONFLICT_MARKER, withoutMarkers = (text) => text.split(`
 `).filter((line) => !CONFLICT_MARKER.test(line)).join(`
-`), unmergedPaths = (folder, env) => gitOk("merge", folder, env, ["diff", "--name-only", "--diff-filter=U", "-z"]).pipe(map5((listed) => listed.split("\x00").filter((path) => path !== ""))), blobAt = (folder, env, path, ref) => git5(folder, env, ["cat-file", "-s", ref]).pipe(flatMap2((size) => size.code !== 0 ? succeed6("") : Number(size.stdout) > MAX_FILE_BYTES ? fail5(new TelemetryFailed({ step: "merge", detail: tooLarge(path, Number(size.stdout)) })) : git5(folder, env, ["cat-file", "blob", ref]).pipe(map5((shownFile) => shownFile.stdout)))), settleConflicts = (folder, env, machine) => gen2(function* () {
+`), unmergedPaths = (folder, env) => gitOk("merge", folder, env, ["diff", "--name-only", "--diff-filter=U", "-z"]).pipe(map5((listed) => listed.split("\x00").filter((path) => path !== ""))), blobAt = (folder, env, path, ref) => git4(folder, env, ["cat-file", "-s", ref]).pipe(flatMap2((size) => size.code !== 0 ? succeed6("") : Number(size.stdout) > MAX_FILE_BYTES ? fail5(new TelemetryFailed({ step: "merge", detail: tooLarge(path, Number(size.stdout)) })) : git4(folder, env, ["cat-file", "blob", ref]).pipe(map5((shownFile) => shownFile.stdout)))), settleConflicts = (folder, env, machine) => gen2(function* () {
   const paths = yield* unmergedPaths(folder, env);
   const unsettled = paths.filter((path) => !RUN_PATH.test(path) && !META_PATH.test(path));
   if (paths.length === 0 || unsettled.length > 0)
@@ -56994,10 +56787,10 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     yield* gitOk("merge", folder, env, ["add", "--", path]);
   }
   return true;
-}), mergeRecorded = (folder, env) => git5(folder, env, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]).pipe(map5((result) => result.code === 0)), commitMerge = (folder, env) => gen2(function* () {
+}), mergeRecorded = (folder, env) => git4(folder, env, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]).pipe(map5((result) => result.code === 0)), commitMerge = (folder, env) => gen2(function* () {
   if (yield* mergeRecorded(folder, env))
     return yield* gitOk("merge", folder, env, ["commit", "-q", "--no-verify", "--no-edit"]);
-  const unchanged = yield* git5(folder, env, ["diff", "--cached", "--quiet", "HEAD"]);
+  const unchanged = yield* git4(folder, env, ["diff", "--cached", "--quiet", "HEAD"]);
   if (unchanged.code === 0)
     return "";
   return yield* gitOk("merge", folder, env, [
@@ -57008,7 +56801,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     "telemetry: settle an interrupted merge"
   ]);
 }), runPathsIn = (listed) => listed.split("\x00").filter((path) => RUN_PATH.test(path)), incomingTips = (folder, env) => gen2(function* () {
-  const recorded = yield* git5(folder, env, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]);
+  const recorded = yield* git4(folder, env, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]);
   if (recorded.code === 0)
     return [recorded.stdout];
   const fetched = yield* gitOk("merge", folder, env, [
@@ -57093,11 +56886,11 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   }));
 })), abortMerge = (folder, env) => gen2(function* () {
   const rescued = yield* rescueRuns(folder, env);
-  const aborted = yield* git5(folder, env, ["merge", "--abort"]);
+  const aborted = yield* git4(folder, env, ["merge", "--abort"]);
   if (aborted.code === 0)
     return yield* restoreRuns(folder, rescued);
   const again = yield* rescueRuns(folder, env);
-  const reset = yield* git5(folder, env, ["reset", "--hard", "HEAD"]);
+  const reset = yield* git4(folder, env, ["reset", "--hard", "HEAD"]);
   const restoring = restoreRuns(folder, [...rescued, ...again]);
   if (reset.code === 0)
     return yield* restoring;
@@ -57242,7 +57035,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   let merged = { code: 0, stdout: "", stderr: "" };
   for (let left = MERGE_ATTEMPTS;left > 0; left -= 1) {
     yield* commitRuns(folder, env);
-    merged = yield* git5(folder, env, [
+    merged = yield* git4(folder, env, [
       "merge",
       "-q",
       "--no-edit",
@@ -57677,10 +57470,9 @@ Choose ${range} [1]: `);
 }), INTRODUCTION = "Telemetry: HolyAgent can record how its own commands and hooks run (the command name, how long it took, the exit code, for a failed run the name of its error from a fixed list of HolyAgent's own, the HolyAgent version, the operating system and a random machine id; never messages, arguments, paths, host or user names, or any content) in a git repository on this machine. Nothing leaves the machine unless you give it a remote.", askTelemetryChoices, machinesWord = (count) => count === 1 ? "another machine" : `${count} other machines`, confirmFound = (ask, found) => choose(ask, `${INTRODUCTION}
 Your private repository ${found.slug} already holds the records of ${machinesWord(found.machines.length)}. Record here the same way and share into it?`, ["Yes, record and share into it (recommended)", "No, let me choose"]), questions;
 var init_choices = __esm(() => {
+  init_errors6();
   init_dist2();
   init_platform();
-  init_errors11();
-  init_report3();
   init_shell2();
   init_discover();
   init_folder();
@@ -57804,11 +57596,10 @@ import { realpathSync as realpathSync6 } from "fs";
 var implication = (channel) => channel === "latest" || channel === "dev" ? `each start of a cloud environment runs what holyagent@${channel} is then` : `each start of a cloud environment runs ${channel}, which never changes`, notChosen = (started) => hint(`channel: not chosen yet${started === undefined ? "" : ` (this run was started as holyagent@${started}, which is not saved)`}; the cloud setup line runs latest. Choose with --channel latest|dev|<version>`), channelStep;
 var init_setup_channel = __esm(() => {
   init_settings_lazy();
+  init_channel();
+  init_errors6();
   init_dist2();
   init_package_runner();
-  init_channel2();
-  init_errors11();
-  init_report3();
   channelStep = fn2("channelStep")(function* (step) {
     const { env, choice, dryRun } = step;
     const saved = yield* savedChannel(env);
@@ -57850,11 +57641,10 @@ var init_setup_council = __esm(() => {
   init_integrations();
   init_settings_lazy();
   init_council();
+  init_errors6();
   init_dist2();
-  init_errors11();
-  init_report3();
   init_args();
-  init_errors3();
+  init_errors5();
   COUNCIL_FLAGS = { council: "string", "council-members": "string" };
   councilChoice = fn2("councilChoice")(function* (args, usage) {
     const fail = (message) => new Usage({ message, hint: `Usage: holyagent ${usage}` });
@@ -58432,41 +58222,40 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
 var init_setup3 = __esm(() => {
   init_src();
   init_boolean();
+  init_capabilities();
   init_release_channel();
+  init_directive();
+  init_channel();
+  init_cloud_run();
+  init_errors6();
+  init_form();
+  init_integration();
+  init_pi_check();
+  init_record2();
+  init_scope();
+  init_settings4();
+  init_settings4();
+  init_steps();
+  init_t3_settings();
+  init_identity();
   init_dist2();
   init_package();
   init_platform();
   init_pi_host();
-  init_capabilities3();
   init_doctor2();
-  init_directive2();
   init_browse_handoff();
-  init_channel2();
-  init_cloud_run2();
   init_setup2();
-  init_errors11();
-  init_form2();
   init_gaps();
-  init_integration2();
-  init_pi_check2();
-  init_record4();
-  init_report3();
-  init_scope2();
-  init_settings8();
-  init_settings8();
   init_shell2();
-  init_steps2();
-  init_t3_settings2();
   init_result_file();
   init_session();
   init_choices();
   init_decided();
   init_folder();
   init_remote();
-  init_identity2();
   init_args();
-  init_errors3();
-  init_settings9();
+  init_errors5();
+  init_settings7();
   init_setup_channel();
   init_setup_council();
   CacheTtlFlag = Literals(CACHE_TTLS);
@@ -59065,16 +58854,16 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
     ...notes.length === 0 ? {} : { notes }
   };
 }), PLAIN, KEY_USAGE = "settings get <key> [--integration <name>]", SETTINGS_COMMANDS;
-var init_settings9 = __esm(() => {
+var init_settings7 = __esm(() => {
   init_settings_lazy();
+  init_integration();
   init_dist2();
   init_platform();
-  init_integration2();
   init_folder();
   init_marker();
   init_approval();
   init_args();
-  init_errors3();
+  init_errors5();
   blank = line2("", "argument");
   USAGES = [
     ["settings", "show the groups of settings"],
@@ -59255,10 +59044,6 @@ var init_council3 = __esm(() => {
   })));
 });
 
-var init_council4 = __esm(() => {
-  init_council3();
-});
-
 var exports_status = {};
 __export(exports_status, {
   setupStatus: () => setupStatus
@@ -59425,15 +59210,15 @@ var MACHINES = (count) => count === 1 ? "another machine" : `${count} other mach
   };
 });
 var init_status2 = __esm(() => {
+  init_council3();
+  init_integration();
+  init_settings4();
+  init_identity();
   init_dist2();
   init_eligibility();
   init_discover();
   init_gh();
-  init_identity2();
-  init_council4();
   init_gaps();
-  init_integration2();
-  init_settings8();
   init_shell2();
   SYNC = {
     ask: "Sync the records with the remote in the background (a job on this machine, every 30 minutes by default)?",
@@ -59612,7 +59397,7 @@ Nothing was forced and the remote is unchanged; fix what it names or run state s
 });
 var init_sync = __esm(() => {
   init_dist2();
-  init_errors4();
+  init_errors();
   init_files2();
   init_lock();
   init_tree();
@@ -59887,7 +59672,7 @@ var RecordFields, decodeLine3, matchMachines = (machines, wanted) => machines.fi
   ].join(`
 `);
 };
-var init_report4 = __esm(() => {
+var init_report2 = __esm(() => {
   init_dist2();
   init_credential2();
   init_limits();
@@ -59959,14 +59744,14 @@ var decodeMeta, unreadable = (cause) => new TelemetryFailed({ step: "read", deta
     machines
   };
 });
-var init_load4 = __esm(() => {
+var init_load3 = __esm(() => {
   init_machine_name();
   init_dist2();
   init_platform();
   init_limits();
   init_machine();
   init_record3();
-  init_report4();
+  init_report2();
   init_repository();
   decodeMeta = decodeUnknownOption2(fromJsonString2(Struct({ name: String6 })));
 });
@@ -60005,8 +59790,8 @@ var init_scheduled = __esm(() => {
 });
 
 var repository2 = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository))), scheduler = () => promise2(() => Promise.resolve().then(() => (init_schedule2(), exports_schedule2))), folderOf2 = (call) => telemetryFolder(harnessOf2(call.env), call.env, mainScript()), reporting = () => all2([
-  promise2(() => Promise.resolve().then(() => (init_load4(), exports_load))),
-  promise2(() => Promise.resolve().then(() => (init_report4(), exports_report)))
+  promise2(() => Promise.resolve().then(() => (init_load3(), exports_load))),
+  promise2(() => Promise.resolve().then(() => (init_report2(), exports_report)))
 ]), AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true", topOf = (call) => gen2(function* () {
   const given = stringFlag(call.args, "top");
   if (given === undefined)
@@ -60054,7 +59839,7 @@ var init_telemetry = __esm(() => {
   init_switch();
   init_approval();
   init_args();
-  init_errors3();
+  init_errors5();
   TELEMETRY_SUBCOMMANDS = [
     {
       path: ["telemetry", "report"],
@@ -60260,7 +60045,7 @@ var PI_ROOT_PLACEHOLDER = "${HOLYAGENT_PI_ROOT}", NODE_FLAGS, bunFlags = (bunfig
   return prompt.replaceAll(/`holyagent-cli (?=[^`])/g, () => "`" + command + " ").replaceAll(PI_ROOT_PLACEHOLDER + "/scripts/holyagent-cli.js", () => command).replaceAll(PI_ROOT_PLACEHOLDER, () => root);
 };
 var init_bun_flags = __esm(() => {
-  init_paths2();
+  init_paths();
   NODE_FLAGS = ["--disable-warning=ExperimentalWarning"];
 });
 
@@ -60462,7 +60247,7 @@ import { join as join74 } from "path";
 var sessionFolders = (env) => ({
   claude: join74(claudeConfigDirectory(env), "projects"),
   pi: join74(piAgentDirectory(env), "sessions")
-}), MAX_SESSION_BYTES, files2 = (folder) => existsSync14(folder) ? try_2(() => globPaths("**/*.jsonl", folder)).pipe(orElseSucceed2(() => []), flatMap2((found) => filter2(found, (file) => try_2(() => statSync7(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed2(() => true))))) : succeed6([]), readText4 = (file, maxBytes) => gen2(function* () {
+}), MAX_SESSION_BYTES, files = (folder) => existsSync14(folder) ? try_2(() => globPaths("**/*.jsonl", folder)).pipe(orElseSucceed2(() => []), flatMap2((found) => filter2(found, (file) => try_2(() => statSync7(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed2(() => true))))) : succeed6([]), readText4 = (file, maxBytes) => gen2(function* () {
   const stat = yield* tryPromise2(() => fileStat(file));
   if (!stat.isFile() || stat.size > maxBytes)
     return;
@@ -60471,7 +60256,7 @@ var sessionFolders = (env) => ({
 }).pipe(orElseSucceed2(() => {
   return;
 })), readSessions = (folder, parse, maxBytes) => gen2(function* () {
-  const read = yield* forEach2(yield* files2(folder), (file) => readText4(file, maxBytes).pipe(map5((text) => text === undefined ? undefined : parse(text))));
+  const read = yield* forEach2(yield* files(folder), (file) => readText4(file, maxBytes).pipe(map5((text) => text === undefined ? undefined : parse(text))));
   return {
     sessions: read.filter((session) => session !== undefined),
     unreadable: read.filter((session) => session === undefined).length
@@ -60485,11 +60270,11 @@ var sessionFolders = (env) => ({
     unreadable: claude.unreadable + pi.unreadable
   };
 });
-var init_load5 = __esm(() => {
+var init_load4 = __esm(() => {
+  init_environment();
+  init_pi_check();
   init_dist2();
   init_platform();
-  init_environment3();
-  init_pi_check2();
   init_claude();
   init_pi();
   MAX_SESSION_BYTES = 128 * 1024 * 1024;
@@ -60612,7 +60397,7 @@ var summary2 = (tokens) => ({ tokens, total: totalTokens(tokens) }), mean = (tok
   ].join(`
 `);
 };
-var init_report5 = __esm(() => {
+var init_report3 = __esm(() => {
   init_event();
 });
 
@@ -60746,7 +60531,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 - Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
-var init_identity3 = () => {};
+var init_identity2 = () => {};
 
 var recover_work_default = `## Recover existing work
 
@@ -60958,7 +60743,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 - Never work on a branch the platform assigns (such as \`claude/<name>\`); a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through the structured question tool whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
-var init_identity4 = () => {};
+var init_identity3 = () => {};
 
 var recover_work_default2 = `## Recover existing work
 
@@ -61176,7 +60961,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 - Never work on a branch the platform assigns (such as \`claude/<name>\`); a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through the structured question tool whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
-var init_identity5 = () => {};
+var init_identity4 = () => {};
 
 var recover_work_default3 = `## Recover existing work
 
@@ -61408,7 +61193,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 - Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
-var init_identity6 = () => {};
+var init_identity5 = () => {};
 
 var recover_work_default4 = `## Recover existing work
 
@@ -61622,7 +61407,7 @@ You own the user relationship, material decisions, acceptance, version control a
 
 - Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
-var init_identity7 = () => {};
+var init_identity6 = () => {};
 
 var recover_work_default5 = `## Recover existing work
 
@@ -61762,7 +61547,7 @@ var init_root_prompt = __esm(() => {
   init_delegating();
   init_dispatch();
   init_evidence_and_steering();
-  init_identity3();
+  init_identity2();
   init_recover_work();
   init_routing();
   init_skills2();
@@ -61781,7 +61566,7 @@ var init_root_prompt = __esm(() => {
   init_delegating2();
   init_dispatch2();
   init_evidence_and_steering2();
-  init_identity4();
+  init_identity3();
   init_recover_work2();
   init_routing2();
   init_skills3();
@@ -61800,7 +61585,7 @@ var init_root_prompt = __esm(() => {
   init_delegating3();
   init_dispatch3();
   init_evidence_and_steering3();
-  init_identity5();
+  init_identity4();
   init_recover_work3();
   init_routing3();
   init_skills4();
@@ -61819,7 +61604,7 @@ var init_root_prompt = __esm(() => {
   init_delegating4();
   init_dispatch4();
   init_evidence_and_steering4();
-  init_identity6();
+  init_identity5();
   init_recover_work4();
   init_routing4();
   init_skills5();
@@ -61838,7 +61623,7 @@ var init_root_prompt = __esm(() => {
   init_delegating5();
   init_dispatch5();
   init_evidence_and_steering5();
-  init_identity7();
+  init_identity6();
   init_recover_work5();
   init_routing5();
   init_skills6();
@@ -62113,8 +61898,8 @@ var init_meter = __esm(() => {
 import { dirname as dirname36 } from "path";
 import { fileURLToPath as fileURLToPath4 } from "url";
 var usageModules = () => all2([
-  promise2(() => Promise.resolve().then(() => (init_load5(), exports_load2))),
-  promise2(() => Promise.resolve().then(() => (init_report5(), exports_report2)))
+  promise2(() => Promise.resolve().then(() => (init_load4(), exports_load2))),
+  promise2(() => Promise.resolve().then(() => (init_report3(), exports_report2)))
 ]), meterModule = () => promise2(() => Promise.resolve().then(() => (init_meter(), exports_meter))), piRootOf = (call) => gen2(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -62124,7 +61909,7 @@ var usageModules = () => all2([
   const present = yield* promise2(() => fileExists(manifest));
   return present ? dirname36(fileURLToPath4(manifest)) : PI_ROOT_PLACEHOLDER;
 }), USAGE_COMMANDS;
-var init_usage4 = __esm(() => {
+var init_usage3 = __esm(() => {
   init_dist2();
   init_platform();
   init_bun_flags();
@@ -62179,7 +61964,7 @@ var init_usage4 = __esm(() => {
 var COMMANDS;
 var init_commands2 = __esm(() => {
   init_commands();
-  init_assignment4();
+  init_assignment3();
   init_browser_server();
   init_hillclimb4();
   init_hook();
@@ -62188,12 +61973,12 @@ var init_commands2 = __esm(() => {
   init_migrate2();
   init_overview2();
   init_render();
-  init_settings9();
+  init_settings7();
   init_setup_status();
   init_setup3();
   init_state();
   init_telemetry();
-  init_usage4();
+  init_usage3();
   COMMANDS = [
     ...INTENT_COMMANDS,
     ...HILLCLIMB_COMMANDS,
@@ -62220,7 +62005,7 @@ var stdin, nonBlank = (text) => filterOrFail2(text, (read) => read.trim() !== ""
 var init_stdin = __esm(() => {
   init_dist2();
   init_platform();
-  init_errors3();
+  init_errors5();
   stdin = suspend2(() => process.stdin.isTTY ? fail5(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise2({
     try: () => readStdin(),
     catch: (cause) => new StdinMissing({ reason: String(cause) })
@@ -62262,11 +62047,11 @@ var brokenPipe = (cause) => hasCode(cause, "EPIPE"), write3 = (stream, text) => 
     });
 }));
 var init_entry_core = __esm(() => {
+  init_files2();
   init_dist2();
-  init_files3();
   init_folder();
   init_record3();
-  init_errors3();
+  init_errors5();
   init_stdin();
   for (const stream of [process.stdout, process.stderr])
     stream.on("error", (error) => {
@@ -62274,18 +62059,6 @@ var init_entry_core = __esm(() => {
         process.exit(0);
       throw error;
     });
-});
-
-var init_ids2 = __esm(() => {
-  init_ids();
-});
-
-var init_intent4 = __esm(() => {
-  init_intent();
-});
-
-var init_primitives2 = __esm(() => {
-  init_primitives();
 });
 
 var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]", DRAFT_NOTES2, SHIP_NOTE2 = "--ship <value> sets when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time); --clear-ship removes it. It is optional unless the project sets intents.requireShip: then intent create without --ship is refused (ShipRequired), --clear-ship is refused, and status marks open Intents that lack it. It is a plan, not a requirement, so setting or clearing it never moves the revision and --material is not needed. status, intent show and intent list show it, with the earliest release first.", GOAL_NOTES2, usages, agentInputHelp = (path) => Object.hasOwn(usages, path.join(" ")) ? usages[path.join(" ")] : undefined, one, many, toggle, value2 = (args, name) => args.values[name]?.[0], invalid5 = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` }), readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError2((error) => invalid5(usage, error.message))), decode6 = (schema, input, usage) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => invalid5(usage, error.message))), withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_3 : fail5(invalid5(usage, "Unexpected positional arguments. Pass values with named flags.")), CRITERION_MARKER, ADDITION_WHY, CRITERION_EDIT, criterionSpec = (raw) => {
@@ -62673,15 +62446,15 @@ var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <t
 };
 var init_agent_input = __esm(() => {
   init_src();
+  init_assignment();
   init_council();
+  init_ids();
+  init_intent();
+  init_primitives();
   init_dist2();
-  init_assignment3();
-  init_ids2();
-  init_intent4();
-  init_primitives2();
   init_args();
   init_council_step();
-  init_errors3();
+  init_errors5();
   init_synonyms();
   DRAFT_NOTES2 = [
     "--role states the role the agent will have, in your own words: `--role 'security reviewer for the setup undo paths'`. It reads as a name, then ` for ` and a focus when there is one. --role-task still routes the work; without --role the role is derived from it.",
@@ -62889,11 +62662,11 @@ var failed6 = (message) => new SetupFailure({ message }), portableFiles = (versi
   return rest !== ".." && !rest.startsWith(`..${sep11}`) && !isAbsolute23(rest);
 }, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename17(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat16(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed6(failure)))), canonicalHome, destination, exportCodexCloud;
 var init_cloud2 = __esm(() => {
+  init_environment();
+  init_errors6();
   init_dist2();
   init_platform();
   init_files2();
-  init_environment3();
-  init_errors11();
   init_assets();
   MAX_ARCHIVE_CONTENT = 1024 * 1024;
   canonicalHome = fn2("codexCloudCanonicalHome")(function* (home) {
@@ -62985,7 +62758,7 @@ var init_codex_cloud = __esm(() => {
   init_dist2();
   init_environment();
   init_args();
-  init_errors3();
+  init_errors5();
   init_version();
   CodexCloudExportFailure = class CodexCloudExportFailure extends TaggedError2("CodexCloudExportFailure") {
   };
@@ -63065,7 +62838,7 @@ var AGENT_COMMANDS, AGENT_PROFILE;
 var init_agent_commands = __esm(() => {
   init_commands();
   init_agent_input();
-  init_assignment4();
+  init_assignment3();
   init_codex_cloud();
   init_hillclimb4();
   init_intent3();
@@ -63073,11 +62846,11 @@ var init_agent_commands = __esm(() => {
   init_migrate2();
   init_overview2();
   init_render();
-  init_settings9();
+  init_settings7();
   init_setup_status();
   init_state();
   init_telemetry();
-  init_usage4();
+  init_usage3();
   AGENT_COMMANDS = [
     ...INTENT_COMMANDS,
     ...HILLCLIMB_COMMANDS,
@@ -63102,15 +62875,11 @@ var init_agent_commands = __esm(() => {
   };
 });
 
-var init_github2 = __esm(() => {
-  init_github();
-});
-
 var vcsLive = (root, env) => merge2(gitLive(root, env), githubLive(root, env));
 var init_live = __esm(() => {
+  init_git();
+  init_github();
   init_dist2();
-  init_git2();
-  init_github2();
 });
 
 var nowIso3, readReport = (host) => host.stdin.pipe(nonBlank), LITERAL_RUN, compact2 = (message) => message.replace(LITERAL_RUN, (run) => {
@@ -63130,9 +62899,9 @@ var nowIso3, readReport = (host) => host.stdin.pipe(nonBlank), LITERAL_RUN, comp
   return yield* decodeJsonInputBy(text, pick, source);
 });
 var init_context8 = __esm(() => {
-  init_dist2();
-  init_errors9();
   init_errors3();
+  init_dist2();
+  init_errors5();
   init_stdin();
   nowIso3 = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
   LITERAL_RUN = /(?:"[^"]*" \| ){4,}"[^"]*"/g;
@@ -63518,19 +63287,19 @@ hint: ${hint}
   };
 })), runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_2((error) => failed7(error, host.env, surface)), catchCause2((cause) => failed7({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
 var init_engine = __esm(() => {
+  init_host();
+  init_errors();
+  init_layout();
+  init_local();
+  init_store();
+  init_tree();
   init_dist2();
-  init_host2();
-  init_errors7();
-  init_layout2();
-  init_local2();
-  init_store2();
-  init_tree2();
   init_toon();
   init_live();
   init_args();
   init_config();
   init_context8();
-  init_errors3();
+  init_errors5();
   init_version();
   init_toon();
   missingReport = fail5(new StdinMissing({ reason: "no report file was given" }));
@@ -63581,7 +63350,7 @@ var switches, targetSwitches, switchText = (name, target) => (target === undefin
 `);
 };
 var init_public_help = __esm(() => {
-  init_settings8();
+  init_settings4();
   switches = {
     force: "Resolve reviewed Codex integration conflicts in the selected profile.",
     scope: "Choose user, project or local settings.",
@@ -63620,13 +63389,13 @@ ${details}
 `, 1);
 }, updateInstallation, PUBLIC_MAINTENANCE_COMMANDS;
 var init_public_maintenance = __esm(() => {
+  init_environment();
+  init_json_file();
+  init_pi_check();
   init_dist2();
   init_package();
   init_platform();
   init_pi_install();
-  init_environment3();
-  init_json_file2();
-  init_pi_check2();
   init_shell2();
   init_args();
   RELEASE3 = String6.check(isPattern2(/^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/));
@@ -63737,7 +63506,7 @@ var init_program = __esm(() => {
   init_engine();
   init_public_help();
   init_public_maintenance();
-  init_settings9();
+  init_settings7();
   init_setup3();
   init_toon();
   init_engine();
@@ -63778,10 +63547,10 @@ var init_entry = __esm(() => {
 
 init_platform();
 
+init_load();
+init_errors();
 init_dist2();
-init_errors3();
-init_load2();
-init_errors7();
+init_errors5();
 var PI_CONFIG_COMMAND = "config";
 var failureResult = (error) => {
   const { tag, message, hint, code } = describeFailure(error);

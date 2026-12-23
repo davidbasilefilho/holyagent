@@ -4,7 +4,7 @@ import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { methodLine, ROLE_METHODS } from "../../../core/src/domain/methods.ts"
-import { BASE_AGENTS, ROUTES } from "../../../runtime/src/domain/route.ts"
+import { BASE_AGENTS, ROUTES } from "../../../core/src/domain/route.ts"
 import { freshPlugin } from "./built.ts"
 
 /** The text of every shipped agent and skill file, by its path inside the plugin. */

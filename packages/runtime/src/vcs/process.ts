@@ -1,7 +1,6 @@
+import { definedEnv } from "@holyagent/core/setup/environment.ts"
 import { $ } from "bun"
 import { Effect } from "effect"
-
-import { definedEnv } from "../setup/environment.ts"
 
 /** What a finished process left behind. */
 export interface Spawned {

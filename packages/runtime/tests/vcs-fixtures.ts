@@ -3,6 +3,9 @@ import { cp, mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { GitHubFailed } from "@holyagent/core/vcs/errors.ts"
+import { gitLive } from "@holyagent/core/vcs/git.ts"
+import { GitHub, type RestRequest } from "@holyagent/core/vcs/github.ts"
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 import { Effect, Layer } from "effect"
@@ -10,9 +13,6 @@ import { Effect, Layer } from "effect"
 import { removeTemporary } from "../../integrations/pi/tests/temp-folder.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { GitHubFailed } from "../src/vcs/errors.ts"
-import { gitLive } from "../src/vcs/git.ts"
-import { GitHub, type RestRequest } from "../src/vcs/github.ts"
 
 /** Environment that keeps git off the machine's own configuration. */
 export const GIT_ENV = {

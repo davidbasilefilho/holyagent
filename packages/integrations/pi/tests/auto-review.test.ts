@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test"
 
 import type { ExtensionAPI, ExtensionContext, ToolInfo } from "@earendil-works/pi-coding-agent"
+import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
+import { Config } from "@holyagent/core/config/schema.ts"
 import { Effect, Schema } from "effect"
 
-import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
-import { Config } from "../../../runtime/src/config/schema.ts"
 import { MANUAL_APPROVAL_PREFIX } from "../../../runtime/src/pi/codex/auto-review/assessment.ts"
 import { CODEX_RESPONSES_URL } from "../../../runtime/src/pi/codex/auto-review/client.ts"
 import type { PolicyConfig } from "../../../runtime/src/pi/codex/auto-review/policy.ts"

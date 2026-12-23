@@ -1,14 +1,13 @@
-import { Effect } from "effect"
-
 import {
   type CapabilityForm,
   enabledCapabilities,
   formContent,
   type ProviderMcpServer,
-} from "../../../runtime/src/config/capabilities.ts"
-import type { Config } from "../../../runtime/src/config/schema.ts"
-import { type Capability, ROUTES } from "../../../runtime/src/domain/route.ts"
-import { enabledPiProviders } from "../../../runtime/src/pi/provider.ts"
+} from "@holyagent/core/config/capabilities.ts"
+import type { Config } from "@holyagent/core/config/schema.ts"
+import { type Capability, ROUTES } from "@holyagent/core/domain/route.ts"
+import { enabledPiProviders } from "@holyagent/core/pi/provider.ts"
+import { Effect } from "effect"
 
 /**
  * The official provider MCP servers a config adds (MiniMax's Token Plan server, Z.ai's four): those

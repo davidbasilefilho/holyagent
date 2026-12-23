@@ -9,7 +9,7 @@ import {
   findChromium,
   LEGACY_CHROMIUM_EXECUTABLE_VARIABLE,
   PREINSTALLED_BROWSERS,
-} from "../src/setup/chromium.ts"
+} from "@holyagent/core/setup/chromium.ts"
 
 // A file system of a few paths, written with `/`: `exists` and `list` answer from it for a path in
 // either separator, so the fixture is the same on every host.

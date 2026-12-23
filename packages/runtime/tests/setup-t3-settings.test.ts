@@ -2,14 +2,11 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
-import { Effect } from "effect"
-
-import { version } from "../../../package.json" with { type: "json" }
-import { piPackages } from "../src/config/packages.ts"
-import { defaultConfig } from "../src/config/schema.ts"
-import { doctor } from "../src/setup/doctor.ts"
-import { recordPath } from "../src/setup/record.ts"
-import { setup } from "../src/setup/steps.ts"
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
+import { doctor } from "@holyagent/core/setup/doctor.ts"
+import { recordPath } from "@holyagent/core/setup/record.ts"
+import { setup } from "@holyagent/core/setup/steps.ts"
 import {
   installT3Settings,
   restoreSettings,
@@ -19,7 +16,10 @@ import {
   type T3SettingsOptions,
   undoT3Settings,
   writeSettings,
-} from "../src/setup/t3-settings.ts"
+} from "@holyagent/core/setup/t3-settings.ts"
+import { Effect } from "effect"
+
+import { version } from "../../../package.json" with { type: "json" }
 import { fakeShell, PI_TEST_HOST_VERSION, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 let home: string

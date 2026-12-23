@@ -1,4 +1,4 @@
-import { agentFor, ROUTES } from "../../../runtime/src/domain/route.ts"
+import { agentFor, ROUTES } from "@holyagent/core/domain/route.ts"
 
 /**
  * The names of the 18 specialists as `@tintinweb/pi-subagents` knows them: the file name and the

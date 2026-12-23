@@ -1,4 +1,7 @@
 import { hostRoute } from "@holyagent/core/api/host-route.ts"
+import { dispatchedAssignment } from "@holyagent/core/api/report.ts"
+import { InvalidTransition } from "@holyagent/core/domain/errors.ts"
+import type { AgentHost } from "@holyagent/core/domain/host.ts"
 import {
   agentTypeName,
   type LaunchFacts,
@@ -6,19 +9,16 @@ import {
   launchProfile,
   unexplainedRaise,
 } from "@holyagent/core/domain/launch.ts"
+import { record } from "@holyagent/core/domain/lifecycle.ts"
+import { findAssignment } from "@holyagent/core/domain/project.ts"
+import { agentsFor, routeFor } from "@holyagent/core/domain/route.ts"
+import { writeLaunchNote } from "@holyagent/core/state/launches.ts"
+import { readOpenState, type Snapshot } from "@holyagent/core/state/store.ts"
+import { resolveState } from "@holyagent/core/state/tree.ts"
 import { Effect } from "effect"
 
-import { InvalidTransition } from "../domain/errors.ts"
-import type { AgentHost } from "../domain/host.ts"
-import { record } from "../domain/lifecycle.ts"
-import { findAssignment } from "../domain/project.ts"
-import { agentsFor, routeFor } from "../domain/route.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
-import { writeLaunchNote } from "../state/launches.ts"
-import { readOpenState, type Snapshot } from "../state/store.ts"
-import { resolveState } from "../state/tree.ts"
 import { AgentIdMissing, AgentMismatch, describeFailure, StateFolderMissing } from "./errors.ts"
-import { dispatchedAssignment } from "./report.ts"
 
 /** The plugin namespace the host knows the specialists under. */
 export const PLUGIN_NAMESPACE = "holyagent"

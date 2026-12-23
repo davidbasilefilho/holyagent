@@ -14,6 +14,13 @@ import type {
   ToolRenderers,
 } from "@earendil-works/pi-coding-agent"
 import { assignment, intent, makeContext, status as coreStatus } from "@holyagent/core"
+import { piPackageSource, piPackageSpecifier } from "@holyagent/core/config/pi-packages.ts"
+import { Config, defaultConfig } from "@holyagent/core/config/schema.ts"
+import { toPosix } from "@holyagent/core/domain/paths.ts"
+import { BASE_AGENTS } from "@holyagent/core/domain/route.ts"
+import { cmdExeArguments } from "@holyagent/core/pi/bash/cmd.ts"
+import { providerEnv, routedModels } from "@holyagent/core/pi/provider.ts"
+import { toolArgs } from "@holyagent/core/pi/tools.ts"
 import { Effect, Exit, Schema } from "effect"
 
 import { PLUGIN_NAMESPACE } from "../../../runtime/src/cli/assignment.ts"
@@ -21,10 +28,6 @@ import { HOST_VARIABLE, WORKFLOWS_VARIABLE } from "../../../runtime/src/cli/conf
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../../../runtime/src/cli/sessioncontext.ts"
 import { BUNDLED_VERSION } from "../../../runtime/src/cli/version.ts"
 import { CLAUDE_SPECIALISTS } from "../../../runtime/src/cli/workflow-check.ts"
-import { piPackageSource, piPackageSpecifier } from "../../../runtime/src/config/pi-packages.ts"
-import { Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
-import { toPosix } from "../../../runtime/src/domain/paths.ts"
-import { BASE_AGENTS } from "../../../runtime/src/domain/route.ts"
 import {
   parseOutput,
   PI_ROOT_CORE,
@@ -33,10 +36,7 @@ import {
   piRootCore,
 } from "../../../runtime/src/hooks/pi-context.ts"
 import { PI_PROJECT_FLAG } from "../../../runtime/src/hooks/pi-project.ts"
-import { cmdExeArguments } from "../../../runtime/src/pi/bash/cmd.ts"
-import { providerEnv, routedModels } from "../../../runtime/src/pi/provider.ts"
 import { PI_ROOT_PROMPT, PI_ROOT_PROMPTS } from "../../../runtime/src/pi/root-prompt.ts"
-import { toolArgs } from "../../../runtime/src/pi/tools.ts"
 import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
 import {
   AGENT_TOOL,

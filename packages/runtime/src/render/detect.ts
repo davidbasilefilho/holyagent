@@ -2,9 +2,9 @@ import { readdir, stat } from "node:fs/promises"
 import { constants } from "node:os"
 import { join } from "node:path"
 
+import { homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { Duration, Effect, Option } from "effect"
 
-import { homeDirectory } from "../setup/environment.ts"
 import { Shell } from "../setup/shell.ts"
 
 type Env = Readonly<Record<string, string | undefined>>

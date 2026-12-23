@@ -4,12 +4,15 @@ import { chmod, lstat, readlink, realpath, symlink } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
+import type { Config } from "@holyagent/core/config/schema.ts"
+import { agentFor, RoleTask, routeFor } from "@holyagent/core/domain/route.ts"
+import { CODEX_PROVIDER_ID } from "@holyagent/core/pi/codex/routes.ts"
+import { enabledPiProviders, PROVIDERS, routeModel } from "@holyagent/core/pi/provider.ts"
+import { toolArgs } from "@holyagent/core/pi/tools.ts"
 import { Effect } from "effect"
 import { Type } from "typebox"
 
 import { readBytes, readText, removeFile, writeFileAt } from "../../../core/src/platform/index.ts"
-import type { Config } from "../../../runtime/src/config/schema.ts"
-import { agentFor, RoleTask, routeFor } from "../../../runtime/src/domain/route.ts"
 import type { PiFamily } from "../../../runtime/src/instructions/families.ts"
 import {
   APPLY_PATCH_DESCRIPTION,
@@ -36,9 +39,6 @@ import {
   toReserve,
   UsageStatusUnavailable,
 } from "../../../runtime/src/pi/codex/luna-reserve.ts"
-import { CODEX_PROVIDER_ID } from "../../../runtime/src/pi/codex/routes.ts"
-import { enabledPiProviders, PROVIDERS, routeModel } from "../../../runtime/src/pi/provider.ts"
-import { toolArgs } from "../../../runtime/src/pi/tools.ts"
 import { codexFamily } from "./families.ts"
 
 /**

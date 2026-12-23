@@ -1,12 +1,12 @@
 import { realpathSync } from "node:fs"
 
 import { loadSettings } from "@holyagent/core/config/settings-lazy.ts"
+import { savedChannel } from "@holyagent/core/setup/channel.ts"
+import { errorMessage } from "@holyagent/core/setup/errors.ts"
+import { added, hint, present, type Report } from "@holyagent/core/setup/report.ts"
 import { Effect } from "effect"
 
 import { bunxReleaseChannel } from "../../../core/src/setup/package-runner.ts"
-import { savedChannel } from "../setup/channel.ts"
-import { errorMessage } from "../setup/errors.ts"
-import { added, hint, present, type Report } from "../setup/report.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 

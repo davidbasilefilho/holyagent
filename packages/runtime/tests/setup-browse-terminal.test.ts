@@ -3,6 +3,15 @@ import { writeFileSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join, sep } from "node:path"
 
+import {
+  BROWSE_EXTENSION_IDS,
+  BROWSE_EXTENSION_STORE,
+  BROWSE_RANGE,
+  browserDirectories,
+  browsePairingFile,
+} from "@holyagent/core/setup/browse.ts"
+import type { Env } from "@holyagent/core/setup/environment.ts"
+import { SetupFailure } from "@holyagent/core/setup/errors.ts"
 import { Deferred, Effect, Fiber, Layer, Option } from "effect"
 
 import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
@@ -16,15 +25,6 @@ import {
   type BrowseTerminalMode,
 } from "../src/setup/browse-handoff.ts"
 import { browseRelaySafe, checkLocalBrowseRelay } from "../src/setup/browse-local-relay.ts"
-import {
-  BROWSE_EXTENSION_IDS,
-  BROWSE_EXTENSION_STORE,
-  BROWSE_RANGE,
-  browserDirectories,
-  browsePairingFile,
-} from "../src/setup/browse.ts"
-import type { Env } from "../src/setup/environment.ts"
-import { SetupFailure } from "../src/setup/errors.ts"
 import { fakeShell, scratch, writePiProbeExecutable } from "./setup-fixture.ts"
 
 const mode: BrowseTerminalMode = {

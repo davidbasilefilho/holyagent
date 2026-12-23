@@ -235,7 +235,7 @@ T3's background service reads `T3CODE_*` variables from `~/.t3/service.env`, and
 
 This part is for people who work on HolyAgent.
 
-- **Names.** T3 declares tools under `mcp__t3-code__`, with `mcp__t3_code__` aliases ([bridge at 0.1.12](https://github.com/pingdotgg/t3code/blob/v0.1.12/packages/provider-pi/src/server/mcpExtensionSource.ts#L396-L536)). `isDeactivatedT3Tool` in `packages/runtime/src/pi/tools.ts` checks both.
+- **Names.** T3 declares tools under `mcp__t3-code__`, with `mcp__t3_code__` aliases ([bridge at 0.1.12](https://github.com/pingdotgg/t3code/blob/v0.1.12/packages/provider-pi/src/server/mcpExtensionSource.ts#L396-L536)). `isDeactivatedT3Tool` in `packages/core/src/pi/tools.ts` checks both.
 - **When.** The extension takes the tools out with `pi.setActiveTools` when a session starts, before a run, on return to an earlier branch and after a Tool Search. It also filters the tool declarations of each request, because Pi can restore the tools of a saved turn.
 - **Tool Search** can still pick one. HolyAgent leaves it out of the receipt, but Pi has counted it among the matches. The check on each call is what refuses it.
 - **The cache** is not affected when nothing had to be removed. Loading an allowed tool in mid-turn can still change the request ([caching-and-subagents.md](caching-and-subagents.md#cache-target)).

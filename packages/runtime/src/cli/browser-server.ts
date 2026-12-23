@@ -1,12 +1,12 @@
-import { Effect } from "effect"
-
 import {
   BROWSER_SERVER_COMMAND,
   BROWSER_USE_MCP_SERVER,
   CHROMIUM_FIX,
-} from "../config/capabilities.ts"
+} from "@holyagent/core/config/capabilities.ts"
+import { chromiumFixFor, findChromium } from "@holyagent/core/setup/chromium.ts"
+import { Effect } from "effect"
+
 import { liveHost, runBrowserServer } from "../pi/browser-launch.ts"
-import { chromiumFixFor, findChromium } from "../setup/chromium.ts"
 import { type Command, Verbatim } from "./types.ts"
 
 /**

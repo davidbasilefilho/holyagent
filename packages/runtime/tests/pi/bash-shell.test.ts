@@ -3,9 +3,9 @@ import { chmod, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/pro
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join, parse } from "node:path"
 
+import { cmdExeArguments } from "@holyagent/core/pi/bash/cmd.ts"
 import { Effect } from "effect"
 
-import { cmdExeArguments } from "../../src/pi/bash/cmd.ts"
 import { withNullDevice } from "../../src/pi/bash/devices.ts"
 import {
   hostPathValue,

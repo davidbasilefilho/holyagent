@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, posix, win32 } from "node:path"
 
+import type { Env } from "@holyagent/core/setup/environment.ts"
 import { Effect, Layer, Option } from "effect"
 
 import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
@@ -13,7 +14,6 @@ import {
   type DeviceToolchainOptions,
 } from "../../core/src/setup/device-toolchains.ts"
 import { WindowsSystemDirectory } from "../../core/src/setup/windows-system.ts"
-import type { Env } from "../src/setup/environment.ts"
 import { comparableToolPath, Shell, type ShellResult, shellLive } from "../src/setup/shell.ts"
 
 const ok = (stdout = ""): ShellResult => ({ exitCode: 0, stdout, stderr: "" })

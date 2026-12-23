@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
+import { Config, KIMI_ROUTES } from "@holyagent/core/config/schema.ts"
+import { RoleTask } from "@holyagent/core/domain/route.ts"
 import { Effect, Schema } from "effect"
 
-import { Config, KIMI_ROUTES } from "../../src/config/schema.ts"
-import { RoleTask } from "../../src/domain/route.ts"
 import { DEFAULT_CONFIG } from "./defaults.ts"
 
 /** The Kimi table of docs/pi/providers.md, written out row by row. */

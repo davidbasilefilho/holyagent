@@ -1,7 +1,7 @@
 import { executionConfig, workflowAvailability } from "@holyagent/core"
+import { AGENT_HOSTS, type AgentHost } from "@holyagent/core/domain/host.ts"
 import { Effect, Schema } from "effect"
 
-import { AGENT_HOSTS, type AgentHost } from "../domain/host.ts"
 import { Usage } from "./errors.ts"
 import type { Host } from "./types.ts"
 

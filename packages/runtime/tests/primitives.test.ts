@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
+import { Timestamp } from "@holyagent/core/domain/primitives.ts"
 import { Schema } from "effect"
-
-import { Timestamp } from "../src/domain/primitives.ts"
 
 describe("Timestamp", () => {
   const valid = (text: string) => Schema.is(Timestamp)(text)

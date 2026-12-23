@@ -1,6 +1,6 @@
+import { homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { Effect } from "effect"
 
-import { homeDirectory } from "../setup/environment.ts"
 import { Shell, type ShellResult } from "../setup/shell.ts"
 
 type Env = Readonly<Record<string, string | undefined>>

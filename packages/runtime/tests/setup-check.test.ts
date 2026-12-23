@@ -3,13 +3,13 @@ import { existsSync } from "node:fs"
 import { chmod, mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
+import { setupNotice } from "@holyagent/core/setup/check.ts"
+import { recordCompactionAnswer, recordGitAnswer } from "@holyagent/core/setup/record.ts"
+import { CLOUD_SETUP_COMMAND, cloudSetupLine } from "@holyagent/core/setup/settings.ts"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../src/cli/sessioncontext.ts"
-import { setupNotice } from "../src/setup/check.ts"
-import { recordCompactionAnswer, recordGitAnswer } from "../src/setup/record.ts"
-import { CLOUD_SETUP_COMMAND, cloudSetupLine } from "../src/setup/settings.ts"
 import {
   answerTelemetry,
   completeSetup,

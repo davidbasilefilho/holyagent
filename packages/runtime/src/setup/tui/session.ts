@@ -1,3 +1,38 @@
+import {
+  CAPABILITIES,
+  type CapabilityDefinition,
+  formContent,
+  unavailableIn,
+} from "@holyagent/core/config/capabilities.ts"
+import { type Config, PiProvider } from "@holyagent/core/config/schema.ts"
+import { BROWSE_EXTENSION_STORE, readBrowsePairing } from "@holyagent/core/setup/browse.ts"
+import type { Env } from "@holyagent/core/setup/environment.ts"
+import { SetupFailure } from "@holyagent/core/setup/errors.ts"
+import {
+  describeForm,
+  type FormChoice,
+  inCi,
+  localGraphicalHostUnavailable,
+} from "@holyagent/core/setup/form.ts"
+import {
+  type CapabilityChoices,
+  loadPiConfigSource,
+  piInUse,
+} from "@holyagent/core/setup/pi-check.ts"
+import {
+  added,
+  hint,
+  type ManagedSetupConflict,
+  type Report,
+} from "@holyagent/core/setup/report.ts"
+import type { Scope } from "@holyagent/core/setup/scope.ts"
+import {
+  previewT3Settings,
+  type T3Preview,
+  t3SettingsFile,
+  type T3UnitPreview,
+} from "@holyagent/core/setup/t3-settings.ts"
+import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect, Schema } from "effect"
 
 import { enabledPiProviders } from "../../../../core/src/pi/provider.ts"
@@ -13,14 +48,6 @@ import {
   PiRegistrationReview,
 } from "../../../../core/src/setup/pi-install.ts"
 import { SetupProgress } from "../../../../core/src/setup/progress.ts"
-import {
-  CAPABILITIES,
-  type CapabilityDefinition,
-  formContent,
-  unavailableIn,
-} from "../../config/capabilities.ts"
-import { type Config, PiProvider } from "../../config/schema.ts"
-import { inCloudSession } from "../../vcs/identity.ts"
 import { liveBrowseDesktop } from "../browse-handoff.ts"
 import { browseRelaySafe, checkLocalBrowseRelay } from "../browse-local-relay.ts"
 import {
@@ -31,7 +58,6 @@ import {
   configureBrowse,
   planBrowse,
 } from "../browse-setup.ts"
-import { BROWSE_EXTENSION_STORE, readBrowsePairing } from "../browse.ts"
 import { readBrowserPreference, writeBrowserPreference } from "../browser-preferences.ts"
 import {
   type CodexBrowserChoice,
@@ -39,19 +65,7 @@ import {
   detectCodexBrowserHandoff,
   openCodexBrowserHandoff,
 } from "../codex-browser-handoff.ts"
-import type { Env } from "../environment.ts"
-import { SetupFailure } from "../errors.ts"
-import { describeForm, type FormChoice, inCi, localGraphicalHostUnavailable } from "../form.ts"
-import { type CapabilityChoices, loadPiConfigSource, piInUse } from "../pi-check.ts"
-import { added, hint, type ManagedSetupConflict, type Report } from "../report.ts"
-import type { Scope } from "../scope.ts"
 import type { Shell } from "../shell.ts"
-import {
-  previewT3Settings,
-  type T3Preview,
-  t3SettingsFile,
-  type T3UnitPreview,
-} from "../t3-settings.ts"
 import { loadPackagedSetupTui, loadSetupTui, plain, TuiUnavailable } from "./load.ts"
 import {
   type Applied,

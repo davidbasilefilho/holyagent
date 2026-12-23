@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test"
 
-import { DEFAULT_CONFIG, directiveFor, type ExecutionConfig } from "../src/domain/directive.ts"
-import { recommend } from "../src/domain/plan.ts"
+import {
+  DEFAULT_CONFIG,
+  directiveFor,
+  type ExecutionConfig,
+} from "@holyagent/core/domain/directive.ts"
+import { recommend } from "@holyagent/core/domain/plan.ts"
+
 import { assignment, project, running, succeeded } from "./fixtures.ts"
 
 const directive = (over = {}, config: ExecutionConfig = DEFAULT_CONFIG) =>

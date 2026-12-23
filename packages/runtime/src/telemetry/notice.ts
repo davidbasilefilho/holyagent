@@ -1,6 +1,6 @@
+import { integrationEnabled } from "@holyagent/core/setup/integration.ts"
 import { Effect } from "effect"
 
-import { integrationEnabled } from "../setup/integration.ts"
 import { inCloud, userTelemetryFolder } from "./cloud.ts"
 import { LAUNCHER_REFUSED, registrationFailure } from "./job.ts"
 import { optedOut } from "./record.ts"

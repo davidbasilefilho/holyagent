@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { chooseForm, detectForm, hasDisplay } from "../src/setup/form.ts"
+import { chooseForm, detectForm, hasDisplay } from "@holyagent/core/setup/form.ts"
 
 describe("the display of a machine", () => {
   test.each([

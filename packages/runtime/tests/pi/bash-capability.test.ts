@@ -5,14 +5,15 @@ import {
   type CapabilityDefinition,
   enabledCapabilities,
   formContent,
-} from "../../src/config/capabilities.ts"
-import type { Config } from "../../src/config/schema.ts"
+} from "@holyagent/core/config/capabilities.ts"
+import type { Config } from "@holyagent/core/config/schema.ts"
 import {
   BILLION_CONTEXT_GUARDRAILS_FILE,
   BILLION_CONTEXT_GUARDRAILS_OFF,
-} from "../../src/pi/bash/guardrails.ts"
-import { justBashEnvironment, justBashOn } from "../../src/pi/bash/settings.ts"
-import { toolArgs, toolSettings } from "../../src/pi/tools.ts"
+} from "@holyagent/core/pi/bash/guardrails.ts"
+import { justBashEnvironment, justBashOn } from "@holyagent/core/pi/bash/settings.ts"
+import { toolArgs, toolSettings } from "@holyagent/core/pi/tools.ts"
+
 import { DEFAULT_CONFIG } from "../config/defaults.ts"
 
 const withBash = (justBash: boolean, enable = true): Config => ({
