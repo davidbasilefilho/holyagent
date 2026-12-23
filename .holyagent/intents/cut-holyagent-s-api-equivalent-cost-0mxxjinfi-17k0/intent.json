@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Merged since the last note: #450, #451 (Designbench actions menu, tokens and cost by kind). Open: #452 (adaptive delegation and lean specialists on Claude 5.6, chosen by the maintainer as adaptive and never forced) waits for round web-12, which runs now; compare it with web-10. #447 (visual overflow) waits for the blind judging of web-11, which runs now. Branch feat/judge-web-v8 holds judge web-v6/judge-web-v8, not pushed: its first pass on web-10 agreed with the maintainer in 19 of 20 cells, the last cell led to the short-band rule, and web-10 is judged once more after web-11 before its PR. Branch feat/design-notes-web-10 holds the design rules from the maintainer notes and follows #447.",
+  "status": "Merged: #453 (Rounds page and publication refresh), #454 (Compare chart with TanStack Charts), both live. Open PRs: #447 (visual overflow, waits for the web-10 rejudging with judge v8), #452 (adaptive delegation, waits for round web-12), #455 (an iteration ends when its objective is reached; report opens with the outcome), #456 (benchmark records and compares access). Unpushed branches: feat/judge-web-v8, feat/design-notes-web-10 (now also keeps only interface text that helps use the screen). Round web-12: first HolyAgent run done at 10.66 dollars and 46 calls with no agent opened, second running. Next: finish the web-10 judging, decide #447, judge web-12, decide #452, then a lean round with the 5.6 instructions cut to the minimum compared with web-12 on score, equivalent cost and latency. Waiting on the maintainer: AOT proposal and the list of unneeded code.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
