@@ -229,8 +229,8 @@ const DESTRUCTIVE_GIT_PATTERNS: ReadonlyArray<string> = ["*git*", "*gh*merge*"]
  * reminds the root of the Assignments its session left Running, only when the host reports nothing
  * running; it blocks nothing and a failure in it is silent, so it has no `onFailure`. The
  * destructive Git hook asks the user to confirm a shell call that runs `git reset --hard` and the
- * like, or `gh pr merge --delete-branch`; it never denies or allows, and a failure in it lets the
- * call go on to the normal permission flow.
+ * like, or `gh pr merge --delete-branch`, and in auto mode only one that changes a remote; it never
+ * denies or allows, and a failure in it lets the call go on to the normal permission flow.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),

@@ -11767,8 +11767,9 @@ var gitInvocation = (words, moved) => {
     else if (!word.startsWith("-"))
       break;
   }
-  const step = gitStep(words.at(at) ?? "", words.slice(at + 1));
-  return step === undefined ? [] : [{ ...step, elsewhere }];
+  const name = words.at(at) ?? "";
+  const step = gitStep(name, words.slice(at + 1));
+  return step === undefined ? [] : [{ ...step, elsewhere, remote: name === "push" }];
 };
 var afterPrefixes = (words) => {
   let at = 0;
@@ -11842,7 +11843,7 @@ var scanCommands = (commands, shell, depth, start) => {
     if (GH_PROGRAM.test(program)) {
       const step = ghStep(rest);
       if (step !== undefined)
-        steps.push({ ...step, elsewhere: moved });
+        steps.push({ ...step, elsewhere: moved, remote: true });
       continue;
     }
     const name = (PROGRAM.exec(program)?.[1] ?? "").toLowerCase();
@@ -11887,11 +11888,13 @@ var markedBranches = (cwd, env) => gen2(function* () {
   return branches === undefined ? undefined : new Set(branches);
 }).pipe(catchCause2(() => succeed6(undefined)));
 var nameable = (step) => !step.elsewhere && step.branches.length > 0;
-var destructiveGitReason = (command, cwd, env, shell = "bash") => gen2(function* () {
+var destructiveGitReason = (command, cwd, env, shell = "bash", auto = false) => gen2(function* () {
   const steps = destructiveGit(command, shell);
   const handles = steps.some(nameable) ? yield* markedBranches(cwd, env) : undefined;
   const asked = steps.filter((step) => handles === undefined || !nameable(step) || !step.branches.every((b) => handles.has(b)));
   if (asked.length === 0)
+    return;
+  if (auto && !asked.some(({ remote }) => remote))
     return;
   const effects = [...new Set(asked.map(({ reason }) => reason))];
   return `Destructive Git: ${effects.join("; ")}. Allow it only if you asked for it.`;
@@ -11901,7 +11904,8 @@ var destructiveGitReply = (payload) => {
   if (!SHELL_TOOLS.has(payload.tool_name ?? "") || typeof command !== "string")
     return succeed6("");
   const shell = payload.tool_name === "PowerShell" ? "powershell" : "bash";
-  return destructiveGitReason(command, payload.cwd ?? process.cwd(), process.env, shell).pipe(map4((reason) => reason === undefined ? "" : `${JSON.stringify({
+  const auto = payload.permission_mode === "auto";
+  return destructiveGitReason(command, payload.cwd ?? process.cwd(), process.env, shell, auto).pipe(map4((reason) => reason === undefined ? "" : `${JSON.stringify({
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
       permissionDecision: "ask",
@@ -12828,6 +12832,7 @@ var Payload = Struct({
   session_id: optionalKey2(String5),
   hook_event_name: optionalKey2(String5),
   source: optionalKey2(String5),
+  permission_mode: optionalKey2(Unknown2),
   tool_response: optionalKey2(Unknown2),
   stop_hook_active: optionalKey2(Unknown2),
   background_tasks: optionalKey2(Unknown2),

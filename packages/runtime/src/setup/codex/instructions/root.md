@@ -89,7 +89,7 @@ Do the same thing the same way everywhere, so that when two things differ, the d
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with `&&` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
-Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
+Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Give a call of several steps a description of what it does, where the tool takes one, and a short comment on its own line above each part; a simple call needs neither. Write files and edit code with the host's own tools for that, not through the shell, so each edit shows as a diff. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
 In a repository the user does not control (a fork, another owner, no push access, or you cannot tell), a change carries only what that project needs. Nothing of HolyAgent or of the user's own setup goes into its files, its `.gitignore`, its commits or its pull requests: state, settings, agent instructions and scratch files stay on the machine, hidden through the clone's own `.git/info/exclude` when git would show them.
 
@@ -183,7 +183,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 - Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
 
-Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
+Implement, commit each change locally when it is ready, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 
 ### Finishing
 

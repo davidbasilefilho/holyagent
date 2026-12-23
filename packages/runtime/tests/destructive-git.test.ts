@@ -226,10 +226,10 @@ describe("destructive git: a merge that deletes the pull request's branch", () =
 
   test("names no branch and runs in this clone unless the shell moved, so a drop never covers it", () => {
     expect(destructiveGit("gh pr merge 12 -d")).toEqual([
-      { reason: DELETES, branches: [], elsewhere: false },
+      { reason: DELETES, branches: [], elsewhere: false, remote: true },
     ])
     expect(destructiveGit("cd ../other && gh pr merge 12 -d")).toEqual([
-      { reason: DELETES, branches: [], elsewhere: true },
+      { reason: DELETES, branches: [], elsewhere: true, remote: true },
     ])
   })
 

@@ -17,6 +17,11 @@ export interface DestructiveGit {
    * command, or an `env -C`.
    */
   readonly elsewhere: boolean
+  /**
+   * True when the step changes a remote, where other people's work can be lost: a push, or a merge
+   * that deletes the branch. False when it only touches what is on this machine.
+   */
+  readonly remote: boolean
 }
 
 // The deepest `sh -c` or `eval` string followed: enough for a wrapper around a wrapper, and a bound
@@ -526,8 +531,9 @@ const gitInvocation = (
     if (GIT_VALUES.has(word)) at++
     else if (!word.startsWith("-")) break
   }
-  const step = gitStep(words.at(at) ?? "", words.slice(at + 1))
-  return step === undefined ? [] : [{ ...step, elsewhere }]
+  const name = words.at(at) ?? ""
+  const step = gitStep(name, words.slice(at + 1))
+  return step === undefined ? [] : [{ ...step, elsewhere, remote: name === "push" }]
 }
 
 /**
@@ -627,7 +633,7 @@ const scanCommands = (
     }
     if (GH_PROGRAM.test(program)) {
       const step = ghStep(rest)
-      if (step !== undefined) steps.push({ ...step, elsewhere: moved })
+      if (step !== undefined) steps.push({ ...step, elsewhere: moved, remote: true })
       continue
     }
     const name = (PROGRAM.exec(program)?.[1] ?? "").toLowerCase()

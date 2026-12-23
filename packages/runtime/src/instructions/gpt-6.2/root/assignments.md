@@ -15,7 +15,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 - Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
 
-Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
+Implement, commit each change locally when it is ready, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 
 ### Finishing
 
