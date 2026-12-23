@@ -1,10 +1,25 @@
 # Telemetry
 
-HolyAgent records how its hooks and CLI behave in a git repository on your machine. Nothing leaves the machine until you give the repository a remote, and the background sync that uses it is off until you turn it on. Several machines can share one remote: each keeps its records apart, so they merge without conflicts, also when the host squashes or rebases a machine's pull request into `main` ([Syncing](#syncing)).
+HolyAgent notes how its own hooks and commands behave: which one ran, how long it took and whether it failed. The notes stay on your machine, in a git repository of their own. Nothing leaves it until you give that repository a remote, and even then the background sync stays off until you turn it on.
+
+If you use more than one computer, they can share one remote. You then see all of them in one report.
+
+## What you can do
+
+| You want to                             | Run                                              |
+| --------------------------------------- | ------------------------------------------------ |
+| See what is on, and where the notes are | `holyagent-cli telemetry`                        |
+| See what is slow or fails               | `holyagent-cli telemetry report`                 |
+| Stop recording                          | `holyagent settings set telemetry.enable false`  |
+| Share the notes between machines        | `holyagent-cli telemetry remote <url>`           |
+| Send and fetch them now                 | `holyagent-cli telemetry sync`                   |
+| Do that in the background               | `holyagent settings set telemetry.autosync true` |
+
+To delete the notes, delete the folder that `holyagent-cli telemetry` shows. The [full list of commands](#commands) is further down.
 
 ## What is recorded
 
-One line of JSON per hook run or CLI run, appended to `events/<machine id>/<UTC day>.jsonl`:
+Each run adds one line of JSON:
 
 | Field     | Content                                                                                                 |
 | --------- | ------------------------------------------------------------------------------------------------------- |
@@ -18,181 +33,385 @@ One line of JSON per hook run or CLI run, appended to `events/<machine id>/<UTC 
 | `machine` | The random id of the machine that made the run (see [Machines](#machines))                              |
 | `error`   | Only on a failed run that ended with an error: its name from a fixed list, or `Other`                   |
 
-No message, argument, path, host name, user name, environment value, payload or output is recorded. The name is the command path only, so a mistyped word becomes `unknown`.
+Nothing else is kept: no message, argument, path, host name, user name, environment value, input or output. A mistyped command is saved as `unknown`, not as what you typed.
 
-The `error` field is the `_tag` of the tagged error a failed run ended with, such as `StaleRevision` or `InvalidDraft`, and only when that tag is in the closed list of HolyAgent's own error names (`ERROR_NAMES` in `packages/runtime/src/telemetry/errors.ts`, which a test keeps equal to the errors the packages declare). Any other failure, such as an error from a library or the runtime, records the fixed word `Other`; the error's message, which can hold a path or an argument, is never recorded. A run that succeeds, or that exits non-zero without an error (a command that passes on the exit code of the program it ran), has no `error` field. Readers accept records with and without it, and the report does not read it.
+The error is a name such as `StaleRevision` or `InvalidDraft`, never its message, which could hold a path. Only HolyAgent's own error names are used (`ERROR_NAMES` in `packages/runtime/src/telemetry/errors.ts`). Anything else is saved as `Other`. A command that only passes on the exit code of the program it ran has no `error`. The report does not use this field.
 
-Recording covers `holyagent` hook and CLI runs, from every entry of the plugin: `scripts/holyagent.js`, `scripts/holyagent-cli.js`, `scripts/hook.js`, `scripts/root-rules.js` (which `scripts/cloud-gate.js` starts in a cloud session; outside one the gate exits before loading anything and records nothing), `scripts/workflow-hook.js` and `scripts/destructive-git-hook.js`. The small entries import only the record module, never the repository module that runs git, so `root-rules.js` and the gate neither load the sync nor start git; `hook.js` carries the `telemetry` commands, because the sync that the Stop hook of a cloud container starts at the end of a turn runs `hook.js telemetry sync` (see [Background sync](#background-sync)), and loads the repository module only when one of them runs. It does not cover the public `holyagent` installer or Pi's in-process extension hooks.
+### Which runs count
 
-The harness is the CLI's host (`HOLYAGENT_HOST`): Pi's launcher sets `pi`, and `setup codex` sets `codex` for the commands Codex runs through `shell_environment_policy.set` in the profile's `config.toml`, so the CLI runs an agent makes under Codex are recorded under `codex`. HolyAgent registers no Codex hook (Codex has lifecycle hooks, but runs one that is not managed only after the person has reviewed and trusted it; see [Codex hooks](hooks.md#codex-hooks)), so those CLI runs are all it records.
+Every hook and every `holyagent` or `holyagent-cli` run that starts from the plugin counts. The public `holyagent` installer does not, and neither do the hooks that Pi runs inside its own process.
 
-## Where it lives
+On Codex only the commands your agent runs are recorded, because HolyAgent installs no hooks there ([Codex hooks](hooks.md#codex-hooks)). The harness is the one `HOLYAGENT_HOST` names. Pi's launcher sets it, and `setup codex` sets it to `codex` through `shell_environment_policy.set` in the profile's `config.toml`.
 
-The repository is `telemetry/` inside the harness's persistent data folder, never in the versioned install folder, which a plugin update replaces, and never in your project:
+### What it costs
 
-- Claude Code: `${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/<plugin>-<marketplace>`). The Bash of the main thread has no `CLAUDE_PLUGIN_DATA`, so an installed script derives the same folder from its own place in the plugin cache; a script outside the cache (the public CLI, a checkout, the bunx line of a cloud environment's setup script) uses the folder of the hooks when one exists, so that a CLI run and a hook run of one machine record into the one repository that syncs: of the `holyagent-*` folders in `~/.claude/plugins/data` it takes the first one whose `telemetry` holds a repository or a `push.json` (by name, when several do), else the first that holds a `machine.json`, and only when none holds any does it use `~/.claude/plugins/data/holyagent`. Records an earlier version wrote to `holyagent` while hooks recorded elsewhere stay there and are not synced. The folder of the hooks is named for the marketplace the plugin came from (`holyagent-synced` in a claude.ai container), so no fixed name matches it; a remote chosen at setup reaches it through `~/.holyagent/telemetry/remote.json` instead (see [Asking once per environment](#asking-once-per-environment)).
-- Pi: `holyagent/telemetry` in the agent folder (`PI_CODING_AGENT_DIR`, else `~/.pi/agent`).
-- Codex: `holyagent/telemetry` in the Codex home (`CODEX_HOME`, else `~/.codex`).
-
-`holyagent-cli telemetry` shows the folder, whether recording is on, this machine's id and name, how many machines the folder holds, whether the background sync is on, how many runs it holds, how many are not committed yet, the remote and the outcome of the last sync.
-
-## A directory that keeps its own
-
-A directory can keep the telemetry of the runs inside it, apart from the account's. It opts in by holding a folder named `.holyagent-telemetry` (not a link; make it with `mkdir`). A hook or CLI run whose working directory is at or below that directory (the nearest such folder wins; for a hook, the project folder `CLAUDE_PROJECT_DIR` is looked at too, since the agent may have moved) records there, in the same layout as the repository above (`events/<machine id>/<UTC day>.jsonl`) and with the same metadata fields and error tags, and nowhere else:
-
-- The account's folders (the plugin data folder, Pi's and Codex's) are not looked for, written or read, and neither are the user-level machine id or the user config. The folder gets a machine id of its own (`machine.json`), so its records never mix with the account's machine.
-- It has no git repository, no remote, no sync and no background job: nothing is adopted, registered or started from a run there, and `telemetry sync` never sees it. It is plain files, and they belong to whatever holds the directory: when the directory is inside a repository, the repository holds the records, and committing them is the repository's own choice.
-- The directory's choice stands in for `telemetry.enable` of the user config, because it is made for this directory and nothing leaves it; `HOLYAGENT_TELEMETRY=off` still stops it. Only the folder opts a directory in, never a setting in a project file; a repository that commits such a folder opts its checkout in, and its runs then record into the checkout, where nothing but you can read them, rather than into the account's repository.
-- `holyagent-cli telemetry` and its report read the account's folder, not these; read a directory's records with the runtime's reader (`loadRecords` in `packages/runtime/src/telemetry/load.ts`) or as the plain JSON lines they are.
-
-The frontend benchmark uses it: each HolyAgent run has the folder in its workspace, so its hooks and CLI runs are recorded as that run's own and never as the maintainer's ([benchmark.md](../maintain/benchmark.md#telemetry-of-a-run)).
-
-## Machines
-
-Each machine makes a random id the first time it records: twelve hex digits from a random UUID, kept in `telemetry/machine.json` in your user-level HolyAgent folder (`.holyagent/telemetry/machine.json` in your home, or in `HOLYAGENT_HOME` when that is set), beside your user config, and never committed. Every harness on the machine uses it, and each telemetry folder keeps a copy in its own `machine.json`, as older versions did. It names no person, host or path, and it is stable. Records go to `events/<machine id>/<UTC day>.jsonl` and carry the id in their `machine` field. Because two machines never write the same path, their histories merge without conflicts, whatever each did and on whichever day; the data stays separated by machine, in the repository and in the report. Two cases make a path meet itself, and the sync settles both (see [Syncing](#syncing)): a machine's own branch coming back through a squash or rebase merge, and two harnesses of one machine (see below) that write the same day.
-
-The id file sits in your user config folder, so a dotfiles repository or a synced home folder that carries that folder to a second computer gives both computers one id. Their records then share one folder and no record is lost, but the report counts them as one machine. Keep `.holyagent/telemetry/` out of such a copy (it holds only this id), or delete the file on the copy, and the copy makes its own.
-
-A machine can have a readable name: `holyagent settings set telemetry.machineName "work laptop"` ([settings.md](settings.md)). Unset, the name is the id. The name is not in the records: the sync writes it to `events/<machine id>/meta.json`, so every machine that shares the remote can show it. The host name and the user name are never recorded, by default or otherwise.
-
-Claude Code, Pi and Codex on one computer are one machine. Each keeps a telemetry folder and repository of its own, with its own `telemetry.enable` and `telemetry.autosync`, but they record under the same id, so the report shows one machine and, when they share a remote, their records land in the same `events/<machine id>/` folder (a day that two of their repositories wrote is joined by the sync, see [Syncing](#syncing)). Whichever harness records first makes the shared id: Pi and Codex make it from Claude Code's id when they find one (in `${CLAUDE_PLUGIN_DATA}`, or in `plugins/data` of Claude Code's config folder, `CLAUDE_CONFIG_DIR` else `~/.claude`: the `holyagent` folder a script outside the plugin cache uses and `holyagent-<marketplace>`, the folder the host makes for the installed plugin; when two hold different ids, the id of the one that has a repository or run files wins, and when both do, the first of them: the folder Claude Code would use, then the others by name), because Claude Code is the harness that already has a history on the remote and a `machines/<id>` branch; else from the harness's own id, so a machine that used only one harness keeps its id. A harness that had an id of its own, as Pi and Codex did before the id was shared, takes the shared id at its next run, and the run files it wrote under the old id move under the shared one: a day that both hold is joined by appending, a file that would pass 16 MiB when joined stays under the old id, and the old `meta.json` is dropped, since the sync writes the shared id's. No record is lost; the `machine` field of a moved line still names the old id, and the report reads the folder. A copy that is missing, damaged or different is put right from the shared file, a damaged shared file is made again from a copy, and a new id is made only when neither can be read. Without a home folder in the environment, or when the shared file cannot be written, the telemetry folder's own id is used alone.
-
-### Records from before machine folders
-
-Versions before 0.4.5 wrote flat `events/<UTC day>.jsonl` files. They stay readable and the report attributes them to the machine `legacy`. The first sync of a version that has machine folders, before it has merged anything, moves the flat files that this machine wrote into its own folder, so they count for this machine from then on (and a day on which two machines each kept a flat file cannot conflict). Only a repository that has never fetched its remote does this (git leaves a `FETCH_HEAD` when it fetches; a repository that only pushed has none and holds only its own flat files): one that has fetched may hold flat files that other machines pushed, which nothing tells apart from this machine's own, so none move and they read as `legacy`, also when the machine lost its id files. A flat file that arrives from the remote later, pushed by a machine that was not upgraded, stays flat and stays `legacy`. Upgrade every machine before you share a remote.
-
-## Cost
-
-A run appends one line after its output is written: about 0.1 ms measured in process (the user config, the machine's own `machine.json` and the shared one are three small file reads, then the append; the first call ever also makes the folder and the machine id, a few milliseconds), with no git process and no read of the repository. The run's output and exit code do not depend on it; every failure to record is ignored.
-
-## Syncing
-
-`holyagent-cli telemetry sync` shares the records now, whether or not the background sync is on. With a remote set, it:
-
-1. makes the repository on the first run and commits the new lines as `HolyAgent telemetry`, with a fixed identity (never yours);
-2. checks the remote: every URL git would use for `origin` (as set, with `insteadOf` rewrites applied, and for a push, each of several) must pass the form rule of `telemetry remote` (a scheme and host git can use safely, no credentials, nothing that `ext::` or a leading dash would turn into a command), so a remote set by other means is held to it. The characters that `telemetry remote` also refuses because the URL may go onto a cloud setup line (anything but letters, digits and `. _ ~ : / @ % + = , -`) are not checked here: a remote that an earlier version accepted, such as a bracketed IPv6 host or a name with a non-ASCII letter, keeps syncing;
-3. fetches `origin/main` and merges it (unrelated histories too, for two machines that each made their own repository, or for a `main` that the host rebuilt by squash). A command can record a run while the fetch is on the network, so the new lines are committed again right before the merge (git will not merge over lines that are not committed), and the merge is tried again, three times at most, if a run lands in the instant between that commit and the merge; if runs keep landing through all three, the sync fails saying so, loses nothing, and the next one commits and pushes them. Only the remote's `events/` tree reaches the folder: any other top-level file of the remote (a README the hosting site made, a `.gitattributes`, a program, a file named like the folder's own `off`, `machine.json` or `push.json` in any letter case) stays in git's objects and is never written next to the records, where a reader or a program could pick it up. Links are never made in the folder, and the reader never follows one. A conflict is settled in the sync when it can only be two copies of one run file: a run file is append-only, so the merge keeps every line of both sides once, in time order, together with the lines a command appended to the file while the merge was stopped, and a machine's `meta.json` keeps this machine's own copy or, for another machine, the remote's. Any other conflict aborts the merge, the folder stays as it was (plus the runs recorded since the merge stopped) and the sync fails with the reason. A sync that is killed while a merge is stopped leaves that merge open (also when git had written the conflicted files but not yet recorded the merge): the next sync, before it commits anything, settles it the same way or aborts it, so git's conflict marker lines are never committed as records. An abort that `git merge --abort` refuses is done with `git reset --hard`, and the runs recorded since the merge stopped are added back to the files in either case, also in a folder the reset removed and also when the reset fails after it changed files; only the lines that neither this repository nor the remote holds are added back, so a file the merge brought in whole is never read again, and the number of git processes does not grow with the files the merge brought in. A merge that can be neither committed nor aborted fails the sync before anything is committed or pushed, `telemetry` shows why in `lastSync`, and the next sync tries again. A kill can also leave git's own lock files (`.git/index.lock`, `HEAD.lock`, `ORIG_HEAD.lock`, `packed-refs.lock`, `config.lock` and the locks of refs), which fail every later sync with "File exists"; the sync removes one once it is more than an hour old, and leaves a younger one, which a running git may hold (nothing proves that no git holds an older one, but a git suspended for an hour would be the only loser). A git killed in the middle of a merge can also leave git's conflict marker lines in a run file beside an index that knows of no conflict, and no merge recorded; before it commits, the sync takes any such line out of the run files that changed (a record is a JSON line, so a marker is never one), keeps every line between the markers, and reports the count in the `note` of the sync's output. A remote whose `events/` tree holds more than 21,000 files, or more than 256 MiB in all, is not merged at all, and the sync fails with that reason, because a remote can carry anything;
-4. pushes `main`. If the push is refused because another machine pushed in between, it fetches, merges and pushes again (three times at most);
-5. if `main` refuses the push for any other reason (a protected branch, no permission), pushes the machine's own branch, `machines/<machine id>` (`machines/<machine id>-pi` for Pi and `machines/<machine id>-codex` for Codex: the harnesses of one machine share its id but keep a repository each, so each has a branch of its own), which is only ever added to, and opens a pull request from it to `main`. When the branch already holds commits this repository does not have (a history pushed to it before the id was shared, or by a repository made again after the data folder was lost), the push is refused as behind: the sync fetches the branch, merges it as step 3 does `main` (unrelated histories too, day files settled the same way) and pushes again, three times at most, so no later sync is left failing behind it. The pull request is made through the GitHub API with `gh api` when the remote is on github.com and `gh` is installed and signed in (`gh auth login`); a pull request already open from that branch is reused. Without `gh`, without a sign-in or for a remote that is not on github.com, the branch is still pushed and the status says what is left for you to do. Only github.com is used, never another GitHub host.
-
-Fetches, pushes and each `gh` call have 60 seconds. The `file` transport is off for every one of them. git and gh are started by absolute path, found on the absolute entries of `PATH`, from a folder the remote cannot write to and against the telemetry folder with `git -C`; they get a short environment (the paths, proxy, certificate and sign-in variables they need, English messages, no prompts) and git runs with hooks, the file system monitor, redirects and links off. The outcome is kept in `push.json` and shown by `telemetry` as `lastSync`: `ok`, `failed` with the step and the reason, or `on machines/<id>` with the pull request and a note. `telemetry sync` exits 4 when the sync fails, and the next one tries again.
-
-#### A branch the host squashes or rebases
-
-When `main` is protected, the records go to `machines/<machine id>` and a pull request proposes them. If the host merges that pull request by squash or rebase, `main` gets the same files as new commits, and this machine's next sync meets its own run files twice: its commits and the host's copies, with no common history. That is the one conflict the sync settles by itself, as step 3 says: both copies hold the same records, plus the ones recorded since, so the result is the union, each record once. The branch keeps growing from the merge, so the next pull request carries only what is new. A merge commit on the host needs none of this.
-
-The harnesses of one machine have a pull request each, on their own branch, and all of them touch the same day files under `events/<machine id>/`. After you merge one, GitHub may show a conflict on the others. Leave them: the next sync of each harness merges `main` into its repository (settling the day files as step 3 says) and pushes its branch again, which clears the conflict. Merge one, then wait for the next sync of the other harnesses before you merge theirs.
-
-Merge or close the open pull requests that older versions made for a harness's own id before you upgrade. After the upgrade the harness records under the shared id and moves its earlier run files there, so a pull request from the old id that is merged later brings `events/<old id>/` back: the report then counts the old id as a second machine and its runs twice. The code cannot tell those lines from the moved ones.
-
-### Background sync
-
-The background sync is **opt-in**. With `telemetry.autosync` true (`holyagent settings set telemetry.autosync true`, or `claude.telemetry.autosync`, `pi.telemetry.autosync` or `codex.telemetry.autosync` for one harness alone) and the machine's job registered (by `holyagent setup`, answered yes at its question or with `--telemetry-autosync true`, or by the next session start, as the end of this section says), the machine syncs on its own, whether or not a session is open. With it off, which is the default, nothing is scheduled and only `telemetry sync` shares records. The privacy promise is the one above and does not change: only the metadata records, only to the remote you set, and a repository with no remote sends nothing.
-
-`telemetry.syncInterval` is the number of minutes between syncs, 30 by default, for the machine's job and for the cloud loop alike. Only a period whose cron pattern fires evenly and that `Bun.cron` accepts on Linux, macOS and Windows (a Windows task takes at most 48 triggers) is taken: 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440. `holyagent settings set telemetry.syncInterval 7` is refused, and a value in the file that is none of these reads as 30. Only your user file decides it, as for the other telemetry settings.
-
-**On a computer**, setup (or the first session after an upgrade, below) registers one job for the machine with `Bun.cron`: an entry of the user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows, titled `holyagent-telemetry-sync`. Bun writes and removes these; HolyAgent writes no plist, task XML, systemd unit or crontab line and runs no registration command itself. Without Bun (or with a Bun that has no `Bun.cron`) setup says that the background sync needs it and schedules nothing.
-
-- The job runs a TypeScript launcher, `sync.ts` in the user-level telemetry folder (`~/.holyagent/telemetry`, beside the shared machine id). The launcher finds the newest installed HolyAgent CLI by version (the versions of the `holyagent` plugin of the `holyagent` marketplace in Claude Code's plugin cache, Pi's `holyagent` npm package and a global Bun install) and runs `telemetry scheduled` through it, from the home folder, so an upgrade needs no new registration and no harness has to be running. A registration also saves the absolute path of the CLI that made it, as `cli` in `schedule.json` beside the launcher, and the launcher runs that one only when its search finds no installed CLI: a machine whose only HolyAgent runs through Codex's install or `bun add -g` has nothing else to find. A saved path that no longer exists runs nothing. A CLI that runs from outside your home (`bunx` keeps its copy in the temporary folder) is not saved, so such a machine needs an installed copy for the job to find.
-- **Only you decide what the job runs.** The scheduler starts the launcher with a bare environment, and the launcher does not trust what it is given. It looks for the CLI only in the standard folders of the account, below the home that the account database names (never `HOME` or another variable of the run): `~/.claude`, `~/.pi/agent` and `~/.bun`. No environment variable of any run, `holyagent setup` and `telemetry register` included, changes where it looks: `CLAUDE_CONFIG_DIR`, `BUN_INSTALL`, `PI_CODING_AGENT_DIR` and `CODEX_HOME` are never saved, so a project that sets them for a run (a `.envrc`, a trusted `.mise.toml`, a project's `.claude/settings.json`) cannot put its own copy of the CLI, even a newer one, in the job's path. Nor can a project's settings, or another marketplace's plugin of the same name (`anymarket/holyagent/99.0.0` is ignored). A machine whose Claude Code, Pi or Bun folder is not the standard one has no installed copy for the job to find, and there is no setting that adds one yet; the job then runs the CLI that registered it (below), and the sync at the end of every turn works as before.
-  - Only a run that sets the job up saves a CLI: `holyagent setup`, and `telemetry register` when you run it. `telemetry sync` and `telemetry scheduled` leave `schedule.json` as it is, whatever their environment says, and so does the registration that a session start runs in the background after an upgrade.
-  - A CLI is saved, and used, only when it is the account's alone, and that means everything it is made of, not the script alone. Its path is absolute and, links followed, it lies inside your home in a folder of its own. You own the script, every folder from the one it sits in up to your home, every file and folder in that folder (the `chunks` the bundle loads, the `empty-bunfig.toml` it is started with) and the `package.json` beside it (which names the version of an npm copy), and none of the files it loads is a link. When the script itself is reached through a link, the file the link points at is what is judged and what runs, with the bunfig beside that file, and it is judged again right before it runs. Other users cannot write any of them, and the group cannot either, unless that group is your private group: the primary group of your account when it is named like your user (the group Debian, Ubuntu, Fedora and their kin make for each user, which only you belong to), read from the group database and never from the environment. A machine whose umask is 002 (installed files come out group-writable) therefore works with a private group, and a file that a shared group (`staff`, `users`) can write is refused until `chmod g-w` closes it. The launcher checks all of it again before it runs anything. It also refuses a `schedule.json` or `sync.ts` that another account owns or can write, but that check only reports: what keeps them safe is the telemetry folder, which only your account can enter, and the registration that tightens it. A folder with more than 2,000 files and folders in it is not a CLI's. The launcher gives the CLI the environment the scheduler gave it and nothing from `schedule.json`.
-  - A refusal is never silent. The launcher passes the CLI over and writes one line to `schedule-failed` that names which check failed for what, for example `launcher refused: the saved CLI (something it loads is writable by others), the installed CLI 0.9.0 (a folder above it is owned by another account)`: the checks are not absolute, outside your home, owned by another account, writable by others, writable by its group, a link, and too many files, each with where it was found (the script, a folder above it, something it loads), and the things are the launcher, `schedule.json`, the saved CLI, the CLI of a cloud loop and an installed CLI (by its version). The line holds no path, at most 200 characters and no control characters. The `schedule` line of `telemetry` shows it beside the job, and the Claude Code session start adds it as one line of context, until a sync refuses nothing and the launcher takes the line away. A setup run leaves it alone, since it says nothing about the files a sync found; a path that is simply not there is not a refusal.
-  - A run whose home is not the account's own (`HOLYAGENT_HOME` is set, or `HOME` is not the account's home, as in a sandbox or a project's setup) writes nothing and changes no mode in the telemetry folder, and registers nothing: it reports that the home is not the account's own. Where the operating system's scheduler would start the job as the account with its own home, the run's home is not the one the job reads. When a run does tighten the folder it owns (below), it never follows a link, skips what another account owns, and does not wait on a pipe.
-  - The telemetry folder is `0700` and the launcher, `schedule.json`, the failure line and `cloud.json` in it are `0600`, whatever the umask; a folder or file an earlier run left open is closed again at the next run. No write follows a link: a link at the name of one of these files, of `loop.json` or of a repository's `sent` marker is replaced, and what it pointed to is never written.
-  - A HolyAgent that is older than the one that wrote the launcher leaves the newer launcher in place (its first line names the version), so a machine with two versions installed does not swap the launcher back and forth.
-  - One sync runs at a time: the launcher takes `sync.lock` beside it for the run, so a sync that outlasts its period (a hung push, at most 15 minutes) is not started a second time; a lock whose process has gone is taken over.
-- `telemetry scheduled` syncs the telemetry repository of every harness that has `telemetry.autosync` on and a telemetry folder on the machine, one after the other, so one job serves Claude Code, Pi and Codex. A harness whose sync fails does not stop the others; the run exits 4 and names it, and `telemetry` shows the outcome in that harness. Its own run is never recorded (the job would otherwise add a record every period, and a machine that uses one harness would get a repository for each).
-- Setup registers the job whether or not the run carried telemetry flags, registers it again when `telemetry.syncInterval` or the launcher changes, and removes it with `Bun.cron.remove`, with its launcher, when no integration has `telemetry.autosync` on, with `HOLYAGENT_TELEMETRY=off`, and with `setup --undo` at the user scope (the settings stay as they were); an undo asks `Bun.cron.remove` for the entry even when its record and launcher were deleted, so an orphan that would fail every period is taken away. `telemetry sync` and `telemetry scheduled` also keep an existing job as the settings say, so a changed period or a sync turned off with `settings set` reaches the job at the next of them; only setup, `telemetry register` and the session start that runs it create one.
-- A home that is not the account's own (`HOLYAGENT_HOME` set, or a `HOME` a sandbox gives, for the process or for the run; the account's home is read from the account database, never from `HOME`) gets no job (a blank `HOLYAGENT_HOME` counts as unset everywhere, and one that is not an absolute path gets no telemetry folder at all, so nothing is written for it), because the operating system starts the job as the account with its own home; setup says so. `telemetry` shows how the sync is scheduled in its `schedule` line, including `on, but no job is registered yet` until the next session start or setup registers it, `on, but no job is registered: <reason>` where none can be (no `Bun.cron`, a home that is not the account's own), and `on, but registering the job failed: <reason>` after a failure.
-
-**In a cloud container** (a claude.ai session, `CLAUDE_CODE_REMOTE=true`, or a Codex Cloud environment, which gives a process no signal, so `setup codex --cloud` saves `cloud.json` in the user-level telemetry folder), nothing runs a scheduler and the container is lost with the session, so no job is registered. Records leave in two ways, both only while `telemetry.autosync` is on:
-
-- At the end of each turn: the Stop hook of Claude Code, and in Codex the next HolyAgent command after a record, start a detached `telemetry sync` when records are unsent: a record of another run (not the sync's own, and not the run that ends the turn) written after the start of the last successful sync, in a repository that has somewhere to send them (an `origin`, or the remote chosen at setup, which the sync adopts). At most one start per minute. Pi has no such hook and syncs only by the loop.
-- By a loop: the environment's setup line (`holyagent setup ... --cloud`) starts the launcher as `sync.ts --every <minutes>`, a process of its own, run from the home folder with no `.env` file and the CLI's own empty `bunfig.toml` (so the repository that setup started in adds nothing to it), that syncs at `telemetry.syncInterval` for as long as the container lives. One loop runs for each container: a second start finds the first and ends. Whether a container keeps the process once its setup script has ended is the host's, and the end-of-turn sync does not depend on it.
-
-No run waits for git: the sync is always a process of its own, and the run that starts it ends as it would have, with the exit code and output it had. What decides the start is a few small file reads, with no git process. A failure of the start or of the sync never changes the run.
-
-**After an upgrade**, nothing has to be run. Versions before the job started the sync from the session-start hook, and from the first Pi or Codex command of an hour, and no session does that now; so the same first run registers the job instead. The first Claude Code session start (or CLI run into the default folder), or the first Pi or Codex command, that finds `telemetry.autosync` on, no job registered or a job whose period differs from `telemetry.syncInterval`, and a Bun with `Bun.cron` for the account's own home starts `telemetry register` in a process of its own, which registers the job as setup does. The session reads a few small files and starts a detached process, so it never waits for the scheduler; at most one start per period (the marker `registering` in the user-level telemetry folder, so sessions that begin together start one); and nothing starts in a cloud container, with the sync off, with `HOLYAGENT_TELEMETRY=off`, without `Bun.cron`, or for a home that is not the account's own. `telemetry register` can also be run by hand, and its own run is never recorded.
-
-A failed registration is a line, not an error: `telemetry register` exits 0 and keeps the reason as one line in `schedule-failed` in that folder (at most 200 characters, with control characters removed and your home folder shown as `~`, whatever the operating system or `crontab` printed), which the `schedule` line of `telemetry` shows and the Claude Code session start adds as one line of context while the sync is on, until a registration works (the next period's attempt, or `holyagent setup` at once). A line that the launcher wrote about what it refused (above) is not one of these: a registration that works leaves it, and the launcher removes it. `telemetry remote` prints the command to turn the setting on while it is off.
+About 0.1 ms per run, after the output is written. The first run ever takes a few milliseconds, to make the folder and the id. No Git process starts, and a failure to record is ignored, so a run ends the same way with or without telemetry.
 
 ## Opting out
 
-The setting `telemetry.enable` in your user config (`holyagent settings set telemetry.enable false`, or `telemetry off`) stops recording. It is on by default. `claude.telemetry.enable`, `pi.telemetry.enable` and `codex.telemetry.enable` override it for one integration, and the override wins for that integration ([settings.md](settings.md)). Only your user file decides it: a project's `.holyagent/config.json` cannot switch recording on or off. The recorder reads that one small file and no schema (about the cost of one file read per run, a missing file meaning the default); a config that cannot be read leaves recording on, because a run never fails on telemetry; `telemetry` shows a warning when the file cannot be parsed. `telemetry.autosync` (default `false`) is the opt-in for the background sync, with the same override rule, and `telemetry.syncInterval` (default 30 minutes) is its period, which no integration overrides ([Background sync](#background-sync)); `telemetry.machineName` names this machine ([Machines](#machines)). The recorder reads them the same way, from the same small file.
+```sh
+holyagent settings set telemetry.enable false
+```
 
-Set `HOLYAGENT_TELEMETRY=off` in the environment (case and surrounding spaces do not matter; any other value leaves telemetry on). A run with it records nothing and starts no background sync, `telemetry sync` does nothing, and the next setup run that has it removes a job registered earlier, and `telemetry` shows `recording: false`. The variable reaches only the processes that have it: the registered job runs with the scheduler's bare environment, so `HOLYAGENT_TELEMETRY=off` set in a shell profile does not stop it, and it keeps syncing until a HolyAgent run that has the variable (`holyagent setup`, `telemetry sync`) takes the job away. To stop the job whatever the environment says, turn recording off in your user config: `telemetry scheduled` leaves out a harness whose `telemetry.enable` is false (`telemetry off`), whatever its `telemetry.autosync` is, and `holyagent settings set telemetry.autosync false` takes the job away at its next run. It overrides `telemetry on`, and nothing is made in the data folder. The repository's tests set it for every CLI or hook they spawn, so test runs never write to a real data folder; the telemetry tests set it to `on` themselves.
+This stops recording on your account. Notes already made stay. Recording is on by default.
+
+To decide for one agent only, set `claude.telemetry.enable`, `pi.telemetry.enable` or `codex.telemetry.enable`. It wins over the shared setting for that agent ([settings.md](settings.md)).
+
+Only your user config decides. A project's `.holyagent/config.json` can turn recording neither on nor off. If your config cannot be read, recording stays on, and `holyagent-cli telemetry` warns you.
+
+### With an environment variable
+
+`HOLYAGENT_TELEMETRY=off` stops recording and syncing for every process that has it, whatever the settings say. Upper and lower case and spaces around it do not matter. Any other value leaves telemetry on. `telemetry` then shows `recording: false`.
+
+A variable in your shell profile does not reach the background job, which starts with a bare environment. The job goes on until a HolyAgent run that has the variable, such as `holyagent setup` or `telemetry sync`, removes it. To stop the job for certain, use the settings. With `telemetry.enable` false it skips that agent, and with `telemetry.autosync` false it is removed at its next run.
 
 ## Choosing at setup
 
-`holyagent setup` for Claude Code, Pi and Codex asks three things once and applies the answers through the same settings and remote check as the commands below. Each has a flag for scripts, and a flag you leave out keeps the current setting and today's defaults (recording on, no remote, background sync off):
+`holyagent setup` for Claude Code, Pi and Codex asks three things, once:
 
-| Choice                       | Flag                                     | Effect                                                                                                                                                                                                                                                                                                                                                                                     |
-| ---------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Record telemetry             | `--telemetry true\|false`                | Writes `telemetry.enable` as `telemetry on` / `off` do (the integration's own value when your file sets one)                                                                                                                                                                                                                                                                               |
-| Where the records are shared | `--telemetry-remote create\|<url>\|none` | `create` makes a private repository `holyagent-telemetry` in the account `gh` is signed in to and sets it as the remote; a URL is set as the remote after the `telemetry remote` check; `none` removes the saved URL, the remote of the harness it runs for and the `origin` of every other harness's repository that is that URL (an adopted copy), and keeps the records on this machine |
-| Background sync              | `--telemetry-autosync true\|false`       | Writes `telemetry.autosync` and registers or removes the machine's job ([Background sync](#background-sync))                                                                                                                                                                                                                                                                               |
+1. **Record?** The recommended answer is yes. If you say no, the questions end.
+2. **Where to share?** Nowhere is recommended: the notes stay on this machine. You can also give a repository you have, or let it make a new private one.
+3. **Sync in the background?** The recommended answer is yes, with a job that runs every 30 minutes. It asks only when there is a remote.
 
-A repository is made only when `create` is chosen, and always private (`gh repo create <login>/holyagent-telemetry --private`); setup never makes a public one and never pushes. The remote is set on the telemetry folder of the harness being set up, so Claude Code, Pi and Codex each keep their own repository ([Machines](#machines)). `create` never reuses a repository that already exists: when the name is taken, give its URL with `--telemetry-remote <url>` once you have checked that it is private.
+An empty answer takes the recommendation. If the input ends before you answer, the setting stays as it was.
 
-What setup does when a step cannot run, each as a `!` line with its fix and no crash: `gh` missing (install it and run `gh auth login`), `gh` not signed in to github.com (`gh auth login`), the repository name taken, any other refusal from `gh` (the first line of its message), a URL the remote check refuses (a usage error, exit 2, before anything is written). The other choices still apply. A cloud run (`--cloud` or `CLAUDE_CODE_REMOTE=true`) prints the same lines and exits 0, so a setup script never stops the session. `--dry-run` prints what each choice would do (`~ telemetry: would ...`), writes nothing and never runs `gh`. `--undo` takes no telemetry flag and leaves the telemetry settings alone, but takes the background sync job away (at the user scope), and a later setup registers it again while `telemetry.autosync` is on.
+Setup stops asking once you have made a choice. Setting `telemetry.enable` or `telemetry.autosync` counts, for one agent too, and so does setting a remote. `HOLYAGENT_TELEMETRY=off` also stops the questions.
 
-Every setup run, with or without a telemetry flag, then brings the machine's job in line with the settings (`+` registered, `-` removed, `=` already as set, `~` when none can be scheduled and why, `!` when the scheduler fails); with nothing wanted and nothing registered it says nothing, and `--dry-run` says what it would do.
+On the terminal, setup asks right after your review is applied. In Claude Code, a line at the start of the session names the open question. `/holyagent:setup` then runs `holyagent-cli setup status`, asks you, and runs setup again with your answers.
 
-Where a person can answer, setup asks the three questions once, with the recommended answer first (an empty answer takes it): record (yes), where to share (nowhere: the records stay on this machine, a repository you already have, or a new private repository) and background sync (yes, a job on this machine every 30 minutes by default; asked only when a remote is set or chosen; a remote already set is kept). Answering no to recording ends the questions. The terminal setup (Claude Code, Pi and Codex) asks right after the review applies, in the terminal; in Claude Code the SessionStart line names the open question and `/holyagent:setup` runs the read-only `holyagent-cli setup status`, which lists what is known, the options with their flags and what to tell you, and then asks through its question tool and runs setup again with the flags. Setup asks only what it cannot find (see [Reusing what is found](#reusing-what-is-found)): a question is asked only until you have made a telemetry choice, which is any of `telemetry.enable` or `telemetry.autosync` in the user config (an answer, a flag, `telemetry on|off` or `holyagent settings set`; an integration's own value counts) or a remote set by `telemetry remote <url>` or `--telemetry-remote`. Someone who set a remote and never wrote `telemetry.enable` is therefore not asked, because recording is on by default. An unanswered question (end of input) leaves its setting as it was. Line setup (`--no-tui`, `--non-interactive`, CI, a pipe) never reads input, so it only takes the flags. Telemetry is no required setting, so the setup check and `holyagent doctor` never mention it and its absence is no failure. The SessionStart hook of Claude Code names `telemetry` in its one setup line while no choice is made, and the line tells the root to load the setup skill before the task (see [Asking once per environment](#asking-once-per-environment)); `HOLYAGENT_TELEMETRY=off`, a telemetry choice and the Claude Code integration being off end it. The hook finds this in-process and never runs `gh`.
+`setup status` only reads. A missing choice is never an error, and `holyagent doctor` does not mention it.
+
+### With flags
+
+Setup that cannot ask, with `--no-tui`, `--non-interactive`, in CI or in a pipe, takes only flags. A flag you leave out keeps what is set. When nothing is set, recording is on, there is no remote and the background sync is off.
+
+| Choice                       | Flag                                     |
+| ---------------------------- | ---------------------------------------- |
+| Record telemetry             | `--telemetry true\|false`                |
+| Where the records are shared | `--telemetry-remote create\|<url>\|none` |
+| Background sync              | `--telemetry-autosync true\|false`       |
+
+- `--telemetry` writes `telemetry.enable`, or the agent's own value when your file has one.
+- `create` makes a private repository named `holyagent-telemetry` in the account `gh` is signed in to, and sets it as the remote. It never makes a public one, never pushes, and never reuses a repository that exists. If the name is taken, check that the repository is private and pass its URL.
+- A URL must pass the [rules for a remote](#which-remotes-are-accepted).
+- `none` forgets the saved URL and removes the remote of the agent you are setting up. It also removes the remote of any other agent that took over that same URL. The notes stay on this machine.
+- `--telemetry-autosync` writes `telemetry.autosync`, and adds or removes the [background job](#background-sync).
+
+The remote is set for the agent you are setting up, since Claude Code, Pi and Codex each have a repository of their own.
+
+### When a step cannot run
+
+Setup prints a `!` line with the fix and goes on with the other choices. This happens when `gh` is not installed or not signed in (`gh auth login`), when the repository name is taken, or when `gh` refuses for another reason.
+
+A URL that is not accepted is a usage error. Setup exits 2 before it writes anything. In a cloud run (`--cloud` or `CLAUDE_CODE_REMOTE=true`) it prints the same lines and exits 0, so the session still starts.
+
+- `--dry-run` prints what each choice would do (`~ telemetry: would ...`), writes nothing and never runs `gh`.
+- `--undo` takes no telemetry flag and leaves the settings alone. At the user scope it removes the background job. A later setup adds it again while `telemetry.autosync` is on.
+
+Every setup run also checks the background job and prints one line: `+` added, `-` removed, `=` unchanged, `~` cannot be scheduled and why, `!` the scheduler failed. If you want no job and have none, it prints nothing.
 
 ### Reusing what is found
 
-Before the questions, when `gh` is installed and signed in to github.com, setup looks for the account's `holyagent-telemetry` repository and for other machines recording into it, so a second machine does not repeat the first one's answers. The terminal setup does it just before asking and `holyagent-cli setup status` does it when the skill asks; the SessionStart hook never does. Only `gh` runs, only reads, and only against github.com: `gh auth status` and `gh api user` (the calls `create` makes too), then `gh repo view <login>/holyagent-telemetry` for the repository's visibility and `gh api repos/<login>/contents/events` for the folders `events/<machine id>/`. Nothing but the account's own repository name is sent, nothing is cloned, pushed or written, and a result that is not found, or any failure, reads as nothing found.
+When you set up a second machine, setup looks for the `holyagent-telemetry` repository of your GitHub account, so you do not have to answer everything again. It does this only when `gh` is signed in to github.com.
 
-- A private repository with the folders of other machines means those machines record into it, so recording on and that remote are the answers they recorded. Setup confirms them in one line (`Yes, record and share into it`) and asks only the background sync, which no machine records; answering no goes on with the three questions.
-- A private repository without such folders is offered as the remote in place of making a new one, which would fail on the taken name. The three questions are asked.
-- A repository that is not private is reported and never offered: records are shared only into a private repository, which is also all `create` ever makes.
-- Without `gh`, signed out, or with no repository, setup asks the three questions as before, offering `create` as before (it prints its `!` line when `gh` cannot make one).
+- **It is private and other machines record into it.** Setup asks you to confirm in one line (`Yes, record and share into it`), and then asks only about the background sync. If you say no, it asks the three questions.
+- **It is private but has no other machine's notes.** Setup asks the three questions, and offers it as the remote instead of making a new one.
+- **It is not private.** Setup tells you, and does not offer it.
+- **There is none, or `gh` is missing or signed out.** Setup asks the three questions.
 
-The privacy promise holds as written: nothing leaves the machine until you set a remote, and choosing a repository found this way is choosing a remote. The lookup adds no record, no argument and no path to what is sent, because it sends none of them. What it finds is shown to the agent through `setup status`: the account's GitHub login, the repository's name and visibility, and how many other machines record into it (a count, never their ids), as `create` already prints the repository it makes.
+The lookup only reads, with `gh auth status`, `gh api user`, `gh repo view <login>/holyagent-telemetry` and `gh api repos/<login>/contents/events`. It sends nothing but the name of your own repository. Any failure counts as nothing found. The agent sees your GitHub login, the repository's name and visibility, and how many other machines use it, but not their ids.
+
+Setup looks just before it asks, and `holyagent-cli setup status` looks when the skill runs it. The hook at the start of a session never does.
 
 ### Asking once per environment
 
-The answers live in the user config, `~/.holyagent/config.json`, so a computer is asked once. A claude.ai cloud session runs in a fresh container that is thrown away with the session, so the config it writes is gone with it and a new session would ask again. There `setup status` tells the skill to save the answers on the claude.ai environment's setup script: the skill applies them in the session and appends them as flags inside the parentheses of the line (`(cd ~ && bunx --bun holyagent@latest setup claude --cloud --non-interactive --telemetry true --telemetry-remote <url> --telemetry-autosync true) || true`, with `holyagent@<channel>` and `--channel <channel>` once another [release channel](../install/claude-code.md#the-release-channel) is chosen), through the host's environment tool when the session has one (the person approves a card) and otherwise as the exact line to paste. The next container's script run writes `telemetry.enable` before Claude Code starts, so the line does not come back. A remote chosen as a new repository is made once, in the session; the saved line carries its URL and never `create`, because `create` fails on the second container when the name is taken. Until the line is saved, each new cloud session asks again.
+Your answers are in `~/.holyagent/config.json`, so each computer asks once. A claude.ai cloud session is different. Its container is thrown away at the end, and your answers with it.
 
-The remote reaches the repository the hooks record into without knowing its name. The setup line runs before Claude Code starts, so the plugin's data folder (`<plugin>-<marketplace>`) does not exist yet, and a setup run outside the plugin cache would otherwise set the remote in a repository the hooks never use. So `--telemetry-remote <url>` (and `create`, once it has made the repository) also saves the URL in `~/.holyagent/telemetry/remote.json`, beside the shared machine id (`HOLYAGENT_HOME`, else the home directory). A telemetry repository of any harness that has no `origin` adopts it when `telemetry sync` runs, and from the run that may start the adoption (the session-start hook in Claude Code, the first command in Pi and Codex): a small file read decides, and a process of its own, `telemetry remote <url>`, does the git work, so a run never waits for git and the hot hooks load none. At most one such process starts per five minutes for a repository. A repository that has an `origin` keeps its own, and a saved URL that fails the rule of `telemetry remote` is ignored. `--telemetry-remote none` removes the saved URL as well as the remote of the harness it runs for; a repository that already adopted it keeps its origin until you remove it.
+So the setup skill also saves them in the setup script of the claude.ai environment, as flags on the setup line:
 
-Requirement: a sync from a fresh cloud container pushes to that repository, so the container needs git push access to it for the URL you saved (a credential the environment provides to git, such as a token behind a credential helper, or an ssh key for an `ssh://` or `user@host:path` URL). HolyAgent sets only the remote: it supplies and checks no credential, and without access every background sync fails and the records stay in the container.
+```sh
+(cd ~ && bunx --bun holyagent@latest setup claude --cloud --non-interactive --telemetry true --telemetry-remote <url> --telemetry-autosync true) || true
+```
 
-## Commands
+If the session has a tool for the environment, you approve a card. If not, you get the line to paste. Until it is saved, every new cloud session asks again. If you chose another [release channel](../install/claude-code.md#the-release-channel), the line has `holyagent@<channel>` and `--channel <channel>`.
 
-| Command                                | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `holyagent-cli telemetry`              | Show status and folder, this machine's id and name, whether the background sync is on and how it is scheduled, and the last sync outcome                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `holyagent-cli telemetry remote <url>` | Set the remote and save it for the other harnesses of the machine; nothing is sent before this. Accepted forms: `https://host/path` (no username, password, query or fragment), `ssh://[user@]host[:port]/path` and `user@host:path`. `file://`, `http://`, `git://`, local and relative paths, `ext::` transports and a host that starts with `-` are refused, and so is a URL with a character other than letters, digits and `. _ ~ : / @ % + = , -` (a quote, `$`, a bracket, a parenthesis or a letter outside ASCII), because the URL is saved and may be written onto a cloud environment's setup line. The push never uses the `file` transport. The push uses your own ssh key or credential helper. It also prints how to turn the background sync on while it is off |
-| `holyagent-cli telemetry off` / `on`   | Stop or resume recording by writing `telemetry.enable` (the integration's own value when your file sets one); `on` also removes the `off` marker an older install wrote, which stays honoured; records already made stay; as a change of a setting, both are refused on the agent CLI without `--user-answer "<the user's words>"`, which the result shows, and the host protocol a person runs needs none                                                                                                                                                                                                                                                                                                                                                                      |
-| `holyagent-cli telemetry sync`         | Commit now and, when a remote is set, merge the remote's `main` and push (see [Syncing](#syncing)); exits 4 when the sync fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `holyagent-cli telemetry register`     | Register the machine's job with `Bun.cron` when `telemetry.autosync` is on and none is registered (or its period differs from `telemetry.syncInterval`), as setup does; the first session start after an upgrade starts it in the background (see [Background sync](#background-sync)); not recorded; exits 0 even when the registration fails, and keeps the reason as one line                                                                                                                                                                                                                                                                                                                                                                                                |
-| `holyagent-cli telemetry scheduled`    | What the machine's job runs every `telemetry.syncInterval` minutes: sync the repository of every harness that has `telemetry.autosync` on, then keep the job as the settings say (see [Background sync](#background-sync)); not recorded; exits 4 when a sync fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `holyagent-cli telemetry report`       | Report the recorded runs of every machine (see [The report](#the-report)); `--machine <id\|name>` limits it to one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `holyagent-cli telemetry usage`        | Total the tokens the hosts record (see [Token usage](#token-usage))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `holyagent-cli telemetry context`      | Measure what a session start injects (see [Context size](#context-size))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+The line holds the URL of the repository, never `create`, because `create` would fail in the second container.
 
-To share the records between your machines, set the same remote on each (a repository you control, one for all of them) and sync. To remove them, delete the folder.
+**Your container must be able to push.** Give the environment a credential for that repository, such as a token behind a credential helper, or an ssh key for an `ssh://` or `user@host:path` URL. HolyAgent only sets the remote. It neither supplies nor checks a credential. Without one, every background sync fails and the notes are lost with the container.
+
+## Sharing between machines
+
+Set the same remote on each machine, a repository you control, and sync:
+
+```sh
+holyagent-cli telemetry remote <url>
+holyagent-cli telemetry sync
+```
+
+Each machine writes to its own folder, so their notes never collide. Upgrade every machine before you share a remote. Versions before 0.4.5 used a layout that cannot be told apart ([older records](#records-from-before-machine-folders)).
+
+### Which remotes are accepted
+
+- `https://host/path`, with no user name, password, query or fragment
+- `ssh://[user@]host[:port]/path`
+- `user@host:path`
+
+`file://`, `http://`, `git://`, `ext::`, local and relative paths, and a host that starts with `-` are refused. So is any character other than letters, digits and `. _ ~ : / @ % + = , -`, because the URL may end up on a setup line.
+
+The push uses your own ssh key or credential helper.
+
+### If your `main` is protected
+
+When `main` refuses the push, the sync pushes a branch for the machine instead and opens a pull request to `main`. The branch is `machines/<machine id>`, with `-pi` or `-codex` at the end for those two.
+
+The pull request needs a github.com remote and `gh` signed in (`gh auth login`). One that is already open is reused. Otherwise the branch is still pushed, and the status tells you what is left to do. No other GitHub host is used.
+
+- **You can merge it any way you like.** After a squash or a rebase, the next sync sees the same notes twice and keeps each once. The branch goes on from there, so the next pull request has only what is new.
+- **Merge one agent's pull request at a time.** Claude Code, Pi and Codex on one machine each open their own, and all touch the same files. After you merge one, GitHub may show a conflict on the others. Leave it: each agent's next sync clears its own. Then merge the next.
+- **Before you upgrade from a version where Pi or Codex had an id of its own,** merge or close their open pull requests. Merged later, they bring the old id back, and the report counts those runs twice.
+
+### Background sync
+
+The background sync is **opt-in**:
+
+```sh
+holyagent settings set telemetry.autosync true
+```
+
+Use `claude.telemetry.autosync`, `pi.telemetry.autosync` or `codex.telemetry.autosync` for one agent only. The next `holyagent setup`, or the next session start, adds a job on your machine. It syncs whether or not a session is open. A repository with no remote sends nothing.
+
+It runs every 30 minutes. To change that, set `telemetry.syncInterval` to one of 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440 minutes. Every system can keep these evenly. Any other value is refused by `settings set`, and read as 30 if it is already in the file. Only your user file sets it, and it is the same for every agent.
+
+One job serves Claude Code, Pi and Codex. If one of them fails to sync, the others still do. The job is named `holyagent-telemetry-sync`, and Bun registers it (`Bun.cron`): in your crontab on Linux, as a LaunchAgent on macOS and as a Task Scheduler task on Windows. It needs a Bun that has `Bun.cron`. Without one, setup says so and schedules nothing.
+
+`holyagent-cli telemetry` shows the state of the job in its `schedule` line:
+
+- `on, but no job is registered yet`: the next setup or session start adds it.
+- `on, but no job is registered: <reason>`: it cannot be added here.
+- `on, but registering the job failed: <reason>`: it was tried. Claude Code also shows this at the start of a session. It is tried again after the next period, or at once with `holyagent setup`.
+
+The job is removed when no agent has `telemetry.autosync` on, at the next setup, sync or run of the job. A change of `telemetry.syncInterval` takes effect in the same way.
+
+#### In the cloud
+
+A cloud container has no scheduler and is lost with the session, so no job is added. While `telemetry.autosync` is on, notes leave in two ways:
+
+- **At the end of a turn**, when there is something new to send and somewhere to send it. In Claude Code the `Stop` hook starts the sync. In Codex the next HolyAgent command does. At most one starts per minute. Pi has no such moment.
+- **In a loop.** The environment's setup line (`holyagent setup ... --cloud`) starts a process that syncs every `telemetry.syncInterval` minutes for as long as the container lives. There is one per container. It runs from the home folder with no `.env` and an empty `bunfig.toml`, so the repository that setup started in adds nothing to it. Whether the process survives the setup script is up to the host. The sync at the end of a turn does not depend on it.
+
+This applies to claude.ai sessions (`CLAUDE_CODE_REMOTE=true`) and to Codex Cloud. Codex Cloud gives no signal of its own, so `setup codex --cloud` saves a `cloud.json` to mark it.
+
+#### After an upgrade
+
+You do not have to run anything. If `telemetry.autosync` is on and the job is missing or has another period, the first session start in Claude Code, or the first command in Pi or Codex, adds it in the background. This is tried at most once per period.
+
+## Machines
+
+Each computer gets a random id, twelve hex digits, the first time it records. The id says nothing about you or the computer. Claude Code, Pi and Codex on one computer share it, so the report shows one machine.
+
+To see a name instead of the id:
+
+```sh
+holyagent settings set telemetry.machineName "work laptop"
+```
+
+The next sync shares the name with everyone who can read the remote. HolyAgent never uses your host name or user name.
+
+The id is in `~/.holyagent/telemetry/machine.json`, or under `HOLYAGENT_HOME` when that is set. **Keep `.holyagent/telemetry/` out of a dotfiles repository or a synced home folder.** Otherwise two computers get the same id and the report counts them as one. No note is lost. To fix it, delete the file on the copy, and it makes its own.
+
+## A directory that keeps its own
+
+You can keep the notes of one project apart from the rest. Make a folder in it:
+
+```sh
+mkdir .holyagent-telemetry
+```
+
+Every run in that directory or below it then records there and nowhere else. The nearest such folder wins. It must be a real folder, not a link. For a hook, the project folder (`CLAUDE_PROJECT_DIR`) counts too, since the agent may have moved.
+
+- The notes have the same format, but a machine id of their own. Your account's folder, id and config are not read or written.
+- There is no Git repository, no remote and no sync. If the directory is in a repository, committing the notes is up to you.
+- The folder replaces `telemetry.enable` for that directory. `HOLYAGENT_TELEMETRY=off` still stops it.
+- Only the folder does this, never a setting in a project file. A repository that has the folder committed records into your checkout, where only you can read it.
+- `holyagent-cli telemetry` and its report do not show these notes. Read them as JSON lines, or with `loadRecords` in `packages/runtime/src/telemetry/load.ts`.
+
+The frontend benchmark uses this to keep each run's notes apart ([benchmark.md](../maintain/benchmark.md#telemetry-of-a-run)).
 
 ## The report
 
-`holyagent-cli telemetry report` reads the run files of every machine in the folder above and prints, over every record: the slowest commands and the slowest hooks by p95 with their p50 (nearest-rank percentiles), the failures by exit code with the commands that failed most, and, apart from the slowest commands, the commands that run another command (`lease run`, whose time is the wrapped command's, a whole `mise run verify` included), and a comparison between HolyAgent versions (each version's runs and p50 and p95, and the commands that appear in two or more versions with the change in p95), and a breakdown by machine (each machine's runs, p50, p95, failures and last run, with its name and id; `legacy` for the flat files of older versions). `--top N` lists N commands and N hooks instead of 10; `--machine <id|name>` limits the report to one machine, by its id or by its name (ignoring case; two machines that share a name are both kept; no match is an error that lists the machines); `--json` prints the same report as JSON. A machine's folder is read as that machine's whatever its records say, and only regular files are read, so a link a remote holds is never followed. A name that is not a plain label (letters, digits, space and `._-`, at most 40 characters) or that looks like a credential is shown as the id. A line of a run file that cannot be read (not JSON, a missing field, a time that is not a date, or longer than 4096 characters) is counted as skipped and never stops the report. A run file over 16 MiB, machine folders or run files beyond 1,000 and 20,000, and run files beyond 256 MiB in all (taken in order, machine and day) are left out with a warning (on stderr for the report, under `warnings` in the status), because a remote can carry anything. A command or version that is not a short plain name (letters, digits, space and `._:@-`, at most 100 characters), or that looks like a credential, is listed as `unknown`, and times are printed as ISO timestamps. The command only reads local files; it is also available as `holyagent-cli telemetry report` and through the hook bundle.
+`holyagent-cli telemetry report` reads the notes of every machine in the folder and shows:
+
+- the slowest commands and the slowest hooks, by p95, with their p50;
+- the failures by exit code, with the commands that failed most;
+- commands that run another command, such as `lease run`, apart from the rest, since their time is that of the other command;
+- each HolyAgent version, with its runs, p50 and p95, and how the p95 of a command changed between versions;
+- each machine, with its name and id, runs, p50, p95, failures and last run. Notes from older versions appear as `legacy`.
+
+`--top N` lists N commands and N hooks instead of 10. `--machine <id|name>` shows one machine. The case of a name does not matter, two machines with the same name are both shown, and no match is an error that lists the machines. `--json` prints JSON.
+
+The report only reads local files.
+
+A remote can hold anything, so the report is careful:
+
+- A line it cannot read, or one longer than 4096 characters, is counted as skipped.
+- A run file over 16 MiB is left out with a warning. So are machines beyond 1,000, run files beyond 20,000 and anything beyond 256 MiB in all.
+- Links are never followed, and a machine's folder decides whose notes they are.
+- A machine name must be letters, digits, space and `._-`, at most 40 characters. Otherwise the id is shown.
+- A command or version must be letters, digits, space and `._:@-`, at most 100 characters. Otherwise it is listed as `unknown`. The same goes for anything that looks like a credential.
 
 ## Token usage
 
-`holyagent-cli telemetry usage` totals the usage the hosts already write to their own session files, and calls no provider and no network:
+`holyagent-cli telemetry usage` adds up the tokens your agents have used. It reads the session files they already keep, contacts nobody and writes nothing.
 
-- Claude Code: the transcripts below `projects` in `CLAUDE_CONFIG_DIR`, else `~/.claude`.
-- Pi: the session files below `sessions` in `PI_CODING_AGENT_DIR` (a leading `~` is expanded, as `setup` and `doctor` do), else `~/.pi/agent`.
+- **Claude Code:** the transcripts under `projects` in `CLAUDE_CONFIG_DIR`, or in `~/.claude`.
+- **Pi:** the session files under `sessions` in `PI_CODING_AGENT_DIR`, where a leading `~` works, or in `~/.pi/agent`.
+- **Codex:** not yet. It is named in the report, but its session files are not read.
 
-Codex is named as a source (`codex`, with no images or videos counted) but no reader of its session files exists yet, so a Codex session's tokens are not in the report.
+You get a total, and for each provider and model the uncached input, cache read, cache write and output tokens, the number of responses ("turns"), the average per turn, and the images and videos sent. A running total by turn is included, as a sample in the text. `--json` prints all of it.
 
-The report gives the total and, for each provider and model, the uncached input, cache read, cache write and output tokens, the model responses ("turns") and the per-turn averages, the images and videos the inputs carried, and the cumulative total by turn (the text shows a sample of the points). A response or input that two files both hold, such as a subagent transcript that repeats its parent's, counts once, and a file that cannot be read is counted and skipped: a file that is not a regular file (a FIFO or a device, or a symlink to one), is over 128 MiB or is denied. A line of a session file that cannot be read (not JSON, or without the fields the host always writes) is skipped too. The text output names the unreadable files and skipped lines when there are any, and says so when no usage is found. The decoders accept fields beyond the ones they read, because the files belong to the host and gain fields between its versions. `--json` prints the full report, series included.
+What appears in two files counts once, such as a subagent's copy of its parent's messages. A file is counted and skipped when it is not a regular file, is over 128 MiB or cannot be opened. A line that cannot be read is skipped too, and the text says how many.
 
-The output holds counts, timestamps and provider and model names only. No message text, path, command, tool input or other content of a session reaches it, and a model name is kept only when it has the shape of a model id (letters, digits and `._:-`, with at most one `namespace/` prefix, at most 64 characters, and nothing that looks like a key or a URL), else it is listed as `unknown`. Timestamps are printed as ISO timestamps. The command writes nothing.
+The output holds only counts, times, and provider and model names. No message, path, command or tool input appears. A model name is shown only when it looks like one: letters, digits and `._:-`, at most one `namespace/` in front, at most 64 characters, and nothing like a key or a URL. Otherwise it is `unknown`.
 
 ## Context size
 
-`holyagent-cli telemetry context` measures the text a session start injects, for each model family and harness, against the context budget: Claude Code's hook adds the root core, the takeover line, the cloud identity and the session reminder; Pi's extension adds a family's core and its reminder; HolyAgent registers no Codex hook, so its row is the root text of the profile's `AGENTS.md` (Pi and Claude Code carry theirs as the root prompt and the agent file, which this command leaves out), with no status on top, counted in bytes against Codex's own `project_doc_max_bytes` (32 KiB), above which Codex warns at load and cuts nothing from the profile's file. Each part's size is in characters (bytes on the Codex row), with the static total, what the budget leaves for the status (the static parts keep 1,000 characters free) and whether the total is within it. Pi's core carries the path of the installed package, so the command uses the package folder it runs from when that is a Pi install, and the unfilled placeholder otherwise. Claude Code's root core and takeover line carry `${CLAUDE_PLUGIN_ROOT}`, which the hook fills with the plugin folder: the command fills it from `CLAUDE_PLUGIN_ROOT`, or from the folder of the plugin it runs from, and otherwise measures the placeholder and says the Claude row is unfilled. `--json` prints the same measurements as JSON. The command reads only the instruction text shipped with HolyAgent.
+`holyagent-cli telemetry context` measures how much text HolyAgent adds at the start of a session, for each model family and agent. It reads only the text that ships with HolyAgent, and `--json` prints JSON.
+
+- **Claude Code:** the core of the rules, the line about being the root, the cloud identity and the closing rules.
+- **Pi:** the core of the family and its closing rules.
+- **Codex:** the root text in the profile's `AGENTS.md`, in bytes against Codex's own limit, `project_doc_max_bytes` (32 KiB). Above it Codex warns, but cuts nothing from that file.
+
+The rows for Claude Code and Pi count characters, and leave out the root's own prompt. You see the size of each part, the total, what the limit leaves for the status, and whether the total fits. At least 1,000 characters must stay free for the status.
+
+Some parts hold the path of the installed plugin or package. The command fills it in from `CLAUDE_PLUGIN_ROOT` or from where it runs. When it cannot, it measures the placeholder, and says so for Claude Code.
+
+## Commands
+
+All of these start with `holyagent-cli`.
+
+| Command                  | What it does                                                                                                                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `telemetry`              | Shows whether recording is on, the folder, this machine's id and name, how many machines and runs there are, how many runs are not committed, the remote, the schedule and the last sync |
+| `telemetry off` / `on`   | Writes `telemetry.enable`, or the agent's own value when your file has one                                                                                                               |
+| `telemetry remote <url>` | Sets the remote and saves it for the other agents on the machine. It sends nothing, and prints how to turn the background sync on while it is off                                        |
+| `telemetry sync`         | Commits now and, with a remote, merges and pushes. Works with the background sync off. Exits 4 when it fails                                                                             |
+| `telemetry report`       | [The report](#the-report)                                                                                                                                                                |
+| `telemetry usage`        | [Token usage](#token-usage)                                                                                                                                                              |
+| `telemetry context`      | [Context size](#context-size)                                                                                                                                                            |
+| `telemetry register`     | Adds the background job if it is wanted and missing, or has another period. Exits 0 even when that fails, and keeps the reason as one line                                               |
+| `telemetry scheduled`    | What the job runs: a sync for every agent with the background sync on. Exits 4 when one fails, and names it                                                                              |
+
+`telemetry off` and `on` change a setting, so they need `--user-answer "<the user's words>"`, which an agent fills with what you told it. The setting itself is simpler to change yourself ([Opting out](#opting-out)). `on` also removes the `off` marker that an older version may have left, which still counts until then.
+
+The runs of `register` and `scheduled` are never recorded.
+
+## How it works inside
+
+You do not need this part to use telemetry. It is here for when something looks wrong, and for whoever changes the code.
+
+### Where the files are
+
+The repository is the folder `telemetry/` in the agent's own data folder. It is never in your project, and never in the install folder, which an update replaces. Notes are in `events/<machine id>/<UTC day>.jsonl`, and a machine's name is in `events/<machine id>/meta.json`.
+
+- **Claude Code:** `${CLAUDE_PLUGIN_DATA}`, which is `~/.claude/plugins/data/<plugin>-<marketplace>`.
+- **Pi:** `holyagent/telemetry` in `PI_CODING_AGENT_DIR`, or in `~/.pi/agent`.
+- **Codex:** `holyagent/telemetry` in `CODEX_HOME`, or in `~/.codex`.
+
+In Claude Code, commands do not get `CLAUDE_PLUGIN_DATA`, so an installed script works the folder out from its place in the plugin cache. A script outside the cache, such as the public CLI, looks in `~/.claude/plugins/data` for the folder the hooks use:
+
+1. the first `holyagent-*` folder, by name, whose `telemetry` holds a repository or a `push.json`;
+2. or else the first that holds a `machine.json`;
+3. or else `~/.claude/plugins/data/holyagent`.
+
+Notes that an earlier version wrote to `holyagent` while the hooks used another folder stay there and are not synced.
+
+### How a remote reaches the hooks
+
+In a cloud container, setup runs before Claude Code has made the plugin's folder. So setup and `telemetry remote` save the URL in `~/.holyagent/telemetry/remote.json` too. An agent's repository with no `origin` takes it over at the next sync, session start or command, in a separate process. That is tried at most once in five minutes. A repository that has an `origin` keeps it. A saved URL that breaks the [rules](#which-remotes-are-accepted) is ignored.
+
+### Syncing
+
+A sync does this:
+
+1. **Commit.** The new lines are committed as `HolyAgent telemetry`, under a fixed identity that is never yours.
+2. **Check the remote.** Every URL that Git would use for `origin` must be safe: the form, scheme and host, no credentials, no `ext::`, no leading dash. `insteadOf` rewrites and extra push URLs are checked too. The rule about characters is not applied here, so a remote that an earlier version accepted keeps working.
+3. **Fetch and merge** `origin/main`, even if the histories have nothing in common.
+4. **Push** `main`. If another machine pushed in between, it fetches, merges and pushes again, three times at most.
+5. **Use a branch** if `main` refuses for another reason, as [above](#if-your-main-is-protected). If that branch has commits this machine lacks, they are merged first, three times at most.
+
+Every fetch, push and `gh` call has 60 seconds. The result is kept in `push.json` and shown as `lastSync`: `ok`, `failed` with the step and the reason, or `on machines/<id>` with the pull request. After a failure, the next sync tries again.
+
+**What the remote can put on your disk.** Only its `events/` files are written to the folder. Anything else, such as a README, a `.gitattributes` or a program, stays inside Git. Links are never made. A remote with more than 21,000 files or 256 MiB under `events/` is not merged at all.
+
+**How Git and `gh` are run.** They are started by absolute path, found only on absolute entries of `PATH`, from a folder the remote cannot write to. They get a short environment and no prompts. Git's hooks, file system monitor, redirects and links are off, and so is the `file` transport.
+
+**Conflicts.** A file of notes only ever grows, so when two copies meet, every line is kept once, in time order. For a machine's `meta.json`, your own copy wins for this machine and the remote's for any other. Any other conflict stops the merge, leaves the folder as it was and fails the sync with the reason.
+
+**Runs that land during a sync** are committed right before the merge, which is tried three times at most. If they keep coming, the sync fails, loses nothing and sends them next time.
+
+**A sync that was killed** is repaired by the next one, before it commits:
+
+- A merge left open is finished or undone. If `git merge --abort` refuses, `git reset --hard` is used, and the notes recorded since are put back.
+- Git's conflict markers are taken out of the files of notes, every line between them is kept, and `note` in the output says how many were found.
+- A lock file that Git left behind (`.git/index.lock`, `HEAD.lock`, `ORIG_HEAD.lock`, `packed-refs.lock`, `config.lock` or the lock of a ref) is removed once it is more than an hour old. A younger one may be in use, so it stays, and syncs fail with "File exists" until then.
+
+If a merge can be neither finished nor undone, nothing is committed or pushed, and `lastSync` says why.
+
+### What the background job runs
+
+The job starts a small launcher, `sync.ts` in `~/.holyagent/telemetry`. The launcher finds the newest installed HolyAgent and runs `telemetry scheduled` with it, from your home folder. It looks in Claude Code's plugin cache (the `holyagent` plugin of the `holyagent` marketplace), in Pi's packages and in Bun's global install. So an upgrade needs no new job, and no agent has to be running.
+
+Setup also saves the path of the CLI that added the job, as `cli` in `schedule.json`. The launcher uses it only when it finds nothing else, for example when HolyAgent is installed only for Codex or with `bun add -g`. Only `holyagent setup` and a `telemetry register` that you run yourself save it. A CLI outside your home, such as the copy that `bunx` keeps in the temp folder, is not saved.
+
+One sync runs at a time, held by `sync.lock`. A sync may take 15 minutes at most. A lock whose process is gone is taken over. An older HolyAgent never replaces a newer launcher.
+
+### Only you decide what the job runs
+
+A project must not be able to slip its own program into a job that runs as you. So the launcher trusts very little.
+
+**Where it looks.** Only in `~/.claude`, `~/.pi/agent` and `~/.bun`, under the home folder that the system's account database gives. `HOME`, `CLAUDE_CONFIG_DIR`, `BUN_INSTALL`, `PI_CODING_AGENT_DIR` and `CODEX_HOME` never change that, and neither do a project's settings or a plugin of the same name from another marketplace. If your folders are elsewhere, there is no setting for it yet. The job then uses the saved CLI.
+
+**Which CLI it accepts.** Everything the CLI loads must be yours alone:
+
+- Its path is absolute and, after links are followed, inside your home, in a folder of its own.
+- You own the script, the folders above it up to your home, everything in its folder and the `package.json` beside it. None of the files it loads is a link.
+- Nobody else can write to any of them. Your group cannot either, unless it is your private group, the primary one named like your user. For a shared group such as `staff` or `users`, close the file with `chmod g-w`.
+- Its folder holds at most 2,000 files and folders.
+
+These checks run when the path is saved and again before each run. The launcher also refuses a `schedule.json` or a `sync.ts` that someone else owns or can write. The CLI gets the scheduler's bare environment and nothing from `schedule.json`.
+
+**When it refuses,** it writes one line to `schedule-failed`, such as:
+
+```text
+launcher refused: the saved CLI (something it loads is writable by others), the installed CLI 0.9.0 (a folder above it is owned by another account)
+```
+
+The `schedule` line of `telemetry` shows it, and so does the start of a Claude Code session, until a sync refuses nothing. The possible reasons are: not absolute, outside your home, owned by another account, writable by others, writable by its group, a link, and too many files. The line holds no path and no control characters, and at most 200 characters. A path that no longer exists is not a refusal.
+
+A failed registration is kept in the same file, also in at most 200 characters, with your home shown as `~`.
+
+**What protects the folder.** `~/.holyagent/telemetry` has mode `0700`. The launcher, `schedule.json`, `schedule-failed` and `cloud.json` have mode `0600`. If something opened them, the next run closes them again. No write follows a link.
+
+**Homes that are not your account's own.** If `HOLYAGENT_HOME` is set, or `HOME` is not your account's home, no job is added and nothing in the folder is changed. The scheduler would start the job with your real home, not that one. An empty `HOLYAGENT_HOME` counts as not set. One that is not an absolute path gets no telemetry folder at all.
+
+**Undoing it.** `setup --undo` removes the job even when its files are already gone, so no broken entry stays behind.
+
+### How agents came to share an id
+
+Pi and Codex used to have ids of their own. Now the first agent to record makes the shared id. Pi and Codex take Claude Code's id if they find one, and otherwise keep their own.
+
+They look for it in `${CLAUDE_PLUGIN_DATA}`, and in `plugins/data` under `CLAUDE_CONFIG_DIR` or `~/.claude`, in the folders `holyagent` and `holyagent-<marketplace>`. If two folders have different ids, the one with a repository or notes wins. If both have them, the first wins: the folder Claude Code would use, then the others by name.
+
+An agent that had another id takes the shared one at its next run, and its files move with it. If both ids have the same day, the files are joined, unless the result would pass 16 MiB. Then the old one stays where it is. The old `meta.json` is dropped. Moved lines keep the old id in their `machine` field, but the report goes by the folder.
+
+Each telemetry folder keeps a copy of the id in its own `machine.json`. A damaged copy is repaired from the shared file, and a damaged shared file from a copy. If there is no home folder, or the shared file cannot be written, the folder's own id is used.
+
+### Records from before machine folders
+
+Versions before 0.4.5 wrote `events/<UTC day>.jsonl`, with no folder for the machine. These files still count, as the machine `legacy`.
+
+At its first sync, a newer version moves the files this machine wrote into the machine's folder. It does this only in a repository that has never fetched. After a fetch, nobody can tell whose files they are, so they stay `legacy`. The same goes for a file that a machine you have not upgraded pushes later.
+
+### In the tests
+
+The repository's tests set `HOLYAGENT_TELEMETRY=off` for each command and hook they start, so they never touch a real folder. The telemetry tests set it to `on` themselves.

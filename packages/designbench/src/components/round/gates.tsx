@@ -3,6 +3,7 @@ import { cn } from "../../lib/cn.ts"
 import { CONDITION_LABELS } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import type { RunRow } from "../../shared/data.ts"
+import { NOT_RECORDED } from "../../shared/provenance.ts"
 import { typeInfo } from "../../shared/types.ts"
 import type { TypeId } from "../../shared/types.ts"
 import { ConditionName, GateMark, SHOWN_CONDITIONS } from "../outcome.tsx"
@@ -46,7 +47,7 @@ export function GatesTable({
                   className="align-top max-sm:basis-full">
                   <div className="flex flex-col gap-1">
                     <GateMark status={result?.status ?? "skipped"} />
-                    <p className="t-body text-ink-2">{result?.summary ?? "no record"}</p>
+                    <p className="t-body text-ink-2">{result?.summary ?? NOT_RECORDED}</p>
                     <div className={cn(findings.length === 0 && "hidden")}>
                       <Collapsible label={`${findings.length} lines of findings`}>
                         <pre

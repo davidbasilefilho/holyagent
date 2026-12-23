@@ -1,15 +1,49 @@
 # Device Simulator toolchains
 
-Select **T3 Device Simulator** in local graphical setup, or run `holyagent setup pi --no-tui --device-access true` from that host. The option is visible even when prerequisites are missing and is not preselected. Selecting it authorizes downloads of missing packages supported by the existing SDK. If you skip it, setup keeps the existing T3 device settings. A line-based run without that choice can verify an already complete toolchain but doesn't download packages. `--dry-run` doesn't run toolchain commands, and `--non-interactive` never runs an installer. Setup only enables new device settings after verifying readiness.
+With T3 Code's Device Simulator, an agent can test your app on an Android emulator or an iOS simulator. This page covers what your machine needs first, and how much of it HolyAgent's setup does for you.
+
+## Turn it on
+
+Choose **T3 Device Simulator** in the setup screen on the computer that will run the devices, or run this there:
+
+```sh
+holyagent setup pi --no-tui --device-access true
+```
+
+Setup turns the device settings on only after it has checked that the tools work. Choosing the option also lets it download missing packages that your existing Android SDK supports.
+
+- The option is shown even when something is missing, and it is never preselected.
+- If you skip it, setup leaves your T3 device settings as they are.
+- A run without the setup screen and without that flag can check a complete toolchain, but downloads nothing.
+- `--dry-run` runs no toolchain commands, and `--non-interactive` never runs an installer.
 
 ## Android on Windows, macOS and Linux
 
-Setup uses `ANDROID_HOME` when set, otherwise `ANDROID_SDK_ROOT`, otherwise the platform's standard Android Studio SDK location. It doesn't switch to another SDK if the selected one is missing or incomplete. Use Android Studio's setup wizard or install Google's command-line tools if you don't have an SDK yet. Check Google's supported host requirements before installing, especially on Windows or Linux ARM. [Install Android Studio](https://developer.android.com/studio/install)
+**Get an SDK.** If you have none, [install Android Studio](https://developer.android.com/studio/install) and let its setup wizard add one, or install Google's command-line tools. Check Google's list of supported computers first, above all for Windows or Linux on ARM.
 
-On a supported host, setup can request missing `platform-tools` and `emulator` packages when the SDK is writable and has an existing license record. It uses the Google Android CLI in its standard per-user location or SDK Command-line Tools inside the selected SDK. It doesn't run an arbitrary `android` executable from `PATH`. Google's package manager makes the final licensing decision. HolyAgent doesn't accept licenses, run a bootstrap installer, add custom repositories, update existing packages, or escalate privileges. If it reports a package license or Java problem, use Android Studio's SDK Manager to review the license, or configure a compatible JDK with `JAVA_HOME` for `sdkmanager`. [Android CLI SDK install](https://developer.android.com/tools/agents/android-cli/commands/sdk_install) · [SDK Command-line Tools](https://developer.android.com/tools/sdkmanager) · [Android build JDKs](https://developer.android.com/build/jdks)
+Setup looks for the SDK in `ANDROID_HOME`, then in `ANDROID_SDK_ROOT`, then in Android Studio's standard folder. It uses the first of these that is set, and does not try another one if that SDK is missing or incomplete.
 
-Create an Android Virtual Device and download its system image in Android Studio's Device Manager. Setup checks that it can find the AVD and its image and that the emulator reports usable hardware acceleration. It doesn't create an AVD, configure a hypervisor, or boot the emulator. If the check fails, follow Google's host-specific steps for WHPX on Windows, Hypervisor.Framework on macOS, or KVM on Linux. [Create an AVD](https://developer.android.com/studio/run/managing-avds) · [Configure emulator acceleration](https://developer.android.com/studio/run/emulator-acceleration)
+**Create a virtual device.** In Android Studio's Device Manager, [create an Android Virtual Device](https://developer.android.com/studio/run/managing-avds) (AVD) and download its system image. Setup does not create one for you.
+
+**Check hardware acceleration.** Setup checks that it finds the AVD and its image, and that the emulator reports acceleration it can use. If this fails, follow [Google's steps](https://developer.android.com/studio/run/emulator-acceleration) for WHPX on Windows, Hypervisor.Framework on macOS or KVM on Linux. Setup does not configure a hypervisor or boot the emulator.
+
+### What setup can download
+
+On a supported computer, setup can add missing `platform-tools` and `emulator` packages. The SDK must be writable and already hold a license record.
+
+It uses the [Google Android CLI](https://developer.android.com/tools/agents/android-cli/commands/sdk_install) from its standard per-user folder, or the [SDK Command-line Tools](https://developer.android.com/tools/sdkmanager) inside the SDK you selected. It does not run whatever `android` program is on your `PATH`.
+
+It never accepts a license for you, runs a bootstrap installer, adds custom repositories, updates packages you have, or asks for administrator rights. Google's package manager has the last word on licenses.
+
+- **A license problem:** review the license in Android Studio's SDK Manager.
+- **A Java problem:** point `JAVA_HOME` at a [compatible JDK](https://developer.android.com/build/jdks) for `sdkmanager`.
 
 ## iOS on macOS
 
-Install full Xcode, open it to complete first launch and review any license or administrator prompts, then install an iOS runtime from Xcode's Components settings. If you have more than one Xcode, choose the full installation in Xcode > Settings > Locations or set `DEVELOPER_DIR`. The standalone Command Line Tools aren't enough. Setup checks the selected Xcode and whether it reports an available iOS runtime. It won't sign in, download Xcode or a runtime, or boot a simulator. [Get Xcode](https://developer.apple.com/xcode/resources/) · [Install Xcode components](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components)
+1. Install the full [Xcode](https://developer.apple.com/xcode/resources/). The standalone Command Line Tools are not enough.
+2. Open it once to finish the first launch, and review any license or administrator prompt.
+3. Install an iOS runtime from [Xcode's Components settings](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components).
+
+If you have more than one Xcode, choose the full one in Xcode > Settings > Locations, or set `DEVELOPER_DIR`.
+
+Setup checks which Xcode is selected and whether it reports an iOS runtime. It does not sign in, download Xcode or a runtime, or boot a simulator.

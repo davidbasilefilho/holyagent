@@ -1,5 +1,7 @@
 # Attributions
 
+HolyAgent is built with other people's software and learned from their work. This page lists what it uses, what inspired its design skills, and the license of each.
+
 ## Other software
 
 | Software                                        | Use                                                                                                                                                                                                                                                                                                  | License                                                                                               |
@@ -20,9 +22,13 @@
 
 ## Design skill sources
 
-The `web-design`, `mobile-design`, `desktop-design` and `tui-design` skills take ideas from the sources below and restate them in this project's own words. Anthropic's `frontend-design` skill (Apache-2.0) was embedded in the visual specialists through 0.2.1, with its license shipped alongside. From 0.2.2 it is no longer vendored and neither its text nor its license travels with the plugin; its directives live on as HolyAgent's own restatement in the shared core and `web-design`. Each model family carries the same design requirements in its own shared core (`packages/runtime/src/instructions/<family>/design-core/core.md`).
+The `web-design`, `mobile-design`, `desktop-design` and `tui-design` skills take ideas from the sources below and say them in this project's own words.
 
-Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). HolyAgent rephrased and adapted its audit, restraint and ordering ideas for web, mobile, desktop and terminal interfaces; no source scripts or assets are included.
+Anthropic's `frontend-design` skill (Apache-2.0) was embedded in the visual specialists up to 0.2.1, with its license. Since 0.2.2 neither its text nor its license travels with the plugin. Its ideas live on in the shared core and in `web-design`, rewritten.
+
+The four skills share a core of design rules. Each model family has its own version of it, in `packages/runtime/src/instructions/<family>/design-core/core.md`.
+
+Their audit, restraint and ordering ideas are adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). HolyAgent rephrased and adapted them for web, mobile, desktop and terminal interfaces, and includes none of its scripts or assets.
 
 | Source                                                                                                 | Inspired                                                                                     | License                                              |
 | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
