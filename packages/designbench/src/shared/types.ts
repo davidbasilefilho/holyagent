@@ -107,6 +107,32 @@ export const sizeOf = (type: TypeId, width: number | undefined): SizeInfo => {
   return found ?? fallback ?? first ?? { width: info.defaultWidth, unit: "px", label: "" }
 }
 
+/** How tall a phone and a tablet are, in CSS pixels, at the widths a web design is captured at. */
+const DEVICE_HEIGHTS: Readonly<Record<number, number>> = { 375: 812, 768: 1024 }
+
+/**
+ * What a design takes in full screen at the width being viewed: the whole window at the widest one
+ * or when the window is a device of that width itself, and otherwise the device's own screen, whose
+ * `height` is then given.
+ *
+ * @example
+ *   fullscreenSize("web", 1280, 1512) // { width: 1512 }
+ *   fullscreenSize("web", 375, 1512) // { width: 375, height: 812 }
+ *   fullscreenSize("web", 375, 390) // { width: 390 }
+ */
+export const fullscreenSize = (
+  type: TypeId,
+  width: number,
+  windowWidth: number,
+): { readonly width: number; readonly height?: number } => {
+  const size = sizeOf(type, width)
+  const height = size.height ?? DEVICE_HEIGHTS[size.width]
+  const widest = typeInfo(type).sizes.every((other) => other.width <= size.width)
+  return widest || height === undefined || nearestWidth(windowWidth) === size.width
+    ? { width: windowWidth }
+    : { width: size.width, height }
+}
+
 /** Whether a type's captures are terminal frames, replayed as text, rather than pictures. */
 export const isTerminal = (type: TypeId): boolean => type === "tui"
 

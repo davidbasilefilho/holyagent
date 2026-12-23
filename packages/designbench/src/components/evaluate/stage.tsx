@@ -118,6 +118,7 @@ const BETWEEN = 12
 export function Stage({
   panes,
   width,
+  deviceHeight,
   insets,
   stacked = false,
   bare = false,
@@ -125,6 +126,11 @@ export function Stage({
 }: {
   readonly panes: ReadonlyArray<Pane>
   readonly width: number
+  /**
+   * The height of the device the design is shown on, which keeps its shape and is drawn as large as
+   * the room allows. Without it a design takes all of the room's height and is never enlarged.
+   */
+  readonly deviceHeight?: number | undefined
   readonly insets: Insets
   /** Stack the designs instead of setting them side by side, for a room that is narrow. */
   readonly stacked?: boolean
@@ -154,13 +160,18 @@ export function Stage({
   const freeWidth = Math.max(0, room.width - insets.left - insets.right)
   const freeHeight = Math.max(0, room.height - insets.top - insets.bottom)
   const across = side ? count * width + (count - 1) * BETWEEN : width
-  const scale = freeWidth === 0 ? 1 : Math.min(1, freeWidth / across)
+  const most = deviceHeight === undefined ? 1 : freeHeight / deviceHeight
+  const scale = freeWidth === 0 ? 1 : Math.min(most, freeWidth / across)
   useEffect(() => {
     if (scale > 0) onScale?.(scale)
   }, [scale, onScale])
   // A stacked room shares its height between the designs; otherwise one design takes all of it.
   const rows = stacked ? count : 1
-  const paneHeight = Math.max(0, (freeHeight - (rows - 1) * BETWEEN) / rows - label)
+  const paneHeight =
+    deviceHeight === undefined
+      ? Math.max(0, (freeHeight - (rows - 1) * BETWEEN) / rows - label)
+      : deviceHeight * scale
+  const top = insets.top + (deviceHeight === undefined ? 0 : (freeHeight - paneHeight) / 2)
   const height = scale === 0 ? 0 : paneHeight / scale
   const left = insets.left + Math.max(0, (freeWidth - across * scale) / 2)
 
@@ -170,7 +181,7 @@ export function Stage({
         // A pane that is out of sight takes no slot, so the others share the room as if it were not there.
         const at = panes.slice(0, index).filter((other) => other.hidden !== true).length
         const x = left + (side ? at * (width + BETWEEN) * scale : 0)
-        const y = insets.top + (stacked ? at * (paneHeight + label + BETWEEN) : 0)
+        const y = top + (stacked ? at * (paneHeight + label + BETWEEN) : 0)
         return (
           <div key={pane.id} className={cn(pane.hidden === true && "invisible")}>
             <div
