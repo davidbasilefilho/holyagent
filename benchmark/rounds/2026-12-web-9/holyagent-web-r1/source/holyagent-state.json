@@ -1,0 +1,8 @@
+{
+  "files": {
+    "intents/build-five-distinct-design-visions-of-0mxzjy3l9-8uin/intent.json": "{\n  \"id\": \"intent-0mxzjy3l9-8uin\",\n  \"slug\": \"build-five-distinct-design-visions-of\",\n  \"objective\": \"Build five distinct design visions of Tide (timeline, focus timer, weekly review) at /vision/1 to /vision/5, vision N following brief N\",\n  \"requirements\": [\n    \"Work alone and without asking questions; settle every choice yourself\",\n    \"Every vision: timeline with example tasks and unscheduled list, pointer drag plus keyboard alternative; add, edit, complete, remove; focus timer start, pause, stop; weekly review\",\n    \"Data in memory in one shared module; load nothing from the network at run time\",\n    \"bun run build, typecheck, lint and check:a11y pass; console clean at 375, 768 and 1280 px\"\n  ],\n  \"revision\": 1,\n  \"state\": \"Open\",\n  \"status\": \"All five visions are built; build, typecheck, lint and check:a11y pass. Uncommitted on exp/tide/feat/five-visions: vcs commit refused the configured git identity, which is the agent's. Next: the owner sets their own git identity and commits app, package.json and bun.lock.\",\n  \"createdAt\": \"2026-12-23T03:07:27.022Z\"\n}\n",
+    "local/.gitignore": "*\n",
+    "local/active-intent/d1b2444cb78d0c75.json": "{\n  \"intentId\": \"intent-0mxzjy3l9-8uin\"\n}\n",
+    "local/reminders/touched/be23e613-504a-44ab-b1a4-eefc2d9eed86.json": "{\n  \"intents\": [\n    \"intent-0mxzjy3l9-8uin\"\n  ],\n  \"assignments\": []\n}\n"
+  }
+}
