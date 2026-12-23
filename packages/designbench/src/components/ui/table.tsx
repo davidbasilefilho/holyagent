@@ -73,8 +73,8 @@ export function Th({
 
 /**
  * One body row. Every row answers the pointer with a quiet hover; an interactive row (one that
- * opens or selects something) also shows focus and a pressed state like any control. Put a link or
- * a checkbox with {@link STRETCH} and `data-stretch` in it to make the whole row its target.
+ * opens something) also shows focus and a pressed state like any control. Put a link with
+ * {@link STRETCH} and `data-stretch` in it to make the whole row its target.
  */
 export function Tr({
   children,
@@ -144,6 +144,9 @@ export function Td({
   )
 }
 
-/** The class a row's main link or checkbox takes so that the whole row is its target. */
+/**
+ * The class a row's main link takes so that the whole row is its target, over anything a cell
+ * draws; a control of its own in the row sits in a later cell with `z-[1]`.
+ */
 export const STRETCH =
-  "outline-none after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+  "outline-none after:absolute after:inset-0 after:z-[1] after:content-[''] focus-visible:outline-none"

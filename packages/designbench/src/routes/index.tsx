@@ -210,7 +210,7 @@ function LandingPage() {
       )}
 
       <Section id="history" title="Round by round" aside={<HideInvalid />}>
-        <RoundsTable rounds={shown} selectable={false} />
+        <RoundsTable rounds={shown} />
       </Section>
 
       <section aria-labelledby="method" className="flex flex-col gap-8">

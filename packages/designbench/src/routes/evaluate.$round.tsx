@@ -36,6 +36,7 @@ import {
   judgedLines,
   judgedPoints,
   nextOpen,
+  readOnlyWords,
   visionEntries,
 } from "../components/evaluate/model.ts"
 import { NotePopover, SavedNotePopover } from "../components/evaluate/note-popover.tsx"
@@ -358,12 +359,13 @@ function EvaluatePage() {
 
   /**
    * Turns annotating on or off for this vision, whatever the group in view; off hands the design
-   * back untouched. Someone who cannot write may turn it on too, since a note is read from its
-   * pin.
+   * back untouched. Someone who cannot write may turn it on too, since a note is read from its pin,
+   * and is told then why the design takes no note from them.
    */
   const annotate = (on: boolean) => {
     if (on && (run === undefined || alone)) return
     setAnnotatingAt(on ? `${id}:${search.vision}` : undefined)
+    if (on && session.configured && !session.canEvaluate) toasts.add(readOnlyWords(session))
     if (on) return
     setNoteOpen(false)
     setSavedOpen(false)
@@ -383,10 +385,7 @@ function EvaluatePage() {
   const beginNote = (pick: Pick, at: Anchor) => {
     if (!canWrite) {
       frame.post({ type: "clear" })
-      toasts.add({
-        title: "Read only",
-        description: "Only collaborators of the repository can write notes.",
-      })
+      toasts.add(readOnlyWords(session))
       return
     }
     setAnchor(at)

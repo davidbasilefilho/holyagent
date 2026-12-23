@@ -3,10 +3,8 @@ import { describe, expect, test } from "bun:test"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 
-import { RoundBox } from "../src/components/rounds-table.tsx"
 import { Trend } from "../src/components/trend.tsx"
 import { contextAnchor } from "../src/components/ui/context.ts"
-import { comparisonOf, pickedWords } from "../src/lib/rounds.ts"
 import { axisOf, gateChanges, shortRound } from "../src/lib/trend.ts"
 import type { RoundRow, RunRow } from "../src/shared/data.ts"
 
@@ -119,37 +117,6 @@ describe("the gates a comparison shows", () => {
 
   test("lists nothing when every gate came out the same", () => {
     expect(gateChanges([web3, web4], runs.slice(2), ["baseline"])).toEqual([])
-  })
-})
-
-describe("the rounds list's compare bar", () => {
-  const rounds = [web3, web4]
-
-  test("says what to do when nothing is picked and what a pick will compare", () => {
-    expect(pickedWords([], [])).toContain("Tick a round")
-    expect(pickedWords([web4.id], comparisonOf([web4.id], rounds))).toBe(
-      "2026-12-web-4 against 2026-12-web-3, the round before it.",
-    )
-    expect(pickedWords([web3.id], comparisonOf([web3.id], rounds))).toBe(
-      "2026-12-web-3 has no earlier round to compare with.",
-    )
-    expect(pickedWords(["a", "b"], rounds)).toBe("2 rounds, oldest first.")
-  })
-
-  test("a picked round's box is checked", () => {
-    const box = (picked: boolean) =>
-      renderToStaticMarkup(createElement(RoundBox, { round: web4.id, picked, onChange: () => {} }))
-    expect(box(true)).toContain('aria-label="Pick 2026-12-web-4 to compare"')
-    expect(box(true)).toContain('aria-checked="true"')
-    expect(box(false)).not.toContain('aria-checked="true"')
-  })
-
-  test("the box's target is the whole row, so a click on the row ticks it", () => {
-    const html = renderToStaticMarkup(
-      createElement(RoundBox, { round: web4.id, picked: false, onChange: () => {} }),
-    )
-    expect(html).toMatch(/role="checkbox"[^>]*data-stretch=""/)
-    expect(html).toMatch(/role="checkbox"[^>]*class="[^"]*after:absolute after:inset-0/)
   })
 })
 

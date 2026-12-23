@@ -4,6 +4,7 @@ import {
   EVALUATE_ORDER,
   holdGroup,
   nextOpen,
+  readOnlyWords,
   resumeAt,
   visionEntries,
 } from "../src/components/evaluate/model.ts"
@@ -174,4 +175,10 @@ describe("where the control that opens an evaluation takes an evaluator", () => 
     expect(resumeLabel({ vision: 3, state: "continue" })).toBe("Continue at vision 3")
     expect(resumeLabel({ vision: 1, state: "review" })).toBe("Review evaluation")
   })
+})
+
+test("a visitor is told to sign in to write notes, and an account that only reads is not", () => {
+  expect(readOnlyWords({ user: null }).title).toBe("Sign in to write notes")
+  const user = { name: "Ana", login: "ana", githubId: "1", image: null }
+  expect(readOnlyWords({ user }).title).toBe("This account only reads")
 })
