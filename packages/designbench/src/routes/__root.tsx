@@ -1,18 +1,15 @@
 /** @jsxImportSource react */
-import { IconArrowsLeftRight, IconChecklist, IconListNumbers } from "@tabler/icons-react"
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 
 import { BrandMark } from "../components/brand.tsx"
-import { useResume } from "../components/evaluate/start.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import { SessionControl } from "../components/session-control.tsx"
 import { PageSkeleton } from "../components/skeleton.tsx"
 import { Toasts } from "../components/ui/toast.tsx"
 import { Hint, HintProvider } from "../components/ui/tooltip.tsx"
-import { useBenchmark } from "../db/hooks.ts"
 import { DbProvider } from "../db/provider.tsx"
-import { latestOf, visibleRounds } from "../lib/rounds.ts"
+import { PLACES } from "../lib/places.ts"
 
 import appCss from "../styles.css?url"
 
@@ -70,14 +67,6 @@ const NAV_TIP_OFFSET = 14
  * signed in.
  */
 function Header() {
-  const { rounds } = useBenchmark()
-  const latest = latestOf(visibleRounds(rounds, true)) ?? latestOf(rounds)
-  // The header link resumes the latest round where the evaluator stopped, like the round controls.
-  const resume = useResume(latest?.id ?? "latest")
-  const links = [
-    { to: "/rounds", label: "Rounds", icon: IconListNumbers },
-    { to: "/compare", label: "Compare", icon: IconArrowsLeftRight },
-  ] as const
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface">
       <div className="mx-auto flex h-14 w-full max-w-[100rem] items-center gap-1 px-2 sm:gap-4 sm:px-5">
@@ -89,7 +78,7 @@ function Header() {
           <span className="hidden min-[420px]:inline">Designbench</span>
         </OriginLink>
         <nav aria-label="Main" className="flex flex-1 items-center gap-0.5">
-          {links.map(({ to, label, icon: Icon }) => (
+          {PLACES.map(({ to, label, icon: Icon }) => (
             <Hint key={to} label={label} side="bottom" offset={NAV_TIP_OFFSET}>
               <OriginLink to={to} className={NAV} aria-label={label}>
                 <Icon aria-hidden size={18} className="sm:hidden" />
@@ -97,17 +86,6 @@ function Header() {
               </OriginLink>
             </Hint>
           ))}
-          <Hint label="Evaluate" side="bottom" offset={NAV_TIP_OFFSET}>
-            <OriginLink
-              to="/evaluate/$round"
-              params={{ round: latest?.id ?? "latest" }}
-              search={{ vision: resume.vision }}
-              className={NAV}
-              aria-label="Evaluate">
-              <IconChecklist aria-hidden size={18} className="sm:hidden" />
-              <span className="hidden sm:inline">Evaluate</span>
-            </OriginLink>
-          </Hint>
         </nav>
         <SessionControl />
       </div>

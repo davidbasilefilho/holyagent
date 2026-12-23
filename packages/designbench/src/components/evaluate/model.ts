@@ -6,7 +6,7 @@ import type { Condition } from "../../shared/benchmark.ts"
 import type { JudgeNoteRow, JudgeScoreRow } from "../../shared/data.ts"
 import { progressOf, scoredGroups, statusKey, statusOf } from "../../shared/evaluation.ts"
 import type { Progress, ScoreRow, StatusRow, VisionStatus } from "../../shared/evaluation.ts"
-import { groupOf } from "../../shared/groups.ts"
+import { groupOf, HUMAN_GROUP_IDS } from "../../shared/groups.ts"
 import type { Group } from "../../shared/groups.ts"
 import type { TypeId } from "../../shared/types.ts"
 import type { JudgedLine, JudgedPoint } from "./critique.tsx"
@@ -122,6 +122,19 @@ export const nextOpen = (
     )
   )
 }
+
+/**
+ * How many groups an evaluator has scored in a round, out of all its visions' groups.
+ *
+ * @example
+ *   groupsScored(visionEntries([], [], "39467981", "2026-12-web-9")) // { scored: 0, total: 20 }
+ */
+export const groupsScored = (
+  entries: ReadonlyArray<VisionEntry>,
+): { readonly scored: number; readonly total: number } => ({
+  scored: entries.reduce((sum, entry) => sum + entry.progress.scored.size, 0),
+  total: entries.length * HUMAN_GROUP_IDS.length,
+})
 
 /** Where the control that opens a round's evaluation takes an evaluator, and what it says. */
 export interface Resume {

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CompareRouteImport } from './routes/compare'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as ApiLiveRouteImport } from './routes/api.live'
+import { Route as EvaluateIndexRouteImport } from './routes/evaluate.index'
 import { Route as EvaluateRoundRouteImport } from './routes/evaluate.$round'
 import { Route as RoundsIndexRouteImport } from './routes/rounds.index'
 import { Route as RoundsRoundRouteImport } from './routes/rounds.$round'
@@ -35,6 +36,11 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
 const ApiLiveRoute = ApiLiveRouteImport.update({
   id: '/api/live',
   path: '/api/live',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EvaluateIndexRoute = EvaluateIndexRouteImport.update({
+  id: '/evaluate/',
+  path: '/evaluate/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EvaluateRoundRoute = EvaluateRoundRouteImport.update({
@@ -60,6 +66,7 @@ export interface FileRoutesByFullPath {
   '/api/live': typeof ApiLiveRoute
   '/evaluate/$round': typeof EvaluateRoundRoute
   '/rounds/$round': typeof RoundsRoundRoute
+  '/evaluate/': typeof EvaluateIndexRoute
   '/rounds/': typeof RoundsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -69,6 +76,7 @@ export interface FileRoutesByTo {
   '/api/live': typeof ApiLiveRoute
   '/evaluate/$round': typeof EvaluateRoundRoute
   '/rounds/$round': typeof RoundsRoundRoute
+  '/evaluate': typeof EvaluateIndexRoute
   '/rounds': typeof RoundsIndexRoute
 }
 export interface FileRoutesById {
@@ -79,6 +87,7 @@ export interface FileRoutesById {
   '/api/live': typeof ApiLiveRoute
   '/evaluate/$round': typeof EvaluateRoundRoute
   '/rounds/$round': typeof RoundsRoundRoute
+  '/evaluate/': typeof EvaluateIndexRoute
   '/rounds/': typeof RoundsIndexRoute
 }
 export interface FileRouteTypes {
@@ -90,6 +99,7 @@ export interface FileRouteTypes {
     | '/api/live'
     | '/evaluate/$round'
     | '/rounds/$round'
+    | '/evaluate/'
     | '/rounds/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -99,6 +109,7 @@ export interface FileRouteTypes {
     | '/api/live'
     | '/evaluate/$round'
     | '/rounds/$round'
+    | '/evaluate'
     | '/rounds'
   id:
     | '__root__'
@@ -108,6 +119,7 @@ export interface FileRouteTypes {
     | '/api/live'
     | '/evaluate/$round'
     | '/rounds/$round'
+    | '/evaluate/'
     | '/rounds/'
   fileRoutesById: FileRoutesById
 }
@@ -118,6 +130,7 @@ export interface RootRouteChildren {
   ApiLiveRoute: typeof ApiLiveRoute
   EvaluateRoundRoute: typeof EvaluateRoundRoute
   RoundsRoundRoute: typeof RoundsRoundRoute
+  EvaluateIndexRoute: typeof EvaluateIndexRoute
   RoundsIndexRoute: typeof RoundsIndexRoute
 }
 
@@ -151,6 +164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLiveRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/evaluate/': {
+      id: '/evaluate/'
+      path: '/evaluate'
+      fullPath: '/evaluate/'
+      preLoaderRoute: typeof EvaluateIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/evaluate/$round': {
       id: '/evaluate/$round'
       path: '/evaluate/$round'
@@ -182,6 +202,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLiveRoute: ApiLiveRoute,
   EvaluateRoundRoute: EvaluateRoundRoute,
   RoundsRoundRoute: RoundsRoundRoute,
+  EvaluateIndexRoute: EvaluateIndexRoute,
   RoundsIndexRoute: RoundsIndexRoute,
 }
 export const routeTree = rootRouteImport
