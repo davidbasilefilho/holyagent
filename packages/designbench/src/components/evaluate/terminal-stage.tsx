@@ -2,23 +2,59 @@
 import { useState } from "react"
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react"
 
+import { cn } from "../../lib/cn.ts"
 import { CELL_PX, regionOfCells } from "../../lib/terminal-region.ts"
 import type { Cell } from "../../lib/terminal-region.ts"
 import type { Region } from "../../shared/evaluation.ts"
 import { TerminalFrame, TerminalViewport } from "../terminal.tsx"
+import { boxAnchor } from "../ui/popover.tsx"
+import type { Anchor } from "../ui/popover.tsx"
 import type { Insets } from "./stage.tsx"
 
-/** A saved note's area drawn on the frame, with the number its note carries in the list. */
+/**
+ * A saved note's pin on the frame, on its area or, for a note on the whole frame, in the frame's
+ * corner.
+ */
 export interface AreaMark {
   readonly id: string
   readonly label: string
-  readonly region: Region
+  readonly region?: Region
 }
 
 /** An area of cells the evaluator dragged over, ready for a note. */
 export interface Area {
   readonly region: Region
   readonly element: string
+}
+
+/** A note's numbered pin; while annotating it opens the note. */
+function Pin({
+  mark,
+  annotating,
+  onPin,
+  className,
+}: {
+  readonly mark: AreaMark
+  readonly annotating: boolean
+  readonly onPin: (id: string, at: Anchor) => void
+  readonly className?: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Open note ${mark.label}`}
+      disabled={!annotating}
+      onClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect()
+        onPin(mark.id, boxAnchor(rect.left, rect.top, rect.width))
+      }}
+      className={cn(
+        "flex size-6 items-center justify-center rounded-full bg-accent text-[0.75rem] font-semibold text-accent-ink t-num enabled:pointer-events-auto enabled:cursor-pointer enabled:hover:brightness-110 enabled:active:brightness-90",
+        className,
+      )}>
+      {mark.label}
+    </button>
+  )
 }
 
 /** The box of a region over a frame of `cols` by `rows` cells, as percentages of the frame. */
@@ -50,6 +86,7 @@ export function TerminalStage({
   draft,
   annotating,
   onArea,
+  onPin,
   heading,
 }: {
   readonly url: string | undefined
@@ -64,6 +101,8 @@ export function TerminalStage({
   readonly annotating: boolean
   /** Called with the area dragged over and where the pointer was let go. */
   readonly onArea: (area: Area, at: { readonly x: number; readonly y: number }) => void
+  /** Called with the saved note whose pin was pressed and the pin itself, while annotating. */
+  readonly onPin: (id: string, at: Anchor) => void
   /** A line above the frame, for a frame shown beside another. */
   readonly heading?: ReactNode
 }) {
@@ -124,17 +163,30 @@ export function TerminalStage({
             rows={rows}
             missing="This run has no frame at this size, so its captures are all there is."
           />
-          <div aria-hidden className="pointer-events-none absolute inset-0">
-            {marks.map((mark) => (
-              <span
-                key={mark.id}
-                className="absolute rounded-[3px] border-2 border-accent bg-accent/15"
-                style={boxOf(mark.region, cols, rows)}>
-                <span className="absolute -top-2.5 -left-2.5 flex size-5 items-center justify-center rounded-full bg-accent text-[0.6875rem] font-semibold text-accent-ink t-num">
-                  {mark.label}
-                </span>
-              </span>
-            ))}
+          <div className="pointer-events-none absolute inset-0">
+            {marks.flatMap((mark) => {
+              if (mark.region === undefined) return []
+              return [
+                <span
+                  key={mark.id}
+                  className="absolute rounded-[3px] border-2 border-accent bg-accent/15"
+                  style={boxOf(mark.region, cols, rows)}>
+                  <Pin
+                    mark={mark}
+                    annotating={annotating}
+                    onPin={onPin}
+                    className="absolute -top-3 -left-3"
+                  />
+                </span>,
+              ]
+            })}
+            <span className="absolute bottom-2 left-2 flex flex-wrap gap-1.5">
+              {marks
+                .filter((mark) => mark.region === undefined)
+                .map((mark) => (
+                  <Pin key={mark.id} mark={mark} annotating={annotating} onPin={onPin} />
+                ))}
+            </span>
             <span
               className={
                 shown === undefined
@@ -178,6 +230,8 @@ export function TerminalStages({
   readonly draft: Region | undefined
   readonly annotating: boolean
   readonly onArea: (area: Area, at: { readonly x: number; readonly y: number }) => void
+  /** Called with the saved note whose pin was pressed and the pin itself, while annotating. */
+  readonly onPin: (id: string, at: Anchor) => void
 }) {
   // The room beside the panel, shared in halves while the baseline is open.
   const half = `calc((100% - ${insets.right}px) / 2)`
@@ -205,6 +259,7 @@ export function TerminalStages({
           draft={undefined}
           annotating={false}
           onArea={() => undefined}
+          onPin={() => undefined}
           heading={baselineHeading}
         />
       </div>

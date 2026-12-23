@@ -1,18 +1,15 @@
 /** @jsxImportSource react */
-import { IconArrowsLeftRight, IconChecklist, IconListNumbers } from "@tabler/icons-react"
+import { IconArrowsLeftRight, IconListNumbers } from "@tabler/icons-react"
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 
 import { BrandMark } from "../components/brand.tsx"
-import { useResume } from "../components/evaluate/start.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import { SessionControl } from "../components/session-control.tsx"
 import { PageSkeleton } from "../components/skeleton.tsx"
 import { Toasts } from "../components/ui/toast.tsx"
 import { Hint, HintProvider } from "../components/ui/tooltip.tsx"
-import { useBenchmark } from "../db/hooks.ts"
 import { DbProvider } from "../db/provider.tsx"
-import { latestOf, visibleRounds } from "../lib/rounds.ts"
 
 import appCss from "../styles.css?url"
 
@@ -66,14 +63,11 @@ const NAV =
 const NAV_TIP_OFFSET = 14
 
 /**
- * The header: the name, the three places of the site, the invalid-round preference and who is
- * signed in.
+ * The header: the name, the two places of the site, the invalid-round preference and who is signed
+ * in.
  */
 function Header() {
-  const { rounds } = useBenchmark()
-  const latest = latestOf(visibleRounds(rounds, true)) ?? latestOf(rounds)
-  // The header link resumes the latest round where the evaluator stopped, like the round controls.
-  const resume = useResume(latest?.id ?? "latest")
+  // A round is evaluated from its row in Rounds, so the header never picks one.
   const links = [
     { to: "/rounds", label: "Rounds", icon: IconListNumbers },
     { to: "/compare", label: "Compare", icon: IconArrowsLeftRight },
@@ -97,17 +91,6 @@ function Header() {
               </OriginLink>
             </Hint>
           ))}
-          <Hint label="Evaluate" side="bottom" offset={NAV_TIP_OFFSET}>
-            <OriginLink
-              to="/evaluate/$round"
-              params={{ round: latest?.id ?? "latest" }}
-              search={{ vision: resume.vision }}
-              className={NAV}
-              aria-label="Evaluate">
-              <IconChecklist aria-hidden size={18} className="sm:hidden" />
-              <span className="hidden sm:inline">Evaluate</span>
-            </OriginLink>
-          </Hint>
         </nav>
         <SessionControl />
       </div>

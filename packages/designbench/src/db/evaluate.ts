@@ -3,6 +3,7 @@ import { useState } from "react"
 import { useToasts } from "../components/ui/toast.tsx"
 import { noteKey, scoreKey, starsToScore, statusKey } from "../shared/evaluation.ts"
 import type { NoteRow, ScoreRow, StatusRow } from "../shared/evaluation.ts"
+import { ALL_GROUPS } from "../shared/groups.ts"
 import type { Versus } from "../shared/groups.ts"
 import { WriteFailed } from "./api.ts"
 import { useHuman } from "./hooks.ts"
@@ -15,7 +16,7 @@ export interface Target {
   readonly condition: string
   readonly runId: string
   readonly vision: number
-  /** The id of the group scored; notes and scores both name it here. */
+  /** The id of the group scored; a note is about the whole vision and names none. */
   readonly criterion: string
 }
 
@@ -111,8 +112,9 @@ export const useEvaluator = () => {
     track(collections.humanScores.delete(id).when("settled"))
   }
 
+  /** Adds a note to a vision; it counts for every group. */
   const addNote = (
-    target: Target,
+    target: Omit<Target, "criterion">,
     noteId: string,
     fields: Omit<NoteRow, keyof Target | "id" | "noteId" | "createdAt" | "updatedAt">,
   ): void => {
@@ -120,6 +122,7 @@ export const useEvaluator = () => {
     const row: NoteRow = {
       ...target,
       ...fields,
+      criterion: ALL_GROUPS,
       noteId,
       id: noteKey(target.evaluator, target.round, target.condition, target.vision, noteId),
       createdAt: now,

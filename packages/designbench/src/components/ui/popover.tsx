@@ -10,8 +10,11 @@ export interface Anchor {
 }
 
 /** An anchor at one point of the viewport. */
-export const pointAnchor = (x: number, y: number): Anchor => ({
-  getBoundingClientRect: () => new DOMRect(x, y, 0, 0),
+export const pointAnchor = (x: number, y: number): Anchor => boxAnchor(x, y, 0)
+
+/** An anchor on a square of the viewport, which the floating element opens beside and never covers. */
+export const boxAnchor = (x: number, y: number, size: number): Anchor => ({
+  getBoundingClientRect: () => new DOMRect(x, y, size, size),
 })
 
 /**

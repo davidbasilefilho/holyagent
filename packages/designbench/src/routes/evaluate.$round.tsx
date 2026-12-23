@@ -5,15 +5,13 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconEye,
-  IconFilePlus,
   IconFlag,
   IconFlagFilled,
+  IconInfoCircle,
   IconLayoutColumns,
   IconLayoutSidebarRightCollapse,
   IconLayoutSidebarRightExpand,
-  IconPencil,
   IconPointer,
-  IconTrash,
 } from "@tabler/icons-react"
 import { useHotkeys } from "@tanstack/react-hotkeys"
 import { createFileRoute, useNavigate, stripSearchParams } from "@tanstack/react-router"
@@ -29,7 +27,7 @@ import {
   nextOpen,
   visionEntries,
 } from "../components/evaluate/model.ts"
-import { KIND_ICONS, NotePopover } from "../components/evaluate/note-popover.tsx"
+import { NotePopover, SavedNotePopover } from "../components/evaluate/note-popover.tsx"
 import type { NoteDraft } from "../components/evaluate/note-popover.tsx"
 import { ProgressSheet } from "../components/evaluate/progress.tsx"
 import { Stage, useFrame } from "../components/evaluate/stage.tsx"
@@ -42,7 +40,7 @@ import { OriginLink } from "../components/origin-link.tsx"
 import { SizePicker } from "../components/round/captures.tsx"
 import { Block } from "../components/skeleton.tsx"
 import { Button } from "../components/ui/button.tsx"
-import { Popover, pointAnchor } from "../components/ui/popover.tsx"
+import { boxAnchor, Popover, pointAnchor } from "../components/ui/popover.tsx"
 import type { Anchor } from "../components/ui/popover.tsx"
 import { Segmented } from "../components/ui/segmented.tsx"
 import { useToasts } from "../components/ui/toast.tsx"
@@ -50,6 +48,7 @@ import { Hint } from "../components/ui/tooltip.tsx"
 import { useEvaluator } from "../db/evaluate.ts"
 import type { Target } from "../db/evaluate.ts"
 import { useBenchmark, useHuman, useSession } from "../db/hooks.ts"
+import { PIN_PX } from "../frame/protocol.ts"
 import type { Mark, Pick } from "../frame/protocol.ts"
 import { frameOf } from "../lib/captures.ts"
 import { cn } from "../lib/cn.ts"
@@ -59,14 +58,7 @@ import { CONDITION_LABELS, VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
 import { scoreKey, scoreToStars } from "../shared/evaluation.ts"
 import type { NoteRow, Reply } from "../shared/evaluation.ts"
-import {
-  GROUPS,
-  HUMAN_GROUPS,
-  HUMAN_GROUP_IDS,
-  VERSUS,
-  VERSUS_LABELS,
-  groupOf,
-} from "../shared/groups.ts"
+import { GROUPS, HUMAN_GROUPS, HUMAN_GROUP_IDS, VERSUS, VERSUS_LABELS } from "../shared/groups.ts"
 import type { Versus } from "../shared/groups.ts"
 import { ALL_WIDTHS, isTerminal, sizeOf } from "../shared/types.ts"
 
@@ -124,7 +116,7 @@ const stepping = (direction: "forward" | "back") => {
 const EVALUATED: Condition = "holyagent"
 
 const TOOL =
-  "press inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.875rem] font-semibold text-ink hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-ink/10 disabled:cursor-not-allowed disabled:opacity-45"
+  "press inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.875rem] font-semibold text-ink max-sm:px-2 hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-ink/10 disabled:cursor-not-allowed disabled:opacity-45"
 
 function EvaluatePage() {
   const { round: id } = Route.useParams()
@@ -148,8 +140,10 @@ function EvaluatePage() {
   // Where annotating is on: a group of a vision of a round. Any other group is off, so every group
   // opens with the design free for the evaluator to use before they note anything.
   const [annotatingAt, setAnnotatingAt] = useState<string | undefined>(undefined)
-  // The saved note being edited in the panel.
-  const [editing, setEditing] = useState<string | undefined>(undefined)
+  // The saved note opened from its pin; it stays while its popover folds away.
+  const [saved, setSaved] = useState<{ note: NoteRow; at: Anchor } | undefined>(undefined)
+  const [savedOpen, setSavedOpen] = useState(false)
+  const [scale, setScale] = useState(1)
   // Where the design in view is scrolled to, so a baseline opened later starts at the same place.
   const scrolled = useRef({ x: 0, y: 0 })
 
@@ -185,7 +179,15 @@ function EvaluatePage() {
   const index = asked === -1 ? limit : Math.min(asked, limit)
   const group = HUMAN_GROUPS[index] ?? GROUPS[0]
   const next = nextOpen(entries, EVALUATED, search.vision)
-  const annotating = annotatingAt === `${id}:${search.vision}:${group.id}`
+  const annotating = annotatingAt === `${id}:${search.vision}`
+  // The banner over the design: where a reply waits to be placed, or the gestures for someone who
+  // has annotating on and has never written a note.
+  const banner =
+    awaiting !== undefined
+      ? hints.awaiting
+      : annotating && canWrite && !human.notes.some((row) => row.evaluator === who)
+        ? hints.notes
+        : undefined
 
   const target: Target | undefined =
     run === undefined
@@ -213,9 +215,6 @@ function EvaluatePage() {
       row.condition === EVALUATED &&
       row.vision === search.vision,
   )
-  // A note belongs to the group it was made under, or to the group of the criterion an older one
-  // names.
-  const here = mine.filter((row) => groupOf(row.criterion) === group.id)
   const marks: ReadonlyArray<Mark> = mine.flatMap((row, position) =>
     row.widths === undefined || row.widths.includes(frameWidth)
       ? [
@@ -229,12 +228,16 @@ function EvaluatePage() {
       : [],
   )
 
-  // The areas of the notes drawn on a terminal frame: the ones about this size, or about every size.
+  // The notes drawn on a terminal frame: the ones about this size, or about every size.
   const areaMarks = mine.flatMap((row, position) =>
-    terminal &&
-    row.region !== undefined &&
-    (row.sizes === undefined || row.sizes.includes(terminalSize.label))
-      ? [{ id: row.id, label: String(position + 1), region: row.region }]
+    terminal && (row.sizes === undefined || row.sizes.includes(terminalSize.label))
+      ? [
+          {
+            id: row.id,
+            label: String(position + 1),
+            ...(row.region === undefined ? {} : { region: row.region }),
+          },
+        ]
       : [],
   )
 
@@ -289,12 +292,17 @@ function EvaluatePage() {
     evaluator.setVersus(target, value, writer)
   }
 
-  /** Turns note creation on or off for this group; off hands the design back untouched. */
+  /**
+   * Turns annotating on or off for this vision, whatever the group in view; off hands the design
+   * back untouched. Someone who cannot write may turn it on too, since a note is read from its
+   * pin.
+   */
   const annotate = (on: boolean) => {
-    if (on && !canWrite) return
-    setAnnotatingAt(on ? `${id}:${search.vision}:${group.id}` : undefined)
+    if (on && run === undefined) return
+    setAnnotatingAt(on ? `${id}:${search.vision}` : undefined)
     if (on) return
     setNoteOpen(false)
+    setSavedOpen(false)
     setAwaiting(undefined)
   }
 
@@ -320,38 +328,36 @@ function EvaluatePage() {
     setDraft({ pick, quote: awaiting?.about.quote })
     setAbout(awaiting?.about)
     setAwaiting(undefined)
+    setSavedOpen(false)
     setNoteOpen(true)
   }
 
-  /** Opens the note of a pin clicked on the design for editing in the panel, in its own group. */
-  const editPin = (noteId: string) => {
+  /** Opens the saved note of a pin clicked on the design, beside the pin. */
+  const openPin = (noteId: string, at: Anchor) => {
     const note = mine.find((row) => row.id === noteId)
     if (note === undefined) return
-    const owner = HUMAN_GROUP_IDS.findIndex((candidate) => candidate === groupOf(note.criterion))
     setNoteOpen(false)
-    setEditing(noteId)
-    setPanelOpen(true)
-    setSheetUp(true)
-    if (owner !== -1 && owner !== index) step(owner)
+    setSaved({ note, at })
+    setSavedOpen(true)
+  }
+
+  /** A point of the design's own viewport, or a square of the screen there, as an anchor. */
+  const placeOfFrame = (at: { readonly x: number; readonly y: number }, size = 0): Anchor => {
+    const rect = frame.ref.current?.getBoundingClientRect()
+    const drawn = rect === undefined ? 1 : rect.width / frameWidth
+    return boxAnchor((rect?.left ?? 0) + at.x * drawn, (rect?.top ?? 0) + at.y * drawn, size)
   }
 
   const frame = useFrame({
     marks,
     annotating,
-    onPin: editPin,
-    onPick: (pick: Pick) => {
-      const rect = frame.ref.current?.getBoundingClientRect()
-      const scale = rect === undefined ? 1 : rect.width / frameWidth
-      beginNote(
-        pick,
-        pointAnchor(
-          (rect?.left ?? 0) + pick.anchor.x * scale,
-          (rect?.top ?? 0) + pick.anchor.y * scale,
-        ),
-      )
-    },
+    reading: !canWrite,
+    scale,
+    onPin: (noteId, at) => openPin(noteId, placeOfFrame(at, PIN_PX)),
+    onPick: (pick: Pick) => beginNote(pick, placeOfFrame(pick.anchor)),
     onEscape: () => {
       setNoteOpen(false)
+      setSavedOpen(false)
       setAwaiting(undefined)
     },
     // The two designs keep one scroll: whichever the person scrolls, the other follows.
@@ -396,16 +402,8 @@ function EvaluatePage() {
     setAnchor(at)
     setDraft(value)
     setAbout(answers)
+    setSavedOpen(false)
     setNoteOpen(true)
-  }
-
-  const wholePage = (element: HTMLElement) => {
-    const rect = element.getBoundingClientRect()
-    openNote(
-      pointAnchor(rect.left + rect.width / 2, rect.bottom),
-      { pick: { kind: "page", element: "Whole page", anchor: { x: 0, y: 0 } }, quote: undefined },
-      undefined,
-    )
   }
 
   const reply = (passage: Passage) =>
@@ -505,6 +503,7 @@ function EvaluatePage() {
             marks={areaMarks}
             draft={noteOpen ? draft?.pick.region : undefined}
             annotating={annotating}
+            onPin={openPin}
             onArea={(area: Area, at) =>
               beginNote(
                 {
@@ -518,14 +517,20 @@ function EvaluatePage() {
             }
           />
         ) : (
-          <Stage panes={panes} width={frameWidth} insets={insets} stacked={!tablet} />
+          <Stage
+            panes={panes}
+            width={frameWidth}
+            insets={insets}
+            stacked={!tablet}
+            onScale={setScale}
+          />
         )}
       </ViewTransition>
 
       <div
         role="toolbar"
         aria-label="Evaluation"
-        className="absolute top-2 left-2 z-20 flex max-w-[calc(100%-1rem)] items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface/92 p-1 shadow-panel backdrop-blur-md lg:top-3 lg:left-3">
+        className="absolute top-2 left-2 z-20 flex max-w-[calc(100%-1rem)] items-center gap-1 overflow-x-auto max-sm:gap-0 rounded-xl border border-line bg-surface/92 p-1 shadow-panel backdrop-blur-md lg:top-3 lg:left-3">
         <Hint label={`Back to ${id}`}>
           <OriginLink
             to="/rounds/$round"
@@ -563,21 +568,38 @@ function EvaluatePage() {
             <span className="max-xl:hidden">Baseline</span>
           </button>
         </Hint>
+        <Hint label={hints.notes}>
+          <button
+            type="button"
+            aria-pressed={annotating}
+            aria-label="Annotate"
+            aria-keyshortcuts="A"
+            disabled={run === undefined}
+            onClick={() => annotate(!annotating)}
+            className={cn(TOOL, annotating && "bg-ink text-bg hover:bg-ink/85 active:bg-ink/75")}>
+            <IconPointer aria-hidden size={18} className={cn(!annotating && "text-ink-2")} />
+            <span className="max-xl:hidden">Annotate</span>
+          </button>
+        </Hint>
         <ProgressSheet round={id} entries={entries} next={next} onGo={goVision} />
       </div>
 
       <div
         role="status"
-        inert={awaiting === undefined}
+        inert={banner === undefined}
         className={cn(
           "absolute top-[4.25rem] left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-4 text-[0.875rem] whitespace-nowrap text-bg shadow-panel transition-[opacity,translate] duration-[var(--dur-2)] ease-[var(--ease-out)]",
-          awaiting === undefined && "pointer-events-none -translate-y-2 opacity-0",
+          awaiting === undefined && "pointer-events-none pr-4",
+          banner === undefined && "-translate-y-2 opacity-0",
         )}>
-        <span>{hints.awaiting}</span>
+        <span>{banner ?? hints.notes}</span>
         <button
           type="button"
           onClick={() => setAwaiting(undefined)}
-          className="press cursor-pointer rounded-full bg-bg/15 px-3 py-1 font-semibold hover:bg-bg/25 focus-visible:ring-2 focus-visible:ring-bg focus-visible:outline-none">
+          className={cn(
+            "press cursor-pointer rounded-full bg-bg/15 px-3 py-1 font-semibold hover:bg-bg/25 focus-visible:ring-2 focus-visible:ring-bg focus-visible:outline-none",
+            awaiting === undefined && "hidden",
+          )}>
           Cancel
         </button>
       </div>
@@ -731,9 +753,26 @@ function EvaluatePage() {
                 exit="vt-step"
                 default="none">
                 <div className="flex flex-col gap-3">
-                  <h2 className="t-section">{group.label}</h2>
-                  {/* On a narrow screen only the top of the sheet shows, so the controls come before the words. */}
-                  <p className="t-body text-ink-2 max-lg:order-last">{group.counts}</p>
+                  <div className="flex flex-col">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="t-section">{group.label}</h2>
+                      <Popover
+                        align="end"
+                        title={`What counts in ${group.label}`}
+                        trigger={
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`What counts in ${group.label}`}
+                            className="-mr-2">
+                            <IconInfoCircle aria-hidden size={18} />
+                          </Button>
+                        }>
+                        <p className="t-body text-ink-2">{group.counts}</p>
+                      </Popover>
+                    </div>
+                    <p className="t-body text-ink-2">{group.gist}</p>
+                  </div>
                   <div className="flex flex-wrap items-center justify-between gap-x-4">
                     <StarRating
                       label={`Stars for ${group.label}`}
@@ -741,7 +780,13 @@ function EvaluatePage() {
                       disabled={!canWrite}
                       onValueChange={rate}
                     />
-                    <p role="status" className="t-label font-normal t-num">
+                    <p
+                      role="status"
+                      className={cn(
+                        "t-label font-normal t-num",
+                        // The empty stars already show it.
+                        stars === null && evaluator.pending === 0 && "sr-only",
+                      )}>
                       {evaluator.pending > 0
                         ? "Saving"
                         : stars === null
@@ -750,9 +795,7 @@ function EvaluatePage() {
                     </p>
                   </div>
                   <div className="flex flex-col gap-2 pt-1">
-                    <p className="t-label">
-                      Compared with {CONDITION_LABELS.baseline}, vision {search.vision}
-                    </p>
+                    <p className="t-label">Compared with {CONDITION_LABELS.baseline}</p>
                     <Segmented
                       label={`${group.label} compared with the baseline`}
                       stretch
@@ -814,67 +857,6 @@ function EvaluatePage() {
                   setSheetUp(false)
                 }}
               />
-
-              <section aria-labelledby="notes-title" className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 id="notes-title" className="t-label">
-                    Notes
-                    <span className="ml-2 font-normal t-num text-ink-3">{here.length}</span>
-                  </h3>
-                  <div className="-mr-1.5 flex items-center gap-1">
-                    <Hint
-                      label={
-                        annotating
-                          ? "Turn annotation off to use the design again"
-                          : "Turn annotation on to note the design"
-                      }>
-                      <Button
-                        variant={annotating ? "primary" : "quiet"}
-                        size="sm"
-                        aria-pressed={annotating}
-                        aria-keyshortcuts="A"
-                        disabled={!canWrite}
-                        onClick={() => annotate(!annotating)}>
-                        <IconPointer aria-hidden size={16} />
-                        Annotate
-                      </Button>
-                    </Hint>
-                    <Hint label={`Add a note on the ${hints.whole.toLowerCase()}`}>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Add a note on the ${hints.whole.toLowerCase()}`}
-                        disabled={!canWrite}
-                        onClick={(event) => wholePage(event.currentTarget)}>
-                        <IconFilePlus aria-hidden size={18} />
-                      </Button>
-                    </Hint>
-                  </div>
-                </div>
-                <p className={cn("t-body text-ink-2", here.length > 0 && "hidden")}>
-                  {hints.notes}
-                </p>
-                <ol className="-mx-3 flex flex-col">
-                  {here.map((note) => (
-                    <ViewTransition key={note.id} enter="vt-item" exit="vt-item" default="none">
-                      <SavedNote
-                        note={note}
-                        number={mine.indexOf(note) + 1}
-                        disabled={!canWrite}
-                        editing={editing === note.id}
-                        onEdit={() => setEditing(note.id)}
-                        onSave={(text) => {
-                          evaluator.editNote(note.id, text)
-                          setEditing(undefined)
-                        }}
-                        onCancel={() => setEditing(undefined)}
-                        onReveal={() => frame.post({ type: "reveal", id: note.id })}
-                        onRemove={() => evaluator.removeNote(note.id)}
-                      />
-                    </ViewTransition>
-                  ))}
-                </ol>
-              </section>
             </div>
           </div>
         </Activity>
@@ -895,152 +877,24 @@ function EvaluatePage() {
         open={noteOpen}
         draft={draft}
         anchor={anchor}
-        criterion={group.label}
         onSave={saveNote}
         onClose={closeNote}
       />
-    </div>
-  )
-}
-
-/** The words of a saved note as a form: Ctrl or Cmd with Enter saves, Escape puts it back. */
-function NoteEditor({
-  note,
-  onSave,
-  onCancel,
-}: {
-  readonly note: NoteRow
-  readonly onSave: (text: string) => void
-  readonly onCancel: () => void
-}) {
-  const [text, setText] = useState(note.note)
-  const save = () => {
-    const words = text.trim()
-    if (words !== "") onSave(words)
-  }
-  return (
-    <form
-      className="relative z-[1] flex flex-col gap-2 py-1"
-      onSubmit={(event) => {
-        event.preventDefault()
-        save()
-      }}>
-      <label className="sr-only" htmlFor={`edit-${note.id}`}>
-        Edit the note on {note.element}
-      </label>
-      <textarea
-        id={`edit-${note.id}`}
-        autoFocus
-        ref={(field) => field?.setSelectionRange(field.value.length, field.value.length)}
-        rows={3}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault()
-            onCancel()
-          }
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault()
-            save()
-          }
+      <SavedNotePopover
+        open={savedOpen}
+        note={saved?.note}
+        anchor={saved?.at}
+        canWrite={canWrite}
+        onSave={(words) => {
+          if (saved !== undefined) evaluator.editNote(saved.note.id, words)
+          setSavedOpen(false)
         }}
-        className="field-sizing-content min-h-20 w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 t-body text-ink outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25"
+        onRemove={() => {
+          if (saved !== undefined) evaluator.removeNote(saved.note.id)
+          setSavedOpen(false)
+        }}
+        onClose={() => setSavedOpen(false)}
       />
-      <div className="flex items-center justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary" size="sm" disabled={text.trim() === ""}>
-          Save note
-        </Button>
-      </div>
-    </form>
-  )
-}
-
-/**
- * One saved note: its pin number on the design, what it is on, its words, and a way to edit or
- * delete it. While `editing`, its words are a form in place.
- */
-function SavedNote({
-  note,
-  number,
-  disabled,
-  editing,
-  onEdit,
-  onSave,
-  onCancel,
-  onReveal,
-  onRemove,
-}: {
-  readonly note: NoteRow
-  readonly number: number
-  readonly disabled: boolean
-  readonly editing: boolean
-  readonly onEdit: () => void
-  readonly onSave: (text: string) => void
-  readonly onCancel: () => void
-  readonly onReveal: () => void
-  readonly onRemove: () => void
-}) {
-  const Icon =
-    KIND_ICONS[
-      note.selector !== undefined ? "component" : note.region !== undefined ? "area" : "page"
-    ]
-  return (
-    <li className="group relative flex gap-3 rounded-xl px-3 py-2.5 transition-colors duration-[var(--dur-1)] hover:bg-ink/[0.04] has-[button[data-reveal]:active]:bg-ink/[0.07]">
-      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-[0.75rem] font-semibold text-accent-ink t-num">
-        {number}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <button
-          type="button"
-          data-reveal=""
-          onClick={onReveal}
-          aria-label={`Show note ${number} on the design: ${note.element}`}
-          className="flex min-w-0 cursor-pointer items-center gap-1.5 text-left t-label text-ink outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-accent">
-          <Icon aria-hidden size={14} className="shrink-0 text-ink-2" />
-          <span className="truncate">{note.element}</span>
-        </button>
-        <p className={cn("t-body", editing && "hidden")}>{note.note}</p>
-        {/* mount-exception: each edit starts from the saved words, with focus in the field */}
-        {editing ? <NoteEditor note={note} onSave={onSave} onCancel={onCancel} /> : null}
-        <p
-          className={cn(
-            "line-clamp-2 t-label font-normal text-ink-3",
-            note.about?.quote === undefined && "hidden",
-          )}>
-          Answers “{note.about?.quote}”
-        </p>
-      </div>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        disabled={disabled || editing}
-        aria-label={`Edit the note on ${note.element}`}
-        onClick={onEdit}
-        className="relative z-[1] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100">
-        <IconPencil aria-hidden size={16} />
-      </Button>
-      <Popover
-        title="Delete this note?"
-        side="left"
-        trigger={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={disabled}
-            aria-label={`Delete the note on ${note.element}`}
-            className="relative z-[1] -mr-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 max-lg:opacity-100">
-            <IconTrash aria-hidden size={16} />
-          </Button>
-        }>
-        <p className="t-body text-ink-2">It leaves the evaluation for good.</p>
-        <Button size="sm" variant="primary" className="mt-3" onClick={onRemove}>
-          Delete note
-        </Button>
-      </Popover>
-    </li>
+    </div>
   )
 }

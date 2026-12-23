@@ -85,6 +85,9 @@ export const HumanCriterionId = Schema.Literals(HUMAN_CRITERION_IDS)
 /** The id of a criterion a person's file scores. */
 export type HumanCriterionId = typeof HumanCriterionId.Type
 
+/** What a person's note names in place of a group: it counts for every group of its vision. */
+export const ALL_GROUPS = "all"
+
 /** How a vision compares with the other condition's vision of the same number, in one group. */
 export const VERSUS = ["worse", "equal", "better"] as const
 
@@ -94,8 +97,8 @@ export const Versus = Schema.Literals(VERSUS)
 export type Versus = typeof Versus.Type
 
 /**
- * The group a criterion or a group id belongs to, or `undefined` for anything else: a note names
- * the group it was made under, an older one the criterion.
+ * The group a criterion or a group id belongs to, or `undefined` for anything else, such as a
+ * person's note, which counts for every group.
  */
 export const groupOf = (id: string): GroupId | undefined =>
   GROUPS.find((group) => group.id === id || (group.criteria as ReadonlyArray<string>).includes(id))
@@ -165,8 +168,9 @@ export type Reply = typeof Reply.Type
  */
 export const ElementNote = Schema.Struct({
   element: Text,
-  // A criterion of the rubric, or the group a person made the note under.
-  criterion: Schema.Literals([...CRITERION_IDS, ...GROUP_IDS]),
+  // A criterion or a group of the rubric; a person's note counts for every group of the vision
+  // (older ones name the group they were made under).
+  criterion: Schema.Literals([...CRITERION_IDS, ...GROUP_IDS, ALL_GROUPS]),
   note: Text,
   // A captured width, or the judge's unscrolled desktop first view.
   widths: Schema.optionalKey(
@@ -360,6 +364,11 @@ export const Evaluation = Schema.Struct({
       return "only a person marks groups against a baseline: a judge and a rule give criteria or groups alone"
     if (kind !== "human" && visions.some(lacksBrief))
       return "only a person's file leaves out the brief group: a judge and a rule score all 15 criteria"
+    if (
+      kind !== "human" &&
+      visions.some((vision) => vision.elementNotes.some((note) => note.criterion === ALL_GROUPS))
+    )
+      return "only a person's note counts for every group: a judge and a rule name one"
     const byGroup = visions.filter(isByGroup).length
     if (byGroup > 0 && kind !== "judge") return "only a judge scores by group alone"
     if (kind === "judge" && byGroup !== (rubric.scoredBy === "group" ? visions.length : 0))

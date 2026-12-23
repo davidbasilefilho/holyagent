@@ -756,20 +756,24 @@ describe("the groups a person scores, stored and exported", () => {
     )
   }, 30_000)
 
-  test("a note made under a group is kept with it, and exported", async () => {
-    const { call } = await setup({ user: maintainer })
-    const put = await call("PUT", `/api/notes/${NOTE_ID}`, {
-      ...NOTE_BODY,
-      note: { ...NOTE_BODY.note, criterion: "arrangement", about: undefined },
-    })
-    expect(put.status).toBe(200)
-    expect((await (await call("GET", "/api/notes")).json())[0]).toMatchObject({
-      criterion: "arrangement",
-    })
-    await scoreAll(call, "holyagent-web-r1")
-    const exported = await (await call("GET", `/api/export/${ROUND}`)).json()
-    expect(exported.evaluation.runs[0].visions[1].elementNotes[0].criterion).toBe("arrangement")
-  }, 30_000)
+  test.each(["all", "arrangement"])(
+    "a note on %s is kept with it, and exported",
+    async (criterion) => {
+      const { call } = await setup({ user: maintainer })
+      const put = await call("PUT", `/api/notes/${NOTE_ID}`, {
+        ...NOTE_BODY,
+        note: { ...NOTE_BODY.note, criterion, about: undefined },
+      })
+      expect(put.status).toBe(200)
+      expect((await (await call("GET", "/api/notes")).json())[0]).toMatchObject({
+        criterion,
+      })
+      await scoreAll(call, "holyagent-web-r1")
+      const exported = await (await call("GET", `/api/export/${ROUND}`)).json()
+      expect(exported.evaluation.runs[0].visions[1].elementNotes[0].criterion).toBe(criterion)
+    },
+    30_000,
+  )
 
   test("scores saved before groups stay readable and a run of them still exports by criterion", async () => {
     const { call, binding } = await setup({ user: maintainer })
