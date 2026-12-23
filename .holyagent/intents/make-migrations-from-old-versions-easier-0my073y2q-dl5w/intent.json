@@ -1,0 +1,26 @@
+{
+  "id": "intent-0my073y2q-dl5w",
+  "slug": "make-migrations-from-old-versions-easier",
+  "objective": "Make migrations from old versions easier to maintain, after 0.5.1: generic, each with a clear deadline.",
+  "requirements": [
+    "The maintainer: \"depois do 0.5.1 se puder deixar as migrações de versões antigas de uma forma que seja mais fácil manter, com deadlines claras e de forma genérica se possível\"",
+    "Covers packages/core/src/state/migration-names.ts, adoptFlatFiles in packages/runtime/src/telemetry/repository.ts and the conversion of older state in packages/core/src/state/legacy.ts",
+    "Also after 0.5.1: let wrangler apply the results site's D1 migrations through migrations_pattern instead of packages/designbench/scripts/migrations.ts; the six rows of d1_migrations need new names first, or they run again"
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "0.5.2",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "Every migration from an old version is declared in one place with the version or date after which it is removed",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 1,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-23T13:55:50.978Z"
+}
