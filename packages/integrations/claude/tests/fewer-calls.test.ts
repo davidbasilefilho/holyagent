@@ -168,6 +168,28 @@ describe("the approved cuts", () => {
     states("skills/web-design/SKILL.md", ["One element of each kind of control is enough"])
   })
 
+  test("a long file is read in the part the work needs, and a compaction rereads only what changes next", () => {
+    states(ROOT, [
+      "take the part the work needs in one call",
+      "After a compaction, reread only the files you are about to change",
+    ])
+  })
+
+  test("each capture is opened once in every design skill", () => {
+    for (const platform of ["web", "mobile", "desktop", "tui"])
+      states(`skills/${platform}-design/SKILL.md`, [
+        "Open each capture once: look at a view again only after a fix changed it",
+      ])
+  })
+
+  test("focus outlives its control, placing starts where the item fits and a short item keeps its title", () => {
+    states("skills/web-design/SKILL.md", [
+      "focus moves to what replaced it or to the nearest related control",
+      "It starts on the first place where the item fits, not on a taken one",
+      "still shows its title readable on one line",
+    ])
+  })
+
   test("a dialog opens on its first field, a toast covers no needed control and placing ends with its item", () => {
     states("skills/web-design/SKILL.md", [
       "opens with the keyboard focus in its first field, not on its close button",

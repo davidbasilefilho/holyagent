@@ -108,7 +108,7 @@ When the SessionStart notice lists open Intents not in use by this session, read
 
 Read the detail you need to verify the result. Give the result and supporting evidence. Keep long logs in files. Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly.
 
-Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
+Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean. From a long file or a package's documentation, take the part the work needs in one call (a search that prints the lines around each match, or a read with an offset and a limit), because what you read is paid for again in every later call. After a compaction, reread only the files you are about to change.
 
 Send a long or noisy probe or tool build (a browser session, a test harness, a large data check), or one that can run beside your work, to a light Worker.operations or Worker.validation and judge the evidence in its report, because your context costs the most per token and blocks every other agent while it works. A check of a few calls stays yours, and so do the captures the `dev-server` skill has you take for direct visual work.
 
