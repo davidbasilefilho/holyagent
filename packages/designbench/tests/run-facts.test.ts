@@ -34,7 +34,8 @@ const run = (condition: RunRow["condition"], overrides: Partial<RunRow> = {}): R
     effort: "high",
     exit: { status: "completed", detail: null },
     turns: 163,
-    tokens: { input: 1, output: 2, cacheCreation: 3, cacheRead: 4 },
+    tokens: { input: 3800, output: 271_959, cacheCreation: 599_512, cacheRead: 14_675_380 },
+    tokenCosts: { input: 0.0152, cacheRead: 2.935076, cacheWrite: 4.796096, output: 5.43918 },
     metrics: metrics(),
     costUsd: 7.75,
     durationSeconds: 3000,
@@ -70,6 +71,15 @@ describe("the run table of a round", () => {
     expect(cells(html, "Turns, all resumes")[0]).toBe("163 over 3 parts (the start and 2 resumes)")
     expect(cells(html, "Model calls")[0]).toBe("907 (133 main agent, 774 subagents)")
     expect(cells(html, "Permission denials")[0]).toBe("2")
+  })
+
+  test("shows each kind of token with what it costs", () => {
+    expect(cells(html, "Input tokens")[0]).toBe("3.8K, $0.02")
+    expect(cells(html, "Cache read tokens")[0]).toBe("14.68M, $2.94")
+    expect(cells(html, "Cache write tokens")[0]).toBe("599.51K, $4.80")
+    expect(cells(html, "Output tokens")[0]).toBe("271.96K, $5.44")
+    const older = facts({ holyagent: run("holyagent", { tokenCosts: null }), baseline: undefined })
+    expect(cells(older, "Output tokens")[0]).toBe("271.96K, cost not recorded")
   })
 
   test("says what it did not record, and a session of one part has plain turns", () => {
