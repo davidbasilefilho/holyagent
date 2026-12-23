@@ -345,6 +345,25 @@ html:active-view-transition-type(page)::view-transition-new(root) {
   animation-timing-function: var(--ease-out);
 }
 
+/* In and out of full screen: the design in view grows from its place on the stage to the window and
+   back, and the tools glide to where they float. */
+html:active-view-transition-type(fullscreen) {
+  [data-design="holyagent"] {
+    view-transition-name: design-holyagent;
+  }
+  [data-design="baseline"] {
+    view-transition-name: design-baseline;
+  }
+  [data-floating] {
+    view-transition-name: evaluate-bar;
+  }
+  /* The two sizes of a design do not line up, so the old one is gone before both could be read. */
+  &::view-transition-old(design-holyagent),
+  &::view-transition-old(design-baseline) {
+    animation: vt-fade-out var(--dur-1) var(--ease-in) both;
+  }
+}
+
 /* Content that swaps in place: the old fades out, the new fades and settles. */
 ::view-transition-old(.vt-swap) {
   animation: vt-fade-out var(--dur-1) var(--ease-in) both;

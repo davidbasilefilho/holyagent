@@ -1,6 +1,13 @@
 /** @jsxImportSource react */
 import { IconArrowsLeftRight, IconListNumbers } from "@tabler/icons-react"
-import { createRootRoute, HeadContent, Outlet, Scripts, useRouter } from "@tanstack/react-router"
+import {
+  createRootRoute,
+  HeadContent,
+  Outlet,
+  Scripts,
+  useMatches,
+  useRouter,
+} from "@tanstack/react-router"
 import { useEffect } from "react"
 import type { ReactNode } from "react"
 
@@ -12,6 +19,7 @@ import { PageSkeleton } from "../components/skeleton.tsx"
 import { Toasts } from "../components/ui/toast.tsx"
 import { Hint, HintProvider } from "../components/ui/tooltip.tsx"
 import { DbProvider } from "../db/provider.tsx"
+import { cn } from "../lib/cn.ts"
 import { keepCurrent } from "../lib/version.ts"
 
 import appCss from "../styles.css?url"
@@ -75,8 +83,13 @@ function Header() {
     { to: "/rounds", label: "Rounds", icon: IconListNumbers },
     { to: "/compare", label: "Compare", icon: IconArrowsLeftRight },
   ] as const
+  // A design in full screen has the whole window, the header's place included.
+  const covered = useMatches({
+    select: (matches) => matches.some((match) => match.routeId === "/evaluate/$round/fullscreen"),
+  })
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface">
+    <header
+      className={cn("sticky top-0 z-40 border-b border-line bg-surface", covered && "hidden")}>
       <div className="mx-auto flex h-14 w-full max-w-[100rem] items-center gap-1 px-2 sm:gap-4 sm:px-5">
         <OriginLink
           to="/"

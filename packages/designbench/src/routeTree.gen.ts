@@ -16,6 +16,7 @@ import { Route as ApiLiveRouteImport } from './routes/api.live'
 import { Route as EvaluateRoundRouteImport } from './routes/evaluate.$round'
 import { Route as RoundsIndexRouteImport } from './routes/rounds.index'
 import { Route as RoundsRoundRouteImport } from './routes/rounds.$round'
+import { Route as EvaluateRoundFullscreenRouteImport } from './routes/evaluate.$round.fullscreen'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,24 +53,31 @@ const RoundsRoundRoute = RoundsRoundRouteImport.update({
   path: '/rounds/$round',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EvaluateRoundFullscreenRoute = EvaluateRoundFullscreenRouteImport.update({
+  id: '/fullscreen',
+  path: '/fullscreen',
+  getParentRoute: () => EvaluateRoundRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/compare': typeof CompareRoute
   '/api/$': typeof ApiSplatRoute
   '/api/live': typeof ApiLiveRoute
-  '/evaluate/$round': typeof EvaluateRoundRoute
+  '/evaluate/$round': typeof EvaluateRoundRouteWithChildren
   '/rounds/$round': typeof RoundsRoundRoute
   '/rounds/': typeof RoundsIndexRoute
+  '/evaluate/$round/fullscreen': typeof EvaluateRoundFullscreenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/compare': typeof CompareRoute
   '/api/$': typeof ApiSplatRoute
   '/api/live': typeof ApiLiveRoute
-  '/evaluate/$round': typeof EvaluateRoundRoute
+  '/evaluate/$round': typeof EvaluateRoundRouteWithChildren
   '/rounds/$round': typeof RoundsRoundRoute
   '/rounds': typeof RoundsIndexRoute
+  '/evaluate/$round/fullscreen': typeof EvaluateRoundFullscreenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -77,9 +85,10 @@ export interface FileRoutesById {
   '/compare': typeof CompareRoute
   '/api/$': typeof ApiSplatRoute
   '/api/live': typeof ApiLiveRoute
-  '/evaluate/$round': typeof EvaluateRoundRoute
+  '/evaluate/$round': typeof EvaluateRoundRouteWithChildren
   '/rounds/$round': typeof RoundsRoundRoute
   '/rounds/': typeof RoundsIndexRoute
+  '/evaluate/$round/fullscreen': typeof EvaluateRoundFullscreenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -91,6 +100,7 @@ export interface FileRouteTypes {
     | '/evaluate/$round'
     | '/rounds/$round'
     | '/rounds/'
+    | '/evaluate/$round/fullscreen'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -100,6 +110,7 @@ export interface FileRouteTypes {
     | '/evaluate/$round'
     | '/rounds/$round'
     | '/rounds'
+    | '/evaluate/$round/fullscreen'
   id:
     | '__root__'
     | '/'
@@ -109,6 +120,7 @@ export interface FileRouteTypes {
     | '/evaluate/$round'
     | '/rounds/$round'
     | '/rounds/'
+    | '/evaluate/$round/fullscreen'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -116,7 +128,7 @@ export interface RootRouteChildren {
   CompareRoute: typeof CompareRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ApiLiveRoute: typeof ApiLiveRoute
-  EvaluateRoundRoute: typeof EvaluateRoundRoute
+  EvaluateRoundRoute: typeof EvaluateRoundRouteWithChildren
   RoundsRoundRoute: typeof RoundsRoundRoute
   RoundsIndexRoute: typeof RoundsIndexRoute
 }
@@ -172,15 +184,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoundsRoundRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/evaluate/$round/fullscreen': {
+      id: '/evaluate/$round/fullscreen'
+      path: '/fullscreen'
+      fullPath: '/evaluate/$round/fullscreen'
+      preLoaderRoute: typeof EvaluateRoundFullscreenRouteImport
+      parentRoute: typeof EvaluateRoundRoute
+    }
   }
 }
+
+interface EvaluateRoundRouteChildren {
+  EvaluateRoundFullscreenRoute: typeof EvaluateRoundFullscreenRoute
+}
+
+const EvaluateRoundRouteChildren: EvaluateRoundRouteChildren = {
+  EvaluateRoundFullscreenRoute: EvaluateRoundFullscreenRoute,
+}
+
+const EvaluateRoundRouteWithChildren = EvaluateRoundRoute._addFileChildren(
+  EvaluateRoundRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CompareRoute: CompareRoute,
   ApiSplatRoute: ApiSplatRoute,
   ApiLiveRoute: ApiLiveRoute,
-  EvaluateRoundRoute: EvaluateRoundRoute,
+  EvaluateRoundRoute: EvaluateRoundRouteWithChildren,
   RoundsRoundRoute: RoundsRoundRoute,
   RoundsIndexRoute: RoundsIndexRoute,
 }

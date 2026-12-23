@@ -84,6 +84,18 @@ export const ALL_WIDTHS: ReadonlyArray<number> = [
 ]
 
 /**
+ * The width offered for web designs that is closest to `width`, the wider of two at one distance.
+ *
+ * @example
+ *   nearestWidth(1512) // 1280
+ */
+export const nearestWidth = (width: number): number =>
+  typeInfo("web").sizes.reduce<number>(
+    (best, size) => (Math.abs(size.width - width) <= Math.abs(best - width) ? size.width : best),
+    DEFAULT_WIDTH.web,
+  )
+
+/**
  * The size of `type` that `width` names, or the type's default when the type has no such width (a
  * web width asked of a terminal round, say).
  */

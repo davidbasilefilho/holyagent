@@ -14,3 +14,16 @@ export const useMedia = (query: string): boolean =>
     () => window.matchMedia(query).matches,
     () => false,
   )
+
+const onResize = (listener: () => void) => {
+  window.addEventListener("resize", listener)
+  return () => window.removeEventListener("resize", listener)
+}
+
+/** The width of the window in CSS pixels, kept current as it changes; 0 before the page hydrates. */
+export const useWindowWidth = (): number =>
+  useSyncExternalStore(
+    onResize,
+    () => document.documentElement.clientWidth,
+    () => 0,
+  )

@@ -11,14 +11,25 @@ import {
   IconLayoutColumns,
   IconLayoutSidebarRightCollapse,
   IconLayoutSidebarRightExpand,
+  IconMaximize,
+  IconMinimize,
   IconPointer,
+  IconStar,
+  IconStarFilled,
+  IconTools,
 } from "@tabler/icons-react"
 import { useHotkeys } from "@tanstack/react-hotkeys"
-import { createFileRoute, useNavigate, stripSearchParams } from "@tanstack/react-router"
+import {
+  createFileRoute,
+  stripSearchParams,
+  useChildMatches,
+  useNavigate,
+} from "@tanstack/react-router"
 import { Activity, useRef, useState, ViewTransition } from "react"
 
 import { Critique } from "../components/evaluate/critique.tsx"
 import type { Passage } from "../components/evaluate/critique.tsx"
+import { barStyle, cardStyle, useFloating } from "../components/evaluate/floating.ts"
 import { evaluationHints } from "../components/evaluate/hints.ts"
 import {
   holdGroup,
@@ -54,7 +65,7 @@ import type { Pick } from "../frame/protocol.ts"
 import { frameOf } from "../lib/captures.ts"
 import { cn } from "../lib/cn.ts"
 import { marksOf, sameSpot } from "../lib/marks.ts"
-import { useMedia } from "../lib/media.ts"
+import { useMedia, useWindowWidth } from "../lib/media.ts"
 import { oneOfNumber } from "../lib/search.ts"
 import { CONDITION_LABELS, VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
@@ -63,16 +74,17 @@ import type { NoteRow, Reply } from "../shared/evaluation.ts"
 import { GROUPS, HUMAN_GROUPS, HUMAN_GROUP_IDS, VERSUS, VERSUS_LABELS } from "../shared/groups.ts"
 import type { Versus } from "../shared/groups.ts"
 import { refsOf } from "../shared/refs.ts"
-import { ALL_WIDTHS, isTerminal, sizeOf } from "../shared/types.ts"
+import { ALL_WIDTHS, isTerminal, nearestWidth, sizeOf } from "../shared/types.ts"
 
 /**
  * Evaluating one round: the built design of one HolyAgent vision, live, under the toolbar, with the
  * scoring panel docked beside it (a sheet below it on a narrow screen) and the design centred in
  * the room the panel leaves. The baseline's vision opens beside it on demand, at the same size and
  * scroll, to compare against. The search names the vision, the width, the group scored and, while
- * the baseline is open, which of its visions (`against`). Without a width the build fits the screen
- * (the phone build on a phone). A group past the first unscored one is never shown, so none is
- * skipped.
+ * the baseline is open, which of its visions (`against`). Under `/fullscreen` one design takes the
+ * whole window (`show` names which) at the window's own width, and the tools and the scoring float
+ * over it. Without a width the build fits the screen (the phone build on a phone). A group past the
+ * first unscored one is never shown, so none is skipped.
  */
 export const Route = createFileRoute("/evaluate/$round")({
   validateSearch: (
@@ -82,6 +94,7 @@ export const Route = createFileRoute("/evaluate/$round")({
     width?: number
     group?: string
     against?: number
+    show?: "baseline"
   } => ({
     vision: oneOfNumber(search.vision, VISIONS, 1),
     ...(ALL_WIDTHS.some((width) => width === Number(search.width))
@@ -93,6 +106,7 @@ export const Route = createFileRoute("/evaluate/$round")({
     ...(VISIONS.some((vision) => vision === Number(search.against))
       ? { against: Number(search.against) }
       : {}),
+    ...(search.show === "baseline" ? { show: "baseline" } : {}),
   }),
   // Defaults stay out of the address, so a plain link is already the canonical one.
   search: { middlewares: [stripSearchParams({ vision: 1 })] },
@@ -107,6 +121,11 @@ const TOOLBAR = 64
  * comparison.
  */
 const PEEK = 268
+/**
+ * The height of the floating bar in full screen, which its scoring card stays clear of: one row, or
+ * two on a phone with the tools open.
+ */
+const BAR = { one: 46, two: 82 } as const
 /** The width of the floating scoring panel on a wide screen: 24 rem. */
 const PANEL = 384
 
@@ -119,7 +138,7 @@ const stepping = (direction: "forward" | "back") => {
 const EVALUATED: Condition = "holyagent"
 
 const TOOL =
-  "press inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.875rem] font-semibold text-ink max-sm:px-2 hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-ink/10 disabled:cursor-not-allowed disabled:opacity-45"
+  "press inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.875rem] font-semibold text-ink max-sm:px-1.5 hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-ink/10 disabled:cursor-not-allowed disabled:opacity-45"
 
 function EvaluateRoute() {
   const { round } = Route.useParams()
@@ -142,7 +161,16 @@ function EvaluatePage() {
   const toasts = useToasts()
   const wide = useMedia("(min-width: 1024px)")
   const tablet = useMedia("(min-width: 768px)")
+  const phone = useMedia("(max-width: 639px)")
 
+  const fullscreen = useChildMatches({
+    select: (matches) => matches.some((match) => match.routeId === "/evaluate/$round/fullscreen"),
+  })
+  const windowWidth = useWindowWidth()
+  // In full screen the design has the window to itself until the tools or the scoring are opened.
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const [scoring, setScoring] = useState(false)
+  const floating = useFloating({ x: 0.5, y: 1 }, () => setToolsOpen((open) => !open))
   const [panelOpen, setPanelOpen] = useState(true)
   const [sheetUp, setSheetUp] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
@@ -174,13 +202,20 @@ function EvaluatePage() {
   // shown at the size its type opens at.
   const frameWidth = terminal
     ? sizeOf(type, search.width).width
-    : (search.width ?? (wide ? 1280 : tablet ? 768 : 375))
+    : fullscreen
+      ? windowWidth
+      : (search.width ?? (wide ? 1280 : tablet ? 768 : 375))
+  // A note made in full screen also belongs to the offered width nearest to the window's, so its pin
+  // shows there too.
+  const offeredWidth = fullscreen && !terminal ? nearestWidth(frameWidth) : frameWidth
   const terminalSize = sizeOf(type, search.width)
   const hints = evaluationHints(type)
   // The baseline opens beside the design on demand, at its vision of the same number unless another
   // is picked.
   const against = search.against
-  const comparing = against !== undefined
+  const comparing = against !== undefined && !fullscreen
+  // Full screen shows one design; anywhere else the evaluated one is always in view.
+  const alone = fullscreen && search.show === "baseline" && baselineRun !== undefined
 
   const entries = visionEntries(human.scores, human.statuses, who, id)
   const entry = entries.find((row) => row.condition === EVALUATED && row.vision === search.vision)
@@ -233,24 +268,56 @@ function EvaluatePage() {
   const shown = numbered.filter(({ row }) =>
     terminal
       ? row.sizes === undefined || row.sizes.includes(terminalSize.label)
-      : row.widths === undefined || row.widths.includes(frameWidth),
+      : row.widths === undefined || row.widths.includes(offeredWidth),
   )
   const marks = marksOf(shown)
   const refs = [...new Set(mine.flatMap((row) => refsOf(row.note)))]
 
+  // Every change of the address stays on the view that is open.
+  const to = fullscreen ? "/evaluate/$round/fullscreen" : "/evaluate/$round"
+
   const go = (patch: Partial<typeof search>) =>
-    void navigate({ search: (current) => ({ ...current, ...patch }), replace: true })
+    void navigate({ to, search: (current) => ({ ...current, ...patch }), replace: true })
 
   const goVision = (_condition: Condition, vision: number) => {
     stepping("forward")
     void navigate({
+      to,
       search: (current) => ({
         vision,
         ...(current.width === undefined ? {} : { width: current.width }),
         // The baseline follows to its vision of the same number.
         ...(current.against === undefined ? {} : { against: vision }),
+        ...(current.show === undefined ? {} : { show: current.show }),
       }),
       replace: true,
+    })
+  }
+
+  /** Shows one of the two designs in full screen; annotating is for the evaluated one alone. */
+  const show = (condition: Condition) => {
+    if (condition !== EVALUATED) annotate(false)
+    void navigate({
+      to,
+      search: ({ show: _shown, ...rest }) =>
+        condition === EVALUATED ? rest : { ...rest, show: "baseline" },
+      replace: true,
+    })
+  }
+
+  /**
+   * Opens a design over the whole window, or goes back to the page around it. The design in view
+   * grows from its place on the stage and returns to it.
+   */
+  const toggleFullscreen = (condition: Condition = EVALUATED) => {
+    if (condition !== EVALUATED) annotate(false)
+    closeNote()
+    setSavedOpen(false)
+    void navigate({
+      to: fullscreen ? "/evaluate/$round" : "/evaluate/$round/fullscreen",
+      search: ({ show: _shown, ...rest }) =>
+        fullscreen || condition === EVALUATED ? rest : { ...rest, show: "baseline" },
+      viewTransition: { types: ["fullscreen"] },
     })
   }
 
@@ -295,7 +362,7 @@ function EvaluatePage() {
    * pin.
    */
   const annotate = (on: boolean) => {
-    if (on && run === undefined) return
+    if (on && (run === undefined || alone)) return
     setAnnotatingAt(on ? `${id}:${search.vision}` : undefined)
     if (on) return
     setNoteOpen(false)
@@ -309,6 +376,7 @@ function EvaluatePage() {
       callback: () => rate(Number(key)),
     })),
     { hotkey: "A", callback: () => annotate(!annotating) },
+    { hotkey: "F", callback: () => toggleFullscreen() },
   ])
 
   /** Opens the note form for what was picked, where the gesture ended; a reader is told why not. */
@@ -386,7 +454,9 @@ function EvaluatePage() {
       element: pick.element,
       note,
       // A web note names the width it was made at, and a terminal note the size, as `80x24`.
-      ...(terminal ? { sizes: [terminalSize.label] } : { widths: [frameWidth] }),
+      ...(terminal
+        ? { sizes: [terminalSize.label] }
+        : { widths: [...new Set([offeredWidth, frameWidth])] }),
       ...(pick.selector === undefined ? {} : { selector: pick.selector }),
       ...(pick.region === undefined ? {} : { region: pick.region }),
       ...(pick.pattern === undefined ? {} : { pattern: pick.pattern }),
@@ -420,14 +490,16 @@ function EvaluatePage() {
   // On a wide screen the panel is docked at the right and the design is centred in the room left
   // beside it (scaled down when that is narrower than the design); below that the panel is a sheet
   // under the design, whose room ends above the part of the sheet that shows.
-  const insets = wide
-    ? { top: TOOLBAR, right: panelOpen ? PANEL + GAP * 2 : GAP, bottom: GAP, left: GAP }
-    : { top: TOOLBAR - 6, right: 8, bottom: PEEK + 8, left: 8 }
+  const insets = fullscreen
+    ? { top: 0, right: 0, bottom: 0, left: 0 }
+    : wide
+      ? { top: TOOLBAR, right: panelOpen ? PANEL + GAP * 2 : GAP, bottom: GAP, left: GAP }
+      : { top: TOOLBAR - 6, right: 8, bottom: PEEK + 8, left: 8 }
   const site =
     run === undefined || run.site === null ? undefined : `${run.site}vision/${search.vision}/`
   const baselineVision = against ?? search.vision
   const baselineSite =
-    !comparing || baselineRun === undefined || baselineRun.site === null
+    !(comparing || fullscreen) || baselineRun === undefined || baselineRun.site === null
       ? undefined
       : `${baselineRun.site}vision/${baselineVision}/`
   const baselinePick = (
@@ -439,6 +511,15 @@ function EvaluatePage() {
         onValueChange={(value) => go({ against: Number(value) })}
         choices={VISIONS.map((vision) => ({ value: String(vision), label: String(vision) }))}
       />
+      <Hint label="Show the baseline in full screen">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Show the baseline in full screen"
+          onClick={() => toggleFullscreen("baseline")}>
+          <IconMaximize aria-hidden size={18} />
+        </Button>
+      </Hint>
     </>
   )
   const panes: ReadonlyArray<Pane> = [
@@ -447,6 +528,7 @@ function EvaluatePage() {
       src: site,
       title: `Vision ${search.vision} of the ${CONDITION_LABELS[EVALUATED]} build at ${frameWidth} px`,
       frameRef: frame.ref,
+      hidden: alone,
       ...(comparing
         ? {
             label: (
@@ -462,8 +544,8 @@ function EvaluatePage() {
       src: baselineSite,
       title: `Vision ${baselineVision} of the ${CONDITION_LABELS.baseline} build at ${frameWidth} px`,
       frameRef: other.ref,
-      hidden: !comparing,
-      label: baselinePick,
+      hidden: !(comparing || alone),
+      ...(comparing ? { label: baselinePick } : {}),
     },
   ]
   const baselineFrame = frameOf(baselineRun, baselineVision, terminalSize.width)?.url
@@ -471,7 +553,8 @@ function EvaluatePage() {
   return (
     <div
       aria-busy={!data.ready}
-      className="relative h-[calc(100dvh-3.5rem)] overflow-hidden bg-bg bg-[radial-gradient(var(--line-strong)_1px,transparent_1px)] [background-size:22px_22px]">
+      data-fullscreen={fullscreen}
+      className="relative h-[calc(100dvh-3.5rem)] overflow-hidden bg-bg data-[fullscreen=true]:h-dvh bg-[radial-gradient(var(--line-strong)_1px,transparent_1px)] [background-size:22px_22px]">
       <h1 className="sr-only">
         Evaluate {id}: {CONDITION_LABELS[EVALUATED]}, vision {search.vision}
       </h1>
@@ -483,7 +566,7 @@ function EvaluatePage() {
         default="none">
         {terminal ? (
           <TerminalStages
-            comparing={comparing}
+            view={comparing ? "both" : alone ? "baseline" : "evaluated"}
             insets={insets}
             url={frameOf(run, search.vision, terminalSize.width)?.url}
             baselineUrl={baselineFrame}
@@ -518,6 +601,7 @@ function EvaluatePage() {
             width={frameWidth}
             insets={insets}
             stacked={!tablet}
+            bare={fullscreen}
             onScale={setScale}
           />
         )}
@@ -526,58 +610,170 @@ function EvaluatePage() {
       <div
         role="toolbar"
         aria-label="Evaluation"
-        className="absolute top-2 left-2 z-20 flex max-w-[calc(100%-1rem)] items-center gap-1 overflow-x-auto max-sm:gap-0 rounded-xl border border-line bg-surface/92 p-1 shadow-panel backdrop-blur-md lg:top-3 lg:left-3">
-        <Hint label={`Back to ${id}`}>
-          <OriginLink
-            to="/rounds/$round"
-            params={{ round: id }}
-            aria-label={`Back to ${id}`}
-            className={cn(TOOL, "w-9 justify-center px-0 text-ink-2 hover:text-ink")}>
-            <IconArrowLeft aria-hidden size={20} />
-          </OriginLink>
-        </Hint>
-        <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />
-        <VisionPicker
-          entries={entries}
-          condition={EVALUATED}
-          vision={search.vision}
-          onGo={goVision}
-        />
-        <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />
-        <SizePicker
-          type={type}
-          label={terminal ? "Size" : "Width"}
-          width={frameWidth}
-          onWidth={(width) => go({ width })}
-          className="shrink-0"
-        />
-        <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />
-        <Hint label={comparing ? "Close the baseline" : "Open the baseline beside this vision"}>
+        data-floating
+        style={fullscreen ? barStyle(floating.place) : undefined}
+        className={cn(
+          "absolute z-40 flex max-w-[calc(100%-1rem)] items-center gap-1 overflow-x-auto max-sm:gap-0 rounded-xl border border-line bg-surface/92 p-1 max-sm:p-0.5 shadow-panel backdrop-blur-md",
+          fullscreen ? "max-sm:flex-wrap max-sm:gap-y-1" : "top-2 left-2 z-20 lg:top-3 lg:left-3",
+        )}>
+        <Hint
+          label={
+            toolsOpen ? "Close the tools, or drag to move" : "Open the tools, or drag to move"
+          }>
           <button
             type="button"
-            aria-pressed={comparing}
-            aria-label="Baseline"
-            disabled={baselineRun === undefined}
-            onClick={toggleCompare}
-            className={cn(TOOL, comparing && "bg-ink/8")}>
-            <IconLayoutColumns aria-hidden size={18} className="text-ink-2" />
-            <span className="max-xl:hidden">Baseline</span>
+            aria-label="Tools"
+            aria-expanded={toolsOpen}
+            {...floating.handle}
+            className={cn(
+              TOOL,
+              "w-9 cursor-grab touch-none justify-center px-0 active:cursor-grabbing",
+              !fullscreen && "hidden",
+            )}>
+            <IconTools aria-hidden size={18} className="text-ink-2" />
           </button>
         </Hint>
-        <Hint label={hints.notes}>
+        <Hint label={scoring ? "Close the scoring" : `Score ${group.label}`}>
           <button
             type="button"
-            aria-pressed={annotating}
-            aria-label="Annotate"
-            aria-keyshortcuts="A"
+            aria-label={`Score ${group.label}`}
+            aria-expanded={scoring}
+            onClick={() => setScoring((open) => !open)}
+            className={cn(TOOL, scoring && "bg-ink/8", !fullscreen && "hidden")}>
+            <IconStarFilled
+              aria-hidden
+              size={18}
+              className={cn("text-accent", stars === null && "hidden")}
+            />
+            <IconStar
+              aria-hidden
+              size={18}
+              className={cn("text-ink-2", stars !== null && "hidden")}
+            />
+            <span className="max-sm:hidden">{group.label}</span>
+          </button>
+        </Hint>
+        <div
+          inert={fullscreen && !toolsOpen}
+          className={cn(
+            "grid transition-[grid-template-columns,opacity] duration-[var(--dur-3)] ease-[var(--ease-out)]",
+            fullscreen && !toolsOpen ? "grid-cols-[0fr] opacity-0" : "shrink-0 grid-cols-[1fr]",
+            fullscreen && "max-sm:order-last",
+          )}>
+          <div
+            className={cn(
+              "flex min-w-0 items-center gap-1 max-sm:gap-0",
+              fullscreen && !toolsOpen && "overflow-hidden",
+            )}>
+            <Hint label={`Back to ${id}`}>
+              <OriginLink
+                to="/rounds/$round"
+                params={{ round: id }}
+                aria-label={`Back to ${id}`}
+                className={cn(
+                  TOOL,
+                  "w-9 justify-center px-0 text-ink-2 hover:text-ink max-sm:w-8 max-sm:px-0",
+                  // The way back is on the page that full screen returns to.
+                  fullscreen && "hidden",
+                )}>
+                <IconArrowLeft aria-hidden size={20} />
+              </OriginLink>
+            </Hint>
+            <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />
+            <VisionPicker
+              entries={entries}
+              condition={EVALUATED}
+              vision={search.vision}
+              onGo={goVision}
+            />
+            <span
+              aria-hidden
+              className={cn(
+                "h-5 w-px shrink-0 bg-line max-sm:hidden",
+                fullscreen && !terminal && "hidden",
+              )}
+            />
+            <SizePicker
+              type={type}
+              label={terminal ? "Size" : "Width"}
+              width={frameWidth}
+              onWidth={(width) => go({ width })}
+              className={cn("shrink-0", fullscreen && !terminal && "hidden")}
+            />
+            <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />
+            <Segmented
+              label="Design in view"
+              value={alone ? "baseline" : EVALUATED}
+              onValueChange={(value) => show(value === "baseline" ? "baseline" : EVALUATED)}
+              disabled={baselineRun === undefined}
+              choices={[EVALUATED, "baseline" as const].map((value) => ({
+                value,
+                label: CONDITION_LABELS[value],
+              }))}
+              className={cn(!fullscreen && "hidden")}
+            />
+            <Hint label={comparing ? "Close the baseline" : "Open the baseline beside this vision"}>
+              <button
+                type="button"
+                aria-pressed={comparing}
+                aria-label="Baseline"
+                disabled={baselineRun === undefined}
+                onClick={toggleCompare}
+                className={cn(TOOL, comparing && "bg-ink/8", fullscreen && "hidden")}>
+                <IconLayoutColumns aria-hidden size={18} className="text-ink-2" />
+                <span className="max-xl:hidden">Baseline</span>
+              </button>
+            </Hint>
+            <Hint label={hints.notes}>
+              <button
+                type="button"
+                aria-pressed={annotating}
+                aria-label="Annotate"
+                aria-keyshortcuts="A"
+                disabled={run === undefined || alone}
+                onClick={() => annotate(!annotating)}
+                className={cn(
+                  TOOL,
+                  annotating && "bg-ink text-bg hover:bg-ink/85 active:bg-ink/75",
+                )}>
+                <IconPointer aria-hidden size={18} className={cn(!annotating && "text-ink-2")} />
+                <span className="max-xl:hidden">Annotate</span>
+              </button>
+            </Hint>
+            <ProgressSheet
+              round={id}
+              entries={entries}
+              next={next}
+              onGo={goVision}
+              className={cn(fullscreen && "max-sm:hidden")}
+            />
+          </div>
+        </div>
+        <Hint label={fullscreen ? "Leave full screen" : "Show this vision in full screen"}>
+          <button
+            type="button"
+            aria-label="Full screen"
+            aria-pressed={fullscreen}
+            aria-keyshortcuts="F"
             disabled={run === undefined}
-            onClick={() => annotate(!annotating)}
-            className={cn(TOOL, annotating && "bg-ink text-bg hover:bg-ink/85 active:bg-ink/75")}>
-            <IconPointer aria-hidden size={18} className={cn(!annotating && "text-ink-2")} />
-            <span className="max-xl:hidden">Annotate</span>
+            onClick={() => toggleFullscreen()}
+            className={cn(
+              TOOL,
+              "w-9 justify-center px-0 max-sm:w-8 max-sm:px-0",
+              fullscreen && "max-sm:ml-auto",
+            )}>
+            <IconMaximize
+              aria-hidden
+              size={18}
+              className={cn("text-ink-2", fullscreen && "hidden")}
+            />
+            <IconMinimize
+              aria-hidden
+              size={18}
+              className={cn("text-ink-2", !fullscreen && "hidden")}
+            />
           </button>
         </Hint>
-        <ProgressSheet round={id} entries={entries} next={next} onGo={goVision} />
       </div>
 
       <div
@@ -587,6 +783,7 @@ function EvaluatePage() {
           "absolute top-[4.25rem] left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-4 text-[0.875rem] whitespace-nowrap text-bg shadow-panel transition-[opacity,translate] duration-[var(--dur-2)] ease-[var(--ease-out)]",
           awaiting === undefined && "pointer-events-none pr-4",
           banner === undefined && "-translate-y-2 opacity-0",
+          fullscreen && "top-3",
         )}>
         <span>{banner ?? hints.notes}</span>
         <button
@@ -603,11 +800,11 @@ function EvaluatePage() {
       <button
         type="button"
         aria-label={`Show the scoring panel: ${group.label}`}
-        inert={!wide || panelOpen}
+        inert={!wide || panelOpen || fullscreen}
         onClick={() => setPanelOpen(true)}
         className={cn(
           "press absolute top-3 right-3 z-20 inline-flex h-11 max-w-[18rem] cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-surface/96 pr-3.5 pl-3 text-[0.875rem] font-semibold text-ink shadow-panel backdrop-blur-md transition-[opacity,scale,translate] duration-[var(--dur-2)] ease-[var(--ease-out)] hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-lg:hidden",
-          panelOpen && "pointer-events-none translate-x-2 scale-95 opacity-0",
+          (panelOpen || fullscreen) && "pointer-events-none translate-x-2 scale-95 opacity-0",
         )}>
         <IconLayoutSidebarRightExpand aria-hidden size={18} className="shrink-0 text-ink-2" />
         <span className="truncate">{group.label}</span>
@@ -618,33 +815,42 @@ function EvaluatePage() {
 
       <aside
         aria-label="Scoring"
-        inert={wide && !panelOpen}
+        inert={fullscreen ? !scoring : wide && !panelOpen}
         className={cn(
-          "absolute z-30 flex flex-col overflow-hidden border border-line bg-surface/96 shadow-panel backdrop-blur-md transition-transform duration-[var(--dur-3)] ease-[var(--ease-out)]",
-          "inset-x-0 bottom-0 h-[min(60dvh,34rem)] rounded-t-2xl",
-          "lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-3 lg:h-auto lg:w-[24rem] lg:rounded-2xl",
+          "absolute z-30 flex flex-col overflow-hidden border border-line bg-surface/96 shadow-panel backdrop-blur-md duration-[var(--dur-3)] ease-[var(--ease-out)]",
+          fullscreen
+            ? "w-[min(24rem,calc(100%-1.5rem))] rounded-2xl transition-[opacity,scale]"
+            : "inset-x-0 bottom-0 h-[min(60dvh,34rem)] rounded-t-2xl transition-transform lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-3 lg:h-auto lg:w-[24rem] lg:rounded-2xl",
+          fullscreen && !scoring && "pointer-events-none scale-95 opacity-0",
         )}
-        style={{
-          transform: wide
-            ? panelOpen
-              ? "none"
-              : `translateX(calc(100% + ${GAP * 2}px))`
-            : sheetUp
-              ? "none"
-              : `translateY(calc(100% - ${PEEK}px))`,
-        }}>
+        style={
+          fullscreen
+            ? cardStyle(floating.place, toolsOpen && phone ? BAR.two : BAR.one)
+            : {
+                transform: wide
+                  ? panelOpen
+                    ? "none"
+                    : `translateX(calc(100% + ${GAP * 2}px))`
+                  : sheetUp
+                    ? "none"
+                    : `translateY(calc(100% - ${PEEK}px))`,
+              }
+        }>
         <button
           type="button"
           aria-label={sheetUp ? "Fold the panel down" : "Raise the panel"}
           aria-expanded={sheetUp}
           onClick={() => setSheetUp((up) => !up)}
-          className="flex h-5 w-full shrink-0 cursor-pointer items-center justify-center lg:hidden">
+          className={cn(
+            "flex h-5 w-full shrink-0 cursor-pointer items-center justify-center lg:hidden",
+            fullscreen && "hidden",
+          )}>
           <span aria-hidden className="h-1 w-10 rounded-full bg-ink/20" />
         </button>
 
         <Activity mode={data.ready && round !== undefined ? "visible" : "hidden"}>
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-            <div className="sticky top-0 z-10 flex flex-col gap-1.5 bg-surface/96 px-5 pt-1 pb-2 backdrop-blur-md lg:pt-4">
+            <div className="sticky top-0 z-10 flex flex-col gap-1.5 bg-surface/96 px-5 pt-1 pb-2 backdrop-blur-md lg:pt-4 in-data-[fullscreen=true]:pt-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="t-label t-num">
                   Group {index + 1}{" "}
@@ -703,8 +909,8 @@ function EvaluatePage() {
                       variant="ghost"
                       size="icon-sm"
                       aria-label="Hide the panel"
-                      onClick={() => setPanelOpen(false)}
-                      className="max-lg:hidden">
+                      onClick={() => (fullscreen ? setScoring(false) : setPanelOpen(false))}
+                      className={cn(!fullscreen && "max-lg:hidden")}>
                       <IconLayoutSidebarRightCollapse aria-hidden size={18} />
                     </Button>
                   </Hint>
@@ -840,19 +1046,21 @@ function EvaluatePage() {
                 </span>
               </p>
 
-              <Critique
-                lines={lines}
-                points={points}
-                revealed={versus !== undefined}
-                canWrite={canWrite}
-                answerAt={hints.answerAt}
-                onReply={reply}
-                onPoint={(passage) => {
-                  setAwaiting(passage)
-                  annotate(true)
-                  setSheetUp(false)
-                }}
-              />
+              <div className={cn(fullscreen && "hidden")}>
+                <Critique
+                  lines={lines}
+                  points={points}
+                  revealed={versus !== undefined}
+                  canWrite={canWrite}
+                  answerAt={hints.answerAt}
+                  onReply={reply}
+                  onPoint={(passage) => {
+                    setAwaiting(passage)
+                    annotate(true)
+                    setSheetUp(false)
+                  }}
+                />
+              </div>
             </div>
           </div>
         </Activity>
