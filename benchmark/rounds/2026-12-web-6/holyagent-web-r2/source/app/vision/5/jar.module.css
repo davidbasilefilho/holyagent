@@ -1,0 +1,182 @@
+.empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.jar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.jar > svg {
+  width: min(100%, var(--jar, 224px));
+  height: auto;
+  overflow: visible;
+}
+
+.glass {
+  fill: #fdfaff;
+}
+
+.rim {
+  fill: none;
+  stroke: var(--plum);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+
+.lip {
+  fill: #e9dcfa;
+  stroke: var(--plum);
+  stroke-width: 5;
+}
+
+.shine {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.water {
+  transition: transform 1s linear;
+}
+
+.back {
+  fill: #9bd8ff;
+}
+
+.front {
+  fill: #4db6fb;
+  opacity: 0.24;
+}
+
+.jar[data-running] .back {
+  animation: slosh 5s linear infinite;
+}
+
+.jar[data-running] .front {
+  animation: slosh 3.4s linear infinite reverse;
+}
+
+@keyframes slosh {
+  to {
+    transform: translateX(220px);
+  }
+}
+
+.pebble {
+  --fill: #a9ddff;
+  --rim: #2b6d9c;
+
+  fill: var(--fill);
+  stroke: var(--rim);
+  stroke-width: 2.5;
+  transform: rotate(var(--turn));
+  animation: settle 760ms var(--spring) calc(var(--order) * 90ms) backwards;
+}
+
+.pebble[data-category="people"] {
+  --fill: #ffb8ce;
+  --rim: #a5355e;
+}
+
+.pebble[data-category="admin"] {
+  --fill: #fff1bd;
+  --rim: #8a6a1c;
+}
+
+.pebble[data-category="body"] {
+  --fill: #b4f0d0;
+  --rim: #27764f;
+}
+
+.pebble[data-category="home"] {
+  --fill: #ffcc9f;
+  --rim: #a45518;
+}
+
+@keyframes settle {
+  from {
+    transform: translateY(-250px) rotate(-60deg);
+  }
+}
+
+.jar h3 {
+  margin-top: 12px;
+  font-size: 20px;
+  line-height: 24px;
+}
+
+.digits {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0;
+  font-size: 68px;
+  line-height: 72px;
+  font-weight: 600;
+}
+
+.digits[data-long] {
+  font-size: 54px;
+}
+
+.digits span {
+  width: 0.63em;
+}
+
+.digits [data-narrow] {
+  width: 0.3em;
+}
+
+.jar p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
+}
+
+.controls button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  max-width: 200px;
+  padding: 0 14px;
+  border: 2.5px solid var(--plum);
+  border-radius: 24px;
+  background: var(--card);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 260ms var(--spring);
+}
+
+.controls button:hover {
+  background: #e9dcfa;
+  transform: translateY(-2px);
+}
+
+.controls button:active {
+  transform: scale(0.95);
+}
+
+.controls .go {
+  background: var(--plum);
+  color: #fff;
+}
+
+.controls .go:hover {
+  background: #5b2675;
+}

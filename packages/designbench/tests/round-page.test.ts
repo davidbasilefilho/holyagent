@@ -174,14 +174,16 @@ describe("the human table of a round", () => {
 })
 
 describe("the deprecated rounds", () => {
-  test("are every recorded round but the current one, 2026-12-web-4", async () => {
+  const CURRENT = "2026-12-web-7-r1"
+
+  test("are every recorded round but the current one, 2026-12-web-7", async () => {
     const bundle = await Effect.runPromise(
       buildBundle(resolve(import.meta.dir, "../../../benchmark/rounds")),
     )
     const ids = bundle.rounds.map((round) => round.id)
-    expect(ids).toContain(ROUND)
-    expect(ids.filter(isDeprecated).toSorted()).toEqual(ids.filter((id) => id !== ROUND).toSorted())
-    expect(isDeprecated(ROUND)).toBe(false)
+    const current = [CURRENT, "2026-12-web-7-r2"]
+    expect(ids.filter((id) => !isDeprecated(id)).toSorted()).toEqual(current)
+    expect(isDeprecated("2026-12-web-5-r2")).toBe(true)
     expect(new Set(DEPRECATED_ROUNDS).size).toBe(DEPRECATED_ROUNDS.length)
   })
 
@@ -189,13 +191,13 @@ describe("the deprecated rounds", () => {
   const rounds = [
     round("2026-12-web-1", "2026-12-10"),
     round("2026-12-web-3", "2026-12-16"),
-    round(ROUND, "2026-12-20"),
+    round(CURRENT, "2026-12-20"),
     round("2026-12-web-2", "2026-12-15"),
   ]
 
   test("are listed after the current round, newest first by default", () => {
     expect(listed(rounds, true).map((item) => item.id)).toEqual([
-      ROUND,
+      CURRENT,
       "2026-12-web-3",
       "2026-12-web-2",
       "2026-12-web-1",
@@ -204,7 +206,7 @@ describe("the deprecated rounds", () => {
 
   test("stay after the current round when the list is turned oldest first", () => {
     expect(listed(rounds, false).map((item) => item.id)).toEqual([
-      ROUND,
+      CURRENT,
       "2026-12-web-1",
       "2026-12-web-2",
       "2026-12-web-3",
@@ -212,7 +214,7 @@ describe("the deprecated rounds", () => {
   })
 
   test("list a current round of any date before a deprecated one that is newer", () => {
-    const newer = [round("2026-12-web-3", "2027-01-01"), round(ROUND, "2026-12-20")]
-    expect(listed(newer, true)[0]?.id).toBe(ROUND)
+    const newer = [round("2026-12-web-3", "2027-01-01"), round(CURRENT, "2026-12-20")]
+    expect(listed(newer, true)[0]?.id).toBe(CURRENT)
   })
 })

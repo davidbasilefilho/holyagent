@@ -1,0 +1,287 @@
+/* Structure the visions share. Every colour, face and shape comes from the vision itself. */
+
+.pace {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.pace [data-part="switch"] {
+  flex: none;
+  display: block;
+  cursor: pointer;
+}
+
+.pace [data-part="thumb"] {
+  display: block;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  transition: opacity 180ms ease-out;
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.editor {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 61;
+  display: grid;
+  gap: 20px;
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  translate: -50% -50%;
+}
+
+.editor button,
+.editor input {
+  font: inherit;
+  color: inherit;
+}
+
+.editor button {
+  cursor: pointer;
+}
+
+.form {
+  display: grid;
+  gap: 20px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.field p {
+  margin: 0;
+}
+
+.field output:empty {
+  display: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choices > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.track {
+  width: 100%;
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+}
+
+.stepper input {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+}
+
+.positioner {
+  z-index: 70;
+  background: none;
+}
+
+.options {
+  max-height: min(280px, var(--available-height));
+  min-width: var(--anchor-width);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 120ms ease-out,
+    scale 120ms ease-out;
+}
+
+.options[data-starting-style],
+.options[data-ending-style] {
+  opacity: 0;
+  scale: 0.98;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 40px;
+  padding: 0 14px;
+  cursor: default;
+  outline: none;
+  user-select: none;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.formActions > * {
+  min-height: 44px;
+}
+
+.notices {
+  position: fixed;
+  z-index: 80;
+  bottom: 24px;
+  left: 50%;
+  width: min(420px, calc(100vw - 24px));
+  translate: -50% 0;
+  /* The empty area never covers what lies under it; only a message can be pressed. */
+  pointer-events: none;
+}
+
+.notice {
+  position: absolute;
+  pointer-events: auto;
+  inset: auto 0 0;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  transition:
+    transform 240ms ease-out,
+    opacity 200ms ease-out;
+}
+
+.notice[data-starting-style],
+.notice[data-ending-style] {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.notice[data-limited] {
+  opacity: 0;
+}
+
+.noticeContent {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.noticeContent p {
+  margin: 0;
+}
+
+.noticeContent button {
+  min-height: 32px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.bar {
+  position: fixed;
+  z-index: 50;
+  bottom: 20px;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  width: min(680px, calc(100vw - 24px));
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  translate: -50% 0;
+  animation: bar-in 180ms ease-out;
+}
+
+@keyframes bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.bar p {
+  display: grid;
+  flex: 1 1 160px;
+  margin: 0;
+}
+
+.barActions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.barActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.barActions button[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+@media (width < 480px) {
+  .barActions {
+    display: grid;
+    flex: 1 1 100%;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .barActions [data-part="primary"] {
+    grid-column: 1 / -1;
+  }
+}

@@ -343,16 +343,16 @@ describe("the recorded rounds still decode", () => {
     return paths.length
   }
 
-  test("every manifest, capture report and score file of rounds 1 to 4 and the round 3 pilot", async () => {
-    expect(await decodeAll("manifest.json", decodeManifest)).toBe(8)
-    expect(await decodeAll("capture.json", decodeCapture)).toBe(8)
+  test("every manifest, capture report and score file of the rounds and the round 3 pilot", async () => {
+    expect(await decodeAll("manifest.json", decodeManifest)).toBe(22)
+    expect(await decodeAll("capture.json", decodeCapture)).toBe(22)
     // One judge per round, the kit and control passes of round 3's pilot and the web-v3 and web-v4 re-judges of round 4.
-    expect(await decodeAll("scores.json", decodeEvaluation)).toBe(8)
+    expect(await decodeAll("scores.json", decodeEvaluation)).toBe(11)
   })
 
-  test("the telemetry of rounds 3 and 4, per run and for the round", async () => {
-    expect(await decodeAll("telemetry.json", decodeRunTelemetry)).toBe(4)
-    expect(await decodeAll("telemetry-summary.json", decodeRoundTelemetry)).toBe(2)
+  test("the telemetry of the rounds from 3 on, per run and for the round", async () => {
+    expect(await decodeAll("telemetry.json", decodeRunTelemetry)).toBe(18)
+    expect(await decodeAll("telemetry-summary.json", decodeRoundTelemetry)).toBe(5)
   })
 })
 

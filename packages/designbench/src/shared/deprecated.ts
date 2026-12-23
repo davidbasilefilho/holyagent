@@ -7,7 +7,11 @@ export const DEPRECATED_ROUNDS: ReadonlyArray<string> = [
   "2026-12-web-1",
   "2026-12-web-2",
   "2026-12-web-3",
+  "2026-12-web-4",
+  "2026-12-web-5",
+  "2026-12-web-6",
 ]
 
-/** Whether the round with this id is deprecated. */
-export const isDeprecated = (id: string): boolean => DEPRECATED_ROUNDS.includes(id)
+/** Whether the round with this id is deprecated; a repeat (`2026-12-web-5-r2`) goes with its round. */
+export const isDeprecated = (id: string): boolean =>
+  DEPRECATED_ROUNDS.includes(id.replace(/-r\d+$/, ""))

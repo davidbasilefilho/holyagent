@@ -17,6 +17,7 @@ import {
 import { KIT_FILE, MAX_FRAME_BYTES } from "./judge-kit.ts"
 import { detachedArguments } from "./main.ts"
 import { CRITERION_IDS } from "./rubrics/web-v1.ts"
+import { aCapture, aManifest } from "./testing.ts"
 
 const withFolder = async (body: (dir: string) => Promise<void>) => {
   const dir = await mkdtemp(join(tmpdir(), "benchmark-export-"))
@@ -62,6 +63,7 @@ describe("keepInSource", () => {
     expect(keepInSource(workspace, "/w/out", "dist")).toBe(true)
     expect(keepInSource(workspace, "/w/src/vision/1/index.tsx", "dist")).toBe(true)
     expect(keepInSource(workspace, "/w/.benchmark-capture")).toBe(false)
+    expect(keepInSource(workspace, "/w/tsconfig.tsbuildinfo")).toBe(false)
   })
 })
 
@@ -228,6 +230,31 @@ describe("exportRound", () => {
         judgeKit: { commit },
       })
       expect(await readFile(join(judge, "scores.json"), "utf8")).toBe(scores)
+    })
+  })
+
+  test("a light copy leaves out the videos and the judge's recordings, and its capture report names none", async () => {
+    await withFolder(async (dir) => {
+      const run = join(dir, "out", "r", "baseline-web-r1")
+      const capture = aCapture("baseline-web-r1", "pass")
+      await put(join(run, "manifest.json"), JSON.stringify(aManifest("baseline", { round: "r" })))
+      await put(join(run, "capture.json"), JSON.stringify(capture))
+      await put(join(run, "captures", "interaction.webm"), "video")
+      await put(join(run, "captures", "vision-1-375.png"), "picture")
+      const trace = join(dir, "out", "r", "judge", "trace")
+      await put(join(trace, KIT_FILE), "{}\n")
+      await put(join(trace, "recordings", "session-1", "events.jsonl"), "{}\n")
+      const to = join(dir, "rounds")
+      await Effect.runPromise(exportRound(join(dir, "out"), "r", to, true))
+      const copied = join(to, "r", "baseline")
+      expect(await readdir(join(copied, "captures"))).toEqual(["vision-1-375.png"])
+      const { video, ...report } = capture
+      expect(video).toBe("captures/interaction.webm")
+      expect(JSON.parse(await readFile(join(copied, "capture.json"), "utf8"))).toEqual(report)
+      expect(await readdir(join(to, "r", "judge", "trace"))).toEqual([KIT_FILE])
+      // The runner's own files stay whole.
+      expect(await readdir(join(run, "captures"))).toHaveLength(2)
+      expect(await readdir(trace)).toHaveLength(2)
     })
   })
 

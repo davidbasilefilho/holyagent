@@ -1,0 +1,20 @@
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.digits {
+  display: inline-flex;
+}
+
+.digits span {
+  width: var(--digit, 0.6em);
+  text-align: center;
+}
+
+.digits span[data-colon] {
+  width: var(--colon, 0.3em);
+}

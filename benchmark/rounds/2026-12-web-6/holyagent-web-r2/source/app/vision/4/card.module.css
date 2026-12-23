@@ -1,0 +1,263 @@
+.card {
+  grid-area: card;
+  min-width: 0;
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.quarters {
+  position: sticky;
+  top: 60px;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 56px repeat(4, minmax(0, 1fr));
+  height: 44px;
+  border-bottom: 2px solid #000;
+  background: #fff;
+  font-weight: 700;
+  line-height: 46px;
+}
+
+.quarters span {
+  padding-left: 8px;
+}
+
+.quarters span + span {
+  border-left: 2px solid #000;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+
+.hours span {
+  display: block;
+  height: var(--row);
+  border-bottom: 1px solid #000;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: calc(var(--row) + 2px);
+  text-align: center;
+}
+
+.hours [data-now] {
+  background: #000;
+  color: #fff;
+}
+
+.matrix {
+  position: relative;
+  border-left: 2px solid #000;
+}
+
+.cells {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.cells i {
+  display: grid;
+  place-items: center;
+  height: var(--row);
+  border-bottom: 1px solid #000;
+}
+
+.cells i:not(:nth-child(4n + 1)) {
+  border-left: 1px solid #9a9a9a;
+}
+
+.cells i::before {
+  content: "";
+  width: 22px;
+  height: 8px;
+  border: 1px solid #a8a8a8;
+}
+
+.matrix ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run,
+.draft {
+  position: absolute;
+  top: calc(var(--row) * var(--at-row));
+  left: calc(25% * var(--column));
+  width: calc(25% * var(--slots));
+  height: var(--row);
+}
+
+.run {
+  display: flex;
+  align-items: flex-start;
+  padding: 0;
+  overflow: hidden;
+  background: var(--yellow);
+  box-shadow:
+    inset 0 -2px #000,
+    0 -2px #000,
+    -2px 0 #000,
+    inset -2px 0 #000;
+  text-align: left;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+  animation: stamp 150ms steps(3, end);
+}
+
+@keyframes stamp {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(-2px 0 0 -2px);
+  }
+}
+
+.matrix li:hover .run {
+  background: #ffee66;
+}
+
+.matrix li:active .run {
+  background: #e6ca00;
+}
+
+.matrix li[data-selected] .run {
+  z-index: 1;
+  box-shadow:
+    inset 0 0 0 3px #000,
+    0 -2px #000,
+    -2px 0 #000;
+}
+
+.matrix li[data-moving] {
+  opacity: 0.35;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px 0;
+}
+
+.name svg {
+  flex: none;
+}
+
+.name strong {
+  overflow: hidden;
+  font-family: var(--font-press), Impact, sans-serif;
+  font-size: 18px;
+  line-height: 20px;
+  font-weight: 800;
+  font-stretch: var(--tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.holes {
+  position: absolute;
+  right: 0;
+  bottom: 5px;
+  left: 0;
+  display: flex;
+}
+
+.holes i {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  margin: 0 8px;
+  border: 1.5px solid #000;
+}
+
+.holes i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #000;
+  transform: scaleX(var(--spent));
+  transform-origin: left;
+}
+
+.holes i[data-out] {
+  background: #000;
+  animation: knock 180ms steps(3, end);
+}
+
+@keyframes knock {
+  from {
+    transform: scale(1.3, 2.6);
+  }
+}
+
+.draft {
+  z-index: 3;
+  padding: 2px 8px 0;
+  border: 3px dashed #000;
+  background: rgb(255 225 0 / 60%);
+  font-weight: 700;
+  line-height: calc(var(--row) - 8px);
+  pointer-events: none;
+}
+
+.draft[data-taken] {
+  background: repeating-linear-gradient(-45deg, #fff 0 5px, #000 5px 9px);
+  color: transparent;
+}
+
+.now {
+  position: absolute;
+  top: calc(var(--row) * (var(--at-row) + 1) - 18px);
+  left: calc(25% * var(--column));
+  z-index: 2;
+  width: 7px;
+  height: 18px;
+  margin-left: -3px;
+  border: 1px solid #fff;
+  background: #000;
+  pointer-events: none;
+}
+
+@media (max-width: 719px) {
+  .card {
+    order: 2;
+    border-bottom: var(--frame) solid #000;
+  }
+
+  .quarters {
+    top: 115px;
+    grid-template-columns: 40px repeat(4, minmax(0, 1fr));
+    height: 32px;
+    line-height: 34px;
+  }
+
+  .body {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .name {
+    gap: 4px;
+    padding: 5px 5px 0;
+  }
+
+  .name strong {
+    font-size: 17px;
+    font-stretch: 62%;
+  }
+
+  .holes i {
+    margin: 0 5px;
+  }
+}

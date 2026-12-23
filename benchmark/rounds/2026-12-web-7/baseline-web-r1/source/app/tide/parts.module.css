@@ -1,0 +1,186 @@
+/* The bare structure of the shared parts. Every look comes from the vision that uses them. */
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:where(.viewport) {
+  position: fixed;
+  z-index: 60;
+  inset: auto 16px 24px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+:where(.toast) {
+  pointer-events: auto;
+  max-width: 440px;
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out;
+}
+
+:where(.toast[data-limited]) {
+  display: none;
+}
+
+:where(.toast[data-starting-style], .toast[data-ending-style]) {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+:where(.toastContent) {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+:where(.toastContent) p {
+  margin: 0;
+}
+
+:where(.bar) {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+}
+
+:where(.bar) p {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+:where(.bar) > div {
+  display: flex;
+  gap: 6px;
+}
+
+:where(.backdrop) {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+:where(.dialog) {
+  position: fixed;
+  z-index: 41;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+}
+
+:where(.dialog) h2 {
+  margin: 0;
+}
+
+:where(.form) {
+  display: grid;
+  gap: 20px;
+}
+
+:where(.field) {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+:where(.field) input {
+  font: inherit;
+}
+
+:where(.field) > input {
+  width: 100%;
+}
+
+:where(.pair) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+:where(.stepper) {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+}
+
+:where(.stepper) input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  text-align: center;
+}
+
+:where(.choices) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:where(.choice) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+:where(.select) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font: inherit;
+}
+
+:where(.positioner) {
+  z-index: 45;
+}
+
+:where(.options) {
+  max-height: min(320px, var(--available-height));
+  min-width: var(--anchor-width);
+  overflow-y: auto;
+  outline: 0;
+}
+
+:where(.option) {
+  cursor: default;
+  outline: 0;
+}
+
+:where(.end) {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
+}

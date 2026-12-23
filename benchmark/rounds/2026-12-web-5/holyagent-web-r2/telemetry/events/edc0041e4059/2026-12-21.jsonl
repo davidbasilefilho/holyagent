@@ -1,0 +1,17 @@
+{"at":"2026-12-21T23:19:29.659Z","command":"hook session-start","ms":155.1,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:19:29.772Z","command":"hook root-rules","ms":26.6,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:19:32.663Z","command":"hook destructive-git","ms":41.2,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:19:38.487Z","command":"hook destructive-git","ms":47.5,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:19:39.207Z","command":"hook destructive-git","ms":44.8,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:19:39.221Z","command":"hook destructive-git","ms":58.8,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:19:42.084Z","command":"hook destructive-git","ms":50.5,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:20:21.754Z","command":"hook destructive-git","ms":41.2,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:20:21.769Z","command":"hook destructive-git","ms":55.8,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:24:28.972Z","command":"hook destructive-git","ms":43.4,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:24:28.973Z","command":"hook destructive-git","ms":43.6,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:25:51.243Z","command":"hook destructive-git","ms":43.9,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:25:51.244Z","command":"hook destructive-git","ms":44.4,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:53:29.808Z","command":"hook session-start","ms":165.9,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:54:26.203Z","command":"hook destructive-git","ms":66.9,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:55:02.867Z","command":"hook destructive-git","ms":42.5,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
+{"at":"2026-12-21T23:57:20.041Z","command":"hook destructive-git","ms":43,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"edc0041e4059"}
