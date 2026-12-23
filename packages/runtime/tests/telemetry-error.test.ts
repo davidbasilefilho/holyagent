@@ -20,11 +20,12 @@ import { MAX_LINE_CHARS } from "../src/telemetry/limits.ts"
 import { recordRun, type RunRecord } from "../src/telemetry/record.ts"
 import { decodeRecords, RecordFields } from "../src/telemetry/report.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
+import { cliBundle } from "./run-cli.ts"
 
 setDefaultTimeout(PROCESS_TIMEOUT_MS)
 afterAll(() => setDefaultTimeout(30_000))
 
-const MAIN = new URL("../src/cli/main.ts", import.meta.url).pathname
+const BUNDLE = await cliBundle()
 const PACKAGES = new URL("../../", import.meta.url).pathname
 
 let root: string
@@ -71,21 +72,25 @@ const context = (over: Partial<Parameters<typeof recordRun>[0]> = {}) => ({
   ...over,
 })
 
-/** Runs the CLI from its source with the telemetry folder in `data`. */
+/**
+ * Runs the CLI in a process of its own, whose entry records the run, with the telemetry folder in
+ * `data`.
+ */
 const cli = async (args: ReadonlyArray<string>, stdin = "") => {
-  const result = await $`${process.execPath} --no-env-file ${MAIN} ${args} < ${new Response(stdin)}`
-    .cwd(work)
-    .env({
-      PATH: process.env.PATH ?? "",
-      HOME: root,
-      USERPROFILE: root,
-      CLAUDE_PLUGIN_DATA: data,
-      HOLYAGENT_TELEMETRY: "on",
-      GIT_CONFIG_GLOBAL: join(root, "no-gitconfig"),
-      GIT_CONFIG_NOSYSTEM: "1",
-    })
-    .quiet()
-    .nothrow()
+  const result =
+    await $`${process.execPath} --no-env-file ${BUNDLE} ${args} < ${new Response(stdin)}`
+      .cwd(work)
+      .env({
+        PATH: process.env.PATH ?? "",
+        HOME: root,
+        USERPROFILE: root,
+        CLAUDE_PLUGIN_DATA: data,
+        HOLYAGENT_TELEMETRY: "on",
+        GIT_CONFIG_GLOBAL: join(root, "no-gitconfig"),
+        GIT_CONFIG_NOSYSTEM: "1",
+      })
+      .quiet()
+      .nothrow()
   return { stderr: result.stderr.toString(), code: result.exitCode }
 }
 

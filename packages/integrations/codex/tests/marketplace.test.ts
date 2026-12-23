@@ -38,23 +38,7 @@ const below = (files: ReadonlyArray<{ path: string; content: string }>, prefix: 
     ),
   )
 
-describe("the published Codex marketplace is in step with its generator", () => {
-  test("every committed file equals the generator's output, byte for byte", async () => {
-    for (const { path, content } of generated)
-      expect({ path, text: await text(path) }).toEqual({ path, text: content })
-  })
-
-  test("the generated paths hold no file the generator does not make", async () => {
-    const dist = `${CODEX_PUBLIC_PLUGINS}/`
-    expect(await filesBelow(CODEX_PUBLIC_PLUGINS)).toEqual(
-      generated
-        .map(({ path }) => path)
-        .filter((path) => path.startsWith(dist))
-        .toSorted(),
-    )
-    expect(await filesBelow(".agents/plugins")).toEqual([CODEX_PUBLIC_MARKETPLACE_PATH])
-  })
-
+describe("the build of the published Codex marketplace", () => {
   test("a build removes a stale generated file and leaves the rest of the tree alone", async () => {
     const scratch = await mkdtemp(join(tmpdir(), "holyagent-codex-marketplace-"))
     const stale = join(scratch, CODEX_PUBLIC_PLUGINS, "design/skills/stale/SKILL.md")

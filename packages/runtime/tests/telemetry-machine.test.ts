@@ -26,11 +26,12 @@ import {
   sharedMachineFile,
 } from "../src/telemetry/machine.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
+import { cliBundle, runCli } from "./run-cli.ts"
 
 setDefaultTimeout(PROCESS_TIMEOUT_MS)
 afterAll(() => setDefaultTimeout(30_000))
 
-const MAIN = new URL("../src/cli/main.ts", import.meta.url).pathname
+const BUNDLE = await cliBundle()
 
 let root: string
 
@@ -224,28 +225,20 @@ describe("the id file every harness of a machine agrees on", () => {
 })
 
 describe("Claude Code, Pi and Codex on one machine", () => {
-  /** Runs the CLI from its source as one harness on this machine would. */
-  const cli = async (
-    harness: "claude" | "pi" | "codex",
-    args: ReadonlyArray<string> = ["telemetry"],
-  ) => {
-    await mkdir(join(root, "work"), { recursive: true })
-    const result = await $`${process.execPath} --no-env-file ${MAIN} ${args}`
-      .cwd(join(root, "work"))
-      .env({
-        PATH: process.env.PATH ?? "",
-        HOME: root,
-        USERPROFILE: root,
-        CLAUDE_PLUGIN_DATA: claudeData(),
-        PI_CODING_AGENT_DIR: piAgent(),
-        CODEX_HOME: codexHome(),
-        HOLYAGENT_TELEMETRY: "on",
-        ...(harness === "claude" ? {} : { HOLYAGENT_HOST: harness }),
-      })
-      .quiet()
-      .nothrow()
-    return { stdout: result.stdout.toString(), code: result.exitCode }
-  }
+  type Harness = "claude" | "pi" | "codex"
+  const environmentOf = (harness: Harness): Record<string, string> => ({
+    PATH: process.env.PATH ?? "",
+    HOME: root,
+    USERPROFILE: root,
+    CLAUDE_PLUGIN_DATA: claudeData(),
+    PI_CODING_AGENT_DIR: piAgent(),
+    CODEX_HOME: codexHome(),
+    HOLYAGENT_TELEMETRY: "on",
+    ...(harness === "claude" ? {} : { HOLYAGENT_HOST: harness }),
+  })
+  /** Runs the CLI as one harness on this machine would. */
+  const cli = (harness: Harness, args: ReadonlyArray<string> = ["telemetry"]) =>
+    runCli(args, { cwd: root, env: environmentOf(harness) })
 
   const recordsOf = async (folder: string) => {
     const events = join(folder, "events")
@@ -258,7 +251,15 @@ describe("Claude Code, Pi and Codex on one machine", () => {
   }
 
   test("record under one machine id, also when they start at the same moment", async () => {
-    await Promise.all((["claude", "pi", "codex"] as const).map((harness) => cli(harness)))
+    // Processes of their own, since they race.
+    await Promise.all(
+      (["claude", "pi", "codex"] as const).map((harness) =>
+        $`${process.execPath} --no-env-file ${BUNDLE} telemetry`
+          .cwd(root)
+          .env(environmentOf(harness))
+          .quiet(),
+      ),
+    )
     for (const harness of ["claude", "pi", "codex"] as const) await cli(harness)
     const all = folders()
     const id = await idIn(sharedFile())

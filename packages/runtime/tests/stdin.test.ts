@@ -7,8 +7,9 @@ import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 
 import "./fixtures.ts"
+import { cliBundle } from "./run-cli.ts"
 
-const MAIN = join(import.meta.dir, "../src/cli/main.ts")
+const BUNDLE = await cliBundle()
 
 let project: string
 let home: string
@@ -32,8 +33,8 @@ afterAll(() =>
 const holy = async (argv: ReadonlyArray<string>, stdin?: string) => {
   const shell =
     stdin === undefined
-      ? $`${process.execPath} ${MAIN} ${argv}`
-      : $`${process.execPath} ${MAIN} ${argv} < ${new Response(stdin)}`
+      ? $`${process.execPath} ${BUNDLE} ${argv}`
+      : $`${process.execPath} ${BUNDLE} ${argv} < ${new Response(stdin)}`
   const result = await shell
     .cwd(project)
     .env({

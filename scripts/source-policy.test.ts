@@ -256,7 +256,6 @@ const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
   "scripts/npm-preview.test.ts": { count: 6, reason: ONE_SHOT },
   "scripts/npm-publishing.test.ts": { count: 6, reason: ONE_SHOT },
   "scripts/pr-checks.test.ts": { count: 1, reason: ONE_SHOT },
-  "scripts/validate-windows-android-license.ts": { count: 1, reason: STREAMS },
   "scripts/validated-tree.test.ts": { count: 3, reason: ONE_SHOT },
   "scripts/workflows.test.ts": { count: 4, reason: ONE_SHOT },
 }

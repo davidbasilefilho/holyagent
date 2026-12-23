@@ -10,7 +10,10 @@ import { Effect } from "effect"
 
 import { spawnProcess } from "../../core/src/platform/index.ts"
 import { run } from "../src/cli/program.ts"
+import { cliBundle } from "./run-cli.ts"
 import { sh } from "./vcs-fixtures.ts"
+
+const BUNDLE = await cliBundle("agent")
 
 let base: string
 let root: string
@@ -858,7 +861,6 @@ describe.skipIf(process.platform === "win32")("what a member run is given and ca
 })
 
 describe.skipIf(process.platform === "win32")("a signal while a member runs", () => {
-  const MAIN = join(import.meta.dir, "..", "src", "cli", "agent-main.ts")
   const alive = (pid: number) => {
     try {
       process.kill(pid, 0)
@@ -891,7 +893,7 @@ describe.skipIf(process.platform === "win32")("a signal while a member runs", ()
       const cli = spawnProcess({
         cmd: [
           process.execPath,
-          MAIN,
+          BUNDLE,
           "assignment",
           "council",
           "run",

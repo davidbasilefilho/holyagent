@@ -6,9 +6,12 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
+
+import { $ } from "bun"
 
 import { publicationAttempts } from "./dev-prerelease-recovery.ts"
 import { previewPackages } from "./npm-preview.ts"
@@ -464,21 +467,19 @@ describe("release readiness", () => {
   const runs = (job: string) => (jobs[job]?.steps ?? []).flatMap((step) => step.run ?? [])
 
   test("validates on macOS as well as Linux and Windows", () => {
-    expect(jobs["check"]?.["runs-on"]).toBe("ubuntu-latest")
+    expect(jobs["tests"]?.["runs-on"]).toBe("ubuntu-latest")
     expect(jobs["macos"]?.["runs-on"]).toBe("macos-latest")
-    expect(jobs["windows"]?.["runs-on"]).toBe("windows-latest")
+    expect(jobs["windows-tests"]?.["runs-on"]).toBe("windows-latest")
   })
 
-  test("the gates run once, in check, with the tests the process that runs them chooses, and macOS and Windows run only the OS-sensitive list", () => {
-    // `verify:impact` is `verify` with `test:impact` in place of `test` (checked against mise.toml
-    // below). `test:impact` chooses and runs in one process, so no earlier step chooses.
-    const checks = runs("check")
-    expect(checks).toContain("mise run verify:impact")
-    expect(checks).not.toContain("mise run verify")
-    expect(checks.filter((run) => run.includes("test-impact.ts"))).toEqual([])
-    for (const job of ["macos", "windows"]) {
-      expect(runs(job)).toContain("mise run test:os")
-      // Nothing that repeats `check`: the full suite, a gate or a build.
+  test("the gates run once, in static and tests, and macOS and Windows run only the OS-sensitive list", () => {
+    expect(runs("static")).toContain("mise run verify:static")
+    // `test:impact` chooses and runs in one process, so no earlier step chooses.
+    expect(runs("tests").slice(1)).toEqual(['mise run test:impact -- --shard "$SHARD"'])
+    expect(runs("macos")).toContain("mise run test:os")
+    expect(runs("windows-tests")).toContain('mise run test:os -- --shard "$SHARD"')
+    for (const job of ["macos", "windows-tests"]) {
+      // Nothing that repeats the Linux jobs: the full suite, a gate or a build.
       expect(
         runs(job).filter((run) =>
           /mise run (verify|test|check|lint|fmt|build)(?![\w:-])/.test(run),
@@ -578,13 +579,13 @@ describe("the impacted tests", () => {
     }
   ).tasks
 
-  test("verify stays the full gate, and verify:impact swaps only the tests", () => {
-    expect(tasks["verify"]?.depends).toEqual(["check", "lint", "fmt:check", "test", "test:node"])
-    expect(tasks["verify:impact"]?.depends).toEqual([
+  test("verify is the static gates and the full suite, the two halves CI runs side by side", () => {
+    expect(tasks["verify"]?.depends).toEqual(["verify:static", "test"])
+    expect(tasks["verify:static"]?.depends).toEqual([
       "check",
       "lint",
+      "lint:workflows",
       "fmt:check",
-      "test:impact",
       "test:node",
     ])
   })
@@ -593,12 +594,12 @@ describe("the impacted tests", () => {
     expect(tasks["test:impact"]?.run).toBe("{{vars.lease}} bun scripts/test-impact.ts run")
   })
 
-  test("check, windows and macos fetch the parents of the merge commit they choose tests from", () => {
+  test("the jobs that choose tests fetch the parents of the merge commit", () => {
     const jobs = parse(".github/workflows/validation.yml")["jobs"] as Record<
       string,
       { steps?: Array<{ uses?: string; with?: Record<string, unknown> }> }
     >
-    for (const id of ["check", "windows", "macos"]) {
+    for (const id of ["tests", "windows-tests", "macos"]) {
       const checkout = jobs[id]?.steps?.find((step) => step.uses?.startsWith("actions/checkout@"))
       expect(checkout?.with, id).toEqual({ "fetch-depth": 2, "persist-credentials": false })
     }
@@ -899,7 +900,8 @@ describe("validation.yml", () => {
       {
         if?: string
         name?: string
-        needs?: string
+        needs?: string | string[]
+        strategy?: { "fail-fast": boolean; matrix: { shard: number[] } }
         "continue-on-error"?: boolean
         outputs?: Record<string, string>
         permissions?: Record<string, string>
@@ -928,8 +930,11 @@ describe("validation.yml", () => {
       "macos",
       "preview-evidence",
       "reuse",
+      "static",
+      "tests",
       "version",
       "windows",
+      "windows-tests",
     ])
   })
 
@@ -966,12 +971,13 @@ describe("validation.yml", () => {
     )
   })
 
-  test("check, windows, macos and installers wait for the lookup and are skipped only on its word", () => {
+  test("the validating jobs wait for the lookup and are skipped only on its word", () => {
     const condition = "${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}"
-    for (const id of ["check", "windows", "macos", "installers"]) {
+    for (const id of ["static", "tests", "windows-tests", "macos", "installers"]) {
       expect(validation.jobs[id]?.needs, id).toBe("reuse")
       expect(validation.jobs[id]?.if, id).toBe(condition)
     }
+    for (const id of ["check", "windows"]) expect(validation.jobs[id]?.if, id).toBe(condition)
     // The required check names stay jobs of this workflow, skipped (which reports as passed) or run.
     for (const id of ["check", "windows", "installers", "branch-model", "version"])
       expect(validation.jobs[id]?.name, id).toBeUndefined()
@@ -1008,34 +1014,79 @@ describe("validation.yml", () => {
     expect(lookup?.steps).toHaveLength(4)
   })
 
-  test("check records the tested tree only when the process that ran the tests wrote the full suite", () => {
-    const steps = validation.jobs["check"]?.steps ?? []
-    // The mode is the output of the Verify step, written by the process that ran the tests, not by
-    // a step that chose beforehand, so it describes the run that tested.
-    const verify = steps.filter((step) => step.id === "verify")
-    expect(verify.map((step) => step.run)).toEqual(["mise run verify:impact"])
-    expect(steps.filter((step) => step.run?.includes("test-impact.ts"))).toEqual([])
-    // The lookup trusts a recorded tree to have run every test, so a run that chose tests, one that
-    // fell back to the full suite after a failure (`fallback`), and one whose tests did not finish
-    // (the output is unset) must record nothing.
-    const writers = steps.filter(
-      (step) =>
-        step.uses?.startsWith("actions/upload-artifact@") ||
-        step.run?.includes("scripts/validated-tree.ts record"),
+  /** Runs the first step of a job that waits for parts, with the results and modes given. */
+  const requireParts = async (id: string, values: Record<string, string>) => {
+    const step = validation.jobs[id]?.steps?.[0]
+    const folder = mkdtempSync(join(tmpdir(), "parts-"))
+    const output = join(folder, "output")
+    writeFileSync(output, "")
+    const result = await $`bash -e -c ${step?.run ?? "exit 9"}`
+      .env({ PATH: process.env["PATH"] ?? "", GITHUB_OUTPUT: output, ...values })
+      .quiet()
+      .nothrow()
+    const written = readFileSync(output, "utf8")
+    rmSync(folder, { recursive: true, force: true })
+    return { exitCode: result.exitCode, written }
+  }
+
+  test.skipIf(process.platform === "win32")(
+    "check and windows pass only when every part passed, and only a full run of every shard records",
+    async () => {
+      expect(validation.jobs["check"]?.needs).toEqual(["reuse", "static", "tests"])
+      expect(validation.jobs["windows"]?.needs).toEqual(["reuse", "windows-tests"])
+      const full = "full full full full"
+      expect(await requireParts("check", { RESULTS: "success success", MODES: full })).toEqual({
+        exitCode: 0,
+        written: "mode=full\n",
+      })
+      // A run that chose tests, fell back after a failure, or wrote no mode proves less.
+      for (const MODES of [
+        "impact impact impact impact",
+        "full full fallback full",
+        "full full  full",
+      ])
+        expect(await requireParts("check", { RESULTS: "success success", MODES })).toEqual({
+          exitCode: 0,
+          written: "",
+        })
+      for (const RESULTS of [
+        "success failure",
+        "failure success",
+        "success cancelled",
+        "success skipped",
+      ])
+        expect(await requireParts("check", { RESULTS, MODES: full }), RESULTS).toEqual({
+          exitCode: 1,
+          written: "",
+        })
+      expect((await requireParts("windows", { RESULT: "success" })).exitCode).toBe(0)
+      expect((await requireParts("windows", { RESULT: "failure" })).exitCode).toBe(1)
+    },
+  )
+
+  test("the shards count from 1 without a gap, and check reads the mode of each", () => {
+    for (const id of ["tests", "windows-tests"]) {
+      const { matrix, "fail-fast": failFast } = validation.jobs[id]?.strategy ?? {}
+      expect(matrix?.shard, id).toEqual((matrix?.shard ?? []).map((_, index) => index + 1))
+      expect(failFast, id).toBe(false)
+      const run = validation.jobs[id]?.steps?.at(-1)
+      expect(run?.env, id).toEqual({ SHARD: "${{ matrix.shard }}/${{ strategy.job-total }}" })
+    }
+    const shards = validation.jobs["tests"]?.strategy?.matrix.shard ?? []
+    expect(validation.jobs["tests"]?.outputs).toEqual(
+      Object.fromEntries(
+        shards.map((shard) => [`mode-${shard}`, `\${{ steps.tests.outputs.mode-${shard} }}`]),
+      ),
     )
-    expect(writers.map((step) => step.id ?? step.uses?.split("@")[0])).toEqual([
-      "tree",
-      "actions/upload-artifact",
-    ])
-    for (const step of writers) expect(step.if).toBe("steps.verify.outputs.mode == 'full'")
-    for (const step of writers)
-      expect(steps.indexOf(step)).toBeGreaterThan(steps.indexOf(verify[0]!))
+    expect(validation.jobs["check"]?.steps?.[0]?.env?.["MODES"]).toBe(
+      shards.map((shard) => `\${{ needs.tests.outputs.mode-${shard} }}`).join(" "),
+    )
   })
 
-  test("check records the tree it tested, last, under a name the lookup derives from the same code", () => {
+  test("check records the tree the parts tested, last, under a name the lookup derives from the same code", () => {
     const steps = validation.jobs["check"]?.steps ?? []
+    for (const step of steps.slice(1)) expect(step.if).toBe("steps.parts.outputs.mode == 'full'")
     const [record, upload] = steps.slice(-2)
-    expect(steps.at(-3)?.name).toBe("Validate the plugin and marketplace offline")
     expect(record?.id).toBe("tree")
     expect(record?.run).toBe('bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"')
     expect(upload?.uses).toStartWith("actions/upload-artifact@")
@@ -1045,6 +1096,10 @@ describe("validation.yml", () => {
       "if-no-files-found": "error",
       overwrite: true,
     })
+    const writers = Object.entries(validation.jobs).filter(([, job]) =>
+      job.steps?.some((step) => step.uses?.startsWith("actions/upload-artifact@")),
+    )
+    expect(writers.map(([id]) => id)).toEqual(["check"])
   })
 
   test("branch-model and version guard their source before checkout", () => {
@@ -1165,7 +1220,7 @@ describe("validation.yml", () => {
     const invocations = steps.filter(({ run }) =>
       /validate-claude-plugin\.ts|plugin validate/.test(run),
     )
-    expect(invocations.map(({ job }) => job)).toEqual(["check"])
+    expect(invocations.map(({ job }) => job)).toEqual(["static"])
     const command = invocations[0]?.run ?? ""
     expect(command).toContain("sudo -n /usr/bin/unshare --net -- /usr/bin/setpriv")
     expect(command).toContain("--clear-groups --no-new-privs")

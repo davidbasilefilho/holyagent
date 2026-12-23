@@ -184,7 +184,6 @@
         "scripts/npm-preview.test.ts",
         "scripts/npm-publishing.test.ts",
         "scripts/pr-checks.test.ts",
-        "scripts/validate-windows-android-license.ts",
         "scripts/validated-tree.test.ts",
         "scripts/workflows.test.ts"
       ],

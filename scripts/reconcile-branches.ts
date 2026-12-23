@@ -207,6 +207,7 @@ export interface PullOutcome {
   readonly branch: string
   readonly result:
     | "up-to-date"
+    | "mergeable"
     | "merged"
     | "ours"
     | "conflict"
@@ -283,6 +284,26 @@ const squashOnlyConflict = (ctx: Context, tip: string, dev: string, merged: Read
   })
 
 /**
+ * Whether `tip` holds the commits of a pull request that `dev` has since gained as a squash. Until
+ * `dev` is merged into such a branch, its pull request lists the squashed changes as its own.
+ */
+const holdsSquashedWork = (ctx: Context, tip: string, dev: string, merged: ReadonlyArray<Pull>) =>
+  Effect.gen(function* () {
+    const gained = new Set(
+      (yield* gitOut(ctx.repo, ["rev-list", "--first-parent", `${tip}..${dev}`])).split("\n"),
+    )
+    for (const pull of merged)
+      if (
+        pull.merge_commit_sha !== null &&
+        gained.has(pull.merge_commit_sha) &&
+        fullSha.test(pull.head.sha) &&
+        (yield* isAncestor(ctx.repo, pull.head.sha, tip))
+      )
+        return true
+    return false
+  })
+
+/**
  * The hidden marker of the conflict comment: it covers the conflicting files and the branch tip, so
  * a rerun on the same branch does not post again, while a branch the author pushed to and that
  * conflicts again gets a new comment.
@@ -351,6 +372,10 @@ const updatePull = (ctx: Context, pull: Pull, mergedPulls: ReadonlyArray<Pull>) 
       let result: "merged" | "ours"
       let commit: string
       if (attemptMerge._tag === "Merged") {
+        // GitHub tests and merges the pull request as its merge with dev, so a push here would only
+        // start its validation again.
+        if (!(yield* holdsSquashedWork(ctx, tip, dev, mergedPulls)))
+          return outcome("mergeable", "merges cleanly as it is")
         result = "merged"
         commit = attemptMerge.commit
       } else {
@@ -393,9 +418,10 @@ const updatePull = (ctx: Context, pull: Pull, mergedPulls: ReadonlyArray<Pull>) 
   })
 
 /**
- * After a squash into `dev`, brings every open same-repository pull request into `dev` up to date:
- * merges `dev` when that is clean, keeps the branch's tree when the conflict is only the squash's
- * own (see `squashOnlyConflict`), and otherwise leaves the branch untouched and comments once. The
+ * After a squash into `dev`, keeps every open same-repository pull request into `dev` mergeable.
+ * One that merges cleanly is left alone, unless its branch holds the squashed commits: then `dev`
+ * is merged into it. When the conflict is only the squash's own (see `squashOnlyConflict`) the
+ * branch keeps its tree, and any other conflict leaves the branch untouched and comments once. The
  * work is driven by the current open pull requests, so reruns and skipped events converge.
  */
 export const reconcileDevIntoPulls = (ctx: Context) =>
