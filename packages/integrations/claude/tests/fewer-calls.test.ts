@@ -191,6 +191,16 @@ describe("the approved cuts", () => {
       ])
   })
 
+  test("the scan joins the capture script and no walkthrough runs again at other sizes or before the report", () => {
+    for (const platform of ["web", "mobile", "desktop", "tui"])
+      states(`skills/${platform}-design/SKILL.md`, [
+        "it runs the platform's automated accessibility scan where there is one and prints only what fails",
+        "It reads each point it presses or drops on from the element's box",
+        "get captures, not another run of the actions",
+        "not even before the report or the commit",
+      ])
+  })
+
   test("a toast has a place of its own, a spanning item names itself once and focus keeps the view", () => {
     states("skills/web-design/SKILL.md", [
       "give it an empty corner or a strip of its own",
