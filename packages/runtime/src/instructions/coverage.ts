@@ -2319,6 +2319,7 @@ const SKILL_MOVES_SHARED = {
   "R-ACT-FIRST": { section: "root/asking.md", phrase: "Act first and correct later" },
   "R-MISSING-NOTICE": { section: "root/user-messages.md", phrase: "redo the work on it" },
   "R-READABLE-ALONE": { section: "shared/records.md", phrase: "only that text in front of them" },
+  "R-PICTURE-CHOICE": { section: "shared/records.md", phrase: "a figure is text too" },
   "R-ONE-READING": { section: "shared/records.md", phrase: "what will really happen" },
   "R-RULE-SCOPE": {
     section: "skills/instruction-writing/SKILL.md",
@@ -2601,6 +2602,10 @@ const COST_COVERAGE = {
   "R-STOP-OWN": {
     section: "shared/records.md",
     phrase: "Stop only a process you started, by the id you recorded",
+  },
+  "R-FOREIGN-REPO": {
+    section: "shared/records.md",
+    phrase: "carries only what that project needs",
   },
   "R-SCRATCH-INSIDE": {
     section: "shared/records.md",
