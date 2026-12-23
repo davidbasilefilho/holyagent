@@ -1,79 +1,165 @@
-# Subscription routing
+# Which model does the work
 
-The sources, data tables, the per-domain provider orders for Pi, the per-role model and effort of every harness (Pi providers, Claude Code and native Codex) with their quality and cost rows, and the maintainer ranking set against the data are in [Routing evidence](../reference/routing-evidence.md).
+HolyAgent gives each piece of work a model and an effort that fit it: a cheap, quick one for a lookup, a strong one for a security review. This page explains how it picks, how you can change the pick, and what the numbers behind it mean.
 
-`normal` and `fast` name per-provider subscription targets of $100 and $20 a month. They are not aggregate budgets, speed guarantees, or statements of account entitlement. Activate specialist selection explicitly with `HOLYAGENT_ROUTING_PROFILE=normal` or `fast` for either host. Pi also accepts `pi.profile` in HolyAgent configuration; the session environment variable takes precedence. Without activation the existing launch behavior is retained.
+You do not have to configure anything. The recommendation is a starting point, and the root can go lighter or heavier when the work calls for it. What backs each choice is in [Routing evidence](../reference/routing-evidence.md).
 
-Pi and T3 Code setup seed their untouched native startup preferences from `pi.routes.root`, including the effective provider, model and effort. The startup choice applies to new sessions only and does not select a primary provider for specialists. Later user choices are preserved. You can still override the model in the host or explicitly at launch. For example, launch Pi with `pi --model openai-codex/gpt-6.2-sol:high`. For Claude, setup leaves the root model unchanged. Launch with `claude --agent holyagent:holyagent --model sonnet` for fast or `--model opus` for normal. The account and host must support the chosen model.
+## On Claude Code
 
-To rank specialists, provide a versioned `routing` object in the user or project HolyAgent config. It contains `version: 1`, `maxAgeDays` (1–365), `candidates`, `benchmarks`, and `evidence`. A candidate declares `role`, runtime `harness` (`pi` or `claude`), `provider`, `model`, `effort`, `plan`, `tier`, `availability`, `capabilities`, `requiredCapabilities`, and `identityStable`. Availability and each capability are `yes`, `no`, or `unknown`. A benchmark declares `role`, runtime `harness`, `benchmark`, `benchmarkVersion`, `benchmarkHarness`, `qualityUnit`, and `requiredCapabilities`. The benchmark harness identifies the shared proxy used to compare the rows; it does not need to be the production host.
+A specialist is a **kind** of agent at a **tier**. The kind says what it may do, and the tier says how hard it thinks.
 
-The evidence object contains `version: 1`, a `revision`, `retrievedAt`, `generatedAt`, and `rows`. Each row identifies the same role, runtime harness, provider, model, effort, plan, tier, benchmark, benchmark version, benchmark harness and quality unit. It also supplies `region`, `monthlyUsd`, `allowance`, `utilization`, `cacheAssumptions`, `direction` (higher), `quality`, positive `taskCostUsd`, `costKind` (subscription), `measuredAt`, `sourceUrl`, `planSourceUrl`, `planSourceDate`, and `confidence`. Dates must fall within the configured freshness window and sources must be HTTP(S). The schema rejects unknown fields. The deterministic examples in `packages/runtime/tests/routing-dispatch.test.ts` illustrate this shape; they are test fixtures, not actual market data.
+| Kind        | What it may do                                                               |
+| ----------- | ---------------------------------------------------------------------------- |
+| `reader`    | Read, search, run commands and use the web. It cannot edit files             |
+| `writer`    | The same local work, and edit the files it was given                         |
+| `visual`    | What a writer does, and drive a browser or the screen                        |
+| `inspector` | Drive a browser or the screen and read files, with no edit tool and no shell |
 
-Candidates must declare the role's required capabilities, including `tools` and `vision` for screen assignments. The declarations express configured eligibility, not live account entitlement. Ranking excludes missing, stale, ambiguous or API-price fallback rows and unsupported capability declarations. Eligible comparable values are quality divided by positive subscription task cost, normalized to the maximum. Dispatch reports the selected score, source revision, plan, cost and coverage, or explicitly reports the existing unscored policy and reason. Published data currently lacks comparable subscription task-cost rows for several exact model, effort and plan combinations; no synthetic rows are shipped as real evidence.
+| Tier      | Model and effort | Good for                                                                                                                                              |
+| --------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `light`   | Sonnet at low    | Bounded work that is easy to check: a lookup, an edit at listed places, a build, a capture                                                            |
+| `default` | Opus at low      | Ordinary work that needs judgment: implementation, debugging, a review, research, visual work                                                         |
+| `heavy`   | Opus at high     | Work that repays more thought: a design with trade-offs, a subtle bug across parts, a review where a miss is costly, an open-ended performance target |
 
-Without an explicit `pi.providers` list, Pi may select only providers already named by `pi.provider` or an explicit role route; the candidate list constrains ranked evidence and does not add providers, credentials or tool permissions. When comparable evidence is missing, the separately configured unscored policy supplies the fallback model, which need not appear in the candidate list. Explicit per-role provider, model and thinking overrides take precedence. For a managed Pi direct `agent` call, the gate reads the current Assignment and config, checks the role and screen capability, requires the saved dispatch to match the current selection, and checks the exact authenticated provider/model and thinking level. A stale or missing dispatch requires redispatch. Agent definitions and host/user overrides remain under the host’s control; the effective model is not attested and account entitlement remains unverified. The pinned workflow resolver can switch providers through fuzzy matching, so profiled plans use direct `agent` calls and profiled workflow calls are refused. Unknown selected models fail closed with an actionable message. Claude's Agent tool accepts model aliases `sonnet`, `opus`, `haiku`, and `fable`; other configured Claude IDs are ineligible. Host authentication, tool access and screen permissions remain independently enforced.
+That makes ten agents, launched as `holyagent:<tier>-<kind>`, for example `holyagent:default-writer`. `visual` and `inspector` have no light tier. [The evidence](../reference/routing-evidence.md#claude-code) says how far the numbers support these choices.
 
-Profiled dispatch records the intended launch, not an observed model.
+A reviewer of interfaces is always an inspector, so it cannot change what it judges. Launching Reviewer.visual as any other kind is refused.
 
-The route `assignment dispatch` prints is a measured recommendation, not a rule. The root text tells the root to start from it and to give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work and heavier for open-ended work. On Pi and Codex, which keep one agent per role, a profile gate on a managed Pi `agent` call is the only thing that enforces the saved dispatch, as described above.
+### How the root chooses
 
-## Claude Code base agents
+It starts from the agent, model and effort that `assignment dispatch` prints. It goes up a tier when the work is open-ended, when a miss would be costly, or when an attempt fell short. Only Reviewer.security starts at `heavy`, because a miss there costs the most. To think harder than `default`, the root launches `heavy`, and does not raise the effort of a `default` agent.
 
-Claude Code ships ten base agents, not an agent per role. The capability is one of four: a reader (reads, searches, runs commands and uses the web, and cannot edit files), a writer (also edits inside its ownership paths), a visual agent (a writer that also drives a browser or the screen) and an inspector (drives a browser or the screen and reads files, with no edit tool and no shell). A role takes the capability its mutability and its capabilities call for: Worker.visual is a visual agent and Reviewer.visual an inspector, so a read-only reviewer of renders cannot change the tree it judges, and a launch of Reviewer.visual as any agent but an inspector is refused. The tier is one of three, and each fixes a model and the effort it starts at: `light` runs sonnet at low, `default` opus at low and `heavy` opus at high, so `heavy` is the model of `default` with more thought. The evidence and its limits are in [Routing evidence](../reference/routing-evidence.md#claude-code). The visual agent and the inspector have no light tier, so the ten are `light-reader`, `default-reader`, `heavy-reader`, `light-writer`, `default-writer`, `heavy-writer`, `default-visual`, `heavy-visual`, `default-inspector` and `heavy-inspector`, launched as `holyagent:<tier>-<kind>`. Each carries the shared specialist conduct and the rules of its capability; the method of a kind of work (debugging, a code or security review, research, a render) is a reference of the `methods` skill, which the brief names by path for its role, so the specialist reads it with its first calls and loads no router. A lookup and a specified mechanical edit need none.
+Going above the suggested tier should come with a reason, which `assignment raise <id> --reason <text>` records before the launch. If it is missing, a line in the root's context says so. Nothing is refused. The Assignment keeps both the suggested and the launched tier ([who did the work](state.md#who-did-the-work)).
 
-The root text gives the choice as guidance by kind of work, with no benchmark numbers, and the same for effort:
+The root delegates a piece when it is long enough or separate enough to be worth another agent, and does the rest itself.
 
-- `light` takes bounded work whose result is easy to check: a lookup, an edit at listed sites, a gate run, a build, a capture. `default` takes ordinary work that needs judgment: implementation, integration, debugging, a review, research across sources, visual work. `heavy` takes work that repays more thought: a design with trade-offs across components, a subtle cross-cutting bug, a security-relevant review or another where a miss is costly, an open-ended performance target.
-- A launch starts at the agent and effort dispatch prints and goes up when the work is open-ended, when a miss is costly or when an attempt fell short. Raising the effort of a `default` launch and choosing `heavy` are one decision, made by launching `heavy`. A launch that passes no effort runs, and is recorded, at its tier's.
-- The root delegates a piece when it is long enough or independent enough to repay opening another agent, and does the rest itself; there is no standing order to fan bounded work out.
-- Only Reviewer.security maps to `heavy`, because a miss there costs the most. A dispatch prints the base agent that carries its role (`holyagent:default-writer`) with the model and effort of the role's route, and the launch hook accepts any base agent of that kind, so the root can raise or lower the tier without a new Assignment. The Assignment records the model and effort the launch ran on, which on Pi and Codex are that host's own ([state.md](state.md#editing-records)). The printed agent is the launch default: a launch above its tier needs one of the reasons above, which `assignment raise <id> --reason <text>` records before the launch. The Assignment keeps the `dispatchedTier` beside the launched `tier`, and the launch hook adds a line to the root's context when a launch moved up with no reason recorded. It only informs; nothing is refused.
+### If a script names an old agent
 
-The plugin no longer ships agents under the eighteen old role names (`worker-implementation` and the rest). A record or a resumed Intent that holds one still reads, and dispatch prints the base agent of its role. A workflow script or an Agent call that names one gets the host's own error for an unknown agent: change it to the base agent dispatch prints. Pi and Codex keep one agent for each role. The Assignment domain and its records are unchanged. No launch hook compares a launch's model with the root's: the base agents pin their tier's model, and heavy is the root's choice for work that needs more thought, not a default. The text of each agent comes from the instruction family of the model it runs.
+HolyAgent used to ship an agent per role, such as `worker-implementation`. Old records with those names still work, and dispatch prints the agent to use now. A workflow script or a direct call that names one gets Claude Code's unknown-agent error; change the name to the one dispatch prints. Pi and Codex still have one agent per role.
+
+## Change the model
+
+**The root's model.** Setup does not change it. On Claude Code, use `/model`, or start with `claude --agent holyagent:holyagent --model sonnet` (or `--model opus`). On Pi and T3 Code, setup fills in the starting model from `pi.routes.root` only while you have not chosen one, and only for new sessions. Later choices are yours. You can also name a model at launch, for example `pi --model openai-codex/gpt-6.2-sol:high`.
+
+**A role's model on Pi.** Set the provider, model and thinking of that role in [`pi.routes`](../pi/configuration.md#keys-and-defaults). It beats everything on this page, as long as the provider stays enabled and the model is available.
+
+**A cheaper profile.** `normal` and `fast` aim at subscriptions of $100 and $20 a month per provider. They are targets for choosing models, not a spending limit, a speed promise or a statement about your account. Turn one on with `HOLYAGENT_ROUTING_PROFILE=normal` or `fast`. On Pi you can also set `pi.profile`, and the environment variable wins. Without a profile, launches stay as they were. `fast` never changes the root; it moves specialists to cheaper models.
 
 ## The council
 
-The council (see [settings.md](settings.md#council-keys)) lets the root use the models of other integrations you are subscribed to, each in its own harness, and it is off until you turn it on in your user config. It is not routing: the candidates, rankings and fallbacks above are for the host the session runs in, and the council list is separate from `routing.candidates` in every output. A member's model is never chosen from a table of the council's own. It is what that member's integration has configured for the equivalent route row:
+With the [council](settings.md#council-keys) on, the root can also ask the models of other tools you subscribe to. It is separate from everything above, and off until you turn it on.
 
-| Role       | Takes the row of                                                                                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `delegate` | the Assignment's own role task (`Worker.implementation` and the rest)                                                                      |
-| `review`   | the matching reviewer: the Assignment's own row for a `Reviewer.*` Assignment, `Reviewer.visual` for `Worker.visual`, else `Reviewer.code` |
-| `opine`    | the `root` row                                                                                                                             |
+A member's model is never chosen by the council. It is the one that member's own integration has configured for the equivalent work:
 
-Each integration answers from the configuration it already has. Claude Code resolves through its tiers (`routeFor`: sonnet or opus at the effort of the row's tier, and for the `root` row the root agent's own model, opus at `high`), Pi through `pi.routes` and the providers the config selects (so a Pi on `openai-codex` gives the ChatGPT-subscription models and honors a `pi.routes` override), and Codex through its native route table (`packages/core/src/pi/codex/routes.ts`, provider `openai`). The profile is `pi.profile` for Pi and `normal` for the others. Nothing is ranked or scored, and no evidence row is read. Where an Assignment's role task has no route in an integration's table, its own default applies, as it does for that integration's own dispatch.
+| The member's role | Uses the model configured for                                                                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `delegate`        | The Assignment's own role, such as `Worker.implementation`                                                                                           |
+| `review`          | The matching reviewer: the Assignment's own role when it is a review, `Reviewer.visual` for `Worker.visual`, and `Reviewer.code` for everything else |
+| `opine`           | The root                                                                                                                                             |
 
-A member counts only while its integration is enabled, logged in and not the integration the session's root runs in. `plan` and `assignment dispatch` print the resolved launches of the members that take part as `council` rows, and the members left out with their reasons as `councilSkipped`; with the council off they print neither, and run no login check ([agent-cli-output.md](agent-cli-output.md#the-council)). The launcher that runs a member is described in [council.md](council.md), and the root's roles for a member (delegate, review, opine) are in the orchestration skill's council reference, which a session reads only while a `council` list is printed.
+Claude Code answers from its tiers, with Opus at `high` for the root. Pi answers from `pi.routes`, its enabled providers and `pi.profile`. Codex answers from its own route table (`packages/core/src/pi/codex/routes.ts`), always in the `normal` profile. A role with no route gets that integration's default.
 
-## Evidence for routing recommendations
-
-- **Performance.** Score the [Artificial Analysis Coding Agent Index](https://artificialanalysis.ai/methodology/coding-agents-benchmarking) v2.1 method on the primary sources: the equal-weight mean of FrontierCode 2.0 (Cognition), Terminal-Bench 4.1 (the official leaderboard) and SWE-Atlas-QnA (Scale AI), all three from the same harness, model and effort, in index points out of 100. The sources publish Terminal-Bench 4.1 and SWE-Atlas-QnA only at max, so only the index at max is measured; FrontierCode 2.0, one of the three components and the only one measured at every level, chooses the effort, and is labelled "1 of 3 components" wherever it is shown. AA's own pages are not a score source. The index at the other efforts is estimated from the recorded rows, always marked as an estimate and never in place of a measured value. The data, the method and the refresh procedure are in [Routing evidence](../reference/routing-evidence.md) and [Refreshing the routing data](../maintain/routing-data-refresh.md). Do not substitute a standalone Terminal-Bench, RWE-Bench or other MyPriors leaderboard for the index.
-- **Subscription consumption.** Use [MyPriors' subscription cost per task](https://www.mypriors.com/benchmarks/methodology#cost-per-task), in estimated USD per benchmark task. Select the applicable plan and tier rather than comparing each model's cheapest plan. MyPriors applies a subscription value factor to measured task cost and assumes the plan allowance is fully used. This estimate is not an API bill, a measured decrement of your account quota, or a promise about tasks per reset window. Usage share, API price, token counts and runtime are not substitutes for a plan-matched estimate.
-
-Record the source harness, exact model and effort, benchmark version or workload, date, and plan and region where applicable. An AA result from another harness is valid evidence for a recommendation. It measures that harness and model combination, not Pi or a particular HolyAgent specialist role. Use it to pick candidates for local work without assuming that tool exposure, orchestration or the same ranking will carry over. Do not assign the score to an unmeasured model alias or effort. If only performance is available, give a performance-based recommendation and mark subscription consumption unknown. If neither is available, keep a working route or explicit override and describe which comparison would justify changing it.
-
-**Example on December 14, 2026.** On the Codex harness, GPT-6.2 Sol's index at max is 55.52 (FrontierCode 2.0 43.76, Terminal-Bench 4.1 61.52, SWE-Atlas-QnA 61.29). Its FrontierCode 2.0 score is 38.29 at medium, 39.72 at high and 39.78 at xhigh (1 of 3 components; no index exists at those levels), at a MyPriors cost of $0.0228317, $0.0375515 and $0.0448434 per task. Start with Sol medium for ordinary native Codex work: the three levels sit within 1.5 FrontierCode points of each other, and medium costs about half of xhigh. MyPriors shows [Sol](https://www.mypriors.com/models/gpt-6.2-sol#availability) and [Astra](https://www.mypriors.com/models/gpt-6.2-astra#availability) plan assumptions separately; Astra's index at max is 58.02 at $0.320338, so consider it only when the quality gain justifies the consumption estimate for the actual plan. GPT-6.3 Astra has FrontierCode 2.0 at every level and Terminal-Bench 4.1 at max but no SWE-Atlas-QnA row, so it has no index; the maintainer's choice puts the root and the engineering and review roles on it at `xhigh` (FrontierCode 43.90, $0.0867637 per task), and the light, visual and writing roles keep their models ([routing-evidence.md](../reference/routing-evidence.md#gpt-63-astra)). The cost is MyPriors' task mix, not Pi and not an account quota measurement. Use it for costs only.
-
-For Pi, use the Codex Sol rows as a useful OpenAI Codex reference. The primary sources give Kimi K3.1 Pro no index on any harness (its three components sit on three different harnesses) and MyPriors prices none of its efforts, so no Kimi row is a reference; keep both providers eligible if configured and try Sol medium/high for ordinary or higher-risk work and Kimi for independent implementation or review instead of declaring a winning provider from index points alone. The [Kimi K3.1 MyPriors page](https://www.mypriors.com/models/kimi-k3.1#availability) does not establish a per-task estimate for the Kimi for Coding Global subscription used by the Pi integration. Do not use an OpenCode Go promotion as that plan's estimate.
-
-HolyAgent does not fetch MyPriors or Artificial Analysis at runtime. The configured subscription profiles can rank explicitly supplied compatible evidence. The mixed Pi ranker below is narrower than the recommendation policy and does not currently accept a result measured on another harness.
+While the council is on, `plan` and `assignment dispatch` print the members that take part as `council`, and the ones left out, with the reason, as `councilSkipped` ([the CLI](agent-cli-output.md#the-council)). [The council page](council.md) explains how a member runs.
 
 ## Mixed Pi routing
 
-When `pi.providers` contains two or more providers, HolyAgent does not consult the legacy `pi.provider` as a primary route. The root, the readiness check and the catalog check follow `pi.providers` instead: the root's provider is the first of the orchestration order: Codex's `gpt-6.3-astra` when Codex is enabled, otherwise MiniMax M4, Kimi K3.1 Pro, GLM-5.4 and OpenCode Go in that order ([the orders and their evidence](../reference/routing-evidence.md)). The `fast` profile never changes the root; it moves specialists to cheaper routes. A per-role `pi.routes` override still takes precedence, provided that provider remains enabled and the exact model is available. Provider enablement does not change the root's chosen model, credentials or tool permissions.
+When `pi.providers` lists two or more providers, HolyAgent picks one for each role and ignores the older `pi.provider`.
 
-Mixed routing compares Pi measurements from the [Artificial Analysis Coding Agent Index v2.1](https://artificialanalysis.ai/agents/coding-agents) when a configured evidence snapshot contains exact model and effort matches. Comparisons use the published Pi index score (from 0 to 1) only, not API cost figures or subscription-price estimates. Use `costKind: "quality-only"`, `benchmark: "Artificial Analysis Coding Agent Index"`, `benchmarkVersion: "2.1"`, `benchmarkHarness: "Pi"`, and `qualityUnit: "index"`. Identify the role, runtime harness, provider, concrete model, effort, configured plan and tier, and record the source, observation date and confidence. Omit the subscription-cost fields. This runtime filter does not match a provider ranking, a different harness or a different model or effort. The public [Pi rows](https://artificialanalysis.ai/agents/coding-agents/pi) checked on November 26, 2026 use GPT-6 Luna at max (the shipped Luna routes use low, medium or high) and GLM-5.3-Flash at max (not a supported Pi route). Those rows do not match the shipped routes. That is a limitation of automatic scoring, not a reason to disregard cross-harness evidence when making a recommendation.
+**The root** uses the first enabled provider in this order: Codex's `gpt-6.3-astra`, MiniMax M4, GLM-5.4, Kimi K3.1 Pro, OpenCode Go.
 
-Without comparable data, HolyAgent can choose among exact enabled models Pi reports as available. Each role takes the first provider of its domain's order (visual, light, writing or engineering, [routing-evidence.md](../reference/routing-evidence.md#per-domain-provider-orders)), a reviewer takes the next provider when its first runs the writer it judges, and dispatch reports the choice as unscored with the domain in its reason; the role-name hash and the checkbox order no longer decide. The Pi adapter reads the current authenticated model catalog. The standalone CLI can read the same catalog through a trusted installed `pi --list-models` in offline mode. When no catalog can be read, dispatch no longer fails: it uses the same deterministic route and says in its reason that the catalog was not checked, and the launch gate, which reads the catalog Pi holds, verifies the exact model before the launch. No benchmark can replace a missing current catalog.
+**Each specialist** uses the first provider in the order for its kind of work: visual, light, writing or engineering ([the orders and why](../reference/routing-evidence.md#per-domain-provider-orders)). A reviewer takes the next provider when the first one runs the writer it judges. Dispatch says the choice was not scored, and names the kind of work.
 
-Dispatch also returns the other eligible routes as ordered `fallbacks` and the providers it passed over as `skipped`, each with its reason. A provider whose model the catalog lacks is skipped. A provider that answered 401, 402 or 429 is cooled down (one hour, 30 and 15 minutes unless `Retry-After` gives the wait, at most six hours) in `local/cooldowns/<provider>.json`, which the Pi extension writes from Pi's `after_provider_response` event; the next dispatch puts a cooled provider last and says so, and the launch gate accepts only the first eligible route, so a launch on a cooled provider is refused with the route to use. Failing over is therefore a redispatch, not a silent substitution. The routing numbers these behaviours are pinned to are in `packages/runtime/tests/routing-quality.test.ts`.
+Enabling a provider adds no credentials or tool permissions, and nothing here adds a provider, a subscription or a request.
 
-Two further rules shape the order among the providers the owner configured, and neither adds a provider, subscription or request. A thread that already ran on a provider and model stays on it: an Assignment dispatched again keeps its provider while that provider is eligible and available (its prompt cache is warm), and moves only when the provider is ineligible, unavailable or exhausted, with the reason in the selection's `thread` and in `local/affinity/<assignment id>.json`. Among providers that serve a role with the same model at the same thinking level (the same model on two subscriptions), the one whose quota window resets soonest goes first, using the reset times in the rate-limit headers of responses the providers already sent (`local/quota/<provider>.json`); with no known reset the order above holds. Details are in [providers.md](../pi/providers.md#mixed-providers).
+### When a provider runs out
 
-The providers MiniMax, Z.ai and OpenCode Go are selectable alone or beside the others; their tables and official sources are in [providers.md](../pi/providers.md#minimax), and the official MiniMax and Z.ai MCP servers are provider-scoped capabilities ([extensions.md](../pi/extensions.md#provider-mcp-servers)).
+Dispatch also returns the other usable routes as `fallbacks`, and the ones it passed over as `skipped`, each with its reason. A provider whose model is not in Pi's catalog is skipped. One that answered with an error is put last for a while:
 
-In Pi `provider` web mode, a search specialist can use the Kimi provider's `moonshot_search` and `moonshot_fetch` only if that installed extension exposes them. They are opt-in and use Kimi OAuth; an API key alone does not establish eligibility. Pi's Codex Responses API documentation does not establish an exposed native Pi search tool. The pinned Kimi extension executes its search independently of the selected model, and returns its own authentication and network failures. No failure silently switches to another service. `pi-web-kit` is an explicit user choice and remains available when selected even if native exposure is unknown or a native tool is active. Pi does not reveal sufficient information to distinguish an absent extension from a disabled unregistered tool, so the unknown case needs further host inventory support. HolyAgent does not change credentials, authorization or tool settings to obtain search.
+| Answer | Cooldown   |
+| ------ | ---------- |
+| 401    | One hour   |
+| 402    | 30 minutes |
+| 429    | 15 minutes |
 
-Setup does not add or change Kimi's optional `tools` settings. An unset value is not opt-in, and existing enabled tools remain discoverable. Selecting Kimi Global can set a missing region in the same file without changing tool settings.
+A `Retry-After` header replaces these times, up to six hours. The cooldown is kept in `local/cooldowns/<provider>.json`. A launch on a cooled provider is refused with the route to use, so moving to another provider always takes a new dispatch and never happens silently.
 
-To opt in with the pinned Kimi 0.6.14 extension, set `tools.moonshot_search.enabled` and `tools.moonshot_fetch.enabled` to `true` in `~/.pi/providers/kimi-coding/config.json`, then restart Pi. Both default to `false`. Registration exposes a tool to Pi; it does not establish OAuth access or service entitlement. Doctor's setup-settings checks do not verify that native search is available.
+### Which provider goes first
+
+Two more rules decide between providers you enabled:
+
+- **Work stays where it started.** An Assignment dispatched again keeps its provider, because the prompt cache there is warm. It moves only when that provider is ineligible, unavailable or used up. The reason is in the selection's `thread` and in `local/affinity/<assignment id>.json`.
+- **The quota that resets soonest goes first**, when two providers offer the same model at the same thinking level. The reset times come from headers of earlier answers (`local/quota/<provider>.json`). Without them, the usual order holds.
+
+If Pi's model catalog cannot be read, dispatch still gives the usual route and says the catalog was not checked. The model is then checked before the launch. MiniMax, Z.ai and OpenCode Go work alone or with the others ([providers](../pi/providers.md#mixed-providers), [their models](../pi/providers.md#minimax), [their official MCP servers](../pi/extensions.md#provider-mcp-servers)).
+
+### Web search with Kimi
+
+In Pi's `provider` web mode, search specialists can use Kimi's `moonshot_search` and `moonshot_fetch` when the installed extension offers them. They are off by default and need Kimi's OAuth sign-in; an API key alone is not enough. To turn them on with the pinned Kimi 0.6.14 extension, set `tools.moonshot_search.enabled` and `tools.moonshot_fetch.enabled` to `true` in `~/.pi/providers/kimi-coding/config.json` and restart Pi.
+
+Setup never turns them on for you. Choosing Kimi Global can fill in a missing region in that file and leaves the tools alone. Doctor does not check that the search works.
+
+A failed search does not switch to another service. `pi-web-kit` stays available when you choose it. Pi's Codex documentation does not show a native search tool, and Pi cannot tell a missing extension from a disabled tool, so HolyAgent may not be able to say which one you have.
+
+## Rank models with your own evidence
+
+You can give HolyAgent measurements and let it rank the models you allow. Put a `routing` object in your or the project's config, with `version: 1`, `maxAgeDays` (1 to 365), `candidates`, `benchmarks` and `evidence`. Unknown fields are refused. `packages/runtime/tests/routing-dispatch.test.ts` shows the shape with made-up data.
+
+**A candidate** says what you can use: `role`, `harness` (`pi` or `claude`), `provider`, `model`, `effort`, `plan`, `tier`, `availability`, `capabilities`, `requiredCapabilities` and `identityStable`. Availability and each capability are `yes`, `no` or `unknown`. A candidate must declare what the role needs, such as `tools` and `vision` for screen work. On Claude Code, the model must be `sonnet`, `opus`, `haiku` or `fable`.
+
+**A benchmark** names the shared test the rows are compared on: `role`, `harness`, `benchmark`, `benchmarkVersion`, `benchmarkHarness`, `qualityUnit` and `requiredCapabilities`. The benchmark harness does not have to be the tool you run.
+
+**The evidence** has `version: 1`, `revision`, `retrievedAt`, `generatedAt` and `rows`. Each row repeats the fields that identify the candidate and the benchmark, and adds `region`, `monthlyUsd`, `allowance`, `utilization`, `cacheAssumptions`, `direction` (higher), `quality`, a positive `taskCostUsd`, `costKind` (subscription), `measuredAt`, `sourceUrl`, `planSourceUrl`, `planSourceDate` and `confidence`. Dates must be inside `maxAgeDays`, and sources must be HTTP(S).
+
+The score is quality divided by the subscription cost of a task, scaled to the best one. Rows that are missing, stale, ambiguous or priced by the API are left out. Dispatch reports the score, source revision, plan, cost and coverage. When nothing can be compared, it says so and uses the usual unscored route, which does not have to be one of your candidates.
+
+HolyAgent ships no rows of its own, because the published data lacks comparable subscription costs for several combinations.
+
+### Rules for a ranked launch on Pi
+
+- Without `pi.providers`, only a provider already named by `pi.provider` or a role's route can be chosen. The candidate list narrows the choice. It adds no providers, credentials or permissions.
+- Before a launch, HolyAgent checks the role, the screen capability, the signed-in provider and model, the thinking level, and that the saved dispatch still matches. A stale or missing dispatch has to be done again, and an unknown model is refused with a message that says what to do.
+- Planned work uses direct `agent` calls. A workflow call with a profile is refused, because Pi's workflow resolver can switch providers by fuzzy matching.
+
+The record holds the launch that was intended, not proof of which model answered. Whether your account may use a model is not verified either.
+
+### Ranking for mixed Pi
+
+Mixed routing accepts a narrower kind of evidence: Pi's own scores from the [Artificial Analysis Coding Agent Index v2.1](https://artificialanalysis.ai/agents/coding-agents), from 0 to 1, for the exact model and effort. It compares the score only, never cost.
+
+Use `costKind: "quality-only"`, `benchmark: "Artificial Analysis Coding Agent Index"`, `benchmarkVersion: "2.1"`, `benchmarkHarness: "Pi"` and `qualityUnit: "index"`. Include the role, harness, provider, model, effort, plan, tier, source, observation date and confidence, and leave out the cost fields.
+
+The public [Pi rows](https://artificialanalysis.ai/agents/coding-agents/pi), checked on November 26, 2026, cover GPT-6 Luna at max and GLM-5.3-Flash at max. HolyAgent's Luna routes use low, medium or high, and GLM-5.3-Flash is not a supported Pi route, so neither row matches. That limits the automatic score; it is no reason to ignore results from other tools when you choose by hand.
+
+## Evidence for routing recommendations
+
+If you recommend a model, or change a route, use two measurements and keep them apart.
+
+**How good it is.** Use the Coding Agent Index v2.1 [method](https://artificialanalysis.ai/methodology/coding-agents-benchmarking) on the primary sources: the plain average of FrontierCode 2.0 (Cognition), Terminal-Bench 4.1 (the official leaderboard) and SWE-Atlas-QnA (Scale AI), in points out of 100, all from the same tool, model and effort. Artificial Analysis's own pages are not a source for the scores, and no single leaderboard stands in for the index.
+
+Terminal-Bench 4.1 and SWE-Atlas-QnA are published only at max effort, so the index is measured only at max. FrontierCode 2.0 is measured at every level and decides the effort. It is one part of the index, so it is always labelled "1 of 3 components". An index at another effort is an estimate, always marked as one, and never replaces a measured value. The data and the method are in [Routing evidence](../reference/routing-evidence.md), and [the refresh guide](../maintain/routing-data-refresh.md) says how to update them.
+
+**How much of a subscription it uses.** Use [MyPriors' cost per task](https://www.mypriors.com/benchmarks/methodology#cost-per-task), in estimated dollars, for the plan and tier that apply, not each model's cheapest plan. It assumes the plan is fully used. It is not an API bill, a reading of your quota or a promise about how many tasks fit. API prices, token counts, usage share and run time do not replace it.
+
+Write down the tool, the exact model and effort, the benchmark version, the date, and the plan and region. A result from another tool is good evidence for a recommendation, but it measures that tool with that model, not Pi or a HolyAgent role. Do not give a score to a model or effort nobody measured. If you have quality and no cost, recommend by quality and say the cost is unknown. If you have neither, keep what works and say which comparison would change your mind.
+
+HolyAgent does not contact Artificial Analysis or MyPriors while it runs.
+
+### An example, from December 14, 2026
+
+On Codex, GPT-6.2 Sol scores 55.52 at max (FrontierCode 2.0 43.76, Terminal-Bench 4.1 61.52, SWE-Atlas-QnA 61.29). Below max there is only FrontierCode 2.0, 1 of 3 components:
+
+| Sol's effort | FrontierCode 2.0 | MyPriors cost per task |
+| ------------ | ---------------- | ---------------------- |
+| medium       | 38.29            | $0.0228317             |
+| high         | 39.72            | $0.0375515             |
+| xhigh        | 39.78            | $0.0448434             |
+
+The three are within 1.5 points of each other, and medium costs about half of xhigh. So start with Sol at medium for ordinary Codex work.
+
+GPT-6.2 Astra scores 58.02 at max, at $0.320338 per task. Consider it only when the better quality is worth that on your plan. MyPriors shows the plans for [Sol](https://www.mypriors.com/models/gpt-6.2-sol#availability) and [Astra](https://www.mypriors.com/models/gpt-6.2-astra#availability) separately.
+
+GPT-6.3 Astra has no index, because SWE-Atlas-QnA has no row for it. The maintainer still chose it, at `xhigh`, for the root, engineering and review (FrontierCode 43.90, $0.0867637 per task). The light, visual and writing roles keep their models ([why](../reference/routing-evidence.md#gpt-63-astra)).
+
+These costs come from MyPriors' mix of tasks, not from Pi or your account, so use them only to compare cost.
+
+**For Pi**, use the Codex rows for Sol as a reference. There is no such reference for Kimi: K3.1 Pro has no index on any tool, because its three components come from three different ones, and MyPriors prices none of its efforts. Its [Kimi K3.1 page](https://www.mypriors.com/models/kimi-k3.1#availability) has no per-task estimate for the Kimi for Coding Global subscription that Pi uses, and an OpenCode Go promotion is not one either. If you have both providers, keep both. Try Sol at medium or high for ordinary and riskier work, and Kimi for independent implementation or review, and do not name a winner from index points alone.

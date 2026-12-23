@@ -369,8 +369,7 @@ const describe = ({ path, status, value, wanted, previous }: Entry): string => {
 /**
  * The root's per-model compaction window that earlier versions of setup wrote. Setup no longer
  * writes it (the top-level {@link COMPACT_WINDOW} replaces it) and takes back the value it recorded
- * adding (docs/reference/decisions.md, "The root compacts at Claude Code's Auto default", reversed
- * by "Setup writes HolyAgent's compaction window again").
+ * adding (docs/reference/decisions.md, "HolyAgent sets the compaction window").
  */
 const RETIRED_WINDOW = {
   path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],

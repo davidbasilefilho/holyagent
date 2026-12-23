@@ -1,34 +1,65 @@
 # Native Codex
 
-Use this route only for a native Codex process you can start with the selected profile. A managed Codex Cloud task uses the [managed Cloud guide](codex-cloud.md) instead (`holyagent setup codex --cloud` is this setup, without questions, for an environment's setup script). The OpenAI Codex model inside Pi is not the native Codex harness.
+Use this guide when you start Codex on your own machine. If your task runs in Codex Cloud, use [the Cloud guide](codex-cloud.md). If you use OpenAI's models inside Pi, you are using Pi, so follow [T3 Code with Pi](t3-pi.md).
 
-In a terminal, use `holyagent setup` and select Codex, or open `holyagent setup codex`. The review uses the same selected profile for preview and apply. An explicit absolute `--codex-home` takes precedence over the inherited `CODEX_HOME`; when neither is set, setup uses the native user profile `~/.codex` (under the Windows user profile on Windows). It never selects `~/.holyagent/codex` by default.
+Codex keeps its settings in a **profile**, a folder that is `~/.codex` unless you say otherwise. HolyAgent installs into one profile.
 
-Follow the [native startup guide](../../packages/integrations/codex/README.md) for compatible CLI prerequisites, absolute `--codex-home` paths and platform-specific launch details. The role files setup writes run the engineering and review specialists on GPT-6.3 Astra, which needs Codex CLI 0.177.0 or later ([models](../../packages/integrations/codex/README.md)). If the user has not named a profile, preview the native choice (`CODEX_HOME` if set, otherwise `~/.codex`):
+## Install
+
+1. Check that you have the Codex CLI, 0.177.0 or later. The specialists for engineering and review run on GPT-6.3 Astra, which needs it. The other requirements are in the [Codex startup guide](../../packages/integrations/codex/README.md).
+2. Install HolyAgent with `npm install -g holyagent@latest`. Then, in a terminal, run `holyagent setup` and choose Codex. To see the plan without writing anything, preview it:
+
+   ```sh
+   holyagent setup codex --non-interactive --dry-run
+   ```
+
+3. If you agree with it, run the same command without `--dry-run`.
+4. Start a new Codex process. If you chose another profile, set `CODEX_HOME` to it first.
+5. In that process, check four things: the plugin, the root text in `AGENTS.md`, the specialist profiles in `agents/`, and whether it can delegate. Setup cannot change a session that is already open.
+
+Setup uses the profile in `--codex-home <absolute-path>`, else `CODEX_HOME`, else `~/.codex` (in your user folder on Windows). It never picks `~/.holyagent/codex` by itself. Pass `--codex-home` to both the preview and the real run.
+
+It leaves Pi, T3 Code and Claude Code alone, and never changes your credentials, sandbox or approvals. The same setup without questions, for a cloud environment's script, is `holyagent setup codex --cloud`.
+
+## If you already have an `AGENTS.md`
+
+Setup keeps your text and adds one marked HolyAgent block, when it can maintain that block safely. In the interactive screen you can choose to replace the file. The original is saved first, and edits you make later are kept.
+
+In a script, setup cannot ask. If it is not clear what to do with your instructions, it fails and writes nothing. `--force` (or `-f`) chooses replacement, with a backup. Try it with `--dry-run` first.
+
+Your delegation settings stay too, unless you choose the repair, or pass `--force`, for two disable keys that older HolyAgent versions wrote. A restriction that setup cannot verify as its own is never changed, and `--force` never skips a check.
+
+## Telemetry
+
+The terminal setup asks three questions once, after you apply. In a script, answer with flags: `--telemetry true|false`, `--telemetry-remote create|<url>|none` and `--telemetry-autosync true|false`. `create` makes a private GitHub repository with `gh`, in the account you are signed in to. A flag you leave out changes nothing. If `gh` is missing or signed out, you get a `!` line with the fix and setup goes on ([Telemetry](../guide/telemetry.md#choosing-at-setup)).
+
+## Repair or review the setup later
+
+Ask Codex to finish, repair or review HolyAgent's setup. The plugin has a `setup` skill for that. It previews first, applies when you ask it to or approve the preview, and tells you to restart Codex. It uses `--force` only when you say so.
+
+## Take HolyAgent out
 
 ```sh
-holyagent setup codex --non-interactive --dry-run
+holyagent settings set codex.enable false --dry-run   # show what would go
+holyagent settings set codex.enable false             # take it out
 ```
 
-The interactive review lists existing root instructions separately from delegation settings. Keep user text by default and add one marked HolyAgent block when it can be maintained safely. Explicit replacement saves the original `AGENTS.md` and preserves later external edits. Existing delegation is kept unless you explicitly choose a repair of the two verified legacy HolyAgent disable keys. An unverified or unrelated restriction is never changed.
+This works on the profile in `CODEX_HOME`, else `~/.codex`. It removes the files in the profile's setup receipt (`holyagent/setup-v1.json`) that have not changed since setup wrote them: `AGENTS.md` (or only the marked block, when the rest is yours), `agents/holyagent-*.toml`, the root-only catalog, `holyagent/marketplace/**` and the receipt. A file you changed stays, with a `~` line.
 
-For scripts, ambiguous existing root instructions fail without writes. `--force` (or `-f`) on `holyagent setup codex` explicitly selects replacement of a conflicting `AGENTS.md` with a recovery backup and authorizes the narrowly scoped legacy delegation repair when verified. It never bypasses validation or changes sandbox, approval or credentials. Combine with `--dry-run` to see the proposed changes without writing. If authorized, apply the same command without `--dry-run`. Pass `--codex-home` on both commands if the user chose a different profile. This route does not configure Pi, T3 Code or Claude Code. Preserve the user's existing profile and settings unless the approved plan says otherwise. Do not change credentials, sandbox or approvals.
+Setup does not record what it wrote to `config.toml`, so the `HOLYAGENT_HOST` entry, the `holyagent-local` marketplace, the plugin and its cache stay, and a `~` line names them. To finish:
 
-Setup also takes three telemetry flags: `--telemetry true|false`, `--telemetry-remote create|<url>|none` (`create` makes a private GitHub repository with `gh` in the signed-in account) and `--telemetry-autosync true|false`. An omitted flag leaves the setting as it is. The terminal setup asks the three choices once after the review applies, and a script passes the flags. A missing or signed-out `gh` prints a `!` line with the fix and never fails setup ([Telemetry](../guide/telemetry.md#choosing-at-setup)).
+1. Remove the plugin and the marketplace with Codex's plugin commands.
+2. Turn Codex off again. The marketplace files go now, because `config.toml` no longer points at them.
 
-The same local marketplace lists four more plugins beside `holyagent`: `design` (the web, mobile, desktop and terminal design checklists and the `dev-server` render target), `iteration` (the `hillclimb` loop), `delivery` (`babysit`, `user-busy` and `version-control`) and `prompting` (`instruction-writing`). They are available, not installed by setup: add one with `codex plugin add design@holyagent-local`. They hold only skills, built from the same GPT-6.2 sources with every mention of the root, specialists, Intents, Assignments and the CLI left out, so they work without HolyAgent's root text, agents or state. The copies inside the `holyagent` plugin keep their orchestration, such as `hillclimb` recording the criteria and the baseline on the Intent. Install either the standalone plugin or `holyagent`, not both, or each skill is listed twice. A Codex session that runs no setup can install the same four plugins from the repository's [public marketplace](#standalone-plugins-without-setup).
+A profile without a receipt is left whole. `holyagent setup codex` turns the integration back on. It has no `--undo`; if you ask the `setup` skill to undo, it names what to remove and removes it only when you say so.
 
-The `holyagent` plugin also ships a `setup` skill, the counterpart of the Claude plugin's. A Codex session loads it when you ask to finish, repair or review HolyAgent's Codex setup, or to undo HolyAgent's Codex settings. It previews `holyagent setup codex --non-interactive --dry-run`, applies the same command without `--dry-run` when you ask for setup or authorize the preview (`--force` only on your explicit choice), and says that Codex needs a restart on the profile. `holyagent setup codex` has no `--undo`, so for an undo the skill names what to remove (the plugin and its `holyagent-local` marketplace through Codex's plugin commands, and the managed block of the profile's `AGENTS.md`) and removes it only when asked.
+## After an upgrade
 
-To take HolyAgent out of the profile from a terminal, turn the integration off: `holyagent settings set codex.enable false` (add `--dry-run` to preview; it works on the profile `CODEX_HOME` names, else `~/.codex`). It removes the files the profile's setup receipt (`holyagent/setup-v1.json`) records, each only while it still has the digest setup wrote: `AGENTS.md` (only the managed block when setup appended it to your own instructions), `agents/holyagent-*.toml`, the root-only catalog, `holyagent/marketplace/**` and the receipt. A file you changed stays with a `~` line. Setup does not record what it writes to `config.toml` (the `HOLYAGENT_HOST` entry, the `holyagent-local` marketplace and plugin) or Codex's plugin cache, so they stay and a `~` line names them; remove the plugin and the marketplace with Codex's plugin commands, then turn Codex off again to take the marketplace files, which stay while `config.toml` registers them. A profile without a receipt is left whole. While Codex is off, `holyagent setup codex` turns the switch back on first and sets the profile up again.
-
-Start a new native Codex process using that profile. Set `CODEX_HOME` before launch if you selected a separate profile. Verify the plugin, the root text in `AGENTS.md`, the specialist profiles in `agents/` and effective delegation separately in the new process. Registration cannot activate an already running session.
-
-An upgrade can move an unchanged, receipt-backed retired marketplace skill to a recovery backup under `holyagent/setup-backups`. The current catalog exposes `babysit` for CI and PR delivery and `hillclimb` for work judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or when the user asks to iterate, which the root text routes to for that work only. Setup refuses to move edited or unowned legacy files. Use the exact new package version for the active plugin cache; do not overwrite a different cache stored under the same version. User skill folders are outside this migration.
+An upgrade can move an old marketplace skill that you never changed to a backup in `holyagent/setup-backups`. It refuses to move files you edited or that HolyAgent did not install, and it leaves your own skill folders alone. The current skills include `babysit`, for CI and delivering pull requests, and `hillclimb`, for work measured over several tries. Use the exact new package version for the plugin's cache, and do not overwrite another cache stored under the same version.
 
 ## Standalone plugins without setup
 
-The repository publishes the four standalone plugins as a Codex marketplace of their own, so they install without HolyAgent, its CLI, its root text or `holyagent setup`. The marketplace is named `holyagent`, apart from the `holyagent-local` marketplace that setup writes, and it does not list the `holyagent` plugin: that one needs setup.
+You can take some of HolyAgent's skills without HolyAgent. They come in four plugins:
 
 | Plugin      | Skills                                                                      |
 | ----------- | --------------------------------------------------------------------------- |
@@ -42,6 +73,12 @@ codex plugin marketplace add davidbasilefilho/holyagent
 codex plugin add design@holyagent
 ```
 
-Start a new Codex session afterwards, because bundled skills load when a session starts. In the Codex CLI, `/plugins` opens the same marketplace in the plugin browser. This unpinned marketplace follows the repository's default branch; pass `--ref` to `codex plugin marketplace add` to pin a Git ref, and run `codex plugin marketplace upgrade holyagent` to refresh it. The plugins hold the same skill copies as the standalone plugins of the local marketplace, with every mention of the root, specialists, Intents, Assignments and the CLI left out. Install each plugin from one marketplace only, and not beside the `holyagent` plugin, or its skills are listed twice.
+Start a new Codex session, because skills load when it starts. In the CLI, `/plugins` opens the same list.
 
-Codex looks for `.agents/plugins/marketplace.json` at the repository root first and for the `.claude-plugin/marketplace.json` that the repository carries for Claude Code only after it (`codex-rs/core-plugins/src/marketplace.rs`), so `codex plugin marketplace add` finds this list, not the Claude one. `mise run build` generates the file and the plugins below `packages/integrations/codex/dist/` from the code that builds the local marketplace, and a test fails when a committed file differs. The plugins sit beside the other generated integrations and apart from `.agents/skills`, which Codex scans for this repository's own skills. The layout follows Codex's [plugin documentation](https://developers.openai.com/plugins/build/plugins) (read on 2026-12-21): a repository marketplace at `.agents/plugins/marketplace.json`, each plugin's `source.path` relative to the repository root, and a root `plugin.json` per plugin with `.codex-plugin/plugin.json` as the compatibility overlay.
+The marketplace follows the repository's default branch. Pass `--ref` when you add it to stay on one Git ref, and run `codex plugin marketplace upgrade holyagent` to refresh it.
+
+These copies do not mention the root, specialists, task records or the CLI, so they work alone. The `holyagent` plugin has its own copies, which do use them. Install one or the other, and each plugin from one marketplace only, or every skill is listed twice.
+
+If you ran `holyagent setup codex`, the same four plugins are also in the `holyagent-local` marketplace, not installed. Add one with `codex plugin add design@holyagent-local`. The `holyagent` plugin is only in that marketplace, because it needs setup.
+
+**For maintainers.** Codex reads `.agents/plugins/marketplace.json` first and the repository's `.claude-plugin/marketplace.json` only after it (`codex-rs/core-plugins/src/marketplace.rs`), so it finds the right list. `mise run build` generates that file and the plugins under `packages/integrations/codex/dist/`, and a test fails when a committed file differs. They are kept apart from `.agents/skills`, which Codex scans for this repository's own skills. The layout follows Codex's [plugin documentation](https://developers.openai.com/plugins/build/plugins) (read on 2026-12-21): each plugin's `source.path` is relative to the repository root, and each has a root `plugin.json`, with `.codex-plugin/plugin.json` for compatibility.

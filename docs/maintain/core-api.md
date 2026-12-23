@@ -1,6 +1,10 @@
-# Shared functional core
+# The shared core
 
-`@holyagent/core` is a private workspace package. Its Node-safe entrypoint exports `makeContext`, `executionConfig`, `loadHolyagentConfig`, `loadConfigWithSource`, `stateDirectory`, and `resolveState`. Import them directly from `@holyagent/core`; none invokes the HolyAgent CLI. For example:
+`@holyagent/core` is the part of HolyAgent that every integration shares. It creates and dispatches work, reads settings and keeps the state. You need this page when you add a host, or change how one calls the core.
+
+Two words appear throughout. An **Intent** is a recorded piece of work, and an **Assignment** is a bounded part of it given to a specialist.
+
+The package is private to this workspace. It runs on Node as well as Bun, and nothing in it calls the HolyAgent CLI. Its operations are Effect values, so you `yield *` them:
 
 ```ts
 const context =
@@ -16,23 +20,76 @@ const context =
 const result = yield * assignment.dispatch(context, draft)
 ```
 
-`makeContext` accepts only trusted host data: working directory, environment, host kind, an authority callback, optional observed workflow-tool exposure, and optional first-pass prompt text assets. It resolves execution settings without creating state. `authorize` receives a `Capability` string on each operation and is called again under the state lock before mutation. Initialization and worktree migration additionally require the trusted `state.initialize` capability, which is rechecked under the relevant locks along with the operation capability. Without it, read operations use a non-mutating view of already available state; it may omit state that has not yet been initialized or migrated. State-writing operations require it when initialization can occur. It must deny unknown or unsupported capabilities and reflect live host revocation. It cannot be constructed from model input, mutable agent names, or the environment alone. The Pi adapter must independently enforce the root launch capability, configuration-enabled lifecycle, model registry and privileged-operation approval gates. For Pi's two first-pass review roles the host must provide their prompt assets; a missing asset fails the dispatch.
+Every operation takes `(context, input)` and returns a structured result or a tagged failure. The CLI does no more than turn flags and stdin into these inputs, and results into text.
 
-`intent` and `assignment` export Effect-returning named operations and each has a `schemas` object containing the corresponding strict Effect schemas. `intent.baseline` records the baseline of an Intent's optional goal, and `intent.update` and `intent.create` take the goal's criteria, additions and assumptions (see [the agent CLI](../guide/agent-cli-output.md#goal)): the core stores each criterion's `text` as given, with `kind` and `threshold` as fields (the CLI's `[kind|threshold]` marker is a flag convention), refuses criteria whose text is the same after the normalization acceptance matches by, and refuses an edit that changes nothing; an Assignment draft may name the goal criteria it `serves`, and its acceptance then carries the support for each. `assignment.start` starts a Ready Assignment as direct work of the root (no brief or launch); it refuses a Reviewer and an Assignment that names `independentFrom`, which an independent specialist judges. `plan`, `status`, `reconcile`, `handoff`, `stateMode` and `stateBranch` use `overviewSchemas` (the last two read a setting or, with a `scope` of `user` or `clone`, write it); `migrate` uses `migrationSchema`. All operations take `(context, input)` and return structured results or tagged failures. The CLI adapter translates parsed flags/stdin into these inputs and renders its existing views. Dispatch returns `{ assignment, directive, briefPath, prompt, agent, launch }`; `launch` contains selected model/effort and, when profiled, ranking diagnostics. Authority is never part of a model-supplied input.
+## What it exports
 
-Handoff is read-only and rejects uncertain state. Initialization and migration recheck authority after preparation and before writes. The host authorization callback is synchronous and must be side-effect-free; migration uses it as a terminal guard after asynchronous checks. Direct `resolveState` callers supplying a custom authorization Effect must also supply a synchronous terminal guard; omission fails before a non-peek state resolution can change state. Cancelled file preparation can finish in the background and remove its private temporary file once the filesystem request settles; cleanup checks the original file identity and retains replacements at the temporary pathname. It cannot publish a target or remove a source. These checks do not provide filesystem isolation against concurrent external changes. Worktree checkout and Git subprocesses remain interruptible. A durable journal records migration before the state branch is updated; a later authorized operation verifies and resumes an interrupted migration. Read-only resolution refuses an unfinished migration, and read-only Core operations check the journal and state branch before and after reading; a read that spans migration fails and can be retried. Migration preserves tracked source files, including their separate staged and unstaged versions, for the user to reconcile; unchanged untracked migrated files can be removed. Conflicting target or source changes stop recovery for inspection. Artifact paths are local and report filenames require a valid Assignment id.
+| Export                                                               | What it is for                                                                                                    |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `makeContext`, `executionConfig`                                     | Build the context every operation takes, and read the execution settings                                          |
+| `loadHolyagentConfig`, `loadConfigWithSource`                        | Read the configuration                                                                                            |
+| `stateDirectory`, `resolveState`                                     | Find the state                                                                                                    |
+| `intent`, `assignment`                                               | The operations on Intents and Assignments. Each has a `schemas` object with the strict Effect schema of its input |
+| `plan`, `status`, `reconcile`, `handoff`, `stateMode`, `stateBranch` | The overview operations, with their inputs in `overviewSchemas`                                                   |
+| `migrate`                                                            | Moves older state, with `migrationSchema`                                                                         |
+| `setup`, `vcs`                                                       | Installation and version control, with strict schemas                                                             |
 
-Configured evidence is a declared allowlist, not proof of live account entitlement. Profile decisions happen in core; Pi profiles use direct agents because the pinned workflow resolver can fall back to another provider. Setup, doctor and VCS have typed Core operations with host-provided services. The interactive screen, lifecycle hooks and browser server remain host adapters. A host must grant only capabilities it can enforce and must supply trusted paths, state and services; these values are never model authority.
+Some behavior is easy to miss:
 
-## Command ownership
+- `assignment.dispatch` returns `{ assignment, directive, briefPath, prompt, agent, launch }`. `launch` holds the selected model and effort, and the ranking diagnostics when the run is profiled.
+- `assignment.start` starts a Ready Assignment as the root's own direct work, with no brief or launch. It refuses a Reviewer and any Assignment that names `independentFrom`, because an independent specialist judges those.
+- `intent.create` and `intent.update` take a goal's criteria, additions and assumptions, and `intent.baseline` records where the goal started ([the agent CLI](../guide/agent-cli-output.md#goal)). A criterion's `text` is stored as given, with `kind` and `threshold` as fields of their own. The `[kind|threshold]` marker belongs to the CLI's flags. Two criteria whose text is the same after normalization are refused, and so is an edit that changes nothing.
+- An Assignment draft may name the goal criteria it `serves`. Accepting it then records the support for each.
+- `stateMode` and `stateBranch` read a setting, or write it when you pass a `scope` of `user` or `clone`.
+- `handoff` only reads, and it refuses state it is not sure of.
 
-| Command family                                                  | Shared operation or boundary                                                                                                                                                                   |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Intent and Assignment lifecycle, briefs and reports             | Core typed operations; CLI and Pi adapt input and output.                                                                                                                                      |
-| Plan, status, reconcile, handoff, state-mode read and migration | Core operations. Pi refuses a state-mode change until the host can provide equivalent approval.                                                                                                |
-| Setup and doctor                                                | Core typed operations perform installation and diagnostics through a Shell service. CLI parses flags, resolves interactive choices and renders the result. Pi native tools do not expose them. |
-| VCS commit, identity and PR                                     | Core typed operations compose message policy, Git/GitHub services and state recording. CLI parses flags and renders results; Pi does not expose these operations.                              |
-| Hooks                                                           | Runtime retains host lifecycle payloads and event handling. The launch hook still uses the shared core domain transition under the state lock, with hook-specific launch validation.           |
-| Browser server                                                  | Long-lived stdio host integration; no generic native adapter.                                                                                                                                  |
+## What a host must provide
 
-The `setup` and `vcs` namespaces expose strict schemas and Effect-returning operations. Setup receives a `Shell` service; VCS receives `Git` and, for pull requests, `GitHub` services and a trusted state adapter. Both use the injectable `FileSystem` service, which defaults to Node filesystem operations when not provided; a trusted state adapter can also supply its own state reader. Node-compatible live services are available, but a host must constrain the working directory, environment, filesystem, process and GitHub access to its own authority. Authorization is checked at each operation boundary; hosts must also enforce revocation and per-effect permissions in their injected services. A capability is not an approval receipt. Native Pi does not expose these operations; hooks, the terminal UI and the stdio browser transport remain runtime-owned.
+`makeContext` accepts only data the host itself trusts: the working directory, the environment, the kind of host, an `authorize` callback, whether a workflow tool was observed, and the first-pass review prompts. Pi must supply the prompts of its two first-pass review roles, and a dispatch fails when one is missing. Making a context resolves settings and creates no state.
+
+**None of this may come from a model.** You cannot build the authority from model input, an agent's name or the environment alone, and no input schema has a field for it.
+
+`authorize` receives the name of a capability and answers whether it is allowed now. Your callback must:
+
+- be synchronous and have no side effects, because migration also uses it as a last check before it writes;
+- deny a capability it does not know or cannot enforce;
+- follow the host when it takes a permission away.
+
+It is asked on every operation, and again under the state lock before anything changes. Creating or migrating state also needs the `state.initialize` capability, which is checked again under the locks. Without it, reads use whatever state exists, and may leave out state that was not created or migrated yet. A write that might have to create state needs it.
+
+A capability is not proof that a person approved something. The Pi adapter must still enforce its own gates: the root launch capability, the configured lifecycle, the model registry and approval of privileged operations. A list of evidence in the configuration is also only an allowlist, and does not prove that an account can use a model.
+
+If you call `resolveState` yourself with a custom authorization Effect, supply a synchronous final check too. Without one, it fails before it can change state.
+
+### Setup and version control
+
+`setup` needs a `Shell` service. `vcs` needs `Git`, a trusted state adapter and, for pull requests, `GitHub`. Both use the `FileSystem` service, which defaults to Node's file operations. The state adapter can bring its own reader.
+
+Live services for Node exist, but the host has to limit their working directory, environment, files, processes and GitHub access to what it is allowed to do. The core checks authority at the start of each operation. Taking it away midway, and permissions for each effect, are up to the services you inject.
+
+## Who owns each command
+
+| Commands                                                            | Where they live                                                                                                                                                          |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Intents, Assignments, briefs and reports                            | Core. The CLI and Pi adapt input and output                                                                                                                              |
+| Plan, status, reconcile, handoff, reading the state mode, migration | Core. Pi refuses to change the state mode until it can ask for an equivalent approval                                                                                    |
+| Setup and doctor                                                    | Core installs and diagnoses through the `Shell` service. The CLI parses flags, asks the interactive questions and prints the result. Pi's native tools do not offer them |
+| Commits, identity and pull requests                                 | Core applies the message rules, talks to Git and GitHub and records state. The CLI parses flags and prints. Pi does not offer them                                       |
+| Hooks                                                               | The runtime reads the host's payloads and handles the events. The launch hook still changes state through the core, under the state lock, with its own checks            |
+| Setup screen and browser server                                     | The runtime. The browser server is a long-lived stdio process, with no generic native adapter                                                                            |
+
+Pi profiles launch agents directly, because the pinned workflow resolver can fall back to another provider. Profile decisions themselves are made in the core.
+
+## If a migration is interrupted
+
+A journal records a migration before the state branch changes. The next operation that has the authority checks it and finishes it. Until then:
+
+- a read-only operation refuses an unfinished migration;
+- a read that overlaps one fails, and you can try it again;
+- a conflicting change to the source or the target stops the recovery, so a person can look.
+
+Migration keeps the source files that Git tracks, staged and unstaged versions apart, for you to reconcile. Migrated files that were untracked and did not change can be removed.
+
+You can cancel an operation while it prepares a file. The preparation may finish in the background and remove its private temporary file, after checking that it is still the same file. It cannot publish a target or remove a source. Git commands and worktree checkouts can be interrupted too.
+
+These checks do not protect against another program changing the files at the same time. Files the core writes stay local, and a report's file name must be a valid Assignment id.
