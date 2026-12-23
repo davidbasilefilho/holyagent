@@ -97,7 +97,7 @@ export function Tr({
         "border-b border-line transition-colors duration-[var(--dur-1)] last:border-b-0 hover:bg-surface-2/70",
         "max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-5 max-sm:gap-y-2 max-sm:px-4 max-sm:py-3.5",
         interactive &&
-          "press relative cursor-pointer hover:bg-surface-2 focus-within:bg-surface-2 active:bg-surface-3 has-[[data-stretch]:focus-visible]:outline-2 has-[[data-stretch]:focus-visible]:-outline-offset-2 has-[[data-stretch]:focus-visible]:outline-accent",
+          "press relative cursor-pointer hover:bg-surface-2 focus-within:bg-surface-2 active:bg-surface-3/60 has-[[data-stretch]:focus-visible]:outline-2 has-[[data-stretch]:focus-visible]:-outline-offset-2 has-[[data-stretch]:focus-visible]:outline-accent",
         selected && "bg-accent/6 hover:bg-accent/10",
         className,
       )}>
