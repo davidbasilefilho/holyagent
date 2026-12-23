@@ -1,71 +1,110 @@
 # Settings
 
-`holyagent settings` reads and changes HolyAgent's own settings, the keys of `~/.holyagent/config.json` (your user file) and `.holyagent/config.json` (the project's). Integration-owned files (Claude Code's `settings.json`, Pi's `settings.json`, T3 Code's settings) belong to those tools and to `holyagent setup`; this command does not touch them.
+`holyagent settings` shows and changes HolyAgent's own settings. They live in two files: `~/.holyagent/config.json`, which is yours, and `.holyagent/config.json`, which belongs to the project.
 
-The same command exists on both CLIs:
+```sh
+holyagent settings list telemetry                  # the keys of one group, with their values
+holyagent settings get telemetry.enable            # one key: value, source, type, default
+holyagent settings set telemetry.enable false      # change it in your file
+holyagent settings unset telemetry.enable          # remove it, so the default applies again
+```
 
-- `holyagent settings` is for you. In a terminal with colour it prints a styled, aligned view; with `--no-tui`, `NO_COLOR`, a pipe or `CI` it prints the same text plain.
-- `holyagent-cli settings` is for the agent. It returns TOON records (the engine's usual output, see [agent-cli-output.md](agent-cli-output.md)).
+| Command                                          | Effect                                                                |
+| ------------------------------------------------ | --------------------------------------------------------------------- |
+| `settings`                                       | The groups of settings, with how many keys each has                   |
+| `settings list` or `settings ls [group\|prefix]` | Every key with its value, where the value comes from and what it does |
+| `settings get <key>`                             | One key in full, with any overrides                                   |
+| `settings set <key> <value> [--project]`         | Change a key in your file, or in the project's with `--project`       |
+| `settings unset <key> [--project]`               | Remove a key from that file, so the next layer or the default applies |
+| `settings help`                                  | How to use the command, which file wins, and every group and key      |
 
-| Command                                          | Effect                                                                                                             |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `settings`                                       | The groups of settings with their key counts                                                                       |
-| `settings list` or `settings ls [group\|prefix]` | Every key by group with its effective value, its source and a one-line description; `ls telemetry` lists one group |
-| `settings get <key>`                             | One key: effective value, source, type, default, overrides, description                                            |
-| `settings set <key> <value> [--project]`         | Change a key in your user file, or in the project's file with `--project`                                          |
-| `settings unset <key> [--project]`               | Remove a key from that file, so the next layer or the default applies again                                        |
-| `settings help`                                  | Usage, the precedence rules and every group and key                                                                |
+These commands do not touch the settings of Claude Code, Pi or T3 Code. Those files belong to the tools themselves and to [`holyagent setup`](usage.md#user-settings).
 
-`list` and `get` take `--integration claude\|pi\|codex`; without it they use the integration the command runs under (`HOLYAGENT_HOST`, which the Claude plugin and the Pi extension set, and `setup codex` sets for the commands Codex runs) and, with none, show the shared values and list each integration's override.
+In a terminal with color you get a styled view. With `--no-tui`, `NO_COLOR`, a pipe or `CI` you get the same text plain. Agents use `holyagent-cli settings`, which returns records in [the CLI's usual format](agent-cli-output.md).
 
-## Keys and groups
+## The groups
 
-A key is a dotted path into the config. The command derives the list, each key's type and its allowed values from the config schema (`packages/core/src/config/schema.ts`), so a key added there is a key here; a test fails for a key without a description or a group. The groups ("menus") are the first word of a key:
+A key is a path with dots, and its first word is the group. The list comes from the config schema (`packages/core/src/config/schema.ts`), so it is always complete.
 
-| Group       | Holds                                                                                                                                                                                                                               |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `general`   | `releaseChannel` (unset), the release the cloud setup lines run as root: `latest` (the default), `dev` or an exact version ([install/claude-code.md](../install/claude-code.md#the-release-channel)); only the user file decides it |
-| `telemetry` | `telemetry.enable` (default `true`), `telemetry.autosync` (default `false`, opt-in), `telemetry.syncInterval` (minutes, default `30`) and `telemetry.machineName` (unset), shared by every integration                              |
-| `claude`    | `claude.enable` (default `true`; `false` takes back what setup recorded, [usage.md](usage.md#turning-an-integration-off)) and Claude Code's telemetry overrides of the shared keys                                                  |
-| `pi`        | `pi.enable` (`false` takes back what setup recorded), `pi.provider(s)`, `pi.profile`, `pi.routes.*`, `pi.features.*`, `pi.codemode.*`, `pi.t3.*`, `pi.autoReview.*` and Pi's overrides                                              |
-| `codex`     | `codex.enable` (default `true`; `false` takes back what setup recorded) and Codex's telemetry overrides of the shared keys                                                                                                          |
-| `vcs`       | `vcs.allowWords`, `vcs.stateMode`, `vcs.stateBranch`                                                                                                                                                                                |
-| `intents`   | `intents.requireShip` (default `false`): whether `intent create` needs a ship timing and `status` marks open Intents without one ([state.md](state.md))                                                                             |
-| `council`   | `council.enable` (default `false`) and `council.members`, the optional use of other integrations' models; only the user file decides both ([Council keys](#council-keys))                                                           |
-| `routing`   | The routing evidence and declared model candidates (`routing.candidates`, `routing.benchmarks`, ... take JSON)                                                                                                                      |
+| Group       | Holds                                                                                                                                                                                               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `general`   | `releaseChannel` (unset): the release the cloud setup lines run, `latest` (the default), `dev` or an exact version ([release channel](../install/claude-code.md#the-release-channel))               |
+| `telemetry` | `telemetry.enable` (default `true`), `telemetry.autosync` (`false`), `telemetry.syncInterval` (`30` minutes) and `telemetry.machineName` (unset), shared by every integration                       |
+| `claude`    | `claude.enable` (default `true`) and Claude Code's own values for the telemetry keys                                                                                                                |
+| `pi`        | `pi.enable` (default `true`), `pi.provider`, `pi.providers`, `pi.profile`, `pi.routes.*`, `pi.features.*`, `pi.codemode.*`, `pi.t3.*`, `pi.autoReview.*` and Pi's own values for the telemetry keys |
+| `codex`     | `codex.enable` (default `true`) and Codex's own values for the telemetry keys                                                                                                                       |
+| `vcs`       | `vcs.allowWords`, `vcs.stateMode` and `vcs.stateBranch`                                                                                                                                             |
+| `intents`   | `intents.requireShip` (default `false`): whether every Intent needs a [ship timing](state.md#when-an-intent-is-meant-to-ship)                                                                       |
+| `council`   | `council.enable` (default `false`) and `council.members`: letting other tools' models help ([below](#council-keys))                                                                                 |
+| `routing`   | The evidence and candidates used to choose models (`routing.candidates`, `routing.benchmarks` and others, as JSON)                                                                                  |
 
-There is no key outside a group today: the shared settings live in their own group (`telemetry`). The full list collapses `pi.routes.*` (one row per role and field) to a single line; `settings ls pi.routes` expands it. `vcs.api` is accepted in a file for older installs and not listed.
+Setting an integration's `enable` to `false` also takes back what setup wrote for it ([Turning an integration off](usage.md#turning-an-integration-off)).
 
-Values are read by type: booleans as `true` or `false`; numbers as whole numbers inside the allowed range; enums as one of the listed words (a word setting that can be switched off, such as `pi.features.web`, also takes `false`); lists as comma-separated words or a JSON array; structured settings as JSON.
+The full list shows `pi.routes.*` as one line, because it has a row for each role and field. `settings ls pi.routes` opens it up. An older `vcs.api` key is still accepted in a file, but not listed.
+
+**Writing values.** Use `true` or `false`, whole numbers, one of the listed words, a comma-separated list or a JSON array, and JSON for structured settings. A word setting that can be switched off, such as `pi.features.web`, also takes `false`.
 
 ## Where a value comes from
 
-1. The project's `.holyagent/config.json` wins over your user file, key by key, and the default fills the rest. `get` and `list` print the source: `default`, `user` or `project`.
-2. Settings that only your user file decides ignore a project value: `telemetry.*`, each integration's `telemetry` override, the whole `council` group and auto-review (`pi.features.autoReview`, `pi.autoReview.*`). A setting you switched off for good in your user file (`pi.enable`, `pi.features.computerUse`, `pi.features.web` as `false`, `pi.t3.deviceAccess`) cannot be turned on by the project; a project can still turn `pi.enable` false for itself. `set --project` refuses both with a hint instead of writing a value that would be ignored.
-3. **An integration's override wins for that integration.** Where an integration section holds a shared key (`claude.telemetry.enable` over `telemetry.enable`), the override applies when that integration is the one in use. `get` then names the key it came from, for example `user, from claude.telemetry.enable`.
+The project's file wins over yours, key by key, and the default fills in the rest. `get` and `list` show which one it was: `default`, `user` or `project`.
+
+Some choices are only yours, so a project's value is ignored:
+
+- `releaseChannel`, everything under `telemetry` and each integration's telemetry values, the whole `council` group, `claude.enable`, `codex.enable`, and auto-review (`pi.features.autoReview`, `pi.autoReview.*`).
+- Anything you switched off for good in your own file: `pi.enable`, `pi.features.computerUse`, `pi.features.web` as `false`, and `pi.t3.deviceAccess`. A project cannot turn these back on. It can still set `pi.enable` to `false` for itself.
+
+`set --project` refuses both kinds with a hint, so you never write a value that would do nothing.
+
+**One integration can differ.** `claude.telemetry.enable` beats `telemetry.enable` when Claude Code is the one in use. `get` then shows the key it came from, for example `user, from claude.telemetry.enable`.
+
+`list` and `get` assume the integration they run under (`HOLYAGENT_HOST`, which the Claude plugin, the Pi extension and Codex setup set). Name another with `--integration claude`, `pi` or `codex`. With none, they show the shared value and list each integration's own.
 
 ## Safety
 
-- `set` and `unset` decode the resulting file with the config's strict schema (unknown keys and invalid values refused) and its merge with the other file before anything is written, then replace the file atomically, only while the file still has the text the change was computed from (a change made meanwhile, by an editor or another command, is read again and kept). A refused change leaves the file as it was. Text from a config file is shown with control characters escaped (`\u{1b}`), so a project file cannot drive your terminal through `get` or `list`. A project file that is, or sits below, a symlink is refused.
-- `holyagent-cli settings set` can change any key. The rule is in the agent's instructions and in the command's help: **a coding agent must have the user's permission before it changes a setting.** Reading needs none. The agent CLI makes the agent quote that permission: `set` and `unset` are refused without `--user-answer "<the user's words>"`, the way `intent snooze` is, and the result shows the answer. `telemetry on` and `telemetry off` change `telemetry.enable`, so the agent CLI asks the same of them. A dry run writes nothing and needs none, and `holyagent settings`, which you run yourself, never asks (it shows an answer you pass). The words are the agent's claim; the command does not check them. Precedence still decides which file a value takes effect from.
+**An agent needs your permission to change a setting.** Reading needs none. `holyagent-cli settings set` and `unset` refuse without `--user-answer "<the user's words>"`, and the result shows those words. `telemetry on` and `telemetry off` ask for the same, because they change a setting. The command records the words and does not check that you said them. A dry run needs none, and `holyagent settings`, which you run yourself, never asks.
+
+**A bad change is never written.** The whole file is checked against the strict schema and merged with the other file first. Unknown keys and invalid values are refused, and the file stays as it was. The write replaces the file in one step, and a change that an editor or another command made meanwhile is read again and kept.
+
+**A project file cannot drive your terminal.** Control characters in its text are shown escaped (`\u{1b}`). A project file that is a symlink, or sits under one, is refused.
 
 ## Council keys
 
-The council is optional and off. With it on, the root can use the models of other integrations you are subscribed to, each run in its own harness on its own subscription, for three roles: `delegate` (does an Assignment's work), `review` (checks work) and `opine` (helps decide direction). A member never becomes root and never dispatches. Nothing runs on another subscription unless you turn the council on. The routing of the host the session runs in is unchanged; the council is a separate list (see [routing.md](routing.md#the-council) and [agent-cli-output.md](agent-cli-output.md#the-council)).
+The council lets the root use the models of other tools you subscribe to, each running in its own tool on its own subscription. It is off, and nothing runs on another subscription, until you turn it on. A member can do work (`delegate`), check work (`review`) or give an opinion (`opine`). It never becomes the root and never hands out work.
+
+```sh
+holyagent settings set council.members '[{"integration":"codex"},{"integration":"pi","roles":["review","opine"]}]'
+holyagent settings set council.enable true
+```
 
 - `council.enable` (default `false`) turns it on.
-- `council.members` (default none) is a JSON list of `{ "integration": "claude" | "pi" | "codex", "roles": [...] }`. `roles` is a non-empty subset of `delegate`, `review` and `opine`, each named once; leaving it out means all three. One integration appears once, and an entry names no model: a member's model is what its integration has configured for the equivalent role. For example `holyagent settings set council.members '[{"integration":"codex"},{"integration":"pi","roles":["review","opine"]}]'`.
+- `council.members` (default none) is a JSON list of `{ "integration": "claude" | "pi" | "codex", "roles": [...] }`, with each integration once. `roles` cannot be empty or repeat a role. Leave it out for all three, except that Pi then gets only `review` and `opine`: Pi has no sandbox, so it takes `delegate` only when you name it.
 
-Only your user file decides both keys, as it does `telemetry.*`: a repository's `.holyagent/config.json` can neither turn the council on nor off nor name its members, a project value is ignored, and `set --project` refuses both keys. A member takes part only while its integration is enabled (`<integration>.enable` is not `false`), logged in and not the integration the session's root runs in. Logins are checked with each integration's own command, run through the Bun Shell in your home directory with no input: `claude auth status` ([Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference), "exits with code 0 if logged in, 1 if not") and `codex login status` ([Codex CLI reference](https://developers.openai.com/codex/cli/reference), "exit with 0 when logged in"), both read on 2026-12-21. Pi has no such command and is asked through `pi auth check --provider <id>` for the provider it has selected, the check Pi's own launch uses, so a Pi on `openai-codex` counts as logged in with a ChatGPT subscription. `holyagent doctor` prints a line for each configured member (`ok` with its roles, or `~` with the reason it is skipped) and `holyagent-cli setup status` reports the skipped ones; a skipped member fails no check, and the council goes on without it.
+An entry names no model. A member uses what its integration has configured for the same kind of work ([routing](routing.md#the-council)).
 
-`setup status` asks the council question once, only while no answer is saved and at least one integration could take part; with none, nothing is asked, and nothing about the council is raised at session start. Answer with `holyagent setup <integration> --council true|false --council-members <list>`, where the list is comma-separated `<integration>[:<role>+<role>]` words such as `codex,pi:review+opine` (it replaces the saved list). The answers are saved in your user file, as `settings set` would write them. A coding agent changes these settings only with your permission, like any other setting.
+Only your own file decides both keys. A project can neither turn the council on or off nor choose its members.
+
+**Who takes part.** A member counts only while its integration is on, signed in, and not the one the session already runs in. HolyAgent checks the sign-in with each tool's own command, run from your home folder with no input:
+
+| Member      | Checked with                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Claude Code | `claude auth status` ([exit 0 when logged in, 1 when not](https://code.claude.com/docs/en/cli-reference))                            |
+| Codex       | `codex login status` ([exit 0 when logged in](https://developers.openai.com/codex/cli/reference))                                    |
+| Pi          | `pi auth check --provider <id>` for its selected provider, so a Pi on `openai-codex` counts as signed in with a ChatGPT subscription |
+
+The two vendor pages were read on 2026-12-21. `holyagent doctor` prints a line per member: `ok` with its roles, or `~` with the reason it is skipped. `holyagent-cli setup status` reports the skipped ones too. A skipped member fails nothing, and the council goes on without it.
+
+**Answering at setup.** `holyagent-cli setup status` raises the question once, and only when at least one other tool could take part. Session start never mentions it. You can also answer with flags: `holyagent setup <integration> --council true|false --council-members <list>`. The list looks like `codex,pi:review+opine`, and it replaces the saved one.
+
+How a member runs, and what each role may touch, is on [the council page](council.md).
 
 ## Telemetry keys
 
-`telemetry.enable` governs recording: a run is recorded only when the effective value for its integration is true, the `HOLYAGENT_TELEMETRY=off` environment variable is not set and the `off` marker an older `telemetry off` left is absent. `holyagent-cli telemetry on|off` now writes this setting (the integration's own override when your file sets one, else the shared key); `telemetry on` also removes an old marker. While a marker is there `settings get` and `list` show `telemetry.enable` as `false` with the marker as the source, and `settings set telemetry.enable true` removes it. See [telemetry.md](telemetry.md).
+HolyAgent records its own runs on your machine. These keys control that, and [Telemetry](telemetry.md) explains the rest.
 
-`telemetry.autosync` is the opt-in for the background sync of recorded runs with the telemetry remote. It is `false` by default: the sync starts in the background only when the effective value for the integration in use is true (`claude.telemetry.autosync` over `telemetry.autosync`, and so on). It runs as one scheduled job per machine, registered with `Bun.cron` and independent of sessions, and a cloud container also syncs at the end of each turn (see [telemetry.md](telemetry.md#background-sync)).
+**`telemetry.enable`** (default `true`) turns recording on or off. A run is recorded only when this value is true for the integration, `HOLYAGENT_TELEMETRY=off` is not set, and no `off` marker from an older version is present. `holyagent-cli telemetry on` and `off` write this setting, or the integration's own one when your file has it. While an old marker exists, `get` and `list` show `false` with the marker as the source. Setting the key to `true`, or running `telemetry on`, removes it.
 
-`telemetry.syncInterval` sets how often that job runs, in minutes (default `30`). It accepts only periods the scheduler fires evenly on every system (1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440) and refuses any other value; a changed value takes effect at the next setup or sync, which registers the job again. Only your user file sets it. `holyagent telemetry sync` works whatever its value. Anyone who relied on the automatic push after `telemetry remote` now turns it on with `holyagent settings set telemetry.autosync true`; `telemetry remote` prints that hint while it is off.
+**`telemetry.autosync`** (default `false`) syncs the recorded runs with your remote [in the background](telemetry.md#background-sync). It runs as one scheduled job per machine, through `Bun.cron` and independent of sessions. A cloud container also syncs at the end of each turn. Setting a remote does not turn it on, so do that with `holyagent settings set telemetry.autosync true`.
 
-`telemetry.machineName` is a readable name for this machine in the shared telemetry repository, so a report can tell a laptop from a desktop. It is optional and unset by default, and the machine is then known by its short random id. It holds letters, digits, space and `._-` (at most 40 characters, starting with a letter or digit) and must not look like a credential (an API key's prefix, a long run of letters and digits); another value is refused. It names the machine, not an integration, so no integration overrides it, and it never defaults to the host name or the user name. Claude Code, Pi and Codex on one computer are the one machine it names: they record under one id, kept beside your user config (see [telemetry.md](telemetry.md#machines)). The name is written to the telemetry repository (and so to the remote) at the next sync; choose one you are willing to share with whoever can read that remote. See [telemetry.md](telemetry.md#machines).
+**`telemetry.syncInterval`** (default `30`) is how many minutes pass between syncs. It accepts only periods that every system's scheduler can repeat evenly: 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440. A change takes effect at the next setup or sync. `holyagent-cli telemetry sync` works at any time.
+
+**`telemetry.machineName`** (unset) is a readable name for this computer in the shared repository, so a report can tell your laptop from your desktop. Without it, the computer appears as a short random id; your host and user names are never used. The name takes letters, digits, spaces and `._-`, up to 40 characters, and starts with a letter or digit. Anything that looks like a credential is refused. Claude Code, Pi and Codex on one computer [share the name](telemetry.md#machines). It reaches the remote at the next sync, so pick one you are willing to show to whoever can read it.

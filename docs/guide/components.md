@@ -1,54 +1,95 @@
-# Components
+# What HolyAgent installs
 
-Start with [INSTALL.md](../../INSTALL.md) for the matching host. HolyAgent maintains the [Claude Code plugin](../install/claude-code.md) and the other integrations independently of their host vendors.
+HolyAgent is a plugin or package for the coding tool you already use, plus a command line that sets it up and checks it. This page lists the pieces, where each one comes from, and what setup and doctor do with them.
 
-HolyAgent has no prerequisite installer. Install Node.js LTS, Bun, Git and the GitHub CLI with your platform's usual installer ([requirements](../install/requirements.md)), then follow the [quickstart](usage.md#install). None of them installs T3 Code, Pi or HolyAgent. If T3 Code runs on Windows and does not launch Pi through WSL, install the backend on Windows.
+To install it, start from [INSTALL.md](../../INSTALL.md) or the [quickstart](usage.md#install).
 
-The Pi package provides HolyAgent's extension, agents and skills. The matching public CLI runs `holyagent setup` to install configured capabilities and write T3 Code's settings, and `holyagent doctor` to check them. Set defaults in `~/.holyagent/config.json` or override them by project ([configuration](../pi/configuration.md#the-user-level-config)).
+| Piece                                               | Who installs it                                                                      |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Node.js, Bun, Git, the GitHub CLI                   | You, with your system's usual installer ([requirements](../install/requirements.md)) |
+| Claude Code, Codex, T3 Code, Pi                     | You, from each vendor                                                                |
+| The [Claude Code plugin](../install/claude-code.md) | You, with two `claude plugin` commands                                               |
+| The Pi package and the `holyagent` commands         | You, with npm, Bun or mise; `holyagent setup pi` registers it with Pi                |
+| ctx7, for looking up documentation                  | `holyagent setup`, unless you already have it                                        |
+| The packages behind Pi's capabilities               | `holyagent setup pi`                                                                 |
+
+HolyAgent has no installer for the things it needs, and it never installs the coding tools themselves. If T3 Code runs on Windows and does not start Pi through WSL, install Pi and HolyAgent on Windows.
+
+Your defaults go in `~/.holyagent/config.json`, and a project can override them ([configuration](../pi/configuration.md#the-user-level-config)).
 
 ## mise, Node, Bun, gh
 
-Node LTS, Bun and `gh` come from each platform's own installer: `apt` on WSL Ubuntu (Node LTS from [NodeSource](https://github.com/nodesource/distributions), `gh` from [GitHub's apt repository](https://github.com/cli/cli/blob/trunk/docs/install_linux.md)), `winget` on Windows, and Bun's [official install script](https://bun.com/install) into `~/.bun` on both. Pi needs Node 22.19 or newer (ctx7 needs 22.13). Put Bun's global bin directory on `PATH`, where `holyagent setup` puts ctx7 ([pi/installation.md](../pi/installation.md#what-setup-and-doctor-do)).
+Use each platform's own installer:
 
-mise is needed only to develop this repository, not to use HolyAgent ([development.md](../maintain/development.md#getting-mise)).
+| Tool     | WSL Ubuntu                                                                                     | Windows                                                       |
+| -------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Node LTS | `apt`, from [NodeSource](https://github.com/nodesource/distributions)                          | `winget`                                                      |
+| `gh`     | `apt`, from [GitHub's repository](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) | `winget`                                                      |
+| Bun      | The [official script](https://bun.com/install), into `~/.bun`                                  | The [official script](https://bun.com/install), into `~/.bun` |
 
-Both the supported T3 Code integration and repository development use stable Bun ([requirements.md](../install/requirements.md#development-toolchain)).
+Pi needs Node 22.19 or newer, and ctx7 needs 22.13. Put Bun's global bin directory on your `PATH`.
 
-## Claude Code
-
-Claude Code is not installed by HolyAgent. Anthropic documents the native installer, Homebrew, WinGet, the Linux package repositories and npm. The plugin is installed with the two `claude plugin` commands in [usage.md](usage.md#install).
+You need mise only to [develop this repository](../maintain/development.md#getting-mise), not to use HolyAgent. Use stable Bun for both ([toolchain](../install/requirements.md#development-toolchain)).
 
 ## Web tools
 
-The readers (`light-reader`, `default-reader` and `heavy-reader`) search with Claude Code's own `WebSearch` and `WebFetch`, so the plugin and the Claude Code setup depend on no connector or account beyond Claude Code itself. The root inherits every MCP server of the session, custom ones too: its agent file has no `tools:` line, and its `disallowedTools:` line lists the built-in tools it must not use, derived in `agents.ts` from one list of built-ins so that a grant and its denial cannot drift. Every specialist lists its `tools:`, so it carries no MCP tool or connector of the session that it does not name. A reader and a writer name only built-ins; a visual agent and an inspector (the read-only visual reviewer) also name the browser and computer-use servers HolyAgent lists and the tool loader for them. A writer that inherited every connector started at about 65k tokens of context against a reader's 30k, on every call; a project's own MCP server is therefore used by the root, not by a writer. Only the readers keep `WebSearch` and `WebFetch`; every other agent, the root included, is denied them and delegates web work, which keeps the tool definitions out of the context and prompt cache of agents that never use them. When a web tool is absent, denied by a `permissions.deny` entry or failing, a reader reports it as a blocker instead of guessing.
+In Claude Code, HolyAgent searches the web with Claude Code's own `WebSearch` and `WebFetch`, so you need no extra connector or account. Only the readers (`light-reader`, `default-reader` and `heavy-reader`) have them. The root and everyone else delegate web work to a reader, which keeps those tools out of the context of agents that never use them. When a web tool is missing, denied or failing, a reader reports it as a blocker and does not guess.
 
-`holyagent setup` never touches `permissions.deny`: a deny of `WebSearch` and `WebFetch` would reach every agent outside HolyAgent and the readers too, so add one yourself only when you route web work through an MCP server of your own. If your settings hold a deny that an earlier version of setup recorded, remove the two entries by hand before using the readers (`holyagent setup --undo` removes them too, together with every other key it recorded in that file). The Pi integration is separate and keeps its own web tools ([pi/extensions.md](../pi/extensions.md#web-tools)).
+Setup never touches `permissions.deny`. A deny of `WebSearch` and `WebFetch` would reach the readers and every agent outside HolyAgent, so add one only if you send web work through an MCP server of your own. If an earlier setup left that deny, remove the two entries by hand before you use the readers, or run `holyagent setup claude --undo`, which also takes back every other key it recorded in that file.
+
+Pi has [its own web tools](../pi/extensions.md#web-tools).
+
+### Your own MCP servers
+
+The root can use every MCP server in your session, yours included. Specialists cannot: each one lists the tools it may use. Readers and writers have only built-in tools. Visual agents and inspectors also have the browser and computer-use servers HolyAgent lists.
+
+The reason is cost. A writer that inherited every connector started at about 65k tokens of context, on every call, against 30k for a reader.
 
 ## Context7 CLI
 
-Context7's CLI is a required dependency for the standard local setup. `holyagent setup` reuses `ctx7` on PATH, in Bun's global bin directory, or in mise. If setup finds no existing installation, it installs the CLI with Bun. An unverified mise inventory does not authorize a duplicate install. For a verified installation outside PATH, setup names its path without changing PATH.
+`ctx7` looks up the current documentation of a library, and a local setup requires it. Setup uses the one you have, from your `PATH`, Bun's global folder, mise, or HolyAgent's own tool folder. If it finds none, it installs one with Bun in HolyAgent's tool folder and tells you the path without changing your `PATH`. If mise may have one but that cannot be verified, setup stops there and does not install a second copy.
 
-Standard local apply verifies the CLI version, a public library lookup and a documentation response in a disposable profile without an account or API key. A denied or unreachable service leaves that check failed. Setup does not run `ctx7 setup`, sign in, install external instructions or modify existing credentials. A preview, an explicit `--skip-ctx7` or a host without authorized access cannot establish anonymous readiness. `holyagent doctor` checks availability only. [Context7 CLI](https://context7.com/docs/clients/cli)
+It then checks the version, one public library lookup and one documentation answer, in a throwaway profile with no account or key. If the service refuses or cannot be reached, that check fails. A preview or `--skip-ctx7` leaves it unchecked.
+
+Setup never runs `ctx7 setup`, signs in, or changes credentials you have. Plain `holyagent doctor` only checks that the command is there. ([Context7 CLI](https://context7.com/docs/clients/cli))
 
 ## What `holyagent setup` and `holyagent doctor` do
 
-`holyagent setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort] [--skip-ctx7]` runs five steps, in this order, each of which checks its own result first:
+Setup runs in steps. Each one looks at what is already there and changes only what is missing. A failed step is reported and the others still run.
 
-- ctx7: the CLI package (above);
-- Pi capabilities: under the same gating as the Pi packages, `--<capability> true|false` (one flag for each entry of the capability registry) writes `pi.features.<key>` to the config of the scope when the value differs, and `--form headless|normal` overrides the headless or normal form detected from the machine; the form decides which packages and settings each capability brings ([pi/configuration.md](../pi/configuration.md#capabilities)). `doctor` prints the form and one line for each capability the config turns on;
-- Pi packages: only when Pi is in use (`HOLYAGENT_HOST=pi` or `pi` on `PATH`) and not in a cloud session. For each package the `config.json` enables in the form in force that neither the global nor the project Pi settings list at its pin, it runs `pi install npm:<name>@<pin>`, and for each package HolyAgent manages (a feature package, `pi-web-kit`, a provider profile package) that the chosen scope's settings list but the config no longer selects and that setup recorded installing, `pi remove npm:<name>`; one setup did not install stays, with a `~` line naming the command to remove it by hand. With `pi.enable` false it removes nothing and says so. `--scope user` works on Pi's global settings and reads your own `~/.holyagent/config.json` only, so the repository you run it in cannot remove a global package; `project` and `local` both work on the project's `.pi/settings.json` with `-l`, in the project directory, which they read for its npm and Pi settings, so run them only in a repository you trust ([pi/installation.md](../pi/installation.md#what-setup-and-doctor-do));
-- Pi tool settings: under the same gating as the Pi packages step, it merges the settings `toolSettings(config)` returns into the files the Pi packages read (codemode mode in Pi's `settings.json`, `subagents.json`, the provider's Moonshot tools file, Billion Context's file), one report line per file. A key is written only where it is unset and differs from the package's own default, and a value you set is never overwritten. `--scope user` writes Pi's global files, `project` and `local` the project's `.pi` folder (Billion Context's setting is user scope only), where a key your global file already sets is left out and a symlinked `.pi` folder or file is refused. A file that is not a JSON object is a failed line and stays untouched ([pi/installation.md](../pi/installation.md#what-setup-and-doctor-do));
-- settings: the missing keys (in the file of `--scope`; without it the user settings, or `.claude/settings.local.json` when that file enables `holyagent@holyagent`, sits in a trusted git work tree and is untracked) among `attribution`, `agent` (`holyagent:holyagent`), `subagentPromptCacheTtl`, `autoCompactWindow` (400000), `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` (`"97"`), `extraKnownMarketplaces` and `enabledPlugins` (the last two left out with `--cloud` or in a claude.ai cloud session, where claude.ai syncs the plugin) (plus `includeGitInstructions: false` only with `--git-instructions apply`, for a user who wants Claude Code's git instructions dropped; they stay in force by default, `--git-instructions keep` writes nothing, either answer is recorded in the setup record, and setup says nothing about the key otherwise; `autoCompactWindow` and the override are written to the project's shared `.claude/settings.json` only with `--compaction apply`, which is recorded like the git answer, while `--compaction keep` records the answer and writes nothing, and unanswered it is a `~` note, never a missing key) are added to `~/.claude/settings.json` (or the file in `CLAUDE_CONFIG_DIR`) for `--scope user`, or to the project's `.claude/settings.json` or `.claude/settings.local.json`, and no value that is already set changes, except that a plain run sets the root's `modelSettings.<model>.effortLevel` (`high` for `claude-opus-5-6`, `claude-opus-5-5` and `claude-fable-5-2`, `xhigh` for `claude-sonnet-5-6` and `claude-sonnet-5-5`, user and local scopes only) over a different value, which `--keep-effort` and `doctor --fix` leave alone, and that the `modelSettings["claude-opus-5-5"].autoCompactWindow: 450000` that earlier versions wrote is removed when the record shows setup added it and it is unchanged ([usage.md](usage.md#user-settings) lists them). When the user settings override HolyAgent's compaction window, the report ends with one `~ compaction:` line that suggests `/autocompact auto all` or `--compaction keep` (which in the user and local scopes records that you keep the larger window, and silences the SessionStart line) ([usage.md](usage.md#user-settings)).
+1. **ctx7**, as above.
+2. **Pi capabilities.** `--<capability> true|false` writes `pi.features.<key>` to the config of the scope. `--form headless|normal` overrides what setup detects about the machine, and the form decides which packages each capability brings ([capabilities](../pi/configuration.md#capabilities)).
+3. **Pi packages.** Setup installs each package your config enables that Pi does not list at its pinned range, with `pi install npm:<name>@<pin>`. It removes one your config no longer selects, with `pi remove npm:<name>`, but only when setup installed it. Any other stays, with a `~` line that names the command.
+4. **Pi tool settings.** Setup writes the settings those packages read, only where a key is unset and differs from the package's default. A file that is not a JSON object is reported and left alone.
+5. **Claude Code settings.** Setup adds the missing [user settings](usage.md#user-settings).
 
-In a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`) ctx7 is installed on the session machine like anywhere else, the Pi steps are skipped and the settings step still runs. Setup does not register the plugin, which the two `claude plugin` commands do, it does not install Pi, and it does not check Bun's build. With `--undo` only the settings change: the keys setup recorded adding are removed from the Claude settings and from the Pi tool settings files (each only while its value still equals what setup wrote), and ctx7 and the Pi packages stay installed.
+Which of these run depends on what you set up. `holyagent setup pi` does the Pi steps and `holyagent setup claude` the Claude Code one. The Pi steps are skipped in a claude.ai cloud session, and `pi.enable` set to `false` removes nothing by itself.
 
-`holyagent doctor [--scope user|project|local] [--fix]` prints one line per check and exits 1 when any fails:
+Setup does not install the Claude Code plugin or Pi. `--undo` takes back only settings, each while it still has the value setup wrote; ctx7 and the Pi packages stay.
 
-- `bun` is on `PATH`;
-- `ctx7` is available on PATH or installed by Bun or mise (a cloud session included, where `--fix` installs it too);
-- the settings of the chosen scope have the required keys `holyagent setup` writes; `includeGitInstructions` is no required key and `doctor` says nothing about it;
-- the Pi checks, run only when Pi is in use (`HOLYAGENT_HOST=pi` or `pi` on `PATH`; never in a cloud session) and `pi.enable` is true: `pi` is on `PATH` at the pinned version or newer, Node.js is 22.19 or newer, the HolyAgent Pi package is listed in Pi's global settings (for `--scope project` and `local`, the project's `.pi/settings.json` counts too), and every package the config of the chosen `--scope` enables is listed in them at its pin. With `pi.enable` false it prints no Pi line. When Pi is in use, a `~ tool settings <file> lacks <keys>` hint follows for each tool settings file that lacks keys, with `holyagent setup` as the fix. When Pi is not in use, one `~ pi: not in use` line is printed and nothing fails. These checks only report, with the install command as the fix, and `--fix` installs none of them ([pi/installation.md](../pi/installation.md#what-setup-and-doctor-do));
+### Scopes on Pi
 
-Without `--scope`, both commands use `user`, or `local` when your `.claude/settings.local.json` enables the plugin, sits in a trusted git work tree and is untracked (an archive that ships its own `.git` omitting the file still counts as untracked); a committed `.claude/settings.json` never selects a scope and only prints a line naming `--scope project` ([usage.md](usage.md#install-scopes)).
+`--scope user` works on Pi's global settings and reads only your own config, so the repository you are in cannot remove a global package. `project` and `local` both work on the project's `.pi/settings.json`, with `-l`, in the project folder. They read its npm and Pi settings, so use them only in a repository you trust.
 
-`--fix` runs the setup steps behind a failing check and checks again; it never installs Bun, Pi, Node.js or the Pi package. The setup skill (`/holyagent:setup`) runs `holyagent setup` from a session: the session-start hook adds one line telling the root to load it before the user's task while `ctx7` or a required key (`agent` included) is missing, and in a claude.ai cloud session that sets no compaction window one more line saying the session compacts at the model's default window ([hooks.md](hooks.md)), and the skill repairs the environment at once and asks nothing about Claude Code's git instructions, which stay in force ([usage.md](usage.md#opinionated-by-design)).
+In a project, a key that your global file already sets is left out, and a `.pi` folder or file that is a symlink is refused. Billion Context's setting exists only at user scope. The details are in [Pi installation](../pi/installation.md#what-setup-and-doctor-do), and the rules for picking a Claude Code scope are in [Install scopes](usage.md#which-scope-a-command-uses).
+
+### Doctor
+
+`holyagent doctor [--scope user|project|local] [--fix]` prints one line per check and exits 1 when any fails.
+
+| Check       | Passes when                                                                                                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun`       | It is on `PATH`                                                                                                                                                                                               |
+| `ctx7`      | It is on `PATH`, or installed by Bun, mise or HolyAgent                                                                                                                                                       |
+| T3 Code, Pi | T3 Code has been opened once. `pi` is on `PATH` at the pinned version or newer, Node.js is 22.19 or newer, the HolyAgent package is in Pi's settings, and so is every package your config enables, at its pin |
+| `settings`  | The settings file of the scope has the keys setup writes                                                                                                                                                      |
+
+There are two doctors, and they look at different things. The one in your terminal expects T3 Code and Pi and does not read Claude Code's settings. The one in the Claude Code plugin, which the agent runs in a session, checks the settings, and looks at Pi only when Pi is in use (`HOLYAGENT_HOST=pi`, or `pi` on `PATH`). Otherwise it prints `~ pi: not in use` and nothing fails. In a cloud session it skips Pi. `pi.enable` set to `false` skips the Pi checks in both.
+
+You also get the form, a line per capability, and a `~ tool settings <file> lacks <keys>` hint for a Pi settings file that is missing something, which fails nothing.
+
+`--fix` runs the setup steps behind a failing check and checks again. It never installs Bun, Pi, Node.js or Pi packages; for those, the line shows the command.
+
+### In a Claude Code session
+
+You rarely run any of this by hand there. When ctx7 or a required key is missing, the [session-start hook](hooks.md) adds a line, and the root runs the setup skill (`/holyagent:setup`) before your task. In a cloud session with no compaction window, another line says that the session compacts at the model's default.

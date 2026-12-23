@@ -1,52 +1,10 @@
 # Development
 
-The contributing rules are in `AGENTS.md`; this page explains the layout and the tooling behind them.
+This page is for working on HolyAgent itself: setting up a clone, finding your way around, running the checks and getting a change released. The rules every change follows are in [AGENTS.md](../../AGENTS.md). This page explains the tools behind them.
 
-## Layout
+## Start here
 
-```text
-packages/
-  runtime/                      shared by every harness
-    src/domain/                 Intents, Assignments, routes, readiness, plan, launch directive
-    src/state/                  records under .holyagent/, the state mode, the state branch and its worktree, the lock, per-clone local state
-    src/cli/                    the runtime CLI: intent, assignment, plan, status, reconcile, state, migrate, hook, setup, doctor
-    src/setup/                  what setup and doctor read and write: Claude Code settings, ctx7, the shell
-    src/vcs/                    the vcs commands (commit, pr, identity)
-    src/prompts/                the first-pass review prompt templates (code-review, security-review): the Pi package ships them and the Pi launcher starts reviewer briefs with them
-    src/instructions/
-      claude-5.5/               a model family: root/, specialist/ (one file per section), shared/ (text the root and the specialists both embed), design-core/, skills/ (the `methods` skill holds how each kind of work is done, one reference each), root-core.ts, guide.md
-      claude-5.6/               the files that differ from claude-5.5/, its base, and its own guide.md; what it lacks is read from the base
-      kimi-k3.1/                the same layout, written to Moonshot's guides
-      gpt-6/                    the same layout, written to OpenAI's GPT-6 guidance
-      requirements/             the requirements, one file for each Markdown file of a family and the same path: what the family file must say
-      families.ts, coverage.ts  the supported families and their bases, and where each family carries each requirement
-      skills.ts                 builds a family's skills for a harness: the materiality and design core embedded, citation comments stripped, a note added
-  integrations/claude/          turns the runtime into the Claude Code plugin
-    build.ts, src/              the generator and the wrapper source
-    tests/
-    dist/                       generated: the built plugins, sibling folders: holyagent/ (the root plugin: .claude-plugin/, settings.json, agents/, skills/<name>/ for every owned skill and setup, hooks/, scripts/), and design/ and iteration/, one plugin per skill category
-  integrations/pi/              turns the runtime into the Pi package
-    build.ts, src/              the generator (generate.ts, agents.ts, files.ts, specialists.ts) and the extension source (extension.ts)
-    tests/
-    dist/                       generated: the built Pi package (package.json, agents/, extensions/, prompts/, scripts/, skills/)
-.claude-plugin/marketplace.json generated; the marketplace entry for the plugin
-.github/                        the CI, publish and release workflows and the tag-release action
-scripts/                        Bun scripts behind the mise tasks: hooks, versions, the dependency updater, PR checks
-scripts/routing-data/           the routing-data scrapers and join (`routing:refresh`, never part of `verify`; docs/maintain/routing-data-refresh.md)
-scripts/pricing/                the API list price refresh (`pricing:refresh`, never part of `verify`; docs/maintain/pricing-refresh.md)
-scripts/benchmark/              the frontend benchmark: the round runner, capture, results viewer, versioned prompt and starter (`mise run benchmark`, never part of `verify`; docs/maintain/benchmark.md)
-scripts/history/                the history metrics: the collector, aggregates and generated overview of merged pull requests (`history:collect` never part of `verify`, `history:render`; docs/maintain/history-metrics.md)
-docs/                           these pages, by reader: install/, guide/, maintain/, reference/ and pi/ (the Pi integration), with an index in docs/README.md
-mise.toml  .oxlintrc.json  .oxfmtrc.json  hk.pkl
-```
-
-A new harness gets its own folder under `packages/integrations/`. It reuses the runtime's domain, state, CLI and instructions and generates its own plugin files.
-
-## Getting mise
-
-Install native mise before installing the development dependencies. The npm wrapper is not used: its Windows binary package is unavailable and its install hook makes `bun i` fail. On Windows, run `winget install --id jdx.mise --exact`; on other systems follow [mise's installation guide](https://mise.jdx.dev/getting-started.html). CI uses `jdx/mise-action`.
-
-`bunx --no-install mise` resolves mise on PATH without downloading the npm wrapper:
+Install [mise](#getting-mise), then run this in a fresh clone:
 
 ```sh
 bunx --no-install mise install
@@ -54,188 +12,104 @@ bun install --frozen-lockfile
 bunx --no-install mise run verify
 ```
 
-`mise install` installs stable Bun and the other pinned system tools at the versions `mise.lock` records ([Dependencies](#dependencies)). Bun 1.5 or later brings the type checker, linter and formatter itself, so `bun install --frozen-lockfile` adds only `eslint-plugin-jsdoc` to them, the one lint plugin `bun lint` loads from `node_modules`. Development installs run the hooks setup only when that plugin and native mise are available; production installs skip it.
+After that, a normal change goes like this:
+
+1. Branch from `dev`, as `<type>/<change>`.
+2. While you work, run the tests your change affects: `mise run test:impact -- --base origin/dev`, or `bun test <files>`.
+3. If you changed the sources of a plugin, run `mise run build` and commit what it generates.
+4. **Done means `mise run verify` passes.** It runs every check and the whole test suite, and changes no file.
+5. Open a pull request against `dev`, with a title like `:wrench: fix(setup): keep the recorded answers` ([titles](#titles)).
+
+Leave no process running behind you. A test that outlives its task holds memory that other work on the machine needs.
+
+## Getting mise
+
+mise installs the tools this repository uses, at the versions `mise.lock` records, and runs its commands. Install it natively. On Windows, run `winget install --id jdx.mise --exact`. Elsewhere, follow [mise's guide](https://mise.jdx.dev/getting-started.html). CI uses `jdx/mise-action`.
+
+Do not use the npm wrapper: its Windows package is not available, and its install hook makes `bun i` fail. `bunx --no-install mise` finds the mise on your PATH and never downloads the wrapper.
+
+Bun 1.5 or later already has the type checker, the linter and the formatter. `bun install --frozen-lockfile` adds only `eslint-plugin-jsdoc` to them, the one lint plugin loaded from `node_modules`.
+
+A development install also sets up the [Git hooks](#git-hooks), through `bun scripts/prepare-dev.ts`. It does so only when `eslint-plugin-jsdoc` and native mise are there, so an install without development dependencies, such as Pi's from a release tag, works without them.
 
 ## Commands
 
-`mise.toml` is the single source of commands. `package.json` scripts and the git hooks delegate to it. Run gates through mise (`bunx --no-install mise run <task>`), which runs them with the Bun `mise.lock` records. The root `package.json` has `check`, `lint` and `fmt` scripts, and since Bun 1.5 a script of the same name wins over the built-in command (`bun check` runs the script, which runs the task), so the tasks call the built-ins with `--no-script`.
-
-| Task                    | Does                                                            |
-| ----------------------- | --------------------------------------------------------------- |
-| `prepare`               | Installs the git hooks; skips outside a git work tree           |
-| `check`                 | `bun check`: type-check the whole project, under the lease      |
-| `lint`                  | `bun lint`: type-aware lint, no fixing, under the lease         |
-| `lint:fix`              | `bun lint --fix`; accepts selected files                        |
-| `fmt`                   | `bun fmt`: format in place; accepts selected files              |
-| `fmt:check`             | `bun fmt --check`                                               |
-| `test`                  | The suite (`test:run`: `bun test --parallel`), under the lease  |
-| `test:impact`           | The tests a change can affect (Testing what a change affects)   |
-| `test:node`             | The `*.node.test.ts` files under Node (Code that runs on Node)  |
-| `build`                 | Generates the Claude plugin and the Pi package                  |
-| `instructions:scaffold` | Adds the requirements tree to every family as empty files       |
-| `bump:patch`            | Raises the root version by a patch, then `build` (Versioning)   |
-| `bump:minor`            | Raises the root version by a minor, then `build` (Versioning)   |
-| `routing:refresh`       | Rebuilds the routing data from the primary sources              |
-| `pricing:refresh`       | Rebuilds the API list price table from the vendors' own pages   |
-| `deps:update`           | Moves every pin to its newest stable release (see Dependencies) |
-| `deps:check`            | Fails when a pin is behind or `mise.lock` is stale              |
-| `verify`                | `check`, `lint`, `fmt:check`, `test` and `test:node`, read-only |
-| `verify:impact`         | `verify` with `test:impact` for `test`: the pull request gate   |
-
-The root `prepare` script is `bun scripts/prepare-dev.ts`, which runs the `prepare` task only when `eslint-plugin-jsdoc` (a dev dependency) and native mise are available, so a consumer install that omits dev dependencies (what Pi runs on a release tag) succeeds without hooks and a development install still installs them.
-
-Done means `mise run verify` passes, the whole suite included; after changing plugin sources, run `mise run build`. `scripts/repo-paths.test.ts` (part of `test`) fails on a tracked path over 120 characters, which overruns Windows MAX_PATH in the marketplace clone, or under `.holyagent/`, which lives on the `holyagent/state` branch.
-
-## Parallel work on one machine
-
-HolyAgent sizes local parallel work to the machine it runs on, automatically. Nothing about the machine is written to a config, a report or the state branch: a number read here is used and dropped, so state that moves between machines never carries one.
-
-**Writer budget.** `assignment dispatch` of a writer reads the machine when it runs (a reader skips the reading, since no budget holds it back): logical cores, free memory, the heavy checks holding the lease, the one-minute load average and the cores the machine keeps busy, measured over a quarter of a second from two samples of the operating system's CPU times (Linux, macOS and Windows alike). The load average lags by about a minute and counts threads waiting on a disk, so it refused light work on a machine that had already gone quiet; the sample sees what the machine is doing now, whoever is doing it (other work trees, builds, other programs).
-
-With the sample, the writers are capped at two per core (a writer mostly waits on the model, so the cores in use, not the writer count, show the load) and by free memory at 1.5 GiB each, and one more starts when at least one core is idle after holding back half a core for each Running writer that started in the last minute, whose load the sample has not seen yet. Where the system gives no CPU times, the older rule applies: the least of half the cores not held by heavy checks, free memory at 1.5 GiB a writer and the cores the load average leaves idle (a system without a load average, such as Windows, then has no load term), and never less than 1.
-
-Only writers count, those this clone dispatched and that are Running; the root's own direct work does not, because whatever it asks of the machine shows in the sample. A dispatch over the budget starts nothing: the Assignment stays Ready in the shared state (a new draft is saved as Ready first, under the id the message names), the command exits 3 with `OverBudget`, and the message gives the limit that applied (the cap per core, memory, or too few idle cores), the readings and what to wait for (a running writer to close, a core to free up, a heavy check to finish or the load to fall), so a session on any machine can dispatch it later by id. A reviewer is never held back, and with no writer Running a dispatch always proceeds. An idle 4-core machine with 15 GiB free takes up to eight writers (five fit with room to spare); a machine whose sample shows fewer than one idle core after the held-back cores refuses the next one, so two writers busy with their gates on 4 cores leave no idle core for a third. When a ready independent item is held over the budget, the root does it directly instead of waiting, and releases it if a writer slot frees first (see the orchestration rules).
-
-**Heavy-check lease.** `holyagent-cli lease run -- <command>` runs a command, such as the full suite, under a lease: it waits for a free slot, runs the command with the terminal of the caller and exits with the command's exit code. The slots are a quarter of the cores, and as many as free memory carries at 2 GiB each, at least one, so a 4-core machine runs one heavy check at a time. A waiter sleeps until a lease changes and polls only on a slow timer, to find a holder that died. The lease is one file per slot in `holyagent-lease-<user>` in the OS temp folder (`TMPDIR`, `TEMP` or `TMP` if set), holding the process id of the holder, which touches it every few seconds. The command runs as the leader of its own process group where the system has one, and a signal that ends `lease run` (SIGINT, SIGTERM, SIGHUP) stops that whole group, removes the lease only if its file still names this process, and exits 130, 143 or 129. A holder killed without a chance to clean up leaves a file that the next contender clears once its process id is gone or its heartbeat is older than 30 seconds. Contenders that find the same stale file queue on a `heavy-<n>.lease.cleanup` lock, and only the one holding it removes the file and creates its own, so at most one of them takes the slot. The `check`, `lint` and `test` tasks run under it (`test` runs `test:run`, the bare suite, once it holds the lease), so `verify` queues its heavy parts behind other work trees' instead of adding to them. The command runs with `HOLYAGENT_LEASE_HELD` set to its lease file, and a `lease run` that finds that variable naming a live lease in the lease folder runs inside the outer lease at once instead of waiting for a second slot (a variable left behind by a lease that ended queues like any other run): wrapping `mise run verify` in `lease run` would otherwise wait forever on a 4-core machine, because its `check`, `lint` and `test` steps would queue for the one slot their own parent holds. A wait is said on stderr as it starts, on the agent CLI too.
-
-**Operator override.** `HOLYAGENT_WRITER_BUDGET=<n>` replaces the derived writer budget for one process, for an operator who knows the machine better; the lease is unaffected. `bun test` sets it to 64 through `bunfig.toml` and `scripts/test-setup.ts`, so tests that dispatch several writers do not depend on how busy the host is; the tests of the budget itself pass their own value.
-
-**Throwaway files and worktrees.** Check or capture scripts, screenshots, logs, scratch builds and extra git worktrees go outside the project tree, in the scratchpad or the system temp area, because the project's lint, tests, build and commits pick up whatever lies inside it. Where the usual sibling folder for a worktree is not writable, the worktree goes in the temp area, never inside the project.
-
-Write targeted checks while you work (`bun test <files>`, or `mise run test:impact -- --base origin/dev` for the tests your change affects) and leave the full suite to `mise run test` or to CI, and leave no background process behind: a check that outlives its task holds memory the budget counted as free.
-
-**Which work tree.** The brief of a dispatched Assignment names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives the ownership paths as absolute paths under it, so a specialist whose session starts in another checkout does not edit it. `assignment dispatch` and `assignment start` take `--work-tree <path>` (`workTree` in the JSON input) for a work tree of the same clone other than the one the command runs in; it is checked against `git worktree list`, the brief, the ownership paths and the writer conflict check use it, and the state, the Intent in use and the brief file still come from the folder the command runs in. A Running writer keeps its work tree's folder next to its key in the clone's local files, so a writer with operational targets, which are absolute paths, is refused when a target lies in the files a Running writer owns in another work tree; where the folder was not recorded the two wait for each other.
-
-## Instruction text
-
-The instruction text is written from requirements. `packages/runtime/src/instructions/requirements/` mirrors every Markdown file of each supported model family (`families.ts` lists them: `claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4` and `glm-5.4`) with the same path, and each file holds the requirements that become the family file, one `- R-ID: text` line each. Ids are unique; a file that a requirement also governs refers to it with a `- See: R-ID` line. `root-core.ts` and `guide.md` are not mirrored. A family may name a base in `FAMILY_BASES`: `claude-5.6` inherits `claude-5.5`, so its folder holds only the files that differ, and `familyFile` and `listFamily` give every reader the family's own file or the base's. A test fails on a file that repeats the base's.
-
-A change starts in `requirements/`. `bunx --no-install mise run instructions:scaffold` then adds every missing folder and file to each family without a base as an empty file, and never overwrites or deletes one with content. The family file is translated from its requirements as the family's `guide.md` directs: `claude-5.5/guide.md` and `claude-5.6/guide.md` list the points of Anthropic's prompting guidance for Claude with their source pages, `kimi-k3.1/guide.md` those of Moonshot's guides for Kimi, the `gpt-6/guide.md` and `gpt-6.2/guide.md` guides document the OpenAI guidance used for their respective families, and `minimax-m4/guide.md` and `glm-5.4/guide.md` those of their vendors. `gpt-6.3/guide.md` holds the GPT-6.3 Astra guidance with no family text of its own, because the `gpt-6.2` text serves GPT-6.3. The `write-skills` skill (`.claude/skills/write-skills/`) holds the skill-text subset of each guide, one file per family, citing the guide's labels. `coverage.ts` names, per family, the file and phrase that carry each requirement, or the code or page that carries one no prompt text can. The tests fail on a family file without a requirements file, a requirements file that neither a family nor its base has a file for, and a requirement that a listed family does not cover. A source cites the guide point a rule follows in an HTML comment (`<!-- K5 -->`), for the people who edit it; every generator removes such comments with `stripCitations` in `skills.ts`, so they never reach a model, leaves code spans, fenced blocks and indented code blocks as written, and keeps only the marker lines `<!-- materiality -->` and `<!-- design-core -->`, which it replaces with shared text. `requirements/` and `guide.md` are not shipped in the plugin, so changing them leaves `dist/` as it is.
-
-## Dependencies
-
-Use a caret range at its compatibility-line boundary (`^X.0.0` for X of 1 or more, `^0.X.0`, or `^0.0.X`), or `workspace:*` for workspace dependencies. `bun.lock` keeps the resulting installs reproducible. Preserve protocol and host contracts, including Pi's `*` host peers. Every version HolyAgent declares or installs is a minimum version, never an exact pin: a floor in the zeroed-caret form for npm packages, a lower-bounded range for PyPI packages and a major or minor prefix for mise tools. A lockfile is not a declaration: `bun.lock` and `mise.lock` record the exact versions those minimums resolved to, and nothing else is pinned. The validator checks manifest dependency fields and catalog values. A constrained peer may use a tilde if an installed package demonstrably requires that narrower range. CI runs the Claude CLI version resolved in the lockfile.
-
-Use the updater, `scripts/update-dependencies.ts`, for routine stable dependency updates. It moves each pin to the newest stable release line (the major, or the minor for a `0.x` project) and the newest stable release within it. For a package, the range it writes comes from the newest stable version that is not deprecated and is no higher than the registry's `latest` dist-tag, so a canary or a version above the publisher's current release is not chosen as the range. The cap covers that range only: `bun update` then resolves the lockfile within it by its own rules and can pick a release above `latest`. The installs run with `--ignore-scripts`, so no package's install script runs during an update; a later plain `bun install` runs the trusted ones, so read the lockfile diff first. Bun refuses a release younger than a day: `bunfig.toml` sets `[install] minimumReleaseAge = 86400` (seconds), so `bun install` and `bun update` resolve only releases the registry published at least a day ago, which gives a malicious release time to be found and pulled. `minimumReleaseAgeExcludes` exempts, by exact name, the `@earendil-works` packages of `bun.lock` (the Pi host and the packages it pins to its own version): the maintainers publish them together, and a name left out would make Bun refuse a young sibling that an exempt package requires by exact version. A new `@earendil-works` package in the lockfile must be added to the list, and a test fails until it is. The updater reads the age and the list from `bunfig.toml`, the one source, and applies the same gate to every npm package (the `package.json` ranges and `pi-packages.json`): it picks the newest stable, non-deprecated release no higher than `latest` that is at least that old by the `time` map of the registry's full packument, unless the package is excluded, so `bun update` never meets a range it cannot satisfy. A release with no `time` entry (or no `time` map) passes, and one whose `time` is not a date `Date.parse` reads is refused, as in Bun; the updater does not repeat Bun's check for a burst of releases just outside the gate, because the range is only a floor and Bun applies that check itself. A package whose releases are all too young fails the update with the registry's name.
-
-The pins:
-
-- the external GitHub Actions in `.github/`: the tag becomes its full commit SHA, and the `# vX.Y.Z` comment follows;
-- the mise tools in `mise.toml` that carry a version (`bun` and `hk`; `node = "lts"` is a channel and stays), each written as a major prefix (`"1"`; a minor prefix such as `"0.5"` for a `0.x` tool) of the newest stable tag of its GitHub repository, which mise resolves to the newest release inside it. `hk.pkl` imports its schema from a Pkl package URL that cannot hold a range, so that one exact version stays and the updater moves it as `hk (Pkl schema)`;
-- the npm CLI that `.github/workflows/pr.yml` downloads for the preview tags (`NPM_CLI_VERSION`), exact because the job compares the archive with one checksum (`NPM_CLI_SHA512`): the updater writes the newest stable release and the sha512 the registry publishes for it together, and fails rather than move one alone. After a new major, check that its `engines.node` accepts the Node of `mise.lock`, which runs it;
-- the minimum-version ranges in `packages/core/src/config/pi-packages.json` (the provider, the reused extensions, and the npm MCP server of the `browser-use` capability, opencode browse `@opencode/browse`, which Pi does not install: it runs with `npx`, with the public npm registry passed explicitly), each a zeroed caret (`^X.0.0`, `^0.X.0`, `^0.0.X`) of the newest stable, non-deprecated release no higher than the registry's `latest`, never moved down. Pi's package manager takes a range in `pi install npm:<name>@<range>`, so setup installs and lists the sources through `piPackageSource`. A command line passes the caret as its floor without the `^` (`2`, `0.6`, `0.0.5`: `commandSpecifier` in `packages/core/src/config/version-range.ts`), because `cmd.exe` treats `^` as an escape, and means the same range. A loaded or listed package is accepted when its source names the range, that floor or any exact release inside the range (`piPackageSourceMatches`, `inRange`). The Pi host used for development and tests, `@earendil-works/pi-coding-agent` (a caret-range `devDependency` of `packages/integrations/pi`), is not in that table: it moves with `bun.lock` when the updater's `bun update --recursive` runs (the workspace's `devDependencies` are only reached recursively), within its caret range, and a user's own Pi install is theirs. No code compares Pi's version with an exact value: the extension asks the host for the features it needs (`packages/integrations/pi/src/host-features.ts`) and stays off where one is missing, so a newer Pi needs no edit unless its events change, which the fixtures catch. The updater does not re-record the CI fixtures, so a move of the host or of a Pi pin shows up as a failing replay until they are re-recorded ([Re-recording the Pi fixtures](#re-recording-the-pi-fixtures));
-- the PyPI ranges in `packages/core/src/config/pypi-packages.json` (browser-use, the headless form's MCP server, which `uvx` runs with `--no-config` and the public PyPI index passed explicitly), each the lower-bounded pair of the same caret boundaries (`>=1.0.0,<2.0.0`, `>=0.0.5,<0.0.6`; `~=` cannot express `0.0.X`) of the newest stable release of the project's PyPI JSON API (`https://pypi.org/pypi/<name>/json`) that has a file nobody yanked, never a prerelease, a post release or a yanked one, and never moved down;
-- the ranges of every `package.json` (the root and the workspace packages, never `node_modules`), followed by `bun update` and `bun install` for the lockfile.
-
-`mise.lock` is mise's own lockfile, enabled by `lockfile = true` in the `[settings]` of `mise.toml`, which keeps its prefixes (`lts`, `1`, `2`). It records the version each `[tools]` request resolved to, with the download URL and checksum for each platform of `lockfile_platforms`: `linux-x64`, `macos-arm64` and `windows-x64`, the runners of CI. That setting is the one list of platforms, and the updater passes it to `mise lock` explicitly, because mise adds the current platform to the setting's list and the file would then depend on the machine that wrote it. `jdx/mise-action` adds `--locked` to its install when `mise.lock` exists, so a request without a locked version, or a platform without an entry, fails the job at the install; add a platform that CI starts to run on to the list. A machine on another platform (such as `linux-arm64`) has its entries added by `mise install`: keep them out of the commit. `mise run deps:update` runs `mise lock --bump` after it writes `mise.toml`, which moves every tool to the newest release its prefix allows (`lts` included), as `bun update` does for `bun.lock`. `mise run deps:check` runs `mise lock --check`, which reads only the lockfile and needs no network, and fails when a locked install would reject it, as it does after a hand edit of a prefix in `mise.toml` without the updater.
-
-The commit permalinks in `docs/pi/` are research references and stay as written. Tags and commits are read with `git ls-remote`, package releases from the npm registry, PyPI releases from the PyPI JSON API. A `uses:` line the updater cannot read (no commit SHA, or a comment other than `# vX.Y.Z`) is listed as skipped, as is a mise tool it has no source for. Every download and file is read and checked before the first file is written; a failure of `bun update` after that leaves the tree half moved, so revert it with git and run the updater again. `mise run deps:update -- --dry-run` prints `current -> next` for every pin and writes nothing, `mise run deps:update` applies the moves, and `mise run deps:check` exits non-zero when a pin is behind or `mise.lock` is stale. After an update, run `mise run build` and `mise run verify`; a pin whose update breaks a gate is fixed in code or reverted and reported, not left half-moved.
-
-### Re-recording the Pi fixtures
-
-`packages/integrations/pi/tests/contract.test.ts` pins the Pi events the integration consumes (the JSON-mode run stream with `agent_settled` and the tool execution events, the extension's `session_start`, `before_agent_start`, `message_end`, `tool_call`, `session_compact` and `session_shutdown` events, and the `extension_ui_request` messages of RPC mode) to the Pi host version the fixtures were recorded for. The fixtures are JSONL files in `packages/integrations/pi/tests/fixtures/`, each starting with a header line that names the Pi package and version. They are not recorded from a Pi run: `fixtures/record.ts` builds every event from Pi's exported types with `satisfies`, so `mise run check` fails when an update renames or retypes a field the event spells out. The `before_agent_start` and `session_compact` events are written against a `Pick` of their type, so only the picked fields are covered. Each group is checked differently:
-
-- The `extension-events` fixture runs through the extension's own handlers, where `message_end` reaches `failedFinalMessage`.
-- The JSON-mode run streams (ending in `agent_settled`, with the tool execution events) are read through `failedFinalMessage` and `assignmentStatusOf` by a reader local to the test, because the real reader lives in `@tintinweb/pi-subagents`; the test checks the outcome and Assignment status that reader's result implies.
-- The `extension_ui_request` messages of RPC mode are pinned by type and field shape only, because the extension has no UI consumer yet.
-
-Nothing starts Pi.
-
-`mise run deps:update` can move the host with `bun.lock`, and then the contract test fails with a message that says to re-record. To record again:
-
-1. Run `bun packages/integrations/pi/tests/fixtures/record.ts`. It writes every file for the installed host's version.
-2. Read the diff of `packages/integrations/pi/tests/fixtures/`. Only the version in the headers should move; any other change is an event Pi changed.
-3. Run `mise run check` and `mise run test`. A type error in `record.ts`, or a failing consumer assertion, is a change in Pi that the integration must be adapted to, which is a code change and not a re-record. Edit `record.ts` to the new Pi types first, then record.
-
-The test also fails when a fixture file differs from what `record.ts` writes, so do not edit the JSONL by hand.
-
-`packages/integrations/pi/tests/t3-rpc.test.ts` replays the traffic of T3 Code driving `pi --mode rpc`, from the JSONL files in `packages/integrations/pi/tests/fixtures/t3/`. They are synthesized, not recorded from T3: each header says `synthesized` and lists its sources (T3's `buildPiRpcLaunch` and Pi adapter, Pi's RPC types, `@tintinweb/pi-subagents`' new-turn trigger), and the Pi messages are built with `satisfies` on Pi's exported RPC types like the fixtures above. The test runs the real extension (`createExtension`) in RPC mode with the T3 environment (`T3_PI_RUNTIME_MODE` at each access mode, `T3_MCP_URL`), feeds it the session events of the fixtures and records every `ctx.ui` member it reads through a proxy, so an alias or a destructuring is caught too: only `select`, `confirm`, `input`, `editor`, `notify` and `setStatus`, the methods T3 renders, may be touched, and below Full access the one call is the `setStatus` warning; a planted `setWidget`, `custom` or `setTitle` call proves the recording catches a stray one. The fixtures themselves are pinned for their header, their staleness against the installed Pi, the T3 launch (`T3_PI_RUNTIME_MODE`, `T3_MCP_URL` and the injected bridge) and the shape of the `extension_ui_request` and `extension_ui_response` messages; those checks read the files back and say nothing about the extension. The late-completion fixture (a specialist's notice after `agent_settled` opening a new root turn) documents an assumed turn behaviour and is not a regression test: it needs `@tintinweb/pi-subagents` and T3 Code, which the tests do not run, so a change in either would not fail it. After `mise run deps:update` moves Pi, run `bun packages/integrations/pi/tests/fixtures/t3/record.ts` as well, and read the diff of `fixtures/t3/` the same way; `fixtures/record.ts` does not write these files.
-
-## Lint and format rules
-
-Lint rules live in `.oxlintrc.json`, formatting in `.oxfmtrc.json`, and compiler settings in `tsconfig.json`. Bun reads all three itself: `bun lint` takes the Oxlint config format and runs its type-aware rules without another backend, `bun fmt` takes the Oxfmt options, and `bun check` reports the same errors as TypeScript 7.1's `tsc` for the entire project, including paths skipped by the linter. `bun lint --doctor` and `bun fmt --doctor` show what runs natively; `scripts/lint.test.ts` checks that the rules below still fire.
-
-- **Type-aware lint with zero warnings** (`typeAware: true`, `maxWarnings: 0`). The `correctness` category is an error. `consistent-type-imports`, `no-floating-promises` and `no-misused-promises` catch errors the type-checker accepts, such as a dropped promise.
-- **Effect enforcement.** In `packages/runtime/src` the lint forbids `async` and `await`, `new Promise`, `try`/`catch` and `Promise` statics (the last two with the native `no-restricted-syntax` rule). Failures there are tagged Effect errors and effects are composed with Effect; `Effect.runPromise` is for integration boundaries only. One error model keeps failures typed and visible in signatures, and keeps the runtime's behavior testable without exceptions. The generators (`packages/integrations/claude` and `packages/integrations/pi`) are outside the override and use plain async code.
-- **One way to start a process.** Runtime and CLI source starts a process through `spawnProcess` or `spawnProcessSync` (`packages/core/src/platform/process.ts`), which take `Bun.spawn` on Bun and `child_process` on Node (`runCommand` there is the Bun Shell on Bun), so the code also runs on the Node fallback; scripts and tests use the Bun Shell `$` from `bun`. The lint bans a `node:child_process` or `child_process` import (`no-restricted-imports`), an import of `spawn` or `spawnSync` from `bun` (the same rule, by name), a `require` of `node:child_process` or `child_process` (`no-restricted-modules`) and `Bun.spawn` or `Bun.spawnSync` (`no-restricted-properties`) everywhere, and a last `overrides` entry in `.oxlintrc.json` turns both off for the files that must spawn directly: the wrapper itself, the Node-stream and Windows-only (`execFile`) sites, and tests that need a process handle, streams or a one-shot spawn. `scripts/source-policy.test.ts` lists each of those files with its count of direct uses and the reason, and fails when the override and the list differ or a count changes, so the list only shrinks: a new file that spawns directly fails the lint, and a file converted to the Bun Shell leaves both lists. The lint reads names and scopes, not what a value is, so a gap stays: a `require` through an alias or `createRequire`, `process.binding`, `Bun` reached through `globalThis.Bun` or held in another variable, and a spawn function passed around by value are not seen. The ban stops the slip, not a deliberate way around it, and a review reads the rest.
-- **JSDoc on the public API.** `jsdoc-js/require-jsdoc` covers exported functions, classes, methods, interfaces, type aliases, enums and exported variables, and the formatter keeps JSDoc tidy (`jsdoc = true`). Bun has no native `require-jsdoc`, so `bun lint` runs it from the installed `eslint-plugin-jsdoc` as a JavaScript plugin, the one rule that does not run natively. Skills open their description with the situation, so a model can tell when to load them.
-- **TypeScript 7.1 and ES2026.** `tsconfig.json` targets `ES2026`, the target and library TypeScript 7.1 made stable, rather than `ESNext`, which also admits proposals no runtime ships. Bun has the whole ES2026 library, but Node 22.13, the oldest Node of the fallback, lacks most of it (`Math.sumPrecise`, `Error.isError`, `Map.getOrInsert`, `Uint8Array.toHex`, `Iterator.concat` and the rest), so [The check](#code-that-runs-on-node) refuses those in code that runs on Node; code that runs only on Bun, such as the repository scripts, may use them.
-- **Formatting.** No semicolons, 100 columns, `sortImports` and `sortPackageJson` so imports and `package.json` keys have one order and diffs carry no reordering noise. `bracketSameLine` keeps the closing `>` of a multi-line tag on its last attribute line. The maintainer requested these three options; the repository has no JSX yet, so `bracketSameLine` only fixes the style for later UI code.
-
-## Git hooks
-
-The `hk` major in `mise.toml` comes from mise's registry. Run `mise install` before `bun install --frozen-lockfile`; the development prepare task runs `hk install --mise` for this clone only. No system hk or global Git hooks are needed.
-
-`hk.pkl` runs lint and format in order on staged paths. It saves unstaged work during pre-commit and restores it afterward, and stages the fixes. A failing step blocks its dependents and the commit. A build then stages exactly the generated Claude, Codex marketplace and Pi files, including deletions. If the root `package.json` is staged, the hook also stages the workspace version copies and `bun.lock`; otherwise it leaves those files alone. The separate `commit-msg` hook applies the same message rules as `holyagent-cli vcs commit`, then a second step checks the first line against the [title grammar](#branches-ci-and-releases) with `scripts/commit-title.ts`.
-
-**Existing clones.** If prepare reports old Lefthook launchers, use `git rev-parse --path-format=absolute --git-path hooks` to find them. Back up the old `pre-commit` and `commit-msg` launchers rather than deleting them, then run `mise run prepare`. The installer never forces replacement of custom hooks or changes `core.hooksPath`. Keep a separate clone if you regularly switch between this setup and older worktrees that still depend on the shared Lefthook launchers.
-
-## The generated plugin
-
-`mise run build` runs `packages/integrations/claude/build.ts`. It removes the generated paths (`GENERATED_PATHS` in `src/generate.ts`: the root `.claude-plugin/marketplace.json` and the built plugins in `packages/integrations/claude/dist/`, each a sibling folder: `holyagent/` for the root plugin and one folder per skill category) and writes them again from:
-
-- `packages/runtime/src/instructions/claude-5.6/` over its base `claude-5.5/`: an agent's text comes from the family of the model it runs (`familyOfModel` in `src/files.ts`: 5.6 for opus and sonnet, 5.5 for haiku, which no tier runs now), and the skills, the hooks and the session texts have one copy for every agent, in the root's family. It builds the root agent (the body of `agents/holyagent.md` is the files of `root/` joined in the order of `ROOT_SECTIONS`), and the ten base agents (the files of `specialist/` in the order of `SPECIALIST_SECTIONS`, then, by the capability of the agent, `CONDITIONAL_SECTIONS`: `writers.md` for the agents that edit, `merge-ready.md` and `code-quality.md` for every agent but a light reader or an inspector, `interface-inspection.md` for the visual agents and the inspectors; the method of a kind of work is a reference of the `methods` skill, not agent text, and the brief names the ones of its role by path from `ROLE_METHODS` in `packages/core/src/domain/methods.ts`), and the skills of its own (one folder each under `skills/`, listed in [usage.md](../guide/usage.md#how-a-session-works); the four platform design skills carry the shared `design-core/core.md`, and `shared/materiality.md` replaces its marker line in the design core, the root visual-work instructions and `specialist/interface-inspection.md`); what an agent kind always needs is fixed text, not a skill. `shared/precedence.md` (the order of precedence) and `shared/writing.md` (how replies, reports, docs, commands and tool calls are written to be read) are in the root core and every specialist, `shared/records.md` (what Intents, Assignments, reports and evidence hold: the state is shared and may be public, so portable task content) follows the root core and is in every specialist, `shared/search.md` (how to search, with the shell fallback) is a root section and in every specialist, and `shared/history-rules.md` is in the root prompt;
-- the route table in `packages/runtime/src/domain/route.ts` (model, effort and tools of each agent) and `packages/integrations/claude/src/agents.ts` (how each agent is assembled);
-- `packages/integrations/claude/src/setup-skill.md`, the `/holyagent:setup` skill, which the model loads when SessionStart reports setup incomplete (the plugin ships no legacy `commands/` entry), and, for each category in `SKILL_CATEGORIES`, a plugin of its own under `dist/<category>/` holding the skills whose `standalone` names it, with a marketplace entry (see [owned-skills.md](owned-skills.md#standalone-skills)). The skills of the family are native plugin skills of the root plugin, `dist/holyagent/skills/<name>/SKILL.md`, and the build ends with `verifyClaudeDistribution` (`src/distribution.ts`), which fails when a skill file is missing, misplaced or left over, when a plugin folder holds another plugin's `.claude-plugin/`, or when a file sits outside every plugin folder;
-- `packages/integrations/claude/src/wrapper.sh` and `empty-bunfig.toml`;
-- `packages/runtime/src/cli/main.ts`, bundled for Bun into `scripts/holyagent.js`, `packages/runtime/src/cli/hook-main.ts` into `scripts/hook.js` (the hook commands alone), `packages/runtime/src/cli/agent-main.ts` into `scripts/holyagent-cli.js` (the agent commands alone), `root-rules-main.ts` into `scripts/root-rules.js`, `cloud-gate.ts` into `scripts/cloud-gate.js` and `destructive-git-main.ts` into `scripts/destructive-git-hook.js`; each entry names the commands of its surface in a `Profile` of `engine.ts` and loads no more;
-- the hook table in `generate.ts`, and the version from `packages/integrations/claude/package.json`, which the build first syncs from the root `package.json` (see Versioning).
-
-The same check runs for the Pi package, for the Pi standalone skills package (`verifyPiStandaloneDistribution`) and, on the Codex payloads, in `packages/runtime/scripts/codex-repository-skills.ts`; the shared comparison is `packages/runtime/src/instructions/distribution.ts`, and `packages/runtime/tests/distribution.test.ts` shows it failing on each kind of fault.
-
-Every agent prompt is split into one file per section, and the order of the sections is fixed in `src/agents.ts`, not by file name; the sync test fails when a file in `root/` or `specialist/` is not assembled or an assembled file is missing, or a `roles/` folder is left. The core of the root rules, which the SessionStart hook injects when the root is not the main thread, is the files named in `ROOT_CORE_FILES` (`root-core.ts`). The root's situational detail is in the root-internal skills `orchestration`, `version-control` and `asking-questions` (`skills/<name>/SKILL.md` of each family), which ship to the root of every harness and never to a specialist; the root text says when to load each.
-
-For how a rebuilt plugin reaches a session, see the Updates paragraph in [usage.md](../guide/usage.md#install).
-
-Do not edit generated files; each carries a note naming its source. The lint and format configs (`.oxlintrc.json`, `.oxfmtrc.json`) list them so the formatter leaves them as built.
-
-`packages/integrations/claude/tests/plugin.test.ts` is the sync test: every committed generated file equals a fresh build byte for byte, the generated paths hold nothing the build does not make, the build is deterministic, the wrapper is the one executable file, and the commit hook stages exactly `GENERATED_PATHS`. Other tests there cover the hooks (the `Workflow` hook's allowed and refused scripts among them) and the plugin manifest.
-
-## The generated Codex payloads
-
-`mise run build` starts with `packages/runtime/scripts/codex-repository-skills.ts`, which writes two payloads from the GPT-6.2 sources: `packages/runtime/src/setup/codex/catalog.generated.json`, the skills of the native `holyagent` plugin (`skillFiles` with the Codex host option), and `standalone.generated.json` beside it, the standalone skills of each category (`standaloneSkillFiles`, with the HolyAgent-only blocks dropped and the leak check run), as `<category>/skills/<name>/SKILL.md`. `codexMarketplaceFiles` in `src/setup/codex/assets.ts` builds the local marketplace from them: the `holyagent` plugin first, then one plugin per category of `SKILL_CATEGORIES` (`design`, `iteration`, `delivery` and `prompting`), each a `.codex-plugin/plugin.json` and its skills. The `holyagent` plugin also holds the `setup` skill (`CODEX_SETUP_SKILL`, from `src/setup/codex/setup-skill.md`), which is not part of the generated payload. Setup installs only `holyagent`; the category plugins are listed as available (`codex plugin add design@holyagent-local`) and carry no root text, agents or CLI. Every manifest takes its `version` from the root `package.json` when the module loads, so no copy needs syncing. `codexHolyAgentOnlyMarketplaceFiles` is the one-plugin layout earlier releases shipped, which setup still recognizes when it adopts an earlier profile.
-
-`mise run build` then runs `packages/integrations/codex/build.ts`, which publishes the category plugins without `holyagent`: `codexPublicMarketplaceFiles` (the same `src/setup/codex/assets.ts`, sharing `standalonePluginFiles` with `codexMarketplaceFiles`, so the two marketplaces cannot drift) gives the marketplace `holyagent` at `.agents/plugins/marketplace.json`, the file Codex reads at the root of a Git marketplace before `.claude-plugin/marketplace.json`, and one plugin per category in `packages/integrations/codex/dist/<category>/`: a portable `plugin.json` (the Agent Plugins manifest Codex prefers for a new package), the `.codex-plugin/plugin.json` overlay of the local marketplace for the display name and for older Codex builds, and the skills. The marketplace name differs from `holyagent-local`, so Codex keeps the two apart. The build removes only `CODEX_PUBLIC_PATHS` (the marketplace file and `dist/`), never `.agents/skills`, the symlink to `.claude/skills` that Codex scans for this repository's own skills, and the `check` job still tests that link. `packages/integrations/codex/tests/marketplace.test.ts` is its sync test: every committed file equals the generator's output, the generated paths hold nothing the build does not make, the plugins carry the local marketplace's files, and the commit hook stages exactly `CODEX_PUBLIC_PATHS`.
-
-The same script writes the Codex instruction text to `packages/runtime/src/setup/codex/instructions/` (`root.md`, and one `<agent>.md` for each specialist), from `codexInstructionFiles` in `packages/integrations/codex/src/instructions.ts`. That module takes the GPT-6.2 root sections in Pi's order (`PI_ROOT_SECTIONS`) and the specialist prompt the Claude generator builds (`specialistFiles`), then applies the Codex edits: each one replaces exactly one passage that names a control Codex lacks, and the build fails when a family file changes so that an edit no longer matches, or when an edit table names a root file or agent that no longer exists. A Codex profile restricts no tool, so every read-only role's text also gets the sentence "Inspect and report without editing project files." The root text leaves out the Visual work and Shared render target sections, which the native `dev-server` skill carries. `src/setup/codex/instructions.ts` embeds the files as `CODEX_ROOT_TEXT` for the profile's `AGENTS.md` and `codexSpecialistInstructions` for each role's `developer_instructions`. A test compares the files with a fresh assembly, so a family change that was not rebuilt fails.
-
-## The generated Pi standalone package
-
-`mise run build` also writes `packages/integrations/pi/dist-standalone/` (`generateStandalone` in `packages/integrations/pi/src/standalone.ts`, called by the same `build.ts`): a `package.json` named `pi-holyagent-skills` and the standalone skills of the Pi family (`PI_FAMILY`), below `skills/<name>/` (`SKILL.md` and any `references/*.md`). Its manifest has the `pi-package` keyword and `pi: { skills: ["./skills"] }`, with no extension, agent, prompt, `bin` or dependency, so `pi install npm:pi-holyagent-skills` adds the skills and nothing of HolyAgent. With no extension to choose a family from the model, it carries one family's text. Its version is the Pi integration's copy of the root version, synced like the other packages. The release workflow packs and publishes it with `holyagent` at the same version (see [npm-publishing.md](npm-publishing.md)); `packages/integrations/pi/tests/standalone.test.ts` checks it against its sources.
-
-## Code that runs on Node
-
-Bun is the runtime of HolyAgent and its fastest path; Node is the fallback where Pi or Codex runs HolyAgent on a machine without Bun. The code that must also run on Node is everything the Pi package starts: the Pi extension (`packages/integrations/pi/src/extension.ts`), the Node launchers (`launcher.js`, `public-bin.js`, `agent-bin.js`), and the bundles they and the extension start, `holyagent.js` (`hooks/pi-entry.ts`), `holyagent-public.js` (`hooks/pi-public-entry.ts`), `holyagent-cli.js` (`hooks/pi-agent-entry.ts`, which Codex runs through the npm `holyagent-cli` bin) and `just-bash.js` (`pi/bash/entry.ts`), with every module they import. `NODE_ENTRIES` in `scripts/node-runtime.ts` lists these entries. The Claude plugin runs on Bun only. Under Node the setup screen (OpenTUI) is unavailable, so `setup` and `help` answer in plain lines, the cloud sync loop and the `Bun.cron` job are refused with a message that names Bun (their launcher is a Bun script), and ctx7 is not installed (it is installed with Bun). Node 22.13 or later runs the fallback (`NODE_FLOOR` in `launcher.js`, the package's `engines`): the runtime layer uses `fs.globSync`, `path.matchesGlob`, `zlib.crc32` and `module.stripTypeScriptTypes`, and the launcher says so in a message when it would otherwise start an older Node. Codex `config.toml` is read with `smol-toml` (a dependency of `packages/core`), loaded only on Node, so Bun keeps `Bun.TOML`.
-
-**The runtime layer.** That code reaches Bun's APIs (`Bun.file`, `Bun.write`, `Bun.spawn`, the Bun Shell `$`, `Bun.which`, `Bun.CryptoHasher`, `Bun.Glob`, `Bun.semver`, `Bun.TOML`, `Bun.Transpiler`, `Bun.main`, `import.meta.main`, `bun:ffi` and the rest) only through `packages/core/src/platform/`. Each function checks `globalThis.Bun` when called, takes Bun's own API when it is there and Node's otherwise, and keeps Bun's results on both paths, such as exit code 143 for a process killed by SIGTERM or size 0 for a missing file. What only Bun has (`cronScheduler`, `importBunFfi`, the setup screen) answers `undefined` or a clear failure under Node, and the callers degrade. Where Node can do the same work, the Node path gives Bun's result, differences included: `runCommand` resolves a program that is not there with exit code 1 and `bun: command not found: <program>`; `spawnProcess` throws with the errno as `code`; a Windows `.cmd` or `.bat` file starts through `cmd.exe`; `readText` and `readJson` drop a byte order mark; `fileSize` is 0 for a file whose folder cannot be read; `globMatch` matches dotfiles with `*` and `**`, negates with a leading `!`, and refuses a text with a trailing slash that the pattern does not end in; `globPaths` skips a folder it cannot read (on Bun too, which stops there on its own and is scanned again the way Node does it) and does not list its own starting folder; `stripAnsi` removes the same escape sequences. The differences that stay: a glob with a POSIX class (`[[:alpha:]]`) or a backslash escape, the empty text, and a sequence cut off in the middle (Bun drops what follows it, Node's pattern does not always). Add a function there when shared code needs another Bun API, rather than a `typeof Bun` check at the call site.
-
-**The check.** `scripts/node-runtime.ts` (run by `scripts/node-runtime.test.ts`, part of `test`, so of `verify`) computes the module graph of `NODE_ENTRIES` with `Bun.build` for Node, leaving out `node_modules`, text imports and the runtime layer. It then lints those files with `bun lint` for the global `Bun`, `globalThis.Bun` and imports of `bun` or `bun:*`, static or dynamic, and searches them, with their comments blanked, for the Bun-only `import.meta` fields (`dir`, `path`, `main`, `require`, `resolveSync`, `env`) read, indexed by a string or destructured, on one line or several, for `require` of a `bun` module and for the `Bun` global through `globalThis` held in parentheses or indexed. Each use fails the test as `file:line:column: reason`; `bun scripts/node-runtime.ts` prints the same list. Comments and types are not uses; a string that holds such text is still reported by the search. The same script searches every module of that graph, the runtime layer included, for the ES2026 library that Node 22.13 lacks (`NODE_FLOOR` in `launcher.js`): unlike a use of Bun, which the layer takes only when Bun runs it, those calls would run on Node too.
-
-**Tests on both runtimes.** A test of code shared with Node is a `*.node.test.ts` file written with `node:test` and `node:assert`. `test` runs it with Bun, and `mise run test:node` (part of `verify`, so the `check` job) runs the same files with `node --test`, which strips their types. `packages/core/tests/platform.node.test.ts` covers only what differs between the two paths of the runtime layer, and `packages/integrations/pi/tests/bundles.node.test.ts` runs the committed Pi bundles with the current runtime.
-
-## The generated Pi package
-
-`mise run build` also runs `packages/integrations/pi/build.ts`, which removes `packages/integrations/pi/dist/` (`GENERATED_PATHS` in `src/generate.ts`) and writes it again from:
-
-- `packages/runtime/src/instructions/<family>/skills/`, the same sources as the Claude plugin's skills, through `skillFiles` in the runtime's `instructions/skills.ts`, which both generators call. The family is a parameter of `generate` and `PI_FAMILY` is its value (`kimi-k3.1`, so the Pi package's own skills are the Kimi ones), written to `dist/skills/<family>/` for the Kimi family and for each family in `EXTRA_PI_FAMILIES` (`gpt-6` and `gpt-6.2`, which a Codex session uses). They are native Pi skills: the manifest lists no skill folder, and the extension adds the folder of the active model's family when Pi discovers resources, so a session lists one variant of each skill. After the write, `verifyPiDistribution` (`src/distribution.ts`) fails the build when a skill file is missing, misplaced or left over;
-- the Kimi family's role and specialist sections and the route table, through `packages/integrations/pi/src/agents.ts`, written to `dist/agents/` as three agent files for each of the 18 specialists (the role's own, `<name>-screen` and `<name>-headless-screen`), which `@tintinweb/pi-subagents` loads, and the same files for each extra family below `dist/families/<family>/agents/`;
-- `packages/runtime/src/prompts/`, the `code-review` and `security-review` prompt templates, written to `dist/prompts/` with the generated note added to their frontmatter. The runtime owns them because `holyagent-cli assignment` also reads them, to start a Pi `Reviewer.code` or `Reviewer.security` brief with the matching one;
-- `packages/integrations/pi/src/extension.ts`, a default-exported factory that takes Pi's `ExtensionAPI` and registers the `--holyagent-role` flag and its handlers, bundled with `Bun.build` for Node as ESM into `dist/extensions/holyagent.js`. The host modules (the `peerDependencies` of the package's `package.json`, and their subpaths) stay imports;
-- `packages/integrations/claude/src/wrapper.sh` and `empty-bunfig.toml`, which become `dist/scripts/holyagent` and `dist/scripts/empty-bunfig.toml`, and `packages/runtime/src/hooks/pi-entry.ts`, bundled for Bun into `dist/scripts/holyagent.js`. Pi runs the extension under Node, and the extension starts the runtime bundles with Bun when Bun is installed and with the Node that runs Pi otherwise ([Code that runs on Node](#code-that-runs-on-node)). The same build bundles the public CLI (`holyagent-public.js`), the agent CLI (`holyagent-cli.js`) and the setup screen (`setup-tui.js`), and copies the Node launchers `holyagent-public-bin.js` and `holyagent-cli-bin.js` (the package's `bin` entries) with their shared `launcher.js`, which start Bun with package-owned flags, or the running Node when no Bun is found;
-- `packages/runtime/src/pi/bash/entry.ts`, bundled for Node, which Bun also runs, into `dist/scripts/just-bash.js` (`SHELL_SOURCE` in `src/generate.ts`): the shell process the extension starts for each bash call, with just-bash inside and `sql.js` and `undici` stubbed out (`pi/bash/bundle.ts`; the shell never enables network access). It is a bundle of its own, beside `holyagent.js`, so a move of the just-bash pin changes that file and no other; it is committed like the rest of `dist/` (see [pi/shell.md](../pi/shell.md));
-- `packages/integrations/pi/package.json`, whose `version` the build first syncs from the root and whose `peerDependencies` the generated manifest carries.
-
-The generated `package.json` has the `pi-package` keyword, a `pi` key listing `./extensions`, `./prompts` and, under `subagents`, `./agents`, `files` naming `agents`, `extensions`, `families`, `prompts`, `scripts` and `skills`, and the host modules as `peerDependencies` with the range `*`. Its only `dependencies` are the setup screen's renderer (`@opentui/core`, `@opentui/solid` and `solid-js`, at the root's ranges). It lists no Pi feature package: Pi would install every one whatever the config says and load none, because it loads a package only from a `pi install` entry in its settings, which `holyagent setup` writes per config. Each generated file that can hold a comment carries a note naming its source; JSON has none. The root `package.json` has its own `pi` key that points at the same folders under `packages/integrations/pi/dist/`, because `pi install git:<repo>@<ref>` installs the repository root. The lint and format configs exclude the folder.
-
-`packages/integrations/pi/tests/pi.test.ts` is its sync test: every committed generated file equals a fresh build byte for byte, the generated path holds nothing the build does not make, the build is deterministic, the commit hook stages exactly `GENERATED_PATHS`, the manifest and the root `pi` key name the same folders, the skills are those of the family, the agent files of each specialist and family carry the tools the config decides, the extension registers exactly the flags, handlers, tools and commands the test lists, starts nothing, and loads under Node, and the host modules are not bundled. `tests/extension.test.ts` covers the extension's handlers with synthesized Pi events; the tests never run Pi or a model.
-
-## Versioning
-
-Versions follow ZeroVer, `0.X.Y`: the major stays 0, a minor bump advances X and resets Y, and a patch bump advances Y; 0.1.0 was the first release. The version lives in the root `package.json` only, and `mise run bump:patch` or `bump:minor` is the only way it changes: `scripts/bump-version.ts` edits that file and nothing else. `mise run build` then runs `bun scripts/bump-version.ts sync`, which copies the version into `packages/runtime/package.json`, `packages/integrations/claude/package.json`, `packages/integrations/pi/package.json` and the workspace entries of `bun.lock`, and generates `plugin.json` and `.claude-plugin/marketplace.json` from the Claude integration's copy and the `package.json` of the Pi package and of the Pi standalone skills package from the Pi integration's; the Codex plugin manifests (the `holyagent`, `design`, `iteration`, `delivery` and `prompting` plugins) are generated at setup from the root `package.json` itself, as are the committed manifests of the published Codex plugins (`packages/integrations/codex/build.ts`), and the bundled CLI's `--version` reads it too. The workspace manifests keep a `version` field because Bun workspaces and the plugin generator read their own package's, so the build writes it rather than the field being dropped. `scripts/bump-version.test.ts` fails when any copy differs from the source. The branch model that carries a version to a release is below.
-
-## Branches, CI and releases
-
-Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) led by an emoji shortcode, the way [Elysia](https://github.com/elysiajs/elysia) and [Eden](https://github.com/elysiajs/eden) write them: `<emoji> <type>(<scope>): <summary>`, for example `:wrench: fix(setup): keep the recorded answers`. The emoji is ASCII text, never the Unicode character, and it follows the type:
+`mise.toml` is the one source of commands. The `package.json` scripts and the Git hooks call it. Run a task with `bunx --no-install mise run <task>`, so it uses the Bun that `mise.lock` records.
+
+| Task                                | What it does                                                                                                     |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `verify`                            | `check`, `lint`, `fmt:check`, `test` and `test:node`. Changes nothing                                            |
+| `verify:impact`                     | The same with `test:impact` for `test`: the check of a pull request                                              |
+| `check`                             | `bun check`: type-checks the whole project                                                                       |
+| `lint`, `lint:fix`                  | `bun lint`, type-aware. `lint:fix` also fixes, and takes file names                                              |
+| `fmt`, `fmt:check`                  | `bun fmt`: formats in place (takes file names), or only checks                                                   |
+| `test`                              | The whole suite, `bun test --parallel`                                                                           |
+| `test:impact`                       | Only the tests a change can affect ([how it chooses](#testing-what-a-change-affects))                            |
+| `test:node`                         | The `*.node.test.ts` files on Node ([why](#code-that-runs-on-node))                                              |
+| `test:os`                           | The tests whose result can depend on the operating system                                                        |
+| `test:timings`                      | Runs the suite and rewrites `scripts/test-timings.json`                                                          |
+| `build`                             | Generates the Claude Code, Codex and Pi packages from their sources                                              |
+| `instructions:scaffold`             | Adds missing instruction files to every model family, empty ([instruction text](#instruction-text))              |
+| `bump:patch`, `bump:minor`          | Raises the version, then builds ([versioning](#versioning))                                                      |
+| `deps:update`, `deps:check`         | Moves every dependency to its newest stable release, or fails when one is behind ([dependencies](#dependencies)) |
+| `routing:refresh`                   | Rebuilds the routing data ([guide](routing-data-refresh.md))                                                     |
+| `pricing:refresh`                   | Rebuilds the API price table ([guide](pricing-refresh.md))                                                       |
+| `benchmark`                         | Runs the frontend benchmark ([guide](benchmark.md))                                                              |
+| `history:collect`, `history:render` | Measures merged pull requests ([guide](history-metrics.md))                                                      |
+| `ablation:*`                        | Measures the instructions ([guide](ablation.md))                                                                 |
+| `prepare`                           | Installs the Git hooks, and does nothing outside a Git work tree                                                 |
+
+`check`, `lint` and `test` wait for their turn when other heavy work runs on the machine ([the lease](#heavy-checks-take-turns)). `test:run` is the suite without that wait.
+
+`package.json` has scripts named `check`, `lint` and `fmt`, and since Bun 1.5 a script wins over the built-in command of the same name. That is why the tasks call the built-ins with `--no-script`.
+
+One check surprises people: `scripts/repo-paths.test.ts` fails on a tracked path over 120 characters, which is too long for Windows in the marketplace's clone. It also fails on anything under `.holyagent/`, which belongs on the `holyagent/state` branch.
+
+## Layout
+
+```text
+packages/
+  core/                         what every integration shares: Intents, Assignments, routes, state, config, setup, prices, version control
+    src/platform/               the runtime layer: Bun's APIs on Bun, Node's on Node
+    src/lease/                  the writer budget and the heavy-check lease
+    src/routing/, src/pricing/  the routing data and the API price table
+  runtime/                      the CLI, the hooks and the instructions, on top of the core
+    src/cli/                    the commands: intent, assignment, plan, status, reconcile, state, migrate, hook, setup, doctor
+    src/setup/                  what setup and doctor read and write
+    src/prompts/                the first-pass review prompts (code-review, security-review)
+    src/telemetry/              telemetry and its sync
+    src/instructions/
+      requirements/             what each instruction file must say
+      claude-5.5/               a model family: root/, specialist/, shared/, design-core/, skills/, root-core.ts, guide.md
+      claude-5.6/               only the files that differ from claude-5.5/, and its own guide.md
+      kimi-k3.1/ gpt-6/ gpt-6.2/ minimax-m4/ glm-5.4/   the same layout, written to each vendor's guidance
+      gpt-6.3/                  a guide only; the gpt-6.2 text serves GPT-6.3
+      families.ts, coverage.ts  the families and their bases, and where each requirement is carried
+      skills.ts                 builds a family's skills for a host
+  integrations/claude/          turns the runtime into the Claude Code plugins
+    dist/                       generated: holyagent/ (the root plugin) and one plugin per skill category
+  integrations/codex/           the Codex plugins published from this repository
+  integrations/pi/              turns the runtime into the Pi packages
+    dist/, dist-standalone/     generated: holyagent and pi-holyagent-skills
+  designbench/                  the site that shows the benchmark's results
+.claude-plugin/marketplace.json generated: the marketplace of the Claude Code plugins
+.agents/plugins/marketplace.json generated: the marketplace of the Codex plugins
+.github/                        the CI, publish and reconcile workflows
+scripts/                        the scripts behind the mise tasks
+scripts/routing-data/, scripts/pricing/, scripts/benchmark/, scripts/history/, scripts/ablation/
+                                refreshes and measurements; verify only runs their tests
+benchmark/, evals/              recorded rounds and baselines, and the test cases for the instructions
+docs/                           these pages, with an index in docs/README.md
+mise.toml  .oxlintrc.json  .oxfmtrc.json  hk.pkl
+```
+
+A new host gets its own folder under `packages/integrations/`. It reuses the shared code and instructions, and generates its own files.
+
+**Never edit a generated file.** Each one that can hold a comment names its source. Change the source and run `mise run build`.
+
+## Titles
+
+Every commit and pull request title reads `<emoji> <type>(<scope>): <summary>`, for example `:wrench: fix(setup): keep the recorded answers`. This is [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) with an emoji in front, the way [Elysia](https://github.com/elysiajs/elysia) and [Eden](https://github.com/elysiajs/eden) write them.
 
 | Emoji         | Types                                                         |
 | ------------- | ------------------------------------------------------------- |
@@ -244,149 +118,424 @@ Commit messages and pull request titles follow [Conventional Commits](https://ww
 | `:blue_book:` | `docs`                                                        |
 | `:broom:`     | `chore`, `refactor`, `test`, `ci`, `build`, `style`, `revert` |
 
-Elysia pairs emoji and types loosely and gives `refactor`, `test`, `ci`, `build`, `style` and `revert` no emoji of their own; here each pair is fixed, so the emoji carries information and a typo such as `:tata:` is refused. The type is lowercase and `docs` is spelled out, as Conventional Commits has it. The scope is optional, lowercase and names a module or package, and `!` after it marks a breaking change. The summary is short, imperative and lowercase, with no final period; the detail goes in the PR description.
+- The emoji is the text code, never the Unicode character, and each type has one fixed emoji.
+- The type is lowercase. The scope is optional and lowercase, and names a module or package. A `!` after it marks a breaking change.
+- The summary is short, imperative and lowercase, with no final period. Details go in the pull request's description.
 
-Every pull request merges by squash, and the squash commit's message is the PR title, so the title is what lands in `dev` and `main`; `branch-model` refuses a PR whose title does not match. The `commit-msg` hook in `hk.pkl` checks every commit's first line against the same table with `scripts/commit-title.ts`; merge, revert, fixup, squash and amend subjects, which git writes, pass. The pattern is held in both places because the workflow runs before any checkout and cannot import the script: `scripts/commit-title.test.ts` runs one list of accepted and refused titles through both and fails when they differ. A release PR into `main` is titled `:tada: release: HolyAgent <version>`, the version bump commit `:broom: chore(release): bump the version to <version>`, and the commit the reconcile App pushes to `dev` `:broom: chore: reconcile main into dev after the release squash (#N)`.
+The title matters because every pull request merges by squash, so its title becomes the commit on `dev` or `main`. The `branch-model` check refuses a pull request whose title does not match, and the `commit-msg` hook checks the first line of every commit. Subjects that Git writes itself (merge, revert, fixup, squash, amend) pass. The rule is in `scripts/commit-title.ts` and, because that check runs before any checkout, also in the workflow. `scripts/commit-title.test.ts` fails when the two disagree.
 
-The convention is this repository's own. `holyagent-cli vcs`, the instructions HolyAgent distributes and the messages it writes into other repositories (such as `chore(state): ...`) never read or set the type, so they follow the target repository's convention.
+Three titles are fixed:
 
-Work branches are named `<type>/<change>` and start from `dev`; their PRs target `dev` directly and merge by squash. Group PRs by reason to merge and stack only when the upper PR needs the lower one unmerged; send independent changes as sibling PRs on `dev`. The first PR of a release carries the version bump as its own commit (`mise run bump:patch` or `bump:minor`). The only source for a release PR into `main` is the same repository's protected `dev` branch, with a strictly newer version. The historical 0.3.4 integration, same-version publication repair and exact 0.4.0 promotion branches are no longer release routes. [AGENTS.md](../../AGENTS.md) states the rules.
+- a release pull request: `:tada: release: HolyAgent <version>`
+- the version bump commit: `:broom: chore(release): bump the version to <version>`
+- the reconcile commit on `dev`: `:broom: chore: reconcile main into dev after the release squash (#N)`
 
-### Ancestry before promotion
+This convention is for this repository only. `holyagent-cli vcs` and the instructions HolyAgent distributes follow whatever convention the target repository has.
 
-`main` is always a squash, so every release puts a commit on `main` that `dev` does not contain, and the next release PR would diff against an old merge base and conflict on changes already released. A squash into `dev` cannot make that commit an ancestor, and no PR can: both branches take squashes only. [Reconciling after a squash](#reconciling-after-a-squash) restores ancestry with no PR and no manual step: after each squash into `main`, the reconcile workflow pushes `git merge -s ours` of `main` onto `dev`, which changes no file. Before opening a release PR, fetch both protected refs and run `git merge-base --is-ancestor origin/main origin/dev`. If that fails, the reconcile has not run or has failed: read the last `Reconcile` run on `main`, fix its cause and rerun it, which is safe; if a rerun cannot succeed, use the [recovery route](#reconciling-after-a-squash) there. Do not use a different source branch into `main`, a hand-made merge into `dev` or GitHub's Update branch button to sidestep the requirement. [GitHub merge methods](https://docs.github.com/en/pull-requests/reference/pull-request-merges)
+## Versioning
 
-Before an authorized release, check the source repository and ref on the exact PR, compare its head to current protected `dev`, and verify successful validation and the checked prerelease on that head. Recheck the current target and require a fresh review after changes to either side. A merge request can pin the reviewed head SHA but cannot replace review, release authorization or a repository-enforced source rule.
+Versions follow ZeroVer, `0.X.Y`. The major stays 0, a minor bump raises X and sets Y to 0, and a patch bump raises Y. The first release was 0.1.0.
 
-**Validation** (`.github/workflows/validation.yml`) runs on pull requests (opened, pushed to, reopened and edited). An edit that changes the base validates in full again, so a changed base is checked again. An edit that does not (a new title or description) looks for a run that already validated the same tree and skips the jobs that run would repeat, and otherwise validates in full ([Reusing a validated tree](#reusing-a-validated-tree)). `stable.yml` (on `main`) and `dev.yml` (on `dev`) call it again on pushes to validate the exact commit being published, with the same lookup. Its jobs and status check names are the job ids below.
+**The version lives in the root `package.json` only**, and changes only through `mise run bump:patch` or `mise run bump:minor`. The first pull request of a release carries the bump as its own commit.
 
-| Check          | Runs on                       | Does                                                                                                                                 |
-| -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `reuse`        | Pushes, release PRs and edits | Looks for a pull request run that already validated the tree under test; read-only, and a failed lookup never fails the run          |
-| `check`        | PRs and calls                 | The gates (impacted tests on a PR), generated files, plugin validation, then records the tree after a full suite                     |
-| `windows`      | PRs and calls                 | The OS-sensitive tests (`mise run test:os`), the impacted ones on a PR, on `windows-latest`                                          |
-| `macos`        | PRs and calls                 | The OS-sensitive tests (`mise run test:os`), the impacted ones on a PR, on macOS                                                     |
-| `installers`   | PRs and calls                 | Packs the package and installs it with Bun and npm, then starts both bins                                                            |
-| `branch-model` | PRs only                      | Rejects forks, requires an emoji Conventional Commits title and requires the PR into `main` to come from the current protected `dev` |
-| `version`      | PRs into `main` only          | Compares the exact PR base and head and requires a strictly newer version                                                            |
+`mise run build` copies the version everywhere else: the workspace `package.json` files, `bun.lock`, and the manifests of the Claude Code, Codex and Pi packages. `scripts/bump-version.test.ts` fails when a copy differs.
 
-`check`, `windows`, `macos` and `installers` are skipped only when `reuse` found the tree already validated, and run in every other case. `branch-model` and `version` (for a PR into `main`) run for every pull request event, edits included. `preview-evidence` is skipped on an edit that did not change the base.
+## Dependencies
 
-Both PR-only jobs reject a fork before checking out code. For PRs into `main`, `branch-model` checks the literal source ref and compares the event head SHA to the live protected `dev` SHA, without checkout. It fails if GitHub cannot confirm the match. A new push, or an edit that changes the base, cancels an older run for the same pull request; an edit that did not change the base has a concurrency group of its own, so it cancels no full run and no full run cancels it (an edit while the last full run is still going validates the tree a second time, since that run has not finished yet). A push run called by `stable.yml` or `dev.yml` is never cancelled: cancelling it would fail the publish and leave the commit untagged. A job skipped by its `if` reports as passed, so `version` can be required on `main` and `branch-model` on every protected branch without blocking other PRs. The same holds for the jobs a reused tree skips.
+Never edit a version or a lockfile by hand. Use the updater:
 
-**One run of the gates, then the OS-sensitive subset.** `check` runs the type check, lint, format check and Node tests in full and the suite once on Linux (`mise run verify:impact`, which is `verify` with `test:impact` for `test`; [Testing what a change affects](#testing-what-a-change-affects)). `windows` and `macos` run only the test files whose result can depend on the host OS, listed in `scripts/os-sensitive-tests.txt` and run by `mise run test:os` (`scripts/test-os.ts` passes each path to `bun test --timeout 30000` as an argument, so no shell quotes or globs anything); on a pull request they run the listed files the change can affect, and every other run covers the whole list. The type check, lint, format check and generated files do not depend on the OS and run only in `check`. A file belongs in the list when its assertions exercise host behavior: real paths and separators, junctions and symlinks, file modes and ACLs, `.cmd` shims, shells and pty, process spawning and killing, file locks, or an expectation that branches on `process.platform`. A file that only passes a fake platform or path module to the code under test stays out, because Linux already proves it. When in doubt, list the file. Add a new file when its tests touch the OS this way; `scripts/workflows.test.ts` fails when a listed file no longer exists, so a rename cannot silently drop one. The `windows` job also restores Bun's package cache, keyed on `bun.lock`.
+```sh
+mise run deps:update -- --dry-run   # shows every move, writes nothing
+mise run deps:update                # makes them
+mise run deps:check                 # fails when something is behind or mise.lock is stale
+```
 
-`mise run test` and `mise run test:os` run test files in parallel worker processes (`bun test --parallel`, one per CPU core), slowest files first according to `scripts/test-timings.json`. The file is a scheduling hint, so a change that makes a test file faster or slower needs no refresh: a stale or missing entry only costs scheduling efficiency, never correctness, and the only rule CI enforces is that every entry names an existing test file (`scripts/workflows.test.ts`), so delete an entry when its file is deleted or renamed. `mise run test:timings` is the one task that rewrites it: it runs the whole suite and writes every file's measured duration in duration order, so every entry changes, whatever the change touched. Run it only to change the scheduling order on purpose (a file became one of the slowest, or stopped being one), not to record one file's new time. A test file must not depend on running alone or after another file, because workers isolate each file but share the machine's ports and temporary folders.
+Afterwards run `mise run build` and `mise run verify`. If an update breaks a check, fix the code, or put that update back and say so.
 
-**Branch protection.** Protect `main` and `dev` with PRs only, no force push and no deletion. Squash is the only merge method: the repository settings allow it alone (`allow_merge_commit` and `allow_rebase_merge` stay off), and that setting, not the allowed-methods list of a ruleset, is what limits the methods. `main` has no bypass actor; `dev` has one, the reconcile GitHub App, which pushes only the content-free merge of `main` ([Reconciling after a squash](#reconciling-after-a-squash)) and which no ruleset rule stops, force pushes and deletion included. `main` requires `check`, `windows`, `installers`, `branch-model` and `version`, with branches up to date; `dev` requires the first four. Protect `refs/tags/holyagent-*` against update and deletion. A repository admin configures these rules; workflows cannot create them. Required checks must have run recently before GitHub lets an admin select them, and renaming a job requires updating the ruleset.
+The updater reads and checks every download before it writes the first file. If `bun update` then fails, the tree is half moved: put it back with Git and run the updater again.
 
-**Publishing** has one top-level workflow per npm channel, each publishing both public packages: `.github/workflows/stable.yml` runs on pushes to `main` and, after validation, publishes stable under `latest`; `.github/workflows/dev.yml` runs on pushes to `dev` and publishes a prerelease under `dev`; `.github/workflows/pr.yml` manages the PR preview tags and never touches `latest` or `dev`. Each uses its own GitHub environment (`npm-stable`, `npm-dev`, `npm-pr`) and npm trusted publisher. The development version is `<version>-dev.<commit UTC date>.<commit UTC time>.g<seven-character SHA>` and retains the `holyagent-` tag prefix. Both publication and tagging derive it from the commit, so retries use the same version. Only release jobs hold `contents: write`. npm jobs receive OIDC. External actions are pinned to full commit SHAs. See [npm publishing](npm-publishing.md) for the publication preflight and required environment configuration.
+### How a version is written
 
-### Testing what a change affects
+HolyAgent declares a **minimum** version, never an exact one. The lockfiles `bun.lock` and `mise.lock` record what those minimums resolved to.
 
-A pull request not into `main` runs only the tests its change can affect, and every other run runs the whole suite. `scripts/test-impact.ts` chooses the tests and runs them in one process (`mise run test:impact`), and `check`, `windows` and `macos` each run it on their own checkout, so nothing passes between jobs. It reads the change from `git diff HEAD^1 HEAD`: for a pull request GitHub checks out the merge of the head into the base, so the first parent is the base, and the three jobs check out with `fetch-depth: 2` to keep both parents. The pull request supplies two kinds of value. File names reach only the log, where the script prints each as a JSON string with its control characters escaped, so a crafted name cannot start a workflow command line. The only value a workflow expression reads is the step output `mode`, one of three fixed words the script writes itself; `GITHUB_BASE_REF` is only compared with `main` inside the script.
+| Where                                     | Form                                                                                                                                                           |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| npm packages                              | A caret at its boundary: `^X.0.0`, `^0.X.0` or `^0.0.X`. `workspace:*` between workspaces, and `*` for the packages Pi itself supplies                         |
+| PyPI packages                             | The same boundaries as a pair: `>=1.0.0,<2.0.0`, `>=0.0.5,<0.0.6`                                                                                              |
+| mise tools                                | A major prefix (`"1"`), or a minor one for a `0.x` tool (`"0.5"`). `node = "lts"` is a channel and stays                                                       |
+| GitHub Actions                            | A full commit SHA with a `# vX.Y.Z` comment                                                                                                                    |
+| The schema URL in `hk.pkl`                | Exact, because a URL cannot hold a range                                                                                                                       |
+| The npm CLI in `.github/workflows/pr.yml` | Exact (`NPM_CLI_VERSION`), because the job compares it with one checksum (`NPM_CLI_SHA512`). After a new major, check that its `engines.node` accepts our Node |
 
-The choice is `impact` only when every changed file is a `.ts`, `.tsx`, `.js` or `.mjs` module that is in the repository's module graph. The graph holds each module's imports (`Bun.Transpiler.scanImports`: static, dynamic and `require`, with relative paths and workspace package names, through each package's `exports`, resolved to files) and every string that names a module file, so a test that spawns `src/cli/main.ts` depends on it without importing it. A template literal with a fixed folder and an interpolation counts as well when it is the argument of `import()` or `require()` or ends in a module extension: ``import(`./${type}/capture.ts`)`` links the module to every `capture.ts` below its folder, so a change to one of them reaches the tests that load it. A test runs when its closure reaches a changed module, when it is itself changed, and when its own text locates it in the repository (`import.meta.dir`, `process.cwd()`) and also lists files or runs a process, because such a test can read any source. Type-only imports are not edges: Bun erases them, and the type check runs in full. A test that builds a path from variables, with no such anchor, listing or process, is beyond what the graph sees; `scansRepository` in `scripts/test-impact.ts` records that limit.
+A peer dependency may use a tilde when an installed package really needs the narrower range. Commit links in `docs/pi/` are research references and stay as they are.
 
-The script runs the whole suite whenever it is unsure, and the step output `mode` tells the reason once the tests have passed:
+### What the updater does
 
-- `full`, a reason that needs no judgment:
-  - the event is not a `pull_request` (every push to `dev` and `main`, every call from `dev.yml` and `stable.yml`), or no base was given;
-  - the pull request targets `main`, the release branch (`GITHUB_BASE_REF`), whatever it changed;
-  - a changed file is not a module of the graph: Markdown, JSON, YAML, lockfiles, `mise.toml`, `bunfig.toml`, `tsconfig.json`, generated `dist` bundles and any other file, which tests read through the file system, and a deleted or renamed module;
-  - a changed file is test infrastructure: the runner scripts (`scripts/test-impact.ts`, `scripts/test-os.ts`) and every module they import, found in the module graph so a new import joins it by itself (`scripts/reconcile-git.ts`, `scripts/update-dependencies.ts` and `scripts/dependency-pins.ts` today), their data (`scripts/os-sensitive-tests.txt`, `scripts/test-timings.json`), and a file that `bunfig.toml` preloads for every test or one of its imports.
-- `fallback`, the whole suite after something failed to choose, which is why it is not `full`: the base cannot be read (the checkout lacks a parent of the merge commit, as a shallow checkout or a head that is not a merge does), the diff lists no file, or the graph cannot be built (a module it cannot read or parse, a workspace manifest it cannot decode).
-- `impact`, the chosen files.
+It moves each entry to the newest stable release. For an npm package it skips deprecated versions and never goes above the registry's `latest`, so it does not pick a canary. That limit is for the range it writes: `bun update` then resolves the lockfile inside the range by its own rules.
 
-Most source changes under `packages/runtime` and `packages/core` reach most of the suite, because the commands and the bundle generators import them, and they change the committed `dist` bundles too, which makes the choice `full`. The tests save the most for a change to a script, a test, `packages/designbench` or another module that few tests reach.
+**Nothing younger than a day is installed.** `bunfig.toml` sets `minimumReleaseAge = 86400` seconds, so a malicious release has time to be found and pulled. The updater applies the same rule. It fails when a package has no release old enough. The `@earendil-works` packages in `bun.lock` are exempt by name in `minimumReleaseAgeExcludes`, because they are published together and require each other's exact version. Add a new one to that list. A test fails until you do.
 
-To run what a change affects before pushing, name the base: `mise run test:impact -- --base origin/dev` (any ref works, and `dev` where you have a local one). The base is the fork point from the branch, and the change is what is committed, uncommitted and new since it. `mise run test:os -- --base origin/dev` limits the OS-sensitive list the same way. Without `--base` and outside a pull request run both run everything, as `mise run test` does. `bun scripts/test-impact.ts plan` only prints the choice and runs nothing. `mise run verify` stays the full gate that Done means. CI is where the whole suite runs on `dev`.
+**No install script runs during an update.** A later plain `bun install` does run the trusted ones, so read the lockfile's diff first.
 
-A run that chose tests, or fell back, proves less than its tree, so it records nothing. The process that runs the tests is the one that writes `mode`, and only after they pass, to the output of the `Verify` step. `Record the tested tree` and `Upload the tested tree` run only when that output is `full` ([Reusing a validated tree](#reusing-a-validated-tree)), so a failed or unfinished run leaves the output unset and records nothing. `scripts/workflows.test.ts` pins that condition, and `scripts/test-impact.test.ts` covers the choice and the output with real temporary Git repositories: a test reached through a chain of imports, through a workspace package, through a path and through a template, a scanning test, the full suite for a pull request into `main` and for a change to the runner scripts' own imports, the fallback for an unreadable base, and the escaping of file names.
+It covers the workflows' actions, the mise tools, `packages/core/src/config/pi-packages.json` and `pypi-packages.json`, and every `package.json`. It lists what it cannot read as skipped: a `uses:` line without a SHA or with another kind of comment, or a mise tool it has no source for. Versions come from `git ls-remote`, the npm registry and the PyPI JSON API. From PyPI it takes no prerelease, post release or yanked release.
 
-### Reusing a validated tree
+**Packages for Pi.** Setup passes Pi the range from `pi-packages.json`. On a command line the caret is left out (`2`, `0.6`, `0.0.5`), because `cmd.exe` treats `^` as an escape, and it means the same range. An installed package is accepted when its source names the range, that floor or an exact release inside it. The npm server of the `browser-use` capability (`@opencode/browse`) is in the table too, but Pi does not install it: it runs with `npx` from the public registry. Its headless form comes from PyPI, through `uvx --no-config`.
 
-A squash into `dev` or `main` usually produces the tree a pull request run already tested, so validating it again repeats a green run. The rule below skips the repeat only when the evidence is complete, and validates in full in every other case.
+**The Pi used for development** (`@earendil-works/pi-coding-agent`) is not in that table. It moves with `bun.lock`. No code compares its version: the extension asks the host for each feature it needs (`packages/integrations/pi/src/host-features.ts`) and does without the ones that are missing. After it moves, [record the fixtures again](#re-recording-the-pi-fixtures).
 
-**Recording.** `check` ends by recording the tree it tested: `bun scripts/validated-tree.ts record` reads the tree of the commit the job checked out, and the job uploads an artifact named `validated-tree-<tree>` (`actions/upload-artifact`). For a pull request that commit is GitHub's merge of the head with the base, not the head, and the other jobs check out the same commit. The tree is in the artifact's name so a lookup lists artifacts by name and downloads nothing. A run that failed `check` never records one, and neither does a run that chose the tests by impact or fell back to the full suite after a failure ([Testing what a change affects](#testing-what-a-change-affects)): only a run whose tests wrote `mode=full` uploads the artifact, so a push after such a pull request validates in full.
+### `mise.lock`
 
-**Lookup.** The `reuse` job runs on a push to protected `dev` or `main` (called by `dev.yml` and `stable.yml`), on the release PR from `dev` into `main`, and on an edit of a pull request from this repository that did not change the base, with `contents: read` and `actions: read` only. An edit that changed the base, and a fork's edit, run no lookup and validate in full. The edit needs it because GitHub evaluates only the newest run of a workflow on a commit: an edit's run, being the newest, would otherwise report skipped jobs as passed whatever the earlier run concluded. It reads the tree of its own commit with `bun scripts/validated-tree.ts reuse` and lists the unexpired artifacts of that name, newest first, at most ten runs. It reuses the tree when one run satisfies all of these, each read from GitHub:
+It holds each tool's version, download address and checksum for the platforms in `lockfile_platforms` of `mise.toml`: `linux-x64`, `macos-arm64` and `windows-x64`, the ones CI runs on. If CI gets another platform, add it there, or its install fails.
 
-- the run is a run of `.github/workflows/validation.yml` (its `path`, exactly), belongs to this repository and ran for a `pull_request` event;
-- its head repository is this repository, so a fork never qualifies;
-- it completed with the conclusion `success`;
-- `check`, `windows`, `macos`, `installers` and `branch-model` each concluded `success` in the latest execution of the run.
+On any other machine, such as `linux-arm64`, `mise install` adds entries of its own. Leave them out of your commit.
 
-Then `check`, `windows`, `macos` and `installers` are skipped, which reports them as passed, so branch protection still sees `check`, `windows` and `installers`, and publication follows. `branch-model` and `version` run whatever the lookup finds, on every event. Every other case validates in full: no artifact for the tree (a pull request run that chose tests leaves none), an expired one, a run of another workflow file, for another event or from a fork, a run that was cancelled, failed or has not completed (an edit made while the pull request's last run is still going), a required job that is missing or did not succeed, a list of jobs GitHub did not return completely, an unreadable tree, a GitHub error and a crashed lookup. The job runs with `continue-on-error`, and the jobs it gates also run when it was skipped, so a lookup that cannot decide never blocks a publication. A tree is reused only when its id is the tested tree's, so a squash after `dev` moved under the pull request produces a new tree and validates in full.
+### Re-recording the Pi fixtures
 
-**Trust.** A same-repository pull request runs its own copy of `validation.yml`, so reuse trusts same-repository writers exactly as the required checks already do, and nothing more; the workflow-path rule above only keeps another workflow file from posing as the validation. Forks are never trusted.
+When an update moves Pi, the test `packages/integrations/pi/tests/contract.test.ts` fails and tells you to record again. It ties the Pi events HolyAgent relies on to the version they were written for.
 
-**Accepted loss.** A push is published on the evidence of an earlier pull request run. A change of the environment between that run and the push (a new runner image, a moved external dependency or tool download) is no longer caught for a tree that was already green. A pull request run for a new head or base still validates in full, and so does any push whose tree no pull request run validated.
+1. Run both recorders:
 
-**Preview channels.** The preview publisher takes the newest validation run of a PR head and requires every job of it to have concluded `success`, and a skipped job did not. A head whose newest run is an edit's run (it skips `preview-evidence`), and a release PR whose jobs were skipped by a reused tree, therefore have no preview until the next push.
+   ```sh
+   bun packages/integrations/pi/tests/fixtures/record.ts
+   bun packages/integrations/pi/tests/fixtures/t3/record.ts
+   ```
 
-`scripts/validated-tree.test.ts` holds a test for each fallback (not found, expired, cancelled, in progress, fork, other repository, other workflow file, other event, missing or failed job, incomplete job list, GitHub error) and `scripts/validation-gates.test.ts` evaluates the workflow's conditions for each kind of event.
+2. Read the diff of `packages/integrations/pi/tests/fixtures/`. Only the version in the headers should change. Anything else is an event that Pi changed.
+3. Run `mise run check` and `mise run test`. A type error in `record.ts`, or a failing assertion, means that Pi changed something HolyAgent has to adapt to. Change `record.ts` to the new types and fix the code, then record.
 
-### Reconciling after a squash
+Do not edit the JSONL files by hand. The test fails when one differs from what the recorder writes.
 
-Every PR, release PRs included, ends as a squash, so after a squash `dev` and the open PR branches hold history that the squash commit does not, and Git sees conflicts that are not real. `.github/workflows/reconcile.yml` runs on every push to `main` and `dev` and calls `scripts/reconcile-branches.ts` with the branch name. It is a workflow of its own, not a job of `stable.yml` or `dev.yml`, so a failure here never blocks, delays or cancels a publication, and the publishing workflows keep their minimal permissions. The script reads the current heads of the branches and the open pull requests, not the event, so a rerun, a skipped run and two quick merges converge on the same result. Runs queue per branch and are never cancelled. GitHub keeps only the newest pending run of a concurrency group, which loses nothing because of that; `main` and `dev` have separate groups so a `dev` run can never replace a pending `main` run. Everything the script reads from GitHub is decoded with a schema, the branch argument must be `main` or `dev`, and branch names from pull requests are checked before they reach Git. The merges run in a work tree of their own under `RUNNER_TEMP`, removed afterwards, never in the checkout that holds the running script and `node_modules`: a pull request branch's files, a modified copy of the script or of a module included, are checked out and cleaned there and cannot replace the code the process runs while it holds the token. Git authenticates with an HTTP header scoped to `github.com` that only the fetch and push commands receive; local commands (checkout, merge, merge-tree) run without the credential, and `RECONCILE_TOKEN`, the minted token below, is in the environment of no Git command.
+**These are not recordings of a real Pi.** The recorders build each event from Pi's exported types, so a renamed field fails the type check. Two events, `before_agent_start` and `session_compact`, are checked only for the fields we use. Nothing starts Pi, and the tests cover:
 
-**After a squash into `main`**, when `main` is not an ancestor of `dev`:
+- the extension's events, through the extension's own handlers;
+- the stream of a JSON-mode run, through `failedFinalMessage` and `assignmentStatusOf`, with a small reader in the test, because the real one is in `@tintinweb/pi-subagents`;
+- the UI requests of RPC mode, only by the shape of their fields.
 
-1. It finds the one merged PR from `dev` into `main` whose merge commit is the head of `main`, and requires `main`'s tree to equal the tree of that PR's head, the `dev` commit that was released, and that commit to be in `dev`'s history. If either fails, the run fails and a person reconciles; `-s ours` is never used blindly.
-2. It makes a `git merge -s ours` of `main` onto the current `dev` and checks that the result has `dev`'s tree.
-3. Right before the push it fetches `dev` again and requires `git merge-tree --write-tree` of `dev` and that commit to yield exactly `dev`'s tree. This holds for any history, so what is pushed cannot revert or add content however `dev` moved meanwhile.
-4. It pushes the commit to `dev` as a plain fast-forward, never forced, with the App token. The App is an always bypass actor on the `dev` ruleset, so no PR is opened and no required check waits on a commit whose tree is the tree of a commit that already passed them. If `dev` moved after the last look, the push is refused, whether as not a fast-forward or because the server's own check of the ref failed after the push began (`cannot lock ref`, `failed to update ref`, `but expected`), and the merge is built again on the new `dev`, up to three attempts, after which the run fails.
-5. A run that finds `main` already in `dev` does nothing.
+The files in `fixtures/t3/` do the same for T3 Code driving `pi --mode rpc`, and `t3-rpc.test.ts` replays them. That test runs the real extension at each access mode and checks that it uses only the UI calls T3 can show: `select`, `confirm`, `input`, `editor`, `notify` and `setStatus`. Below Full access the only call is the `setStatus` warning. One fixture, where a specialist finishes late and starts a new turn, only documents an assumption, because the tests run neither T3 Code nor `@tintinweb/pi-subagents`.
 
-The push starts `dev.yml` (a dev prerelease with the same tree as before) and this workflow again on `dev`, which finds `main` already in `dev` and brings the open PR branches up to date.
+## Git hooks
 
-**After any push to `dev`**, the run first does the same as a run on `main` when `main` is not an ancestor of `dev`, with every guard above, and then brings the open PR branches up to date. This heals a failed `main` run with `dev`'s copy of the script, which a rerun on `main` cannot do (see below). Both steps run even when the first fails, and the run fails if either did, so once the App is set up a green `dev` run means `main` is in `dev`.
+The hooks fix and check what you commit. `bun install` sets them up in this clone with `hk install --mise`. You need no hk of your own and no global hooks, but run `mise install` first.
 
-**Bringing the open PRs up to date**, for each open PR whose base is `dev` and whose branch is in this repository (forks, other bases, `holyagent/state` and protected branches are skipped):
+**Before a commit**, `hk.pkl` lints and formats the staged files and stages the fixes. Your unstaged work is put aside and comes back afterwards. Then it builds, and stages exactly the generated Claude, Codex and Pi files, deletions included. When the root `package.json` is staged, it also stages the version copies and `bun.lock`. A failing step stops the commit.
 
-- A branch that already holds `dev` is left alone.
-- `dev` is merged into the branch when that is clean, with a normal merge commit and no force push. The push is refused by Git if the branch moved meanwhile, and the PR is read again before the push, so a PR that changes during the run is decided again or left alone. The App token starts the PR's own validation on that push.
-- When the merge conflicts, `-s ours` is used only if every commit `dev` gained since the branch diverged is a content-free merge or the exact squash of a merged PR whose head the branch already contains (the squash commit's tree equals Git's own merge of that head onto the squash's parent). The branch keeps its tree, and a later squash of it carries only its own changes.
-- Otherwise the branch is untouched and the PR gets one comment naming the conflicting files. The comment lists at most 30 paths, each cut to 200 characters, so it stays far below GitHub's 65536-character limit; it ends with a hidden marker derived from the file list and the branch tip, so a rerun on the same branch does not post it twice, while a branch the author pushed to that conflicts again gets a new comment.
+**On the message**, the `commit-msg` hook applies the same rules as `holyagent-cli vcs commit` and checks the [title](#titles).
 
-**Why a GitHub App.** The `dev` ruleset requires a PR, and the checks a PR needs run only for pushes and PRs made with a token other than `GITHUB_TOKEN`, which starts no workflow ([GITHUB_TOKEN](https://docs.github.com/en/actions/tutorials/authenticate-with-github_token#using-the-github_token-in-a-workflow), [events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)). A GitHub App is a documented ruleset bypass actor, "Always allow" lets it push directly ([bypass permissions](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#granting-bypass-permissions-for-your-branch-or-tag-ruleset)), its installation token starts the normal `push` and `pull_request` workflows, and its private key does not expire. A personal access token expires, and the only bypass it could use is its owner's repository role, which would let that owner bypass the ruleset by hand too. The workflow keeps `contents: read`, mints the installation token with `actions/create-github-app-token` as its second to last step, and gives it only to the script step. With no `owner` or `repositories` input the token covers this repository only, and its `permission-*` inputs cut it to Contents, Pull requests and Workflows write, which is all the script uses; the action revokes it when the job ends. The script pushes nothing to `dev` except the checked merge.
+**If the setup complains about old Lefthook launchers**, find them with `git rev-parse --path-format=absolute --git-path hooks`. Move the old `pre-commit` and `commit-msg` files somewhere safe, then run `mise run prepare`. It never replaces your own hooks by force and never changes `core.hooksPath`. If you often switch to older worktrees that still need Lefthook, keep them in a separate clone.
 
-**What this trusts.** The `reconcile` environment hands the App key to every run on `main` and `dev`, and a run executes the workflow file, script and `bun.lock` of the commit that triggered it. So anyone who can merge a PR into `dev` or `main` controls code that runs with the App key. The `dev` ruleset requires no approving review (0 approvals), and the required checks run from the PR's own workflow files, so a PR author who passes them can merge. That person can read the key, or push to `dev` as the bypass actor, which no ruleset rule stops, force pushes and deletion included; the script never forces, but a program holding the key could. The key does not expire and keeps working after the commit that exposed it is reverted. For a sole owner this adds nothing. Before another writer gets merge access, narrow it with a required approving review on every PR into `dev`, or with separate Apps for `dev` and `main`, which would keep a change on `dev` away from the bypass key until it reaches `main`. A review rule on a list of paths is no boundary: Bun and mise also load `bunfig.toml`, `tsconfig.json`, `.env`, `package.json`, `.mise.toml` and similar files from the checkout, so any file the commit holds can run code with the key. None is configured.
+## Lint and format rules
 
-**Rotating the key.** When a writer leaves or the key may have leaked: on the App's page choose Generate a private key, replace the `APP_PRIVATE_KEY` secret of the `reconcile` environment with it, then delete the old key. To stop the App at once, remove it from the `dev` bypass list or uninstall it.
+`bun lint` reads `.oxlintrc.json`, `bun fmt` reads `.oxfmtrc.json` and `bun check` reads `tsconfig.json`. `bun check` reports what TypeScript 7.1's `tsc` would, for the whole project, including paths the linter skips. `bun lint --doctor` and `bun fmt --doctor` show what runs natively, and `scripts/lint.test.ts` checks that the rules below still fire.
 
-**One-time setup by the repository owner**, in this order. No workflow can do it, and nothing is repeated per release or per PR:
+- **No warnings.** The lint is type-aware and allows zero. Rules such as `no-floating-promises` catch what the type checker accepts, for example a promise nobody waits for.
+- **Effect in the runtime.** In `packages/runtime/src` the lint refuses `async`, `await`, `new Promise`, `try`/`catch` and `Promise` statics. Failures are tagged Effect errors there, and `Effect.runPromise` is for integration boundaries. The generators under `packages/integrations/` use plain async code.
+- **One way to start a process.** Runtime and CLI code uses `spawnProcess` or `spawnProcessSync` from `packages/core/src/platform/process.ts`, so it also works on Node. Scripts and tests use the Bun Shell, `$` from `bun`. The lint refuses `child_process`, `Bun.spawn`, and `spawn` from `bun` everywhere else. The few files that must spawn directly are in the last `overrides` entry of `.oxlintrc.json` and, with a count and a reason, in `scripts/source-policy.test.ts`. The two lists must agree, and they should only shrink. The lint reads names, so it misses a spawn through an alias. It stops a slip, not someone who wants a way around it.
+- **JSDoc on what you export.** It covers functions, classes, methods, interfaces, types, enums and variables. Bun has no rule of its own for this, so it comes from `eslint-plugin-jsdoc`.
+- **ES2026.** The target is `ES2026`, not `ESNext`, which would also allow proposals no runtime ships. Bun has the whole ES2026 library. Node 22.13 lacks most of it, so [code that runs on Node](#code-that-runs-on-node) cannot use it.
+- **Format.** No semicolons, 100 columns, sorted imports and `package.json` keys, and `bracketSameLine`, which keeps the closing `>` of a tag on its last line.
 
-1. Create the App: Settings, Developer settings, GitHub Apps, New GitHub App. Give it a name and the repository URL as homepage, clear Webhook, Active, and set the repository permissions Contents, Pull requests and Workflows to Read and write. Workflows is required, not optional: GitHub refuses a push that creates or changes a file under `.github/workflows` unless the token holds it, and both pushes can do that. The merge of `main` onto `dev` brings `main`'s side of the history, which differs from `dev` in every workflow file changed since the release, and merging a `dev` that changed workflow files into a PR branch changes them there. Without it the first of those would be refused and block the next release, and whether GitHub checks the merge against its second parent cannot be tested from the repository. Set "Where can this GitHub App be installed?" to "Only on this account" and create it.
-2. On the App's page, note the Client ID, and under Private keys choose Generate a private key; a `.pem` file downloads.
-3. Install the App: Install App, your account, Only select repositories, `davidbasilefilho/holyagent`, Install.
-4. Create the environment: repository Settings, Environments, New environment, `reconcile`. Under Deployment branches and tags choose Selected branches and tags and add `main` and `dev`. Add no required reviewers and no wait timer, which would stall every reconcile. Add the environment secrets `APP_CLIENT_ID` (the Client ID) and `APP_PRIVATE_KEY` (the whole `.pem` file, BEGIN and END lines included), then delete the `.pem` file. Check the result afterwards: `gh api repos/davidbasilefilho/holyagent/environments/reconcile --jq .deployment_branch_policy` must show `custom_branch_policies: true`, and `gh api repos/davidbasilefilho/holyagent/environments/reconcile/deployment-branch-policies --jq '.branch_policies[].name'` must list only `main` and `dev`. That policy is the only thing that keeps a branch a writer pushes, with a copy of the workflow, from receiving the secrets, because the job's own `if` comes from the pushed commit's workflow file.
-5. Add the App as a bypass actor: repository Settings, Rules, Rulesets, `HolyAgent dev protection` (27644379), Bypass list, Add bypass, select the App, leave it on Always allow (not "For pull requests only") and save. Change nothing on the `main` ruleset.
-6. Leave Settings, General, Pull Requests, "Allow merge commits" and "Allow rebase merging" off. That setting is what limits the merge methods, whatever the rulesets list. This reconcile needs no other merge method.
+## Instruction text
 
-The first run is the next push to `dev` (the PR that adds this workflow, once merged) or to `main`. While the environment lacks either secret, a run changes nothing: on `dev` it passes with a "Reconcile is not set up" warning instead of putting a red check on every push, though it neither restores `main`'s ancestry nor refreshes the open pull requests, and on `main` it fails with the same message as an error. With the secrets in place, a missing installation, `RECONCILE_TOKEN is not set` (an empty token), `RECONCILE_TOKEN is malformed` (anything but 20 to 4096 visible ASCII characters), or a push refused with a message naming the bypass actor fails the run and changes nothing. The token is otherwise treated as opaque, as GitHub advises: installation tokens grew from 40 characters to about 520 (`ghs_<app id>_<JWT>`) in 2026, and a fixed length rejected them. A failing `main` run means `main` is not yet an ancestor of `dev`; fix it and rerun it before the next release PR.
+What HolyAgent tells a model is written in two steps. First a **requirement** says what the text must achieve. Then each **model family** gets its own wording, following its vendor's guidance.
 
-**When a run on `main` cannot succeed on rerun.** A rerun uses the same commit, so it runs `main`'s own copy of the script: a defect there, fixed on `dev`, stays in the rerun, and so does a `main` that is not the merge of exactly one PR from `dev`. The next release PR then cannot merge, because `main` requires branches up to date and nothing allows a hand merge, Update branch or a `workflow_dispatch`. For a defect in the script, the next push to `dev` that carries the fix heals it, because a `dev` run reconciles `main` with `dev`'s copy of the script. When no such push is coming, the one safe route is for the repository owner to run the fixed script from a clean checkout of `dev` (after `bun install --frozen-lockfile --ignore-scripts`): generate a new private key for the App, use it to request an installation access token for this repository with Contents, Pull requests and Workflows write, and run `RECONCILE_TOKEN=<token> GITHUB_REPOSITORY=davidbasilefilho/holyagent bun scripts/reconcile-branches.ts main` with `origin` set to `https://github.com/davidbasilefilho/holyagent`. It makes the same checks and the same push as the workflow, so it can push nothing else. Run it only from the repository's own `dev`, then delete that private key on the App's page; the token expires within an hour. A `main` that fails the script's own guards (not the merge of exactly one PR from `dev`, or a tree that does not match the release) fails the same way by hand, so there is no automatic route: the owner decides between a reviewed change to the guard through `dev` and an admin step on the ruleset.
+To change an instruction:
 
-### Managed source gate for `main`
+1. Edit the requirement in `packages/runtime/src/instructions/requirements/`. Each line is `- R-ID: text`, with an id used only once. When another file is affected too, point to it with `- See: R-ID`.
+2. For a new file, run `mise run instructions:scaffold`. It adds the missing files to every family, empty, and never overwrites one.
+3. Write the text in each family as its `guide.md` says.
+4. Say in `coverage.ts` which file and phrase of each family carry the requirement, or which code or page does.
+5. Run `mise run build`.
 
-The active rulesets for `dev` and `main` require pull requests and validation. `main` has no bypass actor; once the [reconcile setup](#reconciling-after-a-squash) is done, `dev` has one, the reconcile GitHub App, which only pushes the content-free merge of `main`. Both rulesets block force pushes and deletion, except that the reconcile App, as an always bypass actor, is not stopped by them on `dev`; its script never forces. The `branch-model` job checks the promotion route, but its ordinary pull request run is not a separately trusted policy source.
+The requirements have the same files and paths as a family, except `root-core.ts` and `guide.md`. The tests fail on a file that exists on one side only, on a requirement a family does not cover, and on an inherited file that repeats its base.
 
-[The managed gate template](examples/main-source-policy.yml) has no repository checkout, credentials, or write permissions. It reads only GitHub's pull request event. Its sole allowed source is `davidbasilefilho/holyagent:dev` and its target is `main` in the same repository. The template is deliberately outside `.github/workflows`. Running it validates the predicate but does not configure GitHub enforcement.
+`families.ts` lists the families: `claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4` and `glm-5.4`. `claude-5.6` inherits from `claude-5.5` (`FAMILY_BASES`), so its folder has only what differs. The `write-skills` skill in `.claude/skills/write-skills/` holds the part of each guide that concerns skills.
 
-An independently managed source gate and [ancestry of `main` in `dev`](#ancestry-before-promotion) are separate prerequisites; the reconcile keeps ancestry without relaxing the strict checks on `main`. Keep the release blocked while either prerequisite is missing.
-
-An administrator can install the template from a policy source the candidate PR cannot change if the repository is covered by an organization or enterprise **Require workflows to pass before merging** rule. Bind the rule to that workflow identity and target only `main` in the ruleset. GitHub ignores the template's branch and activity filters in that mode, and the default events do not include `edited`. Do not assume retargeting reruns the workflow. Verify on GitHub that a retargeted PR cannot reuse an earlier result before activating the rule. Keep the current validation and release rules in place. Do not merge or publish a release to test protection. [GitHub workflow rules](https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/troubleshooting-rules#supported-ruleset-workflow-events)
-
-HolyAgent's personal repository rulesets (`main` 26614767 and `dev` 27644379) enforce PRs and checks, not the source of a PR. The `main` contexts are not pinned to a check issuer. The `dev` contexts are pinned to GitHub Actions, but that does not bind them to a workflow identity. Pinning a named status to a separate GitHub App would bind the issuer, but a status on a head SHA could still satisfy another PR at that SHA. Do not register the template's job name or a head-SHA-only App status as a substitute. [GitHub check matching](https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/troubleshooting-rules#troubleshooting-required-status-checks) · [Head and test merge checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#conflicts-between-head-commit-and-test-merge-commit)
-
-Any repository-level alternative needs authorized, candidate-independent policy code, authoritative PR metadata, and a merge gate that isolates the decision by PR as well as by revision. Before requiring a check, demonstrate that GitHub accepts the `dev` PR and still denies a same-repository work branch and a fork named `dev` at the identical head SHA, with the valid result already present. Also check that moving the head or retargeting the PR invalidates the earlier decision. A test against a synthetic merge commit counts only if the platform proves it cannot fall back to a head-SHA result or reuse it for another PR. Local predicate tests distinguish these sources but cannot establish GitHub's enforcement. No such repository-level enforcement is configured here.
-
-- **Base-branch workflow.** `pull_request_target` can evaluate metadata from trusted base-branch code without executing the candidate. It runs from the base repository’s default branch, not from the PR’s test merge. That does not prove that the resulting check gates the exact candidate PR and revision. Neither renaming the check nor trusting the Actions issuer establishes that binding. [GitHub event semantics](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target)
-- **Merge queue.** The queue is not available on this personal repository. GitHub limits it to organization-owned repositories on eligible plans. [GitHub merge queue availability](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue#who-can-use-this-feature)
-- **Independent review.** A human reviewer can check the source repository and ref on the exact PR. Required approval would enforce the presence of a review, not the source predicate. It needs an eligible reviewer other than the PR author, and a fresh review after head or base changes. Do not require it before confirming that a separate reviewer is available. [GitHub review requirements](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews)
+A comment such as `<!-- K5 -->` says which point of the guide a rule follows. It is for the people who edit the file: the build removes it, so no model sees it. The two markers `<!-- materiality -->` and `<!-- design-core -->` stay until the build replaces them with shared text. Requirements and guides are not shipped, so changing only them changes nothing in `dist/`.
 
 ### Review skill discovery
 
-Use `packages/runtime/src/instructions/skill-catalog.ts` to edit the published description of an owned skill. Source bodies reference that catalog so descriptions cannot diverge between generated integrations. For acceptance, read each changed description beside the actual body. It must tell the model what the skill does and when to select it, and distinguish a neighboring skill when confusion is likely. Keep the detailed procedure in the body. Do not require an opening formula. Regenerate, verify the published frontmatter and compare descriptions across the artifacts. The tests verify the generated text and catalog identity. They do not measure model selection.
+A model picks a skill by its description, so read that as carefully as the skill. Descriptions are in `packages/runtime/src/instructions/skill-catalog.ts`, one source for every host. A good one says what the skill does and when to choose it, and sets it apart from a neighbor it could be confused with. Keep the procedure in the skill's body.
+
+After a change, build and compare the description in the packages of each host. The tests check that the text arrives, not that a model picks the right skill.
+
+## The generated plugin
+
+`mise run build` runs `packages/integrations/claude/build.ts`, which deletes the Claude Code plugins and writes them again: `packages/integrations/claude/dist/` and `.claude-plugin/marketplace.json`. To know how a new build reaches a session, see [usage.md](../guide/usage.md#install).
+
+What goes in:
+
+- **The agents**, from `claude-5.6` over `claude-5.5`. The root agent is the files of `root/` in the order of `ROOT_SECTIONS`. The ten base agents are the files of `specialist/` in the order of `SPECIALIST_SECTIONS`, and then the sections their capability needs: `writers.md` for those that edit, `merge-ready.md` and `code-quality.md` for all but light readers and inspectors, and `interface-inspection.md` for visual agents and inspectors. An agent gets the family of the model it runs (`familyOfModel` in `src/files.ts`).
+- **Text that every agent shares**, from `shared/`: the order of precedence, how to write, what a record may hold and how to search.
+- **The skills**, from `skills/`. Skills, hooks and session texts have one copy, in the root's family. How to do each kind of work is a reference of the `methods` skill, and a brief names the ones its role needs (`ROLE_METHODS` in `packages/core/src/domain/methods.ts`).
+- **The setup skill**, from `packages/integrations/claude/src/setup-skill.md`, and one more plugin for each [skill category](owned-skills.md#standalone-skills).
+- **The models, efforts and tools** of each agent, from the route table in `packages/core/src/domain/route.ts`.
+- **The CLI and the hooks**, bundled for Bun into `scripts/`. There is one bundle per job (the public CLI, the agent CLI, the hooks, the root rules, the cloud gate and the destructive-Git hook), so a hook loads only what it needs. The hook table is in `generate.ts`.
+
+The order of the sections is in code, not in file names, and a test fails on a file that no prompt uses. When the root is not the main agent, the SessionStart hook injects the core of its rules, the files in `ROOT_CORE_FILES`.
+
+`plugin.test.ts` checks that the committed files equal a fresh build byte for byte, that nothing else is in the generated folders, and that the commit hook stages exactly those paths. The build itself fails when a skill file is missing, misplaced or left over. Pi and Codex have the same checks.
+
+## The generated Codex payloads
+
+Codex gets three things, all from the GPT-6.2 instructions:
+
+- **The plugins that setup installs locally.** `packages/runtime/scripts/codex-repository-skills.ts` writes `catalog.generated.json` (the skills of the `holyagent` plugin) and `standalone.generated.json` (the skills of each category). `codexMarketplaceFiles` in `packages/runtime/src/setup/codex/assets.ts` makes the local marketplace, `holyagent-local`, from them. Setup installs only `holyagent`. The others are there if you want one, for example `codex plugin add design@holyagent-local`.
+- **The plugins published from this repository.** `packages/integrations/codex/build.ts` writes `.agents/plugins/marketplace.json` and one plugin per category in `packages/integrations/codex/dist/`, without the `holyagent` plugin. The build never touches `.agents/skills`, the link through which Codex finds this repository's own skills.
+- **The instruction text.** The same script writes `root.md` and a file for each specialist to `packages/runtime/src/setup/codex/instructions/`. It takes the same sections as Pi and the Claude build, and replaces the passages about controls Codex lacks. Each replacement must match exactly one passage, so the build fails when the source changes under it. Codex cannot restrict a role's tools, so every read-only role is also told "Inspect and report without editing project files." The sections on visual work are left out, because the native `dev-server` skill has them.
+
+## The generated Pi package
+
+`packages/integrations/pi/build.ts` writes `packages/integrations/pi/dist/`:
+
+- **Skills**, in `skills/<family>/`. The package's own family is `kimi-k3.1` (`PI_FAMILY`), and `gpt-6`, `gpt-6.2`, `minimax-m4` and `glm-5.4` come along. The extension adds the folder of the model you run, so a session lists one version of each skill.
+- **Agents**: three files for each of the 18 specialists, `<name>`, `<name>-screen` and `<name>-headless-screen`. The other families' are under `families/<family>/agents/`.
+- **Prompts**: `code-review` and `security-review`, from `packages/runtime/src/prompts/`. The CLI also starts a Pi reviewer's brief with them.
+- **The extension**, bundled for Node, because Pi runs it there.
+- **The CLI and its launchers.** They use Bun when it is installed, else the Node that runs Pi.
+- **The shell**, `just-bash.js`, started for each bash call ([shell.md](../pi/shell.md)). It is a bundle of its own, so an update of just-bash changes only that file.
+
+The package depends only on the setup screen's renderer (`@opentui/core`, `@opentui/solid`, `solid-js`) and names Pi's own packages as peers. It lists no other Pi package, because Pi would install every one, whatever your configuration says, and load none. `holyagent setup` adds them to Pi's settings instead.
+
+The root `package.json` has a `pi` key that points into `dist/`, because `pi install git:<repo>@<ref>` installs the root of the repository. That install fails today: npm refuses the `workspace:` ranges in the packages it finds there.
+
+`pi.test.ts` checks the package against its sources, and `extension.test.ts` the extension's handlers. Neither runs Pi or a model.
+
+## The generated Pi standalone package
+
+The same build writes `packages/integrations/pi/dist-standalone/`, the npm package `pi-holyagent-skills`. It holds the standalone skills in the Kimi text and a manifest, with no extension, agents, prompts, CLI or dependency. Nothing in it could choose a family for your model, so it carries one. It is published with `holyagent` at the same version ([npm publishing](npm-publishing.md)).
+
+## Code that runs on Node
+
+HolyAgent runs on Bun. Where Bun is missing, Pi and Codex can run it on Node 22.13 or later. So everything the Pi package starts must work on both: the extension, the launchers and the bundles they start. `NODE_ENTRIES` in `scripts/node-runtime.ts` lists them. The Claude Code plugin runs on Bun only.
+
+**If you write shared code, do not call Bun directly.** Use the functions in `packages/core/src/platform/`. Each one uses Bun's API when there is one and Node's otherwise, and gives the same result on both. If you need another Bun API, add a function there instead of testing for Bun where you call it.
+
+`scripts/node-runtime.test.ts` finds every direct use of Bun in the modules those entries import, and every ES2026 call that Node 22.13 does not have. Run `bun scripts/node-runtime.ts` to print the same list, as `file:line:column: reason`.
+
+**Test shared code on both.** Name the file `*.node.test.ts` and write it with `node:test` and `node:assert`. `mise run test` runs it on Bun, and `mise run test:node` on Node.
+
+What does not work on Node: the setup screen (`setup` and `help` answer in plain lines), the scheduled telemetry job and the cloud sync loop, which refuse with a message that names Bun, and installing ctx7.
+
+A few details of the Node side:
+
+- `runCommand` answers exit code 1 and `bun: command not found: <program>` for a missing program, while `spawnProcess` throws with the error code. A process ended by SIGTERM gives 143. `.cmd` and `.bat` files start through `cmd.exe`.
+- `readText` and `readJson` drop a byte order mark, and `fileSize` is 0 for a file that is missing or in a folder that cannot be read.
+- `globMatch` lets `*` and `**` match dotfiles, and takes a leading `!` as "not". `globPaths` skips folders it cannot read.
+- Codex's `config.toml` is read with `smol-toml` on Node only.
+- Three things still differ: globs with a POSIX class (`[[:alpha:]]`) or a backslash, empty text, and a color code that is cut off in the middle.
+
+## Parallel work on one machine
+
+Several agents can work on one computer at once, and HolyAgent keeps them from overloading it. It measures the machine each time and writes none of the numbers to a file or to the shared state.
+
+### How many writers may start
+
+`assignment dispatch` of a writer, an agent that edits files, checks two things:
+
+- **A limit.** At most two writers per core, and 1.5 GiB of free memory for each. A writer mostly waits for the model, so there can be more writers than cores.
+- **An idle core.** It watches the processor for a quarter of a second. At least one core must be idle, after setting aside half a core for each writer that started in the last minute, because its work does not show yet.
+
+So an idle machine with 4 cores and 15 GiB free takes up to eight writers. When two are busy running checks on those 4 cores, a third has to wait.
+
+A dispatch over the budget starts nothing. The command exits with 3 and `OverBudget`, the Assignment stays Ready, and the message says which limit applied and what to wait for. You can dispatch it later by its id, from any machine. Readers and reviewers are never held back, and neither is a writer when none is running. The root's own work does not count as a writer.
+
+Where the system gives no processor times, an older rule applies: the least of half the cores that no heavy check holds, free memory at 1.5 GiB each, and the cores the load average leaves idle, but at least 1. Windows has no load average.
+
+`HOLYAGENT_WRITER_BUDGET=<n>` replaces the limit for one process, if you know the machine better. The tests set it to 64, so that they do not depend on how busy the computer is.
+
+### Heavy checks take turns
+
+`holyagent-cli lease run -- <command>` waits for a free slot, runs the command and exits with its exit code. `check`, `lint` and `test` already run this way, so `mise run verify` in two worktrees takes turns instead of competing.
+
+There is one slot for every four cores, limited to what free memory carries at 2 GiB each, and always at least one. A machine with 4 cores runs one heavy check at a time. It tells you on stderr when it starts to wait.
+
+- **Interrupting it** stops the whole command and frees the slot. It exits 130 for SIGINT, 143 for SIGTERM and 129 for SIGHUP.
+- **If a holder dies**, the next one in line clears its slot once the process is gone or has shown no life for 30 seconds.
+- **A lease inside a lease** starts at once, so you can wrap `mise run verify` in `lease run`. `HOLYAGENT_LEASE_HELD` tells the inner one.
+- **The slots are files** in `holyagent-lease-<user>`, in the system's temp folder.
+
+### Where work happens
+
+A brief names one work tree, by absolute path and branch, as the only place to work, so a specialist that starts in another folder does not edit the wrong copy. To send work to another worktree of the same clone, use `--work-tree <path>` with `assignment dispatch` or `assignment start` (`workTree` in the JSON input). It must be one that `git worktree list` knows. State and briefs still come from the folder you run the command in. A writer is refused when it would touch files that a running writer owns, in another worktree too.
+
+Put scratch scripts, screenshots, logs and extra worktrees outside the project. Otherwise the lint, tests and commits pick them up.
+
+## Branches, CI and releases
+
+Work goes into `dev`, and a release takes `dev` into `main`. Every pull request merges by squash.
+
+- Send your pull request straight to `dev`. Stack one on another only when it needs the other's unmerged code.
+- Only this repository's own `dev` can open a release pull request into `main`, with a version newer than the one there.
+- [AGENTS.md](../../AGENTS.md) has the full rules.
+
+A merge also publishes: `dev` to the npm channel `dev`, and `main` to `latest`. A development version is `<version>-dev.<commit UTC date>.<commit UTC time>.g<seven-character SHA>`. [npm publishing](npm-publishing.md) has the details.
+
+### What CI runs
+
+`.github/workflows/validation.yml` runs on every pull request, and again when `stable.yml` or `dev.yml` publishes.
+
+| Check          | Runs on                       | What it does                                                                                                    |
+| -------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `reuse`        | Pushes, release PRs and edits | Looks for a run that already tested the same files. Never fails the run                                         |
+| `check`        | PRs and publications          | Types, lint, format, Node tests, the suite (on a pull request, the affected tests), generated files and plugins |
+| `windows`      | PRs and publications          | The tests that depend on the operating system, on Windows                                                       |
+| `macos`        | PRs and publications          | The same on macOS                                                                                               |
+| `installers`   | PRs and publications          | Packs the package, installs it with Bun and npm and starts both commands                                        |
+| `branch-model` | PRs only                      | Refuses forks and wrong titles, and lets only the current `dev` into `main`                                     |
+| `version`      | PRs into `main` only          | Requires a newer version                                                                                        |
+
+**Changing the title or description** runs the lookup, and skips what an earlier run already proved. **Changing the base** validates in full. A new push cancels the older run of that pull request. A run that publishes is never cancelled, because that would leave a commit without its tag.
+
+A skipped job counts as passed on GitHub, so `version` can be required on `main` without blocking other pull requests.
+
+**Tests that depend on the system** are listed in `scripts/os-sensitive-tests.txt`. Add a test file there when it touches real paths, links, file modes, `.cmd` files, shells, processes or file locks, or expects something else per platform. When in doubt, add it. A test that only passes a made-up platform to the code does not belong there.
+
+**Tests run in parallel**, one worker per core, slowest first. A test file must not depend on running alone or after another, because the workers share ports and temp folders. `scripts/test-timings.json` only sets the order. An old number does no harm, but every entry must name a file that exists, so remove one when you delete or rename its file. Run `mise run test:timings` only to change the order on purpose, because it rewrites every entry.
+
+### Branch protection
+
+An administrator sets these rules on GitHub. No workflow can.
+
+- `main` and `dev` accept pull requests only, with no force push and no deletion.
+- `main` requires `check`, `windows`, `installers`, `branch-model` and `version`, with the branch up to date. `dev` requires the first four.
+- Squash is the only merge method. "Allow merge commits" and "Allow rebase merging" stay off in the repository's settings. That setting is what limits the methods, not a ruleset's list.
+- Nobody can bypass the rules on `main`. On `dev` only the [reconcile App](#reconciling-after-a-squash) can.
+- Tags `refs/tags/holyagent-*` cannot be changed or deleted.
+
+If you rename a job, update the ruleset. GitHub offers a check there only after it has run recently.
+
+### Testing what a change affects
+
+A pull request into `dev` runs only the tests its change can affect. Everything else runs the whole suite. To do the same before you push:
+
+```sh
+mise run test:impact -- --base origin/dev   # what your change affects, committed or not
+mise run test:os -- --base origin/dev       # the same, among the tests that depend on the system
+bun scripts/test-impact.ts plan             # shows the choice and runs nothing
+```
+
+`scripts/test-impact.ts` follows imports, and strings that name a module, from each test to the files it uses. A test runs when it changed, when it reaches a changed module, or when it reads the repository itself (it locates it, and lists files or starts a process). It misses a test that builds a path only from variables.
+
+**The whole suite runs whenever the script is not sure.** Its output `mode` says why:
+
+- `impact`: it chose the tests.
+- `full`: the change needs everything. That is the case for a push, for a pull request into `main`, and when a changed file is not a module (Markdown, JSON, YAML, lockfiles, configuration, generated bundles), was deleted or renamed, or belongs to the test runner.
+- `fallback`: it could not choose. The base could not be read, the diff was empty, or the imports could not be followed.
+
+Most changes in `packages/runtime` and `packages/core` reach most tests, and change the generated bundles too, so they run everything. You save the most on scripts, tests and `packages/designbench`.
+
+A name from a pull request reaches only the log, escaped. The workflow reads only `mode`, which the script sets to one of three fixed words, and only after the tests pass.
+
+### Reusing a validated tree
+
+A squash usually gives `dev` or `main` exactly the files that the pull request already tested. CI then skips the same tests on the push.
+
+After a full, green suite, `check` uploads an artifact called `validated-tree-<tree>`, named after the Git tree it tested. A run that chose its tests, or fell back, leaves none, so a push after it tests in full.
+
+Later, `reuse` looks for an artifact with the tree of its own commit. It looks on a push to `dev` or `main`, on a release pull request, and on an edit that did not change the base. It looks at the ten newest at most, and accepts a run only when all of this is true:
+
+- it is a pull request run of `.github/workflows/validation.yml` in this repository, and not from a fork;
+- it finished with `success`;
+- `check`, `windows`, `macos`, `installers` and `branch-model` each succeeded in its latest attempt.
+
+Then `check`, `windows`, `macos` and `installers` are skipped. In any other case, an error included, everything runs. A lookup that fails never blocks a publication.
+
+Three consequences:
+
+- **It trusts the people who can push branches here**, as the required checks do. A pull request runs its own copy of the workflow. Forks are never trusted.
+- **A change in the environment can go unnoticed.** A new runner image or a moved download between the pull request and the push is not tested again.
+- **An edited title costs you the preview.** A [preview](npm-publishing.md#previews-of-pull-requests) needs every job to have succeeded, and a skipped one did not. The next push brings it back.
+
+### Before a release
+
+A squash puts a commit on `main` that `dev` does not have, so the next release would conflict with changes it already contains. A workflow repairs that after each release ([below](#reconciling-after-a-squash)). Check that it did, before you open a release pull request:
+
+```sh
+git fetch origin main dev
+git merge-base --is-ancestor origin/main origin/dev
+```
+
+If that fails, read the last `Reconcile` run on `main`, fix its cause and run it again, which is safe. Never use another branch, a merge by hand or GitHub's Update branch button to get around it.
+
+Then check the exact pull request: it comes from this repository's `dev`, its head is the current `dev`, validation passed on it, and you tried the prerelease of that commit. If either side changes, review again.
+
+### Reconciling after a squash
+
+`.github/workflows/reconcile.yml` keeps the branches in step after every push to `main` and `dev`. You normally do nothing. It runs apart from publishing, so a failure here never blocks a release that is under way.
+
+**After a release**, it puts `main` into `dev` with a merge that changes no file (`git merge -s ours`). It does so only when it can prove that nothing is lost:
+
+1. The head of `main` must be the squash of exactly one pull request from `dev`, with the same files as that pull request's head, and that commit must be in `dev`'s history. If not, the run fails and a person decides.
+2. It makes the merge and checks that `dev`'s files stay the same.
+3. Just before the push, it fetches `dev` again and checks once more that merging changes nothing.
+4. It pushes without force. If `dev` moved meanwhile, it starts over, three attempts at most.
+
+**After a push to `dev`**, it first does the same if `main` is still missing from `dev`, so a green run on `dev` means that `main` is in it. Then it updates every open pull request into `dev` whose branch is in this repository:
+
+- If `dev` merges cleanly, it adds a merge commit, never by force. That starts the pull request's own checks.
+- If it conflicts only because of commits that were already squashed, it resolves the conflict and keeps the branch's files.
+- Otherwise it leaves the branch alone and comments with the files in conflict, once for each state of the branch and with at most 30 paths.
+
+Forks, protected branches, `holyagent/state` and pull requests into another base are left alone. You can run it again at any time: it looks at the branches as they are now, not at the event that started it.
+
+#### When a run fails
+
+- **"Reconcile is not set up"** means that the environment lacks a secret. On `dev` it is only a warning, but nothing is reconciled. On `main` it is an error. Do the [setup](#set-up-the-reconcile-app).
+- **`RECONCILE_TOKEN is not set` or `is malformed`**, or a refused push that names the bypass actor, means that the App is not installed or not allowed on `dev`.
+- **A run on `main` that keeps failing** has to be fixed before the next release pull request.
+
+A rerun on `main` uses the script as it was in that commit, so it cannot pick up a fix. The next push to `dev` that carries the fix heals it. If no push is coming, the owner of the repository can run the fixed script by hand, from a clean checkout of `dev` only:
+
+1. Run `bun install --frozen-lockfile --ignore-scripts`, with `origin` set to `https://github.com/davidbasilefilho/holyagent`.
+2. Generate a new private key for the App. Use it to request an installation token for this repository with Contents, Pull requests and Workflows write.
+3. Run `RECONCILE_TOKEN=<token> GITHUB_REPOSITORY=davidbasilefilho/holyagent bun scripts/reconcile-branches.ts main`.
+4. Delete that private key on the App's page. The token expires within an hour.
+
+It makes the same checks as the workflow, so it can push nothing else. If `main` fails the checks themselves, it fails here too. The owner then decides between a reviewed change to the check, through `dev`, and a change to the ruleset.
+
+#### Set up the reconcile App
+
+The owner does this once. `dev` accepts only pull requests, and a push made with the workflow's own `GITHUB_TOKEN` starts no checks ([GitHub's documentation](https://docs.github.com/en/actions/tutorials/authenticate-with-github_token#using-the-github_token-in-a-workflow)). A GitHub App can be [allowed past the ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#granting-bypass-permissions-for-your-branch-or-tag-ruleset), and its key does not expire. A personal token expires, and would let its owner skip the rules by hand too.
+
+1. **Create the App** in Settings, Developer settings, GitHub Apps, New GitHub App. Give it a name and the repository's address, and turn Webhook off. Give Contents, Pull requests and Workflows "Read and write", and allow it "Only on this account". Workflows is needed because GitHub otherwise refuses a push that changes a file under `.github/workflows`.
+2. **Get its credentials** on the App's page: note the Client ID, and generate a private key, which downloads a `.pem` file.
+3. **Install it** on your account, for `davidbasilefilho/holyagent` only.
+4. **Create the environment** `reconcile` in the repository's Settings, Environments. Allow only the branches `main` and `dev`. Add no reviewers and no wait timer, which would hold up every run. Add the secrets `APP_CLIENT_ID` and `APP_PRIVATE_KEY` (the whole `.pem` file, its BEGIN and END lines included), then delete the file.
+5. **Check the environment.** The first command must show `custom_branch_policies: true`, and the second only `main` and `dev`:
+
+   ```sh
+   gh api repos/davidbasilefilho/holyagent/environments/reconcile --jq .deployment_branch_policy
+   gh api repos/davidbasilefilho/holyagent/environments/reconcile/deployment-branch-policies --jq '.branch_policies[].name'
+   ```
+
+   Only this keeps another branch, with its own copy of the workflow, from getting the secrets.
+
+6. **Let the App push to `dev`** in Settings, Rules, Rulesets, `HolyAgent dev protection` (27644379), Bypass list. Add the App and leave it on "Always allow". Change nothing on `main`.
+7. **Leave** "Allow merge commits" and "Allow rebase merging" off.
+
+#### What you trust with it
+
+**Anyone who can merge into `dev` or `main` controls code that runs with the App's key.** `dev` requires no approving review, and the checks run from the pull request's own files. That person could read the key or push to `dev` past every rule, force pushes and deletion included. The key keeps working after the commit that exposed it is reverted.
+
+For a single owner that adds no risk. Before you give someone else merge access, require an approving review on every pull request into `dev`, or use separate Apps for `dev` and `main`. A review rule for certain paths is not enough, because Bun and mise also load `bunfig.toml`, `tsconfig.json`, `.env`, `package.json` and `.mise.toml` from the checkout. None of this is set up today.
+
+The workflow limits what it can. Its own token only reads. The App's token covers this repository, has only the three permissions, goes only to the script and is revoked when the job ends. Merges run in a separate folder, so a branch's files cannot replace the running script. Only fetch and push get the credential.
+
+**To replace the key**, when someone leaves or it may have leaked: generate a new one on the App's page, replace the `APP_PRIVATE_KEY` secret, then delete the old one. To stop the App at once, take it off the `dev` bypass list or uninstall it.
+
+### Managed source gate for `main`
+
+This part matters only if you want GitHub itself to enforce that `main` accepts nothing but `dev`. Today the `branch-model` check does that, but it runs from the pull request's own files, so it is not an independent guard. Nothing stronger is set up here.
+
+[The template](examples/main-source-policy.yml) is a workflow that accepts only `davidbasilefilho/holyagent:dev` into `main`. It has no checkout, credentials or write permission. It is outside `.github/workflows` on purpose: running it tests the rule but enforces nothing.
+
+**If the repository belongs to an organization or enterprise**, an administrator can enforce it with the rule **Require workflows to pass before merging**. Install the template from a place that pull requests cannot change, tie the rule to that workflow and target only `main`. GitHub then ignores the template's own branch and event filters, and does not run it on `edited` by default. So first check that a pull request whose base changes cannot reuse an earlier result ([GitHub's workflow rules](https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/troubleshooting-rules#supported-ruleset-workflow-events)). Keep the current rules in place, and never merge or publish a release to test protection.
+
+**In a personal repository like this one, no setting does it:**
+
+- **Requiring a check by name.** The rulesets (`main` 26614767, `dev` 27644379) require checks, not a source. The checks of `main` are tied to no issuer. Those of `dev` are tied to GitHub Actions, but not to one workflow. Even a check from a separate App would be attached to a commit, so another pull request with the same commit could use it. Do not register the template's job name as a substitute ([how GitHub matches checks](https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/troubleshooting-rules#troubleshooting-required-status-checks), [head and merge commits](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#conflicts-between-head-commit-and-test-merge-commit)).
+- **`pull_request_target`.** It runs trusted code from the default branch, but its result is not tied to the exact pull request and commit either ([event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target)).
+- **A merge queue.** GitHub offers it [only to organizations](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue#who-can-use-this-feature).
+- **A required review.** A person can check the source, but the rule only proves that a review happened. It needs a reviewer other than the author, and a new review after each change ([documentation](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews)). Do not require one before you have such a reviewer.
+
+Before you trust any other gate, show on GitHub that it accepts the `dev` pull request and still refuses a work branch and a fork named `dev` at the very same commit, with the good result already there. Moving the head or changing the base must cancel the earlier decision.

@@ -1,25 +1,30 @@
-# Usage
+# Using HolyAgent
 
-## What it fits
+This page takes you from installing HolyAgent to working with it every day: what to ask for, what it writes to your settings, how to change or undo that, and why the defaults are what they are.
 
-The root checks small, low-risk requests directly. It uses Assignments for work whose risk, complexity, independent tasks or review requirements benefit from a specialist.
-
-- **A one-file fix or a small feature.** The root can inspect, edit and run the relevant check without launching a specialist. Repository rules still determine branches, pull requests and required reviews.
-- **A bug with an unknown cause.** Worker.debugging diagnoses it in phases and repairs it; a bug with a known reproduction goes to Worker.implementation as a fix with a regression test.
-- **Questions about a codebase or a library.** The explorers answer from the repository and the librarians from documentation and the web (through Claude Code's `WebSearch` and `WebFetch`). They are read-only, so nothing is edited or committed.
-- **Reviewing an existing PR or branch.** Reviewer.code, Reviewer.security, Reviewer.testing and the other reviewers judge a committed range and report findings. The root replies on a thread only when you ask for it or the repository's workflow does.
-- **Refactors and mechanical changes.** Worker.mechanical applies a specified transformation consistently, and an independent reviewer judges the change like any other.
-- **Front-end and UI work.** Worker.visual changes the interface and inspects it at the relevant viewports and states, and Reviewer.visual inspects the result independently. For each visual Assignment the root picks the platform design skill (`web-design`, `mobile-design`, `desktop-design` or `tui-design`) and names its file in both specialists' criteria; they read it and judge against its checklist. The root then makes its own final pass on the reviewer's final captures at the listed sizes and variants and decides acceptance.
-- **Docs and configuration.** Worker.implementation changes them like code, and Reviewer.artifact (on the default tier, unlike the light mechanical roles) reviews documents, configuration and instruction text.
-- **Personal, coursework and solo repositories.** Tell the root it is yours and works on one branch, and which state mode you want: `local` keeps state out of every commit and branch, `work` commits it with the work (see [User settings](#user-settings)). Without a stated mode, the root follows the order under [User settings](#user-settings): an owned repository with no tracked state and no independent-PR convention gets no recommendation: the root asks you once whether to use a separate `holyagent/state` branch, a separate branch with another name, or no separate branch (`work` or `local`), and nothing is created until you answer. Pushing to the base branch still waits for your approval. In a repository you do not control, keep the clone out of `work`.
-- **Larger deliveries.** Assignments can run in parallel on disjoint paths. Their reviewed commits can land together in an ordinary PR to the integration branch; parallel work alone does not imply a PR stack, which follows a real dependency between PRs.
+A few words come up everywhere. The **root** is the main agent, the one you talk to. A **specialist** is an agent the root gives one bounded piece of work. An **Intent** is the written record of what you asked for, and an **Assignment** is the record of one piece of work under it.
 
 ## Install
 
-T3 Code is the supported user-facing interface for the Pi integration. Pi's command line below installs and configures the backend; start your HolyAgent work in T3 Code, not in a standalone Pi session. Claude Code Cloud is also supported. [Managed Codex Cloud](../install/codex-cloud.md) is set up from one line in the environment's Install script ([the line](../install/codex-cloud.md#the-setup-script-line)) and is untested in a real Codex Cloud environment (pull requests welcome for testing and fixes; the maintainer will not test it, because it is not worth losing his mind over), while local Codex stays supported (an agent following the Cloud route proceeds and reports that it is untested). Native Codex has a separate setup and startup path described below.
+Pick the guide for the tool you work in:
 
-1. Install and open [T3 Code](https://github.com/pingdotgg/t3code) once so it creates its settings directory. Install [Bun](https://bun.sh), Node.js 22.19 or newer, Git and an authenticated GitHub CLI (`gh`). On Windows install Git for Windows with Git Bash. See [requirements](../install/requirements.md).
-2. Keep a compatible Pi on `PATH`. If it is missing, use the [official Pi installer](https://docs.pi.dev/latest/quickstart) or run `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest`. Use your original installation method to update an incompatible Pi, and compare versions first so you do not downgrade. Install the HolyAgent package at user scope. Replace `<version>` with the published version you want. Use the [0.3.4 quickstart](https://github.com/davidbasilefilho/holyagent/blob/holyagent-0.3.4/docs/usage.md#install) for that release. [npm versions](https://www.npmjs.com/package/holyagent?activeTab=versions) · [GitHub releases](https://github.com/davidbasilefilho/holyagent/releases)
+| You use                                         | Follow                                                                                                   |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Claude Code, on your machine or in its cloud    | [Claude Code guide](../install/claude-code.md)                                                           |
+| T3 Code with Pi behind it                       | The steps below                                                                                          |
+| Codex, started on your own machine              | [Native Codex guide](../install/codex-native.md)                                                         |
+| Codex Cloud (untested, pull requests welcome)   | [One line in the environment's Install script](../install/codex-cloud.md#the-setup-script-line)          |
+| Browser and desktop control in any of the above | [Browser and desktop controls](setup-surfaces.md), since each app has its own switches and its own rules |
+
+The maintainer has not tested the Codex Cloud route and does not plan to; local Codex stays supported.
+
+### T3 Code with Pi
+
+T3 Code is the interface, and Pi is the engine behind it. Commands in the terminal install and configure Pi, but you start your work in T3 Code. A Pi session on its own is not the supported way in.
+
+1. Install [T3 Code](https://github.com/pingdotgg/t3code) and open it once, so it creates its settings folder. You also need [Bun](https://bun.sh), Node.js 22.19 or newer, Git, and the GitHub CLI (`gh`) signed in. On Windows, install Git for Windows with Git Bash. The full list is in [requirements](../install/requirements.md).
+2. Keep a compatible Pi on your `PATH`. If you have none, use the [official Pi installer](https://docs.pi.dev/latest/quickstart) or run `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest`. To update an old one, use the method you installed it with, and compare versions first so you do not downgrade.
+3. Install HolyAgent for your user, with the [version](https://www.npmjs.com/package/holyagent?activeTab=versions) you want in place of `<version>`:
 
    ```sh
    npm install -g holyagent@<version>
@@ -27,206 +32,70 @@ T3 Code is the supported user-facing interface for the Pi integration. Pi's comm
    holyagent setup pi --scope user
    ```
 
-   With Bun, use `bun add -g holyagent@<version>` in place of the npm install command. Both managers install `holyagent` and `holyagent-cli`. Setup registers the installed package with the Pi already on `PATH`. Use a fresh terminal if the new commands are missing. The T3 Code backend uses [`holyagent-cli`](agent-cli-output.md) for agent operations.
+   This gives you two commands: `holyagent`, for you, and [`holyagent-cli`](agent-cli-output.md), for the agent. Setup then registers the package with the Pi on your `PATH`. If the commands are missing, open a fresh terminal.
 
-   With mise's npm backend, run `MISE_NPM_PACKAGE_MANAGER=npm mise use --global npm:holyagent@<version>` in a POSIX shell. Then run `mise exec -- holyagent --version` and `mise exec -- holyagent setup pi --scope user`. [mise npm backend settings](https://mise.jdx.dev/configuration/settings.html#npm-package-manager)
+4. Look over the [setup screen](#the-t3-code-setup-screen), apply it, and check the result with `holyagent doctor --scope user`. Restart T3 Code. If Pi is not in the provider picker, check that it is enabled and that T3 Code finds the same `pi` as your terminal.
+5. [Sign in to your model provider](../pi/providers.md), then open a thread with the Pi provider in a repository you trust. The thread needs [Full access](../pi/t3-code.md#full-access-is-required). If you cannot give it that, leave HolyAgent off for that thread.
+6. Ask for something small. The [T3 Code notes](../pi/t3-code.md) say what to expect and what is [not verified yet](../pi/t3-code.md#to-verify). Pi's live todo list is not shown in T3 Code, so ask the root for its task list.
 
-3. Review the [setup screen](#the-t3-code-setup-screen), then run `holyagent doctor --scope user`. Restart T3 Code after setup. If Pi is missing from the provider picker, check that it is enabled and that T3 Code can find the same `pi` executable as your terminal.
-4. [Sign in to the provider selected in your HolyAgent configuration](../pi/providers.md), then open a thread using the Pi provider in T3 Code. Work in a repository you trust. HolyAgent's [Full access requirement](../pi/t3-code.md#full-access-is-required) applies to that thread; leave it off if you cannot give the thread that level of access.
-5. Ask the root to do a small task in the repository. The [T3 Code integration notes](../pi/t3-code.md) describe expected behavior and [known limitations](../pi/t3-code.md#to-verify), including that the Pi live todo widget is not shown in T3 Code. Ask the root for its task list instead.
+Other package managers work too:
 
-### Maintain the installation
+- **Bun:** run `bun add -g holyagent@<version>` instead of the npm command.
+- **mise:** in a POSIX shell, run `MISE_NPM_PACKAGE_MANAGER=npm mise use --global npm:holyagent@<version>`, then `mise exec -- holyagent --version` and `mise exec -- holyagent setup pi --scope user`. See [mise's npm settings](https://mise.jdx.dev/configuration/settings.html#npm-package-manager).
 
-`holyagent install` is an alias for `holyagent setup`. Run `holyagent doctor` to check the installation and `holyagent update --dry-run` to preview an update. For a package registered by setup from npm's global prefix, `holyagent update` keeps that registration and updates the installed package. The existing `npm:` Pi registration updates both package stores. Use `--version <version>` to select an exact stable version. Restart T3 Code after an update.
+For release 0.3.4, use [its own quickstart](https://github.com/davidbasilefilho/holyagent/blob/holyagent-0.3.4/docs/usage.md#install). Release notes are on [GitHub](https://github.com/davidbasilefilho/holyagent/releases).
 
-Use `holyagent setup pi` to configure the T3 Code/Pi integration directly. It registers your installed HolyAgent package with Pi when a registration is missing. If another HolyAgent package is already registered, unattended setup keeps it. Interactive setup can review and explicitly replace one registration at the selected scope, without removing the old entry before the new package is installed. The `install` alias accepts the same arguments.
+### Check that it is running
 
-`holyagent setup claude` applies the existing Claude plugin settings at the selected scope. Install the plugin separately before running this command. It preserves existing values and applies the same scoped behavior with `--undo`.
+A version number, a dry run or a setup report proves only that step. None of them attaches HolyAgent to a thread that is already open.
 
-In an interactive terminal, run bare `holyagent setup` to review Pi, Claude and Codex together. Use the left and right arrows or click a tab, enable the harnesses you want, and review the selected changes before applying. Pi starts selected when available. Claude and Codex are opt-in. Cancel to leave all harnesses unchanged. Bare unattended setup still targets Pi.
+- **T3 Code:** open a new thread with the Pi provider and check that the root answers there.
+- **Native Codex:** prepare the profile before you start Codex, then check that the new process sees the HolyAgent plugin and the root text in `AGENTS.md`.
+- **Claude Code:** see [Verify the integration](../install/claude-code.md#verify-the-integration).
 
-For native Codex only, run `holyagent setup codex --non-interactive --dry-run`. Preview works without a backend and writes nothing. Omit `--dry-run` to apply where the verified native Codex CLI is on PATH. Setup uses `--codex-home <absolute-path>` when supplied, otherwise `CODEX_HOME` if set, otherwise the native `~/.codex`. It does not visit another profile or configure Pi, T3 Code or Claude Code. For a separate profile selected by flag, set `CODEX_HOME` to that profile before starting Codex. Setup does not change an open session. See the [Codex startup guide](../../packages/integrations/codex/README.md) for the root-only option and hosted validation limits.
+### Keep it up to date
 
-Check activation in the harness you selected. For Pi, open T3 Code once to initialize it, make `pi` available on PATH, run `holyagent setup pi` and open a new T3 thread with the Pi provider. For native Codex, prepare its profile before launch and verify the new process sees the HolyAgent plugin and the root text in `AGENTS.md`. A resolved npm tag, `holyagent --version`, a dry run or a setup receipt proves that step only. None attaches HolyAgent to an already running thread.
+| Command                      | What it does                                                             |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| `holyagent doctor`           | Checks T3 Code, Pi, Bun and ctx7                                         |
+| `holyagent update --dry-run` | Shows what an update would change                                        |
+| `holyagent update`           | Updates the Pi package and the global commands, keeping the registration |
 
-See [Browser and desktop controls by setup target](setup-surfaces.md) for how OpenCode Browse, native desktop browsers, extensions and device simulators differ.
+Pass `--version <version>` for an exact stable version, and restart T3 Code afterwards. An existing `npm:` registration in Pi updates both copies of the package.
 
-Use `--non-interactive` for scripts. It skips the setup screen and uses the defaults shown by `holyagent setup --help` or the flags you supplied. Use `--dry-run` to see changes before applying them.
+In your terminal, `holyagent doctor` does not read Claude Code's settings. The Claude Code plugin carries its own doctor that does, and the agent runs it for you in a session.
 
-Interactive Pi setup shows controls for the detected environment. General Pi capabilities use their configured values or the documented defaults. Change those in [Pi configuration](../pi/configuration.md#capabilities) or pass the corresponding flag.
+### Choose what setup configures
 
-The result shows changes, warnings and next steps. Use **Full details** or press `d` to see the full report. Use **Close**, Enter or `q` to return to your terminal. The terminal prints a short summary and the path to that run's report under `~/.holyagent/setup-reports/` by default. It makes the path clickable in terminals with hyperlink support. Dry runs leave the report folder untouched.
+`holyagent install` is another name for `holyagent setup`. What it touches depends on what you name:
 
-## Migrate to T3 Code
+| Command                  | What it configures                                                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `holyagent setup`        | In a terminal, a screen where you pick Pi, Claude Code and Codex and review everything together. Without a terminal, only Pi |
+| `holyagent setup pi`     | Pi and T3 Code                                                                                                               |
+| `holyagent setup claude` | The [Claude Code settings](#user-settings). Install the plugin first                                                         |
+| `holyagent setup codex`  | One native Codex profile                                                                                                     |
 
-From standalone Pi, follow the quickstart from the T3 Code install step. A user-scope install and the same Pi provider authentication can be reused. Use the same published npm version for the extension and CLI. If switching the extension from Git to npm, remove its old Git source before adding the npm source. A project-local install is subject to Pi's project trust checks in RPC mode; prefer a user-scope install and avoid declaring the same package in both scopes.
+These flags work on all of them:
 
-<a id="legacy-claude-integration-reference"></a>
+- `--dry-run` shows the changes and writes nothing.
+- `--non-interactive` skips the screen, for scripts. It uses your flags and the defaults that `holyagent setup --help` lists.
 
-## Claude Code integration
+**Pi.** Setup registers your installed package when no registration exists. If another HolyAgent package is already registered, an unattended run keeps it. The interactive one can replace one registration in the scope you chose, and removes the old entry only after the new package is installed. Pi's capabilities use your configured values or their defaults; change them in the [Pi configuration](../pi/configuration.md#capabilities) or with a flag.
 
-The [Claude Code guide](../install/claude-code.md) covers both local and Anthropic-hosted installation. Its setup skill (`/holyagent:setup`) uses the plugin's bundled runtime. Migration from older state formats is separate from support for Claude Code.
-
-## User settings
-
-The Claude Code plugin's setup does this as its last step, and the model runs it on its own: when `ctx7` or a required key is missing, the SessionStart hook tells the root to load the `holyagent:setup` skill, which installs and merges at once with no preview or confirmation, because installing the plugin already opted into these keys. A plugin can only set `agent` and `subagentStatusLine`, and Claude Code deprecated the first (it prints a warning on every run), so the required settings, the root agent included, are this command's job. It adds the missing keys to the settings file of `--scope` (your user settings, `~/.claude/settings.json` or the file in `CLAUDE_CONFIG_DIR`, unless you pick another or your own untracked local file selects `local`) and never changes a value that is already set (`+` added, `=` already that value, `~` kept, with the recommendation shown), except the root's effort per model below, which a plain run sets again and reports as `~ ... replaced`; the skill runs setup with `--keep-effort` to complete missing keys, which leaves that effort alone; in `--scope project`, the repository's shared file, the compaction keys below are written only after `--compaction apply`; the one removal is the compaction window earlier versions wrote (see [the compaction window](#user-settings)). The settings step's only other write is its record of the keys it added and of any `--git-instructions` answer, `holyagent/setup-records.json` under `CLAUDE_CONFIG_DIR` (else `~/.claude`), with mode 600 (see [Scope and undo](#scope-and-undo)).
-
-| Key                                                                                                                                    | Value                                                                                |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `attribution.commit`, `attribution.pr`                                                                                                 | `""`                                                                                 |
-| `attribution.sessionUrl`                                                                                                               | `false`                                                                              |
-| `agent`                                                                                                                                | `holyagent:holyagent`; a value you set stays ([the root agent](#user-settings))      |
-| `subagentPromptCacheTtl`                                                                                                               | `5m`; `--subagent-cache-ttl 1h` only when the key is missing                         |
-| `autoCompactWindow`                                                                                                                    | `400000` ([the compaction window](#user-settings))                                   |
-| `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                                                                  | `"97"`                                                                               |
-| `modelSettings.claude-opus-5-6.effortLevel`, `modelSettings.claude-opus-5-5.effortLevel`, `modelSettings.claude-fable-5-2.effortLevel` | `high`; a plain run replaces a different value ([the root's effort](#user-settings)) |
-| `modelSettings.claude-sonnet-5-6.effortLevel`, `modelSettings.claude-sonnet-5-5.effortLevel`                                           | `xhigh`; a plain run replaces a different value                                      |
-| `extraKnownMarketplaces.holyagent`                                                                                                     | GitHub `davidbasilefilho/holyagent` (not in a cloud session)                         |
-| `enabledPlugins["holyagent@holyagent"]`                                                                                                | `true` (not in a cloud session)                                                      |
-
-`includeGitInstructions` is not a required key, and setup, `doctor` and the SessionStart line neither ask about it nor mention it: Claude Code's built-in git instructions stay in force. `holyagent setup --git-instructions apply` writes `false` where the key is unset and never over a value you set, for a user who wants them dropped; `--git-instructions keep` writes nothing; either answer is recorded in the setup record for that settings file, and neither is needed. The reason is under [Opinionated by design](#opinionated-by-design).
-
-**Telemetry choices.** Setup for Claude Code, Pi and Codex also takes three optional flags: `--telemetry true|false` (record or not), `--telemetry-remote create|<url>|none` (a new private GitHub repository made with `gh` in the signed-in account, a git repository you already have, or no remote) and `--telemetry-autosync true|false` (the opt-in background sync). A flag you leave out keeps the current setting and the defaults (recording on, no remote, background sync off), and none of the three is a required key, so `holyagent doctor` never mentions them. While no telemetry choice is made (recording, the background sync or a remote), the SessionStart line of Claude Code names it and tells the root to load `/holyagent:setup`, which asks the questions once through the question tool, the recommended answer first, and only what setup cannot find (with `gh` signed in it reuses your private `holyagent-telemetry` repository and what other machines recorded there; [Telemetry](telemetry.md#reusing-what-is-found)); the terminal setup asks them once after its review applies. In a cloud session the skill saves the answers as flags on the environment's setup script line, so a new container does not ask again ([Telemetry](telemetry.md#asking-once-per-environment)). A missing or signed-out `gh` and a repository name already taken print a `!` line that says what to do and never stop setup (a cloud run still exits 0); `--undo` takes no telemetry flag. The choices, the failure lines and the remote rules are in [Telemetry](telemetry.md#choosing-at-setup).
-
-The compaction keys have the same shape in `--scope project`, because `.claude/settings.json` is shared with everyone who works in the repository and a window changes when Claude Code compacts for all of them. Without an answer, `setup` writes neither key there and prints a `~ compaction:` note (never a missing key, and `doctor` does not fail on it); the setup skill asks once, and `holyagent setup --scope project --compaction apply|keep` writes both keys or none and records the answer for that file. The user and local scopes write the keys as before, and `--undo` removes in every scope only the keys the record shows setup added.
-
-`attribution` is written as an object (`commit`, `pr`, `sessionUrl`), the form earlier Claude Code versions also read (the shorter `attribution: false` has its own minimum under [Claude Code version](../install/requirements.md#claude-code-version)). The reasons for each key are under [Opinionated by design](#opinionated-by-design).
-
-**The root agent.** The plugin's own `settings.json` sets `agent: "holyagent"`, which makes the root the main thread, but Claude Code deprecated a plugin choosing the session's agent: every run printed `Plugin "holyagent" set this session's agent. That will stop working in a future release: set  in your own settings or pass --agent.` Setup therefore writes `agent: "holyagent:holyagent"` into the settings file of `--scope` where `agent` is unset, in every scope and in a cloud session (with `--scope project` next to the plugin entries, so a repository that shares the install shares the root), and never over a value you set, another agent included (`~ agent: kept "other" (recommended "holyagent:holyagent")`). A settings file without the key counts as missing for SessionStart and `holyagent doctor`, like the other required keys, and `--undo` removes it only while it still holds that value and the record shows setup added it. The plugin keeps its own `agent` key, so an install that never ran setup still gets the root. Measured on 2026-12-11 with Claude Code 2.1.345: with the plugin's key every run printed the warning, and with `--settings '{"agent":"holyagent:holyagent"}'` the warning was gone and the session ran the HolyAgent root ([decisions.md](../reference/decisions.md)).
-
-**The root's effort and window.** The root agent file declares `effort: high`, but Claude Code ignores an agent's `effort` when the agent is the main thread (anthropics/claude-code#81677, #97829); the field applies when the root runs as a subagent. The main thread's level comes from your settings, and a plugin cannot ship them: a plugin's `settings.json` honors only `agent` and `subagentStatusLine`, and a top-level `effortLevel` in user settings does not apply to Opus 5.5 and later, so the level is a per-model `modelSettings` entry (minimum versions under [Claude Code version](../install/requirements.md#claude-code-version)). Each time you run `holyagent setup` it writes `"effortLevel"` under `modelSettings` for the root's models in the user and local scopes: `high` for `claude-opus-5-6`, `claude-opus-5-5` and `claude-fable-5-2`, `xhigh` for `claude-sonnet-5-6` and `claude-sonnet-5-5` (never in the project's shared settings, where it would set every collaborator's level). It writes the level even where another value is set, and adds it to a model entry that `/effort auto` left without one; a replaced value is reported on its own line (`~ modelSettings.claude-opus-5-6.effortLevel: replaced "xhigh" with "high"`; `--dry-run` shows the line and writes nothing). It is the one setup key that does this; every other key keeps your value. `holyagent setup --keep-effort` completes the other missing keys and writes the level only for a model that has no `modelSettings` entry; the setup skill uses it when SessionStart reports a missing key, and `holyagent doctor --fix` behaves the same, so neither reverts a level you chose. Run plain `holyagent setup` to apply HolyAgent's levels again. Between runs the model and the effort are yours: change the model with `/model` or `ANTHROPIC_DEFAULT_OPUS_MODEL` ([below](#run-the-root-on-sonnet)), and the effort with `/effort` or by editing `modelSettings`. Nothing reverts either until you run setup again, and neither `holyagent doctor` nor the SessionStart notice counts a different value, or a model entry without `effortLevel` (what `/effort auto` leaves), as missing. A model you run that has no entry here keeps Claude Code's own default.
-
-**The compaction window is HolyAgent's default of 400000.** Setup writes the top-level `autoCompactWindow: 400000` and `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97"` where they are unset, in the user and local scopes (and in the project's shared settings only after `--compaction apply`), so every HolyAgent session compacts at the same point whether or not Claude Code's Auto experiment is on for the account. Measured on 2026-12-07 with Claude Code 2.1.337 in claude.ai cloud sessions: a session on the Auto experiment reported a window of 400000, an effective window of 380000 and a threshold of 367000 tokens; a session without it used the model default (window 980000, threshold 784000); `autoCompactWindow: 380000` alone gave a threshold of 288000; `autoCompactWindow: 400000` with the override at 97 reproduced 400000, 380000 and 367000 exactly (the source reported as settings). Measured on 2026-12-11 with Claude Code 2.1.345 in a claude.ai cloud container, `claude -p /autocompact` printed `Auto-compact window for Opus 5.5: 1m tokens (default for this model)` with an empty `CLAUDE_CONFIG_DIR` (with or without `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=97`), `400k tokens (from settings)` with HolyAgent's settings and `400k tokens (from CLAUDE_CODE_AUTO_COMPACT_WINDOW)` with that variable, so Claude Code does not hold 400000 by itself; and a window written into the settings of a running session left `/autocompact` at 1m, so a hook cannot change the live window, setup before the session starts is what enforces it, and the SessionStart check can only report ([decisions.md](../reference/decisions.md)). A value you set stays, and `--undo` removes these two only while they still hold what setup wrote ([Scope and undo](#scope-and-undo)). Change them with `/autocompact` or by editing the keys; the `CLAUDE_CODE_AUTO_COMPACT_WINDOW` environment variable overrides every setting ([Opinionated by design](#opinionated-by-design)). `/autocompact <tokens>` writes a `modelSettings.<model>.autoCompactWindow` in the user settings, which beats the top-level key for that model, and the Opus 5.5, Sonnet 5.5 and Haiku 5.5 root runs with the 1M window by default and has no smaller variant to pin, so the key is the only lever. When the user settings hold such a window above 400000, `autoCompactEnabled: false`, or a `CLAUDE_CODE_AUTO_COMPACT_WINDOW` above 400000 in the settings `env`, the setup report and the SessionStart line say so in one line, which also offers `--compaction keep` (the answer is recorded for the settings file, still writes the unset defaults and silences the SessionStart line for the user settings, or for the local settings of the session folder; the report may still state the override once; `--compaction apply` there changes nothing and keeps the line; `--undo` clears the answer) (`compaction: HolyAgent's 400000-token window is overridden (…); type /autocompact auto all to restore it`; `/autocompact auto all` restores the default for every 1M model, and `/autocompact` cannot beat the environment variable, so that line also names it for removal). While the default holds, neither prints anything, because a notice every session would be friction. Earlier versions wrote `modelSettings["claude-opus-5-5"].autoCompactWindow: 450000`, which a later version retired. When `holyagent setup` runs (`holyagent doctor --fix` reaches the same step only when it has another key to add) and its record shows it added that key, it removes the key while it still holds 450000, drops a model entry or `modelSettings` object that this leaves empty, prints a `-` line, and forgets the key in the record; `--dry-run` prints the line and writes nothing. A different value that setup recorded adding stays, and a `~` line says so; a value that setup did not record adding, 450000 included, is yours and stays without a line.
-
-- **A Claude Code cloud session** does not read your local user settings. The claude.ai environment's setup script writes the settings the session reads: add `(cd ~ && bunx --bun holyagent@latest setup claude --cloud --non-interactive) || true`, with the release channel the notice names when you chose another, as that script ([the cloud route](../install/claude-code.md#the-environments-setup-script); Codex Cloud has its own line, `setup codex --cloud`, see [Cloud setup by harness](setup-surfaces.md#cloud-setup-by-harness)). `--cloud`, chosen automatically when `CLAUDE_CODE_REMOTE=true`, writes the same keys without `extraKnownMarketplaces` and `enabledPlugins`, because claude.ai syncs the plugin itself. Settings written during a running cloud session apply only to sessions started afterwards, so the SessionStart notice and `holyagent doctor` name the script instead of staying silent. A cloud session that sets no compaction window (no top-level or per-model `autoCompactWindow`, and no `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the settings `env` or the process environment) compacts at the model's default window, so the notice adds one line saying so and naming the same script as the fix; with a window set, the cloud check stays silent about it. A repository setting only applies to sessions that read that repository's settings.
-- **A Sonnet root** ([below](#run-the-root-on-sonnet)) is keyed by its own model name, `claude-sonnet-5-6` (or `claude-sonnet-5-5` on a Claude Code before 2.1.354), and setup writes its `xhigh` like the others, so it needs no entry of yours; change the level with `/effort` or by editing that `modelSettings` entry. Its compaction follows the top-level window like any other model, unless a `modelSettings` entry of its own sets one.
-- **`CLAUDE_CODE_EFFORT_LEVEL` overrides the `effort` of every specialist**, which the root passes with each launch, so `holyagent doctor` fails and `setup status` lists it while it is set in the environment or in a settings `env`.
-
-The project state is a `.holyagent/` folder created by the first `intent create`. Where it lives is the project's state mode (see State settings below), read and set with `holyagent-cli state mode [branch|work|local]`: `branch` puts it on its own branch, `holyagent/state`, in one worktree shared by every worktree of the clone, so work branches never carry it and the root carries that branch to and from the remote with `holyagent-cli state sync` beside the work; `work` keeps it in the work tree, where `vcs commit` stages the changed state files with the work; `local` keeps it in the work tree too, excluded through `.git/info/exclude` (not `.gitignore`), so no commit or PR carries it (see [decisions.md](../reference/decisions.md)). A project that set no mode behaves as `local` and nothing is discovered or created: a `holyagent/state` branch that exists locally or on the remote does not change that, and nothing creates or pushes that branch unless you choose `branch`. Before the first Intent the root recommends a mode by the signals in [decisions.md](../reference/decisions.md) (your words, a repository you do not control, tracked state other than `config.json`, independent-PR conventions) and asks you once. The state-mode skill's description names that moment, before the first `intent create` in a project whose mode is unset (`holyagent-cli state mode` reports `source: unset`), so the root loads it first; while the mode is unset and the project holds no Intent, the SessionStart context and the result of `intent create` each carry one line naming the skill, and neither appears once a mode is chosen. The state is shared and may be public (in `branch` and `work` mode it travels with the repository), so the agents' instructions tell them to write records about the task, with repository-relative paths and without home paths and with hardware, installed software or personal details only when the task needs them (a report may name a file the next role must open). The CLI itself writes the home directory as `~` in the report text, evidence support and acceptance rationale it stores, and compares a criterion or evidence label that names the home directory both as written and in that form, so such a criterion is still accepted. The command moves no records: it refuses to leave `branch` once the state branch exists, to enter it from `work` or `local` while the work tree's `.holyagent/` holds records (a project that set no mode may opt in with them: the state worktree takes them in), and to set `local` while git tracks state in `.holyagent/` (`config.json` aside). Everything under `.holyagent/local/` is per clone and ignored by git: the specialist registry, the Intent in use of each work tree and `work-trees.json`, the work tree each Running Assignment was dispatched from, so writers in different work trees can own the same paths. `.holyagent/config.json` holds optional project settings (`vcs.allowWords`; an old `vcs.api` is still read and ignored). A user-level `~/.holyagent/config.json` is planned for 0.3.0 ([Install scopes](#install-scopes)).
-
-**State settings.** Two settings place the state: `stateMode` (`branch`, `work` or `local`) and `stateBranch` (a branch name, default `holyagent/state`, used only in `branch` mode). Each resolves by layer, the first that names it winning:
-
-1. this clone's git config (`holyagent.stateMode`, `holyagent.stateBranch`);
-2. your global git config under the project's entry, named by the normalized origin URL (host and path in lower case, without credentials, port or `.git`): `holyagent."github.com/owner/repo".stateMode`;
-3. `vcs.stateMode` and `vcs.stateBranch` in `.holyagent/config.json` as the default branch holds it on `origin/HEAD`, so it holds across branches and machines. The checkout's copy is never read: a branch cannot change where state goes by editing its own file.
-
-Nothing else is consulted. `holyagent-cli state mode [mode]` and `holyagent-cli state branch [name]` read the setting and the layer that names it (`source`), or write it: by default into your global git config for this project, with `--clone` into this clone's git config; a user-wide write in a clone without an origin is refused. The output says how to set the project file, which is an ordinary change to the default branch made through a PR. A clone's own setting outranks both other layers, so a write to your global entry can leave the mode as it is; the output then says so.
-
-**Where git config cannot be written.** A sandbox can make `.git/config` read-only (the Claude Code sandbox does), and the global git config may be unwritable too. The state commands only read git config, so Intents, Assignments, hooks and `vcs commit` work in `local` mode there, and `local` is what a project with no recorded mode gets. `holyagent-cli state mode local` then succeeds without recording the choice: the output carries one `notPersisted` line that names the config and the git error, and the state stays `local` with its exclude entry. `work`, `branch` and `state branch <name>` need the record to take effect, so they fail with `StateConfigReadOnly` (exit 3) naming the config; make the config writable, or set `vcs.stateMode` in `.holyagent/config.json` on the default branch through a PR. A clone that is in `work` or `branch` cannot be moved to `local` there, for the same reason.
-
-With no layer naming a mode, the root asks you once, before the first Intent, whether to use a separate branch named `holyagent/state`, a separate branch with another name, or no separate branch (`work` or `local`), and saves the answer to the project file through a PR or, if you prefer not to touch the repository, to your global entry.
-
-**Changes to the settings in a branch.** When `vcs commit` is about to commit a change of `stateMode` or `stateBranch` in `.holyagent/config.json` against the default branch, or `vcs pr` opens a pull request from a branch that carries one, the command prints a `notice` with the old and new values (a value over 80 characters is cut) and a rule for the root: continue if you asked for the change; ask you before including it when it came with a larger request; restore the default branch's version, keep it out of the commit or pull request and report it in one line when it is accidental. For `vcs pr` the pull request is already open, so the notice tells the root to ask you whether to keep the change when it came with a larger request, and to restore the default branch's version in a new commit on the branch when it is accidental. Nothing is printed when the settings are untouched. `.holyagent/config.json` is the one path under `.holyagent/` that `vcs commit` accepts in every mode.
-
-**Choosing a mode in a repository that tracks state.** When git tracks files under `.holyagent/` other than `config.json`, `local` is refused, because an exclude entry cannot hide tracked files, and `vcs commit` in `local` refuses a commit that stages any of them. `work` then stages the changed state files with the work, so they enter the repository's history: choose it only when the repository's owner (you, or someone who agreed) wants Intent state there. In a repository you do not control, keep the clone out of `work` and leave the tracked files alone; `branch` keeps the records on the state branch, but it is refused while a work tree's `.holyagent/` already holds records. `vcs commit` refuses a short Windows name (8.3, such as `HOLYAG~1` or a hashed `HOA3F2~1`) as the first part of a path unless it is a real entry of the work tree or a name still in HEAD's tree (for example a folder whose removal is staged), since Windows would resolve it to the state folder; name the folder by its full name.
-
-**A clone that ran the unreleased build of `local`.** An earlier unreleased build could leave an unmarked `/.holyagent/` line in `.git/info/exclude` when it entered `local`. The current build removes only the two lines it adds itself (a comment `# added by holyagent (state mode local)` and the `/.holyagent/` line under it), because it cannot tell an unmarked line from one you wrote. After leaving `local` for `work`, `.holyagent/` stays git-ignored in such a clone and `git status` does not show it. Open `.git/info/exclude` (in a linked work tree, the one in the main clone's `.git/info/`), delete the `/.holyagent/` line that has no marker comment above it, and run `git status` to see the state files.
-
-## Scope and undo
-
-The Claude Code plugin's `setup` and `doctor` commands take `--scope` to pick the settings file, named like Claude Code's own [scopes](https://code.claude.com/docs/en/settings):
-
-| Scope            | File                                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------- |
-| `user` (default) | `CLAUDE_CONFIG_DIR/settings.json`, else `~/.claude/settings.json`; applies to every project |
-| `project`        | `.claude/settings.json`, shared with everyone who clones the repository                     |
-| `local`          | `.claude/settings.local.json`, your untracked personal file for this repository             |
-
-`project` and `local` resolve `.claude` in the git top-level of the current directory, else in the current directory itself. A git top-level that is not the current directory or one of its ancestors is ignored (a crafted `core.worktree` can make git name any folder), the current directory is used and a hint says so. A `.claude` folder or settings file that is a symlink is refused with a `!` line and nothing is written, so a repository cannot redirect the write; `user` follows its links. Whatever the scope, setup reuses an existing Context7 CLI, including a verified mise installation, or installs it with Bun in HolyAgent’s user tool directory when it is missing. Setup does not change the existing Bun global package graph or global PATH. `holyagent doctor` reports the absolute launcher if it is outside PATH. Standard setup verifies a public library lookup and a documentation query from a disposable profile, without an account or key. `--skip-ctx7` and the unsupported install on claude.ai leave that readiness unverified. Plain `doctor` only checks executable availability. When `doctor --fix` repairs a missing dependency, it verifies anonymous documentation too. A rate limit is different from a missing dependency or refused anonymous access. To try HolyAgent in one repository, run `holyagent setup --scope local` there (or `/holyagent:setup --scope local`), and pass the same `--scope` to `holyagent doctor`, which then checks that file and, with `--fix`, merges into it. Setup writes `enabledPlugins` into the file of the scope too, but the plugin install is separate, and the two Install commands install at user scope, where the plugin's `agent: holyagent` setting makes the root take every session. To confine HolyAgent to one repository, install the plugin at that scope instead. `claude plugin install` takes `--scope` ([plugin discovery docs](https://code.claude.com/docs/en/discover-plugins), "Manage plugins from your shell"; it acts on user scope when the flag is absent). In the repository:
-
-```sh
-claude plugin marketplace add davidbasilefilho/holyagent
-claude plugin install holyagent@holyagent --scope local     # or --scope project
-holyagent setup claude --scope local                        # or /holyagent:setup --scope local
-```
-
-If you already installed it for your user, remove that copy first with `claude plugin uninstall holyagent@holyagent` (user scope by default), or turn it off there with `claude plugin disable holyagent@holyagent --scope user` (both take `--scope`; see `claude plugin --help`). `holyagent setup --undo` removes `enabledPlugins["holyagent@holyagent"]` from the `--scope` file only when setup recorded adding it; when the plugin install wrote that key first, undo keeps it and reports `~`, so disable or uninstall the plugin at that scope to turn it off. `--scope local` keeps the install to you and `--scope project` shares it with everyone who clones the repository, who then each run `claude plugin install holyagent@holyagent --scope project` once.
-
-`--undo` backs setup out of the `--scope` file and installs nothing. Setup records the keys it added, and the record is kept in `holyagent/setup-records.json` under the user's Claude Code folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`), outside the project, so a repository cannot forge it to steer an undo. `--undo` removes only recorded keys, and only when the value is still the one setup wrote. A key whose value you changed is kept and reported with `~`, and so is a key setup has no record of adding (one that was there before setup, or that an earlier version added); the line tells you to remove it by hand. From `permissions.deny` it removes only the `WebSearch` and `WebFetch` entries setup recorded adding, so the rest of your list stays; a recorded per-model `effortLevel` goes the same way while it still holds the value setup wrote (`high`, or `xhigh` for Sonnet), so a level you changed afterwards stays and is reported with `~`; an effort that setup replaced is recorded as setup's and is removed, not restored, because the record keeps only what setup wrote and not the value it replaced; and so does a recorded compaction window in the root's `modelSettings` entry, which takes back what earlier versions wrote for a setting that setup no longer touches; the top-level `autoCompactWindow`, `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` and `agent` setup wrote go the same way, so a value you changed stays; and it drops objects it leaves empty, an `env` object included. A record that cannot be read stops setup before it writes and stops `--undo` with an error naming the file. A real undo clears the file's record, a recorded `--git-instructions` answer included. Without `--scope`, `--undo` infers the scope as setup does, and a first undo can remove the `enabledPlugins` entry that made `local` inferable, so pass `--scope` on a repeated `setup --undo`. It does not uninstall ctx7 or the Pi packages, and it does not disable the plugin outside that file. With `--undo` the report reads `- ... removed` for a removed key and `= ... nothing to remove` for an absent one, and `--dry-run` shows the same lines without writing. Restart Claude Code after a real run that removed something.
-
-## Turning an integration off
-
-Each integration has one switch in the HolyAgent config: `claude.enable`, `pi.enable` and `codex.enable`. They default to `true`, so an install that never set one keeps every check. Set one with `holyagent settings set claude.enable false` (or `pi.enable`, `codex.enable`; `true` turns it back), or with the first row of the integration's tab in the interface of bare `holyagent setup`. The value lives in `~/.holyagent/config.json`. `claude.enable` and `codex.enable` are the user file's alone, so `settings set --project` refuses them. A project's `pi.enable` can turn Pi off for that project and only decides what that project checks: `settings set pi.enable false --project` removes nothing. Your own `pi.enable: false` is final: no project value turns Pi back on, and `settings set pi.enable true --project` is refused while your user file has it `false`. The chooser's off row of bare `holyagent setup` does what `settings set <integration>.enable false` does: it writes the switch in your user file first (not on a review or `--dry-run`), then takes back what setup recorded.
-
-Turning an integration off takes back, in the same command, what HolyAgent wrote for it and recorded, the way `--undo` does: each value is removed only while it still equals what setup wrote. A value you changed, and anything setup has no record of writing, stays with a `~` line that tells you to remove it by hand. What another integration still needs stays: the `holyagent` command, `ctx7`, the state branch and the telemetry repository and records. [Setup surfaces](setup-surfaces.md#what-turning-an-integration-off-takes-back) lists every write per integration.
-
-```sh
-holyagent settings set pi.enable false --dry-run   # say what would go; write nothing, the switch included
-holyagent settings set pi.enable false             # write the switch, then take back what setup recorded
-holyagent settings set pi.enable true              # write the switch, then set Pi up as `holyagent setup pi` does
-```
-
-A coding agent changes the switch through `holyagent-cli settings set` with `--user-answer "<the user's words>"`, which the agent CLI refuses without and shows in its result; `--dry-run` needs none, and the `holyagent` command you run yourself never does ([settings](settings.md#safety)).
-
-`--dry-run` is for turning an integration off and works on the user file only. For Claude Code, turning it off undoes your user settings file and, when setup recorded keys there, the current project's `.claude/settings.local.json` too. The project's shared `.claude/settings.json` stays, because its collaborators share it: a `~` line names the command that takes the recorded keys back, `holyagent setup claude --undo --scope project`. `setup --undo` does not touch the switch.
-
-The Pi packages come off with the verified `pi` launcher that setup installs with, never a `pi` the project could supply (on the T3 surface T3 Code's own Pi binary decides; elsewhere PATH comes first and T3's binary is the fallback when PATH has no Pi), and only while the settings file still lists what setup recorded: the exact specifier for an `npm:` package, and for a package installed from a folder the entry that resolves to that folder, since Pi writes it relative to the settings file, removed by its absolute path. A package you moved to another version or folder stays. A project's `.pi/settings.json` is edited only when no part of the `.pi` path is a symlink, and a `!` line names the one that is. A failure on one settings file is reported for that file and the other files still run, and Pi's packages stay installed while undoing the Pi tool settings failed, so turning Pi off again retries both. Keys setup recorded in the current project's own `.pi` settings stay, with a `~` line naming `holyagent setup pi --undo --scope project`, which takes them back in that project. When a step fails after the chooser wrote the switch, the report says the switch is already off and names `holyagent settings set <integration>.enable false`, which runs the undo again. Codex off checks every path in the receipt before it removes anything, leaves your own `AGENTS.md` alone when setup kept it unchanged (a receipt an older build wrote for such a file, which holds the managed markers and has no block entry, is read the same way and gets a `~` line), and never removes a folder setup did not create, `agents/` included.
-
-While an integration is off, `holyagent doctor`, `doctor --fix`, setup's own check and the SessionStart notice skip it and say once that it is off, with the command that turns it on. `holyagent setup claude`, `pi` or `codex` on an integration that is off turns its switch on first and reports it (a dry run only says it would), then runs as it always has. `setup --undo` does not touch the switch.
-
-Setup's record decodes a Pi package only as `npm:<name>[@<spec>]` or an absolute path, so a record file cannot name an option such as `--approve` for the remove command to run.
-
-## Install scopes
-
-Claude Code installs a plugin at one of three scopes, and each records `enabledPlugins` in a settings file ([plugin discovery docs](https://code.claude.com/docs/en/discover-plugins)). The terminal, the desktop Code tab and VS Code read the same files. Each scope also has a `holyagent setup` and `holyagent doctor` scope of the same name ([Scope and undo](#scope-and-undo)).
-
-| Scope     | Install                                                     | `enabledPlugins` lives in                | Who gets it                        |
-| --------- | ----------------------------------------------------------- | ---------------------------------------- | ---------------------------------- |
-| `user`    | `claude plugin install holyagent@holyagent`                 | `~/.claude/settings.json`                | You, in every project              |
-| `project` | `claude plugin install holyagent@holyagent --scope project` | `.claude/settings.json`, committed       | Everyone who clones the repository |
-| `local`   | `claude plugin install holyagent@holyagent --scope local`   | `.claude/settings.local.json`, untracked | You, in this repository            |
-
-**Precedence.** A local entry overrides a project entry, and a project entry overrides a user entry. Managed settings (`managed-settings.json` or MDM, which can carry `extraKnownMarketplaces` and `enabledPlugins`, per [Anthropic's organization rollout page](https://claude.com/docs/plugins/org-rollout)) also exist; the page that states where a plugin is enabled was read truncated, so their precedence is unverified.
-
-**Sharing a project-scope install with a team.** A committed project entry enables the plugin but does not download it. One person installs at project scope and runs `holyagent setup --scope project`, which writes `extraKnownMarketplaces`, `enabledPlugins` and the other recommended keys of [User settings](#user-settings) into `.claude/settings.json`; commit that file only when the team wants those keys. Each collaborator then runs `claude plugin install holyagent@holyagent --scope project` once ([plugin discovery docs](https://code.claude.com/docs/en/discover-plugins)).
-
-**Setup and doctor follow the scope.** Install, `holyagent setup`, `holyagent doctor` and the session-start setup check work the same at user, project and local scope. Without `--scope`, setup and doctor run at `user`, for the Claude Code settings and the Pi packages alike, with one exception: when `.claude/settings.local.json` sets `enabledPlugins["holyagent@holyagent"]` to `true`, the folder is a git work tree whose top-level the scope trusts (the current directory or an ancestor holding a `.git` entry), and that file is untracked, both run at `local`. Untracked means the index has no entry for the file or for `.claude` itself (a repository can commit `.claude` as a submodule, whose checkout holds the file), whatever the letter case of the names, and `.claude` is not another git repository's work tree; when git cannot answer, the file does not count as untracked. Only your own uncommitted local file moves the default, because a cloned repository must not choose where setup writes or which registry a Pi install uses (`pi install -l` reads the repository's `.npmrc`). A local file that enables the plugin but is not untracked in that sense, or sits in a folder that is not a trusted git work tree (a source archive, say), leaves the run at `user` and prints `~ scope: /repo/.claude/settings.local.json enables HolyAgent but git tracks it, so it is not taken for your own uncommitted file; using user; --scope local targets it` (or `but git tracks .claude itself`, `but .claude is inside another git repository`, `but git could not say whether it tracks it`, `but the folder is not a trusted git work tree`) after the scope line, and `--scope local` is how you target that file. Known limit: an archive that ships its own `.git` with an index that omits the file still counts as untracked, so unpack an archive you do not trust with no `.git` in it, or pass `--scope`. A committed `.claude/settings.json` that enables the plugin never changes the scope: the run stays at `user` and prints `~ scope: the repository enables HolyAgent in /repo/.claude/settings.json; --scope project targets it` after the scope line, and `--scope project` is how you target that file. An explicit `false` in the local file means the plugin is disabled for this project: the run uses `user` and a line says so. An explicit `--scope` always wins. The first line of the output names the scope used and where it came from, for example `~ scope: local (inferred: holyagent@holyagent is enabled in /repo/.claude/settings.local.json)` or `~ scope: user (default)` for setup and `ok   scope: project (from --scope)` for doctor. A local file that is not a JSON object is an error naming the file, and nothing else runs; a symlinked local or project file is not read (a line says so for the local file), so a bare run in such a repository still installs for the user, and writing through a symlink stays refused for the scope that writes; `--scope` skips the search. For a local-scope install:
-
-```sh
-claude plugin install holyagent@holyagent --scope local
-holyagent setup claude --scope local  # writes .claude/settings.local.json
-holyagent doctor                    # checks the same file
-```
-
-For a project-scope install, name the scope: `holyagent setup claude --scope project` and `holyagent doctor --scope project`.
-
-The session-start hint already checks the user, project and local settings ([First launch](#install)). The Pi integration has its own two scopes, global and project-local ([Pi](#pi)), and claude.ai chat and Cowork install per account ([claude.ai](#claudeai)). The one `--scope` of `holyagent setup` and `holyagent doctor` covers both hosts: `user` is Claude's user settings and Pi's global settings, and `project` and `local` are Claude's project or local file and Pi's project `.pi/settings.json`; the table is in [pi/installation.md](../pi/installation.md#global-and-project-local-installs).
-
-**A user-level HolyAgent config.** A `~/.holyagent/config.json` with the same schema as the project's `.holyagent/config.json` holds your per-user defaults, and the project file overrides it key by key. Both files are decoded with `onExcessProperty: "error"` before they are merged. The schema, with its common settings and its `pi`, `claude` and `codex` sections, is described in [pi/configuration.md](../pi/configuration.md#holyagent-configjson). `holyagent settings` lists and changes the keys ([settings.md](settings.md)).
-
-## Pi
-
-HolyAgent also runs on the Pi coding agent, as a Pi package with the same root, the 18 specialists and the skills ([components.md](components.md), [pi/README.md](../pi/README.md)). Pi runs on Node.js; the package's CLI runs on Bun when it is installed and falls back to Node otherwise, so Bun is recommended but not required. **T3 Code is the supported interface for the Pi backend**: it runs your own Pi through `pi --mode rpc`, and HolyAgent uses its browser, dialogs, pickers and worktrees ([pi/t3-code.md](../pi/t3-code.md)).
-
-Follow [Install](#install) for user-scope setup. For project-local backend settings and their trust requirements, see [Pi installation](../pi/installation.md#global-and-project-local-installs).
-
-**Start the root.** In T3 Code, enable the Pi provider (setup does it), start a thread on it and set the thread's access mode to Full access: HolyAgent warns in Supervised and Auto-accept edits, because every tool call, background specialists' included, would ask for approval ([pi/t3-code.md](../pi/t3-code.md#full-access-is-required)). In the T3 Code Pi thread, the package's extension reads its `--holyagent-role` flag, which defaults to `root`, puts the root prompt in front of Pi's own, limits the root's tools (ordinary file edits are available for direct work, while web and computer-use tools remain scoped to the relevant specialists) and adds the status of the project's Intents and Assignments (`.holyagent/`) to the session. If the provider is not logged in or does not list a model of your routes, the first prompt after the check shows a one-line notice with the fix, and startup does not wait for the check. Sign in to the model provider the first time ([pi/providers.md](../pi/providers.md#kimi-for-coding-global)). `--holyagent-role session` starts a session that gets the core of the root rules but is not the root, and the specialists the root launches run as `specialist` whatever the flag says ([pi/extensions.md](../pi/extensions.md#the-extension-entry)).
-
-**Configure.** `.holyagent/config.json` in the project and `~/.holyagent/config.json` for you set the model route of each role and which features load, each with a default ([pi/configuration.md](../pi/configuration.md#keys-and-defaults)). `"pi": { "enable": false }` turns the integration off. Update the package with `pi update --extensions` and remove it with `pi remove`; both are Pi commands ([pi/installation.md](../pi/installation.md#official-instructions)).
-
-**The task list.** The root keeps its task list with the `todo` tool of `@juicesharp/rpiv-todo`. T3 Code does not render the Pi live panel; ask the root for its list ([pi/t3-code.md](../pi/t3-code.md#dialogs-and-status-only)).
-
-**Specialists and approvals.** The root runs its specialists in-process, in the same Pi session process, so they share its project trust and take no approval of their own; the thread's access mode covers them ([pi/approval.md](../pi/approval.md#decision-for-030)).
-
-Not built yet: setting Pi's `npmCommand` from `holyagent setup`, the macOS permission walkthrough for computer use, and an adapter that would show the todo list under T3 Code ([pi/README.md](../pi/README.md#what-ships-now-and-what-is-planned)).
-
-### The Codex provider
-
-`"pi": { "provider": "openai-codex" }` in a HolyAgent config runs the root and the engineering and review specialists on GPT-6.3 Astra, the light and visual specialists on GPT-6.2 Sol and the writing specialists on GPT-6.1 Terra (GPT-6 Luna in the `fast` profile), with GPT-6.2 instructions for Astra and Sol and the retained GPT-6 set for the others, with `apply_patch` beside `read`, `write`, `edit` and `bash` for the specialists that write. Log in once with `/login openai-codex` in Pi (a ChatGPT sign-in, no key); `holyagent doctor` reports a missing login. It sends the server-side `context_management` only when Billion Context is off (`pi.features.contextCompression` false) and `pi.features.contextManagement` is true (the default; `holyagent setup --context-management false` turns it off), falls back to Luna Reserve when the usage limit is reached (`holyagent setup --luna-reserve false` turns that off). Optional tool-call auto-review is off by default. Use `holyagent setup --scope user --auto-review true` to make it review risky calls when the active model is Codex's. The user's config owns this setting. The route table, the details and the limits are in [pi/providers.md](../pi/providers.md#codex-openai-codex).
-
-On Pi the `bash` tool runs on [just-bash](https://github.com/vercel-labs/just-bash) while the `just-bash` capability is on (`pi.features.justBash`, true by default; `holyagent setup --just-bash false` turns it off and Pi's own `bash` tool is back). Commands just-bash implements (`rg`, `grep`, `sed`, `jq`, `find`, and the rest) run inside it, and every other command (`git`, `bun`, `mise`, `gh`, `node`, `holyagent`) runs the real program; `js-exec` runs TypeScript first and JavaScript as the fallback. Bun must be on `PATH` (`holyagent doctor` checks). Billion Context's bash guardrails (the 60 s default timeout, the 50 KB output cap and the repeated-call breaker) are off while it is on. The details are in [pi/shell.md](../pi/shell.md).
-
-On Pi the specialists' `find` and `grep` tools are [fff](https://github.com/dmtrKovalenko/fff)'s (`@ff-labs/pi-fff` in override mode) while the `fff` capability is on (`pi.features.fff`, true by default; `holyagent setup --fff false` gives Pi's own tools back). Where fff's native library has no build for the machine, the capability is not offered and Pi keeps its own tools ([pi/search.md](../pi/search.md)).
+**Codex.** Setup uses the profile in `--codex-home <absolute-path>`, else `CODEX_HOME`, else `~/.codex`. It visits no other profile and leaves Pi, T3 Code and Claude Code alone. The preview (`holyagent setup codex --non-interactive --dry-run`) works without Codex installed; to apply, the native Codex CLI must be on your `PATH`. If you picked another profile with the flag, set `CODEX_HOME` to it before you start Codex, because setup does not change a session that is already open. The root-only option and the limits of the hosted route are in the [Codex startup guide](../../packages/integrations/codex/README.md).
 
 ### The T3 Code setup screen
 
-In a terminal, use `bunx holyagent@dev setup` to try the development setup. Without `setup` the public command shows help. Use ← and → or click a harness tab. Enable only Codex for native Codex setup, or select multiple harnesses and review their changes together. Without a terminal, use `bunx holyagent@dev setup codex --non-interactive` for Codex only. Bare unattended setup still targets Pi.
+Run `holyagent setup` in a terminal, or `bunx holyagent@dev setup` to try the development version.
 
-When Pi is enabled, its tab lists Kimi for Coding (global) and OpenAI Codex (ChatGPT). Enable either or both. These checkboxes do not select a primary provider. Setup seeds the editable model and effort for new Pi and T3 sessions from the root route only when native preferences are untouched. It respects later choices and explicit per-role routes. T3 settings such as new threads in worktrees and the Device Simulator appear only when supported by the scope and host.
+Move between the tabs with ← and → or a click, and enable the tools you want. Pi starts selected when it is available; Claude Code and Codex start off. Inside a tab, Up and Down move and Enter changes the focused option. **Review choices** shows the plan. Nothing is written until you choose **Apply** or confirm a package replacement, and Escape, `q` or Ctrl-C cancels everything.
 
-Use Up and Down to move and Enter to change the focused option. Focus or click **Review choices** to open the plan. Nothing is written until you choose **Apply** or explicitly confirm a package replacement. Escape, `q` or Ctrl-C cancels. A capability flag or `--non-interactive` skips the screen. See [the detailed setup controls](../pi/t3-code.md#the-setup-screen-and-its-flags).
+The Pi tab lists the five providers HolyAgent can route to ([providers](../pi/providers.md)). Enable the ones you use. Ticking them does not pick a primary provider. Setup fills in the starting model and effort for new Pi and T3 sessions only while you have not touched them, and it respects later choices and the routes you set per role. T3 options such as worktrees for new threads and the Device Simulator appear only where the scope and the machine support them.
 
-Three flags make the choices without the screen:
+When it finishes you see the changes, the warnings and what to do next. Press `d` for the full report, and Enter or `q` to go back to the terminal. A short summary stays there, with the path of the report under `~/.holyagent/setup-reports/`. A dry run leaves that folder alone.
+
+You can also skip the screen:
 
 | Flag                          | Effect                                                                                                         |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -234,111 +103,553 @@ Three flags make the choices without the screen:
 | `--device-access true\|false` | Device access is written where a host is found, or left out                                                    |
 | `--no-tui`                    | No screen; both choices true                                                                                   |
 
-Giving `--worktrees` or `--device-access` applies directly and leaves the other choice true. `--no-tui` is the line-based fallback, and setup also falls back to it, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, `CI` is set to a truthy value (not empty, `0`, `false`, `no` or `off`, in any case), `TERM` is `dumb`, a flag above was given. If a selected interactive renderer fails, public setup exits before applying defaults. The fallback applies both choices on; nothing about the screen changes the other setup steps, `--dry-run` shows what would change on the review and the result, and `holyagent setup --undo` backs the T3 keys out like the rest.
+Giving one of the first two applies at once and leaves the other choice true. A capability flag or `--non-interactive` also skips the screen.
 
-## Opinionated by design
+Setup falls back to plain lines by itself, with one `~ t3 tui:` line saying why, when input or output is not a terminal, `TERM` is `dumb`, a flag above was given, or `CI` is set to anything other than empty, `0`, `false`, `no` or `off`. If the screen you asked for fails to start, setup stops without applying anything. `holyagent setup pi --undo` takes the T3 keys back like the rest. Every control is described in [the T3 Code page](../pi/t3-code.md#the-setup-screen-and-its-flags).
 
-HolyAgent makes choices that Claude Code's defaults do not, and it makes them on purpose, so that every session follows the same rules on every machine. Each decision below says what it sets, why, and how to change it. Where the reason is a judgment call and not a measured result, it says so. You can judge the trade-offs yourself, then keep, drop or confine any of them: `holyagent setup` never overwrites a value you set, and `holyagent setup --undo` backs the rest out (see [Scope and undo](#scope-and-undo)).
+## What to ask for
 
-**The root takes every session, and the settings are user-wide.** Enabling the plugin sets `agent: holyagent` and `holyagent setup` writes `agent: holyagent:holyagent` ([the root agent](#user-settings)), so the main thread is the root in every project where the plugin is enabled (a claude.ai cloud session excepted, see [Install](#install)), and `holyagent setup` writes to your user settings by default, or to your own `.claude/settings.local.json` when that file already enables the plugin. The reasons are practical and a design choice. A plugin can set only `agent` and `subagentStatusLine` ([plugin docs](https://code.claude.com/docs/en/plugins/components): "Two keys take effect, `agent` and `subagentStatusLine`, and every other key is dropped"), so everything else has to live in settings; installing once and using everywhere is the least to remember; and consistency is the point, since every session then follows the same Intent, review and commit rules. If that is more than you want, confine HolyAgent to one repository or back the settings out; the commands, and what `--undo` leaves, are under [Scope and undo](#scope-and-undo).
+The root sizes the work before it starts. A small, low-risk request it does itself. It brings in a specialist when the risk, the complexity, independent tasks or a needed review make one worth it.
 
-**Claude Code's native web tools stay on, for the readers.** The reader agents search with `WebSearch` and `WebFetch`, and no other HolyAgent agent has them, so web work is delegated and the tool definitions stay out of the context and prompt cache of the roles that never use them. `WebFetch` runs your prompt against the page in a separate model call for most fetches, and Claude receives that call's result, not the raw page (Claude Code's [tools reference](https://code.claude.com/docs/en/tools-reference), WebFetch tool behavior; the page calls this "lossy by design"), so the research method asks for the exact passage, command or number it needs. Setup never denies the tools because a deny reaches every agent in every project, including the readers, and a denied tool turns each web question into a blocker. If you route web work through an MCP server of your own, add the deny to `permissions.deny` yourself. If your settings hold a deny that an earlier version of setup recorded, `holyagent setup --undo` in that scope removes those entries (and every other key setup recorded there), or remove `WebSearch` and `WebFetch` from the list by hand and keep the key, even as `[]`. Setup never edits a list that exists. The Pi integration has its own web tools and is not affected ([pi/extensions.md](../pi/extensions.md#web-tools)).
+- **A one-file fix or a small feature.** The root edits and runs the right check. Your repository's rules still decide about branches, pull requests and reviews.
+- **A bug nobody understands.** Worker.debugging finds the cause step by step and repairs it. A bug you can already reproduce goes to Worker.implementation, as a fix with a regression test.
+- **A question about code or a library.** Explorers read the repository, and librarians read documentation and the web. They cannot edit files.
+- **A review of a pull request or branch.** Reviewers for code, security, testing and more read a committed range and report what they find. The root answers a review thread only when you ask or the repository's workflow does.
+- **A refactor or a mechanical change.** Worker.mechanical applies the change the same way everywhere, and an independent reviewer checks it.
+- **Interface work.** Worker.visual changes the interface and looks at it in the sizes and states that matter. Reviewer.visual then looks independently. Both judge against the same design checklist, which the root picks (`web-design`, `mobile-design`, `desktop-design` or `tui-design`). The root makes the last pass on the final captures.
+- **Docs and configuration.** Worker.implementation changes them like code, and Reviewer.artifact reviews them.
+- **A bigger delivery.** Specialists work in parallel on separate files. Their reviewed commits can land in one ordinary pull request. A stack of pull requests appears only when one really depends on another.
 
-**The root runs Opus or Fable at high effort and Sonnet at xhigh; setup sets it, and then the choice is yours.** The root adapts to the request, plans, judges and accepts, so its mistakes cost the most; the agents do the volume at a lower effort: Sonnet at low for bounded work, Opus at low for ordinary work and Opus at high only for work that repays more thought ([the evidence](../reference/routing-evidence.md#claude-code)). Only settings can set the root's effort, because Claude Code ignores an agent's `effort` frontmatter on the main thread (see [the root's effort](#user-settings)), so setup writes `high` per model for Opus 5.6, Opus 5.5 and Fable 5.2 and `xhigh` for Sonnet 5.6 and Sonnet 5.5 in the user and local scopes each time it runs. Between runs the model and the effort are yours to change, and nothing reverts them: lower the level with `/effort` or by editing the `modelSettings` entry, or [run the root on Sonnet](#run-the-root-on-sonnet). A high-effort root costs more and answers more slowly on every turn and uses a Pro plan's limits faster than a smaller model would.
-
-**The root compacts at 400K tokens; setup writes `autoCompactWindow: 400000` and a 97 percent override when they are unset.** Every call re-reads the whole context, so a call's cost grows with context size, even though Anthropic [bills the same per-token rate up to 1M](https://platform.claude.com/docs/en/about-claude/pricing) with no long-context tier for these models, and the root grew to hundreds of thousands of tokens per call in the audited sessions, with cache reads the largest part of its cost ([decisions.md](../reference/decisions.md)). Earlier versions of setup wrote `autoCompactWindow: 450000` because Claude Code then compacted a native 1M window such as Opus 5.5's late. Claude Code then defaulted to Auto compaction for accounts on its experiment, announced in its own startup notice with a value near 400K tokens, and setup left the window to it. An account without the experiment kept the model default (about 980K tokens, compacting at about 784K), where the root grew past the point the audit found costly, so setup writes the Auto figure itself: 400000 with `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` at 97 gives the same window, effective window and threshold (400000, 380000 and 367000 tokens) in every session ([the measurements](#user-settings); [decisions.md](../reference/decisions.md)). Change it with `/autocompact` or by setting `autoCompactWindow` (100000 to 1000000 tokens) in your settings, top-level or as a `modelSettings` entry, or with the `CLAUDE_CODE_AUTO_COMPACT_WINDOW` environment variable, which overrides every setting; setup keeps a value you set. `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` forces compaction at 200K, and a gateway that rejects requests above 200K needs `CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000`. Compaction is lossy and a lower window compacts more often (Anthropic's [context-engineering post](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) says overly aggressive compaction drops subtle context), so lower it only for light sessions you have measured.
-
-Codex compacts at [90% of the window](https://github.com/openai/codex/issues/10365) when `model_auto_compact_token_limit` is unset. The window of GPT 6.1 Sol in Codex conflicts between sources (500k in one, 272k in another, which would compact at about 245k), so no figure is asserted for it; check `codex debug models`.
-
-**Branches and merges: conventional branches, atomic commits, squash merge.** The root never works on a branch the platform assigns (a claude.ai cloud session starts on `claude/<name>`), because that name carries no meaning; it creates a branch named by the repository's convention (`AGENTS.md` or `CONTRIBUTING`, else the remote's branch names from `git ls-remote --heads`, never a platform or random name, and `exp/<experiment>/<type>/<change>` when none exists) and leaves the assigned one alone. The naming rule is in the `version-control` skill, and the root core that a cloud session's hook delivers points at that skill before the first branch. Each commit on a branch is atomic (one logical change that builds and passes the gates on its own, generated files included) and a Conventional Commit, so review and bisect on the branch stay readable. PRs merge by squash by default, with the PR title as the Conventional summary, so the base keeps one commit per PR. The repository's own conventions, branch protection and merge settings come first, because the PR has to be mergeable. To change any of these defaults, state the rule where the root reads conventions: the repository's `AGENTS.md` or `CLAUDE.md`, or `CONTRIBUTING` (for example "merge with a merge commit" or "name branches `feature/<ticket>`"), or tell the root in the session, which then records it in the Intent. No setting holds them. What happens when the push of the conventional branch is refused, and what claude.ai allows, is under [claude.ai](#claudeai).
-
-**Claude Code's git instructions stay in force, and the root's rules govern only where the two differ.** Claude Code's Bash tool carries built-in git instructions: commit only when asked, a HEREDOC `git commit` with a `Co-Authored-By` trailer, `gh pr create` with fixed `Summary` and `Test plan` headings, and safety rules (no git config edits, no hook or signing bypass, no force push or other destructive command without a request, no secrets in commits, no `-i`). Setup keeps them: it writes `includeGitInstructions` only for `--git-instructions apply`, and the root follows both texts wherever they agree, the safety rules included. If you accepted the earlier recommendation, the key is still `false`; set it to `true` or delete it to get them back. Where the two differ, the root's rules govern, because you installed HolyAgent to deliver end to end and the built-in text is a generic default; when you ask only for an answer, a plan, a draft or an edit to look at, the built-in rule to commit only when asked holds:
-
-- Commits and pull requests go through `holyagent-cli vcs commit` and `holyagent-cli vcs pr`, not a HEREDOC `git commit` or `gh pr create`: `vcs` checks the identity and the message, which the built-in path does not. Cloud sessions commit as Claude by default, which `holyagent-cli vcs identity` fixes by setting you as author ([commit-authorship.md](commit-authorship.md)).
-- Committing, and pushing the work branch and opening its PR once the change is checked, are part of delivering a change you asked for, so the root does them without waiting for a request each time. Merging, force pushes and pushes to the base, default or a protected branch still need your approval.
-- PR text follows the repository's template, else what changed and why, how it was checked and what remains, not fixed `Summary` and `Test plan` headings.
-- Branches follow the root's naming and worktree rules, not a name the platform assigns.
-
-The built-in attribution text is the one place the two could clash in the history, and the clash is already settled without removing anything: `attribution.commit` and `attribution.pr` are empty, and `vcs commit` and the `commit-msg` hook keep attribution out of commits either way.
-
-Dropping them is the narrowest fix for a conflict that precedence cannot settle, and nothing in HolyAgent needs it. `includeGitInstructions: false` is documented as removing "the built-in commit and PR instructions" and the git status snapshot (branch, `git status`, recent commits) from the context ([settings reference](https://code.claude.com/docs/en/settings-reference)), which also saves their context on every call; the `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS` environment variable takes precedence over it. The key is user-wide and also changes Claude Code sessions that do not use HolyAgent, so setup never writes it unasked: run `holyagent setup --git-instructions apply` (writes `false` where the key is unset) or set it yourself. To get the instructions back, set the key to `true` or delete it.
-
-**No attribution: `attribution.commit` and `attribution.pr` as `""`, `attribution.sessionUrl` as `false`.** Same reason: the history should read as your work, with the owner accountable for it, so no trailer, PR line or claude.ai session link. The keys are in the [settings reference](https://code.claude.com/docs/en/settings-reference): `commit` and `pr` change or hide the trailer and the PR line, and `sessionUrl` omits the claude.ai session link from cloud and Remote Control commits. `vcs commit` and the `commit-msg` hook clean the text either way ([commit-authorship.md](commit-authorship.md)). To restore them, delete the keys or set your own text.
-
-**Subagent prompt cache: `subagentPromptCacheTtl: "5m"`.** Subagents keep their prompt cache for five minutes, which is enough for a specialist that calls the model back to back, and the root, which waits between wakes, keeps the 1-hour cache Claude Code gives the main thread ([cache-and-workflows.md](../reference/cache-and-workflows.md)). The trade-off is price: on the [pricing page](https://platform.claude.com/docs/en/about-claude/pricing) a 1h cache write for Opus 5.5 costs $8 per million tokens against $5 for the 5m write, so `1h` pays more at each write and saves a cold rewrite only when a specialist's cache is read after more than five minutes, for example a specialist you resume after a long pause. To change it, edit `subagentPromptCacheTtl` in the settings file to `1h`; the specialist files set no lifetime of their own, so your value applies. `--subagent-cache-ttl 1h` sets the value only when setup finds the key missing (a first run); an existing value is kept and reported with `~`.
-
-**The marketplace and plugin keys.** `extraKnownMarketplaces.holyagent` and `enabledPlugins["holyagent@holyagent"]` declare the marketplace and turn the plugin on in the settings file, so a reinstall, or another machine that reads the same file, finds both in place. Remove them to stop that; what `--undo` does with them is under [Scope and undo](#scope-and-undo).
-
-## Migrate legacy state
-
-`holyagent-cli migrate [--dry-run]` converts a project's `.holyclaude/` and `.holycodex/` state into `.holyagent/` records. Run the dry run first: it prints the counts per source and every record that cannot convert, with the reason, and writes nothing. The real run writes nothing unless every record converts, no target file exists and no Assignment is Running (holyclaude) or executing (holycodex) or has a pending holycodex transaction; it then reloads `.holyagent/` and fails if a record does not decode. It lists the project files that still name a legacy folder, such as lint and format ignore lists, without editing them. Deleting the legacy folders and committing `.holyagent/` stay with you. `holyagent-cli migrate --help` lists every field that does not carry over.
+In a personal or coursework repository, say that it is yours, that you work on one branch, and where HolyAgent should keep its records ([Where your task records live](#where-your-task-records-live)). Pushing to the base branch still waits for your approval.
 
 ## How a session works
 
-The root owns the conversation, decisions, acceptance and version control. It delegates implementation, checks and research to specialists, each routed to a model and effort. The root uses the [agent CLI](agent-cli-output.md) for Intents and Assignments. Run `holyagent-cli help [command]` for typed flags and TOON output. The Claude Code integration uses the same agent CLI through its bundled `scripts/holyagent-cli.js`. A Pi root in the terminal UI or T3 Code gets the same operations as [native `holyagent_*` tools](native-tools.md) by default and uses the CLI for the rest. Read-only commands include `status`, `plan`, `reconcile`, `intent show|list` and `assignment show|list`. Assignment drafts use typed flags and reports pass by file. The root loads situational skills for tasks such as watching CI, state handoffs and visual review.
+The root owns the conversation, the decisions, the acceptance and the version control. Specialists do the building, checking and research, each on a [model and effort that fit](routing.md).
 
-1. **Intent.** The root records one objective and its requirements (`intent create`). Your constraints go in verbatim as binding requirements, and every Assignment carries them as criteria.
-2. **Assignments.** Each unit of work is an Assignment: objective, scope, constraints, ownership paths for writers, criteria marked blocking or non-blocking across six dimensions (behavior, regressions, tests, scope, style, repo-standards) and evidence labels. Under the pi host an Assignment can also carry the screen capability (`screen: true`): its specialist then gets the computer-use, browser-use and T3 preview tools, and under Codex runs on GPT-6.1 Terra at medium or higher effort ([pi/screen.md](../pi/screen.md)).
-3. **Three calls per Assignment.**
-   1. `assignment dispatch` takes typed draft flags (`--role` states the role the agent will have, in the root's own words) or a Ready Assignment id. It writes the brief under the Git common directory (the state folder's `local/briefs` outside a Git repository). The TOON result names the agent, model and effort to launch. Its `prompt` value points to the brief.
-   2. The root uses the host's direct agent tool for a single new Assignment. If `plan` recommends a workflow with several launches, the root writes the inline script and records its results with `assignment record` and `assignment reports`. Record a launch that failed with `--failed`, and one the hook did not see with `assignment record <id> --agent <agentId> --type <agentType> --effort <level>`, so the Assignment shows the role and launch that really ran. See [Workflow and fallback](../reference/cache-and-workflows.md).
-   3. When the specialist's report arrives, run `assignment close <id> --outcome <o> --report-file <path>`, or with `--from-agent` instead to read the agent's own report. Add `--accept "<rationale>"` when its evidence supports every blocking criterion and required label.
-      Work the root does itself is recorded the same way when it needs acceptance or ordering against other writers: `assignment create` or typed draft flags, then `assignment start <id>` in place of dispatch (no brief, agent or launch to record; it applies the same revision, dependency and ownership checks), then `assignment close` with the root's own report and evidence. Trivial direct edits need no Assignment. A writer can own the whole work tree with the ownership path `.`.
-4. **Several Assignments.** The root uses `plan` to choose direct launches or an inline workflow; where the host has a workflow tool, two or more Assignments that belong together run as one workflow, so the root wakes once with the results. Independent work can proceed together. Requests with dependencies or overlapping writers wait for the relevant prerequisite or owner.
-5. **Commit, review, push.** The order is a local commit of the writer's work, an independent review of that commit, repairs as new local commits, a re-review, one validation of the final head, and the push once the reviews accept. Reviewer.code starts a first review with Claude Code's built-in `/code-review` and reads the repair's diff itself on a re-review; Reviewer.security starts a first review with `/security-review`, and on a re-review reads the repair and runs it again only when the repair adds a source of input, a sensitive operation or a dependency, or when it cannot tell. Both run on the committed range (the other reviewers have no built-in); Reviewer.security runs before the push when the change touches a trust boundary. Only blocking findings start a repair, and the repair goes back to the writer that built the item. Review is sized by the cost of a miss: sibling items that share criteria (variants, endpoints, screens) get one reviewer for the set, and a Critical item keeps its own. `holyagent-cli vcs commit` commits the accepted paths with the Intent state and the configured git identity (in a claude.ai cloud session the user as author and Claude as committer, set once per clone by `holyagent-cli vcs identity`), after the message check; branches, pushes, merges and CI are plain Git and `gh` (the root never force-pushes or pushes to a protected branch without your approval), and `holyagent-cli vcs pr` opens the PR; see [commit-authorship.md](commit-authorship.md).
+1. **It writes down what you want.** The root records one objective with its requirements. Your constraints go in word for word, and every Assignment carries them as criteria.
+2. **It splits the work.** Each Assignment has an objective, a scope, constraints, the files its writer owns, and acceptance criteria. A criterion is blocking or not, and belongs to one of six dimensions: behavior, regressions, tests, scope, style or repo-standards.
+3. **It runs the work.** Independent pieces run together. Pieces that depend on each other, or that write to the same files, wait their turn.
+4. **It checks the evidence.** A specialist's report has to support each blocking criterion before the root accepts it.
+5. **It commits, reviews and pushes.** The writer's work is committed locally and reviewed independently. Repairs become new commits and are reviewed again, the final version is validated once, and then it is pushed.
 
-The root runs checks that fit the task. It keeps an Intent and tracks Assignments when work needs coordination. Specialists report results and evidence, and the root checks material findings against the current head and the affected scope. The root asks through the host’s question tool when a decision changes the outcome or requires your authorization.
+The root asks you a question when a decision changes the outcome or needs your authorization.
 
-**PR targets.** Start a work branch from the integration base named by the project or user (otherwise its default branch) and open the PR back to that base. Group PRs by reason to merge, not by change: small related gains that serve one goal go in one PR as independently reviewed commits, and mechanical changes (renames, formatting, dependency bumps) ride with the PR that needs them. A piece gets its own PR only when it can merge on its own and gains from that (a different risk, a review that needs its own attention, or it unblocks other work). Stack PRs only when the upper PR needs the lower one unmerged, targeting its actual dependency rather than whichever PR happens to be open; independent changes go out as sibling PRs on the base. Where the host offers native stacked pull requests (GitHub's, through the `gh stack` extension or the website), they are used, so the upper PR retargets itself when its base merges; elsewhere the upper PR is retargeted to the base after the lower one merges. There is no limit on PRs or stack depth: the root groups by reason, stacks by dependency and decides from the work, and mergeability stays first. Each branch still needs its own review and green checks.
+### Commands the root uses
 
-**Long mechanical work.** Hundreds of calls, such as paging or exporting, are split into batches across fresh specialists, each saving its results to a named file outside the scratchpad and `.holyagent/`, which the root reads.
+You do not need these to work with HolyAgent, but they are useful when you want to look inside. The root uses [`holyagent-cli`](agent-cli-output.md), and `holyagent-cli help [command]` lists the flags. In Claude Code it is bundled with the plugin as `scripts/holyagent-cli.js`. On Pi, the root gets the same operations as [native `holyagent_*` tools](native-tools.md) and uses the CLI for the rest.
 
-**Resume.** After a resume or compaction the root runs `status` (open Intents, Running Assignments, Succeeded ones not yet accepted) and `reconcile` (Running Assignments with their agent ids), then closes as `interrupted` a Running Assignment only once its agent is confirmed gone (by `SendMessage` or the transcript; an exited parent session proves nothing), and otherwise leaves it Running. The session-start hook adds a capped open-work status as context, and after a resume or compaction the `reconcile` result of the Running Assignments too ([hooks.md](hooks.md)).
+These only read: `status`, `plan`, `reconcile`, `intent show`, `intent list`, `assignment show` and `assignment list`.
+
+An Assignment normally takes three calls:
+
+1. `assignment dispatch` creates it, or starts a Ready one, and writes the brief. The brief goes under the Git common directory, or in the state folder's `local/briefs` outside a Git repository. The result names the agent, model and effort to launch, and its `prompt` points to the brief. `--role` states the role in the root's own words.
+2. The root launches the agent. When `plan` recommends a workflow with several launches, the root writes that script and records the results with `assignment record` and `assignment reports`. A launch that failed is recorded with `--failed`. One the hook did not see is recorded with `assignment record <id> --agent <agentId> --type <agentType> --effort <level>`.
+3. `assignment close <id> --outcome <o> --report-file <path>` stores the report, or `--from-agent` reads the agent's own. `--accept "<rationale>"` accepts it when the evidence supports every blocking criterion and required label.
+
+Work the root does itself is recorded only when it needs acceptance or an order against other writers. It uses `assignment start <id>` in place of dispatch, which runs the same revision, dependency and ownership checks, and then `assignment close`. A trivial edit needs no Assignment. A writer can own the whole work tree with the path `.`.
+
+Under Pi, an Assignment can also ask for the screen (`screen: true`). Its specialist then gets the computer-use, browser-use and T3 preview tools, and on Codex runs on GPT-6.1 Terra at medium or higher effort ([screen](../pi/screen.md)).
+
+Where the host has a workflow tool, two or more Assignments that belong together run as one workflow, so the root wakes up once with all the results ([how workflows run](../reference/cache-and-workflows.md)).
+
+### Reviews
+
+Only a blocking finding starts a repair, and the repair goes back to the writer who built the piece.
+
+- **Reviewer.code** starts a first review with Claude Code's `/code-review`, and reads the repair itself the second time.
+- **Reviewer.security** starts a first review with `/security-review`. It runs that again only when the repair adds a source of input, a sensitive operation or a dependency, or when it cannot tell. It reviews before the push when the change touches a trust boundary.
+- **How many reviewers** depends on what a miss would cost. Similar pieces that share criteria get one reviewer for the set, and a critical piece keeps its own.
+
+### Branches and pull requests
+
+The root starts a branch from the base the project or you name, else the default branch, and opens the pull request back to it. `holyagent-cli vcs` makes the commits and opens the pull requests ([commit authorship](commit-authorship.md)); branches, pushes, merges and CI are plain Git and `gh`. The root never force-pushes or pushes to a protected branch without your approval.
+
+Pull requests are grouped by the reason to merge them. Small related gains share one, as commits reviewed on their own. Mechanical changes ride with the pull request that needs them. A piece gets its own when it can merge alone and gains from that: a different risk, a review that needs attention, or other work it unblocks.
+
+A stack is for a pull request that needs a lower one still unmerged. Where GitHub's native stacks are available (`gh stack` or the website), they are used, so the upper one retargets itself when its base merges. Elsewhere it is retargeted after the lower one merges. There is no limit on how many pull requests or how deep a stack; each branch needs its own review and green checks.
+
+### Long or interrupted work
+
+Hundreds of similar calls, such as paging through an export, are split into batches. Each batch gets a fresh specialist and saves its results to a named file that the root reads.
+
+After a resume or a context compaction, the root runs `status` and `reconcile` to see what is open. It closes a Running Assignment as `interrupted` only once its agent is confirmed gone, by messaging it or reading its transcript. An exited parent session proves nothing, so when in doubt it stays Running. The session-start hook adds the open work to the context, and after a resume or compaction the `reconcile` result too ([hooks](hooks.md)).
+
+## User settings
+
+In Claude Code, HolyAgent needs a few keys in your settings file, because a plugin cannot set them itself. You normally do nothing. When a key or `ctx7` (the documentation lookup tool) is missing, a line at session start tells the root to run the `holyagent:setup` skill, which fills in what is missing without asking. Installing the plugin is what opts you in.
+
+To do it yourself, use either of these. They take the same flags:
+
+- `/holyagent:setup` inside Claude Code
+- `holyagent setup claude` in a terminal
+
+Setup adds what is missing and keeps every value you already set, with one exception: [the root's effort](#the-roots-effort-and-window). Each line of the report starts with a mark: `+` added, `=` already right, `~` kept or needs you, `-` removed, `!` failed.
+
+| Key                                                                                                                                    | Value                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `attribution.commit`, `attribution.pr`                                                                                                 | `""`                                                                                     |
+| `attribution.sessionUrl`                                                                                                               | `false`                                                                                  |
+| `agent`                                                                                                                                | `holyagent:holyagent`; an agent you chose stays ([the root agent](#the-root-agent))      |
+| `subagentPromptCacheTtl`                                                                                                               | `5m`; `--subagent-cache-ttl 1h` only when the key is missing                             |
+| `autoCompactWindow`                                                                                                                    | `400000` ([the compaction window](#the-compaction-window))                               |
+| `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                                                                  | `"97"`                                                                                   |
+| `modelSettings.claude-opus-5-6.effortLevel`, `modelSettings.claude-opus-5-5.effortLevel`, `modelSettings.claude-fable-5-2.effortLevel` | `high`; a plain run replaces another value ([the effort](#the-roots-effort-and-window))  |
+| `modelSettings.claude-sonnet-5-6.effortLevel`, `modelSettings.claude-sonnet-5-5.effortLevel`                                           | `xhigh`; a plain run replaces another value                                              |
+| `extraKnownMarketplaces.holyagent`                                                                                                     | GitHub `davidbasilefilho/holyagent` (in a cloud session, only on `dev` or exact version) |
+| `enabledPlugins["holyagent@holyagent"]`                                                                                                | `true` (in a cloud session, only on `dev` or exact version)                              |
+
+The keys go to your user settings, `~/.claude/settings.json` or the file in `CLAUDE_CONFIG_DIR`, unless you choose another [scope](#scope-and-undo). Setup also keeps a private record of what it added, `holyagent/setup-records.json` in the same folder (mode 600), so it can undo exactly that.
+
+Setup writes `attribution` as an object because older Claude Code versions read that form too. The shorter `attribution: false` has [its own minimum version](../install/requirements.md#claude-code-version). Why each key has its value is under [Opinionated by design](#opinionated-by-design).
+
+### The root agent
+
+HolyAgent's root becomes the main agent of the session through `agent: "holyagent:holyagent"` in your settings. Setup writes it in every scope and in the cloud, only where `agent` is unset. If you chose another agent, it stays and the report says so.
+
+The plugin also sets the agent on its own, so an install that never ran setup still gets the root. Claude Code has deprecated that and prints a warning on every run (`Plugin "holyagent" set this session's agent. That will stop working in a future release`), which goes away once the key is in your settings (measured on 2026-12-11 with Claude Code 2.1.345; [decisions](../reference/decisions.md)).
+
+### The root's effort and window
+
+The root's effort has to come from your settings, because Claude Code ignores the `effort` of an agent file when that agent is the main thread (anthropics/claude-code#81677, #97829). A top-level `effortLevel` does not apply to Opus 5.5 and later either, so setup writes one per model, in the user and local scopes: `high` for Opus 5.6, Opus 5.5 and Fable 5.2, and `xhigh` for Sonnet 5.6 and Sonnet 5.5. It never writes effort to a project's shared settings, where it would change everyone's.
+
+This is the one key a plain run sets again over a different value, and it says so on its own line. Between runs the choice is yours:
+
+- **Change the effort** with `/effort`, or edit `modelSettings`.
+- **Change the model** with `/model`, or [run the root on Sonnet](#run-the-root-on-sonnet).
+- **Complete the other keys and keep your effort** with `--keep-effort`. The session-start repair and the plugin's `doctor --fix` always do that.
+- **Go back to HolyAgent's levels** with a plain `holyagent setup claude`.
+
+No check reports a different effort, or the entry without a level that `/effort auto` leaves, as a problem. A model that is not in the table keeps Claude Code's own default.
+
+One environment variable gets in the way: `CLAUDE_CODE_EFFORT_LEVEL` overrides the effort of every specialist. While it is set, in the environment or in a settings `env`, the plugin's doctor fails and `setup status` lists it.
+
+### The compaction window
+
+Claude Code compacts a conversation, replacing it with a summary, when the context grows past a threshold. HolyAgent sets that window to 400000 tokens, so every session compacts at the same point. Setup writes `autoCompactWindow: 400000` and `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97"` where they are unset.
+
+Change it with `/autocompact`, or edit the keys (100000 to 1000000 tokens). Two things beat the top-level key: a `modelSettings.<model>.autoCompactWindow`, which `/autocompact <tokens>` writes for that model, and the `CLAUDE_CODE_AUTO_COMPACT_WINDOW` environment variable, which overrides every setting.
+
+Claude Code reads the window once, when the session starts. A change to the settings reaches only the next session, and no hook can change a live one.
+
+**When something overrides the window.** You see one line, `compaction: HolyAgent's 400000-token window is overridden (…); type /autocompact auto all to restore it`, when your user settings hold a window above 400000, `autoCompactEnabled: false`, or that environment variable above 400000 in `env`. You can answer in two ways:
+
+- Type `/autocompact auto all` to restore the default for every model with a 1M window. It cannot beat the environment variable, so the line names the variable for you to remove.
+- Run `holyagent setup claude --compaction keep` to keep your window. It saves the answer for that settings file, still fills in the unset defaults, and stops the session-start line. Setup's own report may still mention it once. `--compaction apply` changes nothing here and keeps the line.
+
+**In a project's shared settings.** `.claude/settings.json` changes when Claude Code compacts for everyone in the repository, so setup leaves both keys out of it until you answer. `holyagent setup claude --scope project --compaction apply` writes them, and `--compaction keep` writes nothing. Until then you get a `~ compaction:` note, never a failed check.
+
+**What earlier versions left.** They wrote a window of 450000 for Opus 5.5 (`modelSettings["claude-opus-5-5"].autoCompactWindow`). Setup removes it when its record shows it added the key and the value is still 450000. Any other value stays.
+
+<details>
+<summary>The measurements behind 400000 and 97</summary>
+
+On 2026-12-07, with Claude Code 2.1.337 in claude.ai cloud sessions:
+
+| Session                                                  | Window | Effective window | Threshold |
+| -------------------------------------------------------- | ------ | ---------------- | --------- |
+| On Claude Code's Auto experiment                         | 400000 | 380000           | 367000    |
+| Without it (model default)                               | 980000 |                  | 784000    |
+| `autoCompactWindow: 380000` alone                        |        |                  | 288000    |
+| `autoCompactWindow: 400000` with the percent override 97 | 400000 | 380000           | 367000    |
+
+On 2026-12-11, with Claude Code 2.1.345 in a claude.ai cloud container, `claude -p /autocompact` printed `1m tokens (default for this model)` for Opus 5.5 with an empty `CLAUDE_CONFIG_DIR`, with or without the percent override. It printed `400k tokens (from settings)` with HolyAgent's settings, and `400k tokens (from CLAUDE_CODE_AUTO_COMPACT_WINDOW)` with that variable. So Claude Code does not hold 400000 by itself. A window written into the settings of a running session left it at 1m. The Opus 5.5, Sonnet 5.5 and Haiku 5.5 root runs with the 1M window and has no smaller variant to pick, so this key is the only control ([decisions](../reference/decisions.md)).
+
+</details>
+
+### Claude Code's own git instructions
+
+They stay on, and setup never asks about them. If you want them gone, run `holyagent setup claude --git-instructions apply`. It writes `includeGitInstructions: false` where the key is unset, and never over a value you set. `--git-instructions keep` writes nothing. Either answer is recorded for that settings file. [Opinionated by design](#opinionated-by-design) explains how they live next to the root's rules.
+
+### Telemetry
+
+HolyAgent records its own runs on your machine and sends them nowhere until you choose a remote. The first setup asks three questions, once, and you can answer them with flags instead:
+
+| Flag                                     | Choice                                                                                                          | Default   |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------- |
+| `--telemetry true\|false`                | Record runs or not                                                                                              | On        |
+| `--telemetry-remote create\|<url>\|none` | A new private GitHub repository made with `gh` in the signed-in account, a repository you already have, or none | No remote |
+| `--telemetry-autosync true\|false`       | Sync with the remote in the background                                                                          | Off       |
+
+A flag you leave out changes nothing, and no check fails over an unanswered question. In Claude Code, the session-start line keeps naming the open choice until you make one. Setup [reuses what it finds](telemetry.md#reusing-what-is-found), such as your private `holyagent-telemetry` repository. In a cloud session the answers are saved as flags on the environment's setup line, so [a new container does not ask again](telemetry.md#asking-once-per-environment).
+
+If `gh` is missing or signed out, or the repository name is taken, you get a `!` line that says what to do, and the rest of setup still runs. `--undo` takes no telemetry flag. The rest is in [Telemetry](telemetry.md#choosing-at-setup).
+
+### Cloud sessions and a Sonnet root
+
+A Claude Code cloud session does not read the settings on your machine. The environment's setup script has to write them before the session starts; the line to add is under [claude.ai](#claudeai).
+
+A Sonnet root has its own entry, `claude-sonnet-5-6`, or `claude-sonnet-5-5` on a Claude Code before 2.1.354. Setup writes `xhigh` for both, so you add nothing. Its compaction follows the top-level window like any other model.
+
+## Scope and undo
+
+By default the Claude Code settings apply to all your projects. `--scope` picks another file, with the same names as Claude Code's own [scopes](https://code.claude.com/docs/en/settings):
+
+| Scope            | File                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| `user` (default) | `CLAUDE_CONFIG_DIR/settings.json`, else `~/.claude/settings.json`; applies to every project |
+| `project`        | `.claude/settings.json`, shared with everyone who clones the repository                     |
+| `local`          | `.claude/settings.local.json`, your untracked personal file for this repository             |
+
+### Try it in one repository
+
+The settings and the plugin are two separate things, so confine both. In the repository:
+
+```sh
+claude plugin marketplace add davidbasilefilho/holyagent
+claude plugin install holyagent@holyagent --scope local     # or --scope project
+holyagent setup claude --scope local                        # or /holyagent:setup --scope local
+```
+
+`--scope local` keeps it to you. `--scope project` shares it with everyone who clones the repository, and each of them runs `claude plugin install holyagent@holyagent --scope project` once.
+
+If you had already installed it for your user, remove that copy with `claude plugin uninstall holyagent@holyagent`, or switch it off with `claude plugin disable holyagent@holyagent --scope user`. Otherwise the root still takes every session.
+
+### Take the settings back
+
+```sh
+holyagent setup claude --undo --dry-run   # show what would go
+holyagent setup claude --undo             # take it back
+```
+
+Undo removes only the keys setup recorded adding, and only while they still hold the value setup wrote. A key you changed, or one that was there before, stays with a `~` line, and you remove it by hand if you want. Objects left empty go too. Restart Claude Code afterwards.
+
+Some details worth knowing:
+
+- An effort that setup replaced is removed, not restored. The record holds what setup wrote, not what was there before.
+- `enabledPlugins["holyagent@holyagent"]` is removed only when setup added it. When the plugin install wrote it first, disable or uninstall the plugin at that scope to turn it off.
+- From `permissions.deny`, only the `WebSearch` and `WebFetch` entries an earlier setup recorded are removed.
+- ctx7 and the Pi packages stay installed. At user scope, undo also removes the background telemetry sync job.
+- Give `--scope` when you repeat an undo. Without it setup works out the scope from the plugin entry, and the first undo may have removed that entry.
+- A real undo clears the record of that file, including saved answers such as `--git-instructions` and `--compaction`. If the record cannot be read, setup and undo stop with an error that names it.
+
+The record lives in your Claude Code folder, outside the project, so a repository cannot forge it to steer an undo.
+
+### Safety of the project and local files
+
+Setup looks for `.claude` at the top of the Git repository, or in the current folder when there is none. It ignores a Git top level that is not the current folder or one above it, says so, and uses the current folder, because a crafted `core.worktree` can point Git anywhere. It refuses a `.claude` folder or settings file that is a symlink, with a `!` line, so a repository cannot redirect the write. The `user` scope does follow your own links.
+
+### Context7
+
+Whatever the scope, setup reuses a `ctx7` you already have, a verified mise installation included. If there is none, it installs one with Bun in HolyAgent's own tool folder for your user, without touching Bun's global packages or your `PATH`. Doctor prints the full path when it is outside `PATH`.
+
+Setup then checks one public library lookup and one documentation query, with no account or key. `--skip-ctx7` leaves that unchecked. Plain `doctor` only checks that the command exists; `doctor --fix` also checks the documentation when it repairs ctx7. A rate limit is not the same as a missing tool or a refusal.
+
+## Install scopes
+
+The Claude Code plugin itself also installs at one of three scopes. Each writes `enabledPlugins` to a settings file ([Claude Code's plugin docs](https://code.claude.com/docs/en/discover-plugins)), and the terminal, the desktop Code tab and VS Code read the same files.
+
+| Scope     | Install                                                     | `enabledPlugins` lives in                | Who gets it                        |
+| --------- | ----------------------------------------------------------- | ---------------------------------------- | ---------------------------------- |
+| `user`    | `claude plugin install holyagent@holyagent`                 | `~/.claude/settings.json`                | You, in every project              |
+| `project` | `claude plugin install holyagent@holyagent --scope project` | `.claude/settings.json`, committed       | Everyone who clones the repository |
+| `local`   | `claude plugin install holyagent@holyagent --scope local`   | `.claude/settings.local.json`, untracked | You, in this repository            |
+
+A local entry overrides a project one, and a project entry overrides a user one. Organizations can also manage plugins with `managed-settings.json` or MDM ([Anthropic's rollout page](https://claude.com/docs/plugins/org-rollout)). How those rank against the three is not verified here.
+
+**Sharing with a team.** Install at project scope and run `holyagent setup claude --scope project`. That writes the marketplace, the plugin entry and the other recommended keys into `.claude/settings.json`, so commit it only when the team wants them. The committed entry enables the plugin but does not download it: each person runs `claude plugin install holyagent@holyagent --scope project` once.
+
+**Pi and claude.ai.** Pi has two scopes, global and project. `user` means Pi's global settings, and `project` and `local` both mean the project's `.pi/settings.json` ([the table](../pi/installation.md#global-and-project-local-installs)). claude.ai chat and Cowork install per account.
+
+### Which scope a command uses
+
+`--scope` always wins, and the first line of the output names the scope and where it came from, for example `~ scope: user (default)`.
+
+Without it, `holyagent setup claude` and the plugin's doctor use `user`, with one exception. They use `local` when your own `.claude/settings.local.json` enables HolyAgent, sits in a Git work tree at or above the current folder, and is not tracked by Git. `holyagent setup pi`, the bare command without a terminal, and the terminal's `holyagent doctor` always start from `user`.
+
+The rule is strict because a cloned repository must not decide where setup writes or which registry a Pi install uses (`pi install -l` reads the repository's `.npmrc`). So these cases stay at `user`, and a `~ scope:` line says why:
+
+- The local file is tracked, or `.claude` itself is tracked or belongs to another Git repository, or Git cannot tell.
+- The folder is not a trusted Git work tree, such as an unpacked source archive.
+- A committed `.claude/settings.json` enables the plugin. Use `--scope project` to target it.
+- The local file sets the plugin to `false`, which means it is disabled for this project.
+- The local file is a symlink, which is not read.
+
+A local file that is not a JSON object is an error, and nothing else runs.
+
+One limit: an archive that ships its own `.git`, with an index that leaves the file out, still counts as untracked. Unpack an archive you do not trust without its `.git`, or pass `--scope`.
+
+### Your own HolyAgent config
+
+`~/.holyagent/config.json` holds your defaults for every project, and a project's `.holyagent/config.json` overrides it key by key. Both follow the same strict schema, so an unknown key is an error. `holyagent settings` lists and changes the keys ([settings](settings.md)), and the file format is in the [Pi configuration](../pi/configuration.md#holyagent-configjson).
+
+## Turning an integration off
+
+Each integration has a switch, on by default. Turning it off also takes back what HolyAgent wrote for it:
+
+```sh
+holyagent settings set pi.enable false --dry-run   # say what would go; write nothing, the switch included
+holyagent settings set pi.enable false             # write the switch, then take back what setup recorded
+holyagent settings set pi.enable true              # write the switch, then set Pi up as `holyagent setup pi` does
+```
+
+`claude.enable` and `codex.enable` work the same way. The first row of each tab in the setup screen does it too.
+
+As with undo, a value goes only while it still equals what setup wrote. What you changed, and what setup has no record of, stays with a `~` line. What other integrations share also stays: the `holyagent` command, `ctx7`, the state branch and the telemetry repository. [Setup surfaces](setup-surfaces.md#what-turning-an-integration-off-takes-back) lists everything, per integration.
+
+While an integration is off, doctor, setup and the session-start line skip it and say once how to turn it on. Running `holyagent setup claude`, `pi` or `codex` turns its switch back on first. `setup --undo` does not touch the switch.
+
+**Projects.** The switches live in `~/.holyagent/config.json`. Only that file decides `claude.enable` and `codex.enable`, so `--project` refuses them. A project can set `pi.enable` to `false` for itself, which removes nothing. If your own file says `pi.enable: false`, no project can turn Pi back on.
+
+**When an agent does it.** An agent changes the switch with `holyagent-cli settings set`, which refuses without `--user-answer "<the user's words>"` ([safety](settings.md#safety)). A dry run needs none, and neither does the command you type yourself.
+
+### What each one leaves behind
+
+**Claude Code.** Your user settings are undone, and so is the current project's `.claude/settings.local.json` when setup recorded keys there. The shared `.claude/settings.json` stays because your collaborators use it. A `~` line gives the command for it: `holyagent setup claude --undo --scope project`.
+
+**Pi.** The packages are removed with the same verified `pi` that setup uses, never one the project could supply. On T3 Code that is T3's own Pi; elsewhere it is the one on `PATH`, then T3's. A package goes only while the settings still list exactly what setup recorded, so one you moved to another version or folder stays. Keys in the current project's `.pi` settings stay, with a line that names `holyagent setup pi --undo --scope project`. A `.pi` path with a symlink in it is refused. If undoing the Pi tool settings fails, the packages stay too, and turning Pi off again retries both. A failure in one settings file does not stop the others.
+
+**Codex.** Every path in the setup receipt is checked before anything is removed. Your own `AGENTS.md` is left alone when setup kept it unchanged, and a folder setup did not create is never removed.
+
+If a step fails after the setup screen wrote the switch, the report says the switch is already off and names `holyagent settings set <integration>.enable false`, which runs the undo again.
+
+Setup's record accepts a Pi package only as `npm:<name>[@<spec>]` or an absolute path, so a tampered record cannot smuggle an option such as `--approve` into the remove command.
+
+## Where your task records live
+
+HolyAgent keeps Intents and Assignments in a `.holyagent/` folder, created by the first one. You choose where that folder lives:
+
+| Mode     | Where the records are                                                                                      |
+| -------- | ---------------------------------------------------------------------------------------------------------- |
+| `local`  | In your work tree, kept out of Git through `.git/info/exclude`. No commit or pull request carries them     |
+| `branch` | On a branch of their own, `holyagent/state`, in one worktree that every worktree of the clone shares       |
+| `work`   | In your work tree, committed with the work. Choose it only when the repository's owner wants records there |
+
+See the mode with `holyagent-cli state mode`, and set it with `holyagent-cli state mode branch` (or `work`, `local`). In `branch` mode, `holyagent-cli state sync` carries the records to and from the remote ([state files](state.md#carrying-the-state-branch)).
+
+A project that chose nothing behaves as `local`: nothing is created or pushed, even when a `holyagent/state` branch exists. The root asks you once, before the first Intent, whether you want the `holyagent/state` branch, a branch with another name, or no separate branch. It recommends one when [there is a signal](../reference/decisions.md), such as your own words, a repository you do not control, records already tracked, or a habit of independent pull requests.
+
+In `branch` and `work` mode the records travel with the repository and may be public. Agents are told to write about the task only: paths relative to the repository, no home folders, and no hardware, software or personal details unless the task needs them. The CLI writes your home folder as `~` in reports, evidence and rationales.
+
+### Where the choice is saved
+
+Two settings hold it, `stateMode` and `stateBranch` (default `holyagent/state`, used only in `branch` mode). The first place that names a value wins:
+
+1. This clone's git config: `holyagent.stateMode` and `holyagent.stateBranch`.
+2. Your global git config, under the project's address: `holyagent."github.com/owner/repo".stateMode`. The address is the origin URL in lower case, without credentials, port or `.git`.
+3. `vcs.stateMode` and `vcs.stateBranch` in `.holyagent/config.json`, as the default branch has them on `origin/HEAD`. Your checkout's copy is never read, so a branch cannot redirect the records by editing its own file.
+
+`holyagent-cli state mode [mode]` and `state branch [name]` print the value and its `source`. When they write, they write to your global git config for this project, or to the clone's with `--clone`. A global write in a clone without an origin is refused. Because the clone's own setting outranks yours, a global write may change nothing, and the output says so. To set the project file, change it on the default branch through a pull request.
+
+### Changing the mode
+
+The command moves no records, so it refuses changes that would strand them:
+
+- It does not leave `branch` once the state branch exists.
+- It does not enter `branch` from `work` or `local` while `.holyagent/` holds records. A project that never chose a mode may, and its records move into the state worktree.
+- It does not set `local` while Git tracks records in `.holyagent/`, because an exclude entry cannot hide tracked files. `config.json` does not count.
+
+**In a repository that already tracks records.** `vcs commit` in `local` also refuses to commit any of them. If the repository is not yours, stay out of `work` and leave the tracked files alone. `branch` keeps your records apart, but only while your `.holyagent/` holds none.
+
+**When a branch changes the setting.** `vcs commit` and `vcs pr` print a `notice` with the old and new values when a branch changes `stateMode` or `stateBranch` (a value over 80 characters is cut). The root continues if you asked for the change, asks you when it came along with a larger request, and restores the default branch's version when it was an accident. `.holyagent/config.json` is the one path under `.holyagent/` that `vcs commit` accepts in every mode.
+
+**When git config is read-only.** Some sandboxes, Claude Code's among them, make `.git/config` read-only. Everything works in `local` mode there, and `state mode local` succeeds with a `notPersisted` line. `work`, `branch` and `state branch <name>` have to be saved, so they fail with `StateConfigReadOnly` (exit 3), and so does moving a clone from `work` or `branch` to `local`. Make the config writable, or set `vcs.stateMode` on the default branch.
+
+### Files that never leave your clone
+
+Everything under `.holyagent/local/` is ignored by Git: the specialist registry, the Intent in use in each work tree, and `work-trees.json`, which remembers the work tree each Running Assignment started from, so writers in different work trees can own the same paths.
+
+### Two odd cases
+
+**Short Windows names.** `vcs commit` refuses a path that starts with a short 8.3 name, such as `HOLYAG~1` or `HOA3F2~1`, unless it is a real entry of the work tree or of HEAD, because Windows could resolve it to the state folder. Use the full name.
+
+**A leftover exclude line.** An unreleased build could leave a bare `/.holyagent/` line in `.git/info/exclude`. HolyAgent removes only the lines it marked itself (`# added by holyagent (state mode local)` and the one under it). If `git status` does not show `.holyagent/` after you move to `work`, open `.git/info/exclude` (the main clone's, from a linked work tree) and delete the `/.holyagent/` line that has no comment above it.
+
+## Opinionated by design
+
+HolyAgent changes some of Claude Code's defaults on purpose, so that every session follows the same rules on every machine. Here is each choice, why it was made, and how to change it. Where the reason is a judgment and not a measurement, it says so.
+
+You can keep, change or drop any of them. Setup does not overwrite what you set, apart from the root's effort, and [undo](#scope-and-undo) takes the rest back.
+
+### The root takes every session, in every project
+
+Consistency is the point: every session follows the same rules for records, reviews and commits, and you install once. That is a design choice. A plugin can set only `agent` and `subagentStatusLine` ([plugin docs](https://code.claude.com/docs/en/plugins/components)), so everything else has to go in your settings.
+
+If that is more than you want, [try it in one repository](#try-it-in-one-repository).
+
+### Web tools stay on, for the readers
+
+Only the reader agents have `WebSearch` and `WebFetch`. Everyone else delegates web work to them, which keeps those tool definitions out of the context of agents that never use them.
+
+`WebFetch` usually returns what a separate model call made of the page, not the raw page ([Claude Code's tools reference](https://code.claude.com/docs/en/tools-reference) calls this "lossy by design"). So readers ask for the exact passage, command or number they need.
+
+Setup never denies these tools, because a deny would reach the readers and every other agent, and turn each web question into a blocker. If you route web work through an MCP server of your own, add the deny to `permissions.deny` yourself. If an earlier setup left one, remove `WebSearch` and `WebFetch` from the list by hand and keep the key, even as `[]`. Pi has [its own web tools](../pi/extensions.md#web-tools).
+
+### The root thinks hard, the specialists less
+
+The root plans, judges and accepts, so its mistakes cost the most. It runs Opus or Fable at `high`, and Sonnet at `xhigh`. The specialists do the volume at a lower effort: Sonnet at low for bounded work, Opus at low for ordinary work, and Opus at high only where more thought pays off ([the evidence](../reference/routing-evidence.md#claude-code)).
+
+The trade-off is that a high-effort root costs more, answers more slowly, and uses up a Pro plan's limits faster. Lower it with `/effort`, or [run the root on Sonnet](#run-the-root-on-sonnet).
+
+### The root compacts at 400K tokens
+
+Every call reads the whole context again, so a call gets more expensive as the context grows. That holds even though Anthropic [bills the same rate per token up to 1M](https://platform.claude.com/docs/en/about-claude/pricing). In the audited sessions the root grew to hundreds of thousands of tokens per call, and rereading the cache was the largest part of its cost ([decisions](../reference/decisions.md)). 400000 is the figure Claude Code's own Auto mode uses, and setting it gives every account the same behavior ([the measurements](#the-compaction-window)).
+
+Two variables matter if you have special limits. `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` forces compaction at 200K, and a gateway that rejects requests above 200K needs `CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000`.
+
+Compaction loses detail, and a lower window compacts more often. Anthropic [warns](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) that aggressive compaction drops subtle context, so lower it only for light sessions you have measured.
+
+Codex compacts at [90% of the window](https://github.com/openai/codex/issues/10365) when `model_auto_compact_token_limit` is unset. Sources disagree on the window of GPT 6.1 Sol in Codex (500k in one; 272k in another, which would compact at about 245k), so check `codex debug models`.
+
+### Conventional branches, atomic commits, squash merges
+
+Your repository's conventions, branch protection and merge settings come first, because the pull request has to be mergeable. Where they say nothing:
+
+- **Branches** are named by the repository's habit, read from `AGENTS.md`, `CONTRIBUTING` or the remote's branches, else `exp/<experiment>/<type>/<change>`. The root does not work on a name a platform assigned, such as `claude/<name>`, because it says nothing about the change.
+- **Commits** hold one logical change that builds and passes the checks on its own, generated files included, with a Conventional Commit message. That keeps review and bisect readable.
+- **Merges** are squashed, with the pull request title as the message, so the base keeps one commit per pull request.
+
+To change any of these, write the rule in `AGENTS.md`, `CLAUDE.md` or `CONTRIBUTING` (for example "merge with a merge commit" or "name branches `feature/<ticket>`"), or tell the root in the session. There is no setting for them. What happens when a push is refused in the cloud is under [claude.ai](#claudeai).
+
+### Claude Code's git instructions stay, and the root's rules win where they differ
+
+Claude Code has built-in instructions about commits, pull requests and git safety. The root follows them wherever the two agree, and that includes all the safety rules: no git config edits, no skipped hooks or signing, no destructive command without a request, no secrets in commits, no `-i`.
+
+They differ in four places, and there the root's rules win, because you installed HolyAgent to deliver from start to finish:
+
+- **How commits are made.** Through `holyagent-cli vcs commit` and `vcs pr`, which check the identity and the message. In a cloud session, `vcs identity` makes you the author ([commit authorship](commit-authorship.md)).
+- **When to commit.** Committing, pushing the work branch and opening its pull request are part of delivering a change you asked for, so the root does not ask each time. Merging, force pushes, and pushes to the base, default or a protected branch still need your approval.
+- **Pull request text.** Your repository's template, else what changed and why, how it was checked and what remains.
+- **Branch names and worktrees.** The root's rules, not a name the platform assigns.
+
+When you ask only for an answer, a plan, a draft or an edit to look at, Claude Code's rule holds: commit only when asked.
+
+To drop the built-in text, run `holyagent setup claude --git-instructions apply`. `includeGitInstructions: false` also removes the git status snapshot from the context ([settings reference](https://code.claude.com/docs/en/settings-reference)) and applies to your sessions without HolyAgent too. `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS` takes precedence over it. To get the instructions back, set the key to `true` or delete it. That is also the fix if you accepted this in an earlier version.
+
+### No attribution
+
+The history should read as your work, because you answer for it. So `attribution.commit` and `attribution.pr` are empty and `attribution.sessionUrl` is `false`: no trailer, no line in the pull request, and no claude.ai link in cloud and Remote Control commits. `vcs commit` and the `commit-msg` hook clean the text either way ([commit authorship](commit-authorship.md)). To bring attribution back, delete the keys or write your own text.
+
+### A five-minute cache for specialists
+
+A specialist calls the model back to back, so five minutes of prompt cache is enough. The root waits between wakes and keeps the one-hour cache Claude Code gives the main thread ([how the cache is kept warm](../reference/cache-and-workflows.md)).
+
+It is a matter of price. Writing a one-hour cache costs $8 per million tokens on Opus 5.5, against $5 for the five-minute one ([pricing](https://platform.claude.com/docs/en/about-claude/pricing)). The longer one pays off only when a specialist is resumed after more than five minutes. To change it, set `subagentPromptCacheTtl` to `1h` in your settings. `--subagent-cache-ttl 1h` works only while the key is missing.
+
+### The marketplace and plugin keys
+
+`extraKnownMarketplaces.holyagent` and `enabledPlugins["holyagent@holyagent"]` mean that a reinstall, or another machine that reads the same file, finds HolyAgent in place. Remove them to stop that.
 
 ## Run the root on Sonnet
 
-The root runs on Opus by default: its agent file has `model: opus`. Claude Code's [model configuration](https://code.claude.com/docs/en/model-config) page documents `ANTHROPIC_DEFAULT_OPUS_MODEL` as the setting for what the `opus` alias resolves to, so the root resolves to the model you set. Add this to `~/.claude/settings.json` (all projects) or to `.claude/settings.local.json` (one project, not committed), then restart Claude Code:
+The root runs on Opus. To use Sonnet, change what Claude Code's `opus` alias means ([model configuration](https://code.claude.com/docs/en/model-config)). Add this to `~/.claude/settings.json` for every project, or to `.claude/settings.local.json` for one, and restart Claude Code:
 
 ```json
 { "env": { "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-sonnet-5-6" } }
 ```
 
-- The variable changes what the `opus` alias resolves to, so it also applies to anything else that selects the `opus` alias.
-- The `light` agents are pinned to `sonnet`, so they do not change. The `default` and `heavy` agents run on `opus`, so they follow the variable and run on Sonnet too, at the efforts chosen for Opus (`low` and `high`).
-- After restarting, run `/status` to confirm the model that is active.
-- Setup already writes the root's effort for `claude-sonnet-5-6` and `claude-sonnet-5-5` (`xhigh`), whichever route selects the model; change it with `/effort` or by editing `modelSettings` (see [the root's effort and window](#user-settings)).
+- Run `/status` to confirm the active model.
+- Everything that uses the `opus` alias changes too. The `default` and `heavy` specialists then run on Sonnet, at the efforts chosen for Opus (`low` and `high`). The `light` ones already do.
+- Setup has already written `xhigh` for Sonnet. Change it with `/effort`.
 
-You can also switch the model in the running session with `/model sonnet` instead. The environment variable is the more reliable route, because it applies from the start of every session.
+For one session, `/model sonnet` is enough. The variable is more reliable because it applies from the start.
 
-Sonnet 5.6 costs less than Opus 5.6 per token: $2 / $10 against $4 / $20 per million input / output tokens on Anthropic's [pricing page](https://platform.claude.com/docs/en/about-claude/pricing) (read 2026-12-21), the same prices as Sonnet 5.5 and Opus 5.5. Opus stays the default because the root judges reports and plans the work.
+Sonnet 5.6 costs $2 per million input tokens and $10 per million output tokens, against $4 and $20 for Opus 5.6, the same prices as Sonnet 5.5 and Opus 5.5 ([pricing](https://platform.claude.com/docs/en/about-claude/pricing), read 2026-12-21). Opus stays the default because the root judges reports and plans the work.
 
 ## claude.ai
 
-For Claude Code cloud sessions, use the [hosted installation and startup checks](../install/claude-code.md#claude-code-in-the-cloud). Account plugins, repository configuration and host settings have different scopes. A local install does not carry over. Claude chat and Cowork do not establish Claude Code activation.
+This is about Claude Code sessions in Anthropic's cloud. A local install does not carry over to them, and using Claude chat or Cowork does not turn HolyAgent on in Claude Code. Start with [Claude Code in the cloud](../install/claude-code.md#claude-code-in-the-cloud).
 
-**The user settings come from the environment's setup script.** Add `(cd ~ && bunx --bun holyagent@latest setup claude --cloud --non-interactive) || true`, with the release channel the notice names when you chose another, as the claude.ai environment's setup script ([details](../install/claude-code.md#the-environments-setup-script)); [the release channel](../install/claude-code.md#the-release-channel) is chosen once, `latest` by default. It runs as root before Claude Code starts, so the settings it writes reach every new session, and it leaves out the plugin entries because claude.ai syncs the plugin. In a session that started before the script was in place, the SessionStart notice and `holyagent doctor` report setup as incomplete and name the script; the fix takes effect from the next new session, since a running session does not reread its settings. The same notice adds one line when the session's settings set no compaction window, since the session then compacts at the model's default window, not HolyAgent's 400000 tokens; the script is its fix too.
+### Give new sessions the settings
 
-**The session panel in cloud sessions.** The panel shows the branch the platform assigned (`claude/<name>`) and the diff of the primary checkout, with a Create PR button for that branch. HolyAgent leaves the primary checkout on the assigned branch at its start commit and works in git worktrees, so the diff stays empty and the button stays unused. The PRs the root opens do not belong to that branch; they appear in the panel's list of PRs (observed on 2026-11-09, when the changes list of this repository's own cloud session showed its merged and open HolyAgent PRs). The platform sets the branch label when the session starts, and nothing in a session renames it. If the primary checkout ends up on a detached HEAD or on another named branch than it started on, the session start and `holyagent-cli status` add a notice with the `git switch` that returns it, because the panel would then show that checkout's commits as a stray diff and offer a PR for them.
+Add this line as the setup script of your claude.ai environment:
 
-**Branch pushes in cloud sessions.** A cloud session starts on a platform-assigned `claude/<name>` branch, and the root creates a conventionally named branch instead ([Opinionated by design](#opinionated-by-design)). Whether that push works is a platform matter, and the sources disagree by date:
+```sh
+(cd ~ && bunx --bun holyagent@latest setup claude --cloud --non-interactive) || true
+```
 
-- Pushes were limited to `claude/*` branches: a [report from 2026-02-09](https://github.com/anthropics/claude-code/issues/24535) has the git proxy answering 403 to any other branch.
-- A [report from 2026-08-31](https://github.com/anthropics/claude-code/issues/91018) shows the branch selected in the web UI being pushed to directly. That is a user report, not documentation.
-- The [cloud sessions page](https://code.claude.com/docs/en/claude-code-on-the-web) says only that GitHub operations go through a proxy that attaches the credential on the server side. A check on 2026-11-03 found no sentence there that limits pushes to a branch, and no current official statement of the rule for interactive sessions.
-- Interactive cloud sessions have no documented setting for branch pushes. Routines (scheduled cloud runs) do: at claude.ai/code/routines, edit the routine, and under Permissions turn on "Allow unrestricted branch pushes" for the repository. That setting is described by a mirror of the routines page and a third-party how-to, and a [report](https://github.com/anthropics/claude-code/issues/44949) says a routine pushed to `main` with it off, so it may not always be enforced.
-- GitHub branch protection applies whatever the platform allows.
+It runs as root before Claude Code starts, so every new session reads the settings it writes. A session that is already running does not. `latest` is the default [release channel](../install/claude-code.md#the-release-channel). If you chose another, use the line the session-start notice prints.
 
-If a push is refused, the root stops, does not work around the refusal, and asks whether to push to the assigned branch instead.
+On `latest` the line writes no plugin entries, because claude.ai syncs the plugin itself. On `dev` or an exact version it does, so the session loads that release. `--cloud` is implied when `CLAUDE_CODE_REMOTE=true`.
+
+Until the script is in place, the session-start notice and the plugin's doctor say so and name the line. If nothing sets a compaction window, the notice adds that the session compacts at the model's default, and the same script fixes it. The details, including what a failed run looks like, are in [the environment's setup script](../install/claude-code.md#the-environments-setup-script). Codex Cloud has [its own line](setup-surfaces.md#cloud-setup-by-harness).
+
+### The session panel
+
+The panel shows the branch the platform assigned (`claude/<name>`), the diff of the main checkout, and a button to create a pull request. HolyAgent leaves that checkout as it was and works in Git worktrees, so the diff stays empty and the button unused. The pull requests the root opens appear in the panel's list (observed on 2026-11-09). Nothing in a session can rename the branch label.
+
+If the main checkout ends up on a detached HEAD or another branch, the session start and `holyagent-cli status` show the `git switch` that puts it back. Otherwise the panel would show those commits as a stray diff.
+
+### When a branch push is refused
+
+The root creates a branch with a conventional name. Whether a cloud session may push it is up to the platform, and the sources disagree:
+
+- A [report from 2026-02-09](https://github.com/anthropics/claude-code/issues/24535) has the git proxy answering 403 to anything but `claude/*`.
+- A [report from 2026-08-31](https://github.com/anthropics/claude-code/issues/91018) shows the branch selected in the web UI being pushed to directly. That is a user's report, not documentation.
+- The [cloud sessions page](https://code.claude.com/docs/en/claude-code-on-the-web) says only that GitHub operations go through a proxy that adds the credential. On 2026-11-03 it named no limit on branches.
+- Interactive sessions have no documented setting for this. Routines (scheduled runs) do: at claude.ai/code/routines, edit the routine and turn on "Allow unrestricted branch pushes" under Permissions. That comes from a mirror of the routines page and a third-party guide, and a [report](https://github.com/anthropics/claude-code/issues/44949) says a routine pushed to `main` with it off, so do not count on it as a barrier.
+
+GitHub's branch protection applies in every case. If a push is refused, the root stops, does not work around it, and asks whether to push to the assigned branch instead.
+
+## Pi
+
+Pi gets the same root, the 18 specialists and the skills, as a Pi package ([components](components.md), [Pi overview](../pi/README.md)). T3 Code is the interface: it runs your own Pi through `pi --mode rpc`, and HolyAgent uses its browser, dialogs, pickers and worktrees. Pi runs on Node.js. The CLI prefers Bun and falls back to Node, so Bun is recommended but not required.
+
+**Start working.** In T3 Code, enable the Pi provider (setup does that), start a thread on it and set its access mode to Full access. In Supervised and Auto-accept edits, HolyAgent warns you, because every tool call would ask for approval, those of background specialists included ([why](../pi/t3-code.md#full-access-is-required)). If the provider is not signed in, or does not list a model you need, your first prompt shows a one-line notice with the fix.
+
+**Who is the root.** The extension's `--holyagent-role` flag defaults to `root`. `--holyagent-role session` gives a session the core rules without making it the root. Specialists always run as `specialist` ([the extension](../pi/extensions.md#the-extension-entry)). The root can edit files for direct work; web and computer tools belong to the specialists that need them.
+
+**Configure it.** `.holyagent/config.json` in the project and `~/.holyagent/config.json` for you set each role's model and the features that load ([keys and defaults](../pi/configuration.md#keys-and-defaults)). `"pi": { "enable": false }` turns the integration off. Update the package with `pi update --extensions` and remove it with `pi remove` ([Pi's own instructions](../pi/installation.md#official-instructions)).
+
+**The task list.** The root keeps one with the `todo` tool of `@juicesharp/rpiv-todo`. T3 Code does not show its panel, so [ask the root for the list](../pi/t3-code.md#dialogs-and-status-only).
+
+**Approvals.** Specialists run inside the same Pi process. They share its project trust and the thread's access mode, and ask for nothing of their own ([approval](../pi/approval.md#decision-for-030)).
+
+**Not built yet:** setting Pi's `npmCommand` from setup, a walkthrough of the macOS permissions for computer use, and showing the todo list in T3 Code ([what ships and what is planned](../pi/README.md#what-ships-now-and-what-is-planned)).
+
+### The Codex provider
+
+Set `"pi": { "provider": "openai-codex" }` in a HolyAgent config and sign in once with `/login openai-codex` in Pi. It is a ChatGPT sign-in, with no key. `holyagent doctor` tells you when the login is missing.
+
+| Work                         | Model                                            |
+| ---------------------------- | ------------------------------------------------ |
+| Root, engineering and review | GPT-6.3 Astra                                    |
+| Light and visual             | GPT-6.2 Sol                                      |
+| Writing                      | GPT-6.1 Terra (GPT-6 Luna in the `fast` profile) |
+
+Astra and Sol use the GPT-6.2 instructions, and the others the GPT-6 set. Specialists that write also get `apply_patch`, beside `read`, `write`, `edit` and `bash`.
+
+Three behaviors have a switch:
+
+- **Luna Reserve** takes over when you reach the usage limit. Turn it off with `holyagent setup pi --luna-reserve false`.
+- **Server-side context management** is on by default (`pi.features.contextManagement`), but it is used only while Billion Context is off (`pi.features.contextCompression` false). Turn it off with `holyagent setup pi --context-management false`.
+- **Auto-review of risky tool calls** is off. Turn it on with `holyagent setup pi --scope user --auto-review true`. It works when the active model is Codex's, and only your own config decides it.
+
+The full route table and the limits are in [providers](../pi/providers.md#codex-openai-codex).
+
+### Shell and search on Pi
+
+**`bash`** runs on [just-bash](https://github.com/vercel-labs/just-bash) (`pi.features.justBash`, on by default). The commands it implements, such as `rg`, `grep`, `sed`, `jq` and `find`, run inside it. Everything else, such as `git`, `bun`, `mise`, `gh`, `node` and `holyagent`, runs the real program. `js-exec` tries TypeScript first, then JavaScript. While it is on, Billion Context's own guardrails for bash are off: the 60 s default timeout, the 50 KB output cap and the repeated-call breaker. `holyagent setup pi --just-bash false` brings Pi's `bash` back ([shell](../pi/shell.md)).
+
+**`find` and `grep`** come from [fff](https://github.com/dmtrKovalenko/fff) (`pi.features.fff`, on by default, through `@ff-labs/pi-fff`). `holyagent setup pi --fff false` brings Pi's back. Where fff has no build for your machine, Pi keeps its own ([search](../pi/search.md)).
 
 ## T3 Code
 
-For the supported Pi provider workflow, see [Install](#install). The historical notes below describe T3's Claude-backed provider, not the supported T3/Pi route. For the maintained Claude Code integration, use the [Claude Code guide](../install/claude-code.md).
+The supported route is T3 Code with the Pi provider, described above and in [the T3 Code page](../pi/t3-code.md).
 
-T3 Code drives Claude Code through the Claude Agent SDK. From its source (read 2026-10-24; it is early software and changes):
+T3 Code can also drive Claude Code, through the Claude Agent SDK. That is not the supported T3 route, but this is how HolyAgent behaves there. It comes from T3's source, read on 2026-10-24, and T3 is young software that changes:
 
-- It loads the user, project and local settings like the CLI, so the plugin and the user settings from `holyagent setup` apply, unless a provider instance sets a custom `CLAUDE_CONFIG_DIR`.
-- It appends to Claude Code's system prompt rather than replacing it.
-- It exposes tools under `mcp__t3-code__`: `html_render` and `html_preview` for visual replies, `preview_*` and `t3_preview_*` for the integrated browser and `device_*` for simulators. The root inherits them, and the visual specialists and inspectors name them in their tool lists; the root uses `html_render` and `html_preview`, and the visual specialists use the browser and device tools named in their interface inspection rules. Tool names differ across T3 versions.
-- Its "Auto-compact after" setting maps to Claude Code's top-level `autoCompactWindow`, which HolyAgent sets to 400000 only when it is unset; a `modelSettings` entry for the root's model, if you set one, takes precedence over it for the root in the same file.
+- It loads your user, project and local settings, so the plugin and HolyAgent's settings apply, unless a provider instance sets its own `CLAUDE_CONFIG_DIR`.
+- It adds to Claude Code's system prompt and does not replace it.
+- Its tools appear under `mcp__t3-code__`: `html_render` and `html_preview` for visual replies, `preview_*` and `t3_preview_*` for the browser, and `device_*` for simulators. The root uses the first two, and the visual specialists use the browser and device tools. Names differ between T3 versions.
+- Its "Auto-compact after" setting is Claude Code's top-level `autoCompactWindow`. HolyAgent writes that key only when it is unset, and a window for the root's model in `modelSettings` beats it.
 
-For the supported T3 Code integration, T3 runs Pi through `pi --mode rpc`; what that does, including which T3 tools are kept and which are deactivated, is in [pi/t3-code.md](../pi/t3-code.md), and the setup screen is in [Pi](#the-t3-code-setup-screen).
+## Migrate to T3 Code
+
+If you used Pi on its own, follow [the T3 Code steps](#t3-code-with-pi) from the start. Your user install and provider sign-in carry over.
+
+- Use the same npm version for the extension and the CLI.
+- If the extension came from Git, remove that source before you add the npm one.
+- Prefer a user install. A project install is subject to Pi's project trust checks in RPC mode. Do not declare the package in both.
+
+## Migrate legacy state
+
+If a project has records from HolyClaude (`.holyclaude/`) or HolyCodex (`.holycodex/`), convert them:
+
+```sh
+holyagent-cli migrate --dry-run   # count the records and list what cannot convert, with the reason
+holyagent-cli migrate             # convert them into .holyagent/
+```
+
+The real run is all or nothing. It writes only when every record converts, no target file exists, no Assignment is Running (HolyClaude) or executing (HolyCodex), and no HolyCodex transaction is pending. Then it loads the result again and fails if a record does not read back.
+
+It lists the project files that still name a legacy folder, such as lint ignore lists, and does not edit them. Deleting the old folders and committing `.holyagent/` is up to you. `holyagent-cli migrate --help` lists the fields that do not carry over.

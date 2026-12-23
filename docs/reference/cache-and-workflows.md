@@ -1,40 +1,71 @@
 # Cache and workflows
 
-The model never reasons about the prompt cache, its lifetime or cost. The design carries that knowledge, so prompts contain no cache or TTL talk to follow, misread or report on. This page lists the mechanisms and then how the root runs workflows.
+This page explains two parts of HolyAgent that you rarely see but do pay for: how it keeps the prompt cache warm, and how it runs several specialists in one call.
 
-## Mechanisms
+The main agent is called the root. It hands work to specialists in bounded pieces called Assignments.
 
-**Static first.** Every prompt puts stable material before task specifics. The agent files, skills and instruction text hold no dates, counters or state. The brief that `assignment dispatch` writes to a file, and points the specialist to in a two-line prompt, has a fixed order (role line, objective, scope, constraints, ownership paths, criteria, required evidence, closing instruction). Changing the system prompt, the tools or the roster mid-session would invalidate the prompt cache, so such changes ship only as versioned releases. The audit of the predecessor found this layout cost nothing: no tool, agent or skill changes across 402 session starts.
+## Keeping the cache warm
 
-**Cache lifetimes.** `holyagent setup` writes `subagentPromptCacheTtl: "5m"` into your user settings (Claude Code 2.1.242 or later), which covers subagents, workflows and Claude Code's own helper requests, and the generated specialist files set no lifetime of their own, so your value wins. Specialists call the model back to back, so the dearer 1-hour cache write (Opus 5.5: $8 against $5 per million tokens) bought nothing in the audited run, where no specialist paused more than 266 seconds. The root waits between wakes and keeps the 1-hour cache Claude Code gives the main thread. Set `subagentPromptCacheTtl` to `"1h"` when you resume specialists after pauses of more than five minutes: the 1-hour write then saves a cold rewrite of the whole prefix. On Pi the extension keeps `PI_CACHE_RETENTION=long` for the root and drops the one-hour lifetime from each specialist's own Anthropic requests ([configuration](../pi/configuration.md)).
+A model provider charges much less for the part of a prompt it has seen recently. HolyAgent is laid out so that most of every prompt is that part. The model never has to think about it, so no prompt mentions the cache, its lifetime or its cost.
 
-**Compact outputs.** CLI output is TOON, `status`, `show` and `list` print one row per record, specialists end with a report in a fixed shape that leaves routine steps out (`result`, `changed`, `checks`, `blockers`, `questions`, `notes`, then an `evidence:` block) and long logs go to files outside the repository. The root's large prefix therefore grows slowly and stays warm.
+**What never changes comes first.** The agent files, skills and instructions hold no dates, counters or state. The details of the task come last. A specialist gets a two-line prompt that points to its brief, and every brief has the same order: role, objective, scope, constraints, ownership paths, criteria, required evidence and closing instruction. Changing the system prompt, the tools or the list of agents in the middle of a session would throw the cache away, so those change only with a release.
 
-## Workflows
+**Specialists cache for five minutes, the root for an hour.** Specialists call the model back to back, so the longer and dearer cache buys them nothing: on Opus 5.5 a one-hour write costs $8 per million tokens and a five-minute one $5. In the run we audited, no specialist paused for more than 266 seconds. The root does wait between steps, so it keeps the one-hour cache Claude Code gives the main thread.
 
-A workflow runs one or more Assignments in one call. The plugin ships no workflow script: the point of a workflow is a script composed for the work at hand, so the root writes each one on the spot, inline, as the `script` of the `Workflow` call. `plan` reads the Ready Assignments and says how to run them: the Assignments to launch together, and for a writer with a review that names it in `independentFrom`, the writer and its review in turn. An `entry` is `{id, agent, model, effort, prompt}`, exactly what `assignment dispatch` printed; the script passes the agent and the effort, since the agent file pins the model.
+`holyagent setup` writes `subagentPromptCacheTtl: "5m"` to your user settings (Claude Code 2.1.242 or later). It covers subagents, workflows and Claude Code's own helper requests. The specialist files set no lifetime, so your value wins. Set it to `"1h"` if you often resume specialists after more than five minutes, because the longer write then saves writing the whole prefix again.
 
-The script is plain JavaScript with these parts:
+On Pi, the extension keeps `PI_CACHE_RETENTION=long` for the root and drops the one-hour lifetime from each specialist's own Anthropic requests ([configuration](../pi/configuration.md)).
 
-- a literal `export const meta = { name, description }` first;
-- one `agent(prompt, { agentType: "holyagent:<agent>", effort, label })` per Assignment, with the dispatched prompt, the effort the root chose and `label` set to the Assignment id, identical within a phase so the prompt prefix is shared, and no `schema`, so the call returns the specialist's own report;
-- `pipeline()` over the Assignments, a writer and its review as one item of two stages so the review starts when its writer ends, and `parallel()` only for a stage that needs every earlier agent done;
-- a returned object `{ done: [ids] }` of the Assignments whose agent returned a report; the reports stay out of the Workflow result, and so out of the root's context.
+**Output stays short.** The CLI prints TOON, with one row for each record in `status`, `show` and `list`. Specialists end with a report in a fixed shape (`result`, `changed`, `checks`, `blockers`, `questions`, `notes`, then `evidence:`), and long logs go to files outside the repository. The root's context therefore grows slowly and stays cached.
 
-An inline script whose every `agent()` call passes a string-literal `agentType` of a holyagent specialist runs without a permission prompt, through the `PreToolUse` hook ([hooks.md](../guide/hooks.md)). A script with any other agent type, a computed one, an `agent()` without one, `workflow()`, a `scriptPath`, a `name` or a resume goes through the normal permission flow.
+## Running several specialists at once
 
-**Direct work and fallback.** A single new Assignment goes to its agent directly, even when workflows are available. Use a workflow when it coordinates several compatible launches or a writer followed by its independent reviewer. `plan` lists a **fallback** for hosts without that tool: launch the ready writers directly, then the `afterwards` reviewers once their prerequisites are terminal. Host permission checks still apply. Workflows can be unavailable through `CLAUDE_CODE_DISABLE_WORKFLOWS=1`, `disableWorkflows: true` or `enableWorkflows: false`.
+A **workflow** runs one or more Assignments in a single call. The root writes a short script for the work at hand and passes it inline to the `Workflow` tool. The plugin ships no ready-made scripts.
 
-**Route choice and adaptive rules.** The root takes the route `plan` recommends: a workflow (`action: workflow`) when the host offers one, for two or more ready Assignments that belong together (parallel writers, writers followed by their reviews, a fan-out over a discovered list, review and repair rounds), and direct launches otherwise (`subagent`), as on Codex, which has no workflow tool, or where the availability switch is off. Three rules hold on either route. Each item moves through its stages on its own, and the root waits for every earlier agent only where a stage needs all of them, deduplicating and deciding over a whole set between rounds. A fan-out over a discovered list is sized to the list and to the writer budget and heavy-check lease from `assignment dispatch`: list items that share ownership join one Assignment, and only what the budget accepts is dispatched, so a writer held `OverBudget` and the review of its work wait for a later workflow or launch. Loops run until a condition holds, never for a fixed count: the review rounds of the incremental review, and discovery until a round finds nothing new.
+`holyagent-cli plan` looks at the Assignments that are ready and says how to run them:
 
-The script check refuses a `while`, `do` or uncounted `for` loop (Pi's extension refuses such a script outright), so each round is its own workflow, or its own set of direct launches. The root reads the returned ids, then the report files `assignment reports` writes, before it creates the next round's Assignments.
+| What `plan` says   | When                                                                                                                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action: workflow` | The host has the tool, and two or more ready Assignments belong together: parallel writers, writers followed by their reviews, a list of similar items, or rounds of review and repair |
+| `action: subagent` | Everything else. A single new Assignment always goes straight to its agent, even when workflows are available                                                                          |
 
-**Recording and closing.** The run ends with a notice carrying the returned value, and the tool result has the run id. For each entry:
+For a host without the tool, `plan` also lists a `fallback`: launch the ready writers directly, then the reviewers under `afterwards` once the work they depend on is finished. Codex has no workflow tool. In Claude Code you turn workflows off with `CLAUDE_CODE_DISABLE_WORKFLOWS=1`, `disableWorkflows: true` or `enableWorkflows: false`.
+
+### How the work moves
+
+These rules hold with or without a workflow:
+
+- **Each item moves at its own pace.** A review starts when its writer ends. The root waits for everyone only where the next step needs all of them, and between rounds it removes duplicates and decides over the whole set.
+- **A list is sized to what the machine can carry.** Items that share files join one Assignment. A writer held back as `OverBudget`, and the review of its work, wait for a later launch.
+- **Loops end on a condition, not a count.** Reviews repeat until nothing is left to fix, and a search repeats until a round finds nothing new.
+
+### What a script holds
+
+The script is plain JavaScript:
+
+- It starts with a literal `export const meta = { name, description }`.
+- It makes one `agent(prompt, { agentType: "holyagent:<agent>", effort, label })` call for each Assignment. The prompt is the one `assignment dispatch` printed, and `label` is the Assignment's id. The agent file already fixes the model. There is no `schema`, so the call returns the specialist's own report. Calls in the same phase use the same options, so they share the cached start of the prompt.
+- It uses `pipeline()` over the Assignments, with a writer and its review as two stages of one item. `parallel()` is only for a stage that needs every earlier agent done.
+- It returns `{ done: [ids] }`, the Assignments whose agent returned a report. The reports themselves stay out of the root's context.
+
+A `while`, a `do` or a `for` loop without a fixed count is refused, and Pi's extension refuses such a script outright. Each round is therefore a workflow of its own, or its own set of direct launches. The root reads the reports of one round before it creates the next.
+
+### When a script needs your permission
+
+A script runs without a prompt when every `agent()` call names a HolyAgent specialist as a plain string in `agentType`. The `PreToolUse` hook checks that ([hooks.md](../guide/hooks.md)).
+
+Anything else goes through the host's normal permission flow: another agent type, a computed one, an `agent()` call without one, `workflow()`, a `scriptPath`, a `name` or a resume.
+
+### Recording the results
+
+When the run ends, the root gets the list of finished ids and the run's id. It then records each one:
 
 ```text
 assignment record <id> --agent workflow:<run-id>/<id>
-assignment reports <journal.jsonl>                              # writes each agent's report to a file keyed by its label; prints id, path, word count
+assignment reports <journal.jsonl>                              # writes each agent's report to a file named by its label; prints id, path, word count
 assignment close <id> --outcome <o> --report-file <path> [--accept "<rationale>"]
 ```
 
-The agent id must have exactly that form, naming its own Assignment. The root passes each report file to `assignment close` exactly as the specialist returned it and never retypes or summarizes it, since the CLI stores and checks that text. What the root does with an Assignment that `assignment reports` does not list is in its workflow text. A gap in a workflow agent's report is repaired with a corrected report, or with a new draft that names `followUpOf`.
+The agent id must have exactly that form and name its own Assignment. The report file goes to `assignment close` as the specialist wrote it, never retyped or summarized, because the CLI stores and checks that text.
+
+A report with a gap is repaired with a corrected report, or with a new Assignment that names the first one in `followUpOf`.

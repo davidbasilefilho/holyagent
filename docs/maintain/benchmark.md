@@ -1,23 +1,110 @@
 # The frontend benchmark
 
-The benchmark compares how well an agent designs a front end with HolyAgent loaded and with only Anthropic's `frontend-design` skill. It covers several types of artifact (see [Types](#types)), one harness (Claude Code) and a local viewer. The code is in `scripts/benchmark/`; `mise run verify` runs its tests, never a round.
+This benchmark answers one question: does an agent design a better interface with HolyAgent than without it? The same agent builds the same product twice, once with HolyAgent and once with only Anthropic's `frontend-design` skill. A judge that does not know which is which scores both, and a person can score them too.
 
-## A round
+It is also how HolyAgent's design skills improve. What a round shows to be weak becomes a requirement, and the next round checks it.
 
-A round runs serially, one run for each condition, and repeats that pair as often as asked (a baseline run whose cell an earlier round ran unchanged is reused, see [Reusing a baseline run](#reusing-a-baseline-run)):
+Rounds are recorded in `benchmark/rounds/` and compared in [`benchmark/comparison.md`](../../benchmark/comparison.md). You can browse them on the [results site](https://designbench.holyagent.workers.dev). The code is in `scripts/benchmark/`. `mise run verify` runs its tests and never a round.
+
+## Run a round
+
+A round runs real sessions for hours, on your own Claude Code login and plan. You need macOS, Linux or WSL2, with Bun, Git and a logged-in `claude`. On Linux and WSL2, also install `bubblewrap` and `socat`.
+
+1. **Prepare the machine**, once:
+
+   ```sh
+   bun install --frozen-lockfile
+   bunx playwright install chromium                            # the browser and the video encoder
+   uv tool install --python 3.11 'browser-use>=1.0.0,<2.0.0'   # the judge's tool; needs uv
+   ```
+
+2. **Run both conditions.** Name the commit of HolyAgent to test. It must have the built plugin.
+
+   ```sh
+   bun scripts/benchmark/main.ts run \
+     --round 2026-12-web-1 --holyagent <commit-or-ref> --model opus --effort high --repeats 3
+   ```
+
+3. **Start the judge's browser**, and give the judge the lines it prints ([the judge's browser](#the-judges-browser)). Stop it when the judge is done, and it writes the report.
+
+   ```sh
+   bun scripts/benchmark/main.ts judge-kit --round <id>
+   ```
+
+4. **See whether one run is enough.** This tells you when the gap is too small to trust ([the repeat rule](#the-repeat-rule)).
+
+   ```sh
+   bun scripts/benchmark/main.ts repeats --round <id>
+   ```
+
+5. **Record it** in the repository and update the comparison:
+
+   ```sh
+   bun scripts/benchmark/main.ts export --round <id> --light
+   mise run benchmark -- compare
+   ```
+
+`mise run benchmark -- <command>` is the same as `bun scripts/benchmark/main.ts <command>`.
+
+### Options of `run`
+
+| Option                             | What it does                                                                              |
+| ---------------------------------- | ----------------------------------------------------------------------------------------- |
+| `--type <web\|tui\|desktop>`       | What the agent builds. `web` by default                                                   |
+| `--out <folder>`                   | Where the round is kept while it runs. `~/holyagent-benchmark` by default                 |
+| `--timeout-minutes <n>`            | How long one session may run. 90 by default                                               |
+| `--max-wait-minutes <n>`           | How long to wait for a plan limit to reset. 330 by default                                |
+| `--no-reuse`                       | Runs the baseline again, even when a stored run would do                                  |
+| `--sonnet-builders`                | Adds a [third condition](#the-sonnet-builder-condition)                                   |
+| `--detach`                         | Runs in the background and returns at once                                                |
+| `--skip-preflight`                 | Starts without the check of the [preflight](#preflight)                                   |
+| `--preflight-model <model>`        | The model of that check. `haiku` by default                                               |
+| `--frontend-design <folder>`       | Uses your copy of the baseline's skill instead of downloading it from `anthropics/skills` |
+| `--claude <path>`, `--repo <path>` | The Claude Code executable and the HolyAgent repository                                   |
+
+The plugin is taken from the commit with `git archive`, so your working tree is never read. A round holds one type, so name another round for another type (`2026-12-tui-1`). `run` refuses a folder with runs of another type (`RoundTypeMismatch`).
+
+The `desktop` type also needs Xvfb on Linux (`apt install xvfb`) and, to join its videos into one, an `ffmpeg` on the PATH.
+
+### If it stops
+
+**Run the same command again.** Finished runs are skipped, and the one that was cut off starts over from a fresh copy.
+
+| Exit code                   | What it means                                                                                               |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 1, with a preflight message | The round never started. The message says why                                                               |
+| 2                           | A plan limit that cannot be waited out, a rate limit that lasted, or a session that loaded the wrong things |
+
+A round can outlast the machine's patience. A claude.ai cloud container stops a background command after two hours, which is what `--detach` is for. Follow a detached round with:
+
+```sh
+bun scripts/benchmark/main.ts status --round <id> [--out <folder>] [--lines <n>]
+```
+
+It does not keep the machine awake. A cloud container can be suspended when its session goes idle, so keep the session busy until the round ends, and check `status` after a pause:
+
+```sh
+while kill -0 "$(cat <out>/<round>/runner.pid)"; do sleep 30; done
+```
+
+If a run finished but its capture could not, for lack of a browser for example, run `bun scripts/benchmark/main.ts capture <run folder>`.
+
+After each round, look in `session.jsonl` for `permission_denials` and for commands the sandbox stopped. Add a host to `ALLOWED_DOMAINS` only when an install needs it.
+
+## What a round compares
 
 | Condition   | What the session loads                                                                  |
 | ----------- | --------------------------------------------------------------------------------------- |
 | `holyagent` | The HolyAgent plugin built at a named commit, and no `frontend-design` skill            |
 | `baseline`  | Anthropic's `frontend-design` skill, as a plugin of its own, and nothing from HolyAgent |
 
-Every run starts from a fresh copy of its type's versioned starter; for `web` that is `scripts/benchmark/starters/web` ( Next.js and React with the React Compiler on, strict TypeScript, Oxlint with type-aware tsrs, Oxfmt, Base UI, Tabler Icons and Geist, built as a static export). Every starter has its own lockfile, so its dependencies are not part of the repository's. The copy is a git repository with one commit, and its locked dependencies are installed before the session starts, by the runner through an install cache shared by the round's runs (`<out>/<round>/cache`), so they download once per round. Only the runner writes that cache; a session writes its own cache inside its run and cannot write the shared one, so one condition's session cannot influence the next through cached packages. One unattended `claude -p` session then reads the type's versioned Tide prompt (for `web`, `scripts/benchmark/prompts/tide-v3.md`), which asks for five distinct design visions of Tide, a personal day planner (a timeline you drag tasks onto, a focus timer that runs against it and a weekly review), for `web` as five separate routes, `/vision/1` to `/vision/5`. Vision N follows brief N of the [vision briefs](#the-vision-briefs), the same five for both conditions. It names the bar: interactivity, fluidity, sensible but elegant animation and accessibility, and asks for visions that stay complete and differ in layout, type, colour and motion, not only palette. Its Done list names every automatic gate of the type's capture, so a session knows what its work is checked on (see [Why the prompt names the gates](#why-the-prompt-names-the-gates)).
+Each run is one unattended Claude Code session. It starts from a fresh copy of the same starter project, with its dependencies installed, and gets the same prompt: design **Tide**, a personal day planner. Tide has a timeline you drag tasks onto, a focus timer that runs against it and a weekly review.
 
-The prompt, the starter and the judge prompt are pinned by version: each type's `pinnedHashes` (in `scripts/benchmark/types/<type>/spec.ts`, gathered into `PINNED_HASHES` in `scripts/benchmark/assets.ts`) holds the hash each version had when it was set, a test fails when either file set changes without a new version, and every manifest records the hashes it ran with. The versions earlier rounds ran (`tide-v1`, `tide-v2`, `tide-tui-v1`, `tide-desktop-v1` and the `judge-*-v1` and `judge-*-v2` prompts, and the starter `web-v1`) stay in the folder and in `pinnedHashes`, so those rounds keep loading, comparing and exporting; a prompt is never edited, a new version is a new file. A starter is versioned the same way: a type's current starter is `starters/<type>`, and the one it replaces is kept unchanged in a folder named for its version (`starters/web-v1`, which `starterDirectory` in `assets.ts` finds), so its hash still matches.
+The session builds five different designs of it, called **visions**. Vision N follows brief N of a [fixed set](#the-vision-briefs), the same for both conditions, so you can compare vision 3 with vision 3. The prompt asks for interaction, fluid and restrained motion and accessibility, and for visions that differ in layout, type, color and motion, not only in palette. It also names every automatic check the work will face.
 
-## Types
+The runs go one after another. Installed packages are shared through a cache that only the runner writes, so one session cannot influence the next.
 
-A round is of one type of artifact, chosen with `--type` (default `web`). The type decides the starter, the prompt, the rubric and judge prompt, the design skill the HolyAgent condition loads, any extra hosts the sandbox lets through, and the capture. The baseline always loads `frontend-design:frontend-design`. A run's id is `<condition>-<type>-r<n>`, the type is in the manifest's cell and is the `category` of its telemetry and its scores, and a baseline is reused only from a run of the same type. `run` refuses a round folder that already holds runs of another type (a `RoundTypeMismatch` error naming the round and its types), since one round has one evaluation category; name a new round for the other type.
+### Artifact types
 
 | Type      | What the agent builds                                                                                                                                            | Prompt            | Starter      | Rubric and judge prompt          | HolyAgent skill            | Captured as                                                                                                                                                             |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | -------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -25,194 +112,119 @@ A round is of one type of artifact, chosen with `--type` (default `web`). The ty
 | `tui`     | An OpenTUI app with Solid, five visions chosen by an argument, replayed in the results app in Geist Mono                                                         | `tide-tui-v2`     | `tui-v1`     | `tui-v2`, `judge-tui-v4`         | `holyagent:tui-design`     | Frames as text and per-cell styles at 80x24, 120x40 and 160x50, pictures of them and a replayed video ([terminal capture](#terminal-capture))                           |
 | `desktop` | An Electron app (React with the React Compiler, Base UI and Tabler Icons), five visions chosen by an argument, in a sandboxed window with a typed preload bridge | `tide-desktop-v2` | `desktop-v1` | `desktop-v2`, `judge-desktop-v4` | `holyagent:desktop-design` | Pictures of the window at 800x600, 1280x800 and 1680x1050, pictures of the key steps of a scripted interaction and its recordings ([desktop capture](#desktop-capture)) |
 
-Every rubric covers the same 15 criterion ids (those of `rubrics/web-v1.ts`), each read for its medium, so a score file and the results site keep one shape across types.
+The type decides the starter, the prompt, the rubric, the design skill and the capture. The baseline always loads `frontend-design:frontend-design`. A run is called `<condition>-<type>-r<n>`.
 
-### What the judge scores
+The web starter is Next.js and React with the React Compiler, strict TypeScript, Oxlint, Oxfmt, Base UI, Tabler Icons and Geist, built as a static export. The [terminal](#terminal-capture) and [desktop](#desktop-capture) ones are described with their captures. Each has a lockfile of its own.
 
-The judge scores five groups: Look, Layout, Adapts, Feel and Brief. A person scores the first four in the results site, since the site does not show them the brief that Brief weighs (`GROUPS` in `scripts/benchmark/scores.ts`, mirrored without Effect in `packages/designbench/src/shared/groups.ts`; a test keeps the two equal). Each group takes one integer from 0 to 1000 for each vision and one line of evidence. A group's criteria are what its score weighs: the judge prompt prints each group with the 0, 500 and 1000 anchors of the criteria it spans, and those criteria are not scored on their own. A new round is judged on the type's current group rubric (`rubrics/<type>-v<n>.ts`: `web-v5`, `tui-v2` or `desktop-v2`) by its prompt (`judge-web-v7`, `judge-tui-v4` or `judge-desktop-v4`).
+**Prompts, starters and rubrics never change once a round used them.** A change is a new version in a new file, and a test fails when the hash of an old one moves. Older versions stay, so old rounds can still be read and compared.
 
-A vision of `judge/scores.json` on a `*-v2` rubric holds `groups` (the five ids `look`, `arrangement`, `adapts`, `feel` and `brief`, each with `score` and `note`) and no `criteria`. An element note names its group in `criterion`. The schema refuses a judge that scores a `*-v2` rubric by criterion or a `*-v1` rubric by group.
+### The Sonnet-builder condition
 
-**`web-v3` and `judge-web-v4`.** The web judge's rubric and prompt moved to `web-v3` and `judge-web-v4` after round `2026-12-web-4`, where the maintainer's evaluation parted from the judge's on Layout and Look (see [When a person and the judge part strongly](#when-a-person-and-the-judge-part-strongly)). `web-v3` keeps the 15 criterion ids and the five groups, so a person's file and a judge's still line up, and rewords the anchors of four criteria and prints a short note under three groups (`rubrics/web-v3.ts`; the prompt embeds `renderWebV3GroupRubric` verbatim and its hash is pinned in `types/web/spec.ts`): Round `2026-12-web-4` was judged again on `web-v3` (`benchmark/rounds/2026-12-web-4/rejudge-web-v3/`): agreement with the maintainer rose from 8 to 10 of 20 cells, and 10 still part strongly, so the judge is re-evaluated again. A judge's note may name `widths: [1440]` for the unscrolled first view it opens.
+`--sonnet-builders` adds `holyagent-sonnet`, to ask what the result costs when HolyAgent's builders run on Sonnet. The plugin, prompt and settings are the same. Two environment variables, `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`, put every subagent on Sonnet, whatever the root asks for (Claude Code 2.1.257 and later).
 
-- **Layout** (composition, density): an empty band below or around the content that the design does not justify, and a sparse view that leaves most of a desktop screen empty, cost points on composition and density. The judge checks the first view of every vision unscrolled at 1440 by 900 as well as at each width, so wasted space shows even when the page is aligned and evenly spaced.
-- **Look** (design system): the quality and character of the system is scored, not its consistency alone. A consistent but lifeless system (a default palette, type with no point of view) stays at 500 or below, 1000 asks for a distinctive, lively palette and type chosen with intent, and a colour outside the vision's one set is a defect.
-- **Feel** (motion): a short entry transition when a page or route loads. Its absence is a defect when the other run's visions have one or the brief asks for motion.
+It is recorded under its own name and never reused from an earlier round. The judge scores all three runs blind, but the verdict of the round stays between HolyAgent and the baseline.
 
-**`web-v4` and `judge-web-v5`.** Judged again on `web-v3`, round `2026-12-web-4` still parted from the maintainer in 10 of 20 cells, so the rubric and the prompt moved once more (`rubrics/web-v4.ts` and `prompts/judge-web-v5.md`, hash pinned in `types/web/spec.ts`; the criterion ids and the five groups stay). The changes follow the cells of `benchmark/rounds/2026-12-web-4/rejudge-web-v3/README.md`:
+### The repeat rule
 
-- **The whole scale.** The person rates 100 to 1000 and the judge stayed between 600 and 850. `web-v4` says a group that fails its purpose as a person sees it scores 100 to 300 and a group with no visible defect scores 900 to 1000, and the prompt drops the reference site at about 800. A defect only a measurement shows costs about 50. Cells: vision 4 Adapts (person 1000, judge 700, for tiles a few pixels small) and vision 5 Feel (1000, 750).
-- **Layout** (composition, density): the desktop layout is judged at 1280 px, the width the person sees in the results site, as the main desktop view; the unscrolled 1440 by 900 view is the second check. A sparse view, a narrow column or wasted space at 1280 px caps Layout at 300 or below however well the parts are made, and neither the vision's brief nor its theme excuses it, since the person does not see the brief and judges the UI and UX. Space empty only at 1440 weighs about 100 to 150 and does not cap. Cells: vision 5 Layout (person 100, "wayyy too sparse", judge 750), vision 2 Layout (300, "weird spacing", judge 750), vision 3 Layout (500, judge 800) and vision 4 Layout (900, judge 600 for a column empty only at 1440).
-- **Feel** (motion): interaction quality (feedback, drag, keyboard, states) decides Feel, and complete, smooth interaction scores 900 to 1000. A missing entry transition is one defect of about 100, whether or not the other run has one, and not a cap. Cells: vision 3, 4 and 5 Feel (person 900 to 1000 though he noted the missing transition, judge 750, and the judge's lead pointed the other way from his "better").
-- **Look** (design system): the system's character still counts ("boring design system. lifeless" 500, "different colors used" 800), and a sparse page does not lift Look, since little of the system shows on it. Cell: vision 5 Look (person 400, judge 850).
-- **Comparisons**: the prompt asks the judge to compare the runs group by group the way a person marks a vision worse, equal or better, so a group's lead and the verdict do not contradict each other. Cells: vision 2 Layout, vision 5 Adapts, and the three Feel cells above, where the person's mark and the judge's lead pointed opposite ways.
+One run of each condition cannot tell a small gap from chance. **When the judged means of two conditions are under 50 points apart, run each one again.**
 
-**`web-v5` and `judge-web-v6`.** Judged again on `web-v4`, round `2026-12-web-4` agreed with the maintainer in 8 of 20 cells, down from 10 on `web-v3`, so the rubric and the prompt moved again (`rubrics/web-v5.ts` and `prompts/judge-web-v6.md`, hash pinned in `types/web/spec.ts`; the criterion ids and the five groups stay). They start from `web-v3` and `judge-web-v4`, the pair that agreed better, and change only what the cells of `benchmark/rounds/2026-12-web-4/rejudge-web-v4/README.md` support. Round 4 is not judged again on them: the next round is the first judged on `web-v5`, and its agreement with the person is what tests the change.
-
-- **Layout** (composition, density): `web-v4` read sparseness as empty area at 1280 px and capped Layout on it, which scored vision 4 (a dense grid beside an empty panel, person 900) at 200 and vision 5 (one list with tall gaps between its rows, person 100, "wayyy too sparse") at 600. `web-v5` judges content density: how much of the task one desktop screen at 1280 px shows, and the space between and around items against their size. Tall gaps between rows or sections, oversized padding that leaves a screen holding a handful of items, and an empty band below the content when the page is shorter than the viewport are sparseness and score Layout 100 to 300, and neither the brief nor the theme excuses them, since the person does not see the brief. An empty area beside a dense, well-filled panel is a minor point of about 50 to 100, not a cap. Cells: vision 5 Layout (person 100, judge 600), vision 4 Layout (900, judge 200), vision 3 Layout (500, judge 800, "wasted space below") and vision 2 Layout (300, judge 600, "weird spacing"); the person's "not dense enough" on vision 1 names the same density. The Layout text in the results site (`packages/designbench/src/shared/groups.ts`) says the same: a desktop screen shows much of the task, with small gaps and no empty band.
-- **The whole scale.** A group that fails its purpose as a person sees it scores 100 to 300 and a group with no visible defect scores 900 to 1000, as in `web-v4`, and the Layout note ends with the same anchors. Cells: vision 4 Adapts (person 1000, judge 500) and the Layout cells above.
-- **Feel** (motion): Feel is not lighter than in `web-v3`, at the maintainer's word ("feels must not get lighter"): an entry transition is part of Motion on every route where it makes sense (one that brings in a new main view, as each vision's route does; not a redirect or a change of filter or tab), and such a route that loads without one holds Motion at 500 or below, now whether or not the other run has one. His web-4 notes ask for it ("it should have starting transitions/animations when the route loads"), and the web-design skill requires it (R-WEB-ROUTE-ENTRY).
-- **Look** (design system): as in `web-v3`, the system's character and quality count ("boring design system. lifeless" 500, "different colors used" 800, a better system than the baseline's in vision 4 rated 1000), a colour outside the set is a defect, and the note `web-v4` added about a sparse page lifting Look is dropped. Cells: vision 4 Look (person 1000, judge 750) and vision 5 Look (person 400, judge 800).
-- **Comparisons**: the mark for a group is the lead between the two runs' scores for it, and the judge checks each vision's four groups against the other run's before it finishes. Cells: vision 2 Feel, vision 3 Feel, vision 4 Look, Layout, Adapts and Feel and vision 1 and 5 Adapts, where the person's mark and the judge's lead pointed opposite ways.
-
-**`judge-web-v7`.** The same rubric (`web-v5`) and the same scoring as `judge-web-v6`, with another way to write the report. `judge-web-v6` asked the judge to compute every number of `judge/report.md`, so the judge of round `2026-12-web-5` wrote a program that generated the report, with verification claims written before they were checked and some never measured. Under `judge-web-v7` the judge writes its observations to `judge/notes.md` and the benchmark computes the numbers ([the judge report](#the-judge-report)). The scale did not move, so scores by the two prompts compare as scores of one rubric do. `judge-web-v6.md` is never edited and its hash stays pinned. `judge-tui-v4` and `judge-desktop-v4` make the same change to `judge-tui-v3` and `judge-desktop-v3`, which asked for the same figures, and likewise keep their rubrics, their scoring and the earlier files.
-
-`web-v4` and `judge-web-v5`, `web-v3` and `judge-web-v4`, `web-v2` and `judge-web-v3` stay as they ran: `web-v4.ts`, `web-v3.ts`, `web-v2.ts`, `judge-web-v5.md`, `judge-web-v4.md` and `judge-web-v3.md` are never edited, their hashes stay pinned, and their score files keep decoding. Rounds judged on different versions are not compared by absolute means, since the scale moved; compare each round's gap, verdict and rankings.
-
-The rounds judged before this (`web-v1`, `tui-v1`, `desktop-v1`, by the prompts `judge-*-v1` and `judge-*-v2`) scored the 15 criteria one by one. Their files stay as they are and keep decoding, comparing and exporting; the rubrics and prompts are never edited, so their hashes stay pinned. Every mean over the 15 criteria reads both forms: a vision scored by group gives each criterion the score of its group, as a person's file does, so a run's score is the mean over its 15 criteria and five visions for every round, and a group counts once for each criterion it spans (Layout six times, Feel three, and Look, Adapts and Brief twice). Where a group view is needed, a file of 15 criteria reads by group as the mean of the group's criteria: that is the group means of the results site's tables, which line up an older round with a newer one. A person's file keeps naming the type's `*-v1` rubric; it lists the 13 criteria of the four groups a person scores, each with the score of its group (an older one lists all 15 and the five groups), and the means over the criteria skip the two it lacks.
-
-### Adding a type
-
-A type is one folder and one registry line; nothing else in the runner names a type.
-
-1. `scripts/benchmark/types/<id>/spec.ts` exports a `TypeSpec` (`types/contract.ts`), data only so the score schemas and the results site can import it without the capture's dependencies: the id and label, the prompt, starter and judge prompt versions with their `pinnedHashes` and the `briefsVersion` of the vision briefs both prompts carry, the rubric a new round is judged on and the `earlierRubrics` older rounds were (`version`, `scoredBy`, `criteria`, `render`), the HolyAgent and baseline skills for the preflight, `sandboxHosts` (extra hosts the session's install truly needs, usually none), the gates (id, label, what passes), the capture sizes (`px` or `cell`) and the build output (`directory`, and `site` when a browser opens it, so the export keeps it as `site`).
-2. `scripts/benchmark/types/<id>/capture.ts` exports `capture: CaptureFunction`, which gets the run id, the run folder and the workspace and returns a capture report with exactly the spec's gates (`TypedCaptureReport` in `schema.ts`): flat `screenshots` (`vision`, `width`, `height`, `unit`, `file`), any other stored files in `files` (`kind`, `vision`, `size`, `label`, `file`) and an optional `video`. It may reuse `commandGate` and `skipped` from `scripts/benchmark/capture.ts`, and is loaded only when a run of the type is captured (`types/captures.ts`).
-3. The pinned files: the starter in `scripts/benchmark/starters/<id>/` (its own lockfile; trusted postinstalls only; a later version moves the one it replaces to `starters/<version>/` unchanged), the prompt in `prompts/<prompt version>.md` and the judge prompt in `prompts/judge-<id>-<version>.md`, each with one `{{briefs}}` marker where the briefs go, and the rubrics in `rubrics/<id>-v1.ts` (by criterion) and `rubrics/<id>-v2.ts` (by group), whose `render()` output the judge prompt embeds.
-4. One line in `scripts/benchmark/types/registry.ts`: the spec in `SPECS`. `scripts/benchmark/types/registry.test.ts` then checks the hashes, that the judge prompt embeds the rubric, that the skill exists in the built plugin and that the capture module loads.
-
-### Isolation
-
-Each session is started with `--setting-sources project,local`, `--strict-mcp-config` and one `--plugin-dir` for its own condition. The `user` source, which holds the maintainer's own plugins, skills, hooks, agents and memory file, stays out of the session, and nothing edits the maintainer's settings. The session's own settings come from the file the runner writes into the run's folder and passes with `--settings` (see below).
-
-### What a session is given
-
-Each session stands for a person who installed and set up their condition on their own computer:
-
-- The Skill tool is allowed in both conditions (`Skill` in the settings file's allow rules), since HolyAgent's skills and the baseline's `frontend-design` skill are part of what is compared. Under `dontAsk` a tool that no rule allows is denied, and the settings of rounds 1 and 2 allowed only Edit and Write, so `2026-12-web-1` and `2026-12-web-2` ran with the Skill tool denied in both conditions: neither condition could load a skill.
-- The session environment drops the markers of a claude.ai cloud session, `CLAUDE_CODE_REMOTE`, the other `CLAUDE_CODE_REMOTE_*` variables and the `CCR_*` variables (`sessionEnvironment`), so a round run from a cloud container does not start cloud sessions with HolyAgent's cloud setup checks. It keeps everything else, the login and the network proxy variables (`ANTHROPIC_BASE_URL`, `HTTPS_PROXY`, the CA bundles) included.
-- The HolyAgent run starts set up. The runner writes the project settings that `holyagent setup claude --scope local` makes sure exist into the workspace as `.claude/settings.local.json` before the session and removes the file after it, before capture (`holyagentWorkspaceSettings` in `scripts/benchmark/conditions.ts`, built from HolyAgent's own setup defaults: the root agent, attribution, the subagent cache TTL, the compaction window and the root's per-model effort, and the marketplace and plugin entries). In a git workspace the file is listed in `.git/info/exclude`, so it never shows in the agent's diff. HolyAgent's SessionStart check counts the session folder's local settings towards its required keys, so it adds no setup line, and the session loads the file through its `local` setting source. The maintainer's user settings and HolyAgent user config are neither read for this nor written. The plugin entry is `false`, because the commit's plugin comes from `--plugin-dir` and a marketplace copy the maintainer installed must not load beside it. The baseline gets no such file and nothing of HolyAgent. Before this, a HolyAgent session that started with incomplete setup was told to load the setup skill before its task.
-
-- Print-mode sessions of Claude Code 2.1.353 list no `Grep` or `Glob` tool in their start event (the start of the root session of both conditions and of both preflights lists 21 to 22 tools, with `Bash`, `Read`, `Edit`, `Write`, `Skill` and `Task` and neither of the two), and the benchmark's settings do not remove them (they deny only `WebFetch`, `WebSearch` and `Edit(/.claude/**)`). So the three `Grep` calls of `2026-12-web-4` (reviewers launched as `holyagent:default-writer`) failed with "No such tool available: Grep ... search file contents with `grep` via the Bash tool instead". The reviewers followed HolyAgent's search instruction, `packages/runtime/src/instructions/claude-5.5/shared/search.md`, which says to search with Grep and Glob first; the inspector, whose tools are `Read`, `Skill`, `Grep` and `Glob` with no `Bash`, cannot search at all on such a host. A session's start event is the place to check which tools a host build offers before a round counts on one.
-
-The session reports what it loaded at its start. The runner checks that report against the condition: the baseline must show the `frontend-design` skill and nothing named `holyagent`, and the HolyAgent run must show the HolyAgent plugin and no `frontend-design`. A session that breaks this, or reports nothing, is recorded with the exit status `isolation-violation`, is not captured, and stops the round.
-
-The manifest also keeps what the session could reach at its start: its tools, MCP servers, permission mode and sandbox (`loaded.access`). `compare` names each difference between the runs of a round beside the result, because a run that lacked a tool can lose points for that alone. HolyAgent's root starts without `NotebookEdit` by its own definition, so that line is expected. Runs recorded before this was read say nothing, and a round that mixes both says that equal access is unproven.
-
-### The login, limits and permissions
-
-The session runs on the maintainer's own Claude Code login. `--bare` is never used, as it would stop reading the login, and the benchmark never reads or copies the token. `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are removed from the session's environment, so a key cannot replace the login and bill the API, and so are the cloud markers (see [What a session is given](#what-a-session-is-given)).
-
-A rate limit (status 429 or 529, an overloaded service) is retried from a fresh copy after a wait that starts at one minute, doubles up to 30 minutes and is never shorter than the service asked, for at most six tries; every try is in the manifest. A plan limit (the session, weekly, Opus or Sonnet allowance) that states when it resets is waited out: the runner sleeps until that time plus a two-minute margin, logs the wait, and then resumes the same run from a fresh copy of the starter, with no rerun of the command. The wait is one entry (`plan-limit`, with the wait in `backoffMs`) in the run's tries and does not use up the six rate-limit tries. `--max-wait-minutes` bounds one wait (default 330, a 5-hour window with room for the margin). A limit with no stated reset time, one that resets later than the bound (a weekly allowance, say), or one still in force after the reset it stated stops the round at once with exit code 2. A run that was stopped leaves no record, so running the same command again repeats it and skips the runs already finished.
-
-A session may run for 90 minutes by default (`--timeout-minutes`), which five visions with background agents need. The limit is the same for both conditions and is recorded in each run's manifest as `timeoutMs`; a session that passes it is stopped and recorded as `timed-out`.
-
-### Confinement
-
-The session never runs with `bypassPermissions`. It runs with `--permission-mode dontAsk`, in Claude Code's own sandbox, set by a settings file the runner writes into each run's folder, outside the workspace (`session-settings.json`, from `sandboxSettings` in `scripts/benchmark/conditions.ts`), and passes with `--settings`. A flag file is needed because Claude Code ignores the allow rules of an untrusted workspace's own `.claude/settings.json`, which would leave Edit and Write denied under `dontAsk`, and under `blockReadsOutsideWorkingDirectories` it also ignores that file's `allowRead` entries. Outside the workspace, the agent cannot edit it either. The maintainer's own settings are not touched. The file:
-
-- turns the Bash sandbox on and makes it mandatory: `sandbox.enabled`, `failIfUnavailable` (the session refuses to start when the sandbox cannot), `allowUnsandboxedCommands: false` (a command cannot retry outside it) and no `excludedCommands`
-- keeps command writes to the workspace, the temporary folder and one install cache inside the run (`BUN_INSTALL_CACHE_DIR` points there), and allows the network only to `registry.npmjs.org`, which the install needs, and to the hosts the round's type adds (`sandboxHosts`; none for `web`, `tui` and `desktop`)
-- denies commands any read of the npm, `gh`, git, ssh and Claude credential files (`CREDENTIAL_FILES`), since the reachable registry could otherwise carry a token out
-- opens for reading only the directories that hold `bun` and `node` (`toolchainDirectories`, resolved through symlinks) and the condition's own plugin folder, since `blockReadsOutsideWorkingDirectories` hides the home folder from commands, where Bun and version managers usually install and where the run's assets sit; HolyAgent's CLI runs from its plugin folder, so without it the HolyAgent condition would lose its own tools
-- sets `autoAllowBashIfSandboxed`, so sandboxed commands run with no prompt, and `dontAsk`, which denies anything else that would prompt
-- confines the file tools, which run outside the sandbox: Edit and Write are allowed in the working directory only, reads and writes outside it are refused, `.claude` is not writable, and WebFetch and WebSearch are denied
-- allows the Skill tool, so each condition can load its skills
-
-Print mode stops a session's background subagents ten minutes after its main turn ends. The first round lost both conditions' visions that way, since each delegated them to background agents and ended its turn, so the session environment sets `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` (`sessionExtras`): print mode then waits for them and wakes the main agent when each finishes, and the run's `--timeout-minutes` bounds the whole session.
-
-Requirements: macOS, Linux or WSL2 (on Linux and WSL2, `bubblewrap` and `socat` installed); native Windows has no sandbox, so its sessions refuse to start there (`failIfUnavailable`). Limits to know: Claude Code's documentation says the sandbox is not a security boundary, and hooks and local MCP servers run outside it, so the HolyAgent condition's plugin hooks run with the maintainer's access. The first real session (2026-12-14, Linux) proved two gaps in the earlier version, which wrote the settings into the workspace: Edit and Write were denied and `bun` was not found; the next one showed the HolyAgent CLI could not be read from its plugin folder. Probe sessions with the settings file passed through `--settings` then ran `bun --version`, wrote and edited a file, and could not read `~/.claude.json` or `~/.ssh`. After each round, read `session.jsonl` for `permission_denials` and for commands that failed on the sandbox, and widen `ALLOWED_DOMAINS` only for a host the install needs.
-
-Sources (read 2026-12-14): `https://code.claude.com/docs/en/sandboxing.md`, `https://code.claude.com/docs/en/sandbox-reference.md`, `https://code.claude.com/docs/en/sandbox-setup.md`, `https://code.claude.com/docs/en/permission-modes.md`, `https://code.claude.com/docs/en/permissions.md` and `https://code.claude.com/docs/en/settings-reference.md`.
-
-## The vision briefs
-
-Each of the five visions follows a fixed, versioned brief. A brief gives one vision its concept and its direction for layout, typography, colour and motion, in words that hold for a web page, a terminal app and a desktop app alike. The five briefs of a set are written once by a neutral step that has no HolyAgent, and every prompt of a type carries them: the task prompt tells vision N to follow brief N, and keeps each vision a complete, separate design of the whole product that stays distinct from the other four. The judge prompt carries the same five and has the judge check each vision against its brief (a vision that drops its brief has a defect, and one that follows it badly is scored on the execution). The rubrics are unchanged.
-
-Why they exist. The benchmark compares two conditions, and before the briefs each run invented its own five visions, so vision 3 of one run and vision 3 of the other were different designs, and nothing made a vision's scores in one condition comparable with the same vision in the other. With briefs, vision N is the same assignment in both conditions and in every round of the series, so a vision's scores compare like for like, across conditions and across rounds, and a round's change shows where it moved the result. The same set repeats every round of a series; a new set starts a new series, and the older rounds stay readable and comparable with each other.
-
-The trade-off. The benchmark no longer measures the agent inventing its visions: how well an agent finds five distinct and good directions is no longer scored, because the directions are given. It scores how well the agent carries a given direction out. Rounds with briefs say nothing about the agent's own range of ideas.
-
-Where they live. `scripts/benchmark/briefs/<version>.json` is a set (`visions-v1`, `visions-v2` and `visions-v3`, which every type uses from round web-5): five briefs, each with `name`, `concept`, `layout`, `typography`, `colour` and `motion`, and how it was made (the generation prompt's version and hash, the model, effort, harness version and time, what the session reported loading, its turns and cost). `scripts/benchmark/briefs/pins.json` holds the SHA-256 of each published set, and loading a set refuses one that was edited after it was pinned or was never pinned. Every type's spec names its `briefsVersion`; one set serves all types. `run` composes the set into the type's prompt (`prompts/tide-v3.md` and its terminal and desktop kin, at the `{{briefs}}` marker) once, and both conditions are given that text byte for byte; the manifest records the set's version and hash and the hash of the composed prompt, and a stored baseline run is reused only when they are the same. A set that is still the committed placeholder is refused by `run`. `bun scripts/benchmark/main.ts prompt --type <type> [--judge]` prints the task prompt or the judge prompt with the briefs composed in, which is what the judge is given.
-
-A set can also be derived by hand from the visions of a round, as `visions-v2` was from the five most distinct visions of `2026-12-web-3`: its provenance is `kind: "derived"` with the round, the source vision of each brief and a note on how they were refined to be mutually distinct, and it is added by committing the file and its pin in `pins.json`.
-
-`visions-v3` is the set every type uses from round web-5. It is derived from the five HolyAgent visions of `2026-12-web-3` (`holyagent/1` Grid, `holyagent/2` Tide coming in, `holyagent/3` Nocturne, `holyagent/4` Punch and `holyagent/5` Pebbles and jar), which the maintainer rated the best so far: each is kept close to its vision and written in the set's format, and its provenance names the source of each brief and the few places where two visions collided and were adjusted so the five stay mutually distinct. `visions-v2`, which took three of those visions and two of the baseline's, stays recorded and pinned but no round uses it, and `visions-v1`, the set the generation prompt wrote, is the one round `2026-12-web-4` ran with. Round `2026-12-web-3` gave no shared briefs: each run invented its own five visions under the prompt `tide-v1`, which has no brief set. Since `web-4` both conditions are given the same set, so a vision compares like with like across conditions, and a new set starts a new series.
-
-Making a new brief version. Writing a set runs a model session on the maintainer's login, so a person runs it, like a round:
+`repeats` applies the rule to the closest pair and either says that one run stands or prints the command to run, which is the first one with `--repeats 2`:
 
 ```sh
-bun scripts/benchmark/main.ts briefs --version visions-v2 --model <model> --effort <level> [--out <folder>]
+bun scripts/benchmark/main.ts run --round <id> --holyagent <commit> --model <model> --effort <effort> --type <type> --repeats 2
 ```
 
-The command refuses a version that is already published (its file is there and is not the placeholder, or a pin names it though the file is gone), before any session starts; it never overwrites one. Otherwise it runs the committed generation prompt (`prompts/briefs-v1.md`, pinned by hash in `briefs.ts`) in a session isolated like the baseline condition and with nothing loaded: an empty work folder under `--out`, `--setting-sources project,local` (the maintainer's user plugins, skills, hooks, agents and memory file stay out), `--strict-mcp-config`, no `--plugin-dir`, and the same sandbox, login handling and environment as a round's session (`neutralSetup` in `conditions.ts`). It stops, writing nothing, when the session loaded a plugin (other than the ones that ship inside Claude Code, which every session loads and the manifest records apart as `builtin`) or anything of HolyAgent or `frontend-design`, reported no start, failed, hit a limit, or wrote a `briefs.json` that is not exactly five briefs with the six text fields and no others. Then it writes `briefs/<version>.json` with its provenance and pins the hash in `briefs/pins.json`; the session's prompt, settings and stream stay under `--out` for inspection. To run with the set, commit both files and point each type's `briefsVersion` at it: rounds with a new set are a new series, and a stored baseline run of the old set is not reused for them. A set is published once it is generated: a brief that reads badly is fixed by a new version, never by editing the file. The generation prompt is changed the same way, as a new version (`briefs-v2`).
+Add the other options of your first call. Only the second repeat runs. A round that is invalid, not judged, or has fewer than two judged conditions gets no advice. `compare` prints the same advice for the newest round.
 
-## The manifest
+### Reusing a baseline run
 
-`manifest.json` is written once, when the session ends, and never rewritten: the file is created exclusively and a second write fails. It is decoded with Effect Schema, refusing unknown fields, then checked against the domain rules (the condition and the cell agree, the baseline records the skill's hash, time runs forward). It holds:
+The baseline does not change when only HolyAgent's commit does, so the runner reuses a stored one when all of this is the same: the type, repeat, model, effort, Claude Code version, prompt, briefs, starter and `frontend-design` skill. That run must also have completed, been captured, belong to a valid round, and have taken no longer than this round's time limit.
 
-- the cell: HolyAgent version and commit (or `none`), harness and its version, model, effort, type, prompt version, the vision brief set (`briefsVersion`, absent from runs before the briefs), starter version and repeat
-- the hashes of the prompt (the text the session read, the briefs composed in), the brief set (`briefs`, present exactly when the cell names one), the starter and, for the baseline, the `frontend-design` skill (the branch it is downloaded from moves)
-- start and end times, the time limit the session ran under, the exit status (`completed`, `failed`, `timed-out` or `isolation-violation`) and code, turns, tokens and the cost the session reported; the tokens are those of every model of the session, subagents included (the earlier rounds recorded the main thread's only, so their token columns are not comparable with a later round's)
-- what the session loaded, and one entry for each try
-- `render`, the browser capture and the judge's pages are rendered with, probed once for each run before its manifest is written: where it was found (`BENCHMARK_BROWSER`, `playwright`, `system-chrome` or `none`), its executable (the home folder shown as `~`; null for the machine's Chrome, which Playwright finds without naming), its version and whether a headless launch worked (`launched` or `failed`, with the first line of why). A failed launch is recorded, not a stop: capture then fails the run's gates and the record says why. Absent from runs before it
-- `reusedFrom` (round and run id), only on a run taken from an earlier round instead of run
+The newest match is copied into the round, with `reusedFrom` in its manifest. If none matches, the log says what differs, for example `harness version 2.1.347 -> 2.1.350`, and the baseline runs. The judge still scores both conditions together. A HolyAgent run is never reused.
 
-A run folder also holds `metrics.json`, written once just before the manifest. It is read from the session's stream into numbers, model ids, tool names and enums, never text (no prompt, answer, command, path or tool input):
+Stored runs are looked for under `--out`. The copies in `benchmark/rounds/` do not serve, because they lack the workspace and the session.
 
-- the spend of each model (input, output, cache write and cache read tokens, and the cost the session reported for it), subagents' models included, and their sum
-- the session's cost, turns and API time, and `wakes`, the results the session wrote after its first (each wakes the main agent). Each result counts only the stretch since the last one, so the turns (and the manifest's) are summed over every result, while the cost and the API time are cumulative and read from the last. `turns` is the harness's count and covers the main agent only; `calls` (`root`, `subagent`) counts unique model calls by assistant message id, split by whether the message carries an `agent_id` or `parent_tool_use_id`. A round recorded before this rule kept the last result's turns: `2026-12-web-4` was recomputed from its streams, and `2026-12-web-3` (`wakes` 6 and 4) still undercounts, as may `2026-12-web-1` and `-2`, which have no `metrics.json`
-- time, in three parts: `wallMs`, the session from start to end; `rootActiveMs`, the sum of every result's `duration_ms`, the time the main agent worked; and `waitMs`, the difference, the main agent waiting for its agents. The older `durationMs` was that summed duration, not wall time, and is read as `rootActiveMs` in older records
-- `parts`, one per result: its turns, `rootActiveMs`, calls and `costUsd` priced from that part's messages (only the first result carries the model usage), and `waitMs` from the part's last main-agent event to the next part's `system/init` `written_at` (null for the last part)
-- spend by model with the cache writes split by lifetime (`cacheCreation5m`, `cacheCreation1h`, each priced at its own rate from `packages/core/src/pricing/data/api-prices.csv`), `thinking` tokens and `outputNotInStream`, the output of subagent messages the stream does not carry; `pricing.streamUsd` plus `pricing.outputNotInStreamUsd` reconciles with the cost
-- subagents: spawned, completed, failed, stopped and unfinished (started and never seen to end), and how many of each type; `spawned` counts unique agent ids, `resumed` repeated starts of the same id and `resumeFailed` the resumes that answered "could not be resumed"; `agents` gives each subagent's model, calls, input, cache tokens and cost, with `output` null because the stream holds only the output a message began with
-- spend by role: `roles` holds the main agent as `root` and each subagent type by its name (`holyagent:heavy-writer`, `holyagent:default-writer`, or `subagent` for an agent whose type is unknown), with the agents, calls, tokens by kind and API-equivalent cost of each. Claude Code removes a session's subagent transcripts when the session ends, and the stream holds only the usage a subagent's messages began with (so none of its final output), so the runner copies each `agent-<id>.jsonl` and its `meta.json` into the run's `subagents/` folder while the session runs (every five seconds, with the size sampler) and once more after it, and `metrics.json` reads each agent's final output, tokens and type from those copies, not from the stream's `message_start` usage. `agents[].transcript` is true for an agent read that way, and `transcripts` says how many agents had a copy (`used`) and how many had none (`missing`, whose output the stream cannot give; the runner logs a warning). The copies stay in the run folder and are not exported, like `session.jsonl`
-- permission denials, in total and by tool, summed over every result's `permission_denials` (the `permission_denied` events count only when no result lists any)
-- stream silences: stretches of a minute or more in which the stream carried nothing, their number, total and the longest, from the stream file's size sampled every five seconds. Background agents keep the stream busy, so this understates the main agent's waiting; `waitMs` measures that
+## How the comparison stays fair
 
-A session that wrote no result (one stopped by its time limit) is summed from its assistant messages instead, with no cost. After each run the runner logs a warning when a completed session left subagents unfinished (the first round lost its visions that way) or when the sandbox denied tool calls; HolyAgent runs first, so the warning comes before the baseline spends anything.
+### The vision briefs
 
-## Telemetry of a run
+A **brief** gives one vision its concept and its direction for layout, type, color and motion, in words that fit a web page, a terminal app and a desktop app. Without briefs, each run invented its own five designs, and nothing made them comparable.
 
-Every round, run, iteration and category carries telemetry drawn from that round's own runs and recorded apart from the maintainer's everyday HolyAgent telemetry. Nothing of the account's telemetry is read or written, and the records leave only inside the committed round ([Recorded rounds](#recorded-rounds)). The runner does it all: the agent in the session and the person running the round take no step.
+The price is that the benchmark no longer says how well an agent finds good ideas. It says how well it carries out a given one.
 
-**Recording.** Before a HolyAgent session starts, the runner makes a `.holyagent-telemetry` folder in the run's workspace. That opts the workspace in to directory-scoped telemetry ([telemetry.md](../guide/telemetry.md#a-directory-that-keeps-its-own)): the plugin's hooks and CLI, whose working directory is inside the workspace, record the command or hook name, duration, exit code and error tag (the metadata fields of the everyday telemetry, no prompt, path or stream text) into it, never into the account's repository, with no remote, sync or background job. The sandbox lets commands write the workspace, so the CLI records as well as the hooks. After the session the runner moves the folder out of the workspace, which the agent can change, to `telemetry/` in the run's folder. The baseline loads no HolyAgent, so it has no such folder. A completed HolyAgent run with no records is logged as a warning.
+A set is a file in `scripts/benchmark/briefs/`, with five briefs and how they were made. `pins.json` holds its hash, and an edited set is refused. Every type uses `visions-v3` since round web-5:
 
-**The run's record.** `telemetry.json` is written once beside `metrics.json`, before the manifest, and holds (schema `RunTelemetry` in `scripts/benchmark/schema.ts`):
+| Set          | Where it comes from                                                                                               |
+| ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `visions-v3` | The five HolyAgent visions of `2026-12-web-3`, which the maintainer rated best, adjusted where two were too alike |
+| `visions-v2` | Three of those and two of the baseline's. No round uses it                                                        |
+| `visions-v1` | Written by the generation prompt. Used by `2026-12-web-4`                                                         |
 
-- `build`: the HolyAgent build the run loaded: version, commit, the ref asked for, the channel (`development` for a `-dev.` prerelease, else `release`), where the plugin was taken from in the repository and the hash of the plugin as extracted. The harness version and the model are in the manifest's cell, so the data says exactly which build produced each score. `null` for the baseline.
-- `stream`: the session's totals from `metrics.json`: spend and tokens by model, turns, wakes, subagents, denials and idle gaps.
-- `holyagent`: `status: "recorded"` with the summary of the run's records (their number, and for the total, each command and each hook: count, failures, total, p50 and p95 duration in milliseconds, and the failures by error tag, `none` for a failure with no tagged error), or `status: "none"` with the reason, for the baseline, which has the stream part only.
-- `iterations`: the same split by vision.
+Round `2026-12-web-3` and earlier had no shared briefs.
 
-**Iterations.** The session is split into stretches by the stream: a stretch starts when a vision first shows, which is a Write, Edit or Bash call whose path or command names `vision/<n>` (a read of it does not count), and ends when the next one shows; the stretch before the first is `vision: null`. Each stretch carries the stream's part (tokens of the messages that began in it, messages, agents spawned, denials, idle gaps) and the summary of the HolyAgent records written in it (by the time of the record, against the session's start). The times are known to within the stream's sampling, a few seconds, and visions that agents build in parallel blur: the stretches follow the order the visions first showed in, so work on an earlier vision after a later one began counts for the later one. The iterations' tokens come from the assistant messages, the run's totals from the result's per-model table, so they can differ slightly.
+**To read what the agent or the judge is given**, with the briefs in place:
 
-**Aggregates.** `telemetry-summary.json` in the round's folder is derived from the runs' `telemetry.json` and `telemetry/` records, and written again whenever a round completes (`bun scripts/benchmark/main.ts telemetry --round <id>` does it for any round under `--out`). It lists each run with its status (`recorded`, `none` or `missing`) and build, and the aggregate (`Aggregate`, `RoundTelemetry` in `schema.ts`) per category (the type of artifact: `web`, `tui` or `desktop`) and condition, per condition and for the round: the streams' sums, the HolyAgent summary over all records of the runs together (so the percentiles are those of every record, not an average of runs) and the same split by iteration. A run recorded before telemetry existed, or reused from such a round, has no `telemetry.json`; it is counted `missing` and adds nothing, never an estimate. A round that must compare against a baseline with its telemetry runs it again (`--no-reuse`).
+```sh
+bun scripts/benchmark/main.ts prompt --type <type> [--judge]
+```
 
-## Reusing a baseline run
+**To make a new set**, which runs a session on your login:
 
-The baseline condition loads nothing of HolyAgent, so a round that changes only HolyAgent's commit would run an identical baseline again. The runner reuses a stored baseline run instead, when every one of these holds:
+```sh
+bun scripts/benchmark/main.ts briefs --version visions-v4 --model <model> --effort <level> [--out <folder>]
+```
 
-- it is a baseline run of another round, of the same type and repeat, and its round has no `round.json` with an `invalid` reason
-- the same model, effort, harness and harness version, prompt version and hash, brief set version and hash, starter version and hash, and the same hash of the `frontend-design` skill
-- it completed (not `timed-out`, `failed` or an isolation violation), it has its `capture.json`, and its last try took no longer than this round's `--timeout-minutes`, so both conditions had the same time
+That session loads neither HolyAgent nor `frontend-design`, and the command stops if it did, or if the answer is not exactly five briefs with their six fields. It never overwrites a set. Then commit the set and `pins.json`, and point `briefsVersion` of each type at it. You can also write a set by hand from the visions of a round, with where each came from. A new set starts a new series, and no stored baseline is reused for it. To fix a bad brief, make a new version.
 
-The newest such run is copied into the new round (its manifest, prompt, settings, workspace without `node_modules`, captures and metrics; the install cache stays behind), and its manifest is written again under the new round's name with `reusedFrom`. No session runs for it. When no stored run qualifies, the round log says why for the newest stored run of the same repeat, for example `harness version 2.1.347 -> 2.1.350` after a Claude Code update, and the baseline runs as before. `--no-reuse` runs every baseline again. A HolyAgent run is never reused, since its commit is what a round changes; a repeat that is not stored runs, and a stored run only matches the repeat it was.
+### What each session gets
 
-The judge still scores both conditions of the round in one blind pass, a reused baseline included, so the comparison does not mix two judging sessions. The runs are looked for under `--out`, where a run's folder is whole; the copies in `benchmark/rounds/` keep no workspace or session stream, so they do not serve.
+Each session stands for a person who installed their condition on their own computer.
 
-## Preflight
+- **Your own setup stays out.** The session starts with `--setting-sources project,local`, `--strict-mcp-config` and one plugin folder. Your plugins, skills, hooks, agents, memory file and settings are neither loaded nor changed.
+- **Both may use skills**, since skills are what is compared. Rounds `2026-12-web-1` and `2026-12-web-2` denied the Skill tool to both by mistake.
+- **HolyAgent starts set up.** The runner writes the settings that `holyagent setup claude --scope local` would write, as `.claude/settings.local.json`, and removes them before the capture. The baseline gets nothing of HolyAgent.
+- **It is not a cloud session.** The markers of a claude.ai container are removed. The login and the proxy settings stay.
+- **Background agents are waited for.** `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` keeps the session open for them. Without it, Claude Code ends them ten minutes after the main turn, which cost round 1 its visions.
 
-A round that cannot be valid should cost nothing. Before the first run of each condition that has a run to make, the runner starts one short session of that condition in the same sandbox and with the same settings file a run gets (written the same way, with a cache of its own), on a small model (`--preflight-model`, default `haiku`; no effort flag), for at most eight turns and five minutes, in an empty workspace with no starter install, given the same set-up posture as a run (a starter that has the axe check is the exception, see below). It asks for four small steps: `bun --version`, a listing of the condition's plugin folder, a file written with the Write tool, and the condition's skill loaded with the Skill tool (the type's HolyAgent skill, `holyagent:web-design` for `web`, or `frontend-design:frontend-design`). A starter that defines `check:a11y` (the web starter from `web-v2`) adds a fifth step and makes the probe start from an installed copy of the starter, as a run does, through the round's shared install cache, with two more turns: the session runs `bun run check:a11y`, which builds the app, starts Chromium and scans it, and leaves its output in `a11y-check.txt`. That proves in the sandbox itself that a session can rely on the check its prompt names. The sandbox hides the home folder, where Playwright keeps its browser, so for such a starter the runner opens the folder of the Chromium the capture would launch (`BENCHMARK_BROWSER`, else Playwright's own; `a11y.ts`) for reading in every session's settings, probe and runs alike, and names it in the session's `BENCHMARK_BROWSER`. A condition whose runs are all done or reused is not probed, and a passed probe leaves `<out>/<round>/preflight/<condition>/passed.txt`, so calling the round again after a stop does not repeat it.
+At its start, each session reports what it loaded. A baseline with anything named `holyagent`, a HolyAgent run with `frontend-design`, or a session that reports nothing is recorded as `isolation-violation`. It is not captured, and the round stops.
 
-The round stops before any run, with exit code 1 and one line for each cause, when:
+The manifest also keeps which tools, MCP servers and permissions the session could reach (`loaded.access`), and `compare` names every difference. A run without a tool can lose points for that alone. HolyAgent's root starts without `NotebookEdit` by its own definition, so expect that line. Check the tools of a new Claude Code version there: 2.1.353 offers no `Grep` or `Glob` in these sessions, so an inspector, which has no `Bash` either, cannot search.
 
-- the machine lacks the sandbox (native Windows; `bwrap` or `socat` on Linux) or `bun` is not on the PATH, which is found without a session
-- the session does not complete, which is what `failIfUnavailable` gives on a machine that cannot sandbox
-- it loaded the wrong condition (the same isolation check a run gets) or a tool call was denied
-- `bun` did not run, the plugin folder was not readable or the Write tool did not write, each checked from the file the step left in the workspace
-- the session start carried HolyAgent's setup line (setup incomplete, or questions open), or the Skill tool did not load the condition's skill, each read from the session's stream
-- the axe check did not print `a11y check passed` (no browser the sandbox can read, a build that fails, or a scan that cannot run), for a starter that has it; the message carries the last lines of its output
-- the plan's usage limit is reached or the service is rate limited
+### The sandbox
 
-This is the failure class of the first real session (Edit and Write denied, `bun` not found, the HolyAgent CLI unreadable from its plugin folder) and of the first preflight of `2026-12-web-3`, run from a claude.ai cloud container: the HolyAgent session started as a cloud session with incomplete setup, was told to load the setup skill, and the Skill call was denied. It cannot show what only a long run shows: round 1 was invalid because print mode ended the background agents ten minutes after the main turn, which a short session does not reach. That is covered by `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` and, after each run, by the unfinished-subagent warning above. `--skip-preflight` starts the round without the probe.
+A session runs with `--permission-mode dontAsk` inside Claude Code's sandbox, never with `bypassPermissions`. Its rules are in `session-settings.json`, in the run's folder, where the agent cannot edit them:
 
-## Capture
+- Commands run only in the sandbox. If it is not available, the session refuses to start. Native Windows has none.
+- Commands write only to the workspace, the temp folder and the run's own install cache. The file tools write only to the workspace, and `.claude` is closed.
+- The network reaches only `registry.npmjs.org`, plus the hosts a type adds, which today is none. WebFetch and WebSearch are denied.
+- The credential files of npm, `gh`, Git, SSH and Claude cannot be read, because the open registry could otherwise carry a token out.
+- Outside the workspace, only the folders of `bun` and `node` and the condition's own plugin can be read.
 
-After the session, the type's capture runs on the agent's folder and writes `capture.json` once, with `captures/` and `logs/` beside it. Each `bun run` gate (build, type check, lint) runs under a ten-minute limit in a process group of its own: past it, the gate fails saying so, and the script and anything it started are killed. The gates are not a judgement of the design; they say which runs are worth a person's look. A `web` report keeps the shape of rounds 1 to 3 (which still decode, with no `type` field); every other type's report names its `type` and carries exactly that type's gates.
+**It is not a security boundary**, as Claude Code's documentation says. Hooks and local MCP servers run outside it, so the plugin's hooks run with your access. (Sources, read 2026-12-14: Claude Code's pages on [sandboxing](https://code.claude.com/docs/en/sandboxing.md), its [reference](https://code.claude.com/docs/en/sandbox-reference.md) and [setup](https://code.claude.com/docs/en/sandbox-setup.md), [permission modes](https://code.claude.com/docs/en/permission-modes.md), [permissions](https://code.claude.com/docs/en/permissions.md) and [settings](https://code.claude.com/docs/en/settings-reference.md).)
+
+### Login and limits
+
+The session uses your Claude Code login. The benchmark never reads or copies the token, and removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`, so a key cannot bill the API instead.
+
+- **A rate limit** (429 or 529) is tried again from a fresh copy, at most six times, after a wait of one minute that doubles up to 30, and never sooner than the service asks.
+- **A plan limit** that says when it resets is waited out, with two minutes to spare, and the run starts over. The wait does not count as one of the six tries.
+- **The round stops with exit code 2** when the limit gives no time, resets later than `--max-wait-minutes`, or is still there after its reset.
+
+A session that passes its time limit is stopped and recorded as `timed-out`.
+
+### Preflight
+
+A round that cannot work should cost nothing. Before the first run of each condition, the runner starts one short session with the same sandbox and settings, on a small model, for at most eight turns and five minutes. The session runs `bun --version`, lists its plugin folder, writes a file and loads its design skill. If the starter has the accessibility check, it also runs that from an installed copy, with two more turns.
+
+The round stops with exit code 1, before anything is spent on a run, when one of these steps fails, a tool is denied, the wrong condition is loaded, HolyAgent says its setup is incomplete, or a usage limit is reached. The machine's own gaps (no sandbox, no `bun`) are found without a session.
+
+A passed check is remembered in `<out>/<round>/preflight/<condition>/passed.txt`. It cannot show what only a long run shows. For that, the runner warns after each run when subagents were left unfinished or tools were denied. HolyAgent runs first, so you see the warning before the baseline spends anything.
+
+## Capture and the automatic checks
+
+After a session, the runner checks and photographs what it built, and writes `capture.json` once. These checks do not judge the design. They say which runs are worth a look. Each `bun run` check has ten minutes, and a build that fails leaves the checks that need a browser as `skipped`.
 
 ### Web capture
-
-The automatic gates are:
 
 | Gate                               | Passes when                                                                                                                    |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -223,27 +235,17 @@ The automatic gates are:
 | No serious axe violation           | axe finds no `serious` or `critical` violation on any vision at any width                                                      |
 | Five visions present, each renders | Each vision is no starter placeholder, shows some text, throws nothing at three widths, and the five look different at 1280 px |
 
-A failed build leaves the browser gates `skipped`. The built app is served by the benchmark itself, so the agent's own dev server is never involved. Capture stores a full-page Playwright screenshot of each vision at 375, 768 and 1280 px and one short desktop video in which each vision is scrolled, tabbed through, hovered and pressed.
+The benchmark serves the built site itself. It takes a full-page picture of each vision at 375, 768 and 1280 px, and a short video in which each vision is scrolled, tabbed through, hovered and pressed.
 
-**The axe scan.** The browser runs axe (`@axe-core/playwright`, the engine Playwright's own accessibility-testing guide uses) on every page the capture drives: each vision as it loaded at 375, 768 and 1280 px, and each vision at 1280 px once more after the video's interaction has pressed its controls, 20 scans in all. The 375 px scans also run axe's `target-size` rule (WCAG 2.5.8, rated `serious`: a touch target is 24 px large or has that much space around it), which axe keeps off unless asked and which a pointer on a desktop does not need. A scan runs on the page as it stands and never clicks anything itself.
+**Accessibility.** axe scans each vision at the three widths as it loads, and once more at 1280 px after its controls were pressed: 20 scans. At 375 px it also checks that touch targets are 24 px or have that much space around them. The check fails only on a `serious` or `critical` violation of a page as it loaded, by axe's default rules. The rest is recorded for the judge and counted in the comparison. `capture.json` keeps every scan under `accessibility`, clean ones too. A machine finds only part of what makes a page accessible, so this is evidence, not a verdict.
 
-`capture.json` stores every scan under `accessibility`, a clean one included so a clean page reads as scanned: its `vision`, `width`, `state` (`loaded` or `interacted`), whether `targetSize` ran, and each violation with its axe `rule`, `impact`, `help` text, the number of `elements` and the selectors of the first five. A report written before the scans were stored has no `accessibility`, and a run whose build failed has none because no browser ran. The judge reads it with the rest of the capture report, and the comparison adds an `Accessibility findings` row, per condition, to a round whose runs stored scans: the rule violations over all scans (one rule broken on one page counts once, whatever the number of elements), of which serious or critical and of which touch-target. The axe gate is unchanged, so rounds stay comparable: it fails only on a serious or critical violation of a page as it loaded, found by axe's default rules. The touch-target findings and everything found after the interaction are recorded and counted in the row, and do not fail the gate. The scan finds what a machine can: it is evidence for the judge, not a verdict on accessibility.
+**The agent can run the same scan** with `bun run check:a11y`. It exits 0 when the check would pass, 1 when it would not and 2 when it could not run. It uses the capture's own code, `starters/web/scripts/axe-scan.ts`, but opens the pages from the files in `out/` without a server, because a sandboxed command may not listen on a port.
 
-#### Why the prompt names the gates
-
-Round `2026-12-web-4` ran `tide-v2`, whose Done list named the build, the type check, the lint, the five routes and a clean console, and not the axe gate. Both conditions passed five gates and failed `No serious axe violation` (HolyAgent with 3 findings, the baseline with 6), every one `label-content-name-mismatch` (WCAG 2.5.3 Label in Name, rated `serious`): a control whose accessible name, an `aria-label` usually, leaves out its visible text. The gate was right and the prompt was the cause: a session cannot know a check it was not told of, and it had no way to run axe itself, so no amount of work would have made it pass.
-
-`tide-v3` is `tide-v2` with a Done list that names every gate of the table above in plain words (the build, type check and lint, the five visions that are no placeholder and render at three widths, the console, and axe at the three widths as the page loads and after its controls are pressed) and says that the work is checked on them when the session ends. The web starter, from `web-v2` on, gives the session the axe check: `bun run check:a11y` builds the app, scans it, prints each serious or critical violation with its rule, vision, width and selectors, and exits 0 when the capture's axe gate would pass, 1 when it would not and 2 when it could not run (no build, no browser). It lists apart, as recorded and not in the gate, the touch-target findings at 375 px and what turns up after the controls are pressed, which the capture stores for the judge, and the prompt asks for those to be cleared too.
-
-The check is the capture's own code, not a copy: `starters/web/scripts/axe-scan.ts` holds the scan (the axe rules and the touch-target rule at 375 px, the widths, the settling of a page, the way the controls are pressed, the choice of browser, and which violations fail the gate) and `capture.ts` imports it, so a change to the scan reaches both. A test keeps its constants equal to `schema.ts`'s. Two differences: the check opens the pages through Playwright's own routing from the files of `out/` at `http://localhost`, with no server and no port, since a sandboxed command may not listen; and it records no screenshots or video. A starter whose scripts leave out `check:a11y` (the `web-v1` starter of the rounds before, and the terminal and desktop starters) is treated as having no check: no fifth preflight step, no browser opened in the sandbox.
-
-The terminal and desktop prompts (`tide-tui-v2`, `tide-desktop-v2`) were read against their gates and are unchanged. Their Done lists name the build, the type check and the lint, a clean run at every size (no throw, error or stray escape sequence, or for desktop no crash or failed file) and the five visions at the three sizes, each unlike the others, which covers the runtime, frames and visions gates, and none of the gates asks for something a session cannot check itself, as axe was for the web.
+That is on purpose, and so is a prompt that names every check. In round `2026-12-web-4` the prompt left out the accessibility check. Both conditions failed it, with 3 findings for HolyAgent and 6 for the baseline, all because a control's accessible name left out its visible text. A session cannot meet a bar nobody told it about.
 
 ### Terminal capture
 
-The `tui` starter (`scripts/benchmark/starters/tui`) is TypeScript on Bun with `@opentui/core` and `@opentui/solid`, strict TypeScript, Oxlint with type-aware tsrs and Oxfmt with the web starter's rules, and its own `bun.lock`. Each vision is the default export of `src/vision/<n>/index.tsx`; `bun run start <n>` runs one in a real terminal, and the capture imports each one on its own. The prompt (`prompts/tide-tui-v2.md`) is Tide with the same bar, translated to the terminal: keyboard first, responsive from 80x24 to 160x50, and one shared set of keys so the scripted interaction drives every vision the same way (arrows select and move, tab changes region, enter picks up and drops a task, space starts and pauses the timer, `w` opens the weekly review, `TIDE_REDUCED_MOTION=1` and `NO_COLOR` respected).
-
-Capture runs the gates `build`, `typecheck` and `lint` as for `web`, then renders each vision in a Bun process of its own inside the workspace, with OpenTUI's headless test renderer (`testRender` from `@opentui/solid`), from a driver it copies into `.benchmark-capture/` and removes after (`types/tui/driver.ts`). Each vision is rendered at 80x24, 120x40 and 160x50, then driven at 120x40 through the scripted steps in `types/tui/frames.ts` (select, pick up, move, drop, start and pause the timer, open and close the weekly review), sampling a frame every 100 ms and keeping each that changed, with its time. A renderer runs for at most 90 s, in a process group of its own that is killed when it ends or runs out of time, so a vision that starts a background process cannot hold the capture up or outlive it. The driver writes its result after the vision loads, after each size and after the interaction, so a vision that hangs or crashes late keeps the frames it already showed; the process's end (stopped after 90 s, crashed with a signal, or an exit code) is then added to that vision's runtime errors.
+The starter is TypeScript on Bun with OpenTUI and Solid. Each vision is `src/vision/<n>/index.tsx`, and `bun run start <n>` opens one. All visions share a set of keys, so one script can drive them all: arrows select and move, tab changes region, enter picks up and drops a task, space starts and pauses the timer, and `w` opens the weekly review. They must respect `TIDE_REDUCED_MOTION=1` and `NO_COLOR`.
 
 | Gate                           | Passes when                                                                                                                                    |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -252,25 +254,21 @@ Capture runs the gates `build`, `typecheck` and `lint` as for `web`, then render
 | No garbage in a frame          | Every frame is its terminal's size, every row adds up to its width, and no cell holds a control character, a printed escape sequence or U+FFFD |
 | Five visions present, distinct | Each vision renders at every size, is no starter placeholder, shows some text, and the five draw differently at 160x50                         |
 
-A failed build leaves the three rendered gates `skipped`. What it stores, all listed in `capture.json`:
+Each vision runs in a process of its own with OpenTUI's test renderer, for at most 90 seconds. It is drawn at 80x24, 120x40 and 160x50, then driven through the script at 120x40, with a look every 100 ms that keeps each frame that changed. A vision that hangs keeps the frames it already showed.
 
-- `captures/frames/vision-<n>-<w>x<h>.json` (`kind: "frame"`): the frame as text and as rows of spans, each with its text, cell width, foreground and background as `#rrggbbaa` (alpha `00` is the terminal's default colour) and OpenTUI's attribute bits (bold 1, dim 2, italic 4, underline 8, blink 16, inverse 32, hidden 64, strikethrough 128), and the cursor
-- `captures/vision-<n>-<w>x<h>.png`, the screenshots: each frame drawn from its JSON in Chromium in Geist Mono, white on black, with the font embedded from `@fontsource-variable/geist-mono` so nothing is fetched at capture
-- `captures/interaction/vision-<n>.json` (`kind: "interaction"`): the steps and every changed frame with its time in milliseconds, and `captures/interaction/vision-<n>-step-<k>.png` (`kind: "interaction-step"`) for the key steps
-- `captures/interaction.webm`: the five interactions replayed at their own timing in Geist Mono (its faces are loaded before the first frame is drawn), captioned with the vision and step
-- `logs/render-vision-<n>.log`: each renderer process's output
+What is kept, all listed in `capture.json`:
 
-The interaction JSON keeps every changed frame with its styles, about 4 MB for a run.
+- `captures/frames/vision-<n>-<w>x<h>.json`: the frame as text, with the colors and style of every cell and the cursor
+- `captures/vision-<n>-<w>x<h>.png`: a picture of it in Geist Mono, white on black
+- `captures/interaction/vision-<n>.json` and `vision-<n>-step-<k>.png`: every changed frame with its time, about 4 MB a run, and pictures of the key steps
+- `captures/interaction.webm`: the five interactions, replayed at their own speed
+- `logs/render-vision-<n>.log`: what each process printed
 
 ### Desktop capture
 
-The `desktop` starter (`scripts/benchmark/starters/desktop`) is an Electron app: React with the React Compiler, Base UI and Tabler Icons in the renderer (built with Vite, with Babel running the compiler), strict TypeScript, Oxlint with type-aware tsrs and Oxfmt with the web starter's rules, and its own `bun.lock`. `bun run build` writes the main process and the preload script (bundled by Bun as CommonJS, since a sandboxed preload cannot load ES modules) and the renderer to `dist/`; `bun run start --vision=<n>` opens vision `<n>`, and the capture launches each one on its own, as `electron <workspace> --vision=<n>`. Each vision is the default export of `src/renderer/vision/<n>/index.tsx`.
+The starter is an Electron app with React, the React Compiler, Base UI and Tabler Icons, built with Vite. `bun run start --vision=<n>` opens a vision. Its window follows Electron's security guide: context isolation, a sandbox, no Node in the page, a strict content policy, one typed object (`window.tide`) as the only bridge, no navigation, and every permission refused. `registry.test.ts` checks that. Electron's binary is downloaded while the runner installs the workspace, before the session.
 
-The starter's window follows Electron's security guide: `contextIsolation`, `sandbox` and no `nodeIntegration`, kept in `src/main/security.ts` and spread into the `BrowserWindow`, a preload script that exposes one typed object (`window.tide`, whose type is `TideApi` in `src/shared/contract.ts`), a strict content security policy in the page, windows that cannot open other windows, navigate or be redirected away, a main-process handler that answers only the app's own page (it checks the frame that sent the message), and every permission request refused. `registry.test.ts` checks these. Electron downloads its binary the first time it runs, so the starter's `postinstall` script (`install-electron`) fetches it while the runner installs the workspace, outside the agent's session; the capture then finds it under `node_modules/electron`.
-
-The prompt (`prompts/tide-desktop-v2.md`) is Tide with the same bar, read for a desktop app: a resizable window, the native menu with its shortcuts, the system theme, and one shared set of keys and two markers (`data-tide="task"` and `data-tide="timeline"`) so the scripted interaction drives every vision the same way (arrows select and move, enter picks up and drops a task, space starts and pauses the timer, `w` opens the weekly review, `?` shows the shortcuts, a pointer drag from a task to the timeline). The rubric `desktop-v1` and its judge prompt score the same 15 criterion ids.
-
-Capture runs the gates `build`, `typecheck` and `lint` as for `web`, then starts an Xvfb of its own (a virtual 1920x1200 screen on a display number Xvfb picks, `-displayfd`, so two captures at once never share one) and, for each vision, a driver (`types/desktop/driver.ts`) that launches the workspace's Electron with Playwright's Electron support, with the session recorded. The driver watches the renderer's console, uncaught exceptions, failed requests and crashes and, through a hook preloaded into the main process (`types/desktop/main-hook.cjs`, from its first line), the main process's `console.error`, uncaught exceptions and unhandled rejections, reloads the page once the listeners are on, sets the window's content to 800x600, 1280x800 and 1680x1050 and takes a picture of each (and counts how many pixels of the compositor's frame differ visibly from its commonest colour), then plays the scripted steps in `types/desktop/observations.ts` at 1280x800 (select, pick up, move, drop, start and pause the timer, open and close the weekly review and the shortcuts, drag a task, hover a control, narrow the window to 800x600 and widen it again).
+All visions share the keys above, `?` for the shortcuts, and two markers, `data-tide="task"` and `data-tide="timeline"`, for dragging.
 
 | Gate                             | Passes when                                                                                                                                                                                                        |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -279,94 +277,86 @@ Capture runs the gates `build`, `typecheck` and `lint` as for `web`, then starts
 | Every window paints at its size  | At each size the window's content is the size asked for and at least 100 pixels of the compositor's frame differ visibly from its commonest colour (a blank window fails)                                          |
 | Five visions present, distinct   | Each vision is no starter placeholder, shows some text at every size, and the five render differently at 1680x1050                                                                                                 |
 
-A failed build leaves the three rendered gates `skipped`; a workspace with no Electron binary, no Xvfb on Linux or no Playwright ffmpeg is a capture that could not run (`CaptureFailed`), not a failed gate. Each driver runs under the capture's time limit with its own process group, which is killed when the driver ends or runs out of time; Electron, which Playwright starts in a group of its own, is stopped through the process id the driver keeps while the app runs: when the app does not close in time the driver kills its whole group and leaves that file, which the capture reads again, and the file is removed only after a clean close. A vision whose app hangs, crashes or is stopped fails the runtime gate and says so. What it stores, all listed in `capture.json`:
+Each vision is opened through Playwright on a virtual 1920x1200 screen (Xvfb), at 800x600, 1280x800 and 1680x1050, and then driven at 1280x800: select, move and drop a task, start and pause the timer, open and close the review and the shortcuts, drag, hover, and make the window narrow and wide again. If Electron, Xvfb or Playwright's ffmpeg is missing, the capture fails as a whole (`CaptureFailed`). That is not a failed check.
 
-- `captures/vision-<n>-<w>x<h>.png`, the screenshots, of the window's content
-- `captures/interaction/vision-<n>-step-<k>.png` (`kind: "interaction-step"`) for the key steps of the interaction
-- `captures/interaction/vision-<n>.webm` (`kind: "video"`): the recording of each vision's whole session
-- `captures/interaction.webm`: the five recordings joined in order, when an `ffmpeg` is on the path (Playwright's own build cannot join them); without one the report has no `video` and the five recordings remain
-- `logs/drive-vision-<n>.log`: each driver process's output
+What is kept:
 
-Limits of capturing under Xvfb. The virtual display has no window manager, so there is no title bar, border, caption buttons or shadow in any picture or video, and no real focus or inactive-window state: the pictures are of the window's content, and the judge prompt says so. Native menus (the menu bar and the accelerators) are not exercised, because the scripted interaction sends key events to the page; a vision's menu commands are only as checked as the starter's wiring. Light, dark, high-contrast and text-scale settings are not captured (the display has one theme). On Linux the app is started with `--no-sandbox`, `--disable-gpu` and `--disable-dev-shm-usage`, because a container usually runs as root with no setuid sandbox helper and has no GPU. `--no-sandbox` turns off Chromium's process sandbox for every process, and the driver passes Electron the host's full environment, so the window's `sandbox: true` setting is not exercised: the capture runs the agent's code with the maintainer's own access, as the web capture does, and the starter's sandboxed window is checked by `registry.test.ts`, not by the capture. Rendering is software-only. The same capture on macOS or Windows opens real windows on the desktop, with real chrome that the picture still leaves out, since it is of the page.
+- `captures/vision-<n>-<w>x<h>.png`: the content of the window
+- `captures/interaction/vision-<n>-step-<k>.png` and `vision-<n>.webm`: the key steps and a video of each vision
+- `captures/interaction.webm`: the five videos joined, when there is an `ffmpeg` on the PATH that can
+- `logs/drive-vision-<n>.log`: what each process printed
 
-## Running the first round
+**What it cannot show.** The virtual screen has no window manager, so there is no title bar, border, shadow or inactive window, and the judge is told so. Native menus are not used, because the script sends its keys to the page. Dark mode, high contrast and larger text are not captured. On Linux the app starts with `--no-sandbox`, `--disable-gpu` and `--disable-dev-shm-usage`, since a container usually runs as root with no GPU. **The capture therefore runs the agent's code with your own access**, as the web capture does.
 
-On the maintainer's machine, with Bun, git, `claude` logged in, and the dependencies installed (`bun install --frozen-lockfile`):
+### Which browser it uses
 
-```sh
-bunx playwright install chromium            # once: the browser and the video encoder
-bun scripts/benchmark/main.ts run \
-  --round 2026-12-web-1 --holyagent <commit-or-ref> --model opus --effort high --repeats 3
-```
-
-`--type <web|tui|desktop>` picks the type (default `web`); a round holds one type, so name rounds for it (`2026-12-tui-1`). `run` stops with an error when the round's folder already holds runs of another type. The `desktop` type also needs Xvfb on Linux (`apt install xvfb`) and, for the one joined video, an `ffmpeg` on the path (see [desktop capture](#desktop-capture)).
-
-`mise run benchmark -- run ...` is the same command. `--holyagent` names a commit of this repository that commits the built plugin (`packages/integrations/claude/dist/holyagent`); the plugin is extracted with `git archive`, so the working tree is never read. The first run downloads the `frontend-design` skill from `anthropics/skills` into the output folder; `--frontend-design <plugin folder>` uses a folder you give instead. Other options: `--out` (default `~/holyagent-benchmark`), `--timeout-minutes` (default 90), `--max-wait-minutes` (default 330), `--no-reuse`, `--skip-preflight`, `--preflight-model`, `--claude` (the executable) and `--repo`. If Playwright's own Chromium is not installed, capture uses an installed Chrome, or the executable named by `BENCHMARK_BROWSER`.
-
-**The render browser.** Capture and the judge's pages are rendered with the executable `BENCHMARK_BROWSER` names, else the one Playwright manages, else an installed Chrome. For the sessions' `check:a11y` the runner names the Playwright one itself (in `BENCHMARK_BROWSER`, with its folder open for reading), and it prefers Playwright's headless shell (`chromium_headless_shell-<revision>/.../chrome-headless-shell`, from `playwright install chromium-headless-shell`) when it is installed beside the full Chromium, since the full Chromium can die inside a session's sandbox ("Target page, context or browser has been closed") where the headless shell runs; with no headless shell it falls back to the full Chromium. A `BENCHMARK_BROWSER` you set always wins, so point it at the headless shell to choose it for capture and the judge kit too (`BENCHMARK_BROWSER="$(ls -d ~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell | tail -1)"`). When no browser starts, the message of `check:a11y` and of capture ends with the first line of why each launch failed, and the preflight's `a11y-check.txt` carries it, so the cause is not guessed at.
-
-### The repeat rule
-
-A single run of each condition cannot separate a real gap from noise, so the maintainer's rule is: when the judged means of two conditions are under 50 points apart, run a second repeat of each condition. After judging, `bun scripts/benchmark/main.ts repeats --round <id> [--out <folder>]` applies it to the round in the output folder, and `compare` prints the same advice for the newest round on the console (the committed `comparison.md` does not carry it). It compares the closest pair of judged conditions (the Sonnet-builder condition included when the round ran it) and either says that one run stands (a gap of 50 or more, or a second repeat is already recorded) or prints the command, which is the one that started the round with `--repeats 2`:
+Capture and the judge use the browser in `BENCHMARK_BROWSER`, else Playwright's Chromium, else an installed Chrome. For the check inside a session, the runner prefers Playwright's headless shell, because the full Chromium can die in the sandbox ("Target page, context or browser has been closed"). Install it with `playwright install chromium-headless-shell`. To use it everywhere:
 
 ```sh
-bun scripts/benchmark/main.ts run --round <id> --holyagent <commit> --model <model> --effort <effort> --type <type> --repeats 2
+BENCHMARK_BROWSER="$(ls -d ~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell | tail -1)"
 ```
 
-The runs that are done are skipped and the stored baseline run is reused for repeat 1 only, so the command runs repeat 2 of each condition; add the options the first call had beyond these (`--out`, `--timeout-minutes`, `--sonnet-builders`, which the printed command carries when the round has the arm). A round that is invalid, not judged or has fewer than two judged conditions gets no advice.
+The judge's browser also takes one from `HOLYAGENT_CHROMIUM_PATH`, when `BENCHMARK_BROWSER` is not set.
 
-### The Sonnet-builder condition
+When no browser starts, the message ends with the reason each one failed. `run` and `capture` also install Playwright's own ffmpeg for the video, once.
 
-`--sonnet-builders` adds a third condition to the round, `holyagent-sonnet` (run id `holyagent-sonnet-<type>-r<n>`, in its own folder like the others), so a round can ask what HolyAgent's result costs when its visual builders run on Sonnet, the light tier's model. It is the HolyAgent condition with the same plugin at the same commit, the same prompt, the same settings and the same arguments; the only difference is two variables in the session's environment, `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`, which put every subagent on Sonnet whatever the root asks for or the agent's definition says (Claude Code 2.1.257 and later; without the second variable the model the root passes at launch wins). In `2026-12-web-4` the root launched the five builders as `holyagent:heavy-writer` (Opus) and reviewers and repairers as `holyagent:default-writer` (Sonnet); HolyAgent has no setting that picks a tier, the root chooses it for each launch, so the variable is the least invasive lever and no instruction, plugin file or setting differs from the HolyAgent condition. The condition is recorded under its own name in the manifest, the scores, `metrics.json` and the exports, is never reused from an earlier round, and loads the HolyAgent plugin and no `frontend-design` (the isolation check holds it to what the HolyAgent condition must load). `compare` shows it as a "Sonnet-builder mean" column and a judge line with its gap to HolyAgent and to the baseline, `repeats` includes it, and the results site shows it as one more column of a round's run table; a round without it reads as before. The judge blinds all three runs, and the verdict of a round stays between HolyAgent and the baseline.
+## The judge
 
-A round runs for hours, longer than some machines let a command run in the background: a claude.ai cloud container stops a background command after two hours, which killed the first baseline try of `2026-12-web-3`. `--detach` starts the same round in a process group of its own and returns at once, writing the runner's process id to `<out>/<round>/runner.pid` and its output to `runner.out`; `bun scripts/benchmark/main.ts status --round <id> [--out <folder>] [--lines <n>]` says whether that runner still runs and prints the end of `round.log`. A round that stops anyway (the container restarts, say) continues when the same command runs again, since finished runs are skipped; the run that was cut off starts again from a fresh copy. `--detach` does not keep the machine itself running: a cloud container can be suspended once the session that started the round goes idle, which cut off the first HolyAgent try of `2026-12-web-4` an hour in. Keep the session busy until the runner ends, for example with a background command that waits on the process id in `runner.pid` (`while kill -0 "$(cat <out>/<round>/runner.pid)"; do sleep 30; done`), and check `status` after any pause.
+The judge is a separate agent that works blind. It uses each built design, scores it and writes what it saw.
 
-Capture records a video of every run, which needs Playwright's own ffmpeg build for the installed Playwright version; a machine can have the browser without it (the cloud image is built for another Playwright release). `run` and `capture` run `playwright install ffmpeg` first, which downloads it once and does nothing when it is there. On Linux the session sandbox needs `bubblewrap` and `socat` (see [Confinement](#confinement)); the cloud environment's setup script installs both, with the ffmpeg build.
+### What the judge scores
 
-The command prints each step and writes `<out>/<round>/round.log`. Exit code 1 with a preflight message means the round was not started (see [Preflight](#preflight)). Exit code 2 means the round stopped (a plan limit that cannot be waited out, a lasting rate limit or an isolation violation); run the same command again after the limit resets. `bun scripts/benchmark/main.ts capture <run folder>` captures a run whose capture could not run (no browser, say).
+Each vision gets a score from 0 to 1000 and one line of evidence in five groups:
 
-Layout of the output folder:
+| Group  | What it weighs                                                                                                       |
+| ------ | -------------------------------------------------------------------------------------------------------------------- |
+| Look   | Design system, contrast                                                                                              |
+| Layout | Composition, layout, spacing, hierarchy, placement, density                                                          |
+| Adapts | Responsiveness, accessibility                                                                                        |
+| Feel   | Interactivity, motion, data feedback                                                                                 |
+| Brief  | Fit with the brief, distinctness. A person does not score this one, because the results site does not show the brief |
 
-```text
-<out>/assets/                       the downloaded skill and one extracted plugin per commit
-<out>/<round>/round.log
-<out>/<round>/cache/                the install cache the runner's installs share; no session writes it
-<out>/<round>/preflight/<condition>/  the preflight session's files and, once passed, passed.txt
-<out>/<round>/telemetry-summary.json  the round's derived telemetry: per run, category, condition and round
-<out>/<round>/blinding.json         the judge kit's labels (A, B, ...) and the run behind each; for the root, never exported
-<out>/<round>/judge-materials/      what the judge reads: prompt.md and materials/<label>/ (see the judge's browser); never exported
-<out>/<round>/judge/                the judge's report and scores, and its browser trace in trace/ (see the judge's browser)
-<out>/<round>/<condition>-<type>-r<n>/
-  manifest.json  capture.json       written once
-  metrics.json                      the session's measurements, from its stream (not on runs of the first two rounds)
-  telemetry.json                    the run's telemetry: build, stream totals, HolyAgent summary, iterations
-  telemetry/                        the HolyAgent hook and CLI records of the run (HolyAgent runs only), moved out of the workspace
-  prompt.md  session.jsonl          the prompt given and the session's raw stream
-  subagents/                        copies of the subagents' transcripts and meta files, taken while the session ran (not exported)
-  session-settings.json             the session's sandbox and permission settings, passed with --settings
-  workspace/                        the agent's project, with its git history
-  cache/                            the session's own install cache
-  captures/  logs/                  screenshots, video and the gates' output
-```
+The groups are defined in `GROUPS` in `scripts/benchmark/scores.ts`. The rubric gives the judge anchors at 0, 500 and 1000 for each criterion. A run's score is the mean over its 15 criteria and five visions, where each criterion takes the score of its group. So Layout counts six times, Feel three, and the others twice.
 
-## The judge's browser
+New rounds use the rubrics `web-v5`, `tui-v2` and `desktop-v2`. On the web that means:
 
-The judge is a separate, blind Assignment of the root (see [Plan usage](#plan-usage-of-a-round)) that tests the built sites live. Through round 3 it wrote its own Playwright servers and scripts, and only its prose and scores were kept, so nobody could replay what it did. From `web-4` it drives the sites through the browser-use CLI in a browser the judge kit provides, and the kit keeps a trace of what it did. The kit changes the instrument, not the scale: round `web-4` was judged on `web-v2` by `judge-web-v3` through it, and later rounds are judged on the current rubric, `web-v5` by `judge-web-v7`.
+- **The whole scale is used.** A group that fails a person scores 100 to 300, and one with no visible defect 900 to 1000.
+- **Layout is judged at 1280 px, on how much of the task one screen shows.** Tall gaps, oversized padding and an empty band below the content score 100 to 300, whatever the brief says. An empty area beside a dense, well-filled panel costs only about 50 to 100. The first view at 1440 by 900 is the second check.
+- **Look needs character.** A consistent but lifeless system does not pass 500, and a color outside the vision's own set is a defect.
+- **Feel needs an entry.** A route that brings in a new main view without a short transition holds Motion at 500 or below.
+- **The comparison must match the scores.** The judge checks each group against the other run's before it finishes.
 
-```sh
-uv tool install --python 3.11 'browser-use>=1.0.0,<2.0.0'     # once, on the machine that runs the judge
-bun scripts/benchmark/main.ts judge-kit --round <id> [--out <folder>]
-```
+### How the rubric got here
 
-`mise run benchmark -- judge-kit ...` is the same command. The root runs it in the background for the judge's Assignment, hands the judge the lines it prints (the tool line, the sites, the prompt and materials paths and the `export` lines, the part marked as the judge's), and stops it with Ctrl-C or SIGTERM when the judge is done. In order, it:
+The web rubric changed after the maintainer and the judge parted on round `2026-12-web-4` ([what to do then](#when-a-person-and-the-judge-part-strongly)):
 
-1. Checks the tools and finds their exact versions (below), and fails with a `JudgeToolInvalid` error that names the install command when one is missing or too old.
-2. Finds the round's runs under `--out` (default `~/holyagent-benchmark`): the runner's `<round>/<run>/workspace/<build output>` or the committed copy's `<round>/<run>/site`. It serves each on its own port of `127.0.0.1` and labels the runs `A`, `B`, ... in random order. The label of each run is written to `<out>/<round>/blinding.json`, for the root to unblind `judge/scores.json` with (the file is not exported, and the judge is not given it); a kit started again over the same runs keeps the labels, so a judge pass that was cut short stays valid. The judge reads no manifest and sees no run id.
-3. Writes what the judge may read to `<out>/<round>/judge-materials/`: `prompt.md`, the judge prompt of the round's type with its brief set composed in (what `main.ts prompt --judge` prints), and `materials/<label>/` for each label with the run's `capture.json` and its `captures/` folder (screenshots and video). The `capture.json` is written without `runId`, `startedAt` and `endedAt`, and a run id that a gate's text quotes (the path of a build error, say) is replaced by the label, so nothing in it names or dates the run; its gates, screenshots and axe scans are as capture stored them. The folder is made afresh each time the kit starts, and a run with no `capture.json` is named on the standard error and left without one. The root hands the judge this folder and no other path of the round, never a run's own folder, which holds the manifest and the run id.
-4. Starts one headless Chromium on a temporary profile with its DevTools endpoint on `127.0.0.1` only (the launcher of `holyagent browser-server`, `packages/runtime/src/pi/browser-launch.ts`, shared; the executable is `BENCHMARK_BROWSER` as capture reads it, else `HOLYAGENT_CHROMIUM_PATH` or the Playwright build `findChromium` finds), and attaches a browser-use daemon to it.
-5. Prints the sites, the absolute paths of `prompt.md` and of each label's materials folder, the tool line and the environment, then waits. On exit it stops, in reverse order, the daemon, Chromium, the servers and the temporary profile, caps the frames of the trace and composes [the judge report](#the-judge-report).
+| Rubric and prompt        | What changed                                                                                  | Agreement with the person on web-4, of 20 cells |
+| ------------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `web-v2`, `judge-web-v3` | The version round 4 was judged on                                                             | 8                                               |
+| `web-v3`, `judge-web-v4` | Wasted space, lifeless systems and a missing entry transition cost points                     | 10                                              |
+| `web-v4`, `judge-web-v5` | The whole scale is used. Layout is capped for empty area at 1280 px. Feel got lighter         | 8                                               |
+| `web-v5`, `judge-web-v6` | Starts from `web-v3`. Layout measures density instead of empty area, and Feel is strict again | Not judged again. Later rounds test it          |
+| `web-v5`, `judge-web-v7` | Same scores. The judge writes notes, and the benchmark works out the numbers                  | Not judged again                                |
 
-The environment the judge sets on every `browser-use <<'PY' ... PY` call:
+The cells behind each change are in `benchmark/rounds/2026-12-web-4/rejudge-web-v3/` and `rejudge-web-v4/`. `judge-tui-v4` and `judge-desktop-v4` made the same last change.
+
+**Do not compare absolute means between rounds with different rubrics.** The scale moved. Compare each round's gap, verdict and rankings.
+
+The first rounds were scored on the 15 criteria one by one (`*-v1` rubrics). Those files still work. Where a group is shown, it is the mean of its criteria.
+
+### The judge's browser
+
+`judge-kit` serves the built sites and gives the judge a browser that records what it did. In order, it:
+
+1. checks that `uv` and browser-use are there, with Python 3.11 or newer and a version in the range. If not, it names the install command (`JudgeToolInvalid`);
+2. serves each site on its own port of `127.0.0.1` and labels them `A`, `B` and so on, in random order. The labels go to `blinding.json`, which **the judge must not see**. Starting again keeps the same labels;
+3. writes what the judge may read to `<out>/<round>/judge-materials/`: `prompt.md`, and each run's `capture.json` and pictures without its name or dates;
+4. starts one headless Chromium with a temporary profile, reachable only from this machine;
+5. prints the sites, the paths, the version of the tool and the `export` lines, and waits.
+
+Run it in the background, **give the judge only the part marked as the judge's**, and never a path of a run's own folder. Stop it with Ctrl-C when the judge is done. It cleans up and writes the report.
+
+The judge drives the browser with `browser-use <<'PY' ... PY`. Every call needs these variables, which the kit prints:
 
 | Variable                                                      | Value and reason                                                                                    |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -377,132 +367,54 @@ The environment the judge sets on every `browser-use <<'PY' ... PY` call:
 | `ANONYMIZED_TELEMETRY=false`, `BROWSER_USE_NO_UPDATE_CHECK=1` | No usage event and no PyPI update check leave the machine                                           |
 | `BROWSER_USE_CONFIG_DIR`, `BH_HOME`, `BROWSER_HARNESS_HOME`   | Folders of the run's temporary directory, so nothing is written to the person's own configuration   |
 
-The daemon, Chromium and the two version checks (`uv tool list`, `browser-use --version`) are started with the allowlisted environment of the Pi screen server (`SERVER_ENVIRONMENT_ALLOWLIST`), so no provider key, `PYTHONPATH`, `UV_INDEX*` or `PIP_*` reaches the Python the judge runs or the browser it drives; the version checks keep `UV_TOOL_DIR`, `UV_TOOL_BIN_DIR` and the `XDG_*` folders as well, since uv finds the installed tools through them. A tool that gives no answer within 120 seconds is ended with the processes it started, and a `browser-use --reload` that fails when the kit stops is reported on its standard error. The kit's static servers serve only files whose real path is inside the run's site folder, so a symlink that leads out of it answers 404, and `export` copies and caps no symlink of the trace. The kit installs no browser-use skill or MCP server and changes no user configuration; it never calls `browser-use feedback`, and the judge does not either (the CLI's skill and docs ask agents to send feedback; the benchmark sends nothing).
+Three things to know about this browser:
 
-What the judge does inside a call is its own: `goto_url`, `click_at_xy`, `type_text`, `press_key`, `js`, raw `cdp(...)` for hover and drag, and `capture_screenshot(path)` read with its own vision. Two things of this Chromium: the viewport starts at the window's default, so set one first (`cdp("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)`, then 768 and 375), and from `judge-web-v4` the first view of each vision at 1440 by 900 too (`width=1440, height=900`), which is where an empty band or a sparse page shows (from `judge-web-v5` 1280 px is the main desktop view and 1440 by 900 the second check), and a tab that was never brought to the front waits 20 seconds and fails on `scroll()` (`cdp("Page.bringToFront")` once per tab fixes it). Only the helpers that change the screen (`goto_url`, `click_at_xy`, `type_text`, `press_key`, `scroll`, `new_tab` and the waits) leave a frame; raw `cdp` hover or drag leaves none.
+- Set the window's size first, for example `cdp("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)`, then 768 and 375, and 1440 by 900 for the first view.
+- Call `cdp("Page.bringToFront")` once in each tab, or `scroll()` waits 20 seconds and fails.
+- Only the helpers that change the screen leave a frame in the recording. A hover or drag through raw `cdp` leaves none.
 
-**Do not run the kit as root when it can be avoided.** Chromium refuses to start as root with its sandbox on, so as root the kit starts it with `--no-sandbox` (the same launcher as `holyagent browser-server`), and the sites the judge opens then run without Chromium's sandbox. The built sites are the benchmark's own output, but run the kit as an ordinary user on a judge machine whenever one is available.
+**Do not run the kit as root if you can avoid it.** Chromium then starts with `--no-sandbox`, and the sites run without its protection.
 
-**The range and the recorded version.** The range is the one `packages/core/src/config/pypi-packages.json` declares for browser-use (`>=1.0.0,<2.0.0` at the time of writing), the same declaration the Pi screen server uses, so `mise run deps:update` moves it and the kit has no second one. The kit needs a version inside it and prints the exact one it found as a tool line, `browser-use 1.0.12 (browser-harness 0.1.16) on CPython 3.13.18, range ...`: the composed report carries that line, since the tool is the instrument and releases come weekly, and `judge/trace/kit.json` records the same versions with the frame cap and the commit of this repository the kit ran from (`commit`, printed as `judge kit for <round> @ <short commit>`). Two rounds are comparable on this instrument when the recorded versions are the same line (the harness version moves the recorder and the helpers); a different line is stated in the comparison, not hidden.
+**What it keeps to itself.** The tool and the browser get a short list of environment variables, so no provider key reaches them. The servers answer only files that are really inside a site's folder. The kit installs no skill or MCP server, changes none of your settings and sends no feedback to browser-use. No Anthropic or Browser Use key is needed.
 
-**The prerequisite.** [uv](https://docs.astral.sh/uv/) on the machine that runs the judge, and Python 3.11 or newer for browser-use, which `uv tool install --python 3.11` provides in a tool environment of its own, isolated from every project and from pip. The kit reads `uv tool list --show-python` and `browser-use --version` and fails, naming `uv tool install --python 3.11 'browser-use>=1.0.0,<2.0.0'`, when uv is missing, browser-use is not a uv tool, its Python is older than 3.11 or its version is outside the range. The install fetches browser-use and its pinned dependencies once (including some the CLI does not use, such as `pydantic-ai`); nothing else is installed, and no Anthropic or Browser Use key is involved, since the CLI needs no model.
+**The version is part of the result.** The range comes from `packages/core/src/config/pypi-packages.json`, which `mise run deps:update` moves. The exact version and the commit of the kit are in the report and in `judge/trace/kit.json`. If two rounds used another version, say so when you compare them. A test on round 3 found that this browser and the older method agreed within 12 to 15 points on the run means, while both were 24 to 46 points above the first judgement of that round (`benchmark/rounds/2026-12-web-3/pilot/`). A new judgement moves the scores more than the tool does. If you repeat that test, copy the runs to a scratch `--out` folder first.
 
-**What is stored and its budget.** `<round>/judge/trace/` holds `kit.json` and `recordings/<name>/` with `events.jsonl` (one line per action: the helper, its coordinates or text, the page url and title, the viewport and the frame file), `meta.json` and the frames `0001.jpg`, ... The recorder writes the whole viewport as a JPEG of quality 80 and cannot be told to write less (a 1280x800 frame weighed 58 to 108 KB in the pilot runs), so the kit caps the frames when it stops and `export` caps them again: each frame is at most 480 px on its longest side and 24,000 bytes, re-encoded as a JPEG at quality 55, else 35, and a frame inside the cap is left as it is (still legible for a control's label or a dialog's fields). The budget is 8 MiB for the whole trace of a round, against the 2.4 to 2.6 MB of each committed site: the pilot's 327 frames came to 5.2 MiB at this cap. `export` fails over it, naming the size, and the root's brief for the judge asks for the flows that matter rather than every step. `export` copies `judge/trace/` with the round, `recordings/` and `kit.json` only: the recorder's marker files, which hold paths of the machine, and anything else an agent left in the workspace stay behind.
+**The recording has a budget** of 8 MiB for each round. Frames are cut to 480 px and 24,000 bytes. `export` refuses more, so ask the judge for the flows that matter and not for every step.
 
 ### The judge report
 
-The judge of every type (from `judge-web-v7`, `judge-tui-v4` and `judge-desktop-v4`) writes two files in `<round>/judge/`, directly with its file tool and with no program that generates them: `scores.json` and `notes.md`. The notes are its own observations: a `judge-report:` line, the `Verdict` line, what each vision is, what it verified with each claim tied to what it measured or saw (on the web, a measurement or a trace frame), what it could not verify, the ranked defects and, when it changed a sentence, a `Corrections` list. They hold no score figure.
+The judge writes two files in `<round>/judge/`, by hand and not with a program: `scores.json`, and `notes.md` with its verdict, what each vision is, what it checked and measured, what it could not check, and the defects in order. The notes hold no scores.
 
-The benchmark composes `judge/report.md` from them (`scripts/benchmark/report.ts`), the file a person reads and `compare` takes the verdict from:
-
-1. on the web, the kit's tool line;
-2. one line per vision (`A1 (mean 847)`) and per run (`Build A: mean 804 of 1000`), computed from `scores.json` as the judge prompt counts them (all three types' rubrics weigh the groups alike) and rounded to an integer, under the label the judge saw;
-3. on the web, the frames and the size in bytes of the recordings and `kit.json` in the trace, after capping;
-4. `notes.md`, unchanged.
-
-On the web the kit does this when it stops, if it was ready. The terminal and desktop judges have no kit, so the root runs the command once the judge is done; it also composes a web report again from the stored trace:
+The benchmark makes `judge/report.md` from them. It adds the tool's version, the mean of each vision and run, and the size of the recording. For the web, the kit does this when it stops. For the other types, or to do it again:
 
 ```sh
 bun scripts/benchmark/main.ts report --round <id> [--out <folder>]
 ```
 
-When `scores.json` or `notes.md` is missing or empty, or the scores or `trace/kit.json` do not decode, no report is written and any report that is there stays: the command exits 1 naming the file, and the kit says it on its standard error. Fix the file and run the command. Each composition rewrites `report.md`, so the root adds the `Blinding:` line after the last one. The report, the notes and the scores name the sites by label and may quote the paths of the machine the judge ran on, so before the round is committed the root strips the absolute machine paths from `judge/report.md` and `judge/notes.md`.
+If a file is missing or does not decode, no report is written, an older one stays, and the command exits with 1 and the name of the file.
 
-**The pilot.** Before `web-4` the committed sites of round 3 were judged again with the kit and, as a control, with round 3's own Playwright method, both blind and with round 3's prompt; `benchmark/rounds/2026-12-web-3/pilot/` holds both passes, the kit's trace and the comparison. The kit and the control agreed within 12 to 15 points on the run means while both sat 24 to 46 points above round 3, so the shift is the judge pass, not the instrument: compare a round's gap, verdict and rankings, not absolute means across rounds. To pilot again, copy a round's runs (`manifest.json` and `site/`) under a new name in a scratch `--out` folder, so the trace does not land in the committed round while the judge works.
+Before you commit the round, add the `Blinding:` line to the report, as the last step, because each new report overwrites it. Then remove the absolute paths of the machine from `report.md` and `notes.md`.
 
-## Viewing
+## When a person and the judge part strongly
 
-```sh
-bun scripts/benchmark/main.ts view [--out <folder>] [--port 4173]
-```
-
-The viewer lists every run grouped by cell, with its exit status, turns, cost, time and gate count. Choosing two runs shows them side by side: both cells and numbers, the gates in one table with their findings, each vision's screenshots at the type's sizes, and the two videos. The gate rows are the type's own. Only runs of the same type compare. It listens on `127.0.0.1` and serves only the `captures/` and `logs/` folders of the runs.
-
-## Plan usage of a round
-
-A round runs on the maintainer's plan, so what it uses matters as much as what it finds. Every figure below is read from the manifests and the judge report committed in `benchmark/rounds/`; the dollar figures are the cost the sessions reported, not a bill.
-
-### Where round 2 spent it
-
-| Round 2 (`2026-12-web-2`) | Cost         | Turns | Output tokens | Cache reads | Session time                                                  |
-| ------------------------- | ------------ | ----- | ------------- | ----------- | ------------------------------------------------------------- |
-| HolyAgent                 | $29.95       | 81    | 72,888        | 5.08 M      | 50 min, timed out                                             |
-| Baseline                  | $23.93       | 37    | 11,494        | 2.81 M      | 38 min                                                        |
-| Judge                     | not recorded | -     | -             | -           | 9 built visions used by hand at three widths, one placeholder |
-| Round                     | $53.88       |       |               |             |                                                               |
-
-The token columns cannot rank the cost: the baseline has a sixth of HolyAgent's output tokens and four fifths of its cost, because the manifest counted only the main thread. `metrics.json` now counts every model, which is the first thing the next round reads. The largest avoidable costs, in the order the records show them:
-
-1. **A baseline run that repeats an unchanged cell: $23.93, 44% of the round.** Nothing about it changes when only HolyAgent's commit does. Reuse removes it (see [Reusing a baseline run](#reusing-a-baseline-run)), as long as Claude Code is the same version as when it ran (2.1.347) and the stored run folder is still under `--out`; otherwise it runs again and the log names the difference.
-2. **A round that is invalid: round 1 spent $30.41 (HolyAgent $14.08, baseline $16.34) and produced nothing to judge, 36% of all the benchmark has used so far.** The preflight covers the failure class that makes a run unable to start or to write, for the cost of one short small-model session per condition. It does not cover round 1's own cause, which only a long run shows; the unfinished-subagent warning after the first run does, so a maintainer watching the log can stop before the second condition spends.
-3. **A HolyAgent run that takes the whole time limit and still leaves a vision unbuilt: $29.95 for four of five visions, the fifth the starter placeholder and so 0 in the judge's mean.** The records say how much it spent, not where. The 2026-12-15 efficiency findings (below) are aimed at its overhead, and `metrics.json` will say where the next one went: spend per model, subagents by type, wakes and idle gaps. No figure is claimed for the saving.
-4. **A try that a plan limit throws away.** The runner waits for the reset and runs the session again from a fresh copy, so what the cut-off try spent is lost; the committed records show no such try in round 2, so it is not counted here, and it is not changed.
-5. **The judge.** Its spend is not in any committed record, so it is not counted. It is one judge pass over every vision of every run, at three widths, with real use of each, and a vision that is the starter placeholder scores 0 by the prompt's own rule, so it needs no use. The judge prompt, rubric and blindness are frozen, so the change here is to measure it: the judge is an Assignment of the root, and `assignment close` records what the agent spent on the Claude host (#348).
-
-### The 2026-12-15 efficiency findings and the round flow
-
-| Finding                              | Applies to the round flow?                                                                                                                                                          | What holds                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #342 tool allowlists for specialists | HolyAgent condition and judge: yes. The runner: no.                                                                                                                                 | The condition runs the plugin of a dev commit, whose agent files carry the allowlists. A round's sessions start with `--strict-mcp-config` and `--setting-sources project,local`, so no connector exists for a specialist to inherit, which is how the context of a specialist stays small in a round. The judge is an inspector, which has an allowlist.                               |
-| #343 lean CLI output                 | HolyAgent condition: yes (it calls its own CLI). Runner and baseline: no.                                                                                                           | By the dev commit. The runner calls no HolyAgent CLI.                                                                                                                                                                                                                                                                                                                                   |
-| #344 no resume decisions             | HolyAgent condition: yes. Runner: no.                                                                                                                                               | By the dev commit. A try always starts a new session (`--no-session-persistence`) in a fresh folder; the runner never resumes a session, and a plan-limit wait reruns the run whole, never as a resume. The judge is one session.                                                                                                                                                       |
-| #345 chained record keeping          | HolyAgent condition and the root that runs the judge: yes. Runner: no.                                                                                                              | By the dev commit. The runner keeps its records in files it writes itself, one manifest and one metrics file, written once.                                                                                                                                                                                                                                                             |
-| #346 quiet wakes                     | HolyAgent condition: yes, since a round's print mode wakes the main agent for each background agent that ends (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`). Runner: it must not poll. | By the dev commit for the session. The runner waits on one process, one timeout and, for a limit, one sleep, and wakes no model; the new sampler is a file size read every five seconds, with no model call. `metrics.json` records `wakes` and the idle gaps, so a condition that wakes often or waits long shows. The root waits for the judge's completion notice and does not poll. |
-| #347 short session start             | HolyAgent condition: yes. Preflight: it starts the plugin too.                                                                                                                      | A session starts in a fresh workspace with no Intent, so the start is short by construction; the preflight is capped at eight turns on a small model.                                                                                                                                                                                                                                   |
-| #348 per-agent spend                 | Judge: yes. Runs: they have their own measurement.                                                                                                                                  | The judge's Assignment records its spend on close. A run's spend is in `metrics.json`, for the baseline too, which has no HolyAgent to record it.                                                                                                                                                                                                                                       |
-
-What the round flow could reintroduce, and does not: idle polling (the runner has none, and the preflight is one session, not a loop), long contexts (no connector, no user settings, the preflight in an empty workspace with an eight-turn cap), extra agents (the preflight is one session, with no starter and no capture; the judge is one pass, with `repeat: 1`), and a higher effort than the work needs (both conditions run the cell's effort, high; the preflight sets none; the judge is dispatched at the effort `assignment dispatch` names from the routing evidence, which this change does not alter, since the records cannot say whether a lower one would score the same).
-
-### Expected usage of round 3
-
-From the same records, for a round 3 with a new HolyAgent commit, the same model, effort, prompt, starter and skill, and the harness still at 2.1.347:
-
-| Round 3                    | Round 2      | Round 3, expected                                                                                                      | Why                                                                                                                                                                                                                                                     |
-| -------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| HolyAgent run              | $29.95       | at most $29.95 at the same session time                                                                                | The cap is 90 minutes and round 2's run was stopped at 50, so a session that uses more of the cap spends more; the #342-#348 changes lower what each call rereads, but no committed record measures that on this prompt, so no lower figure is claimed. |
-| Baseline run               | $23.93       | $0                                                                                                                     | Reused from round 2. If Claude Code has been updated, or the stored folder is gone, it runs again at about $23.93.                                                                                                                                      |
-| Preflight                  | none         | a few cents (estimate, not measured)                                                                                   | One session per condition that runs, here only HolyAgent: a small model, eight turns at most, no install. The first use logs its real cost.                                                                                                             |
-| Judge                      | not recorded | the same pass as round 2, plus the fifth HolyAgent vision if it is built (9 built visions to use in round 2, up to 10) | Both conditions are scored in one blind pass, a reused baseline included. Measured through the judge Assignment's recorded spend.                                                                                                                       |
-| Round (runs and preflight) | $53.88       | about $29.95, 44% less                                                                                                 | The saving is the baseline run.                                                                                                                                                                                                                         |
-
-Round 3's own `metrics.json` files give the next round something measured to compare with, which round 2 could not.
-
-## Recorded rounds
-
-Each round that ran is kept in `benchmark/rounds/<round>/`, one folder per condition (`baseline` or `holyagent`), so later versions can be compared with earlier ones. A run folder holds its manifest, prompt, session settings, capture report and captures, metrics, telemetry (`telemetry.json` and the run's own `telemetry/` records), the generated source and its static export; workspaces' `node_modules`, install caches and raw session transcripts are left out for size and because transcripts can carry machine details. The round folder also holds `telemetry-summary.json`, the aggregates per run, category, condition and round, so the telemetry is part of the repository the benchmark ran in and goes nowhere else. A judged round has `judge/report.md`, and for `web-4` its browser-use trace in `judge/trace/` ([the judge's browser](#the-judges-browser)). A person's evaluation is `human/<id>.json` under the round, exported from the evaluate page: `2026-12-web-4` holds the maintainer's (`39467981.json`, run mean 665 of 1000: Look 720, Layout 460, Adapts 840, Feel 920). A round that did not produce valid results keeps a `round.json` with an `invalid` field giving the reason: `2026-12-web-1` lost its visions when print mode stopped background agents ten minutes after the main turn (fixed in #329). Lint and format skip `benchmark/rounds/**`, since the folders hold generated sites.
-
-`bun scripts/benchmark/main.ts export --round <id> [--out <folder>] [--to <folder>] [--light]` writes that copy (`--to` defaults to `benchmark/rounds` of this repository; `--light` leaves out each run's video and the recordings of the judge's browser, about 5 MB a run and 5 MB a judging, as the rounds from `web-5` on do: the committed `site` shows the same pages and `judge/report.md` keeps the account): it derives the round's telemetry summary again from the runs first, then copies each run (named for its condition when the round has one run of it, else the run's id) with its manifest, prompt, settings, capture, metrics, telemetry and records, `source` (without the type's build output) and, for a type whose output a browser opens (`web`), `site`, and the round's `telemetry-summary.json`, `round.json` and `judge/` (its `trace/` carrying the recordings and `kit.json` only, every frame capped, and refused over the trace budget; see [the judge's browser](#the-judges-browser)). The committed `judge/scores.json` carries `judgeKit.commit`, the kit's commit that `export` writes in from `judge/trace/kit.json` (a file that already names a kit is left alone, and a round judged by a kit that recorded none is copied as it is), so the scores name the code that judged them; `compare` prints it as a judge line and the results site shows `judge @ <short commit> / <condition and version> @ <short commit>` wherever a round's scores are shown (the rounds list, the round page and the compare page; the baseline, which has no commit, shows the hash of the `frontend-design` skill it loaded). The run's `subagents/` transcript copies are not exported. The copy keeps to the repository's own rules, so it commits as it is: `source` leaves out raster images outside the app's folders (`app`, `public`, `src`, `assets`, `components`), which are an agent's scratch screenshots, and nested Oxfmt configs (`.oxfmtrc.json`), which would change how the repository's formatter reads the folder; the session's `.holyagent/` state, which no tracked path may sit under, is bundled unchanged into `source/holyagent-state.json`; and a file whose committed path passes 120 characters (`scripts/repo-paths.ts`), a hashed font name in the static export for example, is renamed to a short hash of its name, with the old name replaced in every text file of the run's copy that names it, so the site still loads it. A folder too long to fix that way stops the export with the paths named. Rounds 1 and 2 were committed before telemetry existed and stay as they are: their runs are `missing` in any summary made over them.
-
-### Comparing rounds
-
-`mise run benchmark -- compare [--rounds <folder>] [--to <file>]` writes `benchmark/comparison.md` from every round folder under `benchmark/rounds/` (`--rounds` and `--to` change the folders read and the file written), so a new round needs only its export committed and the command run again; `compare.test.ts` fails when the committed file is not what the command writes. The file opens with a table across rounds (validity, the evaluator's kind, the two judge means, the outcome, visions built, cost and exit status of each condition), then one section per round with the judge's outcome and a table of each run: the gates of the round's type (the rows are that type's own gates, labelled as its spec words them), exit status, wall time, attempts, cost (by model where `metrics.json` exists), turns, tokens, subagents (by type), wakes, permission denials, idle gaps and the HolyAgent telemetry records and failures. A round with the Sonnet-builder condition has a column for it, and a run that recorded its spend by role and its render environment shows rows for them ("Cost by role", "Render browser"); a round without them reads as before.
-
-Every number is read from the round's committed files: `manifest.json`, `capture.json`, `metrics.json`, `telemetry.json` and `judge/scores.json` of each run, and `round.json` and `judge/report.md` of the round. The command decodes them with the same strict schemas the runner writes them with, so a damaged file fails the command. A value a round does not record (the metrics and telemetry of rounds 1 and 2, a cost the session did not report, a margin the judge did not name) reads `not recorded`; nothing is estimated. Tokens come from `metrics.json` when the run has one, and count every model of the session; a run without it shows the manifest's tokens, which cover the main thread only, and the file says so.
-
-A round with a `round.json` `invalid` reason is marked invalid and its means are not compared. Otherwise the outcome follows the judge's margin: a gap between the two conditions' judge means (out of 1000, unrounded) no larger than the margin is a tie. `scores.json` holds no margin, so the command reads it from the sentence in `judge/report.md` that names it ("the 25-point margin", as round 3's judge wrote it); a round whose report names none shows which side is ahead and that the margin is not recorded, never a tie. The report's own verdict (`Verdict A`, `Verdict tie`) is shown beside the computed outcome, mapped to conditions through the `blinding` in `scores.json`. A vision that scored 0 on every criterion (or every group) is reported as unbuilt, which is how the file states round 2's four of five visions for the HolyAgent run that timed out.
-
-### When a person and the judge part strongly
-
-A person's evaluation of a round is the check on the judge. After the maintainer evaluates a round in the results site and the file is committed as `benchmark/rounds/<round>/human/<id>.json`, run
+A person's evaluation is the check on the judge. After you evaluate a round on the [results site](#the-results-site), commit the file as `benchmark/rounds/<round>/human/<id>.json` and run:
 
 ```sh
 mise run benchmark -- agreement --round <id> [--rounds <folder>]
 ```
 
-It compares the person's file with `judge/scores.json` group by group (Look, Layout, Adapts and Feel, for each vision of each run the person scored), prints how many cells agree, lists every cell that parts strongly and exits 1 when any does. A cell parts strongly when the two scores are 300 or more apart (1.5 stars), or when the person's mark against the baseline (worse, equal or better) and the judge's lead over the baseline's run in that group and vision point opposite ways; an equal mark or a tie never does. The command reads the committed files only and runs no judge.
+It compares both, group by group and vision by vision, and exits with 1 when any cell parts strongly. That is a difference of 300 points or more (1.5 stars), or a person and a judge who name opposite winners for the same cell.
 
-A strong disagreement is not averaged away or argued down: the judge is what is re-evaluated, not the person. The procedure:
+**Then the judge is re-evaluated, not the person.** Do this before you use the round's result:
 
-1. Read the cells and the person's element notes for what the judge missed (for `web-4`: wasted space and sparse desktop views, a lifeless design system, a colour outside the set, no entry transition).
-2. Write a new rubric version and judge prompt version that score what was missed, keeping the criterion ids and groups (`web-v3` and `judge-web-v4`, then `web-v4` and `judge-web-v5`, then `web-v5` and `judge-web-v6`, for `web-4`). The earlier files are never edited, so rounds already judged keep their scores and hashes.
-3. Judge the round again, blind, with the new versions, and record it as the round's judge files. Run `agreement` again: the new judge is accepted when the parts shrink; if strong ones remain, repeat from step 1.
-4. Feed the person's notes into the design requirements (below), and use them to refine the skills the HolyAgent condition loads. That is what a hillclimb is for, and the person is not asked to repeat a judgement the notes already give.
-
-The step is standing: whenever a person's evaluation parts strongly from the judge, the judge is re-evaluated before the round's result is used.
+1. Read those cells and the person's notes, for what the judge missed.
+2. Write a new version of the rubric and the judge's prompt that scores it. Keep the criterion ids and the groups, and never edit an older file.
+3. Judge the round again, blind, and record it as the round's judge files. Run `agreement` again. Accept the new judge when fewer cells part, and repeat if strong ones remain.
+4. Turn the person's notes into design requirements, and improve the skills with them. Do not ask the person to repeat what the notes already say.
 
 ### Requirements from judged rounds
 
-A judged round's ranked defects feed the design requirements in `packages/runtime/src/instructions/requirements/`, generalized so they hold for any brief and platform. The next round's report is checked against the defect ids each requirement answers.
+What a round shows to be weak becomes a requirement in `packages/runtime/src/instructions/requirements/`, worded so it holds for any product. The next round is checked against it.
 
 | Round           | Requirement                                                                                                                                                                                                                    | Defects it answers                                                                                                                               |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -514,20 +426,169 @@ A judged round's ranked defects feed the design requirements in `packages/runtim
 | `2026-12-web-4` | R-WEB-DESKTOP-FILL: at desktop sizes the first view uses the screen for the task, with no empty band below or around the content and no sparse view that leaves it mostly empty                                                | human notes on visions 1, 3 and 5 (`nmxx9qih7`, `nmxxaa49w`, `nmxx9zwu9`, `nmxxbcrsq`): wasted space below, not dense enough, "wayyy too sparse" |
 | `2026-12-web-4` | R-WEB-SYSTEM-CHARACTER: the design system has character (a distinctive, lively palette and type chosen with intent for the product), every colour comes from one set, and no stray colour appears in a band, dialog or control | human notes on visions 1 and 2 (`nmxxa9qsl`, `nmxx9vj2d`): "boring design system. lifeless", "different colors used"                             |
 
+## Record and compare rounds
+
+### Exporting a round
+
+```sh
+bun scripts/benchmark/main.ts export --round <id> [--out <folder>] [--to <folder>] [--light]
+```
+
+This copies a round to `benchmark/rounds/<round>/`, ready to commit, with a folder for each condition. It keeps the manifest, prompt, settings, capture, metrics, telemetry, source and built site, and the judge's files. `--light` leaves out the videos and the judge's recordings, about 5 MB a run and 5 MB a judging. Rounds since `web-5` are light.
+
+It leaves out `node_modules`, caches and the raw sessions, which can hold details of the machine. It also makes the copy fit the repository's rules: scratch pictures and nested formatter configs are left out, the session's `.holyagent/` state becomes one file (`source/holyagent-state.json`), and a file whose path is over 120 characters gets a shorter name. If a folder is too long to fix, the export stops and names it.
+
+A round without valid results keeps a `round.json` whose `invalid` says why, as `2026-12-web-1` does.
+
+### Comparing rounds
+
+```sh
+mise run benchmark -- compare [--rounds <folder>] [--to <file>]
+```
+
+This writes `benchmark/comparison.md` from every recorded round, and a test fails when the committed file is out of date. It opens with a table of all rounds. Each round then has its result and a table of its runs: checks, time, tries, cost, turns, tokens, subagents, denials and telemetry.
+
+Every number comes from the round's files. What a round did not record says `not recorded`, and nothing is estimated. Rounds 1 and 2 have no `metrics.json`, so their tokens cover only the main agent.
+
+**A tie is what the judge calls one.** The outcome uses the margin the judge names in its report ("the 25-point margin"). If it names none, the table says who is ahead and that the margin is not recorded. An invalid round is not compared, and a vision with 0 everywhere counts as not built.
+
+### Looking at runs on your machine
+
+```sh
+bun scripts/benchmark/main.ts view [--out <folder>] [--port 4173]
+```
+
+This lists the runs in your output folder. Choose two of the same type to see their checks, pictures and videos side by side. It answers only on `127.0.0.1`.
+
+## What a run records
+
+### The folder of a round
+
+```text
+<out>/assets/                       the downloaded skill and one extracted plugin per commit
+<out>/<round>/round.log
+<out>/<round>/cache/                the install cache; only the runner writes it
+<out>/<round>/preflight/<condition>/
+<out>/<round>/telemetry-summary.json
+<out>/<round>/blinding.json         which run each label is; never shown to the judge, never exported
+<out>/<round>/judge-materials/      what the judge reads; never exported
+<out>/<round>/judge/                the report, the scores and the recording in trace/
+<out>/<round>/<condition>-<type>-r<n>/
+  manifest.json  capture.json       written once
+  metrics.json                      what the session used
+  telemetry.json  telemetry/        what HolyAgent did in it
+  prompt.md  session.jsonl          the prompt and the raw session
+  subagents/                        copies of the subagents' transcripts; not exported
+  session-settings.json             the sandbox and permissions
+  workspace/                        the agent's project, with its Git history
+  cache/                            the session's own install cache
+  captures/  logs/                  pictures, video and the output of the checks
+```
+
+### The manifest
+
+`manifest.json` says exactly what ran. It is written once and never changed:
+
+- the HolyAgent version and commit, Claude Code version, model, effort, type, prompt, briefs, starter and repeat, with the hashes of what can change;
+- the start, end and time limit, how it ended (`completed`, `failed`, `timed-out` or `isolation-violation`), its turns, tokens and cost;
+- what the session loaded, every try, and `reusedFrom` for a reused baseline;
+- `render`: the browser that took the pictures, its version and whether it started.
+
+### The metrics
+
+`metrics.json` is read from the session's stream and holds only numbers, model ids, tool names and fixed words, never text.
+
+- **Cost and tokens** by model and by role (`root` and each kind of subagent). Claude Code reports the total cost. The rest is priced from the [price table](pricing-refresh.md), and cache writes are split by how long they last.
+- **Time**: `wallMs` from start to end, `rootActiveMs` while the main agent worked, and `waitMs` while it waited for others. `parts` has the same for each stretch between two waits.
+- **Turns and wakes.** `turns` counts the main agent only, over every stretch. `calls` counts the model calls of the main agent and the subagents. A wake is each time the main agent starts again.
+- **Subagents**: how many started, completed, failed, stopped or were never seen to end, and what each one used.
+- **Denied tools**, and silences of a minute or more in the stream.
+
+Claude Code deletes the transcripts of subagents when a session ends, so the runner copies them every five seconds. `transcripts` says how many agents had a copy. Without one, an agent's output is unknown.
+
+Two warnings about old rounds. Their `turns` may be too low: `2026-12-web-4` was corrected, `2026-12-web-3` was not, and the first two have no metrics. In older files `durationMs` means `rootActiveMs`, not wall time. A session that wrote no result has tokens but no cost.
+
+### Telemetry of a run
+
+Each HolyAgent run records what its own hooks and commands did, apart from your everyday telemetry. Nothing of yours is read or written, and the records leave only with the committed round.
+
+It works through a folder. The runner puts `.holyagent-telemetry` in the workspace, which [tells HolyAgent to record there](../guide/telemetry.md#a-directory-that-keeps-its-own): the name of the command or hook, its duration, exit code and error, and no text. After the session, the folder moves to `telemetry/`, out of the agent's reach. The baseline has none.
+
+`telemetry.json` holds:
+
+- `build`: the exact HolyAgent build, or `null` for the baseline;
+- `stream`: the totals of `metrics.json`;
+- `holyagent`: for each command and hook, how often it ran and failed, with its total, p50 and p95 time;
+- `iterations`: the same for each vision. A stretch starts when the agent first writes to or runs something in `vision/<n>`. Visions built in parallel blur together, and the sums can differ a little from the totals.
+
+`telemetry-summary.json` adds this up by type, condition and round. The runner writes it when a round completes, and you can write it again:
+
+```sh
+bun scripts/benchmark/main.ts telemetry --round <id>
+```
+
+A run from before telemetry existed counts as `missing`, never as an estimate. To compare a baseline with its telemetry, run it with `--no-reuse`.
+
+## What a round costs
+
+A round uses your plan. These are the costs the sessions of round 2 (`2026-12-web-2`) reported at API prices, not a bill:
+
+| Run       | Cost   | Turns | Output tokens | Cache reads | Session time      |
+| --------- | ------ | ----- | ------------- | ----------- | ----------------- |
+| HolyAgent | $29.95 | 81    | 72,888        | 5.08 M      | 50 min, timed out |
+| Baseline  | $23.93 | 37    | 11,494        | 2.81 M      | 38 min            |
+| Round     | $53.88 |       |               |             |                   |
+
+The tokens are the main agent's only, so they do not explain the cost. The judge's use was not recorded. It is now, in its Assignment.
+
+Where the money goes to waste, and what stops it:
+
+- **A baseline that did not change** was $23.93, 44% of the round. [Reuse](#reusing-a-baseline-run) saves it.
+- **An invalid round.** Round 1 spent $30.41 (HolyAgent $14.08, baseline $16.34) with nothing to judge. The [preflight](#preflight) catches what stops a run from starting, and the warning after the first run catches the rest.
+- **A run that hits its time limit.** Round 2 paid $29.95 for four of five visions, and the missing one scored 0. `metrics.json` shows where the time went.
+- **A try that a plan limit cuts off** is lost, because the run starts over.
+
+The runner itself wakes no model while it waits.
+
+## Adding a type
+
+A type is one folder and one line. Nothing else in the runner names it.
+
+1. **`scripts/benchmark/types/<id>/spec.ts`** exports a `TypeSpec` (`types/contract.ts`) with data only, so the results site can load it: the versions of the prompt, starter and judge prompt with their `pinnedHashes`, `briefsVersion`, the rubric and the `earlierRubrics`, the two design skills, `sandboxHosts`, the checks, the capture sizes and where the build goes.
+2. **`scripts/benchmark/types/<id>/capture.ts`** exports `capture: CaptureFunction`. It returns a report with exactly the checks of the spec, its `screenshots`, any other `files` and an optional `video` (`TypedCaptureReport` in `schema.ts`). `commandGate` and `skipped` from `scripts/benchmark/capture.ts` help.
+3. **The versioned files:** the starter in `starters/<id>/` with its own lockfile and only trusted install scripts, the prompt in `prompts/<version>.md`, the judge's in `prompts/judge-<id>-<version>.md`, and the rubric in `rubrics/`. Both prompts need one `{{briefs}}` marker, and the judge's holds the rubric's `render()` text.
+4. **One line in `SPECS`**, in `scripts/benchmark/types/registry.ts`.
+
+`registry.test.ts` then checks the hashes, the rubric, the skill and the capture. When you replace a starter, move the old one unchanged to `starters/<version>/`.
+
 ## The results site
 
-`packages/designbench` is the results site, served at `https://designbench.holyagent.workers.dev`. It is built from the committed rounds, so a recorded round shows up after it lands on `dev`. It compares one run of each condition, so a round with repeats shows as one round for each repeat (`2026-12-web-7-r1` and `2026-12-web-7-r2`), each with the runs made side by side; an evaluation of a repeat is committed under the round's own folder. It shows the rounds of every registered type. The exporter reads each run's type with `captureType` and `gateResults` from `scripts/benchmark/schema.ts`, takes its gates and their labels from the type's spec (`types/<id>/spec.ts`, read by the site through `src/shared/types.ts`) and keeps each picture's height and unit. A terminal run's `frame` files are checked with the capture's own frame schema and copied with its `interaction` and `interaction-step` files, and the site replays the frames as text in Geist Mono, cell for cell, at 80x24, 120x40 and 160x50 on the round, compare and evaluate pages (a cell is 9.6 px at the smallest, so a phone scrolls the terminal sideways). Only rounds of one type compare: the compare page leaves out rounds of another type than the newest picked one, and "the round before" is the previous round of the same type. Every page that names a criterion uses the label and anchors of the round type's own rubric (`tui-v1` for a terminal round); a page that names a group uses the group's label. On the evaluate page a terminal vision has no element to pick: a note goes on the whole frame, or on the cells dragged over with Alt held (an area, stored as a region in pixels of a full-size cell, 9.6 by 20), and it records its size (`sizes: ["80x24"]`).
+[designbench.holyagent.workers.dev](https://designbench.holyagent.workers.dev) shows every round committed to `dev`. Its code is in `packages/designbench`.
 
-- **Reading needs no login.** The rounds list shows each round's verdict, judge scores and gate summary. A round shows its judge report (a score and a line of evidence for each group, or for each criterion in a round judged before groups, then the ranked critique), the gates of each run with their findings, the captures at the type's sizes (375, 768 and 1280 px for web) and the recording. The compare page follows the picked rounds of one type in order: a chart of each condition's run mean per round, a table of the groups (each group once a compared round was judged by group, an older round's group being the mean of its criteria) with the change, the gates whose result changed, and a before and after slider over the same capture (the replayed frames, for a terminal round). A round's card gives each person who evaluated it a row of its own beside the judge's, and its run table ("How each run went") reads `metrics.json` where the round has one: the wall time, the main agent's active time and its waiting for agents, turns summed over every resume (with the number of parts), model calls of the main agent and the subagents, wakes, agents, permission denials, tokens, API-equivalent cost (what the tokens would cost at API prices, not what was paid) and the cost by role, and the render environment of the run; a round that ran the Sonnet-builder condition shows it as a third column. A round's Summary tab also shows each person who evaluated it: their run mean and the means of Look, Layout, Adapts and Feel beside the judge's for HolyAgent's build, how many of their marks were better, equal or worse than the baseline, and how many visions they finished, read publicly from `GET /api/scores` (the judge's run mean there covers the same four groups, so it can differ from the run mean that counts Brief). The rounds in `DEPRECATED_ROUNDS` (`src/shared/deprecated.ts`) carry a Deprecated label and are listed after the current round; to make a later round current, add the round before it to that list. Every round row and round page has an Evaluate control that resumes where the signed-in evaluator stopped (the vision in progress, else the first unfinished one, else one marked to revisit) and reads Review evaluation once all five are done. A round with a `round.json` marker is shown as invalid, with its reason, and never as a verdict. Invalid rounds are left out of the lists, the comparison and the pickers until a visitor turns off "Hide invalid rounds" beside the rounds list (on Rounds, Compare and the home page, shown only while some round is invalid); the switch starts on and a choice made there is saved in that browser.
-- **The maintainer and the repository's collaborators evaluate.** Every write (a score, a note, a status) goes through one server-side check, `src/server/guard.ts`. The maintainer is the GitHub account whose immutable numeric id is `DESIGNBENCH_ALLOWED_GITHUB_ID` (`39467981`, the maintainer's public id, the default in code), with the login `DESIGNBENCH_ALLOWED_LOGIN` (`davidbasilefilho`); it always writes and is never sent to GitHub. Anyone else writes while GitHub's answer for the repository grants them at least the lowest write permission: `push` when a user owns the repository and `maintain` when an organization does (GitHub has the `maintain` role only on organization repositories). `DESIGNBENCH_MIN_PERMISSION` (`push`, `maintain` or `admin`) overrides that rule. The sign-in asks GitHub with the account's own token, and a check older than a minute is asked again on the next request; an account below the rule is forgotten at once, sessions included. Accounts are keyed by GitHub id, so a renamed or re-registered login keeps no access it did not earn. It signs in through Better Auth's GitHub provider with the callback `/api/auth/callback/github`. An account below the rule leaves no row: the sign-in state rides an encrypted cookie, accounts are never linked by e-mail, and the OAuth tokens are stored encrypted. A write, and a sign-in start or sign-out, must come from the site itself (an `Origin` equal to the site's, or `Sec-Fetch-Site` of `same-origin` or `none`). Sessions live in D1. While the GitHub client id or secret is missing, sign-in is off and every write is refused, and the read site still works.
-- **The evaluator** works through the five visions of HolyAgent's build only; the baseline is never scored here. Each vision is scored in four groups of the judge's criteria, one at a time and in order: Look (design system, contrast), Layout (composition, layout, spacing, hierarchy, placement, density), Adapts (responsiveness, accessibility) and Feel (interactivity, motion, data feedback). The judge also scores Brief (brief fit, distinctness), which a person is not shown the brief for; a score a person saved under it before is ignored in progress and completeness. The header has no Evaluate link: a round is evaluated from its row in Rounds or from its own page, at the vision the evaluator left off at. The panel says in a few words what to look at in the group and keeps what counts in full behind its information button. A group takes up to five stars (stored as 0 to 1000, so one star is 200) and a mark of whether the vision is worse, equal or better than the baseline's vision of the same number in that group. The baseline's vision opens beside the one in view on demand (the Baseline button), at the same width and scroll, and any of the baseline's five visions can be picked there instead (`against` in the address). Scoring a group leaves the evaluator on it; the next control (or the progress bar) moves on. Notes are made only while the Annotate toggle of the toolbar is on (the `A` key toggles it), and it stays on across the groups of a vision and is off whenever a vision is opened, so the design works as it is, with its own clicks, right clicks and menus, until the evaluator turns it on. While it is on, what a note would be on is outlined and named under the mouse before any press. A note goes on the design by pressing and dragging over it to draw an area, by holding in place to pick the component under the pointer, or with the right button (a click picks, a drag draws, and the browser's menu stays shut); a terminal frame takes a drag with Alt held. Holding on empty space notes the whole page. A note is about the vision and counts for all four groups, so whatever is seen can be noted from any of them: it is stored with `all` in `criterion`, which only a person's note may hold (one made before named the group in view then, and is shown the same way). The panel lists no notes: each has a numbered pin on the design (in the design's corner for a note on the whole page, or on a component that is not on screen), and while Annotate is on the pin opens the note in place to edit its words or delete it, or to read it for someone who cannot write; the edit is `PATCH /api/notes/<id>` with the new words, accepted from the note's own evaluator only, and the note keeps its element, scope and position. The judge scores these groups, and Brief too, on the `*-v2` rubrics, so the evaluator sets a group against the judge's one line on it (the judge's lines on the group's criteria, for a round judged before groups). What the site stores is the schema of `scripts/benchmark/scores.ts` (`groups`, with `GROUPS` listing each group's criteria); `GET /api/export/<round>` returns a `human` evaluation of the signed-in evaluator, for `human/<id>.json`, once all 20 group scores of a run (five visions by four groups, each with its comparison) are in: every vision then carries the four `groups` and each of its 13 criteria (those of Look, Layout, Adapts and Feel) carries the score of its group. The file has no Brief group and no brief-fit or distinctness criterion, since a person is not shown the brief, and a score a person saved under Brief earlier is left out of it. The means over the criteria skip what a person's file lacks instead of counting it as 0, so a person's run score is the mean over 13 criteria and five visions, with the Brief criteria left to the judge. A person's file of five groups exported before still decodes and reads as before. Scores saved per criterion before groups stay stored and readable, and a run of them still exports by criterion (75 scores, no `groups`). A note may also be tagged with a pattern that is counted across visions and runs. The export is of the runs' type (a terminal round's is `tui` on `tui-v1`, its notes naming their `sizes`).
-- **Local first.** The rounds, runs and judge rows are TanStack DB collections persisted in the browser's SQLite (OPFS), so a later visit renders from the stored rows and the network only confirms them. Scores and notes are optimistic: they show at once and roll back, with a message, when the server refuses them.
+**Anyone can read it.** Each round has its verdict, the judge's report, the checks, the pictures, the recording and how each run went. The compare page puts rounds of one type side by side, with a chart, the groups that moved, the checks that changed and a slider over the same picture. Terminal rounds are replayed as text. A round with repeats shows as one for each (`2026-12-web-7-r1`, `2026-12-web-7-r2`). Invalid rounds are hidden until you turn off "Hide invalid rounds".
 
-The stack is TanStack Start on Vite with Nitro (`cloudflare_module`), Elysia for the API and Drizzle on D1 (the schema is `src/server/schema.ts`; `bunx drizzle-kit generate` in the package writes new migrations).
+Older rounds carry a Deprecated label. When a new round becomes the current one, add the one before it to `DEPRECATED_ROUNDS` in `src/shared/deprecated.ts`.
+
+### Evaluating a round
+
+Press Evaluate on a round, and sign in with GitHub. You score the five visions of HolyAgent's build, never the baseline's, and you can stop and go on later.
+
+- **Score** each vision in Look, Layout, Adapts and Feel, with up to five stars (200 points each) and a mark: worse than, equal to or better than the baseline. The Baseline button opens the baseline's vision beside it.
+- **Leave notes** with Annotate, or the `A` key. Drag over an area, hold on a component, or right-click. Hold on empty space for a note on the whole page. On a terminal frame, drag with Alt held. Each note gets a numbered pin, where you can read, edit or delete it.
+- **Export** when all 20 scores of a run are in, from `GET /api/export/<round>`, and commit the file as `human/<id>.json`.
+
+### Who may write
+
+Every write goes through one check on the server, `src/server/guard.ts`:
+
+- **The maintainer**, by GitHub account id (`DESIGNBENCH_ALLOWED_GITHUB_ID`, default `39467981`) and login (`DESIGNBENCH_ALLOWED_LOGIN`, default `davidbasilefilho`).
+- **Collaborators** with write access to this repository. GitHub is asked at sign-in and again when the answer is older than a minute. The lowest permission is `push` for a repository of a user and `maintain` for one of an organization. `DESIGNBENCH_MIN_PERMISSION` (`push`, `maintain` or `admin`) changes that.
+
+Anyone below that is forgotten at once, sessions included, and leaves no row in the database. Accounts are known by their id, so a login that someone else took over gives no access. Accounts are never linked by e-mail, and GitHub's tokens are stored encrypted. A write or a sign-in must come from the site itself. Without the GitHub credentials, sign-in is off and the site only reads.
 
 ### Deploying
 
-`.github/workflows/designbench.yml` builds the site for a pull request that touches it and applies the migrations to a scratch database, and deploys from protected `dev` only, in the GitHub environment `holyagent-designbench`. The deploy (`bun scripts/deploy.ts deploy` in the package) finds or creates the D1 database `designbench`, applies the migrations, deploys the Worker and sets the GitHub pair as Worker secrets. The environment holds only:
+`.github/workflows/designbench.yml` builds the site for pull requests that touch it, and deploys it from protected `dev` only. The deploy creates the D1 database `designbench` if needed, applies the migrations and publishes the Worker. The GitHub environment `holyagent-designbench` holds only:
 
 | Name                               | Kind     | Use                                               |
 | ---------------------------------- | -------- | ------------------------------------------------- |
@@ -535,6 +596,14 @@ The stack is TanStack Start on Vite with Nitro (`cloudflare_module`), Elysia for
 | `DESIGNBENCH_GITHUB_CLIENT_SECRET` | secret   | the GitHub OAuth app's client secret              |
 | `DESIGNBENCH_GITHUB_CLIENT_ID`     | variable | the GitHub OAuth app's client id                  |
 
-The OAuth app's callback URL is `https://designbench.holyagent.workers.dev/api/auth/callback/github`. There is no Better Auth secret to set: the Worker creates it on its first start (32 random bytes, `INSERT OR IGNORE` into the `auth_config` table of D1) and reads it back, so every isolate signs with the same value (a start that finds it only reads it). A deploy without the GitHub pair is valid; the site then reads but never writes.
+The OAuth app's callback is `https://designbench.holyagent.workers.dev/api/auth/callback/github`. You set no secret for Better Auth: the Worker makes one on its first start and keeps it in D1.
 
-To try the build offline, from `packages/designbench`: `bun run build`, `bun scripts/deploy.ts migrate-local`, then `bunx wrangler dev --local --config .output/server/wrangler.deploy.json --var DESIGNBENCH_GITHUB_CLIENT_ID:<id> --var DESIGNBENCH_GITHUB_CLIENT_SECRET:<secret> --var DESIGNBENCH_BASE_URL:http://localhost:8787`.
+To try it on your machine, in `packages/designbench`:
+
+```sh
+bun run build
+bun scripts/deploy.ts migrate-local
+bunx wrangler dev --local --config .output/server/wrangler.deploy.json --var DESIGNBENCH_GITHUB_CLIENT_ID:<id> --var DESIGNBENCH_GITHUB_CLIENT_SECRET:<secret> --var DESIGNBENCH_BASE_URL:http://localhost:8787
+```
+
+The site runs on TanStack Start, Elysia and Drizzle, on Cloudflare Workers and D1. Its data is also kept in your browser, so a later visit opens at once. After a change of the schema in `src/server/schema.ts`, `bunx drizzle-kit generate` writes the migration.
