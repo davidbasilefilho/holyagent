@@ -58,15 +58,7 @@ import { CONDITION_LABELS, VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
 import { scoreKey, scoreToStars } from "../shared/evaluation.ts"
 import type { NoteRow, Reply } from "../shared/evaluation.ts"
-import {
-  GROUPS,
-  HUMAN_GROUPS,
-  HUMAN_GROUP_IDS,
-  VERSUS,
-  VERSUS_LABELS,
-  groupById,
-  groupOf,
-} from "../shared/groups.ts"
+import { GROUPS, HUMAN_GROUPS, HUMAN_GROUP_IDS, VERSUS, VERSUS_LABELS } from "../shared/groups.ts"
 import type { Versus } from "../shared/groups.ts"
 import { ALL_WIDTHS, isTerminal, sizeOf } from "../shared/types.ts"
 
@@ -187,7 +179,7 @@ function EvaluatePage() {
   const index = asked === -1 ? limit : Math.min(asked, limit)
   const group = HUMAN_GROUPS[index] ?? GROUPS[0]
   const next = nextOpen(entries, EVALUATED, search.vision)
-  const annotating = annotatingAt === `${id}:${search.vision}:${group.id}`
+  const annotating = annotatingAt === `${id}:${search.vision}`
   // The banner over the design: where a reply waits to be placed, or the gestures for someone who
   // has annotating on and has never written a note.
   const banner =
@@ -301,12 +293,13 @@ function EvaluatePage() {
   }
 
   /**
-   * Turns annotating on or off for this group; off hands the design back untouched. Someone who
-   * cannot write may turn it on too, since a note is read from its pin.
+   * Turns annotating on or off for this vision, whatever the group in view; off hands the design
+   * back untouched. Someone who cannot write may turn it on too, since a note is read from its
+   * pin.
    */
   const annotate = (on: boolean) => {
     if (on && run === undefined) return
-    setAnnotatingAt(on ? `${id}:${search.vision}:${group.id}` : undefined)
+    setAnnotatingAt(on ? `${id}:${search.vision}` : undefined)
     if (on) return
     setNoteOpen(false)
     setSavedOpen(false)
@@ -884,7 +877,6 @@ function EvaluatePage() {
         open={noteOpen}
         draft={draft}
         anchor={anchor}
-        criterion={group.label}
         onSave={saveNote}
         onClose={closeNote}
       />
@@ -892,9 +884,6 @@ function EvaluatePage() {
         open={savedOpen}
         note={saved?.note}
         anchor={saved?.at}
-        criterion={
-          groupById(groupOf(saved?.note.criterion ?? "") ?? group.id)?.label ?? group.label
-        }
         canWrite={canWrite}
         onSave={(words) => {
           if (saved !== undefined) evaluator.editNote(saved.note.id, words)

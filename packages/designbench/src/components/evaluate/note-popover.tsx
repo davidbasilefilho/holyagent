@@ -132,7 +132,6 @@ export function NotePopover({
   open,
   draft,
   anchor,
-  criterion,
   onSave,
   onClose,
 }: {
@@ -140,7 +139,6 @@ export function NotePopover({
   /** The note being written; the last one stays while the form folds away. */
   readonly draft: NoteDraft | undefined
   readonly anchor: Anchor | undefined
-  readonly criterion: string
   readonly onSave: (note: string) => void
   readonly onClose: () => void
 }) {
@@ -154,7 +152,7 @@ export function NotePopover({
       {...(anchor === undefined ? {} : { anchor })}
       side="bottom"
       align="start"
-      title={`Note on ${criterion}`}
+      title="New note"
       className="w-[min(24rem,calc(100vw-1.5rem))]">
       <NoteForm
         subject={
@@ -233,7 +231,6 @@ export function SavedNotePopover({
   open,
   note,
   anchor,
-  criterion,
   canWrite,
   onSave,
   onRemove,
@@ -243,7 +240,6 @@ export function SavedNotePopover({
   /** The note opened; the last one stays while the popover folds away. */
   readonly note: NoteRow | undefined
   readonly anchor: Anchor | undefined
-  readonly criterion: string
   readonly canWrite: boolean
   readonly onSave: (note: string) => void
   readonly onRemove: () => void
@@ -258,7 +254,7 @@ export function SavedNotePopover({
       {...(anchor === undefined ? {} : { anchor })}
       side="bottom"
       align="start"
-      title={`Note on ${criterion}`}
+      title="Note"
       className="w-[min(24rem,calc(100vw-1.5rem))]">
       {note === undefined ? undefined : canWrite ? (
         <SavedNoteForm

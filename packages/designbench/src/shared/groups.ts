@@ -98,9 +98,12 @@ export const VERSUS_LABELS: Readonly<Record<Versus, string>> = {
   better: "Better",
 }
 
+/** What a person's note stores in place of a group: it counts for every group of its vision. */
+export const ALL_GROUPS = "all"
+
 /**
- * The group a criterion or a group id belongs to, or `undefined`: a note records the group it was
- * made under, and one saved before groups the criterion.
+ * The group a criterion or a group id belongs to, or `undefined` for anything else, such as a
+ * person's note, which counts for every group ({@link ALL_GROUPS}).
  */
 export const groupOf = (id: string): GroupId | undefined =>
   GROUPS.find((group) => group.id === id || (group.criteria as ReadonlyArray<string>).includes(id))

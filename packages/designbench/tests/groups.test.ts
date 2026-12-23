@@ -10,6 +10,7 @@ import {
   HUMAN_GROUPS,
   HUMAN_GROUP_IDS,
   VERSUS,
+  ALL_GROUPS,
   groupOf,
 } from "../src/shared/groups.ts"
 import { CRITERION_IDS } from "../src/shared/rubric.ts"
@@ -62,5 +63,6 @@ describe("the groups a person scores", () => {
     expect(groupOf("feel")).toBe("feel")
     expect(groupOf("layout")).toBe("arrangement")
     expect(groupOf("taste")).toBeUndefined()
+    expect(groupOf(ALL_GROUPS)).toBeUndefined()
   })
 })

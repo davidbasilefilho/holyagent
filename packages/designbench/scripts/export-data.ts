@@ -14,6 +14,7 @@ import {
 } from "../../../scripts/benchmark/schema.ts"
 import type { CaptureReport, Manifest } from "../../../scripts/benchmark/schema.ts"
 import {
+  ALL_GROUPS,
   criterionMean,
   decodeEvaluation,
   groupMean,
@@ -421,7 +422,9 @@ const exportRound = (
             note: entry.note,
           })
         }
-        vision.elementNotes.forEach((note, index) =>
+        for (const [index, note] of vision.elementNotes.entries()) {
+          // The schema refuses a judge's note on every group, which only a person writes.
+          if (note.criterion === ALL_GROUPS) continue
           judgeNotes.push({
             id: `${round}/${condition}/${vision.vision}/${note.id ?? `point-${index + 1}`}`,
             round,
@@ -437,8 +440,8 @@ const exportRound = (
             rank: note.rank ?? null,
             optional: note.optional ?? false,
             pattern: note.pattern ?? null,
-          }),
-        )
+          })
+        }
       }
     }
 
