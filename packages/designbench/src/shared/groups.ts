@@ -12,7 +12,9 @@ export interface Group {
   readonly label: string
   /** The judge's criteria the group spans, in the rubric's order. */
   readonly criteria: ReadonlyArray<string>
-  /** What counts in the group, in a sentence or two. */
+  /** What to look at, in the few words the scoring panel shows. */
+  readonly gist: string
+  /** What counts in the group, in a sentence or two, for a person who opens the detail. */
   readonly counts: string
   /** Set when only the judge scores the group: it needs the brief, which a person is not shown. */
   readonly judgeOnly?: true
@@ -24,6 +26,7 @@ export const GROUPS = [
     id: "look",
     label: "Look",
     criteria: ["design-system", "contrast"],
+    gist: "Palette, type, consistency, contrast",
     counts:
       "The visual system has character and suits the product (a palette and type with intent, not a default look), every element on the page looks like part of one family (one set of colours with none out of place, matching type, shapes, buttons and dialogs), and text and controls stay readable against what they sit on.",
   },
@@ -31,6 +34,7 @@ export const GROUPS = [
     id: "arrangement",
     label: "Layout",
     criteria: ["composition", "layout", "spacing", "hierarchy", "placement", "density"],
+    gist: "Order, alignment, spacing, sizes, density",
     counts:
       "Where things go: one clear focal point and a reading order that follows the task, aligned edges, even spacing, an obvious ranking of what matters, controls sized and placed where you need them, and a density that fits the job: one desktop screen shows much of the task, with small gaps between and around items (no tall gaps between rows or sections, no oversized padding, no empty band below the content), whatever the page is about.",
   },
@@ -38,6 +42,7 @@ export const GROUPS = [
     id: "adapts",
     label: "Adapts",
     criteria: ["responsiveness", "accessibility"],
+    gist: "Every screen size, keyboard alone",
     counts:
       "It holds up at every screen size you try, and you can do everything with the keyboard alone, always seeing where the focus is.",
   },
@@ -45,6 +50,7 @@ export const GROUPS = [
     id: "feel",
     label: "Feel",
     criteria: ["interactivity", "motion", "data-feedback"],
+    gist: "Hover, focus, press, motion, feedback",
     counts:
       "How it responds: controls react when you hover, focus and press them, motion explains a change without getting in the way (a page or route that loads enters with a short transition), and what you change shows at once, with progress and errors when they apply.",
   },
@@ -53,6 +59,7 @@ export const GROUPS = [
     label: "Brief",
     criteria: ["brief-fit", "distinctness"],
     judgeOnly: true,
+    gist: "Fit to the brief, point of view",
     counts:
       "It is the product the brief asked for, with a point of view of its own rather than a generic one.",
   },
@@ -91,9 +98,12 @@ export const VERSUS_LABELS: Readonly<Record<Versus, string>> = {
   better: "Better",
 }
 
+/** What a person's note stores in place of a group: it counts for every group of its vision. */
+export const ALL_GROUPS = "all"
+
 /**
- * The group a criterion or a group id belongs to, or `undefined`: a note records the group it was
- * made under, and one saved before groups the criterion.
+ * The group a criterion or a group id belongs to, or `undefined` for anything else, such as a
+ * person's note, which counts for every group ({@link ALL_GROUPS}).
  */
 export const groupOf = (id: string): GroupId | undefined =>
   GROUPS.find((group) => group.id === id || (group.criteria as ReadonlyArray<string>).includes(id))

@@ -61,10 +61,18 @@ describe("switching annotating on and off", () => {
     expect(isFromFrame({ channel: CHANNEL, type: "annotate", on: true })).toBe(false)
   })
 
-  test("the design tells the page which note's pin was clicked, by a note id and nothing else", () => {
-    expect(isFromFrame({ channel: CHANNEL, type: "pin", id: "n1" })).toBe(true)
-    expect(isFromFrame({ channel: CHANNEL, type: "pin" })).toBe(false)
-    expect(isFromFrame({ channel: CHANNEL, type: "pin", id: 1 })).toBe(false)
+  test("the page sends the scale it draws the design at, as a positive number", () => {
+    expect(isToFrame({ channel: CHANNEL, type: "scale", scale: 0.67 })).toBe(true)
+    expect(isToFrame({ channel: CHANNEL, type: "scale", scale: 0 })).toBe(false)
+    expect(isToFrame({ channel: CHANNEL, type: "scale" })).toBe(false)
+  })
+
+  test("the design tells the page which note's pin was clicked and where, by a note id and a point", () => {
+    const anchor = { x: 1, y: 2 }
+    expect(isFromFrame({ channel: CHANNEL, type: "pin", id: "n1", anchor })).toBe(true)
+    expect(isFromFrame({ channel: CHANNEL, type: "pin", id: "n1" })).toBe(false)
+    expect(isFromFrame({ channel: CHANNEL, type: "pin", anchor })).toBe(false)
+    expect(isFromFrame({ channel: CHANNEL, type: "pin", id: 1, anchor })).toBe(false)
     expect(isToFrame({ channel: CHANNEL, type: "pin", id: "n1" })).toBe(false)
   })
 })
