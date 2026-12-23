@@ -258,6 +258,22 @@ describe("exportRound", () => {
     })
   })
 
+  test("keeps the source and the site of a baseline reused from a committed round", async () => {
+    await withFolder(async (dir) => {
+      const run = join(dir, "out", "r", "baseline-web-r1")
+      await put(join(run, "manifest.json"), JSON.stringify(aManifest("baseline", { round: "r" })))
+      await put(join(run, "source", "app", "page.tsx"), "export default 1\n")
+      await put(join(run, "site", "index.html"), "<p>built</p>\n")
+      const to = join(dir, "rounds")
+      await Effect.runPromise(exportRound(join(dir, "out"), "r", to, true))
+      const copied = join(to, "r", "baseline")
+      expect(await readFile(join(copied, "source", "app", "page.tsx"), "utf8")).toBe(
+        "export default 1\n",
+      )
+      expect(await readFile(join(copied, "site", "index.html"), "utf8")).toBe("<p>built</p>\n")
+    })
+  })
+
   test("copies scores as they are when the kit recorded no commit", async () => {
     await withFolder(async (dir) => {
       const judge = join(dir, "out", "r", "judge")

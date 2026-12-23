@@ -1,0 +1,42 @@
+.home {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12vh 24px 48px;
+  color: #16213a;
+  line-height: 1.5;
+}
+
+.home h1 {
+  margin: 0;
+  font-size: 56px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.home p {
+  margin: 0;
+  color: #4b566d;
+}
+
+.home ul {
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home li {
+  padding: 16px 0;
+  border-top: 1px solid #d5dbe6;
+}
+
+.home a {
+  color: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+.home a:focus-visible {
+  outline: 3px solid #16213a;
+  outline-offset: 4px;
+}

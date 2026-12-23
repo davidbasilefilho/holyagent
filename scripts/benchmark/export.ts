@@ -39,8 +39,12 @@ const RUN_FILES = [
   TELEMETRY_FILE,
 ]
 
-/** The folders of a run folder that the committed copy keeps whole. */
-const RUN_FOLDERS = [CAPTURES_DIR, TELEMETRY_DIR]
+/**
+ * The folders of a run folder that the committed copy keeps whole. A run has its own `source` and
+ * `site` only when it was reused from a committed round, which keeps no workspace to take them
+ * from.
+ */
+const RUN_FOLDERS = [CAPTURES_DIR, TELEMETRY_DIR, "source", "site"]
 
 /** The session's HolyAgent state folder, which no tracked path of the repository may sit under. */
 const HOLYAGENT_STATE_DIR = ".holyagent"
