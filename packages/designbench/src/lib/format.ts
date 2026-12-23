@@ -1,7 +1,3 @@
-/** A score on the 0 to 1000 scale, as the viewer shows it. */
-export const formatScore = (score: number | null | undefined): string =>
-  score === null || score === undefined ? "none" : String(Math.round(score))
-
 /** A signed difference of two scores, with a real minus sign. */
 export const formatDelta = (delta: number): string => {
   if (delta === 0) return "0"

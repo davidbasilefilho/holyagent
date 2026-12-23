@@ -301,16 +301,6 @@ tr.press:active:not(:disabled, [aria-disabled="true"], [data-disabled]) {
     transform: scaleX(0);
   }
 }
-.rise-in {
-  animation: rise-in var(--dur-4) var(--ease-out) both;
-}
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-
 .shimmer {
   background: linear-gradient(
     90deg,
@@ -466,7 +456,6 @@ html[data-step="back"]::view-transition-new(.vt-step) {
     transition-property: none;
   }
   .fill-in,
-  .rise-in,
   .shimmer {
     animation: none;
   }

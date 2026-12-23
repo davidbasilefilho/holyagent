@@ -11,8 +11,6 @@ export const GO_MINIMAX_STRONG = "minimax-m4"
 export const GO_MINIMAX_FLASH = "minimax-m3.1-flash"
 /** GLM-5.4 as OpenCode Go names it: the strong model of the reviewers, a second model family. */
 export const GO_GLM_STRONG = "glm-5.4"
-/** GLM-5.3-Flash as OpenCode Go names it. */
-export const GO_GLM_FLASH = "glm-5.3-flash"
 
 /** The levels one OpenCode Go model takes: MiniMax's four, or the two GLM takes. */
 export const openCodeGoThinking = (model: string): ReadonlyArray<Thinking> =>
