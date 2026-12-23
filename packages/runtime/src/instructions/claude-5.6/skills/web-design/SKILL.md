@@ -45,15 +45,15 @@ Rules for the UI and UX of pages and web apps, judged on what renders: the visua
 - Focus is visible on every interactive element in a keyboard traversal. An outline is never removed without a visible replacement.
 - Hover and selected states are drawn inside the control's bounds: the fill and the selected indicator share the control's edge, with no border, ring or underline outside it, and where the control has no fill at rest the indicator neither runs past the control toward its container's ends nor curves round the corners of a shape nobody sees. A tooltip sits clear of its control, with a gap, and never touches its edge or a border. The focus ring is the exception, an outline by design offset outside. Symptom: a border outside a hovered or selected control, a tab indicator curving at both ends over the page, a tooltip pressed against a border.
 - Forms accept paste, use the input type and autofill hint that fit each field, and never block the user. (behavior check)
-- After a failed submit, each error sits inline beside its field and focus moves to the first one. Capture that frame.
-- A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content. (behavior check)
+- A dialog that asks for input opens with the keyboard focus in its first field, not on its close button, where Enter would close it. After a failed submit, each error sits inline beside its field and focus moves to the first one. Capture that frame.
+- A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content. The placing mode ends, with its bar and preview, as soon as its item is placed, completed or removed. (behavior check)
 - Pointer targets are at least 24 by 24 px, including shapes on charts and dials; where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px, the fingertip size that Apple's guidelines and WCAG 2.5.5 set. Grow the hit area, not the drawing. (behavior check)
 
 ### Content edge cases
 
 - Truncation, long words, an empty state and very long content render without overflow, overlap or a broken layout.
 - On a phone, fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it. Symptom: a title or control under a bar or tray mid-scroll.
-- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list. Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge. A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title.
+- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list. Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge. A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title. A toast appears where it covers no control the person needs next, at every width. Symptom: a "Task added" toast over the Start button.
 - State that should survive a reload or a share lives in the URL: reload and open the copied URL fresh, and the same view returns. (behavior check)
 
 ### Motion

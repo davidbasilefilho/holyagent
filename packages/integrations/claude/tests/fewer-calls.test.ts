@@ -163,4 +163,16 @@ describe("the approved cuts", () => {
       "Librarian.lookup for one fact or Librarian.research for several sources",
     ])
   })
+
+  test("the hover check covers one element of each kind of control", () => {
+    states("skills/web-design/SKILL.md", ["One element of each kind of control is enough"])
+  })
+
+  test("a dialog opens on its first field, a toast covers no needed control and placing ends with its item", () => {
+    states("skills/web-design/SKILL.md", [
+      "opens with the keyboard focus in its first field, not on its close button",
+      "A toast appears where it covers no control the person needs next, at every width",
+      "The placing mode ends, with its bar and preview, as soon as its item is placed, completed or removed",
+    ])
+  })
 })
