@@ -110,7 +110,7 @@ describe("the saved notes on a terminal frame", () => {
           ],
           draft: undefined,
           annotating,
-          onArea: () => undefined,
+          onPick: () => undefined,
           onPin: () => undefined,
         }),
       ),
@@ -130,17 +130,16 @@ describe("the saved notes on a terminal frame", () => {
 describe("the hints on the evaluate page", () => {
   test("keep the web wording for a web design", () => {
     const hints = evaluationHints("web")
-    expect(hints.notes).toBe("Drag to note an area, hold to note an element")
-    expect(hints.awaiting).toBe("Drag or hold on the design where the answer belongs")
+    expect(hints.notes).toBe("Click to note an element, drag to note an area")
+    expect(hints.awaiting).toBe("Click or drag on the design where the answer belongs")
   })
 
-  test("name no web-only gesture for a terminal frame, and say how to reach a region", () => {
+  test("name no component for a terminal frame, which has none", () => {
     const hints = evaluationHints("tui")
     for (const text of Object.values(hints)) {
-      expect(text).not.toMatch(/hold on|pointer|under the|design|page/i)
+      expect(text).not.toMatch(/element|design|page/i)
     }
     expect(hints.notes).toMatch(/frame/i)
-    expect(hints.notes).toMatch(/alt/i)
     expect(hints.awaiting).toMatch(/frame/i)
   })
 })

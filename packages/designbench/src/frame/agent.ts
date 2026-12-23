@@ -4,7 +4,6 @@
 import {
   CHANNEL,
   DRAG_PX,
-  drawsAreaOnDrag,
   HIT_SLACK,
   HOLD_MS,
   isToFrame,
@@ -14,7 +13,6 @@ import {
   near,
   patternOf,
   picksOnMenu,
-  picksOnRelease,
   PIN_PX,
   SECONDARY,
 } from "./protocol.ts"
@@ -190,8 +188,6 @@ const isIcon = (svg: Element): boolean => {
 
 const INTERACTIVE =
   "a,button,input,select,textarea,label,summary,[role=button],[role=tab],[role=link]"
-// What keeps its own drag: a press that starts here and moves is the design's, not an area.
-const OWN_DRAG = `${INTERACTIVE},[draggable=true],[role=slider],[contenteditable=true],canvas,video,audio,iframe`
 
 /**
  * The component a pointer is over: an inline run of text or a piece of an icon stands for its
@@ -360,30 +356,37 @@ const pickOf = (element: Element | null, x: number, y: number): Pick => {
 }
 
 // ---- Gestures ----
-// A quick press, click or scroll uses the design. Pressing and dragging with a mouse or a pen draws
-// an area at once, unless the press began on a control or something draggable, whose own drag it
-// keeps. Holding a press arms it (a ring closes in on the pointer while it counts): released in
-// place it picks the component under it, or the whole page on empty space; moved, it draws an area,
-// which is how a finger draws one. The right button needs no hold and keeps no drag of the design's:
-// moved it draws an area from anywhere, released in place it picks at once, and the browser's menu
-// stays shut. Alt arms a press at once, and Alt+Enter picks the focused element from the keyboard.
+// While annotating, a press never reaches the design: a click notes the component under it (or the
+// whole page on empty space) and a drag draws an area from wherever it starts, with either button of
+// a mouse or a pen. A finger that moves scrolls, so it taps to note a component and holds before it
+// draws (a ring closes in on it while the hold counts). Alt+Enter picks the focused element from the
+// keyboard.
 
 interface Press {
   readonly id: number
-  readonly button: number
   readonly pointerType: string
   readonly x: number
   readonly y: number
-  readonly target: EventTarget | null
-  /** The component the press began on, which a hold or a right click picks. */
+  /** The component the press began on, which a click picks. */
   readonly component: Element | null
+  /** Whether moving draws an area: at once for a mouse or a pen, after a hold for a finger. */
   armed: boolean
   dragged: boolean
   timers: ReadonlyArray<number>
 }
 
 let press: Press | null = null
-let swallowClick = false
+
+// While annotating, every pointer shows the crosshair, a control's included, and no text is
+// selected, so it is plain that the design is not being used.
+const notingStyle = new CSSStyleSheet()
+notingStyle.replaceSync(
+  "* { cursor: crosshair !important; user-select: none !important; -webkit-touch-callout: none !important; }",
+)
+const styleNoting = (on: boolean) => {
+  const others = document.adoptedStyleSheets.filter((sheet) => sheet !== notingStyle)
+  document.adoptedStyleSheets = on ? [...others, notingStyle] : others
+}
 
 const areaBetween = (from: { x: number; y: number }, to: { x: number; y: number }): Box => ({
   x: Math.round(Math.min(from.x, to.x) + window.scrollX),
@@ -423,18 +426,19 @@ const preview = () => {
   })
 }
 
-const arm = (started: Press) => {
-  started.armed = true
-  if (ring !== null) ring.className = "ring armed"
-  window.getSelection()?.removeAllRanges()
-  document.documentElement.style.userSelect = "none"
-  document.documentElement.style.cursor = "crosshair"
-  // Keep the events coming when the pointer leaves the design, so the release is never lost.
+/** Keeps a press's events coming when the pointer leaves the design, so its release is never lost. */
+const capture = (started: Press) => {
   try {
     document.documentElement.setPointerCapture(started.id)
   } catch {
     // The pointer may be gone already; the release then ends the press as it always does.
   }
+}
+
+const arm = (started: Press) => {
+  started.armed = true
+  if (ring !== null) ring.className = "ring armed"
+  capture(started)
   showTarget(started.component)
 }
 
@@ -442,8 +446,6 @@ const settle = () => {
   for (const timer of press?.timers ?? []) window.clearTimeout(timer)
   press = null
   hideRing()
-  document.documentElement.style.userSelect = ""
-  document.documentElement.style.cursor = ""
 }
 
 /** Whether an event is on the overlay's own pins, which are the script's and not the design's. */
@@ -456,40 +458,42 @@ const pick = (value: Pick) => {
   send({ type: "pick", pick: value })
 }
 
+/** Keeps an event from the design, with what the browser would do for it. */
+const keep = (event: Event) => {
+  event.preventDefault()
+  event.stopPropagation()
+}
+
 window.addEventListener(
   "pointerdown",
   (event) => {
     if ((event.button !== 0 && event.button !== SECONDARY) || !noting || onLayer(event)) return
+    keep(event)
+    if (press !== null) return
     if (holding) {
       holding = false
       hideBox()
     }
+    const finger = event.pointerType === "touch"
     const started: Press = {
       id: event.pointerId,
-      button: event.button,
       pointerType: event.pointerType,
       x: event.clientX,
       y: event.clientY,
-      target: event.target,
       component: componentAtPoint(event.clientX, event.clientY),
-      armed: false,
+      armed: !finger,
       dragged: false,
       timers: [],
     }
     press = started
-    if (event.altKey) {
-      event.preventDefault()
-      arm(started)
-      return
-    }
-    // The right button picks or draws from its own release or drag, so nothing waits for a hold.
-    if (event.button === SECONDARY) return
+    showTarget(started.component)
+    if (!finger) return
     started.timers = [
       window.setTimeout(() => {
-        if (press === started && !started.dragged) showRing(started.x, started.y)
+        if (press === started) showRing(started.x, started.y)
       }, RING_DELAY_MS),
       window.setTimeout(() => {
-        if (press === started && !started.dragged) arm(started)
+        if (press === started) arm(started)
       }, HOLD_MS),
     ]
   },
@@ -500,20 +504,19 @@ window.addEventListener(
   "pointermove",
   (event) => {
     if (press !== null && press.id === event.pointerId) {
+      event.stopPropagation()
       const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y) > DRAG_PX
       if (!press.armed) {
+        // A finger that moves before the hold completes is scrolling.
         if (!moved) return
-        // Moving before the hold completes draws an area for a mouse or a pen. For a finger, a
-        // control or something draggable it is a scroll or a drag of the design's own.
-        const own = press.target instanceof Element && press.target.closest(OWN_DRAG) !== null
-        if (!drawsAreaOnDrag(press.pointerType, own, press.button)) {
-          settle()
-          return
-        }
-        for (const timer of press.timers) window.clearTimeout(timer)
-        arm(press)
+        settle()
+        hideBox()
+        return
       }
-      if (moved) press.dragged = true
+      if (moved && !press.dragged) {
+        press.dragged = true
+        capture(press)
+      }
       event.preventDefault()
       if (press.dragged) showBox(areaBetween(press, { x: event.clientX, y: event.clientY }), "Area")
       return
@@ -546,13 +549,25 @@ window.addEventListener(
   { capture: true, passive: false },
 )
 
-// An image or a link must not start its native drag, nor text start a selection, while an area is
-// being drawn.
-for (const name of ["dragstart", "selectstart"] as const)
+// What a press starts in the browser or in the design (its focus, its native drag, a selection, the
+// clicks that follow it) is kept from it while annotating. A click made from the keyboard has no
+// count and still works the control in focus.
+for (const name of [
+  "mousedown",
+  "mouseup",
+  "dragstart",
+  "selectstart",
+  "click",
+  "dblclick",
+  "auxclick",
+] as const)
   window.addEventListener(
     name,
     (event) => {
-      if (press?.armed === true) event.preventDefault()
+      if (!noting || onLayer(event)) return
+      if (event.type === "click" && event instanceof MouseEvent && event.detail === 0) return
+      keep(event)
+      event.stopImmediatePropagation()
     },
     { capture: true },
   )
@@ -563,11 +578,7 @@ window.addEventListener(
     const ended = press
     if (ended === null || ended.id !== event.pointerId) return
     settle()
-    if (!picksOnRelease(ended.button, ended.armed)) return
-    event.preventDefault()
-    event.stopPropagation()
-    // Only the left button is followed by a click, which must not reach the design.
-    swallowClick = ended.button !== SECONDARY
+    keep(event)
     pick(
       ended.dragged
         ? {
@@ -583,18 +594,14 @@ window.addEventListener(
 )
 
 window.addEventListener("pointercancel", () => {
-  if (noting && press?.armed !== true) settle()
+  if (press === null) return
+  settle()
+  hideBox()
 })
 
 window.addEventListener(
   "click",
   (event) => {
-    if (swallowClick) {
-      swallowClick = false
-      event.preventDefault()
-      event.stopPropagation()
-      return
-    }
     // A link inside the design that starts at the root stays inside this design's own copy.
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null
     const href = link?.getAttribute("href") ?? ""
@@ -613,16 +620,17 @@ window.addEventListener(
   { capture: true },
 )
 
-// The browser's menu never opens on the design. A right button already picked or drew from its own
-// press and release, so its menu request (sent on the press or on the release, by platform) only
-// has to be suppressed. A finger's long press, the menu key and Ctrl+click on macOS (a left press
-// the browser reports as a menu request) pick what is under them here, at once.
+// No menu opens on the design while annotating, the browser's or its own. A press picks or draws from
+// its own release, so its menu request (sent on the press or on the release, by platform) is only
+// kept from the design. A finger's long press, the menu key and Ctrl+click on macOS (a left press the
+// browser reports as a menu request) pick what is under them here, at once.
 window.addEventListener(
   "contextmenu",
   (event) => {
     if (!noting) return
-    event.preventDefault()
-    if (onLayer(event) || !picksOnMenu(event.button) || press?.armed === true) return
+    keep(event)
+    if (onLayer(event) || !picksOnMenu(event.button)) return
+    if (press?.pointerType === "touch" && press.armed) return
     settle()
     pick(pickOf(componentAtPoint(event.clientX, event.clientY), event.clientX, event.clientY))
   },
@@ -636,7 +644,6 @@ window.addEventListener("keydown", (event) => {
     hideBox()
     send({ type: "escape" })
   }
-  if (event.key === "Alt") document.documentElement.style.cursor = "crosshair"
   if (event.key === "Enter" && event.altKey) {
     const focused = document.activeElement
     event.preventDefault()
@@ -647,9 +654,6 @@ window.addEventListener("keydown", (event) => {
     const rect = focused.getBoundingClientRect()
     pick(pickOf(componentAt(focused), rect.left + rect.width / 2, rect.bottom))
   }
-})
-window.addEventListener("keyup", (event) => {
-  if (noting && event.key === "Alt") document.documentElement.style.cursor = ""
 })
 
 // ---- Saved notes ----
@@ -724,11 +728,11 @@ window.addEventListener("message", (event) => {
     annotating = message.on
     noting = message.on && message.reading !== true
     marksLayer?.classList.toggle("on", annotating)
+    styleNoting(noting)
     drawMarks()
     if (!noting) {
-      // Hand the design back as it was: no pick waits, no press counts, no crosshair stays.
+      // Hand the design back as it was: no pick waits and no press counts.
       holding = false
-      swallowClick = false
       settle()
       hideBox()
     }
