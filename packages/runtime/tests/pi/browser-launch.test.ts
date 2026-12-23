@@ -652,16 +652,19 @@ describe("the real machine", () => {
     })
 
     test("on Windows the whole tree is killed at once, without asking first or waiting out the grace", async () => {
-      const killed: Array<unknown> = []
+      // What happened, in order. Reading `exited` is the wait; a clock would measure the runner.
+      const steps: Array<unknown> = []
       const kill = spyOn(process, "kill")
-      const started = performance.now()
       try {
         await Effect.runPromise(
           stopGroup(
             {
               pid: 999_999,
-              kill: (signal) => void killed.push(signal),
-              exited: Promise.resolve(0),
+              kill: (signal) => void steps.push(signal),
+              get exited() {
+                steps.push("wait")
+                return Promise.resolve(0)
+              },
               exitCode: null,
             },
             "win32",
@@ -671,8 +674,7 @@ describe("the real machine", () => {
       } finally {
         kill.mockRestore()
       }
-      expect(killed).toEqual(["SIGKILL"])
-      expect(performance.now() - started).toBeLessThan(2_000)
+      expect(steps).toEqual(["SIGKILL", "wait"])
     })
 
     test("on Windows a child that exited already is not killed, since its pid may belong to another process by now", async () => {
