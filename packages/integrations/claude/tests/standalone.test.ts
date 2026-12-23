@@ -250,7 +250,7 @@ describe("standaloneSkillFiles", () => {
     const hillclimb = (files: ReadonlyArray<{ path: string; content: string }>) =>
       files.find(({ path }) => path === "hillclimb/SKILL.md")?.content ?? ""
     expect(hillclimb(await owned)).toContain("intent baseline")
-    expect(hillclimb(await owned)).toContain("AskUserQuestion")
+    expect(hillclimb(await owned)).toContain("--assumption")
     expect(hillclimb(standalone)).not.toContain("intent baseline")
     expect(hillclimb(standalone)).not.toContain("AskUserQuestion")
   })

@@ -73,7 +73,7 @@ describe.each(FAMILIES)("the standalone skills of %s", (family) => {
       files.find(({ path }) => path === "hillclimb/SKILL.md")?.content ?? ""
     expect(hillclimb(holyagent)).toContain("`intent baseline`")
     expect(hillclimb(holyagent)).toContain("--criterion")
-    expect(hillclimb(holyagent)).toMatch(/AskUserQuestion|ask_user_question|native question tool/)
+    expect(hillclimb(holyagent)).toContain("--assumption")
     for (const word of [
       "intent",
       "Assignment",
