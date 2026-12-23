@@ -113,7 +113,7 @@ The runs go one after another. Installed packages are shared through a cache tha
 
 | Type      | What the agent builds                                                                                                                                            | Prompt            | Starter      | Rubric and judge prompt          | HolyAgent skill            | Captured as                                                                                                                                                             |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------ | -------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web`     | A Next.js static export with five routes                                                                                                                         | `tide-v3`         | `web-v3`     | `web-v6`, `judge-web-v8`         | `holyagent:web-design`     | Screenshots at 375, 768 and 1280 px and a browser video ([web capture](#web-capture))                                                                                   |
+| `web`     | A Next.js static export with five routes                                                                                                                         | `tide-v3`         | `web-v3`     | `web-v7`, `judge-web-v9`         | `holyagent:web-design`     | Screenshots at 375, 768 and 1280 px and a browser video ([web capture](#web-capture))                                                                                   |
 | `tui`     | An OpenTUI app with Solid, five visions chosen by an argument, replayed in the results app in Geist Mono                                                         | `tide-tui-v2`     | `tui-v1`     | `tui-v2`, `judge-tui-v4`         | `holyagent:tui-design`     | Frames as text and per-cell styles at 80x24, 120x40 and 160x50, pictures of them and a replayed video ([terminal capture](#terminal-capture))                           |
 | `desktop` | An Electron app (React with the React Compiler, Base UI and Tabler Icons), five visions chosen by an argument, in a sandboxed window with a typed preload bridge | `tide-desktop-v2` | `desktop-v1` | `desktop-v2`, `judge-desktop-v4` | `holyagent:desktop-design` | Pictures of the window at 800x600, 1280x800 and 1680x1050, pictures of the key steps of a scripted interaction and its recordings ([desktop capture](#desktop-capture)) |
 
@@ -323,10 +323,13 @@ Each vision gets a score from 0 to 1000 and one line of evidence in five groups:
 
 The groups are defined in `GROUPS` in `scripts/benchmark/scores.ts`. The rubric gives the judge anchors at 0, 500 and 1000 for each criterion. A run's score is the mean over its 15 criteria and five visions, where each criterion takes the score of its group. So Layout counts six times, Feel three, and the others twice.
 
-New rounds use the rubrics `web-v6`, `tui-v2` and `desktop-v2`. On the web that means:
+New rounds use the rubrics `web-v7`, `tui-v2` and `desktop-v2`. On the web that means:
 
 - **The whole scale is used.** A group that fails a person scores 100 to 300, and one with no visible defect 900 to 1000.
 - **Layout is judged at 1280 px, on how much of the task one screen shows.** Tall gaps, oversized padding and an empty band below the content score 100 to 300, whatever the brief says. An empty area beside a dense, well-filled panel costs only about 50 to 100. The first view at 1440 by 900 is the second check. A short empty band under a screen that is otherwise full costs about 50.
+- **Layout is judged on the phone too.** The weaker of the 375 px and 1280 px views decides the score. What matters now far down the page, stretched buttons and two rows of buttons for one item are defects.
+- **Nothing scrolls sideways as a whole.** A page that does holds Adapts at 500 or below.
+- **Scrolling is judged as something felt.** The judge scrolls every view and panel, by wheel and by touch, and drags an item past an edge.
 - **Actions look like actions.** An item's actions are buttons beside it, not words that read as links or a menu far from it.
 - **Adapts counts the scrolling.** At 375 px the judge counts how many phone screens lie between the main parts of a view. Tabs, a menu or a sheet that keeps them a tap apart is an answer. A page of three screens or more stacked in one column loses 150 to 250.
 - **Look needs character.** A consistent but lifeless system does not pass 500, and a color outside the vision's own set is a defect. A selected tab does not outshine the main action, the palette can tell the kinds of item apart, and an icon says what it stands for.
@@ -348,6 +351,8 @@ The web rubric changed after the maintainer and the judge parted on round `2026-
 The cells behind each change are in `benchmark/rounds/2026-12-web-4/rejudge-web-v3/` and `rejudge-web-v4/`. `judge-tui-v4` and `judge-desktop-v4` made the same last change.
 
 `web-v6` with `judge-web-v8` came from the maintainer's evaluation of `2026-12-web-10-r2`. The judge on `web-v5` agreed with it in 18 of 20 cells, but two leads pointed opposite ways, and the notes named things the judge had not looked at. The new version keeps the criteria, groups and anchors. It rewords placement and responsiveness and adds the points above on actions, scrolling, tabs, icons and springs. A first pass agreed in 19 of 20 cells. The one left was vision 2 Layout, where the person gave 800 and the judge 550 for an empty band of 130 px.
+
+`web-v7` with `judge-web-v9` came from the maintainer's grades of `2026-12-web-11-r1`. The judge gave Layout 850 and 950 in visions 2 and 4, and the maintainer 400 and 500, because the judge scored it on the desktop only. It had also seen a sideways scroll bar and taken little for it. The new version keeps the criteria and groups, rewords responsiveness and adds the three points above on the phone, sideways scrolling and how a view scrolls.
 
 **Do not compare absolute means between rounds with different rubrics.** The scale moved. Compare each round's gap, verdict and rankings.
 

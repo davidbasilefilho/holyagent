@@ -15,18 +15,11 @@ const sectionOf = (text: string, id: string) =>
 const section = (id: string) => sectionOf(rubric, id)
 
 describe("the web-v6 rubric", () => {
-  test("is the web type's current rubric, scored by group, with the same 15 ids and the earlier ones kept", () => {
-    expect(web.rubric.version).toBe("web-v6")
-    expect(web.rubric.scoredBy).toBe("group")
-    expect(web.rubric.criteria).toBe(CRITERIA_V6)
-    expect(web.rubric.render(GROUPS)).toBe(rubric)
-    expect(web.earlierRubrics.map((earlier) => earlier.version)).toEqual([
-      "web-v5",
-      "web-v4",
-      "web-v3",
-      "web-v2",
-      "web-v1",
-    ])
+  test("is kept for the rounds it scored, by group, with the same 15 ids", () => {
+    const kept = web.earlierRubrics.find((earlier) => earlier.version === "web-v6")
+    expect(kept?.scoredBy).toBe("group")
+    expect(kept?.criteria).toBe(CRITERIA_V6)
+    expect(kept?.render(GROUPS)).toBe(rubric)
     expect(CRITERIA_V6.map((criterion) => criterion.id)).toEqual([...CRITERION_IDS])
   })
 
@@ -63,8 +56,7 @@ describe("the web-v6 rubric", () => {
 })
 
 describe("the judge-web-v8 prompt", () => {
-  test("is the web type's judge prompt, pinned with its own hash, and embeds the web-v6 render verbatim", async () => {
-    expect(web.judgePromptVersion).toBe("judge-web-v8")
+  test("is pinned with its own hash, and embeds the web-v6 render verbatim", async () => {
     const prompt = await Effect.runPromise(loadPrompt("judge-web-v8"))
     expect(prompt.hash).toBe(PINNED_HASHES["judge-web-v8"] ?? "")
     expect(prompt.text).toContain(rubric)
