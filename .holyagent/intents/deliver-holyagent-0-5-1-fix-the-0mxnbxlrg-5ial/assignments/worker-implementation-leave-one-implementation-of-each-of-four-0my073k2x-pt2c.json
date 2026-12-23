@@ -9,7 +9,7 @@
   },
   "slug": "leave-one-implementation-of-each-of-four",
   "objective": "Leave one implementation of each of four things this repository implements several times: comparing versions, killing a process tree, writing a file atomically, and sending a GitHub REST request, with behavior unchanged for every caller.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Version comparison: compareVersions in packages/runtime/src/hooks/version-notice.ts repeats nodeSemverOrder in packages/core/src/platform/data.ts; semverOrder there already serves Bun and Node. Smaller comparators: scripts/bump-version.ts, scripts/benchmark/judge-kit.ts, scripts/dependency-pins.ts",
     "Process tree kill: packages/core/src/state/tree.ts, packages/core/src/setup/ctx7-anonymous.ts, packages/integrations/pi/src/bash.ts; the base is packages/core/src/state/process.ts",
@@ -69,7 +69,49 @@
     "tier": "default",
     "kind": "writer",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-23T13:55:32.841Z"
+    "startedAt": "2026-12-23T13:55:32.841Z",
+    "finishedAt": "2026-12-23T14:26:41.139Z"
+  },
+  "result": "result: Four consolidations done, reviewed by the root and pushed as #459.\nchanged: see #459\nchecks: 1311 targeted tests pass\nblockers: none\nquestions: none\nnotes: three small script comparisons stay apart\nevidence:\n1: diff read by the root; reasons for the three kept copies in the PR\n2: existing tests pass unchanged; 500,000 pairs of versions order the same\n3: process, files, version-order and github-request tests\n4: type check, lint, format and build pass; source lines net -62\nchanged paths: #459\ntest output of the targeted runs: 1310 pass before the lint line, 9 of 9 after\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Diff read, tests pass",
+    "criteria": [
+      {
+        "criterion": "One version comparison, one process tree kill, one atomic write and one GitHub request helper serve every caller named in the scope, or the report gives the concrete behavior that keeps a copy apart",
+        "support": "diff read by the root; reasons for the three kept copies in the PR"
+      },
+      {
+        "criterion": "Behavior is unchanged: text that is not a version compares as 0 and the length cap stays, the Windows taskkill path stays absolute, pid 0 and 1 are never signalled, and every existing test of these paths passes without being weakened",
+        "support": "existing tests pass unchanged; 500,000 pairs of versions order the same"
+      },
+      {
+        "criterion": "Each shared helper has a test that calls it directly for its edge cases, where none exists yet",
+        "support": "process, files, version-order and github-request tests"
+      },
+      {
+        "criterion": "Type check, lint, format and build pass, the diff holds only this consolidation and its generated output, and source lines go down overall",
+        "support": "type check, lint, format and build pass; source lines net -62"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "changed paths",
+        "support": "#459"
+      },
+      {
+        "label": "test output of the targeted runs",
+        "support": "1310 pass before the lint line, 9 of 9 after"
+      }
+    ]
+  },
+  "usage": {
+    "input": 52,
+    "cacheRead": 4779387,
+    "cacheWrite": 278350,
+    "output": 61593,
+    "calls": 26,
+    "apiEquivalentUsd": 4.414745
   },
   "createdAt": "2026-12-23T13:55:32.841Z"
 }
