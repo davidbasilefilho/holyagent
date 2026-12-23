@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "PRs #445 and #446 merged. Round web-10 judged: HolyAgent 870 at $12.92, baseline 737 at $10.60 (web-9: 858 at $10.71, 794). #447 revised to cut repeated checks; round web-11 measures head cd13be0b1 and #447 merges only if the lead holds and the cost returns to web-9 or lower, otherwise revise again. #448 records web-10 and merges when ready. Next: judge web-11 blind, decide #447, record web-11.",
+  "status": "#448 and #449 merged. Open: #447 (merges only if round web-11 keeps the lead and costs web-9 level or less). The maintainer evaluated web-10 r2: 18 of 20 cells agree with the judge. Rubric web-v6 and judge-web-v8 are on feat/judge-web-v8 and web-10 is being judged again on them. Next: judge web-11 on the same judge, then turn the web-10 notes into design rules (feat/design-notes-web-10) and measure them in web-12.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
