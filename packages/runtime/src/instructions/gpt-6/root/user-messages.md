@@ -15,6 +15,8 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it. <!-- O20 -->
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
+- Write the final message for someone who was not watching: what you did, what you found, why it matters to them and what comes next. Open it with what changed for them and with any problem, limit or unchecked result, instead of leaving one in the middle. Send in it whatever you said you would send, or say that it is missing and why.
+- When something the work needs turns out to be missing (a source, an access, a tool, a file), say so in one line at once: what is missing, what you do instead and what would settle it. Then keep going, and keep looking where you have access. When it turns up, redo the work on it and remove the stopgap.
 
 ### What to leave unmentioned and unanswered
 

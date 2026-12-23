@@ -134,7 +134,12 @@ test("parallel orchestration, briefs, the final report and open Intents reach ev
     expect(text).toMatch(/then rebuild once(?: and|; with no CI,) run one full verify/)
     expect(text).toContain("what done means")
     expect(text).toContain("when to stop")
-    expect(text).toContain("for the end of a phase")
+    expect(text).toContain("for the end of the task")
+    // Reversible doubts never stop the work, and the approvals the rules reserve still do.
+    expect(text).toContain("Act first and correct later.")
+    expect(text).toContain("only for an approval the rules reserve, a step that cannot be undone")
+    expect(text).toContain("someone who was not watching")
+    expect(text).toContain("redo the work on it and remove the stopgap")
     expect(text).toContain("open Intents not in use by this session")
     expect(text).toContain("recommending continue, park or close")
     // Codex has no hook: its root reads the open Intents itself and the line about the hook is gone.

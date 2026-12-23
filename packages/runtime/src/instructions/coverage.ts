@@ -2304,6 +2304,12 @@ const SKILL_MOVES_SHARED = {
     section: "root/version-control.md",
     phrase: "standing authorization to merge when ready covers every later PR of the same delivery",
   },
+  "R-ACT-FIRST": { section: "root/asking.md", phrase: "Act first and correct later" },
+  "R-MISSING-NOTICE": { section: "root/user-messages.md", phrase: "redo the work on it" },
+  "R-REPORT-READER": {
+    section: "root/user-messages.md",
+    phrase: "someone who was not watching",
+  },
   "R-NOASK-TEST": {
     section: "skills/asking-questions/SKILL.md",
     phrase: "A question whose recommended option you would take anyway is not asked",
@@ -2323,7 +2329,7 @@ const SKILL_MOVES_SHARED = {
   "R-PARALLEL-PLAN": { section: "skills/orchestration/SKILL.md", phrase: "one owner per wave" },
   "R-PHASE-QUESTIONS": {
     section: "skills/asking-questions/SKILL.md",
-    phrase: "for the end of a phase",
+    phrase: "for the end of the task",
   },
   "R-QUESTION-MODE": {
     section: "skills/asking-questions/SKILL.md",
