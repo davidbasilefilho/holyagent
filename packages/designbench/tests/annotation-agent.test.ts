@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { chromium } from "playwright"
 import type { Browser, Page } from "playwright"
 
-import { CHANNEL } from "../src/frame/protocol.ts"
+import { CHANNEL, HOLD_MS } from "../src/frame/protocol.ts"
 
 // The annotation script is the only code that sees a design from inside its frame, so it is run for
 // real: built as the export builds it, loaded into a page of its own and driven with the mouse. The
@@ -122,22 +122,67 @@ describe.skipIf(browser === undefined || agent === undefined)(
       expect(result.clicks).toBe(1)
       expect(result.menus).toEqual([false])
       expect(result.messages).toEqual([])
-      expect(await page.evaluate(() => document.documentElement.style.cursor)).toBe("")
+      expect(
+        await page.evaluate(() => getComputedStyle(document.getElementById("app")!).cursor),
+      ).toBe("default")
       await page.close()
     })
 
-    test("picks with a right click and draws with a right drag once it is on, with no menu", async () => {
+    test.each(["left", "right"] as const)(
+      "picks with a %s click and draws with its drag, from a control too, which hears none of it",
+      async (button) => {
+        const page = await open(instance)
+        await page.evaluate(() => {
+          const app = document.getElementById("app")!
+          for (const name of ["pointerdown", "mousedown", "pointerup", "mouseup", "dblclick"])
+            app.addEventListener(name, () => (window.__seen.clicks += 1))
+          app.draggable = true
+        })
+        await tell(page, { type: "annotate", on: true })
+        await page.mouse.click(400, 200, { button })
+        await page.mouse.dblclick(40, 40, { button })
+        await page.mouse.move(40, 40)
+        await page.mouse.down({ button })
+        await page.mouse.move(520, 260, { steps: 5 })
+        await page.mouse.up({ button })
+        const result = await seen(page, 4)
+        expect(result.messages.map((message) => message["pick"])).toMatchObject([
+          { kind: "component", selector: "#card" },
+          { kind: "component", selector: "#app" },
+          { kind: "component", selector: "#app" },
+          { kind: "area", region: { x: 40, y: 40, width: 480, height: 220 } },
+        ])
+        expect(result).toMatchObject({ clicks: 0, menus: [] })
+        await page.close()
+      },
+    )
+
+    test("a finger taps to pick, scrolls when it moves, and draws once it was held", async () => {
       const page = await open(instance)
       await tell(page, { type: "annotate", on: true })
-      await page.mouse.click(400, 200, { button: "right" })
-      await page.mouse.move(320, 140)
-      await page.mouse.down({ button: "right" })
-      await page.mouse.move(520, 260, { steps: 5 })
-      await page.mouse.up({ button: "right" })
-      const result = await seen(page, 2)
-      const picks = result.messages.map((message) => (message["pick"] as { kind: string }).kind)
-      expect(picks).toEqual(["component", "area"])
-      expect(result.menus.every(Boolean)).toBe(true)
+      const finger = await page.context().newCDPSession(page)
+      const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+        finger.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+        })
+      await touch("touchStart", 40, 40)
+      await touch("touchEnd")
+      expect((await seen(page, 1)).messages).toMatchObject([{ pick: { selector: "#app" } }])
+      await touch("touchStart", 400, 200)
+      await touch("touchMove", 400, 150)
+      await touch("touchMove", 400, 100)
+      await touch("touchEnd")
+      expect((await seen(page)).messages).toHaveLength(1)
+      await touch("touchStart", 320, 140)
+      await page.waitForTimeout(HOLD_MS + 80)
+      await touch("touchMove", 400, 200)
+      await touch("touchMove", 520, 260)
+      await touch("touchEnd")
+      expect((await seen(page, 2)).messages.at(-1)).toMatchObject({
+        pick: { kind: "area", region: { x: 320, y: 140, width: 200, height: 120 } },
+      })
+      expect((await seen(page)).clicks).toBe(0)
       await page.close()
     })
 

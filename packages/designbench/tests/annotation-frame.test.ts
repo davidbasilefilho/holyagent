@@ -2,40 +2,15 @@ import { describe, expect, test } from "bun:test"
 
 import {
   CHANNEL,
-  drawsAreaOnDrag,
   isFromFrame,
   isToFrame,
   markBox,
   picksOnMenu,
-  picksOnRelease,
   SECONDARY,
 } from "../src/frame/protocol.ts"
 
-describe("pressing on the design and dragging", () => {
-  test("draws an area at once for a mouse or a pen, so no hold is needed first", () => {
-    expect(drawsAreaOnDrag("mouse", false, 0)).toBe(true)
-    expect(drawsAreaOnDrag("pen", false, 0)).toBe(true)
-  })
-
-  test("leaves the design's own controls and a finger's scroll alone", () => {
-    expect(drawsAreaOnDrag("mouse", true, 0)).toBe(false)
-    expect(drawsAreaOnDrag("touch", false, 0)).toBe(false)
-  })
-
-  test("draws an area with the right button too, even from a control, which has no right drag", () => {
-    expect(drawsAreaOnDrag("mouse", false, SECONDARY)).toBe(true)
-    expect(drawsAreaOnDrag("mouse", true, SECONDARY)).toBe(true)
-  })
-})
-
-describe("releasing a press", () => {
-  test("a right button released in place picks at once, a left one only after the hold armed it", () => {
-    expect(picksOnRelease(SECONDARY, false)).toBe(true)
-    expect(picksOnRelease(0, false)).toBe(false)
-    expect(picksOnRelease(0, true)).toBe(true)
-  })
-
-  test("the menu event of a right button never picks again, while a long press or the menu key still does", () => {
+describe("a menu request while annotating", () => {
+  test("never picks again for a right button, while a long press or the menu key still does", () => {
     expect(picksOnMenu(SECONDARY)).toBe(false)
     expect(picksOnMenu(0)).toBe(true)
   })

@@ -2,6 +2,7 @@
 import { useState } from "react"
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react"
 
+import { DRAG_PX, SECONDARY } from "../../frame/protocol.ts"
 import { cn } from "../../lib/cn.ts"
 import { CELL_PX, regionOfCells } from "../../lib/terminal-region.ts"
 import type { Cell } from "../../lib/terminal-region.ts"
@@ -21,10 +22,19 @@ export interface AreaMark {
   readonly region?: Region
 }
 
-/** An area of cells the evaluator dragged over, ready for a note. */
-export interface Area {
-  readonly region: Region
+/** What the evaluator picked, ready for a note: the cells dragged over, or the whole frame. */
+export interface FramePick {
+  /** The cells dragged over; absent for the whole frame. */
+  readonly region?: Region
   readonly element: string
+}
+
+/** A press on the frame that has not been let go: where it began, and the cell a drag is over. */
+interface Press {
+  readonly from: Cell
+  readonly to?: Cell
+  readonly x: number
+  readonly y: number
 }
 
 /** A note's numbered pin; while annotating it opens the note. */
@@ -71,10 +81,10 @@ const boxOf = (region: Region, cols: number, rows: number) => ({
  * there is not) and scrolling up and down when the room is shorter than the terminal. The panel
  * floats over the stage, so the room it covers is left out of the frame's width.
  *
- * While `annotating`, dragging over the frame with Alt held marks the cells between the corners as
- * an area for a note; otherwise, and for a plain press, the text is left to be selected. The saved
- * areas of the notes at this size, and the area of the note being written, are drawn over the
- * frame.
+ * While `annotating`, a drag over the frame notes the cells between its corners and a click notes
+ * the whole frame, with either button, as on a web design; otherwise the text is left to be
+ * selected. The saved areas of the notes at this size, and the area of the note being written, are
+ * drawn over the frame.
  */
 export function TerminalStage({
   url,
@@ -85,7 +95,7 @@ export function TerminalStage({
   marks,
   draft,
   annotating,
-  onArea,
+  onPick,
   onPin,
   heading,
 }: {
@@ -97,18 +107,16 @@ export function TerminalStage({
   readonly marks: ReadonlyArray<AreaMark>
   /** The area of the note being written, drawn until the note is saved or dismissed. */
   readonly draft: Region | undefined
-  /** Whether annotating is on; off, the frame takes no area. */
+  /** Whether annotating is on; off, nothing is picked. */
   readonly annotating: boolean
-  /** Called with the area dragged over and where the pointer was let go. */
-  readonly onArea: (area: Area, at: { readonly x: number; readonly y: number }) => void
+  /** Called with what was picked and where the pointer was let go. */
+  readonly onPick: (pick: FramePick, at: { readonly x: number; readonly y: number }) => void
   /** Called with the saved note whose pin was pressed and the pin itself, while annotating. */
   readonly onPin: (id: string, at: Anchor) => void
   /** A line above the frame, for a frame shown beside another. */
   readonly heading?: ReactNode
 }) {
-  const [drag, setDrag] = useState<{ readonly from: Cell; readonly to: Cell } | undefined>(
-    undefined,
-  )
+  const [press, setPress] = useState<Press | undefined>(undefined)
 
   /** The cell under the pointer, held to the frame. */
   const cellAt = (event: ReactPointerEvent<HTMLElement>): Cell => {
@@ -121,7 +129,7 @@ export function TerminalStage({
     }
   }
 
-  const dragged = drag === undefined ? undefined : regionOfCells(drag.from, drag.to).region
+  const dragged = press?.to === undefined ? undefined : regionOfCells(press.from, press.to).region
   const shown = dragged ?? draft
 
   return (
@@ -140,23 +148,32 @@ export function TerminalStage({
         <div
           className="relative overflow-hidden rounded-[10px] bg-black shadow-panel ring-1 ring-line"
           onPointerDown={(event) => {
-            if (!annotating || !event.altKey || event.button !== 0) return
+            if (!annotating || (event.button !== 0 && event.button !== SECONDARY)) return
+            if (event.target instanceof Element && event.target.closest("button") !== null) return
             event.preventDefault()
             event.currentTarget.setPointerCapture(event.pointerId)
-            const cell = cellAt(event)
-            setDrag({ from: cell, to: cell })
+            setPress({ from: cellAt(event), x: event.clientX, y: event.clientY })
           }}
           onPointerMove={(event) => {
-            if (drag !== undefined) setDrag({ from: drag.from, to: cellAt(event) })
+            if (press === undefined) return
+            const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y) > DRAG_PX
+            if (moved || press.to !== undefined) setPress({ ...press, to: cellAt(event) })
           }}
           onPointerUp={(event) => {
-            if (drag === undefined) return
-            const area = regionOfCells(drag.from, cellAt(event))
-            setDrag(undefined)
+            if (press === undefined) return
+            setPress(undefined)
             if (!annotating) return
-            onArea(area, { x: event.clientX, y: event.clientY })
+            onPick(
+              press.to === undefined
+                ? { element: "Whole page" }
+                : regionOfCells(press.from, cellAt(event)),
+              { x: event.clientX, y: event.clientY },
+            )
           }}
-          onPointerCancel={() => setDrag(undefined)}>
+          onPointerCancel={() => setPress(undefined)}
+          onContextMenu={(event) => {
+            if (annotating) event.preventDefault()
+          }}>
           <TerminalFrame
             url={url}
             cols={cols}
@@ -229,7 +246,7 @@ export function TerminalStages({
   readonly marks: ReadonlyArray<AreaMark>
   readonly draft: Region | undefined
   readonly annotating: boolean
-  readonly onArea: (area: Area, at: { readonly x: number; readonly y: number }) => void
+  readonly onPick: (pick: FramePick, at: { readonly x: number; readonly y: number }) => void
   /** Called with the saved note whose pin was pressed and the pin itself, while annotating. */
   readonly onPin: (id: string, at: Anchor) => void
 }) {
@@ -258,7 +275,7 @@ export function TerminalStages({
           marks={[]}
           draft={undefined}
           annotating={false}
-          onArea={() => undefined}
+          onPick={() => undefined}
           onPin={() => undefined}
           heading={baselineHeading}
         />
