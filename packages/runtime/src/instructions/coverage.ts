@@ -2310,6 +2310,12 @@ const SKILL_MOVES_SHARED = {
   },
   "R-ACT-FIRST": { section: "root/asking.md", phrase: "Act first and correct later" },
   "R-MISSING-NOTICE": { section: "root/user-messages.md", phrase: "redo the work on it" },
+  "R-READABLE-ALONE": { section: "shared/records.md", phrase: "only that text in front of them" },
+  "R-ONE-READING": { section: "shared/records.md", phrase: "what will really happen" },
+  "R-RULE-SCOPE": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "in every case it covered before",
+  },
   "R-REPORT-READER": {
     section: "root/user-messages.md",
     phrase: "someone who was not watching",

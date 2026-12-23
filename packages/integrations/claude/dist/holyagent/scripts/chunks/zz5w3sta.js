@@ -880,6 +880,7 @@ Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/p
 ## Briefs and boundaries
 
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result.
+- When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case. Judge from what your context already holds, and read again only text that is no longer there.
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it. An existing HolyAgent specialist already has those rules.
 - Separate routine choices the agent owns from decisions and approvals the user owns. Allow a reversible assumption within scope when evidence cannot settle a detail. Finish independent work before returning a blocker. A clarification updates the task it addresses; it does not authorize an unrelated action.
 - When a brief relays what the user said, tell the reader to use the facts and answers the user already gave, which reach it through another agent (an orchestrator, the delegating session, an Intent resumed in another harness), without asking again, to name them with their source in its report, and to ask only when the relayed information contradicts what it read itself or the step is irreversible. Approval is the exception and still needs the user's own words or their answer through the question tool.
@@ -2068,6 +2069,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -2198,6 +2201,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -2330,6 +2335,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -2460,6 +2467,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -2592,6 +2601,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -2722,6 +2733,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -2889,6 +2902,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -3019,6 +3034,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -3185,6 +3202,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -3315,6 +3334,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -3480,6 +3501,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -3689,6 +3712,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -3893,6 +3918,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -4070,6 +4097,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -4250,6 +4279,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -4424,6 +4455,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -4597,6 +4630,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -4738,6 +4773,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -4869,6 +4906,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -5571,6 +5610,7 @@ Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/p
 ## Briefs and boundaries
 
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result.
+- When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case. Judge from what your context already holds, and read again only text that is no longer there.
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it.
 - Separate routine choices the agent owns from decisions and approvals the user owns. Allow a reversible assumption within scope when evidence cannot settle a detail. Finish independent work before returning a blocker. A clarification updates the task it addresses; it does not authorize an unrelated action.
 - When a brief relays what the user said, tell the reader to use the facts and answers the user already gave, which reach it through another agent (an orchestrator, the delegating session), without asking again, to name them with their source in its report, and to ask only when the relayed information contradicts what it read itself or the step is irreversible. Approval is the exception and still needs the user's own words or their answer through the question tool.
