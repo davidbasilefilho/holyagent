@@ -13,6 +13,7 @@ import {
   patternOf,
   picksOnMenu,
   picksOnRelease,
+  PIN_PX,
   SECONDARY,
 } from "./protocol.ts"
 import type { Box, FromFrame, Mark, Pick } from "./protocol.ts"
@@ -65,20 +66,21 @@ root.innerHTML = `<style>
   .chip { position: absolute; left: -2px; top: -26px; padding: 2px 8px; border-radius: 6px; white-space: nowrap;
     background: ${ACCENT}; color: #fff; font: 600 12px/20px system-ui, sans-serif; }
   .mark { position: absolute; box-sizing: border-box; border: 2px dashed ${ACCENT}; border-radius: 4px; }
-  .pin { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 12px; display: grid;
+  .pin { position: absolute; left: -12px; top: -12px; width: ${PIN_PX}px; height: ${PIN_PX}px; border-radius: 12px; display: grid; border: 0; padding: 0;
     place-items: center; background: ${ACCENT}; color: #fff; font: 700 12px/1 system-ui, sans-serif;
     box-shadow: 0 2px 6px rgb(0 0 0 / .3); }
+  .corner { position: fixed; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .corner .pin { position: static; }
   .marks.on .pin { pointer-events: auto; cursor: pointer; }
-  .mark.flash { animation: flash 900ms cubic-bezier(.16,1,.3,1); }
-  @keyframes flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, ${ACCENT} 60%, transparent); }
-    100% { box-shadow: 0 0 0 16px transparent; } }
+  .pin:hover { filter: brightness(1.15); } .pin:active { filter: brightness(.9); }
+  .pin:focus-visible { outline: 3px solid #fff; box-shadow: 0 0 0 5px ${ACCENT}; }
   .ring { position: fixed; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; box-sizing: border-box;
     border: 3px solid ${ACCENT}; background: color-mix(in srgb, ${ACCENT} 14%, transparent); opacity: 0; transform: scale(2.2); }
   .ring.on { animation: hold ${HOLD_MS - RING_DELAY_MS}ms linear forwards; }
   .ring.armed { opacity: 1; transform: scale(.55); transition: transform 160ms cubic-bezier(.16,1,.3,1); }
   @keyframes hold { to { opacity: 1; transform: scale(1); } }
   @media (prefers-reduced-motion: reduce) {
-    .box { transition: none; } .ring.on { animation: none; opacity: 1; transform: none; } .mark.flash { animation: none; }
+    .box { transition: none; } .ring.on { animation: none; opacity: 1; transform: none; }
   }
 </style><div class="marks"></div><div class="box" hidden><span class="chip"></span></div><div class="ring"></div>`
 const hover = root.querySelector<HTMLDivElement>(".box")
@@ -492,38 +494,55 @@ window.addEventListener("keyup", (event) => {
 // closed, so the window only sees the layer's host; the root's own listener sees which pin it was.
 root.addEventListener("click", (event) => {
   if (!annotating) return
-  const id =
-    event.target instanceof HTMLElement
-      ? event.target.closest<HTMLElement>(".mark")?.dataset["id"]
-      : undefined
-  if (id === undefined) return
+  const pin = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(".pin") : null
+  const id = pin?.dataset["id"]
+  if (pin === null || id === undefined) return
   event.stopPropagation()
-  send({ type: "pin", id })
+  const rect = pin.getBoundingClientRect()
+  send({ type: "pin", id, anchor: { x: rect.left, y: rect.top } })
 })
+
+/** A note's numbered pin: a button, so it opens from the keyboard too while annotating is on. */
+const pinOf = (mark: Mark): HTMLButtonElement => {
+  const pin = document.createElement("button")
+  pin.type = "button"
+  pin.className = "pin"
+  pin.dataset["id"] = mark.id
+  pin.textContent = mark.label
+  pin.setAttribute("aria-label", `Open note ${mark.label}`)
+  pin.tabIndex = annotating ? 0 : -1
+  return pin
+}
 
 const drawMarks = () => {
   if (marksLayer === null) return
-  marksLayer.replaceChildren(
-    ...marks.flatMap((mark) => {
-      const target = mark.selector === undefined ? null : document.querySelector(mark.selector)
-      const box = markBox(mark, target === null ? undefined : documentBox(target))
-      if (box === undefined) return []
-      const frame = document.createElement("div")
-      frame.className = "mark"
-      frame.dataset.id = mark.id
-      Object.assign(frame.style, {
-        left: `${box.x}px`,
-        top: `${box.y}px`,
-        width: `${box.width}px`,
-        height: `${box.height}px`,
-      })
-      const pin = document.createElement("span")
-      pin.className = "pin"
-      pin.textContent = mark.label
-      frame.append(pin)
-      return [frame]
-    }),
-  )
+  const focused = root.activeElement instanceof HTMLElement ? root.activeElement : undefined
+  const corner = document.createElement("div")
+  corner.className = "corner"
+  const frames = marks.flatMap((mark) => {
+    const target = mark.selector === undefined ? null : document.querySelector(mark.selector)
+    const box = markBox(mark, target === null ? undefined : documentBox(target))
+    if (box === undefined) {
+      corner.append(pinOf(mark))
+      return []
+    }
+    const frame = document.createElement("div")
+    frame.className = "mark"
+    Object.assign(frame.style, {
+      left: `${box.x}px`,
+      top: `${box.y}px`,
+      width: `${box.width}px`,
+      height: `${box.height}px`,
+    })
+    frame.append(pinOf(mark))
+    return [frame]
+  })
+  marksLayer.replaceChildren(...frames, corner)
+  // The pins are new elements, so the one in focus gives its focus to its successor.
+  if (focused?.dataset["id"] !== undefined)
+    [...marksLayer.querySelectorAll<HTMLElement>(".pin")]
+      .find((pin) => pin.dataset["id"] === focused.dataset["id"])
+      ?.focus()
 }
 
 window.addEventListener("message", (event) => {
@@ -540,6 +559,7 @@ window.addEventListener("message", (event) => {
   if (message.type === "annotate") {
     annotating = message.on
     marksLayer?.classList.toggle("on", annotating)
+    drawMarks()
     if (!annotating) {
       // Hand the design back as it was: no pick waits, no press counts, no crosshair stays.
       holding = false
@@ -553,23 +573,6 @@ window.addEventListener("message", (event) => {
     // back, or the two would chase each other.
     askedAt = performance.now()
     window.scrollTo({ left: message.x, top: message.y, behavior: "instant" })
-  }
-  if (message.type === "reveal") {
-    const frame = [...(marksLayer?.children ?? [])].find(
-      (child) => child instanceof HTMLElement && child.dataset.id === message.id,
-    )
-    if (!(frame instanceof HTMLElement)) return
-    const top = Number.parseFloat(frame.style.top)
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    window.scrollTo({
-      top: Math.max(0, top - window.innerHeight / 3),
-      behavior: reduce ? "auto" : "smooth",
-    })
-    // Restarting the animation: the class comes off for one rendered frame, then goes back on.
-    frame.classList.remove("flash")
-    window.requestAnimationFrame(() =>
-      window.requestAnimationFrame(() => frame.classList.add("flash")),
-    )
   }
 })
 

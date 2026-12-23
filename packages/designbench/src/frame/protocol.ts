@@ -38,7 +38,11 @@ export interface Pick {
   readonly anchor: { readonly x: number; readonly y: number }
 }
 
-/** A saved note drawn on the design: a numbered pin on its component or around its area. */
+/**
+ * A saved note drawn on the design: a numbered pin on its component or around its area. A note with
+ * neither, or whose component is not on screen, keeps its pin in the design's corner, so every note
+ * can be opened from the design.
+ */
 export interface Mark {
   readonly id: string
   readonly label: string
@@ -60,10 +64,10 @@ export const markBox = (mark: Mark, found: Box | undefined): Box | undefined => 
 
 /**
  * What the page tells the design: the saved notes to draw, to drop the picked box once the note is
- * saved or dismissed, to scroll one saved note into view, to scroll to where the other design in a
- * side-by-side comparison is, and to switch annotating on or off. A design starts with annotating
- * off, so it is used as it is until the page turns it on; the baseline beside the design being
- * evaluated is only looked at and is never turned on.
+ * saved or dismissed, to scroll to where the other design in a side-by-side comparison is, and to
+ * switch annotating on or off. A design starts with annotating off, so it is used as it is until
+ * the page turns it on; the baseline beside the design being evaluated is only looked at and is
+ * never turned on.
  */
 export type ToFrame =
   | {
@@ -72,7 +76,6 @@ export type ToFrame =
       readonly marks: ReadonlyArray<Mark>
     }
   | { readonly channel: typeof CHANNEL; readonly type: "clear" }
-  | { readonly channel: typeof CHANNEL; readonly type: "reveal"; readonly id: string }
   | {
       readonly channel: typeof CHANNEL
       readonly type: "scroll"
@@ -86,7 +89,13 @@ export type FromFrame =
   | { readonly channel: typeof CHANNEL; readonly type: "ready" }
   | { readonly channel: typeof CHANNEL; readonly type: "pick"; readonly pick: Pick }
   | { readonly channel: typeof CHANNEL; readonly type: "escape" }
-  | { readonly channel: typeof CHANNEL; readonly type: "pin"; readonly id: string }
+  | {
+      readonly channel: typeof CHANNEL
+      readonly type: "pin"
+      readonly id: string
+      /** The pin's top left corner, in pixels of the frame's viewport, so the note opens beside it. */
+      readonly anchor: { readonly x: number; readonly y: number }
+    }
   | {
       readonly channel: typeof CHANNEL
       readonly type: "scroll"
@@ -107,6 +116,9 @@ const isText = (value: unknown): value is string =>
   typeof value === "string" && value.length <= MAX_TEXT
 
 const isOptionalText = (value: unknown): boolean => value === undefined || isText(value)
+
+const isPoint = (value: unknown): boolean =>
+  isRecord(value) && isNumber(value["x"]) && isNumber(value["y"])
 
 /** Whether a value is a {@link Box}: four finite numbers, with no negative size. */
 export const isBox = (value: unknown): value is Box =>
@@ -130,19 +142,17 @@ export const isPick = (value: unknown): value is Pick =>
   isOptionalText(value["selector"]) &&
   isOptionalText(value["pattern"]) &&
   (value["region"] === undefined || isBox(value["region"])) &&
-  isRecord(value["anchor"]) &&
-  isNumber(value["anchor"]["x"]) &&
-  isNumber(value["anchor"]["y"])
+  isPoint(value["anchor"])
 
 /**
  * Whether a message is one of the design's: its channel, its type, and for a pick a {@link Pick} of
- * the right shape and for a pin click the id of a saved note.
+ * the right shape and for a pin click the id of a saved note and a point.
  */
 export const isFromFrame = (data: unknown): data is FromFrame => {
   if (!isRecord(data) || data["channel"] !== CHANNEL) return false
   if (data["type"] === "ready" || data["type"] === "escape") return true
   if (data["type"] === "scroll") return isNumber(data["x"]) && isNumber(data["y"])
-  if (data["type"] === "pin") return isText(data["id"])
+  if (data["type"] === "pin") return isText(data["id"]) && isPoint(data["anchor"])
   return data["type"] === "pick" && isPick(data["pick"])
 }
 
@@ -153,13 +163,11 @@ export const isFromFrame = (data: unknown): data is FromFrame => {
 export const isToFrame = (data: unknown): data is ToFrame => {
   if (!isRecord(data) || data["channel"] !== CHANNEL) return false
   if (data["type"] === "annotate") return typeof data["on"] === "boolean"
-  return (
-    data["type"] === "marks" ||
-    data["type"] === "clear" ||
-    data["type"] === "reveal" ||
-    data["type"] === "scroll"
-  )
+  return data["type"] === "marks" || data["type"] === "clear" || data["type"] === "scroll"
 }
+
+/** The size of a saved note's pin on the design, in pixels of the frame. */
+export const PIN_PX = 24
 
 /** How long a press is held before it annotates instead of using the design. */
 export const HOLD_MS = 420

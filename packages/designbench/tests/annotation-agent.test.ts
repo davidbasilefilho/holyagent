@@ -146,6 +146,42 @@ describe.skipIf(browser === undefined || agent === undefined)(
       expect((await seen(page)).messages).toEqual([])
       await tell(page, { type: "annotate", on: true })
       await page.mouse.click(300, 120)
+      expect((await seen(page, 1)).messages).toMatchObject([
+        { type: "pin", id: "n1", anchor: { x: 290, y: 110 } },
+      ])
+      await page.close()
+    })
+
+    test("keeps a pin in the corner for a note on the whole page or on a component that is gone", async () => {
+      const page = await open(instance)
+      await tell(page, {
+        type: "marks",
+        marks: [
+          { id: "whole", label: "1" },
+          { id: "gone", label: "2", selector: "#closed-dialog" },
+        ],
+      })
+      await tell(page, { type: "annotate", on: true })
+      await page.mouse.click(24, 476)
+      await page.mouse.click(54, 476)
+      expect((await seen(page, 2)).messages).toMatchObject([
+        { type: "pin", id: "whole" },
+        { type: "pin", id: "gone" },
+      ])
+      await page.close()
+    })
+
+    test("opens a note from the keyboard, and keeps its pin in focus while the design changes", async () => {
+      const page = await open(instance)
+      await tell(page, { type: "marks", marks: [{ id: "n1", label: "1", selector: "#card" }] })
+      await tell(page, { type: "annotate", on: true })
+      await page.locator("#app").focus()
+      await page.keyboard.press("Tab")
+      await page.evaluate(() => {
+        document.getElementById("card")!.className = "moved"
+      })
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(0))))
+      await page.keyboard.press("Enter")
       expect((await seen(page, 1)).messages).toMatchObject([{ type: "pin", id: "n1" }])
       await page.close()
     })

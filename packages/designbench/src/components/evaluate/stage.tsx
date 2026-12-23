@@ -38,8 +38,8 @@ export const useFrame = ({
   readonly onEscape: () => void
   readonly onScroll?: (x: number, y: number) => void
   readonly onReady?: () => void
-  /** Called with the id of the saved note whose pin was clicked on the design. */
-  readonly onPin?: (id: string) => void
+  /** Called with the saved note whose pin was clicked and where it is, in the frame's viewport. */
+  readonly onPin?: (id: string, at: { readonly x: number; readonly y: number }) => void
   readonly annotating?: boolean
 }) => {
   const ref = useRef<HTMLIFrameElement | null>(null)
@@ -60,7 +60,7 @@ export const useFrame = ({
       if (!annotating) return
       if (event.data.type === "pick") onPick(event.data.pick)
       if (event.data.type === "escape") onEscape()
-      if (event.data.type === "pin") onPin?.(event.data.id)
+      if (event.data.type === "pin") onPin?.(event.data.id, event.data.anchor)
     }
     window.addEventListener("message", listen)
     return () => window.removeEventListener("message", listen)
