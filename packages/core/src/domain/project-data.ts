@@ -8,6 +8,9 @@ export const DATA_NOTICE =
 /** Most characters of an Intent or Assignment objective that a hook shows the model. */
 export const OBJECTIVE_CHARS = 200
 
+/** Text on one line: runs of whitespace become a single space. */
+export const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim()
+
 /** Cuts `text` to `limit` characters, marking the cut with an ellipsis. */
 export const clip = (text: string, limit: number): string =>
   text.length > limit ? `${text.slice(0, limit - 1)}…` : text

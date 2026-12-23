@@ -7538,6 +7538,8 @@ class ShipRequired extends TaggedError2("ShipRequired") {
 
 var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
 
+var oneLine = (text) => text.replace(/\s+/g, " ").trim();
+
 class StateIo extends TaggedError2("StateIo") {
   get message() {
     return `State I/O failed for ${this.path}: ${String(this.cause)}`;
@@ -7569,9 +7571,11 @@ class StateConfigReadOnly extends TaggedError2("StateConfigReadOnly") {
 }
 
 import { createHash } from "crypto";
-import { lstat } from "fs/promises";
+import { lstat as lstat2 } from "fs/promises";
 
-var identifier2 = (kind) => String5.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`)));
+var identifier2 = (kind) => String5.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
+  expected: `the id of a record, such as ${kind}-0mg8k2x1a-7f3q`
+}));
 var IntentId = identifier2("intent");
 var AssignmentId = identifier2("assignment");
 var BranchId = identifier2("branch");
@@ -8150,7 +8154,7 @@ var bindSpecialist = (registry, assignment, launch) => gen2(function* () {
   }));
 });
 
-import { readFile } from "fs/promises";
+import { lstat, readFile } from "fs/promises";
 
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "fs";
 import { dirname } from "path";
@@ -8189,6 +8193,7 @@ var readJson = (schema, path) => readText(path).pipe(flatMap2((text) => text ===
 var encodeJson = (schema, value) => encodeEffect(schema)(value).pipe(map4((encoded) => `${JSON.stringify(encoded, null, 2)}
 `));
 var commitFile = (path, content) => writeFileAtomic(path, content, { suffix: ".tmp" }).pipe(mapError2(({ cause }) => new StateIo({ path, cause })));
+var exists = (path) => io(path, () => lstat(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 import { join } from "path";
 var STATE_DIRECTORY = ".holyagent";
@@ -8220,7 +8225,7 @@ var WorkTree = Reference("holyagent/state/WorkTree", {
 var workTreeKey = (workTree) => createHash("sha1").update(workTree).digest("hex").slice(0, 16);
 var activeIntentFile = (directory, workTree) => localFile(directory, `active-intent/${workTreeKey(workTree)}.json`);
 var LEGACY_ACTIVE_INTENT = "active-intent.json";
-var requireRealDirectory = (folder, reason) => io(folder, () => lstat(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({ path: folder, cause: reason }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3));
+var requireRealDirectory = (folder, reason) => io(folder, () => lstat2(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({ path: folder, cause: reason }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3));
 var requireRealLocalDirectory = (directory) => requireRealDirectory(localFile(directory, ""), "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
 var ensureLocalDirectory = (directory, authorize = void_3) => {
   const ignore = localFile(directory, ".gitignore");
@@ -8453,7 +8458,7 @@ var overlayLaunches = (project, registry, pending) => gen2(function* () {
   return { project: current, registry: bound, recorded, seen: pending };
 });
 
-import { link as link2, lstat as lstat2, mkdir, open, rename, rm as rm2, stat } from "fs/promises";
+import { link as link2, lstat as lstat3, mkdir, open, rename, rm as rm2, stat } from "fs/promises";
 import { dirname as dirname2 } from "path";
 var LockOwner = Struct({
   pid: Int,
@@ -8465,7 +8470,7 @@ var readOwner = (file) => readJson(LockOwner, file).pipe(orElseSucceed2(() => {
   return;
 }));
 var processAlive = (pid) => try_2({ try: () => process.kill(pid, 0), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ESRCH"))));
-var inTheWay = (file) => tryPromise2({ try: () => lstat2(file), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ENOENT"))));
+var inTheWay = (file) => tryPromise2({ try: () => lstat3(file), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ENOENT"))));
 var putBack = (taken, file) => io(file, () => link2(taken, file)).pipe(catch_2((error) => hasCode(error.cause, "EEXIST") ? void_3 : inTheWay(file).pipe(flatMap2((present) => present ? void_3 : io(file, () => rename(taken, file))))), ignore2);
 var breakIfStale = (file, authorize) => gen2(function* () {
   const owner = yield* readOwner(file);
@@ -8544,10 +8549,9 @@ var release = (file, token) => gen2(function* () {
 var withFileLock = (file, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(authorize.pipe(andThen2(io(file, () => mkdir(dirname2(file), { recursive: true }))), andThen2(acquire(file, patience, authorize))), () => use, (token) => release(file, token));
 var withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(ensureLocalDirectory(directory, authorize).pipe(andThen2(acquire(localFile(directory, "lock"), patience, authorize))), () => use, (token) => release(localFile(directory, "lock"), token));
 
-import { lstat as lstat3, mkdir as mkdir2, readdir as readdir2, readFile as readFile2, rename as rename2, rm as rm3, rmdir } from "fs/promises";
+import { mkdir as mkdir2, readdir as readdir2, readFile as readFile2, rename as rename2, rm as rm3, rmdir } from "fs/promises";
 import { dirname as dirname3, join as join3 } from "path";
 var entriesOf = (path) => io(path, () => readdir2(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
-var exists = (path) => io(path, () => lstat3(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 var moveFile = (from, to) => gen2(function* () {
   if (!(yield* exists(to))) {
     yield* io(to, () => mkdir2(dirname3(to), { recursive: true }));
@@ -9206,6 +9210,24 @@ import {
   writeFile as writeFile3
 } from "fs/promises";
 import { basename as basename3, dirname as dirname8, join as join9, relative, sep as sep2 } from "path";
+
+var GitAnswers = Reference("holyagent/state/GitAnswers", {
+  defaultValue: () => {
+    return;
+  }
+});
+var remembered = (pick, key, ask) => gen2(function* () {
+  const answers = yield* GitAnswers;
+  const kept = answers === undefined ? undefined : pick(answers);
+  const known = kept?.get(key);
+  if (known !== undefined)
+    return known;
+  const found = yield* ask;
+  if (found !== undefined)
+    kept?.set(key, found);
+  return found;
+});
+var forgetSettings = map4(GitAnswers, (answers) => answers?.settings.clear());
 
 import { createHash as createHash3, randomUUID } from "crypto";
 import { constants as constants4 } from "fs";
@@ -11025,11 +11047,11 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
           cause: "terminal migration authority is unavailable or revoked"
         });
     }
-    const repository = yield* locate(cwd, env);
+    const repository = yield* remembered((kept) => kept.repositories, cwd, locate(cwd, env));
     if (repository === undefined)
       return { root: cwd, directory: stateDirectory(cwd) };
     const { top, common } = repository;
-    const settings = yield* stateSettings(top, env);
+    const settings = yield* remembered((kept) => kept.settings, top, stateSettings(top, env));
     const mode = yield* stateModeOf(top, env, settings);
     if (mode !== "branch") {
       if (mode === "local" && ensure !== "peek") {
@@ -11318,10 +11340,19 @@ class NoActiveIntent extends TaggedError2("NoActiveIntent") {
     return this.open.length === 0 ? "No Intent is open" : `${this.open.length} Intents are open and none is in use: ${this.open.map(({ id, objective }) => `${id} (${objective})`).join("; ")}`;
   }
 }
+var openIntents = (snapshot) => snapshot.project.intents.filter((item) => item.state === "Open").toSorted((a, b) => a.id.localeCompare(b.id));
+var intentInUse = (snapshot) => {
+  const open = openIntents(snapshot);
+  return open.find((item) => item.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
+};
 var resolveIntent = (snapshot) => {
-  const open = snapshot.project.intents.filter((item) => item.state === "Open").toSorted((a, b) => a.id.localeCompare(b.id));
-  const chosen = open.find((item) => item.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
-  return chosen === undefined ? fail5(new NoActiveIntent({ open: open.map(({ id, objective }) => ({ id, objective })) })) : succeed6(chosen);
+  const chosen = intentInUse(snapshot);
+  return chosen === undefined ? fail5(new NoActiveIntent({
+    open: openIntents(snapshot).map(({ id, objective }) => ({
+      id,
+      objective: oneLine(objective)
+    }))
+  })) : succeed6(chosen);
 };
 
 var DropFile = Struct({
@@ -12675,12 +12706,6 @@ class StateFolderMissing extends TaggedError2("StateFolderMissing") {
 class AgentMismatch extends TaggedError2("AgentMismatch") {
   get message() {
     return `The Assignment was dispatched to ${this.expected}, but ${this.launched ?? "no agent type"} was launched`;
-  }
-}
-
-class NoActiveIntent2 extends TaggedError2("NoActiveIntent") {
-  get message() {
-    return this.open.length === 0 ? "No Intent is open" : `${this.open.length} Intents are open and none is in use: ${this.open.map((intent) => `${intent.id} (${intent.objective})`).join("; ")}`;
   }
 }
 var EXIT = { usage: 2, refused: 3, state: 4 };

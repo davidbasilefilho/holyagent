@@ -270,7 +270,7 @@ const matches = (pattern: string, segments: ReadonlyArray<string>): boolean => {
 const describe = (segments: ReadonlyArray<string>): string => {
   if (segments[0] === "pi" && segments[1] === "features") {
     const capability = CAPABILITIES.find(({ feature }) => feature === segments[2])
-    if (capability !== undefined) return `${capability.description} (capability switch)`
+    if (capability !== undefined) return capability.description
   }
   return DESCRIPTIONS.find(([pattern]) => matches(pattern, segments))?.[1] ?? ""
 }

@@ -6,7 +6,7 @@ import { Effect } from "effect"
 
 import { launchTransition } from "./agent-launch.ts"
 import { requiredFlag } from "./args.ts"
-import { coreCommand } from "./core.ts"
+import { coreCommand, USAGES } from "./core.ts"
 import {
   ASSIGNMENT_RUN_FLAGS,
   ASSIGNMENT_RUN_NOTES,
@@ -105,13 +105,6 @@ const reportsNotes = (words: HostWords): ReadonlyArray<string> =>
         ...(words.reportsNote === undefined ? [] : [words.reportsNote]),
       ]
 
-const RECORD_USAGE =
-  "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)"
-const CLOSE_USAGE =
-  "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json | --from-agent]"
-const LIST_USAGE =
-  "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]"
-
 const RAISE_USAGE = "assignment raise <id> --reason <text>"
 
 const COUNCIL_USAGE = "assignment council <id> [--input <json>]"
@@ -197,7 +190,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["assignment", "record"],
-    usage: RECORD_USAGE,
+    usage: USAGES.record,
     ...recordHelp(CLAUDE_WORDS),
     forHost: recordHelp,
     flags: { agent: "string", type: "string", effort: "string", failed: "boolean" },
@@ -271,7 +264,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["assignment", "close"],
-    usage: CLOSE_USAGE,
+    usage: USAGES.close,
     summary:
       "Finish an Assignment with the specialist's report on stdin; --accept also accepts it from the report's evidence block",
     input: closeInput(CLAUDE_WORDS),
@@ -289,7 +282,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["assignment", "accept"],
-    usage: "assignment accept <id> --rationale <text> [--carry-forward] [--report]",
+    usage: USAGES.accept,
     summary:
       "Accept a Succeeded Assignment later from its stored report, or from a corrected report on stdin with --report, or carry its acceptance forward to a newer revision",
     notes: [
@@ -333,7 +326,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["assignment", "list"],
-    usage: LIST_USAGE,
+    usage: USAGES.list,
     summary:
       "List the Assignments of the Intent in use, a line each; --all lists every Intent's, --role keeps those whose role name or focus has the words, --kind those of a kind of work, --full shows everything",
     flags: { state: "string", all: "boolean", role: "string", kind: "string", full: "boolean" },

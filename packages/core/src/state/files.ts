@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises"
+import { lstat, readFile } from "node:fs/promises"
 
 import { Effect, Schema } from "effect"
 
@@ -69,3 +69,13 @@ export interface File {
   readonly path: string
   readonly content: string
 }
+
+/** Whether something is at `path`, a broken link included. */
+export const exists = (path: string) =>
+  io(path, () => lstat(path)).pipe(
+    Effect.as(true),
+    Effect.catchIf(
+      (error) => hasCode(error.cause, "ENOENT"),
+      () => Effect.succeed(false),
+    ),
+  )

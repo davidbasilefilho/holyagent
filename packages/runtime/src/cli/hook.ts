@@ -1,3 +1,4 @@
+import { intentInUse, resolveIntent } from "@holyagent/core/api/context.ts"
 import { requiresShip } from "@holyagent/core/api/intent.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { CLAUDE_WORDS } from "@holyagent/core/domain/host.ts"
@@ -38,7 +39,6 @@ import { createdChild, endedChildren, isCreateSession, UNIDENTIFIED } from "./cl
 import { destructiveGitReply } from "./destructive-git-hook.ts"
 import { describeFailure } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
-import { intentInUse, resolveIntent } from "./intent.ts"
 import { isMainThread, rootCore, rootFileReadable, rootRulesReply } from "./root-rules-hook.ts"
 import {
   bareContext,
@@ -245,7 +245,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
               )
             : { intents: [] as ReadonlyArray<string> }
           const used = new Set(
-            [intentInUse(snapshot), ...touched.intents].filter((id) => id !== undefined),
+            [intentInUse(snapshot)?.id, ...touched.intents].filter((id) => id !== undefined),
           )
           const others = otherOpenIntents(snapshot.project, snapshot.links, used)
           // The current time lets the notice mark an Intent idle for seven days or more as stale.

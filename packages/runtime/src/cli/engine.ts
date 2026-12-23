@@ -5,6 +5,7 @@ import { resolve } from "node:path"
 import { UnknownRecord } from "@holyagent/core/domain/errors.ts"
 import { type AgentHost, type HostWords, wordsFor } from "@holyagent/core/domain/host.ts"
 import { AssignmentId, IntentId } from "@holyagent/core/domain/ids.ts"
+import { withAnswers } from "@holyagent/core/state/answers.ts"
 import { StateIo } from "@holyagent/core/state/errors.ts"
 import { stateDirectory } from "@holyagent/core/state/layout.ts"
 import { WorkTree } from "@holyagent/core/state/local.ts"
@@ -494,7 +495,7 @@ const execute = (
       !second.startsWith("-")
     )
       return yield* new Usage({
-        message: `Unknown setup harness ${second}`,
+        message: `setup does not know ${second}`,
         hint: "Choose pi, claude or codex. Run `holyagent setup --help` for options.",
       })
     const provided = argv.slice(command.path.length)
@@ -606,7 +607,8 @@ const agentHint = (tag: string, hint: string) => {
     return "Check the typed flags in the command's --help. Unknown fields are refused."
   if (tag === "InsufficientAcceptance")
     return "Save the corrected specialist report to a regular file and pass it with --report-file to assignment close or assignment accept."
-  return agentCommandNames(hint)
+  // A usage line in the error of a command names that command, which the agent ran as holyagent-cli.
+  return agentCommandNames(hint).replaceAll("Usage: holyagent ", "Usage: holyagent-cli ")
 }
 
 const failed = (error: unknown, env: Host["env"], surface: CliSurface) =>
@@ -646,6 +648,7 @@ export const runWith = (
     surface,
     profile,
   ).pipe(
+    withAnswers,
     Effect.catch((error) => failed(error, host.env, surface)),
     Effect.catchCause((cause) =>
       failed({ _tag: "Defect", message: Cause.pretty(cause) }, host.env, surface),

@@ -8,11 +8,11 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./9nkh7afa.js";
+} from "./25dbfm16.js";
 import"./256sfbhc.js";
 import {
   fillPackageRoot
-} from "./1kg1fm0f.js";
+} from "./r5931m1k.js";
 import {
   Unknown,
   String2,
@@ -243,7 +243,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Text and consistency
 
-Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Before you write documentation, read what a person wrote in the same project, or the user's own messages when there is none, and take its words, tone and length as your model; text an agent wrote is no model. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
 
@@ -447,7 +447,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Text and consistency
 
-Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Before you write documentation, read what a person wrote in the same project, or the user's own messages when there is none, and take its words, tone and length as your model; text an agent wrote is no model. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
 
@@ -665,7 +665,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Text and consistency
 
-Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Before you write documentation, read what a person wrote in the same project, or the user's own messages when there is none, and take its words, tone and length as your model; text an agent wrote is no model. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
 
@@ -866,7 +866,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Text and consistency
 
-Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Before you write documentation, read what a person wrote in the same project, or the user's own messages when there is none, and take its words, tone and length as your model; text an agent wrote is no model. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
 
@@ -1067,7 +1067,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Text and consistency
 
-Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Before you write documentation, read what a person wrote in the same project, or the user's own messages when there is none, and take its words, tone and length as your model; text an agent wrote is no model. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
 

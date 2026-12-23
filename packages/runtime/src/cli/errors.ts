@@ -45,20 +45,6 @@ export class AgentMismatch extends Data.TaggedError("AgentMismatch")<{
   }
 }
 
-/** A command needs an Intent and none is open, or several are open and none is in use. */
-export class NoActiveIntent extends Data.TaggedError("NoActiveIntent")<{
-  readonly open: ReadonlyArray<{ readonly id: string; readonly objective: string }>
-}> {
-  /** The description shown to the user. */
-  override get message() {
-    return this.open.length === 0
-      ? "No Intent is open"
-      : `${this.open.length} Intents are open and none is in use: ${this.open
-          .map((intent) => `${intent.id} (${intent.objective})`)
-          .join("; ")}`
-  }
-}
-
 /** The exit codes of a failed command. */
 export const EXIT = { usage: 2, refused: 3, state: 4 } as const
 
