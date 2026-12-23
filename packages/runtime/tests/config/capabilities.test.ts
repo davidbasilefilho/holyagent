@@ -115,7 +115,7 @@ describe("the capability registry", () => {
             /^\^(?:[1-9]\d*\.0\.0|0\.[1-9]\d*\.0|0\.0\.\d+)$/,
           )
     const source = await Bun.file(
-      join(import.meta.dir, "..", "..", "src", "config", "capabilities.ts"),
+      join(import.meta.dir, "..", "..", "..", "core", "src", "config", "capabilities.ts"),
     ).text()
     expect(source).not.toMatch(/\d+\.\d+\.\d+/)
   })
