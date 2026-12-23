@@ -9,7 +9,7 @@
   },
   "slug": "replace-the-hand-written-version",
   "objective": "Replace the hand-written version comparators with effect/SemVer and the three tiny glob matchers with effect/Glob, and consolidate the duplicated process-group kill, atomic write and GitHub REST fetch code into one internal helper each, as the library audit (assignment-0mxnid3l3-olsp report) ranks them.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [
     "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
@@ -52,5 +52,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: result: Covered by #459: the four repeated helpers have one copy.\nchanged: see #459\nchecks: targeted tests pass\nblockers: none\nquestions: none\nnotes: none\nevidence:\n1: #459\n",
   "createdAt": "2026-12-14T18:38:43.067Z"
 }
