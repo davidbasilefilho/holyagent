@@ -9,7 +9,7 @@ This skill holds how to plan, dispatch, route, review and judge delegated work, 
 
 ## Writing an Assignment
 
-Put the detail in criteria where it can be checked. Every brief for work that runs without you carries the full task with its intent and constraints, the goal, what done means (the criteria and their evidence) and when to stop (criteria met, no supported gain left, or a blocker only the user can clear), and the reason beside each rule so the reader can apply it beyond the example. Test it: could a colleague with no context act on it? Say what to do rather than what to avoid.
+Put the detail in criteria where it can be checked. Every brief for work that runs without you carries the full task with its intent and constraints, the goal, what done means (the criteria and their evidence) and when to stop (criteria met, no approach left with a real chance of meeting them, or a blocker only the user can clear), and the reason beside each rule so the reader can apply it beyond the example. Test it: could a colleague with no context act on it? Say what to do rather than what to avoid.
 
 Criteria cover the mergeability dimensions that apply (behavior, regressions, tests, scope, style, repo-standards), each marked blocking or non-blocking. A criterion blocks when behavior is wrong, incomplete or untested on its error paths; existing behavior breaks; a change has no test that fails without it, or a test is weakened; work goes beyond the Assignment; a gate fails; or a stated repository rule is broken. Duplication and performance findings carry the severity the specialists' code quality rules give them. A failure already on the base is a baseline, not a regression. The target project's conventions, lint, formatter and commands come first (Precedence).
 

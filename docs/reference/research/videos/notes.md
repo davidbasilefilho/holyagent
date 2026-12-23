@@ -1,6 +1,6 @@
 # Frame descriptions
 
-Descriptions of the 40 still frames captured from the six videos in `transcripts.md`, written from the
+Descriptions of the 63 still frames captured from the seven videos in `transcripts.md`, written from the
 captures. The images themselves are not published here because they are frames of someone else's videos;
 they are kept on the capturing machine. Each entry gives the timestamp, what is on screen, and the facts
 worth keeping. Every frame has the presenter's webcam in the top-right corner and YouTube auto-captions
@@ -218,3 +218,36 @@ along the bottom, which are not repeated below.
   payloads, speeding up the usage tab, a reverse proxy handling 10,000 simulated tunnels in 850 MiB, a
   signed universal macOS app for "Slopfarmer"). Bottom line: 7.5/10, spiking to 9.2 after midnight
   Pacific.
+
+---
+
+## 7. Opus is back on top? (https://www.youtube.com/watch?v=ezKv7ToxU60)
+
+- **04:22 — Cost against intelligence.** A chart on a log scale: the Opus 5.6 curve sits on top and ends
+  near 65.
+- **06:35 — Anthropic's table.** FrontierCode 2.0 Main: Opus 5.6 (xhigh) 57.6%, Sonnet 5.6 (xhigh) 52.1%,
+  Astra 44.1%, Neon (high) 46.2%. Terminal-Bench 4.1: 73.0, 67.9, 67.3, 65.2. AA Intelligence Index v5.1:
+  65, 59, 61, 59. AutomationBench 1.5: 63.0, 50.0, 45.0, 71.0, where Neon wins.
+- **06:55 — CursorBench 4.1.** Astra high at 62.1% for an average of $4.27 per task.
+- **10:34 — T3 Code homepage.** Black, with a large bold headline. Logo tiles that sat around the hero
+  appear above the next section after scrolling, with tilted phones and little text.
+- **11:02 — A design without the skill.** The page of a fictional app, "Mull": a yellow forgetting curve
+  behind the headline and a time axis from now to 31 days, so the graphic is the argument.
+- **11:26 and 11:42 — Designs with the skill.** A desk of draggable paper scraps, notes, a cassette and a
+  ticket next to handwritten questions; then an illustrated hallway with tags, blackletter headings and a
+  fixed text column. Each page has its own type, palette and metaphor.
+- **12:15 — Theo's Evalboard.** Astra 6.3 100, Astra 6.2 96, Sol 6.2 90.3, Opus 5.6 85.6, Sonnet 5.6 83.7,
+  Fable 5.2 70.7, Neon 67.6, Opus 5.5 67.4.
+- **13:20 to 15:05 — The replies he compares.** Opus (medium) opens with the recommendation and a table,
+  Astra (high) with what it searched and found, Neon with what it checked and what is already covered.
+- **15:38 and 16:35 — Compiler page.** A blue running-track layout with bars that race; the text he calls
+  needless is highlighted. VS Code: 0.83 s against 2.52 s for the old version.
+- **17:48 — V8 results.** +16% on JetStream 3 and +14% on Octane; the reply says the gain comes from
+  changes to V8, not from Rattle.
+- **18:45 — T3 Code fixes, before and after.** Hung MCP server 30 s to 0.23 s, Codex thread start 3.7 s to
+  0.40 s, very large PRs 5.6 s to 0.2 s.
+- **23:44 to 24:37 — The CLAUDE.md diff.** +1 and −99 lines.
+- **35:02 — A runner.** A distorted face in front of a crowd.
+- **36:20 — The benchmark reply.** The difference in shell access is one sentence inside "How solid this
+  is".
+- **38:00 — The first game trailer.** With the caption style he dislikes.
