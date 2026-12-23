@@ -1206,6 +1206,10 @@ const QUALITY_AXES_COVERAGE = {
     section: "design-core/core.md",
     phrase: "lay the content out once at its final size, and reveal it as the element grows",
   },
+  "R-DESIGN-MOTION-SPRING": {
+    section: "design-core/core.md",
+    phrase: "arrives with a light spring",
+  },
   "R-DESIGN-WORK-OBJECT": {
     section: "design-core/core.md",
     phrase: "is the largest element at its real readable scale",
