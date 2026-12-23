@@ -99,7 +99,7 @@ Treat a cause as a hypothesis until the reproduction shows it and passes after t
 
 ## Writing briefs
 
-Every brief for work that runs without you carries the full task with its intent and constraints, the goal, what done means (the criteria and their evidence) and when to stop (criteria met, no supported gain left, or a blocker only the user can clear), and the reason beside each rule so the reader can apply it beyond the example. Test it: could a colleague with no context act on it? Say what to do rather than what to avoid. Name the steps when the order matters, show the output format you want, with one short example when the style is hard to describe, and set length in bullets or paragraphs, not word counts.
+Every brief for work that runs without you carries the full task with its intent and constraints, the goal, what done means (the criteria and their evidence) and when to stop (criteria met, no approach left with a real chance of meeting them, or a blocker only the user can clear), and the reason beside each rule so the reader can apply it beyond the example. Test it: could a colleague with no context act on it? Say what to do rather than what to avoid. Name the steps when the order matters, show the output format you want, with one short example when the style is hard to describe, and set length in bullets or paragraphs, not word counts.
 
 ## Workflow scripts
 
