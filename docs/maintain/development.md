@@ -397,7 +397,7 @@ A skipped job counts as passed on GitHub, so `version` can be required on `main`
 
 **Tests that depend on the system** are listed in `scripts/os-sensitive-tests.txt`. Add a test file there when it touches real paths, links, file modes, `.cmd` files, shells, processes or file locks, or expects something else per platform. When in doubt, add it. A test that only passes a made-up platform to the code does not belong there.
 
-**Tests run in parallel**, one worker per core, slowest first. A test file must not depend on running alone or after another, because the workers share ports and temp folders. `scripts/test-timings.json` only sets the order. An old number does no harm, but every entry must name a file that exists, so remove one when you delete or rename its file. The parts of `tests` and `windows-tests` come from Bun's own `--shard`. Run `mise run test:timings` only to change the order on purpose, because it rewrites every entry.
+**Tests run in parallel**, one worker per core, slowest first. A test file must not depend on running alone or after another, because the workers share ports and temp folders. `scripts/test-timings.json` sets the order, and Bun's own `--shard` uses it to make the parts of `tests` equal. Windows has its own numbers for `windows-tests`, in `scripts/test-timings-windows.json`, because starting Git is far slower there. An old number does no harm, but every entry must name a file that exists, so remove one when you delete or rename its file. Run `mise run test:timings` only to change the order on purpose, because it rewrites every entry of the first file. The Windows numbers are the times in the log of a full `windows-tests` run, added up for each file.
 
 ### Branch protection
 

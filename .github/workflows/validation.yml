@@ -389,8 +389,12 @@ jobs:
       - name: Set up tools
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
-      # Use the native mise supplied above; exercise trusted lifecycle scripts on Windows too.
+      # Use the native mise supplied above; exercise trusted lifecycle scripts on Windows too. Bun's
+      # package cache sits on the drive of the checkout: from another drive it copies every file,
+      # where on the same one it links them.
       - name: Install dependencies
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
         run: bun install --frozen-lockfile
 
       - name: Test the OS-sensitive files

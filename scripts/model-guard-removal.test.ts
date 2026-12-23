@@ -17,7 +17,8 @@ const REMOVED_FILES = [
 const EXCEPTION_TEXT = ["Same model because", "launch on it states why"]
 
 /** Files that hold no text to search: generated lockfiles, timings and binary assets. */
-const SKIPPED = /(?:^|\/)(?:bun\.lock|test-timings\.json)$|\.(?:png|jpe?g|gif|ico|woff2?|zip|tgz)$/
+const SKIPPED =
+  /(?:^|\/)(?:bun\.lock|test-timings(?:-windows)?\.json)$|\.(?:png|jpe?g|gif|ico|woff2?|zip|tgz)$/
 
 /** The hook registry of the plugin: the events and the hook groups each one runs. */
 const HooksFile = Schema.Struct({
