@@ -19170,7 +19170,9 @@ var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WOR
 var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
 
 init_dist();
-var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`)));
+var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
+  expected: `the id of a record, such as ${kind}-0mg8k2x1a-7f3q`
+}));
 var IntentId = identifier2("intent");
 var AssignmentId = identifier2("assignment");
 var BranchId = identifier2("branch");
@@ -29382,7 +29384,7 @@ var agentHint = (tag, hint) => {
     return "Check the typed flags in the command's --help. Unknown fields are refused.";
   if (tag === "InsufficientAcceptance")
     return "Save the corrected specialist report to a regular file and pass it with --report-file to assignment close or assignment accept.";
-  return agentCommandNames(hint);
+  return agentCommandNames(hint).replaceAll("Usage: holyagent ", "Usage: holyagent-cli ");
 };
 var failed3 = (error, env, surface) => hostForText(env).pipe(map5((agent) => {
   const { tag, message, hint, code } = describeFailure(error, wordsFor(agent));

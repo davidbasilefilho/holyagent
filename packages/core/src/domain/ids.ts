@@ -1,7 +1,11 @@
 import { Clock, Effect, Random, Schema } from "effect"
 
 const identifier = (kind: string) =>
-  Schema.String.check(Schema.isPattern(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`)))
+  Schema.String.check(
+    Schema.isPattern(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
+      expected: `the id of a record, such as ${kind}-0mg8k2x1a-7f3q`,
+    }),
+  )
 
 /** The id of an Intent. It names a directory, so it is lower-case ASCII with hyphens only. */
 export const IntentId = identifier("intent")

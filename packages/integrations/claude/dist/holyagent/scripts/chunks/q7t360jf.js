@@ -633,7 +633,9 @@ var accept2 = (project, assignmentId, input) => gen(function* () {
 
 import { isAbsolute } from "path";
 
-var identifier = (kind) => String2.check(isPattern(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`)));
+var identifier = (kind) => String2.check(isPattern(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
+  expected: `the id of a record, such as ${kind}-0mg8k2x1a-7f3q`
+}));
 var IntentId = identifier("intent");
 var AssignmentId = identifier("assignment");
 var BranchId = identifier("branch");
@@ -10496,7 +10498,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./3zqr9dy9.js"));
+var setupCommands = () => promise(() => import("./fq956rkx.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

@@ -15,7 +15,7 @@ import { gitMaybe } from "@holyagent/core/vcs/git.ts"
 import { Clock, Effect } from "effect"
 
 import { type Parsed, requiredFlag, userAnswerFlag } from "./args.ts"
-import { coreCommand } from "./core.ts"
+import { coreCommand, USAGES } from "./core.ts"
 import {
   COUNCIL_RUN_NOTES,
   INTENT_RUN_FLAGS,
@@ -177,7 +177,7 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["intent", "close"],
-    usage: "intent close --reason <text> [--drop <reason>]",
+    usage: USAGES.intentClose,
     summary: "Close the Intent in use; --drop cancels its Ready and Running Assignments",
     notes: ["pull before closing: another clone may hold work this one cannot see"],
     flags: { reason: "string", drop: "string" },

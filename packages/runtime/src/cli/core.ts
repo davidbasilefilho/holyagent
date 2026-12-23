@@ -45,6 +45,20 @@ import {
 } from "./views.ts"
 
 /**
+ * The usage lines of the commands below. The help of a command and the hint of its errors read the
+ * same line, so the two cannot differ.
+ */
+export const USAGES = {
+  intentClose: "intent close --reason <text> [--drop <reason>]",
+  record:
+    "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort low|medium|high|xhigh|max] | --failed)",
+  close:
+    "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json | --from-agent]",
+  accept: "assignment accept <id> --rationale <text> [--carry-forward] [--report]",
+  list: "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]",
+} as const
+
+/**
  * What a state setting write printed besides the new value: where it went, whether a clone setting
  * outranks it, and how to make it the project's default for everyone.
  */
@@ -175,7 +189,7 @@ export const coreCommand = (name: string) => (call: Call) =>
         )
       }
       case "intent close": {
-        const reason = yield* requiredFlag(call.args, "reason", "intent close --reason <text>")
+        const reason = yield* requiredFlag(call.args, "reason", USAGES.intentClose)
         const drop = stringFlag(call.args, "drop")
         const closed = yield* intent.close(context, {
           reason,
@@ -324,17 +338,12 @@ export const coreCommand = (name: string) => (call: Call) =>
         if (agent === undefined && (type !== undefined || rawEffort !== undefined))
           return yield* new Usage({
             message: "--type and --effort go with --agent",
-            hint: "Usage: holyagent-cli assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)",
+            hint: `Usage: holyagent-cli ${USAGES.record}`,
           })
         const effort =
           rawEffort === undefined
             ? undefined
-            : yield* choiceFlag(
-                LaunchEffort,
-                "effort",
-                rawEffort,
-                "assignment record <id> --agent <agentId> --effort low|medium|high|xhigh|max",
-              )
+            : yield* choiceFlag(LaunchEffort, "effort", rawEffort, USAGES.record)
         // An agent already written into the record, with nothing to add, writes nothing. A note the
         // launch hook left is still written in, since every read lays it over the record.
         if (agent !== undefined && type === undefined && effort === undefined) {
@@ -360,16 +369,12 @@ export const coreCommand = (name: string) => (call: Call) =>
         return present({ id, state: found.state, agent: found.specialist?.agentId })
       }
       case "assignment close": {
-        const given = yield* requiredFlag(
-          call.args,
-          "outcome",
-          "assignment close <id> --outcome <outcome>",
-        )
+        const given = yield* requiredFlag(call.args, "outcome", USAGES.close)
         const outcome = yield* choiceFlag(
           Schema.Literals(OUTCOMES),
           "outcome",
           readOutcome(given)?.value ?? given,
-          "assignment close <id> --outcome <outcome>",
+          USAGES.close,
         )
         const accept = stringFlag(call.args, "accept")
         const jsonMode = booleanFlag(call.args, "report-json")
@@ -401,11 +406,7 @@ export const coreCommand = (name: string) => (call: Call) =>
         return { id, state: found.state, accepted: found.acceptance !== undefined }
       }
       case "assignment accept": {
-        const rationale = yield* requiredFlag(
-          call.args,
-          "rationale",
-          "assignment accept <id> --rationale <text>",
-        )
+        const rationale = yield* requiredFlag(call.args, "rationale", USAGES.accept)
         const report = booleanFlag(call.args, "report") ? yield* call.text : undefined
         const found = yield* assignment.accept(context, {
           id,
@@ -449,22 +450,12 @@ export const coreCommand = (name: string) => (call: Call) =>
         const state =
           raw === undefined
             ? undefined
-            : yield* choiceFlag(
-                AssignmentState,
-                "state",
-                raw,
-                "assignment list [--state <state>] [--all] [--full]",
-              )
+            : yield* choiceFlag(AssignmentState, "state", raw, USAGES.list)
         const rawKind = stringFlag(call.args, "kind")
         const kind =
           rawKind === undefined
             ? undefined
-            : yield* choiceFlag(
-                AgentKind,
-                "kind",
-                rawKind,
-                "assignment list --kind reader|writer|visual|inspector",
-              )
+            : yield* choiceFlag(AgentKind, "kind", rawKind, USAGES.list)
         const role = stringFlag(call.args, "role")
         const found = yield* assignment.list(context, {
           all: booleanFlag(call.args, "all"),

@@ -12980,7 +12980,9 @@ var init_acceptance = __esm(() => {
   });
 });
 
-var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`))), IntentId, AssignmentId, BranchId, PullId, AgentId, newId = (kind) => gen2(function* () {
+var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
+  expected: `the id of a record, such as ${kind}-0mg8k2x1a-7f3q`
+})), IntentId, AssignmentId, BranchId, PullId, AgentId, newId = (kind) => gen2(function* () {
   const time = (yield* currentTimeMillis2).toString(36).padStart(9, "0");
   const digits = yield* forEach2([0, 1, 2, 3], () => nextIntBetween(0, 35));
   return `${kind}-${time}-${digits.map((digit) => digit.toString(36)).join("")}`;
@@ -47612,9 +47614,9 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
 }, groupsText = (settings) => settings.SETTING_GROUPS.flatMap(({ name, title }) => {
   const keys = settings.SETTINGS.filter((key) => key.group === name).length;
   return keys === 0 ? [] : [{ name, title, keys }];
-}), USAGES, usageLines = (call) => {
-  const width = Math.max(...USAGES.map(([text]) => text.length));
-  return USAGES.map(([text, what]) => `${program(call)} ${text.padEnd(width)}  ${what}`);
+}), USAGES2, usageLines = (call) => {
+  const width = Math.max(...USAGES2.map(([text]) => text.length));
+  return USAGES2.map(([text, what]) => `${program(call)} ${text.padEnd(width)}  ${what}`);
 }, ruleLines = (call) => [
   "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
   "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=false, pi.t3.deviceAccess, pi.enable).",
@@ -47649,7 +47651,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
   }
   return out;
 }, helpRecord = (call, settings) => ({
-  usage: USAGES.map(([text]) => `${program(call)} ${text}`),
+  usage: USAGES2.map(([text]) => `${program(call)} ${text}`),
   rules: ruleLines(call),
   groups: groupsText(settings),
   settings: settings.SETTINGS.filter(({ path }) => !settings.COLLAPSED_PREFIXES.some((fold) => path.startsWith(`${fold}.`))).map((key) => ({
@@ -47795,7 +47797,7 @@ var init_settings7 = __esm(() => {
   init_args();
   init_errors6();
   blank = line2("", "argument");
-  USAGES = [
+  USAGES2 = [
     ["settings", "show the groups of settings"],
     ["settings list|ls [group|prefix]", "list settings with their value and source"],
     ["settings get <key>", "show one setting's effective value and where it comes from"],
@@ -47939,7 +47941,7 @@ var init_settings7 = __esm(() => {
       summary: "Show the groups of HolyAgent's settings; `settings list|ls`, `get`, `set`, `unset` and `help` read and change them",
       output: "the groups of settings with their key counts and the commands",
       notes: [
-        ...USAGES.map(([text, what]) => `${text}: ${what}`),
+        ...USAGES2.map(([text, what]) => `${text}: ${what}`),
         "keys are dotted paths into .holyagent/config.json; integrations (claude, pi, codex) may override shared settings such as telemetry.enable",
         SETTINGS_PERMISSION
       ],
@@ -47956,7 +47958,7 @@ var init_settings7 = __esm(() => {
           ...usageLines(call).map((text) => line2(`  ${text}`, "option"))
         ]) : {
           groups,
-          commands: USAGES.map(([text]) => `${program(call)} ${text}`),
+          commands: USAGES2.map(([text]) => `${program(call)} ${text}`),
           ...call.surface === "agent" ? { note: SETTINGS_PERMISSION } : {}
         };
       })
@@ -51303,6 +51305,13 @@ var readRoleTask = (given) => {
   const reading = roleTaskReading(given);
   return reading !== undefined && "name" in reading ? { value: reading.name, hint: `--role-task ${given} was read as ${reading.name}` } : undefined;
 };
+var USAGES = {
+  intentClose: "intent close --reason <text> [--drop <reason>]",
+  record: "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort low|medium|high|xhigh|max] | --failed)",
+  close: "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json | --from-agent]",
+  accept: "assignment accept <id> --rationale <text> [--carry-forward] [--report]",
+  list: "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]"
+};
 var settingNotes = (changed, scope, setting, value) => ({
   written: scope === "clone" ? "this clone's git config" : "your global git config, for this project",
   ...changed.overridden ? { overridden: "this clone's own setting outranks it" } : {},
@@ -51382,7 +51391,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
       return intentView(yield* baseline(context, { ...given, ...id === "" ? {} : { id } }));
     }
     case "intent close": {
-      const reason = yield* requiredFlag(call.args, "reason", "intent close --reason <text>");
+      const reason = yield* requiredFlag(call.args, "reason", USAGES.intentClose);
       const drop = stringFlag(call.args, "drop");
       const closed = yield* close3(context, {
         reason,
@@ -51489,9 +51498,9 @@ var coreCommand = (name) => (call) => gen2(function* () {
       if (agent === undefined && (type !== undefined || rawEffort !== undefined))
         return yield* new Usage({
           message: "--type and --effort go with --agent",
-          hint: "Usage: holyagent-cli assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)"
+          hint: `Usage: holyagent-cli ${USAGES.record}`
         });
-      const effort = rawEffort === undefined ? undefined : yield* choiceFlag(LaunchEffort, "effort", rawEffort, "assignment record <id> --agent <agentId> --effort low|medium|high|xhigh|max");
+      const effort = rawEffort === undefined ? undefined : yield* choiceFlag(LaunchEffort, "effort", rawEffort, USAGES.record);
       if (agent !== undefined && type === undefined && effort === undefined) {
         const known = yield* show(context, { id });
         if (known.state === "Running" && known.specialist?.agentId === agent && !(yield* launchPending(context, id)))
@@ -51506,8 +51515,8 @@ var coreCommand = (name) => (call) => gen2(function* () {
       return present3({ id, state: found.state, agent: found.specialist?.agentId });
     }
     case "assignment close": {
-      const given = yield* requiredFlag(call.args, "outcome", "assignment close <id> --outcome <outcome>");
-      const outcome = yield* choiceFlag(Literals(OUTCOMES), "outcome", readOutcome(given)?.value ?? given, "assignment close <id> --outcome <outcome>");
+      const given = yield* requiredFlag(call.args, "outcome", USAGES.close);
+      const outcome = yield* choiceFlag(Literals(OUTCOMES), "outcome", readOutcome(given)?.value ?? given, USAGES.close);
       const accept = stringFlag(call.args, "accept");
       const jsonMode = booleanFlag(call.args, "report-json");
       const fromAgent = booleanFlag(call.args, "from-agent");
@@ -51531,7 +51540,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
       return { id, state: found.state, accepted: found.acceptance !== undefined };
     }
     case "assignment accept": {
-      const rationale = yield* requiredFlag(call.args, "rationale", "assignment accept <id> --rationale <text>");
+      const rationale = yield* requiredFlag(call.args, "rationale", USAGES.accept);
       const report = booleanFlag(call.args, "report") ? yield* call.text : undefined;
       const found = yield* accept2(context, {
         id,
@@ -51562,9 +51571,9 @@ var coreCommand = (name) => (call) => gen2(function* () {
     }
     case "assignment list": {
       const raw = stringFlag(call.args, "state");
-      const state = raw === undefined ? undefined : yield* choiceFlag(AssignmentState, "state", raw, "assignment list [--state <state>] [--all] [--full]");
+      const state = raw === undefined ? undefined : yield* choiceFlag(AssignmentState, "state", raw, USAGES.list);
       const rawKind = stringFlag(call.args, "kind");
-      const kind = rawKind === undefined ? undefined : yield* choiceFlag(AgentKind, "kind", rawKind, "assignment list --kind reader|writer|visual|inspector");
+      const kind = rawKind === undefined ? undefined : yield* choiceFlag(AgentKind, "kind", rawKind, USAGES.list);
       const role = stringFlag(call.args, "role");
       const found = yield* list(context, {
         all: booleanFlag(call.args, "all"),
@@ -52137,9 +52146,6 @@ var reportsNotes = (words) => words.journal === undefined ? [] : [
   "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
   ...words.reportsNote === undefined ? [] : [words.reportsNote]
 ];
-var RECORD_USAGE = "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)";
-var CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json | --from-agent]";
-var LIST_USAGE = "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]";
 var RAISE_USAGE = "assignment raise <id> --reason <text>";
 var COUNCIL_USAGE = "assignment council <id> [--input <json>]";
 var REPORTS_USAGE = "assignment reports <journal.jsonl>";
@@ -52207,7 +52213,7 @@ var ASSIGNMENT_COMMANDS = [
   },
   {
     path: ["assignment", "record"],
-    usage: RECORD_USAGE,
+    usage: USAGES.record,
     ...recordHelp(CLAUDE_WORDS),
     forHost: recordHelp,
     flags: { agent: "string", type: "string", effort: "string", failed: "boolean" },
@@ -52271,7 +52277,7 @@ var ASSIGNMENT_COMMANDS = [
   },
   {
     path: ["assignment", "close"],
-    usage: CLOSE_USAGE,
+    usage: USAGES.close,
     summary: "Finish an Assignment with the specialist's report on stdin; --accept also accepts it from the report's evidence block",
     input: closeInput(CLAUDE_WORDS),
     notes: closeNotes(CLAUDE_WORDS),
@@ -52288,7 +52294,7 @@ var ASSIGNMENT_COMMANDS = [
   },
   {
     path: ["assignment", "accept"],
-    usage: "assignment accept <id> --rationale <text> [--carry-forward] [--report]",
+    usage: USAGES.accept,
     summary: "Accept a Succeeded Assignment later from its stored report, or from a corrected report on stdin with --report, or carry its acceptance forward to a newer revision",
     notes: [
       "--report reads a corrected report from stdin (the same `evidence:` block `close --accept` reads) and stores it in place of the old one, for a Succeeded Assignment that was not accepted yet; nothing is stored if the evidence is still short",
@@ -52328,7 +52334,7 @@ var ASSIGNMENT_COMMANDS = [
   },
   {
     path: ["assignment", "list"],
-    usage: LIST_USAGE,
+    usage: USAGES.list,
     summary: "List the Assignments of the Intent in use, a line each; --all lists every Intent's, --role keeps those whose role name or focus has the words, --kind those of a kind of work, --full shows everything",
     flags: { state: "string", all: "boolean", role: "string", kind: "string", full: "boolean" },
     positionals: 0,
@@ -61669,7 +61675,7 @@ var INTENT_COMMANDS = [
   },
   {
     path: ["intent", "close"],
-    usage: "intent close --reason <text> [--drop <reason>]",
+    usage: USAGES.intentClose,
     summary: "Close the Intent in use; --drop cancels its Ready and Running Assignments",
     notes: ["pull before closing: another clone may hold work this one cannot see"],
     flags: { reason: "string", drop: "string" },
@@ -63807,7 +63813,7 @@ var agentHint = (tag, hint) => {
     return "Check the typed flags in the command's --help. Unknown fields are refused.";
   if (tag === "InsufficientAcceptance")
     return "Save the corrected specialist report to a regular file and pass it with --report-file to assignment close or assignment accept.";
-  return agentCommandNames(hint);
+  return agentCommandNames(hint).replaceAll("Usage: holyagent ", "Usage: holyagent-cli ");
 };
 var failed7 = (error, env, surface) => hostForText(env).pipe(map5((agent) => {
   const { tag, message, hint, code } = describeFailure2(error, wordsFor(agent));

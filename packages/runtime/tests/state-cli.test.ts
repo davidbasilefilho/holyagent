@@ -74,6 +74,18 @@ describe("holyagent-cli state sync", () => {
     expect(result.stdout + result.stderr).toContain("Usage: holyagent-cli state sync")
   })
 
+  test("the error of any command names holyagent-cli, and a wrong id shows what one looks like", async () => {
+    const { dir } = await repo("branch")
+
+    const closed = await agent(dir, "intent", "close")
+    const listed = await agent(dir, "assignment", "list", "--kind", "other")
+    const accepted = await agent(dir, "assignment", "accept", "nope", "--rationale", "x")
+
+    expect(closed.stdout).toContain("Usage: holyagent-cli intent close --reason <text>")
+    expect(listed.stdout).toContain("Usage: holyagent-cli assignment list")
+    expect(accepted.stdout).toContain("such as assignment-0mg8k2x1a-7f3q")
+  })
+
   test("branch mode prints what moved as TOON", async () => {
     const { dir, remote } = await repo("branch")
     expect((await agent(dir, "intent", "create", "--objective=Ship the parser")).code).toBe(0)

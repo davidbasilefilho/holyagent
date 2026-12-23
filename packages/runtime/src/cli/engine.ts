@@ -607,7 +607,8 @@ const agentHint = (tag: string, hint: string) => {
     return "Check the typed flags in the command's --help. Unknown fields are refused."
   if (tag === "InsufficientAcceptance")
     return "Save the corrected specialist report to a regular file and pass it with --report-file to assignment close or assignment accept."
-  return agentCommandNames(hint)
+  // A usage line in the error of a command names that command, which the agent ran as holyagent-cli.
+  return agentCommandNames(hint).replaceAll("Usage: holyagent ", "Usage: holyagent-cli ")
 }
 
 const failed = (error: unknown, env: Host["env"], surface: CliSurface) =>
