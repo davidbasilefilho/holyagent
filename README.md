@@ -66,7 +66,7 @@ bunx --no-install mise install
 bunx --no-install mise run verify
 ```
 
-## 🙏 Special thanks
+## 💜 Special thanks
 
 - [HolyClaude](docs/reference/decisions.md), [HolyCodex](https://github.com/davidbasilefilho/holycodex) and [HolyPi](https://github.com/davidbasilefilho/holypi), the projects that shaped HolyAgent.
 - [t3dotgg/tstack](https://github.com/t3dotgg/tstack), for the inspiration.

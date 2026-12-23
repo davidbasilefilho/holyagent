@@ -17,7 +17,7 @@ describe("README.md", () => {
       "## 🚀 How do I install it?",
       "## ✨ Why HolyAgent?",
       "## 🔧 Development",
-      "## 🙏 Special thanks",
+      "## 💜 Special thanks",
       "## 📄 License",
     ])
   })
