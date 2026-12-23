@@ -3,6 +3,7 @@ import { extname, join, relative, resolve } from "node:path"
 
 import { Console, Data, Effect, Schema } from "effect"
 
+import { byRoundName } from "../../../scripts/benchmark/compare.ts"
 import { decodeMetrics } from "../../../scripts/benchmark/metrics.ts"
 import type { Metrics } from "../../../scripts/benchmark/metrics.ts"
 import {
@@ -532,13 +533,15 @@ const exportRound = (
  */
 export const buildBundle = (rounds: string): Effect.Effect<Bundle, ExportFailed> =>
   Effect.gen(function* () {
-    const exported = (yield* Effect.forEach(yield* listFolders(rounds), (name) =>
-      Effect.gen(function* () {
-        const folders = yield* listFolders(join(rounds, name))
-        return yield* Effect.forEach(repeatsOf(folders), (repeat) =>
-          exportRound(rounds, name, folders, repeat),
-        )
-      }),
+    const exported = (yield* Effect.forEach(
+      (yield* listFolders(rounds)).toSorted(byRoundName),
+      (name) =>
+        Effect.gen(function* () {
+          const folders = yield* listFolders(join(rounds, name))
+          return yield* Effect.forEach(repeatsOf(folders), (repeat) =>
+            exportRound(rounds, name, folders, repeat),
+          )
+        }),
     )).flat()
     return {
       rounds: exported.map((one) => one.row).toReversed(),
