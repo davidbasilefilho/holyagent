@@ -10,7 +10,7 @@
   },
   "slug": "judge-round-2026-12-web-10-blind-with",
   "objective": "Judge round 2026-12-web-10 blind with judge prompt judge-web-v8 and rubric web-v6: score the four web builds A to D (five Tide visions each), driving the live sites only through the browser-use CLI in the judge kit's browser and reading screenshots with your own vision, and write judge/notes.md and judge/scores.json in the shape the prompt asks for.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The four sites served by the running judge kit, the composed judge prompt (judge-materials/prompt.md, which embeds the vision briefs and the rubric) and the blinded materials folders judge-materials/materials/A to D, at the paths the launch prompt gives",
     "Output only: notes.md and scores.json in the judge folder the launch prompt names, and screenshots under its shots folder; browser-use writes the trace itself"
@@ -67,7 +67,53 @@
     "tier": "default",
     "kind": "reader",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-23T13:29:17.234Z"
+    "startedAt": "2026-12-23T13:29:17.234Z",
+    "finishedAt": "2026-12-23T14:26:39.868Z"
+  },
+  "result": "result: Judged both repeats blind with judge-web-v8.\nchanged: none in the repository\nchecks: scores.json shape checked; report and agreement computed\nblockers: none\nquestions: none\nnotes: trace over its budget; hover, press and touch drag not checked\nevidence:\n1: 4 runs, 5 visions, 5 groups, each with an evidence line\n2: notes.md covers density at 1280, 1440x900 views, stray colour, entry transitions and phone height\n3: notes.md follows the order of the prompt\n4: recordings listed per vision; raw actions named\n5: read only the sites, the prompt and the materials\npaths of notes.md and scores.json: judge/notes.md and judge/scores.json of the round\ntrace recordings per vision: listed in the report\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Scores complete and blind; agreement with the maintainer 18 of 20",
+    "criteria": [
+      {
+        "criterion": "notes.md and scores.json follow judge-web-v8 and rubric web-v6: every vision of A to D scored on all five groups (look, arrangement, adapts, feel, brief) as integers in steps of 50 from 0 to 1000, each with one line of evidence naming the width, the interaction and the visible result, plus ranked element notes",
+        "support": "4 runs, 5 visions, 5 groups, each with an evidence line"
+      },
+      {
+        "criterion": "The evidence covers what judge-web-v8 asks: the desktop screen at 1280 as the main view judged by content density, the unscrolled first view at 1440 by 900 as a second check, the design system's character and any stray colour, whether each route plays an entry transition on load, and group leads consistent with the scores, how many screens the phone view at 375 takes from one main part to another, whether a selected task's actions read as buttons beside it, and how movement settles",
+        "support": "notes.md covers density at 1280, 1440x900 views, stray colour, entry transitions and phone height"
+      },
+      {
+        "criterion": "judge/notes.md holds, in the order the prompt's What to write section gives, the judge-report line, a Verdict line and your own account, with no mean, total, tool line or trace size, because the benchmark computes those",
+        "support": "notes.md follows the order of the prompt"
+      },
+      {
+        "criterion": "Every flow the report claims to have used through the tool has recorded actions in the trace, and the report lists each vision with the recordings that cover it; flows done through raw cdp are named as such",
+        "support": "recordings listed per vision; raw actions named"
+      },
+      {
+        "criterion": "Blindness held: the report states what was read, and nothing outside the sites, the composed prompt and the four materials folders",
+        "support": "read only the sites, the prompt and the materials"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "paths of notes.md and scores.json",
+        "support": "judge/notes.md and judge/scores.json of the round"
+      },
+      {
+        "label": "trace recordings per vision",
+        "support": "listed in the report"
+      }
+    ]
+  },
+  "usage": {
+    "input": 112,
+    "cacheRead": 10108751,
+    "cacheWrite": 512604,
+    "output": 84511,
+    "calls": 56,
+    "apiEquivalentUsd": 7.81325
   },
   "createdAt": "2026-12-23T13:29:17.234Z"
 }
