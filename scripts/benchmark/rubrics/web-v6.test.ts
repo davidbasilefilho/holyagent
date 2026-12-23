@@ -30,16 +30,23 @@ describe("the web-v6 rubric", () => {
     expect(CRITERIA_V6.map((criterion) => criterion.id)).toEqual([...CRITERION_IDS])
   })
 
-  test("rewords only placement and responsiveness, and adds to web-v5's notes without changing them", () => {
+  test("rewords only placement, density and responsiveness, and keeps web-v5's notes but for the empty band", () => {
     const changed = CRITERIA_V6.filter(
       (criterion, index) => criterion.anchors !== CRITERIA_V5[index]?.anchors,
     ).map((criterion) => criterion.id)
-    expect(changed).toEqual(["placement", "responsiveness"])
+    expect(changed).toEqual(["placement", "density", "responsiveness"])
     const before = renderWebV5GroupRubric(GROUPS)
-    for (const id of ["look", "arrangement", "feel"]) {
+    for (const id of ["look", "feel"]) {
       const note = sectionOf(before, id).split("\n\n")[1] ?? "missing"
       expect(section(id)).toContain(note)
     }
+    const [start = "missing", end = "missing"] =
+      sectionOf(before, "arrangement")
+        .split("\n\n")[1]
+        ?.split(/and an empty band .* are sparseness\./) ?? []
+    expect(section("arrangement")).toContain(start)
+    expect(section("arrangement")).toContain(end)
+    expect(section("arrangement")).toContain("a quarter of the viewport or more below the content")
     expect(section("brief")).toBe(sectionOf(before, "brief"))
   })
 
