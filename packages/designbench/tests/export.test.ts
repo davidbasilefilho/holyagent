@@ -565,6 +565,21 @@ describe("the persisted rows", () => {
       .digest("hex")
       .slice(0, 12)
     // A new shape takes a new version: update both together.
-    expect({ version: SCHEMA_VERSION, shape }).toEqual({ version: 5, shape: "5be41a18c827" })
+    expect({ version: SCHEMA_VERSION, shape }).toEqual({ version: 6, shape: "cdb4d2a0e570" })
+  })
+})
+
+describe("the cost of a run by kind of token", () => {
+  test("adds up to the recorded cost for every recorded run that was measured", async () => {
+    const { runs } = await Effect.runPromise(buildBundle(rounds))
+    const measured = runs.filter((run) => run.metrics !== null && run.costUsd !== null)
+    expect(measured.length).toBeGreaterThan(0)
+    for (const run of measured) {
+      const total = Object.values(run.tokenCosts ?? {}).reduce((sum, cost) => sum + cost, 0)
+      expect({ id: run.id, cost: total.toFixed(2) }).toEqual({
+        id: run.id,
+        cost: run.costUsd!.toFixed(2),
+      })
+    }
   })
 })

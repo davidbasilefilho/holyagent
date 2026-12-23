@@ -24,6 +24,7 @@ import {
   visionMean,
 } from "../../../scripts/benchmark/scores.ts"
 import type { Evaluation } from "../../../scripts/benchmark/scores.ts"
+import { tokenCosts } from "../../../scripts/benchmark/token-cost.ts"
 import { Frame } from "../../../scripts/benchmark/types/tui/frames.ts"
 import { ARM_CONDITION, CONDITIONS, RUN_CONDITIONS } from "../src/shared/benchmark.ts"
 import type { Condition, RunCondition } from "../src/shared/benchmark.ts"
@@ -312,6 +313,7 @@ const exportRound = (
             exit: { status: manifest.exit.status, detail: manifest.exit.detail ?? null },
             turns: metrics?.turns ?? manifest.turns,
             tokens: { ...manifest.tokens },
+            tokenCosts: metrics === undefined ? null : tokenCosts(metrics.models),
             metrics:
               metrics === undefined
                 ? null
