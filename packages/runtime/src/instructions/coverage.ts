@@ -1214,6 +1214,10 @@ const QUALITY_AXES_COVERAGE = {
     section: "design-core/core.md",
     phrase: "arrives with a light spring",
   },
+  "R-DESIGN-MOTION-PRINCIPLES": {
+    section: "design-core/core.md",
+    phrase: "a vocabulary, not a checklist",
+  },
   "R-DESIGN-WORK-OBJECT": {
     section: "design-core/core.md",
     phrase: "is the largest element at its real readable scale",
