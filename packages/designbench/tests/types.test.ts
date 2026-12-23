@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { TYPES } from "../../../scripts/benchmark/types/registry.ts"
 import { TUI_GATES, TUI_SIZES } from "../../../scripts/benchmark/types/tui/spec.ts"
-import { comparisonOf, previousOf } from "../src/lib/rounds.ts"
+import { comparisonOf, pickedWords, pickRound, previousOf } from "../src/lib/rounds.ts"
 import type { RoundRow } from "../src/shared/data.ts"
 import { scaleAnchorsOf, sizeOf, typeInfo } from "../src/shared/types.ts"
 
@@ -84,5 +84,38 @@ describe("the rounds a comparison sets side by side", () => {
         (entry) => entry.id,
       ),
     ).toEqual(["2026-12-tui-1", "2026-12-tui-2"])
+  })
+})
+
+describe("picking rounds in the list", () => {
+  const order = ["d", "c", "b", "a"]
+  const one = { picked: ["c"], from: "c" }
+
+  test("a plain press picks that round alone, and drops it when it was the only one", () => {
+    expect(pickRound({ picked: ["a", "b"], from: "b" }, "c", order)).toEqual(one)
+    expect(pickRound(one, "c", order).picked).toEqual([])
+  })
+
+  test("Ctrl adds or drops a round and keeps the others", () => {
+    const two = pickRound(one, "a", order, { add: true })
+    expect(two.picked).toEqual(["c", "a"])
+    expect(pickRound(two, "c", order, { add: true }).picked).toEqual(["a"])
+  })
+
+  test("Shift picks every round from the last one pressed, either way, and moves with a new end", () => {
+    const down = pickRound(one, "a", order, { range: true })
+    expect(down.picked).toEqual(["c", "b", "a"])
+    expect(pickRound(down, "d", order, { range: true }).picked).toEqual(["d", "c"])
+  })
+
+  test("Ctrl with Shift adds the range, and Shift with no round to start from picks one", () => {
+    const apart = { picked: ["d", "b"], from: "b" }
+    expect(pickRound(apart, "a", order, { add: true, range: true }).picked).toEqual(["d", "b", "a"])
+    expect(pickRound({ picked: [] }, "b", order, { range: true }).picked).toEqual(["b"])
+  })
+
+  test("the line says what will be compared", () => {
+    expect(pickedWords([], [])).toBe("Pick rounds to compare them.")
+    expect(pickedWords(["z"], [])).toBe("z has no earlier round to compare with.")
   })
 })

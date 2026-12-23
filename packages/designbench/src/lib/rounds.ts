@@ -69,3 +69,55 @@ export const parseRounds = (value: unknown): ReadonlyArray<string> =>
         .map((id) => id.trim())
         .filter((id) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(id))
     : []
+
+/** The rounds picked in the list, and the one a range starts from. */
+export interface Picks {
+  readonly picked: ReadonlyArray<string>
+  readonly from?: string
+}
+
+/**
+ * The picks after a press on a round's row, as a file manager does it: a plain press picks that
+ * round alone (or drops it when it was the only one), `add` (Ctrl, or Command on a Mac) adds or
+ * drops it and keeps the others, and `range` (Shift) picks every round from the last one pressed to
+ * it. `order` is the rounds as the list shows them.
+ *
+ * @example
+ *   pickRound({ picked: ["a"], from: "a" }, "c", ["a", "b", "c"], { range: true }).picked // ["a", "b", "c"]
+ */
+export const pickRound = (
+  { picked, from }: Picks,
+  id: string,
+  order: ReadonlyArray<string>,
+  { add = false, range = false }: { readonly add?: boolean; readonly range?: boolean } = {},
+): Picks => {
+  if (range && from !== undefined && order.includes(from)) {
+    const start = order.indexOf(from)
+    const end = order.indexOf(id)
+    const between = order.slice(Math.min(start, end), Math.max(start, end) + 1)
+    return { picked: add ? [...new Set([...picked, ...between])] : between, from }
+  }
+  const has = picked.includes(id)
+  if (add) return { picked: has ? picked.filter((one) => one !== id) : [...picked, id], from: id }
+  return { picked: has && picked.length === 1 ? [] : [id], from: id }
+}
+
+/**
+ * What the picked rounds will compare, in one line: nothing picked says how to pick, one round is
+ * set against the one before it, and several against each other. `compared` is {@link comparisonOf}
+ * of the same picks.
+ */
+export const pickedWords = (
+  picked: ReadonlyArray<string>,
+  compared: ReadonlyArray<RoundRow>,
+): string => {
+  if (picked.length === 0) return "Pick rounds to compare them."
+  const [newest, previous] = compared.toReversed()
+  if (picked.length === 1)
+    return compared.length === 2
+      ? `${newest?.id} against ${previous?.id}, the round before it.`
+      : `${picked[0]} has no earlier round to compare with.`
+  return compared.length === picked.length
+    ? `${picked.length} rounds picked.`
+    : `${picked.length} rounds picked. Only rounds of one type compare: ${compared.length} of them do.`
+}

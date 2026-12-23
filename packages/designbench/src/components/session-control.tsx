@@ -15,24 +15,21 @@ interface SignInAnswer {
 }
 
 /**
- * Who is signed in, and the way in. Reading is open to everyone; the maintainer and the
- * repository's collaborators with the lowest write permission (`push`, or `maintain` on an
- * organization's repository, unless the Worker names one) sign in with GitHub to evaluate.
+ * Starts the sign-in with GitHub, which comes back to the page and the view it was started from.
+ * `working` is true from the press until the browser leaves for GitHub.
  */
-export function SessionControl() {
-  const session = useSession()
-  const { queryClient } = useDb()
+export const useSignIn = (): { readonly signIn: () => void; readonly working: boolean } => {
   const [working, setWorking] = useState(false)
   const toasts = useToasts()
-  // A right-click on the button opens the same panel at the pointer.
-  const context = useContextOpen()
-
-  const signIn = async () => {
+  const start = async () => {
     setWorking(true)
     const response = await fetch("/api/auth/sign-in/social", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ provider: "github", callbackURL: window.location.pathname }),
+      body: JSON.stringify({
+        provider: "github",
+        callbackURL: `${window.location.pathname}${window.location.search}`,
+      }),
     }).catch(() => undefined)
     const answer = (await response?.json().catch(() => ({}))) as SignInAnswer | undefined
     if (answer?.url === undefined) {
@@ -45,16 +42,32 @@ export function SessionControl() {
     }
     window.location.href = answer.url
   }
+  return { signIn: () => void start(), working }
+}
+
+/**
+ * Who is signed in, and the way in. Reading is open to everyone; the maintainer and the
+ * repository's collaborators with the lowest write permission (`push`, or `maintain` on an
+ * organization's repository, unless the Worker names one) sign in with GitHub to evaluate.
+ */
+export function SessionControl() {
+  const session = useSession()
+  const { queryClient } = useDb()
+  const [leaving, setLeaving] = useState(false)
+  const { signIn, working: arriving } = useSignIn()
+  const working = leaving || arriving
+  // A right-click on the button opens the same panel at the pointer.
+  const context = useContextOpen()
 
   const signOut = async () => {
-    setWorking(true)
+    setLeaving(true)
     await fetch("/api/auth/sign-out", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "{}",
     }).catch(() => undefined)
     await queryClient.invalidateQueries({ queryKey: ["designbench", "session"] })
-    setWorking(false)
+    setLeaving(false)
   }
 
   const signedIn = session.user !== null
@@ -70,7 +83,7 @@ export function SessionControl() {
   // with no panel to open first; the panel stays for what needs explaining.
   if (!signedIn && session.configured)
     return (
-      <Button variant="ghost" size="sm" disabled={working} onClick={() => void signIn()}>
+      <Button variant="ghost" size="sm" disabled={working} onClick={signIn}>
         <IconBrandGithub aria-hidden size={18} />
         <span className="hidden sm:inline">Sign in</span>
         <span className="sr-only sm:hidden">Sign in with GitHub</span>
@@ -106,7 +119,8 @@ export function SessionControl() {
           variant={signedIn ? "quiet" : "primary"}
           disabled={working || (!signedIn && !session.configured)}
           onClick={() => {
-            void (signedIn ? signOut() : signIn())
+            if (signedIn) void signOut()
+            else signIn()
           }}>
           {signedIn ? (
             <IconLogout aria-hidden size={16} />

@@ -2,6 +2,7 @@
 import {
   IconArrowLeft,
   IconArrowRight,
+  IconBrandGithub,
   IconChevronLeft,
   IconChevronRight,
   IconEye,
@@ -51,6 +52,7 @@ import { StatusLabel, VisionPicker } from "../components/evaluate/visions.tsx"
 import { MissingRound } from "../components/missing-round.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import { SizePicker } from "../components/round/captures.tsx"
+import { useSignIn } from "../components/session-control.tsx"
 import { Block } from "../components/skeleton.tsx"
 import { Button } from "../components/ui/button.tsx"
 import { boxAnchor, Popover, pointAnchor } from "../components/ui/popover.tsx"
@@ -197,6 +199,8 @@ function EvaluatePage() {
   const who = (session.canEvaluate ? session.user?.githubId : null) ?? session.allowedGithubId
   const writer = (session.user?.login ?? "").toLowerCase()
   const canWrite = session.canEvaluate && run !== undefined
+  const signedOut = session.configured && session.user === null
+  const { signIn, working } = useSignIn()
   const type = run?.type ?? round?.type ?? "web"
   const terminal = isTerminal(type)
   // Without a chosen width the build that fits the screen is shown at its real scale; a terminal is
@@ -359,13 +363,15 @@ function EvaluatePage() {
 
   /**
    * Turns annotating on or off for this vision, whatever the group in view; off hands the design
-   * back untouched. Someone who cannot write may turn it on too, since a note is read from its pin,
-   * and is told then why the design takes no note from them.
+   * back untouched. It does not turn on for someone who cannot write, who is told why.
    */
   const annotate = (on: boolean) => {
     if (on && (run === undefined || alone)) return
+    if (on && !canWrite) {
+      toasts.add(readOnlyWords(session))
+      return
+    }
     setAnnotatingAt(on ? `${id}:${search.vision}` : undefined)
-    if (on && session.configured && !session.canEvaluate) toasts.add(readOnlyWords(session))
     if (on) return
     setNoteOpen(false)
     setSavedOpen(false)
@@ -414,7 +420,8 @@ function EvaluatePage() {
 
   const frame = useFrame({
     marks,
-    annotating,
+    // Someone who cannot write opens the notes from their pins with nothing to turn on.
+    annotating: annotating || (!canWrite && !alone),
     reading: !canWrite,
     scale,
     onPin: (noteId, at) => openPin(noteId, placeOfFrame(at, PIN_PX)),
@@ -582,6 +589,7 @@ function EvaluatePage() {
             marks={marks}
             draft={noteOpen ? draft?.pick.region : undefined}
             annotating={annotating}
+            reading={!canWrite}
             onPin={openPin}
             onPick={(pick: FramePick, at) =>
               beginNote(
@@ -723,16 +731,27 @@ function EvaluatePage() {
                 <span className="max-xl:hidden">Baseline</span>
               </button>
             </Hint>
-            <Hint label={hints.notes}>
+            <button
+              type="button"
+              disabled={working}
+              onClick={signIn}
+              className={cn(TOOL, "max-sm:hidden", !signedOut && "hidden")}>
+              <IconBrandGithub aria-hidden size={18} className="text-ink-2" />
+              Sign in to annotate
+            </button>
+            <Hint label={canWrite ? hints.notes : readOnlyWords(session).title}>
               <button
                 type="button"
                 aria-pressed={annotating}
                 aria-label="Annotate"
                 aria-keyshortcuts="A"
                 disabled={run === undefined || alone}
+                aria-disabled={!canWrite}
                 onClick={() => annotate(!annotating)}
                 className={cn(
                   TOOL,
+                  signedOut && "sm:hidden",
+                  !canWrite && "cursor-not-allowed opacity-45",
                   annotating && "bg-ink text-bg hover:bg-ink/85 active:bg-ink/75",
                 )}>
                 <IconPointer aria-hidden size={18} className={cn(!annotating && "text-ink-2")} />

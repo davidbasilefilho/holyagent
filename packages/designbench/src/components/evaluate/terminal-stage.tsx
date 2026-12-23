@@ -39,15 +39,15 @@ interface Press {
   readonly y: number
 }
 
-/** The pin of a note or of the notes on one thing; while annotating it opens them. */
+/** The pin of a note or of the notes on one thing; while it `opens`, a press shows them. */
 function Pin({
   mark,
-  annotating,
+  opens,
   onPin,
   className,
 }: {
   readonly mark: AreaMark
-  readonly annotating: boolean
+  readonly opens: boolean
   readonly onPin: (id: string, at: Anchor) => void
   readonly className?: string
 }) {
@@ -56,7 +56,7 @@ function Pin({
     <button
       type="button"
       aria-label={pinName(mark)}
-      disabled={!annotating}
+      disabled={!opens}
       onClick={(event) => {
         const rect = event.currentTarget.getBoundingClientRect()
         onPin(mark.id, boxAnchor(rect.left, rect.top, rect.width))
@@ -111,6 +111,7 @@ export function TerminalStage({
   marks,
   draft,
   annotating,
+  reading = false,
   onPick,
   onPin,
   heading,
@@ -125,6 +126,8 @@ export function TerminalStage({
   readonly draft: Region | undefined
   /** Whether annotating is on; off, nothing is picked. */
   readonly annotating: boolean
+  /** Whether the person only reads the notes: their pins open and nothing is picked. */
+  readonly reading?: boolean
   /** Called with what was picked and where the pointer was let go. */
   readonly onPick: (pick: FramePick, at: { readonly x: number; readonly y: number }) => void
   /** Called with the saved note whose pin was pressed and the pin itself, while annotating. */
@@ -206,7 +209,7 @@ export function TerminalStage({
                   style={boxOf(mark.region, cols, rows)}>
                   <Pin
                     mark={mark}
-                    annotating={annotating}
+                    opens={annotating || reading}
                     onPin={onPin}
                     className="absolute -top-3 -left-3"
                   />
@@ -217,7 +220,7 @@ export function TerminalStage({
               {marks
                 .filter((mark) => mark.region === undefined)
                 .map((mark) => (
-                  <Pin key={mark.id} mark={mark} annotating={annotating} onPin={onPin} />
+                  <Pin key={mark.id} mark={mark} opens={annotating || reading} onPin={onPin} />
                 ))}
             </span>
             <span
@@ -265,6 +268,8 @@ export function TerminalStages({
   readonly marks: ReadonlyArray<AreaMark>
   readonly draft: Region | undefined
   readonly annotating: boolean
+  /** Whether the person only reads the notes: their pins open and nothing is picked. */
+  readonly reading?: boolean
   readonly onPick: (pick: FramePick, at: { readonly x: number; readonly y: number }) => void
   /** Called with the saved note whose pin was pressed and the pin itself, while annotating. */
   readonly onPin: (id: string, at: Anchor) => void

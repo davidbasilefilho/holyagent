@@ -39,6 +39,13 @@ declare global {
       | { x: number; y: number; width: number; height: number; label: string }
       | undefined
     __pin: () => { dots: number; name: string; words: string; inside: boolean }
+    __marks: () => ReadonlyArray<{
+      id: string
+      shown: boolean
+      x: number
+      y: number
+      clip: string
+    }>
   }
 }
 
@@ -51,6 +58,12 @@ Element.prototype.attachShadow = function (init) {
     const { x, y, width, height } = box.getBoundingClientRect()
     return { x, y, width, height, label: root.querySelector(".chip").textContent }
   }
+  window.__marks = () =>
+    [...root.querySelectorAll(".mark")].map((mark) => {
+      const { x, y } = mark.getBoundingClientRect()
+      const pin = mark.querySelector(".pin")
+      return { id: pin?.dataset.id ?? "", shown: !mark.hidden, x, y, clip: mark.style.clipPath }
+    })
   window.__pin = () => {
     const pin = root.querySelector(".pin")
     const dots = [...pin.querySelectorAll("i")]
@@ -345,6 +358,88 @@ describe.skipIf(browser === undefined || agent === undefined)(
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(0))))
       await page.keyboard.press("Enter")
       expect((await seen(page, 1)).messages).toMatchObject([{ type: "pin", id: "n1" }])
+      await page.close()
+    })
+
+    /** Changes the design, then reads the outlines after the frame that change is drawn in. */
+    const marksAfter = async (page: Page, change: () => void) => {
+      await page.evaluate(change)
+      return page.evaluate(
+        () =>
+          new Promise<ReturnType<Window["__marks"]>>((done) => {
+            requestAnimationFrame(() => setTimeout(() => done(window.__marks())))
+          }),
+      )
+    }
+
+    test("moves an outline with a list that scrolls inside the design, in the same frame", async () => {
+      const page = await open(instance)
+      await page.evaluate(() => {
+        document.body.insertAdjacentHTML(
+          "beforeend",
+          `<div id="list" style="position:absolute;left:20px;top:200px;width:200px;height:200px;overflow:auto">
+             <div style="height:120px"></div><div id="row" style="height:40px;background:#ddd">Row</div>
+             <div style="height:900px"></div></div>`,
+        )
+      })
+      await tell(page, { type: "marks", marks: [{ id: "n1", label: "1", selector: "#row" }] })
+      expect(await marksAfter(page, () => undefined)).toMatchObject([
+        { shown: true, x: 20, y: 320 },
+      ])
+      expect(
+        await marksAfter(page, () => document.querySelector("#list")?.scrollTo(0, 70)),
+      ).toMatchObject([{ shown: true, y: 250 }])
+      // Scrolled out of the list it is not seen, and it comes back with its row.
+      expect(
+        await marksAfter(page, () => document.querySelector("#list")?.scrollTo(0, 400)),
+      ).toMatchObject([{ shown: false }])
+      expect(
+        await marksAfter(page, () => document.querySelector("#list")?.scrollTo(0, 0)),
+      ).toMatchObject([{ shown: true, y: 320 }])
+      await page.close()
+    })
+
+    test("draws no outline over a dialog, keeps the part beside it, and leaves the dialog's own", async () => {
+      const page = await open(instance)
+      await page.evaluate(() => {
+        document.body.insertAdjacentHTML(
+          "beforeend",
+          `<div id="sheet" role="dialog" hidden>
+             <div style="position:fixed;inset:0;background:rgba(0,0,0,.4)"></div>
+             <div style="position:fixed;z-index:5;left:450px;top:80px;width:300px;height:300px;background:#fff">
+               <button id="save" type="button">Save</button></div></div>
+           <p id="under" style="position:absolute;left:500px;top:300px;width:100px;height:20px;margin:0;background:#eee">Under</p>`,
+        )
+      })
+      await tell(page, {
+        type: "marks",
+        marks: [
+          { id: "app", label: "1", selector: "#app" },
+          { id: "card", label: "2", selector: "#card" },
+          { id: "under", label: "3", selector: "#under" },
+          { id: "save", label: "4", selector: "#save" },
+        ],
+      })
+      const closed = await marksAfter(page, () => undefined)
+      expect(closed.map(({ shown, clip }) => [shown, clip])).toEqual([
+        [true, "none"],
+        [true, "none"],
+        [true, "none"],
+        [false, ""],
+      ])
+      const opened = await marksAfter(page, () =>
+        document.querySelector("#sheet")?.removeAttribute("hidden"),
+      )
+      expect(opened.map(({ shown }) => shown)).toEqual([true, true, false, true])
+      // The card runs from 300 to 600 and the dialog starts at 450: its first half stays.
+      expect(opened[1]?.clip).toBe('path("M -24 -24 h 174 v 208 h -174 Z")')
+      expect(opened[0]?.clip).toBe("none")
+      expect(opened[3]?.clip).toBe("none")
+      const again = await marksAfter(page, () =>
+        document.querySelector("#sheet")?.setAttribute("hidden", ""),
+      )
+      expect(again.map(({ shown }) => shown)).toEqual(closed.map(({ shown }) => shown))
+      expect(again[1]?.clip).toBe("none")
       await page.close()
     })
   },
