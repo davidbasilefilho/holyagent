@@ -28,7 +28,7 @@ The collection writes `benchmark/history/baseline-<date>.json` and refuses to ov
 To look for changes that went wrong, list the reverts and the bugs a baseline suggests were missed:
 
 ```sh
-bun scripts/history/main.ts candidates [--file benchmark/history/baseline-2026-12-19.json] [--kind revert|missed-bug]
+mise run history:candidates -- [--file benchmark/history/baseline-2026-12-19.json] [--kind revert|missed-bug]
 ```
 
 This reads only the baseline, with no network, and takes the newest one by default.

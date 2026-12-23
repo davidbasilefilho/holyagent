@@ -215,11 +215,11 @@ describe("the commit-msg command", () => {
     })
   })
 
-  test("exits 1 on a missing file and on arguments it does not know", async () => {
+  test("exits 1 on a missing file and 2 on arguments it does not know", async () => {
     const missing = join(tmpdir(), "commit-title-missing-message")
     expect((await run("check", missing)).exitCode).toBe(1)
-    expect((await run("check")).exitCode).toBe(1)
-    expect((await run("lint", "file")).exitCode).toBe(1)
+    expect((await run("check")).exitCode).toBe(2)
+    expect((await run("lint", "file")).exitCode).toBe(2)
   })
 })
 

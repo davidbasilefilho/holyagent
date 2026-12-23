@@ -142,7 +142,7 @@ export const renderBaseline = (name: string, baseline: Baseline) => {
           ],
         ),
     "### Candidates",
-    `${candidates.reverts.length} revert and ${candidates.missedBugs.length} missed-bug candidates: \`bun scripts/history/main.ts candidates --file benchmark/history/${name}.json\` lists them.`,
+    `${candidates.reverts.length} revert and ${candidates.missedBugs.length} missed-bug candidates: \`mise run history:candidates -- --file benchmark/history/${name}.json\` lists them.`,
   ].join("\n\n")
 }
 

@@ -42,4 +42,4 @@ The after side is read at 30 or more pull requests: it has 5, so it is not reada
 
 ### Candidates
 
-0 revert and 51 missed-bug candidates: `bun scripts/history/main.ts candidates --file benchmark/history/baseline-2026-12-19.json` lists them.
+0 revert and 51 missed-bug candidates: `mise run history:candidates -- --file benchmark/history/baseline-2026-12-19.json` lists them.

@@ -588,7 +588,7 @@ export const main = (
       Console.error(`::error::${error._tag}: ${error.message.replace(/\s+/g, " ")}`).pipe(
         Effect.andThen(
           Effect.sync(() => {
-            process.exitCode = 1
+            process.exitCode = error._tag === "Usage" ? 2 : 1
           }),
         ),
       ),

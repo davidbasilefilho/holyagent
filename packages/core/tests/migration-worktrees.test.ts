@@ -17,8 +17,8 @@ import { delimiter, dirname, join } from "node:path"
 
 import { Cause, Effect, Fiber } from "effect"
 
-import type { StateIo } from "./errors.ts"
-import { resolveState } from "./tree.ts"
+import type { StateIo } from "../src/state/errors.ts"
+import { resolveState } from "../src/state/tree.ts"
 
 const fixture = async (withOther = true) => {
   // The host temp path may itself be an alias, such as /var on macOS.

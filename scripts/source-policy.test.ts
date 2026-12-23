@@ -185,10 +185,10 @@ const ONE_SHOT =
  */
 const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
   "packages/core/src/platform/process.ts": { count: 1, reason: WRAPPER },
-  "packages/core/src/state/migration-files.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/migration-files-publish.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/src/state/migration-journal.ts": { count: 1, reason: WINDOWS_EXEC },
-  "packages/core/src/state/migration-names.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/src/state/migration-worktrees.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/migration-names.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/migration-worktrees.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/src/state/process.ts": { count: 1, reason: STREAMS },
   "packages/core/tests/application.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/tests/hillclimb.test.ts": { count: 1, reason: ONE_SHOT },

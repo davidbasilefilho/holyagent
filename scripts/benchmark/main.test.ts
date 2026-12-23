@@ -119,7 +119,7 @@ describe("the repeats command", () => {
   test("prints the command for a second run when the judged conditions are under 50 points apart", async () => {
     const text = await repeats(await round(true, 780, 770))
     expect(text).toContain("under 50: run a second repeat of each condition")
-    expect(text).toContain("main.ts run --round r --holyagent")
+    expect(text).toContain("mise run benchmark -- run --round r --holyagent")
     expect(text).toContain("--repeats 2")
   })
 

@@ -381,10 +381,10 @@ describe("the command line", () => {
   })
 
   test.each(["major", "hotfix"])(
-    "prints usage and exits 1 on the unknown bump %s",
+    "prints usage and exits 2 on the unknown bump %s",
     async (kind) => {
       const { code, err } = await run(kind, root)
-      expect(code).toBe(1)
+      expect(code).toBe(2)
       expect(err).toContain("error: Usage")
     },
   )

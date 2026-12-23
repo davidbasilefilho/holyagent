@@ -61,7 +61,7 @@ const main = async (args: ReadonlyArray<string>): Promise<number> => {
   const options = parseRunOptions(args)
   if (options === undefined) {
     console.error('Expected at most "--base <ref>" and "--shard <i>/<n>"')
-    return 1
+    return 2
   }
   const { base, shard } = options
   const listed = parseOsSensitiveList(await Bun.file(OS_SENSITIVE_LIST).text())

@@ -21,34 +21,32 @@ A round runs real sessions for hours, on your own Claude Code login and plan. Yo
 2. **Run both conditions.** Name the commit of HolyAgent to test. It must have the built plugin.
 
    ```sh
-   bun scripts/benchmark/main.ts run \
+   mise run benchmark -- run \
      --round 2026-12-web-1 --holyagent <commit-or-ref> --model opus --effort high
    ```
 
 3. **Start the judge's browser**, and give the judge only the part marked as the judge's ([the judge's browser](#the-judges-browser)). Stop it when the judge is done, and it writes the report.
 
    ```sh
-   bun scripts/benchmark/main.ts judge-kit --round <id>
+   mise run benchmark -- judge-kit --round <id>
    ```
 
-   The kit is for `web` rounds. For `tui` and `desktop`, label the runs `A`, `B` and so on yourself. Give the judge the text of `bun scripts/benchmark/main.ts prompt --type <type> --judge`, and each run's build and captures under its label, without its manifest or run id. When it is done, run `bun scripts/benchmark/main.ts report --round <id>`.
+   The kit is for `web` rounds. For `tui` and `desktop`, label the runs `A`, `B` and so on yourself. Give the judge the text of `mise run benchmark -- prompt --type <type> --judge`, and each run's build and captures under its label, without its manifest or run id. When it is done, run `mise run benchmark -- report --round <id>`.
 
 4. **Unblind the scores.** Open `<out>/<round>/judge/scores.json`. Replace the label in each `runId` with the run it stands for in `<out>/<round>/blinding.json`, and add that map as `blinding`: `"blinding": { "A": "holyagent-web-r1", "B": "baseline-web-r1" }`. It must name every run once. Until then `repeats`, `compare` and `agreement` find no scores.
 
 5. **See whether one run is enough.** This tells you when the gap is too small to trust ([the repeat rule](#the-repeat-rule)).
 
    ```sh
-   bun scripts/benchmark/main.ts repeats --round <id>
+   mise run benchmark -- repeats --round <id>
    ```
 
 6. **Record it** in the repository and update the comparison:
 
    ```sh
-   bun scripts/benchmark/main.ts export --round <id> --light
+   mise run benchmark -- export --round <id> --light
    mise run benchmark -- compare
    ```
-
-`mise run benchmark -- <command>` is the same as `bun scripts/benchmark/main.ts <command>`.
 
 ### Options of `run`
 
@@ -83,7 +81,7 @@ The `desktop` type also needs Xvfb on Linux (`apt install xvfb`) and, to join it
 A round can outlast the machine's patience. A claude.ai cloud container stops a background command after two hours, which is what `--detach` is for. Follow a detached round with:
 
 ```sh
-bun scripts/benchmark/main.ts status --round <id> [--out <folder>] [--lines <n>]
+mise run benchmark -- status --round <id> [--out <folder>] [--lines <n>]
 ```
 
 It does not keep the machine awake. A cloud container can be suspended when its session goes idle, so keep the session busy until the round ends, and check `status` after a pause:
@@ -92,7 +90,7 @@ It does not keep the machine awake. A cloud container can be suspended when its 
 while kill -0 "$(cat <out>/<round>/runner.pid)"; do sleep 30; done
 ```
 
-If a run finished but its capture could not, for lack of a browser for example, run `bun scripts/benchmark/main.ts capture <run folder>`.
+If a run finished but its capture could not, for lack of a browser for example, run `mise run benchmark -- capture <run folder>`.
 
 After each round, look in `session.jsonl` for `permission_denials` and for commands the sandbox stopped. Add a host to `ALLOWED_DOMAINS` only when an install needs it.
 
@@ -136,7 +134,7 @@ One run of each condition cannot tell a small gap from chance. **When the judged
 `repeats` applies the rule to the closest pair and either says that one run stands or prints the command to run, which is the first one with `--repeats 2`:
 
 ```sh
-bun scripts/benchmark/main.ts run --round <id> --holyagent <commit> --model <model> --effort <effort> --type <type> --repeats 2
+mise run benchmark -- run --round <id> --holyagent <commit> --model <model> --effort <effort> --type <type> --repeats 2
 ```
 
 Add the other options of your first call. Only the second repeat runs. A round that is invalid, not judged, or has fewer than two judged conditions gets no advice. `compare` prints the same advice for the newest round.
@@ -170,13 +168,13 @@ Round `2026-12-web-3` and earlier had no shared briefs.
 **To read what the agent or the judge is given**, with the briefs in place:
 
 ```sh
-bun scripts/benchmark/main.ts prompt --type <type> [--judge]
+mise run benchmark -- prompt --type <type> [--judge]
 ```
 
 **To make a new set**, which runs a session on your login:
 
 ```sh
-bun scripts/benchmark/main.ts briefs --version visions-v4 --model <model> --effort <level> [--out <folder>]
+mise run benchmark -- briefs --version visions-v4 --model <model> --effort <level> [--out <folder>]
 ```
 
 That session loads neither HolyAgent nor `frontend-design`, and the command stops if it did, or if the answer is not exactly five briefs with their six fields. It never overwrites a set. Then commit the set and `pins.json`, and point `briefsVersion` of each type at it. You can also write a set by hand from the visions of a round, with where each came from. A new set starts a new series, and no stored baseline is reused for it. To fix a bad brief, make a new version.
@@ -402,7 +400,7 @@ The judge writes two files in `<round>/judge/`, by hand and not with a program: 
 The benchmark makes `judge/report.md` from them. It adds the tool's version, the mean of each vision and run, and the size of the recording. For the web, the kit does this when it stops. For the other types, or to do it again:
 
 ```sh
-bun scripts/benchmark/main.ts report --round <id> [--out <folder>]
+mise run benchmark -- report --round <id> [--out <folder>]
 ```
 
 If a file is missing or does not decode, no report is written, an older one stays, and the command exits with 1 and the name of the file.
@@ -453,7 +451,7 @@ What a round shows to be weak becomes a requirement in `packages/runtime/src/ins
 ### Exporting a round
 
 ```sh
-bun scripts/benchmark/main.ts export --round <id> [--out <folder>] [--to <folder>] [--light]
+mise run benchmark -- export --round <id> [--out <folder>] [--to <folder>] [--light]
 ```
 
 **As soon as a round has run and has its scores, export it and open the pull request that adds it.** The results site shows only the rounds in the repository, so until then nobody can look at the round or rate it.
@@ -479,7 +477,7 @@ Every number comes from the round's files. What a round did not record says `not
 ### Looking at runs on your machine
 
 ```sh
-bun scripts/benchmark/main.ts view [--out <folder>] [--port 4173]
+mise run benchmark -- view [--out <folder>] [--port 4173]
 ```
 
 This lists the runs in your output folder. Choose two of the same type to see their checks, pictures and videos side by side. It answers only on `127.0.0.1`.
@@ -548,7 +546,7 @@ It works through a folder. The runner puts `.holyagent-telemetry` in the workspa
 `telemetry-summary.json` adds this up by type, condition and round. The runner writes it when a round completes, and you can write it again:
 
 ```sh
-bun scripts/benchmark/main.ts telemetry --round <id>
+mise run benchmark -- telemetry --round <id>
 ```
 
 A run from before telemetry existed counts as `missing`, never as an estimate. To compare a baseline with its telemetry, run it with `--no-reuse`.

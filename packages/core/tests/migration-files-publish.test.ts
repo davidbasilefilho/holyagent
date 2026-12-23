@@ -8,9 +8,9 @@ import { join } from "node:path"
 
 import { Effect, Fiber } from "effect"
 
-import { withStateLock } from "./lock.ts"
-import { cleanupMigrationSources, publishMigrationFiles } from "./migration-files.ts"
-import { sameMigrationIdentity } from "./migration-identity.ts"
+import { withStateLock } from "../src/state/lock.ts"
+import { cleanupMigrationSources, publishMigrationFiles } from "../src/state/migration-files.ts"
+import { sameMigrationIdentity } from "../src/state/migration-identity.ts"
 
 test("migration identity keeps distinct 64-bit IDs and rejects unavailable IDs", () => {
   // Distinct NTFS file IDs can have the same IEEE-754 representation.
