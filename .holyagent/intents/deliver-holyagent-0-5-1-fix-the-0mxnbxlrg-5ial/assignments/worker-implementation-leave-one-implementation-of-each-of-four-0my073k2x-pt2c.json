@@ -1,0 +1,72 @@
+{
+  "id": "assignment-0my073k2x-pt2c",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "consolidation implementer",
+    "kind": "writer"
+  },
+  "slug": "leave-one-implementation-of-each-of-four",
+  "objective": "Leave one implementation of each of four things this repository implements several times: comparing versions, killing a process tree, writing a file atomically, and sending a GitHub REST request, with behavior unchanged for every caller.",
+  "state": "Running",
+  "scope": [
+    "Version comparison: compareVersions in packages/runtime/src/hooks/version-notice.ts repeats nodeSemverOrder in packages/core/src/platform/data.ts; semverOrder there already serves Bun and Node. Smaller comparators: scripts/bump-version.ts, scripts/benchmark/judge-kit.ts, scripts/dependency-pins.ts",
+    "Process tree kill: packages/core/src/state/tree.ts, packages/core/src/setup/ctx7-anonymous.ts, packages/integrations/pi/src/bash.ts; the base is packages/core/src/state/process.ts",
+    "Atomic write: packages/core/src/setup/atomic-file.ts and commitFile in packages/core/src/state/files.ts",
+    "GitHub requests: scripts/reconcile-github.ts, validated-tree.ts, npm-publishing.ts, dev-prerelease-recovery.ts, npm-preview-live.ts"
+  ],
+  "constraints": [
+    "Work only in the git worktree /home/user/holyagent-dedupe (branch refactor/one-copy-each, dependencies installed); every path is relative to it. No version-control writes and no edits under .git or .holyagent; report the changed paths, generated ones included",
+    "Put /tmp/claude-0/s/524566509227/scratchpad/bin first on PATH: it holds the Bun 1.5 and mise this repository needs",
+    "No new dependency, and not effect/SemVer, which its authors mark unstable",
+    "Follow AGENTS.md in the repository root: Effect for effects and errors, JSDoc on every export, tests named as short behavior phrases that call the public entry with real objects",
+    "Keep each caller's timeouts, error types and messages, and redirect: \"error\" where a request has it. Where two copies truly behave differently and callers rely on it, keep the difference visible as an argument, or leave that copy and say why in the report; a merge that costs more code than it removes is not wanted",
+    "Packages may only import what their layer allows (scripts/source-policy.test.ts checks it). The small hook entry in packages/integrations/claude must not grow in what it loads at start: check the size of its chunk before and after",
+    "Run only the targeted tests of what you change, plus bun check --no-script, bun lint --no-script <paths> and bun fmt --no-script <paths>, then bunx --no-install mise run build once at the end; do not run the full suite, the repository's CI does. A benchmark runs on this machine, so run one heavy command at a time",
+    "Leave no unused function, export or test of a removed copy behind"
+  ],
+  "criteria": [
+    {
+      "text": "One version comparison, one process tree kill, one atomic write and one GitHub request helper serve every caller named in the scope, or the report gives the concrete behavior that keeps a copy apart",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Behavior is unchanged: text that is not a version compares as 0 and the length cap stays, the Windows taskkill path stays absolute, pid 0 and 1 are never signalled, and every existing test of these paths passes without being weakened",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Each shared helper has a test that calls it directly for its edge cases, where none exists yet",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Type check, lint, format and build pass, the diff holds only this consolidation and its generated output, and source lines go down overall",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "changed paths",
+    "test output of the targeted runs"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/hooks",
+    "packages/core/src/platform",
+    "packages/core/src/state",
+    "packages/core/src/setup",
+    "packages/integrations/pi/src/bash.ts",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-23T13:55:32.841Z"
+  },
+  "createdAt": "2026-12-23T13:55:32.841Z"
+}
