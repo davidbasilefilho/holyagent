@@ -4,7 +4,7 @@ import { renderSetupResult, SetupResult } from "../setup/tui/result-file.ts"
 import { AGENT_PROFILE } from "./agent-commands.ts"
 import { COMMANDS } from "./commands.ts"
 import { type Profile, type Result, runWith } from "./engine.ts"
-import { publicCommandHelp } from "./public-help.ts"
+import { forPeople, publicCommandHelp } from "./public-help.ts"
 import { PUBLIC_MAINTENANCE_COMMANDS } from "./public-maintenance.ts"
 import { SETTINGS_COMMANDS } from "./settings.ts"
 import { PUBLIC_SETUP_COMMANDS, SETUP_COMMANDS } from "./setup.ts"
@@ -14,16 +14,13 @@ import type { CliSurface, Host } from "./types.ts"
 export { encodeRecord } from "../toon.ts"
 export { renderRecord, type Result } from "./engine.ts"
 
-const [, hostDoctor] = SETUP_COMMANDS
+const [, doctor] = SETUP_COMMANDS
 const publicCommands: ReadonlyArray<Command> = [
   ...PUBLIC_SETUP_COMMANDS,
-  {
-    ...hostDoctor,
-    notes: hostDoctor.notes.filter((note) => !/internal Claude|claude\.ai cloud/.test(note)),
-  },
+  doctor,
   ...PUBLIC_MAINTENANCE_COMMANDS,
   ...SETTINGS_COMMANDS,
-]
+].map(forPeople)
 
 const profiles: Readonly<Record<CliSurface, Profile>> = {
   host: { commands: COMMANDS },

@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test"
 
-import { publicCommandHelp } from "../src/cli/public-help.ts"
-import { PUBLIC_SETUP_COMMANDS } from "../src/cli/setup.ts"
+import { forPeople, publicCommandHelp } from "../src/cli/public-help.ts"
+import { PUBLIC_MAINTENANCE_COMMANDS } from "../src/cli/public-maintenance.ts"
+import { SETTINGS_COMMANDS } from "../src/cli/settings.ts"
+import { PUBLIC_SETUP_COMMANDS, SETUP_COMMANDS } from "../src/cli/setup.ts"
 
 const optionLines = (help: string) => {
   const lines = help.split("\n")
@@ -22,5 +24,15 @@ test("every setup help starts its option descriptions in one column, past the lo
       return line.length - (match?.[2]?.length ?? 0)
     })
     expect(new Set(columns).size).toBe(1)
+  }
+})
+
+test("the other help explains every switch it lists and holds nothing written for an agent", () => {
+  const [, doctor] = SETUP_COMMANDS
+  for (const command of [doctor, ...PUBLIC_MAINTENANCE_COMMANDS, ...SETTINGS_COMMANDS]) {
+    const help = publicCommandHelp(forPeople(command))
+    for (const line of optionLines(help)) expect(line).toMatch(/^ {2}\S.* {2,}\S/)
+    expect(help).not.toContain("--user-answer")
+    expect(help).not.toContain("internal")
   }
 })

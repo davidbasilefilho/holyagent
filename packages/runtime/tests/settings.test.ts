@@ -1042,9 +1042,7 @@ describe("the public CLI", () => {
   })
 
   test("is listed in the installer's help", async () => {
-    expect((await cli("public", ["--help"])).stdout).toContain(
-      "settings [list|ls|get|set|unset|help]",
-    )
+    expect((await cli("public", ["--help"])).stdout).toContain("settings  Read and change")
   })
 
   const terminal = { stdin: true, stdout: true }

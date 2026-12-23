@@ -83,18 +83,16 @@ export const gapOf = (round: RoundRow): number | null =>
     : Math.abs(round.scores.holyagent - round.scores.baseline)
 
 /**
- * Why the verdict is what it is, in one line: a tie names the gap and the judge's margin, a lead
- * names the gap, an invalid round says so. `25-point` is joined by a non-breaking hyphen, so it
- * never wraps in the middle.
+ * Why the verdict is what it is, in one line: how far apart the builds are and which gap still
+ * counts as a tie, or why there is no verdict.
  */
 export const verdictReason = (round: RoundRow): string => {
   const gap = gapOf(round)
   if (round.verdict === "invalid") return "Its sessions were lost, so its scores say nothing."
   if (round.verdict === "unjudged" || gap === null) return "No judge scored it."
-  const source = round.verdictSource === "judge" ? "the judge's" : "the default"
   if (round.verdict === "tie")
-    return `A ${gap}\u2011point gap, within ${source} ${round.margin}\u2011point margin.`
-  return `Ahead by ${gap} points, past ${source} ${round.margin}\u2011point margin.`
+    return `Only ${gap} points apart. Up to ${round.margin} counts as a tie.`
+  return `Ahead by ${gap} points. Up to ${round.margin} counts as a tie.`
 }
 
 /** The verdict of a round as an icon and words, never as a color alone. */

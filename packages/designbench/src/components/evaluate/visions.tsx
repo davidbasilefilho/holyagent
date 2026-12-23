@@ -103,7 +103,7 @@ export function VisionPicker({
               "absolute inset-0 flex items-center justify-center t-body text-ink-2",
               shown.length > 0 && "hidden",
             )}>
-            Nothing here.
+            No vision to show here.
           </p>
           <ul className="flex flex-col">
             {shown.map((entry) => {

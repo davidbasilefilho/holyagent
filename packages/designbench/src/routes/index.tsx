@@ -48,17 +48,17 @@ const STEPS = [
   {
     icon: IconGitFork,
     title: "Two builds",
-    text: "The same model builds it twice, once as it ships and once with HolyAgent installed.",
+    text: "The same model builds it twice, once with the frontend-design skill and once with HolyAgent.",
   },
   {
     icon: IconShieldCheck,
     title: "Gates",
-    text: "Build, type check, lint, console, axe and a render of every vision check what a build can prove.",
+    text: "Each build has to compile, pass its type check and lint, log no error, be accessible and show every vision.",
   },
   {
     icon: IconScale,
     title: "A blind judge",
-    text: "A judge who sees only A and B scores each vision on 15 design criteria from 0 to 1000.",
+    text: "A judge who does not know which build is whose scores each vision on 15 design criteria, from 0 to 1000.",
   },
 ] as const
 

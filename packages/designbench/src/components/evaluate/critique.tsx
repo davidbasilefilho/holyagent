@@ -131,9 +131,11 @@ export function Critique({
             (revealed || empty) && "hidden",
           )}>
           <IconLock aria-hidden size={16} className="shrink-0 text-ink-3" />
-          Shown after you score
+          Opens once you score this group
         </p>
-        <p className={cn("t-label font-normal", !empty && "hidden")}>Nothing on this group</p>
+        <p className={cn("t-label font-normal", !empty && "hidden")}>
+          The judge wrote nothing here
+        </p>
       </div>
       <ul className={cn("flex flex-col gap-3", (!revealed || lines.length === 0) && "hidden")}>
         {lines.map(({ line, label }) => (
@@ -177,7 +179,7 @@ export function Critique({
         ))}
       </ol>
       <p className={cn("t-label font-normal text-ink-3", (!revealed || empty) && "hidden")}>
-        Select to view options
+        Select any of these words to answer them
       </p>
       <Menu
         label={`Options for "${quoted}"`}

@@ -10435,7 +10435,7 @@ var helpLines = (call, settings) => {
     ...ruleLines(call).map((text) => line(text, "hint")),
     blank,
     line("Groups:", "heading"),
-    ...groupsText(settings).map(({ name: group, title, keys }) => line(`  ${group.padEnd(10)} ${String(keys).padStart(3)} settings  ${title}`, "argument"))
+    ...groupsText(settings).map(({ name: group, title, keys }) => line(`  ${group.padEnd(10)} ${String(keys).padStart(3)} ${keys === 1 ? "setting " : "settings"}  ${title}`, "argument"))
   ];
   for (const group of settings.SETTING_GROUPS) {
     const keys = settings.SETTINGS.filter((key) => key.group === group.name && !folded.some((fold) => key.path.startsWith(`${fold}.`)));
@@ -10501,7 +10501,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./d931aqw4.js"));
+var setupCommands = () => promise(() => import("./xxgzjggd.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10742,7 +10742,7 @@ var SETTINGS_COMMANDS = [
       const groups = groupsText(settings);
       return call.surface === "public" ? present2([
         line("HolyAgent settings", "heading"),
-        ...groups.map(({ name, title, keys }) => line(`  ${name.padEnd(10)} ${String(keys).padStart(3)} settings  ${title}`, "argument")),
+        ...groups.map(({ name, title, keys }) => line(`  ${name.padEnd(10)} ${String(keys).padStart(3)} ${keys === 1 ? "setting " : "settings"}  ${title}`, "argument")),
         blank,
         ...usageLines(call).map((text) => line(`  ${text}`, "option"))
       ]) : {

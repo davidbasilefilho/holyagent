@@ -1056,10 +1056,11 @@ function EvaluatePage() {
                 )}>
                 <IconEye aria-hidden size={16} className="mt-0.5 shrink-0 text-ink-3" />
                 <span>
-                  Reading {session.allowedLogin === "" ? "the maintainer" : session.allowedLogin}'s
+                  You are reading{" "}
+                  {session.allowedLogin === "" ? "the maintainer" : session.allowedLogin}'s
                   evaluation.{" "}
                   {session.configured
-                    ? `Collaborators with ${session.minPermission} access to ${session.repository === "" ? "the repository" : session.repository} sign in to score.`
+                    ? "Collaborators of the repository can sign in to score it."
                     : "GitHub sign-in is not set up on this deployment."}
                 </span>
               </p>

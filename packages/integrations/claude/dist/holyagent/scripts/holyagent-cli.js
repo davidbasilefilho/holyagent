@@ -169,7 +169,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/52f7jsqj.js";
+} from "./chunks/x6nd1vdc.js";
 import {
   pathProblem,
   toPosix
@@ -2564,7 +2564,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/d931aqw4.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/xxgzjggd.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4675,7 +4675,7 @@ var topHelp = (commands, words, surface) => [
     "Run holyagent <command> [args]. Give JSON with --input '<json>' or stdin; results use TOON.",
     "Errors go to stderr with a hint: line. Exit codes: 2 for usage, 3 for refused work, 4 for state or I/O failure."
   ],
-  ...commands.filter((command) => surface !== "public" || command.path.length === 1).map((command) => {
+  ...surface === "public" ? commands.filter(({ path }) => path.length === 1).map(({ path, summary }) => `  ${path.join(" ").padEnd(10)}${summary}`) : commands.map((command) => {
     const { usage, summary } = forWords(command, words);
     return `${usage}  ${summary}`;
   }),
