@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join, relative } from "node:path"
 
 import { Effect } from "effect"
 
@@ -334,25 +334,42 @@ describe("the recorded rounds still decode", () => {
     await walk(rounds)
     return found
   }
+  /** Decodes every record of this name, and gives the folders that hold one, inside the rounds. */
   const decodeAll = async (
     name: string,
     decode: (path: string, text: string) => Effect.Effect<unknown, { readonly message: string }>,
   ) => {
     const paths = await files(name)
     for (const path of paths) await Effect.runPromise(decode(path, await readFile(path, "utf8")))
-    return paths.length
+    return paths.map((path) => relative(rounds, dirname(path)).replaceAll("\\", "/")).toSorted()
   }
+  const recorded = async () =>
+    (await readdir(rounds, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .toSorted()
+  /** Rounds 1 and 2 ran before the runner recorded telemetry. */
+  const measured = (path: string) => !/^2026-12-web-[12](\/|$)/.test(path)
 
-  test("every manifest, capture report and score file of the rounds and the round 3 pilot", async () => {
-    expect(await decodeAll("manifest.json", decodeManifest)).toBe(38)
-    expect(await decodeAll("capture.json", decodeCapture)).toBe(38)
-    // One judge per round, the kit and control passes of round 3's pilot the web-v3 and web-v4 re-judges of round 4 and the web-v6 one of round 10.
-    expect(await decodeAll("scores.json", decodeEvaluation)).toBe(16)
+  test("every run has a manifest and a capture report, and every round its judge's scores", async () => {
+    const runs = await decodeAll("manifest.json", decodeManifest)
+    expect(await decodeAll("capture.json", decodeCapture)).toEqual(runs)
+    const judged = await decodeAll("scores.json", decodeEvaluation)
+    for (const round of await recorded()) {
+      expect({ round, runs: runs.some((run) => run.startsWith(`${round}/`)) }).toEqual({
+        round,
+        runs: true,
+      })
+      expect(judged).toContain(`${round}/judge`)
+    }
   })
 
-  test("the telemetry of the rounds from 3 on, per run and for the round", async () => {
-    expect(await decodeAll("telemetry.json", decodeRunTelemetry)).toBe(34)
-    expect(await decodeAll("telemetry-summary.json", decodeRoundTelemetry)).toBe(9)
+  test("every run and round from the third on has its telemetry", async () => {
+    const runs = (await decodeAll("manifest.json", decodeManifest)).filter(measured)
+    expect(await decodeAll("telemetry.json", decodeRunTelemetry)).toEqual(runs)
+    expect(await decodeAll("telemetry-summary.json", decodeRoundTelemetry)).toEqual(
+      (await recorded()).filter(measured),
+    )
   })
 })
 
