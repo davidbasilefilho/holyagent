@@ -7,7 +7,8 @@ import { Effect } from "effect"
 import { MAX_PATH_LENGTH } from "../repo-paths.ts"
 import { REPOSITORY_ROOT } from "./assets.ts"
 import { BenchmarkFile, BenchmarkUsage } from "./errors.ts"
-import { copyTrace, readKitCommit, TRACE_DIR } from "./judge-kit.ts"
+import { copyTrace, KIT_FILE, readKitCommit, TRACE_DIR } from "./judge-kit.ts"
+import { decodeCapture } from "./schema.ts"
 import { stampJudgeKit } from "./scores.ts"
 import {
   CAPTURE_FILE,
@@ -98,6 +99,21 @@ const stampKit = (trace: string, scores: string) =>
 const io = <A>(path: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new BenchmarkFile({ path, cause }) })
 
+/**
+ * Takes the video out of a run's copy and out of its capture report, so the report names no absent
+ * file.
+ */
+const dropVideo = (folder: string) =>
+  Effect.gen(function* () {
+    const path = join(folder, CAPTURE_FILE)
+    const text = yield* readTextIfExists(path)
+    if (text === undefined) return
+    const { video, ...report } = yield* decodeCapture(path, text)
+    if (video === undefined) return
+    yield* removePath(join(folder, video))
+    yield* io(path, () => writeFile(path, `${JSON.stringify(report, null, 2)}\n`))
+  })
+
 const copyIfThere = (from: string, to: string, filter?: (source: string) => boolean) =>
   pathExists(from).pipe(
     Effect.flatMap((there) =>
@@ -118,10 +134,11 @@ const copyIfThere = (from: string, to: string, filter?: (source: string) => bool
  * the runs first, so it is whole), `round.json` and the `judge/` folder (its browser-use trace with
  * every frame capped, and refused over the trace budget of `judge-kit.ts`). Transcripts and install
  * caches are left out for size and because transcripts can carry machine details. The telemetry is
- * part of the repository the benchmark ran in: nothing of it goes anywhere else. Gives the folders
- * of the runs it wrote.
+ * part of the repository the benchmark ran in: nothing of it goes anywhere else. A `light` copy
+ * also leaves out each run's video and the recordings of the judge's browser, which weigh the most
+ * and stay in the runner's folder. Gives the folders of the runs it wrote.
  */
-export const exportRound = (out: string, round: string, to: string) =>
+export const exportRound = (out: string, round: string, to: string, light = false) =>
   Effect.gen(function* () {
     yield* writeRound(out, round)
     const runs = (yield* listRuns(out)).filter(
@@ -141,6 +158,7 @@ export const exportRound = (out: string, round: string, to: string) =>
       yield* ensureDirectory(folder)
       for (const name of RUN_FILES) yield* copyIfThere(join(run.dir, name), join(folder, name))
       for (const name of RUN_FOLDERS) yield* copyIfThere(join(run.dir, name), join(folder, name))
+      if (light) yield* dropVideo(folder)
       const workspace = join(run.dir, WORKSPACE_DIR)
       const { output } = typeSpec(run.manifest.cell.type)
       const ignored = yield* ignoredPaths(workspace)
@@ -155,7 +173,11 @@ export const exportRound = (out: string, round: string, to: string) =>
     for (const name of ROUND_FILES) yield* copyIfThere(join(out, round, name), join(target, name))
     const judge = join(out, round, "judge")
     yield* copyIfThere(judge, join(target, "judge"), (source) => source !== join(judge, TRACE_DIR))
-    yield* copyTrace(join(judge, TRACE_DIR), join(target, "judge", TRACE_DIR))
+    const trace = join(target, "judge", TRACE_DIR)
+    if (light) {
+      yield* removePath(trace)
+      yield* copyIfThere(join(judge, TRACE_DIR, KIT_FILE), join(trace, KIT_FILE))
+    } else yield* copyTrace(join(judge, TRACE_DIR), trace)
     yield* stampKit(join(judge, TRACE_DIR), join(target, "judge", SCORES_FILE))
     return written
   })
@@ -175,7 +197,8 @@ export const keepInSource = (
   ignored: ReadonlySet<string> = new Set(),
 ): boolean => {
   const name = basename(source)
-  if (NOT_SOURCE.has(name) || NESTED_CONFIGS.has(name)) return false
+  if (NOT_SOURCE.has(name) || NESTED_CONFIGS.has(name) || name.endsWith(".tsbuildinfo"))
+    return false
   const inside = relative(workspace, source)
   if (inside === "") return true
   if (ignored.has(inside.split(sep).join("/"))) return false

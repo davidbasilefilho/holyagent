@@ -1,0 +1,1036 @@
+/* Nocturne: midnight indigo, soft glowing tones and one large ring. */
+.root {
+  --night: #0d0f2e;
+  --panel: #171a44;
+  --raised: #23275c;
+  --text: #e8edff;
+  --quiet: #aab3e0;
+  --ease: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --part-bg: #1b1f50;
+  --part-fg: var(--text);
+  --part-line: #5a63a8;
+  --part-accent: #dfe6ff;
+  --part-on-accent: #0d0f2e;
+  --part-hover: #2c3170;
+  --part-error: #ffb3c2;
+  --part-radius: 16px;
+  --part-time: 320ms;
+  --part-ease: var(--ease);
+  --part-from: scale(0.97);
+
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: 20px 32px 24px;
+  background: radial-gradient(circle at 50% 54%, #1a1d52 0, var(--night) 46%) var(--night);
+  color: var(--text);
+  color-scheme: dark;
+  font-family: "Outfit Variable", Futura, "Century Gothic", sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+:where(.root) :where(h1, h2, h3, p, ul, ol, dl, dd):where(:not([data-part])) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 500;
+}
+
+:where(.root) :where(p, dt) {
+  font-weight: 400;
+}
+
+.root ::selection {
+  background: #5a63a8;
+}
+
+.root :is(button, input, [tabindex]):focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.root [data-category="deep"] {
+  --tone: #a5d6ff;
+}
+.root [data-category="people"] {
+  --tone: #ffafc6;
+}
+.root [data-category="admin"] {
+  --tone: #cbb9ff;
+}
+.root [data-category="body"] {
+  --tone: #99ebc8;
+}
+.root [data-category="home"] {
+  --tone: #ffc79e;
+}
+
+.quiet {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 48px;
+  margin-bottom: 8px;
+}
+
+.header h1 {
+  font-size: 22px;
+}
+
+.switch {
+  display: flex;
+  padding: 4px;
+  background: var(--panel);
+  border-radius: 26px;
+}
+
+.switch button {
+  min-height: 40px;
+  padding: 0 22px;
+  color: var(--quiet);
+  border-radius: 20px;
+  transition:
+    background-color 400ms var(--ease),
+    color 400ms var(--ease);
+}
+
+.switch button:hover {
+  color: var(--text);
+}
+
+.switch button:active {
+  background: #1d2152;
+}
+
+.switch button[data-pressed] {
+  background: #323879;
+  color: #ffffff;
+}
+
+.add {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 1.5px var(--part-line);
+  transition: background-color 300ms;
+}
+
+.add:hover {
+  background: var(--raised);
+}
+
+.add:active {
+  background: #323879;
+}
+
+/* The two views lie on one another, so one fades out as the other fades in. */
+.views {
+  position: relative;
+  flex: 1;
+  display: grid;
+}
+
+.view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 600ms var(--ease),
+    visibility 0s 600ms;
+}
+
+.view[data-active] {
+  position: relative;
+  inset: auto;
+  overflow: visible;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 600ms var(--ease);
+}
+
+.day {
+  display: grid;
+  grid-template-columns: minmax(0, 310px) minmax(0, 1fr) minmax(0, 290px);
+  align-items: center;
+  gap: 24px;
+  height: 100%;
+}
+
+.waiting,
+.details,
+.agenda {
+  padding: 20px;
+  background: var(--panel);
+  border-radius: 24px;
+}
+
+.waiting h2,
+.agenda h2 {
+  margin-bottom: 10px;
+  font-size: 18px;
+}
+
+.waiting {
+  padding-inline: 12px;
+  transition: background-color 300ms;
+}
+
+.waiting > :is(h2, p) {
+  padding-inline: 8px;
+}
+
+.waiting[data-over] {
+  background: var(--raised);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px 30px;
+  align-items: center;
+  border-radius: 16px;
+  cursor: grab;
+  transition: background-color 300ms;
+}
+
+.row:hover {
+  background: #1f2356;
+}
+
+.row[data-selected] {
+  background: #2b3070;
+}
+
+.row[data-held] {
+  opacity: 0.4;
+}
+
+.row > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px;
+  text-align: start;
+  cursor: inherit;
+  border-radius: 16px;
+}
+
+.rowText {
+  display: grid;
+  min-width: 0;
+}
+
+.rowTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row[data-done] .rowTitle,
+.agenda [data-done] .rowTitle {
+  color: var(--quiet);
+  text-decoration: line-through;
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--tone);
+}
+
+.row .rowTitle {
+  display: -webkit-box;
+  line-height: 1.25;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.row .mark {
+  width: 36px;
+  height: 36px;
+  color: var(--night);
+  background: var(--tone);
+  border-radius: 18px;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  color: var(--quiet);
+  border-radius: 12px;
+}
+
+.iconButton:hover,
+.iconButton[data-popup-open] {
+  color: #ffffff;
+  background: #3a4186;
+}
+
+.iconButton:active {
+  background: #4c549e;
+}
+
+/* The ring */
+
+.dial {
+  display: grid;
+  justify-items: center;
+}
+
+.ring {
+  position: relative;
+  width: min(100%, calc(100dvh - 116px));
+  min-width: 300px;
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
+.ring > svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.band {
+  fill: none;
+  stroke: #20245a;
+  stroke-width: 56;
+}
+
+.turning,
+.hand,
+.second {
+  transform-origin: center;
+  transform-box: view-box;
+}
+
+.turning {
+  transition: transform 1100ms var(--ease);
+}
+
+.tick {
+  stroke: #6d76b8;
+  stroke-width: 1.5;
+}
+
+.seam {
+  stroke: var(--night);
+  stroke-width: 5;
+}
+
+.arc {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 44;
+  stroke-dasharray: 1 1;
+  opacity: 0.86;
+  cursor: grab;
+  transition:
+    opacity 400ms,
+    stroke-width 400ms var(--ease);
+  animation: draw 1200ms var(--ease);
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.arc:hover {
+  opacity: 1;
+  stroke-width: 50;
+}
+
+.arc[data-done] {
+  opacity: 0.5;
+}
+
+.arc[data-selected] {
+  opacity: 1;
+  stroke-width: 56;
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tone) 55%, transparent));
+}
+
+.arc[data-held] {
+  opacity: 0.25;
+}
+
+.session {
+  fill: none;
+  stroke: #e8edff;
+  stroke-width: 3.5;
+}
+
+.preview {
+  fill: rgb(255 255 255 / 0.3);
+  stroke: #ffffff;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 5;
+}
+
+.preview[data-conflict] {
+  fill: rgb(255 179 194 / 0.25);
+  stroke: var(--part-error);
+}
+
+.hand {
+  transition: transform 1s linear;
+}
+
+.now {
+  stroke: #ffffff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px #ffffff);
+}
+
+.handArm {
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+
+.minutes {
+  fill: none;
+  stroke: #6d76b8;
+  stroke-width: 6;
+  stroke-dasharray: 0.6 5.4;
+  stroke-dashoffset: 0.3;
+}
+
+.second {
+  fill: var(--text);
+  transition: transform 1s linear;
+}
+
+.hour,
+.badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transition: transform 1100ms var(--ease);
+}
+
+.hour {
+  color: var(--quiet);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.badge {
+  color: #0d0f2e;
+}
+
+.badge[data-held] {
+  opacity: 0.3;
+}
+
+.badge button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  cursor: grab;
+}
+
+.badge button:hover {
+  background: rgb(255 255 255 / 0.4);
+}
+
+.badge button:active {
+  background: rgb(255 255 255 / 0.65);
+}
+
+.badge button:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 5px var(--night);
+}
+
+.readout {
+  position: absolute;
+  inset: 24% 24% 34%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.about {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: clamp(13px, 3cqw, 18px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.about:first-child {
+  color: var(--text);
+}
+
+.figure {
+  font-size: 17.5cqw;
+  font-variant-numeric: tabular-nums;
+  font-weight: 200;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.readout[data-conflict] :is(.figure, .about:last-child) {
+  color: var(--part-error);
+}
+
+.dial .controls {
+  position: absolute;
+  top: 65%;
+  left: 50%;
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 24px;
+  white-space: nowrap;
+  transition: background-color 300ms;
+}
+
+.start {
+  background: #dfe6ff;
+  color: #0d0f2e;
+}
+
+.start:hover {
+  background: #ffffff;
+}
+
+.start:active {
+  background: #b9c5f5;
+}
+
+.start[data-disabled] {
+  background: #353b7a;
+  color: var(--quiet);
+}
+
+.stop {
+  background: #2b3070;
+}
+
+.stop:hover {
+  background: #3a4186;
+}
+
+.stop:active {
+  background: #4c549e;
+}
+
+.stop[data-disabled] {
+  background: #1f2356;
+  color: #858fc7;
+  cursor: default;
+}
+
+/* On a phone the ring scrolls away, so the running time stays at the foot of the screen. */
+.afloat {
+  display: none;
+}
+
+/* The selected task and the agenda */
+
+.side {
+  display: grid;
+  gap: 16px;
+}
+
+.details {
+  min-height: 218px;
+}
+
+.details h2 {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 4px;
+  margin: 14px -8px -8px;
+}
+
+.actions li:nth-child(4) {
+  white-space: nowrap;
+}
+
+.actions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 8px;
+  font-size: 15px;
+  text-align: start;
+  white-space: nowrap;
+  border-radius: 12px;
+  transition: background-color 300ms;
+}
+
+.actions button:hover {
+  background: #2b3070;
+}
+
+.actions button:active {
+  background: #3a4186;
+}
+
+.agenda {
+  max-height: max(260px, calc(100dvh - 372px));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #5a63a8 transparent;
+}
+
+.agenda button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% + 16px);
+  min-height: 38px;
+  margin-inline: -8px;
+  padding: 0 8px;
+  font-size: 15px;
+  text-align: start;
+  border-radius: 12px;
+}
+
+.agenda button:hover {
+  background: #1f2356;
+}
+
+.agenda button[aria-pressed="true"] {
+  background: #2b3070;
+}
+
+.agenda button:active {
+  background: #3a4186;
+}
+
+.agenda svg:last-child {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.time {
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 20px 0 14px;
+  background: #323879;
+  border-radius: 24px;
+  box-shadow: 0 12px 40px rgb(5 6 28 / 0.6);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* The week */
+
+.week {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding-top: 28px;
+}
+
+.weekHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  margin-bottom: 28px;
+}
+
+.weekHead h2 {
+  font-size: 36px;
+  letter-spacing: -0.01em;
+}
+
+.weekHead p {
+  color: var(--quiet);
+}
+
+.rings {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rings button {
+  padding: 14px 8px 12px;
+  border-radius: 24px;
+  transition: background-color 400ms var(--ease);
+}
+
+.rings button:hover {
+  background: var(--panel);
+}
+
+.rings button[data-pressed] {
+  background: var(--raised);
+}
+
+.rings button:active {
+  background: #323879;
+}
+
+.dayRing {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.dayRing svg {
+  width: 100%;
+  max-width: 124px;
+}
+
+.dayRing circle {
+  fill: none;
+  stroke-width: 13;
+}
+
+.dayTrack {
+  stroke: #2f3573;
+}
+
+.rings button[data-pressed] .dayTrack {
+  stroke: #454c94;
+}
+
+.dayShare {
+  stroke: #99ebc8;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+
+.view[data-active] .dayShare {
+  animation: fill 1300ms var(--ease) backwards;
+}
+
+@keyframes fill {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+.dayPercent {
+  position: absolute;
+  top: 0;
+  display: grid;
+  place-items: center;
+  height: calc(100% - 30px);
+  font-size: 24px;
+  font-weight: 300;
+}
+
+.dayName {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.dayDetail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 32px;
+  margin-top: 20px;
+  padding: 28px;
+  background: var(--panel);
+  border-radius: 28px;
+  animation: surface 500ms var(--ease);
+}
+
+@keyframes surface {
+  from {
+    opacity: 0;
+  }
+}
+
+.dayDetail h3 {
+  margin-bottom: 14px;
+  font-size: 24px;
+}
+
+.dayDetail dl > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+}
+
+.dayDetail dt {
+  color: var(--quiet);
+}
+
+.dayDetail li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 7px 0;
+}
+
+.meter {
+  grid-column: 2 / -1;
+  height: 3px;
+  margin-top: 6px;
+  background: #2f3573;
+  border-radius: 2px;
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+  border-radius: 2px;
+  transform-origin: left;
+}
+
+@media (max-width: 1099px) {
+  .root {
+    padding-inline: 24px;
+  }
+
+  .day {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    height: auto;
+    padding-top: 12px;
+  }
+
+  .dial {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .ring {
+    width: min(100%, 600px);
+  }
+
+  .agenda {
+    max-height: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .root {
+    --part-bottom: 16px;
+    padding: 14px 16px 32px;
+  }
+
+  .root:has(.afloat) {
+    --part-bottom: 80px;
+    padding-bottom: 96px;
+  }
+
+  .afloat {
+    position: fixed;
+    inset: auto 16px 16px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 20px;
+    background: #353b7a;
+    color: var(--text);
+    border-radius: 26px;
+    text-decoration: none;
+    animation: afloat 400ms var(--ease);
+  }
+
+  .afloat strong {
+    font-size: 22px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .afloat span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @keyframes afloat {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .header {
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+  }
+
+  .header h1 {
+    font-size: 20px;
+  }
+
+  .switch {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .switch button {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  .day {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .ring {
+    width: 100%;
+  }
+
+  .hour {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+
+  .badge button {
+    width: 26px;
+    height: 26px;
+  }
+
+  .badge svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .readout {
+    inset: 26%;
+  }
+
+  .figure {
+    font-size: 18cqw;
+  }
+
+  .ring {
+    margin-bottom: 60px;
+  }
+
+  .dial .controls {
+    top: calc(100% + 12px);
+    width: 100%;
+  }
+
+  .controls .start {
+    flex: 1;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) 44px 44px;
+  }
+
+  .iconButton {
+    height: 44px;
+  }
+
+  .actions button,
+  .agenda button {
+    min-height: 44px;
+  }
+
+  .week {
+    padding-top: 12px;
+  }
+
+  .weekHead {
+    margin-bottom: 14px;
+  }
+
+  .weekHead h2 {
+    font-size: 28px;
+  }
+
+  .rings {
+    gap: 2px;
+    margin-inline: -8px;
+  }
+
+  .rings button {
+    padding: 8px 3px;
+    border-radius: 14px;
+  }
+
+  .dayRing circle {
+    stroke-width: 16;
+  }
+
+  .dayRing {
+    gap: 4px;
+  }
+
+  .dayPercent {
+    position: static;
+    height: auto;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  .dayName {
+    order: 2;
+    font-size: 14px;
+  }
+
+  .dayDetail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 20px;
+  }
+}

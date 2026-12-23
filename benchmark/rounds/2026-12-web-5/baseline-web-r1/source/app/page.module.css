@@ -1,0 +1,42 @@
+.home {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12vh 24px 48px;
+  line-height: 1.4;
+}
+
+.home h1 {
+  margin: 0;
+  font-size: 56px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.home p {
+  margin: 12px 0 40px;
+  color: #59616d;
+}
+
+.home ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home a {
+  display: block;
+  padding: 16px 0;
+  border-top: 1px solid #d3d8df;
+  color: inherit;
+  text-decoration: none;
+}
+
+.home a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.home a span {
+  display: block;
+  color: #59616d;
+}

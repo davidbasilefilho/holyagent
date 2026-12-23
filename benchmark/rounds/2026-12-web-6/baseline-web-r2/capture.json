@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "runId": "baseline-web-r2",
+  "startedAt": "2026-12-22T21:01:59Z",
+  "endedAt": "2026-12-22T21:02:56Z",
+  "gates": {
+    "build": {
+      "status": "pass",
+      "summary": "bun run build exited 0",
+      "findings": [],
+      "durationMs": 5861
+    },
+    "typecheck": {
+      "status": "pass",
+      "summary": "bun run typecheck exited 0",
+      "findings": [],
+      "durationMs": 126
+    },
+    "lint": {
+      "status": "pass",
+      "summary": "bun run lint exited 0",
+      "findings": [],
+      "durationMs": 306
+    },
+    "console": {
+      "status": "pass",
+      "summary": "no console error or uncaught exception",
+      "findings": [],
+      "durationMs": 50510
+    },
+    "axe": {
+      "status": "pass",
+      "summary": "no serious or critical axe violation",
+      "findings": [],
+      "durationMs": 50510
+    },
+    "visions": {
+      "status": "pass",
+      "summary": "5 visions present, each rendering at 375, 768, 1280 px",
+      "findings": [],
+      "durationMs": 50510
+    }
+  },
+  "screenshots": [
+    {
+      "vision": 1,
+      "width": 375,
+      "file": "captures/vision-1-375.png"
+    },
+    {
+      "vision": 2,
+      "width": 375,
+      "file": "captures/vision-2-375.png"
+    },
+    {
+      "vision": 3,
+      "width": 375,
+      "file": "captures/vision-3-375.png"
+    },
+    {
+      "vision": 4,
+      "width": 375,
+      "file": "captures/vision-4-375.png"
+    },
+    {
+      "vision": 5,
+      "width": 375,
+      "file": "captures/vision-5-375.png"
+    },
+    {
+      "vision": 1,
+      "width": 768,
+      "file": "captures/vision-1-768.png"
+    },
+    {
+      "vision": 2,
+      "width": 768,
+      "file": "captures/vision-2-768.png"
+    },
+    {
+      "vision": 3,
+      "width": 768,
+      "file": "captures/vision-3-768.png"
+    },
+    {
+      "vision": 4,
+      "width": 768,
+      "file": "captures/vision-4-768.png"
+    },
+    {
+      "vision": 5,
+      "width": 768,
+      "file": "captures/vision-5-768.png"
+    },
+    {
+      "vision": 1,
+      "width": 1280,
+      "file": "captures/vision-1-1280.png"
+    },
+    {
+      "vision": 2,
+      "width": 1280,
+      "file": "captures/vision-2-1280.png"
+    },
+    {
+      "vision": 3,
+      "width": 1280,
+      "file": "captures/vision-3-1280.png"
+    },
+    {
+      "vision": 4,
+      "width": 1280,
+      "file": "captures/vision-4-1280.png"
+    },
+    {
+      "vision": 5,
+      "width": 1280,
+      "file": "captures/vision-5-1280.png"
+    }
+  ],
+  "accessibility": [
+    {
+      "vision": 1,
+      "width": 375,
+      "state": "loaded",
+      "targetSize": true,
+      "violations": []
+    },
+    {
+      "vision": 2,
+      "width": 375,
+      "state": "loaded",
+      "targetSize": true,
+      "violations": []
+    },
+    {
+      "vision": 3,
+      "width": 375,
+      "state": "loaded",
+      "targetSize": true,
+      "violations": []
+    },
+    {
+      "vision": 4,
+      "width": 375,
+      "state": "loaded",
+      "targetSize": true,
+      "violations": []
+    },
+    {
+      "vision": 5,
+      "width": 375,
+      "state": "loaded",
+      "targetSize": true,
+      "violations": []
+    },
+    {
+      "vision": 1,
+      "width": 768,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 2,
+      "width": 768,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 3,
+      "width": 768,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 4,
+      "width": 768,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 5,
+      "width": 768,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 1,
+      "width": 1280,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 2,
+      "width": 1280,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 3,
+      "width": 1280,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 4,
+      "width": 1280,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 5,
+      "width": 1280,
+      "state": "loaded",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 1,
+      "width": 1280,
+      "state": "interacted",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 2,
+      "width": 1280,
+      "state": "interacted",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 3,
+      "width": 1280,
+      "state": "interacted",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 4,
+      "width": 1280,
+      "state": "interacted",
+      "targetSize": false,
+      "violations": []
+    },
+    {
+      "vision": 5,
+      "width": 1280,
+      "state": "interacted",
+      "targetSize": false,
+      "violations": []
+    }
+  ]
+}

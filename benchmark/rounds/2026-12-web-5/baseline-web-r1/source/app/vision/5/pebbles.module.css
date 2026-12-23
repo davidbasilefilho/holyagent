@@ -1,0 +1,1246 @@
+.theme {
+  --lilac: #dfcbfb;
+  --pale: #f0e6fe;
+  --card: #fdfaff;
+  --plum: #3d1150;
+  --mauve: #6b4480;
+  --water: #a9dcff;
+  --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  color: var(--plum);
+  font-family: var(--font-fredoka), sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  height: max(100dvh, 700px);
+  padding: 0 20px;
+  background: var(--lilac);
+  overflow-x: clip;
+}
+
+.page :where(h1, h2, h3, p, ul, ol),
+.dialog :where(h2, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme :focus-visible {
+  outline: 3px solid var(--plum);
+  outline-offset: 3px;
+}
+
+.theme button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* The candy of each category: a fill and its darker outline. */
+.theme [data-category] {
+  --fill: #92d2ff;
+  --worn: #62b7f0;
+  --edge: #22699d;
+}
+
+.theme [data-category="people"] {
+  --fill: #ffc593;
+  --worn: #f7a663;
+  --edge: #9c5418;
+}
+
+.theme [data-category="admin"] {
+  --fill: #ffabc6;
+  --worn: #f783a9;
+  --edge: #a83061;
+}
+
+.theme [data-category="health"] {
+  --fill: #a4ecca;
+  --worn: #6fd4a6;
+  --edge: #1f7a55;
+}
+
+.theme [data-category="home"] {
+  --fill: #fff1bd;
+  --worn: #f3d77c;
+  --edge: #8a6b12;
+}
+
+/* Header */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 76px;
+}
+
+.date {
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.notice {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.25;
+}
+
+.notice[data-empty] {
+  gap: 0;
+}
+
+.notice[data-refused] {
+  font-weight: 600;
+}
+
+.theme .textButton {
+  min-height: 32px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.theme :is(.add, .primary, .secondary, .placementPrimary, .placementButton, .small) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 24px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    scale 320ms var(--bounce),
+    background-color 200ms ease;
+}
+
+.theme
+  :is(.add, .primary, .secondary, .placementPrimary, .placementButton, .small):not(
+    [data-disabled]
+  ):active {
+  scale: 0.94;
+}
+
+.theme :is(.add, .primary, .placementPrimary) {
+  background: var(--plum);
+  color: #fff;
+}
+
+.theme :is(.add, .primary, .placementPrimary):hover {
+  background: #5c1f76;
+}
+
+.theme :is(.secondary, .placementButton, .small) {
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--plum);
+}
+
+.theme :is(.secondary, .placementButton, .small):hover {
+  background: #e9dafd;
+}
+
+.theme :is(.primary, .secondary, .placementPrimary)[data-disabled] {
+  background: #e2d3f5;
+  box-shadow: none;
+  color: #87689a;
+  cursor: default;
+}
+
+.theme .small {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+}
+
+/* The four parts */
+
+.main {
+  min-height: 0;
+}
+
+.panes {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr) 272px 286px;
+  gap: 14px;
+  height: 100%;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 18px;
+  border-radius: 32px;
+  background: var(--pale);
+}
+
+.title {
+  font-size: 22px;
+  line-height: 1.15;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.quiet {
+  color: var(--mauve);
+  margin-top: 4px;
+}
+
+/* Pebbles */
+
+.pebble {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 2.5px solid var(--edge);
+  background: var(--fill);
+  border-radius: 54% 46% 48% 52% / 56% 52% 48% 44%;
+  overflow: hidden;
+}
+
+.pebble[data-shape="1"] {
+  border-radius: 46% 54% 56% 44% / 50% 58% 42% 50%;
+}
+
+.pebble[data-shape="2"] {
+  border-radius: 50% 50% 42% 58% / 60% 46% 54% 40%;
+}
+
+.pebble[data-shape="3"] {
+  border-radius: 58% 42% 50% 50% / 46% 56% 44% 54%;
+}
+
+.pebble::after {
+  content: "";
+  position: absolute;
+  top: 12%;
+  left: 18%;
+  width: 26%;
+  height: 12%;
+  max-height: 12px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.75);
+  rotate: -18deg;
+}
+
+/* The part of a pebble that has been worked on, from its top like the time beside it. */
+.worn {
+  position: absolute;
+  inset: 0 0 auto;
+  background: var(--worn);
+  transition: height 1s linear;
+}
+
+.pebbleIcon {
+  position: relative;
+  display: grid;
+}
+
+.label {
+  display: block;
+  min-width: 0;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: var(--card);
+  line-height: 18px;
+}
+
+.labelTitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 500;
+}
+
+.labelTime {
+  display: block;
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--mauve);
+}
+
+/* The tray */
+
+.pile {
+  transition: background-color 200ms ease;
+}
+
+.pile[data-over] {
+  background: #e7d6fd;
+  box-shadow: inset 0 0 0 3px var(--plum);
+}
+
+.heap {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px 4px;
+  flex: 1 0 auto;
+  align-content: flex-end;
+  min-height: 120px;
+  margin: 10px -8px 14px;
+  overflow: visible;
+}
+
+.waiting {
+  display: grid;
+  justify-items: center;
+  width: 112px;
+  padding: 0;
+  border-radius: 24px;
+  cursor: grab;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.waiting .pebble,
+.resting .pebble {
+  transition: scale 350ms var(--bounce);
+}
+
+.waiting:hover .pebble,
+.resting:hover .pebble {
+  scale: 1.06 0.97;
+}
+
+.waiting .label {
+  margin-top: 2px;
+  max-width: 100%;
+  padding-inline: 7px;
+  text-align: center;
+  font-size: 15px;
+}
+
+.waiting .labelTitle {
+  -webkit-line-clamp: 3;
+}
+
+.theme button[aria-pressed="true"] .label {
+  box-shadow: inset 0 0 0 2px var(--plum);
+}
+
+/* The place a held pebble came from stays, emptied. */
+.theme :is(.waiting, li)[data-held] .pebble {
+  border-style: dashed;
+  background: none;
+}
+
+.theme :is(.waiting, li)[data-held] :is(.worn, .pebble::after) {
+  opacity: 0;
+}
+
+.fast {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.theme .fastSwitch {
+  width: 50px;
+  height: 30px;
+  padding: 4px;
+  border-radius: 15px;
+  background: #8a62a3;
+  transition: background-color 200ms ease;
+}
+
+.theme .fastSwitch[data-checked] {
+  background: var(--plum);
+}
+
+.fastThumb {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: translate 380ms var(--bounce);
+}
+
+.fastThumb[data-checked] {
+  translate: 20px 0;
+}
+
+/* The stream */
+
+.pane.stream {
+  padding: 18px 0 0;
+  overflow: hidden;
+}
+
+.streamHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px 10px;
+}
+
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b592cf transparent;
+}
+
+.bedOfStream {
+  --middle: 40%;
+  position: relative;
+}
+
+.water {
+  position: absolute;
+  top: 0;
+  left: calc(var(--middle) - 128px);
+}
+
+.shallow {
+  fill: #c5e8ff;
+}
+
+.deep {
+  fill: var(--water);
+}
+
+.hour {
+  position: absolute;
+  translate: calc(-100% - 10px) -50%;
+  color: var(--mauve);
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.now {
+  position: absolute;
+  z-index: 1;
+  width: 108px;
+  border-top: 3px dotted var(--plum);
+}
+
+.now span {
+  position: absolute;
+  top: -17px;
+  right: calc(100% + 2px);
+  z-index: 3;
+  padding: 0 9px;
+  border-radius: 15px;
+  background: var(--plum);
+  color: #fff;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.inStream > li {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+}
+
+.resting {
+  position: absolute;
+  top: 0;
+  right: 14px;
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  height: 100%;
+  padding: 0;
+  border-radius: 28px;
+  text-align: left;
+  cursor: grab;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.bed {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
+.resting .label {
+  justify-self: start;
+  max-width: 100%;
+}
+
+.resting[data-long] .labelTitle {
+  -webkit-line-clamp: 4;
+}
+
+.resting[data-short] .labelTitle {
+  -webkit-line-clamp: 1;
+}
+
+.resting[data-short] .labelTime {
+  display: none;
+}
+
+.place {
+  position: absolute;
+  z-index: 2;
+  right: 14px;
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  pointer-events: none;
+}
+
+.place > span {
+  justify-self: center;
+  border: 3px dashed var(--plum);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.5);
+}
+
+.place strong {
+  justify-self: start;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: var(--plum);
+  color: #fff;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* The jar */
+
+.pane.jar {
+  align-items: center;
+  text-align: center;
+  overflow-y: auto;
+}
+
+.jarGlass {
+  flex: 0 1 300px;
+  min-height: 170px;
+  width: 100%;
+  margin: 8px 0 6px;
+}
+
+.glass {
+  fill: #fbf7ff;
+}
+
+.glassEdge {
+  fill: none;
+  stroke: var(--plum);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.shine {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.lid {
+  fill: #c79bee;
+  stroke: var(--plum);
+  stroke-width: 4;
+}
+
+.jarPebble {
+  fill: var(--fill);
+  stroke: var(--edge);
+  stroke-width: 2.5;
+  animation: drop 800ms linear(0, 0.281 14%, 0.723 26%, 1 34%, 0.93 42%, 1 50%, 0.98 60%, 1)
+    backwards;
+}
+
+.jarPlace {
+  fill: none;
+  stroke: #a07cb8;
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+}
+
+@keyframes drop {
+  from {
+    transform: translateY(-230px);
+  }
+}
+
+.level {
+  transition: transform 1s linear;
+}
+
+.jarWave,
+.jarWaveBack {
+  fill: #5cbcff;
+  fill-opacity: 0.42;
+}
+
+.jarWaveBack {
+  fill: #2f9ff0;
+  fill-opacity: 0.2;
+}
+
+.jarGlass[data-running] .jarWave {
+  animation: slosh 3.2s linear infinite;
+}
+
+.jarGlass[data-running] .jarWaveBack {
+  animation: slosh 4.6s linear infinite reverse;
+}
+
+@keyframes slosh {
+  to {
+    transform: translateX(-120px);
+  }
+}
+
+.timerCard {
+  flex: none;
+  width: 100%;
+  padding: 10px 12px 12px;
+  border-radius: 26px;
+  background: var(--card);
+}
+
+.timer {
+  font-size: 64px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.jarButtons {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+/* The past week */
+
+.pane.week {
+  overflow-y: auto;
+}
+
+.stacks {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  margin: 10px -8px 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  height: 100%;
+  padding: 8px 2px 6px;
+  border-radius: 18px;
+  line-height: 18px;
+}
+
+.theme .stack:hover {
+  background: #e4d3f9;
+}
+
+.theme .stack[data-active] {
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--plum);
+}
+
+.stones {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.stone {
+  display: grid;
+  place-items: center;
+  width: 82%;
+  max-width: 44px;
+  border: 1.5px dashed var(--mauve);
+  border-radius: 50%;
+}
+
+.stone[data-done] {
+  border: 2px solid var(--edge);
+  background: var(--fill);
+  animation: plop 700ms calc(var(--drop) * 25ms) var(--bounce) backwards;
+}
+
+.stone:nth-child(even) {
+  translate: 1.5px 0;
+}
+
+@keyframes plop {
+  from {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+}
+
+.stackDay {
+  font-weight: 600;
+}
+
+.stackTime {
+  font-size: 14px;
+  color: var(--mauve);
+  font-variant-numeric: tabular-nums;
+}
+
+.dayCard {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 22px;
+  background: var(--card);
+  outline-offset: -3px;
+}
+
+.dayCard h3 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.dayCard p {
+  color: var(--mauve);
+}
+
+.dayCard ul {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.dayCard li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.2;
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 22px;
+  border: 1.5px dashed var(--mauve);
+  border-radius: 50%;
+}
+
+.dot[data-done] {
+  border: 2px solid var(--edge);
+  background: var(--fill);
+  color: var(--plum);
+}
+
+/* The bar of the selected pebble */
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 68px;
+}
+
+.barTitle strong {
+  font-weight: 600;
+}
+
+.barTitle span {
+  margin-left: 10px;
+  white-space: nowrap;
+}
+
+.barButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.placement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.placementButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.theme :is(.placementPrimary, .placementButton) {
+  min-height: 44px;
+  padding: 0 18px;
+}
+
+.tabs {
+  display: none;
+}
+
+/* Over the page */
+
+.ghost {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 8px rgb(61 17 80 / 0.28));
+}
+
+.ghost .pebble {
+  animation: lift 400ms var(--bounce);
+}
+
+@keyframes lift {
+  from {
+    scale: 0.8;
+  }
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgb(61 17 80 / 0.45);
+  transition: opacity 250ms ease;
+}
+
+.dialogViewport {
+  position: fixed;
+  inset: 0;
+  z-index: 31;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.dialog {
+  width: min(500px, 100%);
+  padding: 26px;
+  border-radius: 40px;
+  background: var(--card);
+  outline: 0;
+  transition:
+    scale 450ms var(--bounce),
+    opacity 200ms ease;
+}
+
+.dialog[data-starting-style] {
+  opacity: 0;
+  scale: 0.85;
+}
+
+.dialog[data-ending-style] {
+  opacity: 0;
+  scale: 0.95;
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.dialogHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dialogTitle {
+  font-size: 32px;
+  line-height: 1.1;
+  font-weight: 700;
+}
+
+.theme .iconButton {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--pale);
+}
+
+.field {
+  margin-top: 16px;
+}
+
+.label.label,
+.field > .label {
+  display: block;
+}
+
+.field .label {
+  margin-bottom: 6px;
+  padding: 0;
+  background: none;
+  font-weight: 500;
+}
+
+.theme :is(.input, .select) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 50px;
+  padding: 0 18px;
+  border: 2.5px solid var(--plum);
+  border-radius: 25px;
+  background: #fff;
+}
+
+.selectIcon {
+  display: flex;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: var(--pale);
+  cursor: pointer;
+}
+
+.option .dot {
+  width: 30px;
+  height: 27px;
+  margin-left: -7px;
+}
+
+.option[data-checked] {
+  background: var(--plum);
+  color: #fff;
+}
+
+.error {
+  margin-top: 6px;
+  color: #a3164f;
+  font-weight: 500;
+}
+
+.formButtons {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.selectPositioner {
+  z-index: 40;
+}
+
+.selectPopup {
+  width: var(--anchor-width);
+  padding: 8px;
+  border: 2.5px solid var(--plum);
+  border-radius: 26px;
+  background: #fff;
+  outline: 0;
+  overflow: hidden;
+}
+
+.selectList {
+  max-height: min(280px, calc(var(--available-height) - 24px));
+  overflow-y: auto;
+}
+
+.selectItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 21px;
+  cursor: pointer;
+  outline: 0;
+}
+
+.selectItem[data-highlighted] {
+  background: #e4d3f9;
+}
+
+/* Two columns: the stream beside the jar and the tray, the week below. */
+@media (max-width: 1159px) {
+  .page {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .header {
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    padding: 16px 0 12px;
+  }
+
+  .date {
+    flex: 1;
+  }
+
+  .notice {
+    order: 1;
+    flex: 1 0 100%;
+    min-height: 24px;
+  }
+
+  .panes {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    height: auto;
+  }
+
+  .pane.stream {
+    grid-area: 1 / 1 / 3 / 2;
+    height: 0;
+    min-height: 100%;
+  }
+
+  .pane.jar {
+    grid-area: 1 / 2;
+  }
+
+  .pane.pile {
+    grid-area: 2 / 2;
+  }
+
+  .pane.week {
+    grid-column: 1 / -1;
+  }
+
+  .jarGlass {
+    flex: none;
+    height: 230px;
+  }
+
+  .bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    padding: 10px 0;
+    background: var(--lilac);
+  }
+}
+
+/* One part at a time, with a bar of choices along the bottom. */
+@media (max-width: 699px) {
+  .page {
+    height: 100dvh;
+    padding: 0;
+  }
+
+  .header {
+    gap: 4px 8px;
+    padding: 14px 16px 6px;
+  }
+
+  .date {
+    font-size: 23px;
+  }
+
+  .theme .add {
+    min-height: 44px;
+    padding: 0 14px 0 10px;
+  }
+
+  .notice {
+    min-height: 40px;
+  }
+
+  .main {
+    overflow: hidden;
+  }
+
+  .panes {
+    display: flex;
+    gap: 0;
+    width: 400%;
+    height: 100%;
+    translate: calc(var(--view) * -25%) 0;
+    transition: translate 520ms cubic-bezier(0.3, 1.2, 0.5, 1);
+  }
+
+  .pane,
+  .pane.stream {
+    flex: 0 0 calc(25% - 24px);
+    height: 100%;
+    min-height: 0;
+    margin: 0 12px;
+    overflow-y: auto;
+  }
+
+  .pane.stream {
+    overflow: hidden;
+  }
+
+  .pane[data-away] {
+    visibility: hidden;
+    transition: visibility 0s 520ms;
+  }
+
+  .bedOfStream {
+    --middle: 134px;
+  }
+
+  .resting,
+  .place {
+    grid-template-columns: 108px minmax(0, 1fr);
+    gap: 4px;
+    right: 8px;
+  }
+
+  .resting .label {
+    padding-inline: 8px;
+    font-size: 15px;
+    line-height: 17px;
+  }
+
+  .heap {
+    align-content: center;
+  }
+
+  .jarGlass {
+    flex: 1 1 200px;
+    height: auto;
+    max-height: 340px;
+  }
+
+  .timer {
+    font-size: 76px;
+  }
+
+  .bar {
+    position: static;
+    align-content: center;
+    min-height: 88px;
+    padding: 8px 14px;
+  }
+
+  .bar[data-view="jar"],
+  .bar[data-view="week"] {
+    display: none;
+  }
+
+  .barTitle {
+    width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .barButtons {
+    gap: 5px;
+  }
+
+  .theme .barButtons .small {
+    min-height: 36px;
+    padding: 0 9px;
+    font-size: 14px;
+  }
+
+  .waiting {
+    width: 104px;
+  }
+
+  .theme .placementButtons button {
+    padding: 0 13px;
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+    background: var(--card);
+  }
+
+  .tabs button {
+    display: grid;
+    justify-items: center;
+    gap: 1px;
+    min-height: 52px;
+    padding: 4px 0;
+    border-radius: 20px;
+    font-weight: 500;
+    line-height: 18px;
+  }
+
+  .theme .tabs [aria-current] {
+    background: var(--plum);
+    color: #fff;
+  }
+
+  .theme .tabs button:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .theme .tabs [aria-current]:focus-visible {
+    outline-color: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme,
+  .theme *,
+  .theme *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .jarWaveBack {
+    display: none;
+  }
+}

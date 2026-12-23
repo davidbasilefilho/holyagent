@@ -1,0 +1,372 @@
+.backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: rgb(8 52 49 / 42%);
+  transition: opacity 420ms var(--drift);
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.sheet {
+  position: fixed;
+  z-index: 55;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  overflow: auto;
+  width: min(680px, 100vw);
+  padding: 28px 40px 40px;
+  border-radius: 40px 0 0 40px;
+  background: var(--paper);
+  transition: transform 560ms var(--drift);
+}
+
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  transform: translateX(100%);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.title,
+.panel h3,
+.where {
+  font-family: var(--font-serif), Georgia, serif;
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 0;
+  font-weight: 350;
+}
+
+.title {
+  font-size: 44px;
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-right: -12px;
+  border-radius: 50%;
+  transition: background-color 200ms;
+}
+
+.close:hover {
+  background: var(--mint);
+}
+
+.summary {
+  max-width: 34em;
+  margin: 8px 0 28px;
+  font-size: 19px;
+}
+
+.summary strong {
+  font-weight: 650;
+}
+
+/* The chart: an area the full width of the sheet, with the days as tabs over it. */
+
+.chart {
+  --chart: 200px;
+
+  position: relative;
+  height: var(--chart);
+  margin: 0 -40px 48px;
+}
+
+.swell {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+line.level {
+  stroke: var(--hairline);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+span.level {
+  position: absolute;
+  left: 8px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 18px;
+  transform: translateY(-50%);
+}
+
+.rise {
+  transform-origin: bottom;
+  animation: rise 1100ms var(--drift) 120ms backwards;
+}
+
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.area {
+  fill: var(--mint);
+}
+
+.crest,
+.plan {
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan {
+  stroke-dasharray: 2 7;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.days {
+  display: grid;
+  position: absolute;
+  inset: 0 0 -44px;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.day {
+  position: relative;
+  outline: none;
+}
+
+.point {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border: 2.5px solid var(--teal);
+  border-radius: 50%;
+  background: var(--paper);
+  transition: transform 300ms var(--drift);
+  animation: arrive 500ms var(--drift) 900ms backwards;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.day:hover .point {
+  background: var(--deep);
+}
+
+.day[data-active] .point {
+  background: var(--teal);
+  transform: scale(1.35);
+}
+
+.name {
+  position: absolute;
+  right: 4px;
+  bottom: 0;
+  left: 4px;
+  border-radius: 18px;
+  font-weight: 600;
+  line-height: 36px;
+  text-align: center;
+  transition: background-color 240ms var(--drift);
+}
+
+.day:hover .name {
+  background: var(--mint);
+}
+
+.day[data-active] .name {
+  background: var(--teal);
+  color: #fff;
+}
+
+.day:focus-visible .name {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.keyfocused {
+  width: 22px;
+  height: 12px;
+  border-top: 2.5px solid var(--teal);
+  border-radius: 2px;
+  background: var(--mint);
+}
+
+.keyplanned {
+  width: 22px;
+  margin-left: 14px;
+  border-top: 3px dotted var(--teal);
+}
+
+.panel {
+  padding: 20px 24px 12px;
+  border-radius: 28px;
+  background: var(--foam);
+}
+
+.panel:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+
+.panel h3,
+.where {
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+.panel ul {
+  margin-top: 10px;
+}
+
+.panel li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto 48px 104px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.panel li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+.task {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.open {
+  color: var(--muted);
+}
+
+.check {
+  display: grid;
+}
+
+.time {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.where {
+  margin: 28px 0 8px;
+}
+
+.categories li {
+  display: grid;
+  grid-template-columns: 32px 88px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.channel {
+  overflow: hidden;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--foam);
+}
+
+.channel span {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: #4d968b;
+}
+
+@media (max-width: 680px) {
+  .sheet {
+    padding: 18px 20px 32px;
+    border-radius: 0;
+  }
+
+  .title {
+    font-size: 34px;
+  }
+
+  .summary {
+    font-size: 17px;
+  }
+
+  .chart {
+    --chart: 160px;
+
+    margin: 0 -20px 48px;
+  }
+
+  .name {
+    right: 1px;
+    left: 1px;
+    font-size: 16px;
+  }
+
+  .panel {
+    margin: 0 -8px;
+    padding: 16px 16px 8px;
+  }
+
+  .panel li {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    padding: 8px 0;
+  }
+
+  .panel .time {
+    display: none;
+  }
+
+  .panel .time:last-child {
+    display: block;
+    grid-row: 2;
+    grid-column: 2;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .sheet,
+  .sheet * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

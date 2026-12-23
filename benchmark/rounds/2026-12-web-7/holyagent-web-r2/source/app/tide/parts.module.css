@@ -1,0 +1,190 @@
+/* The structure of the shared parts; each vision's class sets --part-* and its own details. */
+
+.region {
+  position: fixed;
+  z-index: 50;
+  bottom: var(--part-bottom, 24px);
+  left: var(--part-left, 50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  translate: -50% 0;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 4px 6px 4px 18px;
+  color: var(--part-ink);
+  background: var(--part-ground);
+  border: var(--part-frame, 0);
+  border-radius: var(--part-round, 0);
+  font-size: 15px;
+  line-height: 1.35;
+  animation: arrive var(--part-time, 200ms) var(--part-ease, ease-out);
+}
+
+.notice[data-leaving] {
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 200ms var(--part-ease, ease-in),
+    transform 200ms var(--part-ease, ease-in);
+}
+
+.noticeText {
+  padding: 6px 8px 6px 0;
+}
+
+.notice button,
+.carry button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--part-round-small, 0);
+  font: inherit;
+  font-weight: 600;
+}
+
+.notice button:hover,
+.carry button:hover {
+  background: var(--part-hover);
+}
+
+.notice button:active,
+.carry button:active {
+  background: var(--part-press);
+}
+
+.notice button:focus-visible,
+.carry button:focus-visible {
+  outline: 3px solid var(--part-focus);
+  outline-offset: -3px;
+}
+
+.carry {
+  position: fixed;
+  z-index: 51;
+  bottom: var(--part-bottom, 24px);
+  left: var(--part-left, 50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  width: max-content;
+  min-width: 0;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  padding: 8px 8px 8px 20px;
+  color: var(--part-ink);
+  background: var(--part-ground);
+  border: var(--part-frame, 0);
+  border-radius: var(--part-round, 0);
+  font-size: 15px;
+  line-height: 1.35;
+  translate: -50% 0;
+  animation: arrive var(--part-time, 200ms) var(--part-ease, ease-out);
+}
+
+.carryText {
+  display: grid;
+  margin: 0;
+}
+
+.carryText span {
+  font-variant-numeric: tabular-nums;
+}
+
+.carryButtons {
+  display: flex;
+  gap: 4px;
+}
+
+.carry button[data-main] {
+  color: var(--part-main-ink);
+  background: var(--part-main);
+}
+
+.carry button[data-main]:hover {
+  background: var(--part-main-hover);
+}
+
+.fast {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 40px;
+  height: 24px;
+  padding: 3px;
+  background: var(--switch-off);
+  border: 0;
+  border-radius: var(--switch-round, 12px);
+}
+
+.switch[data-checked] {
+  background: var(--switch-on);
+}
+
+.switchThumb {
+  width: 18px;
+  height: 18px;
+  background: var(--switch-thumb, #fff);
+  border-radius: calc(var(--switch-round, 12px) - 3px);
+  transition: transform var(--part-time, 160ms) var(--part-ease, ease-out);
+}
+
+.switchThumb[data-checked] {
+  transform: translateX(16px);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice,
+  .carry {
+    animation: none;
+  }
+
+  .notice[data-leaving],
+  .switchThumb {
+    transition: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .region,
+  .carry {
+    width: calc(100vw - 24px);
+  }
+
+  .carryButtons {
+    width: 100%;
+  }
+
+  .carry button[data-main] {
+    flex: 1;
+  }
+}

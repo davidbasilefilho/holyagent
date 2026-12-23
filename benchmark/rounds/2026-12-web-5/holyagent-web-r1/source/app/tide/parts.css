@@ -1,0 +1,444 @@
+/*
+ * Structure of the shared parts. Everything sits in :where(), so any selector of a vision wins over
+ * it. The variables below are what a vision sets first: its surfaces, lines and pace.
+ */
+:where([data-shell]) {
+  --part-bg: white;
+  --part-fg: black;
+  --part-line: currentColor;
+  --part-accent: black;
+  --part-on-accent: white;
+  --part-hover: rgb(0 0 0 / 0.06);
+  --part-error: #b00020;
+  --part-radius: 0px;
+  --part-time: 160ms;
+  --part-ease: ease-out;
+  --part-from: translateY(8px);
+  --part-bottom: 24px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:where([data-shell]) :where(button, input) {
+  font: inherit;
+  color: inherit;
+}
+
+:where([data-shell]) :where(button) {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+output.sr-only {
+  top: 0;
+  left: 0;
+}
+
+/* Popups render here, out of the vision's own layout, so opening one moves nothing. */
+[data-part="portals"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+}
+
+[data-draggable] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+:where([data-part="backdrop"]) {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(0 0 0 / 0.35);
+  transition: opacity var(--part-time) var(--part-ease);
+}
+
+:where([data-part="backdrop"]):where([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+
+:where([data-part="dialog"]) {
+  position: fixed;
+  z-index: 61;
+  inset: 0;
+  margin: auto;
+  width: min(480px, calc(100vw - 32px));
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px;
+  background: var(--part-bg);
+  color: var(--part-fg);
+  border: 1px solid var(--part-line);
+  border-radius: var(--part-radius);
+  transition:
+    opacity var(--part-time) var(--part-ease),
+    transform var(--part-time) var(--part-ease);
+}
+
+:where([data-part="dialog"], [data-part="menu"]):where([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  transform: var(--part-from);
+}
+
+:where([data-part="dialog"]):focus {
+  outline: none;
+}
+
+:where([data-part="dialog-title"]) {
+  margin: 0 0 20px;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+:where([data-part="form"]) {
+  display: grid;
+  gap: 20px;
+}
+
+:where([data-part="field"]) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+:where([data-part="label"]) {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:where([data-part="input"]) {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 16px;
+  text-align: start;
+  background: transparent;
+  border: 1px solid var(--part-line);
+  border-radius: calc(var(--part-radius) / 2);
+}
+
+:where([data-part="input"]):where([data-select]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+:where([data-part="input"])::placeholder {
+  color: inherit;
+  opacity: 0.72;
+}
+
+:where([data-part="select-icon"], [data-part="choice"], [data-part="icon-button"]) {
+  display: inline-flex;
+  align-items: center;
+}
+
+:where([data-part="choices"]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:where([data-part="choice"]) {
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  cursor: pointer;
+  border: 1px solid var(--part-line);
+  border-radius: var(--part-radius);
+  user-select: none;
+}
+
+:where([data-part="choice"]):where(:hover) {
+  background: var(--part-hover);
+}
+
+:where([data-part="choice"]):where([data-checked]) {
+  background: var(--part-accent);
+  color: var(--part-on-accent);
+  border-color: var(--part-accent);
+}
+
+:where([data-part="error"]) {
+  font-size: 14px;
+  color: var(--part-error);
+}
+
+:where([data-part="form-actions"]) {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+:where([data-part="primary"], [data-part="quiet"]) {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: var(--part-radius);
+}
+
+:where([data-part="primary"]) {
+  background: var(--part-accent);
+  color: var(--part-on-accent);
+}
+
+:where([data-part="primary"]):where(:hover) {
+  filter: brightness(1.12);
+}
+
+:where([data-part="primary"], [data-part="quiet"], [data-part="icon-button"]):where(:active) {
+  transform: translateY(1px);
+}
+
+:where([data-part="quiet"], [data-part="icon-button"], [data-part="notice-close"]):where(:hover) {
+  background: var(--part-hover);
+}
+
+:where([data-part="icon-button"], [data-part="notice-close"]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--part-radius);
+}
+
+:where([data-part="positioner"]) {
+  z-index: 70;
+}
+
+:where([data-part="menu"]) {
+  min-width: max(var(--anchor-width, 0px), 200px);
+  padding: 6px;
+  background: var(--part-bg);
+  color: var(--part-fg);
+  border: 1px solid var(--part-line);
+  border-radius: var(--part-radius);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--part-time) var(--part-ease),
+    transform var(--part-time) var(--part-ease);
+}
+
+:where([data-part="menu"]):focus {
+  outline: none;
+}
+
+:where([data-part="select-list"]) {
+  max-height: min(280px, var(--available-height));
+  overflow-y: auto;
+  scroll-padding: 6px;
+}
+
+:where([data-part="menu-item"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 15px;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  border-radius: calc(var(--part-radius) / 1.5);
+}
+
+:where([data-part="menu-item"]):where([data-highlighted]) {
+  background: var(--part-accent);
+  color: var(--part-on-accent);
+}
+
+:where([data-part="menu-item"]):where([data-disabled]) {
+  cursor: default;
+  opacity: 0.6;
+}
+
+:where([data-part="taken"]) {
+  margin-inline-start: auto;
+  font-size: 13px;
+}
+
+:where([data-part="placing"]) {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: var(--part-bottom);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  padding: 10px 10px 10px 20px;
+  background: var(--part-bg);
+  color: var(--part-fg);
+  border: 1px solid var(--part-line);
+  border-radius: var(--part-radius);
+  animation: placing-in var(--part-time) var(--part-ease);
+}
+
+:where([data-part="placing-text"]) {
+  display: grid;
+  min-width: 0;
+  width: 230px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+:where([data-part="placing-text"]) > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where([data-conflict]) {
+  color: var(--part-error);
+}
+
+:where([data-part="placing-steps"]) {
+  display: flex;
+  align-items: center;
+}
+
+:where([data-part="placing-time"]) {
+  min-width: 52px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes placing-in {
+  from {
+    opacity: 0;
+  }
+}
+
+:where([data-part="notices"]) {
+  position: fixed;
+  z-index: 80;
+  left: 50%;
+  bottom: var(--part-bottom);
+  width: min(440px, calc(100vw - 24px));
+  transform: translateX(-50%);
+}
+
+:where([data-part="notices"]):focus-visible {
+  outline: none;
+}
+
+:where([data-part="notice"]) {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  background: var(--part-fg);
+  color: var(--part-bg);
+  border-radius: var(--part-radius);
+  transform: translateY(calc(var(--toast-index) * -100% - var(--toast-index) * 8px));
+  transition:
+    opacity var(--part-time) var(--part-ease),
+    transform var(--part-time) var(--part-ease);
+}
+
+:where([data-part="notice"]):where([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+:where([data-part="notice"]):where([data-limited]) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+:where([data-part="notice-content"]) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 6px 18px;
+}
+
+:where([data-part="notice-title"]) {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 0;
+  font-size: 15px;
+  font-weight: inherit;
+  line-height: 1.35;
+}
+
+:where([data-part="notice-action"]) {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:where([data-part="notice-action"], [data-part="notice-close"]):where(:hover) {
+  background: rgb(127 127 127 / 0.3);
+}
+
+/* A notice stands clear of the bar that places a task. */
+:where([data-shell]):where(:has([data-part="placing"])) :where([data-part="notices"]) {
+  bottom: calc(var(--part-bottom) + 84px);
+}
+
+@media (max-width: 639px) {
+  :where([data-shell]):where(:has([data-part="placing"])) :where([data-part="notices"]) {
+    bottom: calc(var(--part-bottom) + 144px);
+  }
+
+  :where([data-part="placing"]) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    width: calc(100vw - 24px);
+    padding: 12px;
+  }
+
+  :where([data-part="placing-text"]) {
+    width: auto;
+  }
+
+  :where([data-part="dialog"]) {
+    padding: 20px;
+  }
+
+  :where([data-part="choice"]) {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-shell] *,
+  [data-shell] *::before,
+  [data-shell] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}

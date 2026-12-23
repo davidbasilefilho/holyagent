@@ -113,11 +113,52 @@ interface LoadedRun {
   readonly capture: CaptureReport
   readonly metrics: Metrics | undefined
   readonly condition: RunCondition
+  /** The run's folder inside the round's. */
+  readonly folder: string
 }
 
-const loadRun = (roundDir: string, condition: RunCondition) =>
+/** A run folder of a round with repeats: `holyagent-web-r2` is the condition's second run. */
+const REPEAT_FOLDER = /^(.+)-[a-z]+-r(\d+)$/
+
+/**
+ * The repeats a round's run folders hold, in order: `[1, 2]` for a round that ran each condition
+ * twice, and `[undefined]` for one with a single run of each, whose folders carry the condition
+ * alone.
+ */
+const repeatsOf = (folders: ReadonlyArray<string>): ReadonlyArray<number | undefined> => {
+  const numbers = new Set(
+    folders.flatMap((folder) => {
+      const number = REPEAT_FOLDER.exec(folder)?.[2]
+      return number === undefined ? [] : [Number(number)]
+    }),
+  )
+  return numbers.size === 0 ? [undefined] : [...numbers].toSorted((a, b) => a - b)
+}
+
+/** The folder of a condition's run in one repeat; a condition that ran once serves every repeat. */
+const folderOf = (
+  folders: ReadonlyArray<string>,
+  condition: RunCondition,
+  repeat: number | undefined,
+): string =>
+  folders.find((folder) => {
+    const match = REPEAT_FOLDER.exec(folder)
+    return match?.[1] === condition && Number(match[2]) === repeat
+  }) ?? condition
+
+const listFolders = (path: string) =>
+  Effect.tryPromise({
+    try: async () =>
+      (await readdir(path, { withFileTypes: true }))
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .toSorted(),
+    catch: () => new ExportFailed({ path, detail: "could not be listed" }),
+  })
+
+const loadRun = (roundDir: string, condition: RunCondition, folder: string) =>
   Effect.gen(function* () {
-    const dir = join(roundDir, condition)
+    const dir = join(roundDir, folder)
     if (!(yield* exists(join(dir, "manifest.json")))) return undefined
     const manifestPath = join(dir, "manifest.json")
     const capturePath = join(dir, "capture.json")
@@ -134,7 +175,7 @@ const loadRun = (roundDir: string, condition: RunCondition) =>
           Effect.mapError(failed(metricsPath)),
         )
       : undefined
-    return { manifest, capture, metrics, condition } satisfies LoadedRun
+    return { manifest, capture, metrics, condition, folder } satisfies LoadedRun
   })
 
 const loadJudge = (roundDir: string) =>
@@ -187,9 +228,20 @@ const checkFrame = (path: string) =>
     ),
   )
 
-const exportRound = (rounds: string, round: string) =>
+/**
+ * What the site shows of a round folder. The site compares one run of each condition, so a round
+ * with repeats is shown as one round for each repeat, `<round>-r1`, `<round>-r2`: the runs that
+ * were made side by side.
+ */
+const exportRound = (
+  rounds: string,
+  name: string,
+  folders: ReadonlyArray<string>,
+  repeat: number | undefined,
+) =>
   Effect.gen(function* () {
-    const roundDir = join(rounds, round)
+    const round = repeat === undefined ? name : `${name}-r${repeat}`
+    const roundDir = join(rounds, name)
     const markerPath = join(roundDir, "round.json")
     const marker = (yield* exists(markerPath))
       ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(RoundMarker), {
@@ -197,7 +249,7 @@ const exportRound = (rounds: string, round: string) =>
         })(yield* read(markerPath)).pipe(Effect.mapError(failed(markerPath)))
       : undefined
     const loaded = (yield* Effect.forEach(RUN_CONDITIONS, (condition) =>
-      loadRun(roundDir, condition),
+      loadRun(roundDir, condition, folderOf(folders, condition, repeat)),
     )).filter((run): run is LoadedRun => run !== undefined)
     const judge = yield* loadJudge(roundDir)
     const meanOf = (evaluation: Evaluation | undefined, runId: string) => {
@@ -207,137 +259,140 @@ const exportRound = (rounds: string, round: string) =>
 
     const files: Array<readonly [string, string]> = []
     const sites: Array<Site> = []
-    for (const { condition } of loaded)
-      if (yield* exists(join(roundDir, condition, "site/index.html")))
-        sites.push({ from: join(round, condition, "site"), base: siteBase(round, condition) })
-    const copy = (condition: RunCondition, file: string) => {
+    for (const { condition, folder } of loaded)
+      if (yield* exists(join(roundDir, folder, "site/index.html")))
+        sites.push({ from: join(name, folder, "site"), base: siteBase(round, condition) })
+    const copy = (folder: string, condition: RunCondition, file: string) => {
       files.push([
-        join(round, condition, file),
+        join(name, folder, file),
         `${round}/${condition}/${file.replace(/^captures\//, "")}`,
       ])
     }
-    const runs = yield* Effect.forEach(loaded, ({ manifest, capture, metrics, condition }) =>
-      Effect.gen(function* () {
-        const scored = meanOf(judge, manifest.runId)
-        const gates = gatesOf(capture)
-        const captures: Array<CaptureFile> = capture.screenshots.map((shot) => {
-          copy(condition, shot.file)
-          return {
-            vision: shot.vision,
-            width: shot.width,
-            ...(shot.height === undefined ? {} : { height: shot.height }),
-            ...(shot.unit === undefined ? {} : { unit: shot.unit }),
-            url: captureUrl(round, condition, shot.file),
-          }
-        })
-        const typed = "files" in capture ? capture.files : []
-        const others: Array<RunFile> = []
-        for (const file of typed) {
-          if (file.kind === "frame") yield* checkFrame(join(roundDir, condition, file.file))
-          copy(condition, file.file)
-          others.push({
-            kind: file.kind,
-            ...(file.vision === undefined ? {} : { vision: file.vision }),
-            ...(file.size === undefined ? {} : sizeFields(file.size)),
-            ...(file.label === undefined ? {} : { label: file.label }),
-            url: captureUrl(round, condition, file.file),
+    const runs = yield* Effect.forEach(
+      loaded,
+      ({ manifest, capture, metrics, condition, folder }) =>
+        Effect.gen(function* () {
+          const scored = meanOf(judge, manifest.runId)
+          const gates = gatesOf(capture)
+          const captures: Array<CaptureFile> = capture.screenshots.map((shot) => {
+            copy(folder, condition, shot.file)
+            return {
+              vision: shot.vision,
+              width: shot.width,
+              ...(shot.height === undefined ? {} : { height: shot.height }),
+              ...(shot.unit === undefined ? {} : { unit: shot.unit }),
+              url: captureUrl(round, condition, shot.file),
+            }
           })
-        }
-        if (capture.video !== undefined) copy(condition, capture.video)
-        return {
-          id: `${round}/${condition}`,
-          type: captureType(capture),
-          round,
-          condition,
-          runId: manifest.runId,
-          holyagent: manifest.cell.holyagent,
-          model: manifest.cell.model,
-          effort: manifest.cell.effort,
-          exit: { status: manifest.exit.status, detail: manifest.exit.detail ?? null },
-          turns: metrics?.turns ?? manifest.turns,
-          tokens: { ...manifest.tokens },
-          metrics:
-            metrics === undefined
-              ? null
-              : {
-                  wakes: metrics.wakes,
-                  subagents: {
-                    spawned: metrics.subagents.spawned,
-                    failed: metrics.subagents.failed,
+          const typed = "files" in capture ? capture.files : []
+          const others: Array<RunFile> = []
+          for (const file of typed) {
+            if (file.kind === "frame") yield* checkFrame(join(roundDir, folder, file.file))
+            copy(folder, condition, file.file)
+            others.push({
+              kind: file.kind,
+              ...(file.vision === undefined ? {} : { vision: file.vision }),
+              ...(file.size === undefined ? {} : sizeFields(file.size)),
+              ...(file.label === undefined ? {} : { label: file.label }),
+              url: captureUrl(round, condition, file.file),
+            })
+          }
+          if (capture.video !== undefined) copy(folder, condition, capture.video)
+          return {
+            id: `${round}/${condition}`,
+            type: captureType(capture),
+            round,
+            condition,
+            runId: manifest.runId,
+            holyagent: manifest.cell.holyagent,
+            model: manifest.cell.model,
+            effort: manifest.cell.effort,
+            exit: { status: manifest.exit.status, detail: manifest.exit.detail ?? null },
+            turns: metrics?.turns ?? manifest.turns,
+            tokens: { ...manifest.tokens },
+            metrics:
+              metrics === undefined
+                ? null
+                : {
+                    wakes: metrics.wakes,
+                    subagents: {
+                      spawned: metrics.subagents.spawned,
+                      failed: metrics.subagents.failed,
+                    },
+                    idle:
+                      metrics.idle === undefined
+                        ? null
+                        : {
+                            gaps: metrics.idle.gaps,
+                            seconds: Math.round(metrics.idle.totalMs / 1000),
+                          },
+                    wallSeconds: toSeconds(metrics.wallMs),
+                    // Older records name the summed result duration `durationMs`.
+                    activeSeconds: toSeconds(metrics.rootActiveMs ?? metrics.durationMs),
+                    waitSeconds: toSeconds(metrics.waitMs),
+                    parts: metrics.parts === undefined ? null : metrics.parts.length,
+                    calls: metrics.calls === undefined ? null : { ...metrics.calls },
+                    denials: metrics.permissionDenials.total,
+                    roles:
+                      metrics.roles === undefined
+                        ? null
+                        : Object.entries(metrics.roles)
+                            .map(([role, spend]) => ({
+                              role,
+                              agents: spend.agents,
+                              calls: spend.calls,
+                              costUsd: spend.costUsd,
+                            }))
+                            .toSorted(
+                              (a, b) =>
+                                (b.costUsd ?? -1) - (a.costUsd ?? -1) ||
+                                a.role.localeCompare(b.role),
+                            ),
                   },
-                  idle:
-                    metrics.idle === undefined
-                      ? null
-                      : {
-                          gaps: metrics.idle.gaps,
-                          seconds: Math.round(metrics.idle.totalMs / 1000),
-                        },
-                  wallSeconds: toSeconds(metrics.wallMs),
-                  // Older records name the summed result duration `durationMs`.
-                  activeSeconds: toSeconds(metrics.rootActiveMs ?? metrics.durationMs),
-                  waitSeconds: toSeconds(metrics.waitMs),
-                  parts: metrics.parts === undefined ? null : metrics.parts.length,
-                  calls: metrics.calls === undefined ? null : { ...metrics.calls },
-                  denials: metrics.permissionDenials.total,
-                  roles:
-                    metrics.roles === undefined
-                      ? null
-                      : Object.entries(metrics.roles)
-                          .map(([role, spend]) => ({
-                            role,
-                            agents: spend.agents,
-                            calls: spend.calls,
-                            costUsd: spend.costUsd,
-                          }))
-                          .toSorted(
-                            (a, b) =>
-                              (b.costUsd ?? -1) - (a.costUsd ?? -1) || a.role.localeCompare(b.role),
-                          ),
-                },
-          costUsd: manifest.costUsd,
-          render:
-            manifest.render === undefined
-              ? null
-              : {
-                  source: manifest.render.source,
-                  version: manifest.render.version,
-                  headless: manifest.render.headless,
-                  detail: manifest.render.detail ?? null,
-                },
-          startedAt: manifest.startedAt,
-          endedAt: manifest.endedAt,
-          durationSeconds: seconds(manifest.startedAt, manifest.endedAt),
-          gates,
-          gatesPassed: Object.values(gates).filter((gate) => gate.status === "pass").length,
-          captures,
-          files: others,
-          video: capture.video === undefined ? null : captureUrl(round, condition, capture.video),
-          site: sites.some((site) => site.base === siteBase(round, condition))
-            ? siteBase(round, condition)
-            : null,
-          judgeMean: scored === undefined ? null : Math.round(runMean(scored)),
-          visionMeans:
-            scored === undefined
-              ? null
-              : scored.visions
-                  .toSorted((a, b) => a.vision - b.vision)
-                  .map((v) => Math.round(visionMean(v))),
-          // A judge that scored by group has no score of its own on a criterion.
-          criterionMeans:
-            scored === undefined || scored.visions.some(isByGroup)
-              ? null
-              : (Object.fromEntries(
-                  // A judge scores every criterion; only a person's file lacks some.
-                  CRITERION_IDS.map((id) => [id, Math.round(criterionMean(scored, id) ?? 0)]),
-                ) as RunRow["criterionMeans"]),
-          groupMeans:
-            scored === undefined
-              ? null
-              : (Object.fromEntries(
-                  GROUP_IDS.map((id) => [id, Math.round(groupMean(scored, id) ?? 0)]),
-                ) as RunRow["groupMeans"]),
-        } satisfies RunRow
-      }),
+            costUsd: manifest.costUsd,
+            render:
+              manifest.render === undefined
+                ? null
+                : {
+                    source: manifest.render.source,
+                    version: manifest.render.version,
+                    headless: manifest.render.headless,
+                    detail: manifest.render.detail ?? null,
+                  },
+            startedAt: manifest.startedAt,
+            endedAt: manifest.endedAt,
+            durationSeconds: seconds(manifest.startedAt, manifest.endedAt),
+            gates,
+            gatesPassed: Object.values(gates).filter((gate) => gate.status === "pass").length,
+            captures,
+            files: others,
+            video: capture.video === undefined ? null : captureUrl(round, condition, capture.video),
+            site: sites.some((site) => site.base === siteBase(round, condition))
+              ? siteBase(round, condition)
+              : null,
+            judgeMean: scored === undefined ? null : Math.round(runMean(scored)),
+            visionMeans:
+              scored === undefined
+                ? null
+                : scored.visions
+                    .toSorted((a, b) => a.vision - b.vision)
+                    .map((v) => Math.round(visionMean(v))),
+            // A judge that scored by group has no score of its own on a criterion.
+            criterionMeans:
+              scored === undefined || scored.visions.some(isByGroup)
+                ? null
+                : (Object.fromEntries(
+                    // A judge scores every criterion; only a person's file lacks some.
+                    CRITERION_IDS.map((id) => [id, Math.round(criterionMean(scored, id) ?? 0)]),
+                  ) as RunRow["criterionMeans"]),
+            groupMeans:
+              scored === undefined
+                ? null
+                : (Object.fromEntries(
+                    GROUP_IDS.map((id) => [id, Math.round(groupMean(scored, id) ?? 0)]),
+                  ) as RunRow["groupMeans"]),
+          } satisfies RunRow
+        }),
     )
 
     const judgeScores: Array<JudgeScoreRow> = []
@@ -458,7 +513,12 @@ const exportRound = (rounds: string, round: string) =>
         holyRun === undefined || holyRun.manifest.cell.holyagent === "none"
           ? null
           : holyRun.manifest.cell.holyagent,
-      startedAt: loaded.map((run) => run.manifest.startedAt).toSorted()[0] ?? "",
+      // A reused baseline run started with the round it came from, not with this one.
+      startedAt:
+        loaded
+          .filter((run) => run.manifest.reusedFrom === undefined)
+          .map((run) => run.manifest.startedAt)
+          .toSorted()[0] ?? "",
       contentHash: hashOf(content),
     }
     return { row, runs, judgeScores, judgeNotes, files, sites }
@@ -472,15 +532,14 @@ const exportRound = (rounds: string, round: string) =>
  */
 export const buildBundle = (rounds: string): Effect.Effect<Bundle, ExportFailed> =>
   Effect.gen(function* () {
-    const names = yield* Effect.tryPromise({
-      try: async () =>
-        (await readdir(rounds, { withFileTypes: true }))
-          .filter((entry) => entry.isDirectory())
-          .map((entry) => entry.name)
-          .toSorted(),
-      catch: () => new ExportFailed({ path: rounds, detail: "could not be listed" }),
-    })
-    const exported = yield* Effect.forEach(names, (name) => exportRound(rounds, name))
+    const exported = (yield* Effect.forEach(yield* listFolders(rounds), (name) =>
+      Effect.gen(function* () {
+        const folders = yield* listFolders(join(rounds, name))
+        return yield* Effect.forEach(repeatsOf(folders), (repeat) =>
+          exportRound(rounds, name, folders, repeat),
+        )
+      }),
+    )).flat()
     return {
       rounds: exported.map((one) => one.row).toReversed(),
       runs: exported.flatMap((one) => one.runs),

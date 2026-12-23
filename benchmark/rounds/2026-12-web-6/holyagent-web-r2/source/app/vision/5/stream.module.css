@@ -1,0 +1,309 @@
+.stream {
+  position: relative;
+  margin: 28px 0;
+}
+
+.water {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  overflow: visible;
+}
+
+.water path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bank {
+  stroke: #7fb4dd;
+}
+
+.bed {
+  stroke: #c5e8ff;
+}
+
+.current {
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-dasharray: 26 74 12 108;
+  animation: flow 9s linear infinite;
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -220;
+  }
+}
+
+.hour {
+  position: absolute;
+  top: -10px;
+  left: 0;
+  width: 44px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: right;
+  transform: translate(calc(var(--bend) - var(--bed) / 2 - 52px), var(--depth));
+}
+
+.hour[data-under] {
+  visibility: hidden;
+}
+
+/* Where the day was focused, the current runs blue along the near bank */
+.trail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 8px;
+  border-radius: 4px;
+  background: #1f86d1;
+  transform: translate(calc(var(--bend) - var(--bed) / 2 + 4px), var(--depth));
+}
+
+.now {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--bed) + 10px);
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: var(--plum);
+  transform: translate(calc(var(--bend) - var(--bed) / 2 - 5px), var(--depth));
+}
+
+.now b {
+  position: absolute;
+  top: -11px;
+  right: 100%;
+  padding: 0 7px;
+  border-radius: 13px;
+  background: var(--plum);
+  color: #fff;
+  font-size: 14px;
+  line-height: 26px;
+  font-weight: 500;
+}
+
+.stream ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place,
+.draft {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  height: 0;
+  padding-left: calc(var(--bend) - 54px);
+  transform: translateY(var(--depth));
+}
+
+.place {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.stone {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: grab;
+}
+
+.stone:focus-visible {
+  outline: none;
+}
+
+.seat {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 108px;
+}
+
+.place .seat > * {
+  animation: plop 620ms var(--spring) backwards;
+}
+
+@keyframes plop {
+  from {
+    opacity: 0;
+    transform: translateY(-34px) scale(0.86);
+  }
+}
+
+.stone:hover .seat > *,
+.stone:hover .label {
+  transform: translateY(-2px);
+}
+
+.stone:active .seat > * {
+  transform: scale(0.94);
+}
+
+.seat > *,
+.label {
+  transition: transform 320ms var(--spring);
+}
+
+.label {
+  position: relative;
+  top: var(--shift, 0);
+  display: grid;
+  min-width: 0;
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.stone:focus-visible .label {
+  outline: 3px solid var(--plum);
+  outline-offset: 2px;
+}
+
+.label strong {
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.label span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.label .spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.place[data-selected] .label {
+  box-shadow: 0 0 0 2.5px var(--plum);
+}
+
+.place[data-done] strong {
+  text-decoration: line-through;
+}
+
+.place[data-moving] {
+  opacity: 0.35;
+}
+
+.place[data-running] .seat > * {
+  animation: bob 2.6s ease-in-out infinite;
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-5px) rotate(2deg);
+  }
+}
+
+.check {
+  position: relative;
+  top: var(--shift, 0);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+
+.check::before {
+  content: "";
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid var(--plum);
+  border-radius: 50% 46% 52% 48%;
+  background: var(--card);
+  transition: transform 260ms var(--spring);
+}
+
+.check:hover::before {
+  transform: scale(1.16);
+}
+
+.check:active::before {
+  transform: scale(0.9);
+}
+
+.check[data-checked]::before {
+  background: var(--plum);
+}
+
+.tick {
+  position: relative;
+  display: grid;
+  color: #fff;
+}
+
+.draft {
+  z-index: 3;
+  pointer-events: none;
+  transition: transform 200ms var(--spring);
+}
+
+.draft .seat > * {
+  border-style: dashed;
+  border-color: var(--plum);
+  background: rgb(255 255 255 / 62%);
+}
+
+.draft .label {
+  outline: 2.5px dashed var(--plum);
+}
+
+.draft .label strong {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+@media (max-width: 719px) {
+  /* The lifted pebble tells the time instead, since a finger covers this place */
+  .draft[data-by="pointer"] .label {
+    visibility: hidden;
+  }
+
+  .stream {
+    --stone: 0.84;
+  }
+
+  .seat {
+    width: 88px;
+  }
+
+  .place,
+  .draft {
+    padding-left: calc(var(--bend) - 44px);
+  }
+
+  .label {
+    padding: 5px 10px;
+  }
+
+  .label strong {
+    font-size: 15px;
+    line-height: 18px;
+  }
+}

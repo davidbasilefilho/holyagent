@@ -5,7 +5,7 @@
  * Usage: bun scripts/benchmark/main.ts run --round <id> --holyagent <git ref> --model <model>
  * --effort <level> [--type <web|tui>] [options] bun scripts/benchmark/main.ts capture <run folder>
  * bun scripts/benchmark/main.ts telemetry --round <id> [--out <folder>] bun
- * scripts/benchmark/main.ts export --round <id> [--out <folder>] [--to <folder>] bun
+ * scripts/benchmark/main.ts export --round <id> [--out <folder>] [--to <folder>] [--light] bun
  * scripts/benchmark/main.ts view [--out <folder>] [--port <port>] bun scripts/benchmark/main.ts
  * status --round <id> [--out <folder>] bun scripts/benchmark/main.ts briefs --version <visions-vN>
  * --model <model> --effort <level> [--out <folder>] bun scripts/benchmark/main.ts prompt --type
@@ -381,13 +381,14 @@ const exportCommand = (argv: ReadonlyArray<string>) =>
             round: { type: "string" },
             out: { type: "string", default: DEFAULT_OUT },
             to: { type: "string", default: join(REPOSITORY_ROOT, "benchmark", "rounds") },
+            light: { type: "boolean", default: false },
           },
           strict: true,
         }),
       catch: (cause) => usage(String(cause)),
     })
     const round = yield* flag("round", values.round)
-    const folders = yield* exportRound(resolve(values.out), round, resolve(values.to))
+    const folders = yield* exportRound(resolve(values.out), round, resolve(values.to), values.light)
     yield* Console.log(`exported ${folders.length} runs of ${round} to ${resolve(values.to)}`)
     return 0
   })

@@ -1,0 +1,37 @@
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 64px 24px;
+  color: #14282b;
+  line-height: 1.5;
+}
+
+.page h1 {
+  margin: 0;
+  font-size: 48px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.page ul {
+  list-style: none;
+  margin: 32px 0 0;
+  padding: 0;
+}
+
+.page li {
+  padding: 16px 0;
+  border-top: 1px solid #c9d3d4;
+}
+
+.page li p {
+  margin: 4px 0 0;
+  color: #4b5f62;
+}
+
+.page a {
+  color: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
