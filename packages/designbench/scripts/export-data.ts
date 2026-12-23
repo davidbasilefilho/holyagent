@@ -28,6 +28,7 @@ import { tokenCosts } from "../../../scripts/benchmark/token-cost.ts"
 import { Frame } from "../../../scripts/benchmark/types/tui/frames.ts"
 import { ARM_CONDITION, CONDITIONS, RUN_CONDITIONS } from "../src/shared/benchmark.ts"
 import type { Condition, RunCondition } from "../src/shared/benchmark.ts"
+import { VERSION_URL } from "../src/shared/data.ts"
 import type {
   CaptureFile,
   GateResult,
@@ -661,12 +662,20 @@ export const writeBundle = (bundle: Bundle, rounds: string, publicDir: string) =
     yield* writeAgent(publicDir)
   })
 
+/** Names this build, so an open page can tell that a newer one was published. */
+const writeVersion = (publicDir: string) =>
+  Effect.tryPromise({
+    try: () => Bun.write(join(publicDir, VERSION_URL), JSON.stringify({ id: crypto.randomUUID() })),
+    catch: () => new ExportFailed({ path: VERSION_URL, detail: "could not be written" }),
+  })
+
 if (import.meta.main) {
   const root = resolve(import.meta.dir, "..")
   const rounds = resolve(root, "../../benchmark/rounds")
   const program = Effect.gen(function* () {
     const bundle = yield* buildBundle(rounds)
     yield* writeBundle(bundle, rounds, join(root, "public"))
+    yield* writeVersion(join(root, "public"))
     yield* Console.log(
       `exported ${bundle.rounds.length} rounds, ${bundle.runs.length} runs, ${bundle.files.length} capture files and ${bundle.sites.length} sites`,
     )
