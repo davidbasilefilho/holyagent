@@ -306,6 +306,41 @@ describe("the comparison of fixture rounds", () => {
     expect(text).toMatch(/\| r1-invalid\s+\| no\s+\|.*invalid, not compared/)
   })
 
+  test("a tool one run lacked is said beside the result, and an unrecorded access is not taken as equal", async () => {
+    const out = await mkdtemp(join(tmpdir(), "compare-access-"))
+    const reached = (tools: ReadonlyArray<string>, sandbox = true) => ({
+      loaded: {
+        skills: [],
+        plugins: [],
+        agents: [],
+        access: { tools, mcpServers: [], permissionMode: "dontAsk", sandbox },
+      },
+    })
+    try {
+      await writeRound(out, "a1", [
+        { condition: "holyagent", manifest: reached(["Read"]) },
+        { condition: "baseline", manifest: reached(["Read", "Bash"], false) },
+      ])
+      await writeRound(out, "a2", [
+        { condition: "holyagent", manifest: reached(["Read"]) },
+        { condition: "baseline" },
+      ])
+      await writeRound(out, "a3", [
+        { condition: "holyagent", manifest: reached(["Read"]) },
+        { condition: "baseline", manifest: reached(["Read"]) },
+      ])
+      const text = renderComparison(await Effect.runPromise(readRounds(out)))
+      expect(text).toMatch(
+        /Unequal access: HolyAgent.* had no tool Bash, which the other runs had\./,
+      )
+      expect(text).toContain("Unequal access: the sandbox differed")
+      expect(text).toMatch(/Access not recorded for baseline.*, so equal access is unproven\./i)
+      expect(text.match(/Unequal access/g)).toHaveLength(2)
+    } finally {
+      await rm(out, { recursive: true, force: true })
+    }
+  })
+
   test("a timed-out run and its unbuilt vision are stated, and the baseline leads without a margin", async () => {
     const text = await render()
     expect(text).toContain(
