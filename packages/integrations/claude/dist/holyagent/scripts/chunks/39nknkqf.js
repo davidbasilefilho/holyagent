@@ -53,7 +53,7 @@ import {
   cloudFix,
   CACHE_TTLS,
   DEFAULT_CACHE_TTL
-} from "./sj527nz0.js";
+} from "./n01p3zz9.js";
 import"./256sfbhc.js";
 import"./qyx90ddz.js";
 import {
@@ -76,12 +76,12 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./wgvff1rc.js";
+} from "./7az82934.js";
 import"./m1vq54ez.js";
 import {
   inCloudSession,
   enabledPiProviders
-} from "./jtve7gkr.js";
+} from "./8y987147.js";
 import {
   isBun,
   sha256Hex,
@@ -108,7 +108,7 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./5dwabax9.js";
+} from "./tppek5ky.js";
 import {
   SetupFailure,
   errorMessage,
@@ -119,7 +119,7 @@ import {
   installedScope,
   scopeNotices,
   describeScope
-} from "./wnt5gt7p.js";
+} from "./r0kzzwqk.js";
 import {
   FORM_CHOICES,
   hasDisplay,
@@ -151,7 +151,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./xr4nsa7e.js";
+} from "./12772erx.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -187,7 +187,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./zf4mavwt.js";
+} from "./qfk3589m.js";
 import {
   shellLive
 } from "./6967kcnf.js";

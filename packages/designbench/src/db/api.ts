@@ -1,5 +1,6 @@
 import type { NoteRow, ScoreRow, SessionInfo, StatusRow } from "../shared/evaluation.ts"
 import { scoreToStars } from "../shared/evaluation.ts"
+import { READ_LIMIT_MS } from "./read.ts"
 
 /** A write the server refused or could not make; the optimistic change it came from is rolled back. */
 export class WriteFailed extends Error {
@@ -51,6 +52,7 @@ export const createApiClient = (
       credentials: "same-origin",
       // A write still goes out when the page reloads or closes right after it.
       keepalive: method !== "GET",
+      ...(method === "GET" ? { signal: AbortSignal.timeout(READ_LIMIT_MS) } : {}),
       headers: body === undefined ? {} : { "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })

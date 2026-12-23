@@ -170,7 +170,6 @@
     "packages/runtime/tests/scaffold.test.ts": 100,
     "packages/runtime/tests/pi/journal.test.ts": 99,
     "packages/core/tests/version-range.test.ts": 95,
-    "scripts/agent-loop-evidence.test.ts": 95,
     "scripts/dev-prerelease-recovery.test.ts": 95,
     "packages/integrations/pi/tests/screen.test.ts": 94,
     "packages/runtime/tests/lifecycle.test.ts": 94,
