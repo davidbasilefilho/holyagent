@@ -2,6 +2,7 @@ import { $ } from "bun"
 import { Console, Data, Effect, Schema } from "effect"
 
 import { Comparison, isAhead, movedDevHead } from "./dev-head.ts"
+import { requestGitHub } from "./github-request.ts"
 import { verifyDevPublication } from "./verify-dev-publication.ts"
 
 const RecordOfUnknown = Schema.Record(Schema.String, Schema.Unknown)
@@ -107,27 +108,19 @@ export const preflightTag = (
       !token
     )
       return yield* new PublishError({ detail: "Invalid GitHub tag preflight context" })
-    const base = `https://api.github.com/repos/${repository}`
-    const get = (url: string) =>
+    const get = (path: string) =>
       Effect.tryPromise({
-        try: () =>
-          request(url, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: "application/vnd.github+json",
-              "X-GitHub-Api-Version": "2022-11-28",
-            },
-          }),
+        try: () => requestGitHub(repository, path, { token, redirect: "follow", fetch: request }),
         catch: (cause) =>
           new PublishError({ detail: `GitHub tag lookup failed: ${String(cause)}` }),
       })
     // A ref 404 is meaningful only after confirming the repository is accessible.
-    const repo = yield* get(base)
+    const repo = yield* get("")
     if (!repo.ok)
       return yield* new PublishError({
         detail: `GitHub repository lookup failed: HTTP ${repo.status}`,
       })
-    let response = yield* get(`${base}/git/ref/tags/${encodeURIComponent(tag)}`)
+    let response = yield* get(`/git/ref/tags/${encodeURIComponent(tag)}`)
     if (response.status === 404) return
     for (let depth = 0; depth < 2; depth++) {
       if (!response.ok)
@@ -158,7 +151,7 @@ export const preflightTag = (
         return yield* new PublishError({
           detail: "Nested annotated GitHub tags are not supported by the release postcheck",
         })
-      response = yield* get(`${base}/git/tags/${object.sha}`)
+      response = yield* get(`/git/tags/${object.sha}`)
     }
   })
 
@@ -168,18 +161,11 @@ const readProtectedDev = (
 ) =>
   Effect.tryPromise({
     try: async (): Promise<unknown> => {
-      const response = await request(
-        `https://api.github.com/repos/${context.repository}/branches/dev`,
-        {
-          headers: {
-            Authorization: `Bearer ${context.token}`,
-            Accept: "application/vnd.github+json",
-          },
-          cache: "no-store",
-          redirect: "error",
-          signal: AbortSignal.timeout(10000),
-        },
-      )
+      const response = await requestGitHub(context.repository, "/branches/dev", {
+        token: context.token,
+        timeout: 10000,
+        fetch: request,
+      })
       if (!response.ok) throw new Error("Branch lookup failed")
       return response.json()
     },
@@ -200,17 +186,10 @@ const descendsFrom = (
 ) =>
   Effect.tryPromise({
     try: async (): Promise<unknown> => {
-      const response = await request(
-        `https://api.github.com/repos/${context.repository}/compare/${context.commit}...${head}`,
-        {
-          headers: {
-            Authorization: `Bearer ${context.token}`,
-            Accept: "application/vnd.github+json",
-          },
-          cache: "no-store",
-          redirect: "error",
-          signal: AbortSignal.timeout(10000),
-        },
+      const response = await requestGitHub(
+        context.repository,
+        `/compare/${context.commit}...${head}`,
+        { token: context.token, timeout: 10000, fetch: request },
       )
       if (!response.ok) throw new Error("Comparison failed")
       return response.json()

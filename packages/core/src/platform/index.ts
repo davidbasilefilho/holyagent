@@ -13,6 +13,7 @@ export {
   globMatch,
   globPaths,
   isSemver,
+  matchedVersionOrder,
   parseToml,
   resolveModule,
   semverOrder,

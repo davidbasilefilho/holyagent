@@ -6870,12 +6870,34 @@ import { fileURLToPath } from "url";
 import { spawn as spawnChild } from "child_process";
 import { win32 } from "path";
 var taskkillCommand = (pid, env = process.env) => {
-  const root = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "C:\\Windows";
+  const named = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "";
+  const root = /^[a-z]:[/\\]/i.test(named) ? named : "C:\\Windows";
   return {
     program: win32.join(root, "System32", "taskkill.exe"),
     args: ["/pid", String(pid), "/T", "/F"],
     cwd: root
   };
+};
+var killGroup = (child, platform = process.platform, timeout = 0) => {
+  const pid = child.pid ?? 0;
+  const real = Number.isInteger(pid) && pid > 1;
+  const alone = try_2(() => child.kill("SIGKILL")).pipe(ignore2);
+  if (platform !== "win32")
+    return real ? try_2(() => void process.kill(-pid, "SIGKILL")).pipe(catch_2(() => alone)) : void_3;
+  if (!real)
+    return alone;
+  const { program, args, cwd } = taskkillCommand(pid);
+  return callback2((done) => {
+    const killer = spawnChild(program, args, {
+      cwd,
+      timeout,
+      killSignal: "SIGKILL",
+      stdio: "ignore",
+      windowsHide: true
+    });
+    killer.once("error", () => done(void_3));
+    killer.once("close", () => done(void_3));
+  }).pipe(catchDefect2(() => void_3), andThen2(alone));
 };
 var spawn = (program, args, options) => callback2((resume) => {
   const child = spawnChild(program, args, {
@@ -6917,28 +6939,9 @@ var spawn = (program, args, options) => callback2((resume) => {
   return suspend2(() => {
     if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined)
       return void_3;
-    const killed = process.platform === "win32" ? options.singleProcess === true ? sync2(() => {
+    const killed = process.platform === "win32" && options.singleProcess === true ? sync2(() => {
       child.kill("SIGKILL");
-    }) : callback2((done) => {
-      const command = taskkillCommand(child.pid ?? 0);
-      const killer = spawnChild(command.program, command.args, {
-        cwd: command.cwd,
-        stdio: "ignore",
-        windowsHide: true
-      });
-      killer.once("error", () => {
-        child.kill("SIGKILL");
-        done(void_3);
-      });
-      killer.once("close", () => done(void_3));
-    }) : sync2(() => {
-      try {
-        if (child.pid !== undefined)
-          process.kill(-child.pid, "SIGKILL");
-      } catch {
-        child.kill("SIGKILL");
-      }
-    });
+    }) : killGroup(child);
     const exited = callback2((done) => {
       const finish = () => done(void_3);
       child.once("exit", finish);

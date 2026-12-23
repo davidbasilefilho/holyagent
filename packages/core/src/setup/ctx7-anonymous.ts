@@ -1,13 +1,12 @@
-import { execFile } from "node:child_process"
 import { lstat, mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { delimiter, dirname, isAbsolute, join, posix, relative, win32 } from "node:path"
-import { promisify } from "node:util"
 
 import { Context, Effect, Option, Schema } from "effect"
 
 import { cmdExeArguments, isBatchFile } from "../pi/bash/cmd.ts"
 import { isBun, spawnProcess } from "../platform/index.ts"
+import { killGroup } from "../state/process.ts"
 import { managedCtx7Prefix } from "./context7.ts"
 import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
 import { SetupFailure } from "./errors.ts"
@@ -50,7 +49,6 @@ export class Context7ProbeTransport extends Context.Service<
   { readonly run: (request: ProbeRequest) => Effect.Effect<ShellResult> }
 >()("holyagent/Context7ProbeTransport") {}
 
-const exec = promisify(execFile)
 const outputLimit = 512 * 1024
 const output = (stream: ReadableStream<Uint8Array>) =>
   Effect.tryPromise(async () => {
@@ -108,26 +106,8 @@ const liveRun = ({ executable, args, cwd, env, timeoutMs = 7_000 }: ProbeRequest
     (child) =>
       Effect.gen(function* () {
         if (child.exitCode !== null) return
-        // A Windows shim can start Node instead of exec'ing it in place. Stop the verified
-        // subprocess tree, never a taskkill picked up from the ambient PATH.
-        if (systemTools && Number.isInteger(child.pid) && child.pid > 1) {
-          yield* Effect.tryPromise(() =>
-            exec(
-              win32.join(systemRoot, "System32", "taskkill.exe"),
-              ["/pid", String(child.pid), "/T", "/F"],
-              {
-                cwd,
-                env,
-                timeout: 1_000,
-                maxBuffer: 4096,
-                killSignal: "SIGKILL",
-                windowsHide: true,
-              },
-            ),
-          ).pipe(Effect.ignore)
-        }
-        if (child.exitCode === null)
-          yield* Effect.try(() => child.kill("SIGKILL")).pipe(Effect.ignore)
+        // A Windows shim can start Node instead of exec'ing it in place, so its whole tree ends.
+        yield* killGroup(child, process.platform, 1_000)
         yield* Effect.promise(() => child.exited).pipe(Effect.timeoutOption(500))
       }),
   ).pipe(Effect.catch(() => Effect.succeed(unavailable)))

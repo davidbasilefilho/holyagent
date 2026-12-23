@@ -135,13 +135,13 @@ const compareIdentifiers = (left: string, right: string): number => {
 }
 
 /**
- * Semver precedence on Node: the three numbers by value, a release above any of its prereleases,
- * prerelease identifiers one by one (numbers by value and below words), build metadata ignored.
+ * Semver precedence of two versions a pattern already matched, on either runtime: the three numbers
+ * by value, a release above any of its prereleases, prerelease identifiers one by one (numbers by
+ * value and below words). Each match holds the numbers in groups 1 to 3 and the prerelease in 4, so
+ * a caller with a pattern of its own keeps it, and a number of any size compares, where
+ * `Bun.semver.order` throws above 64 bits.
  */
-const nodeSemverOrder = (left: string, right: string): -1 | 0 | 1 => {
-  const a = SEMVER.exec(left.trim())
-  const b = SEMVER.exec(right.trim())
-  if (a === null || b === null) return a === null ? (b === null ? 0 : -1) : 1
+export const matchedVersionOrder = (a: RegExpExecArray, b: RegExpExecArray): -1 | 0 | 1 => {
   const sign = (value: number) => (value < 0 ? -1 : value > 0 ? 1 : 0)
   for (const at of [1, 2, 3] as const) {
     const order = sign(Number(a[at]) - Number(b[at]))
@@ -156,6 +156,13 @@ const nodeSemverOrder = (left: string, right: string): -1 | 0 | 1 => {
     if (order !== 0) return order
   }
   return sign(first.length - second.length)
+}
+
+const nodeSemverOrder = (left: string, right: string): -1 | 0 | 1 => {
+  const a = SEMVER.exec(left.trim())
+  const b = SEMVER.exec(right.trim())
+  if (a === null || b === null) return a === null ? (b === null ? 0 : -1) : 1
+  return matchedVersionOrder(a, b)
 }
 
 /**
