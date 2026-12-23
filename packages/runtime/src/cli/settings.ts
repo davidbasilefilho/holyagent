@@ -324,7 +324,10 @@ const helpLines = (call: Call, settings: Core): ReadonlyArray<Line> => {
     blank,
     line("Groups:", "heading"),
     ...groupsText(settings).map(({ name: group, title, keys }) =>
-      line(`  ${group.padEnd(10)} ${String(keys).padStart(3)} settings  ${title}`, "argument"),
+      line(
+        `  ${group.padEnd(10)} ${String(keys).padStart(3)} ${keys === 1 ? "setting " : "settings"}  ${title}`,
+        "argument",
+      ),
     ),
   ]
   for (const group of settings.SETTING_GROUPS) {
@@ -817,7 +820,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
               line("HolyAgent settings", "heading"),
               ...groups.map(({ name, title, keys }) =>
                 line(
-                  `  ${name.padEnd(10)} ${String(keys).padStart(3)} settings  ${title}`,
+                  `  ${name.padEnd(10)} ${String(keys).padStart(3)} ${keys === 1 ? "setting " : "settings"}  ${title}`,
                   "argument",
                 ),
               ),

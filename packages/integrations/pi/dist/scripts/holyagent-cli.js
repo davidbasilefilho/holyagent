@@ -47679,7 +47679,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
     ...ruleLines(call).map((text) => line2(text, "hint")),
     blank,
     line2("Groups:", "heading"),
-    ...groupsText(settings).map(({ name: group, title, keys }) => line2(`  ${group.padEnd(10)} ${String(keys).padStart(3)} settings  ${title}`, "argument"))
+    ...groupsText(settings).map(({ name: group, title, keys }) => line2(`  ${group.padEnd(10)} ${String(keys).padStart(3)} ${keys === 1 ? "setting " : "settings"}  ${title}`, "argument"))
   ];
   for (const group of settings.SETTING_GROUPS) {
     const keys = settings.SETTINGS.filter((key) => key.group === group.name && !folded.some((fold) => key.path.startsWith(`${fold}.`)));
@@ -47996,7 +47996,7 @@ var init_settings7 = __esm(() => {
         const groups = groupsText(settings);
         return call.surface === "public" ? present4([
           line2("HolyAgent settings", "heading"),
-          ...groups.map(({ name, title, keys }) => line2(`  ${name.padEnd(10)} ${String(keys).padStart(3)} settings  ${title}`, "argument")),
+          ...groups.map(({ name, title, keys }) => line2(`  ${name.padEnd(10)} ${String(keys).padStart(3)} ${keys === 1 ? "setting " : "settings"}  ${title}`, "argument")),
           blank,
           ...usageLines(call).map((text) => line2(`  ${text}`, "option"))
         ]) : {
@@ -63538,7 +63538,7 @@ var topHelp = (commands, words, surface) => [
     "Run holyagent <command> [args]. Give JSON with --input '<json>' or stdin; results use TOON.",
     "Errors go to stderr with a hint: line. Exit codes: 2 for usage, 3 for refused work, 4 for state or I/O failure."
   ],
-  ...commands.filter((command) => surface !== "public" || command.path.length === 1).map((command) => {
+  ...surface === "public" ? commands.filter(({ path }) => path.length === 1).map(({ path, summary }) => `  ${path.join(" ").padEnd(10)}${summary}`) : commands.map((command) => {
     const { usage, summary } = forWords(command, words);
     return `${usage}  ${summary}`;
   }),
@@ -63881,10 +63881,14 @@ hint: ${hint}
 var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(withAnswers, catch_2((error) => failed7(error, host.env, surface)), catchCause2((cause) => failed7({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
 
 init_settings4();
+init_settings7();
 var switches = {
   version: "The published version to install, such as 0.5.1. Without it, the latest stable version is installed.",
   force: "Replace conflicting Codex settings you have reviewed, in the chosen profile.",
   scope: "Choose user, project or local settings.",
+  fix: "Run the setup steps behind each failed check, then check again.",
+  project: "Change this project's settings file in place of your own.",
+  integration: "Read the settings as this integration sees them (claude|pi|codex).",
   undo: "Remove the settings that setup wrote and nobody changed since.",
   "dry-run": "Show what would change and write nothing.",
   form: "Choose headless or normal setup.",
@@ -63900,8 +63904,8 @@ var switches = {
   "open-browse": "Open the browser after setup to finish OpenCode Browse there.",
   "no-open-browse": "Do not open the browser after setup.",
   "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
-  "git-instructions": "Claude Code's built-in git instructions stay in force; apply drops them, keep records that they stay (apply|keep).",
-  compaction: "Answer the compaction question: write HolyAgent's keys to the shared project settings, or keep a larger window you chose (apply|keep)."
+  "git-instructions": "Claude Code has Git instructions of its own: keep leaves them on, apply turns them off (apply|keep).",
+  compaction: "When Claude Code shortens a long conversation: apply uses HolyAgent's values, keep leaves a larger window you chose (apply|keep)."
 };
 var targetSwitches = {
   claude: { cloud: "Write settings for a claude.ai cloud session: no plugin entries." },
@@ -63909,13 +63913,74 @@ var targetSwitches = {
     cloud: "Prepare a Codex Cloud environment from its Install script, with no questions (experimental)."
   }
 };
+var personHelp = {
+  setup: { summary: "Set up HolyAgent for T3 Code with Pi, Claude Code or Codex (alias: install)" },
+  doctor: {
+    summary: "Check that everything HolyAgent needs is installed and set up",
+    details: [
+      "Each line starts with ok, FAIL or ~. FAIL says what to do about it, and ~ is a note that fails nothing.",
+      "It checks T3 Code, Bun, Pi with its packages, Context7 and the council when you turned it on.",
+      "--fix never installs Bun, Pi, Node or Pi packages: the line that fails names the command for those.",
+      "It exits with 1 when a check fails, so a script can use it."
+    ]
+  },
+  update: { summary: "Update HolyAgent: its Pi package and its commands, together" },
+  settings: {
+    summary: "Read and change HolyAgent's settings",
+    details: [
+      "holyagent settings                                            show the groups of settings",
+      "holyagent settings list [group|prefix]                        list settings with their value and source",
+      "holyagent settings get <key>                                  show one setting and where its value comes from",
+      "holyagent settings set <key> <value> [--project] [--dry-run]  change a setting",
+      "holyagent settings unset <key> [--project]                    go back to the default",
+      "",
+      "A key is a path with dots, such as telemetry.enable. holyagent settings help lists every one.",
+      SETTINGS_PERMISSION
+    ]
+  },
+  "settings set": {
+    summary: "Change a setting in your settings file, or in the project's with --project",
+    usage: "settings set <key> <value> [--project] [--dry-run]",
+    details: [
+      "The value is checked first, and nothing is written when it is refused.",
+      "Give a list with commas (vcs.allowWords=a,b) or as a JSON array, and a structured setting as JSON.",
+      "Some settings are yours alone, such as telemetry, so the project's file refuses them.",
+      "claude.enable, pi.enable and codex.enable turn an integration on or off. Off also takes back what its setup wrote, except what you changed since.",
+      SETTINGS_PERMISSION
+    ]
+  },
+  "settings unset": {
+    summary: "Remove a setting from your settings file, or from the project's with --project",
+    usage: "settings unset <key> [--project]",
+    details: ["The default applies again, or the value of the other file.", SETTINGS_PERMISSION]
+  },
+  "settings get": {
+    summary: "Show one setting: its value, where it comes from, its type and its default"
+  },
+  "settings list": {
+    details: [
+      "Name a group, such as vcs, or the start of a key, such as pi.routes, to list only those."
+    ]
+  },
+  "settings help": { details: [SETTINGS_PERMISSION] }
+};
+var forPeople = (command) => {
+  const { summary, usage, details } = personHelp[command.path.join(" ")] ?? {};
+  return {
+    ...command,
+    summary: summary ?? command.summary,
+    usage: usage ?? command.usage,
+    notes: details ?? []
+  };
+};
+var unlisted = (command) => new Set(command.path[0] === "settings" ? ["user-answer", "no-tui", "non-interactive"] : []);
 var switchText = (name, target) => (target === undefined ? undefined : targetSwitches[target]?.[name]) ?? switches[name];
 var commandUsage = (command) => command.path[0] === "setup" ? command.path.length === 1 ? "setup [pi|claude|codex] [options]" : `${command.path.join(" ")} [options]` : command.usage;
 var publicCommandHelp = (command) => {
   const group = command.path[0];
   const basic = command.path.length === 1 && group === "setup";
   const target = group === "setup" ? command.path[1] : undefined;
-  const flags = group === "setup" ? Object.entries(command.flags).filter(([name]) => switchText(name, target) !== undefined) : Object.entries(command.flags);
+  const flags = group === "setup" ? Object.entries(command.flags).filter(([name]) => switchText(name, target) !== undefined) : Object.entries(command.flags).filter(([name]) => !unlisted(command).has(name));
   const extraSetup = group === "setup" && command.path[1] !== "codex" && command.path[1] !== "claude";
   const rows = [
     ["-h, --help", "Show this help."],
@@ -63939,8 +64004,8 @@ var publicCommandHelp = (command) => {
     ...examples.length ? ["", "Examples:", ...examples.map((example) => `  ${example}`)] : [],
     ...group === "setup" ? basic ? [
       "",
-      "The interactive screen lets you choose T3 Code/Pi, Claude Code or Codex and review changes.",
-      "Unattended bare setup targets Pi."
+      "In a terminal, you choose T3 Code with Pi, Claude Code or Codex, and see every change before it is made.",
+      "With no terminal to ask in, holyagent setup sets up Pi."
     ] : command.path[1] === "claude" ? [
       "",
       "Install the HolyAgent plugin through Claude Code before configuring its scope.",
@@ -64063,10 +64128,6 @@ var PUBLIC_MAINTENANCE_COMMANDS = [
     path: ["update"],
     usage: USAGE2,
     summary: "Update the Pi package and the global HolyAgent commands together",
-    notes: [
-      "Uses the latest stable release unless --version names a published version.",
-      "Use --dry-run to check the target version without installing it."
-    ],
     flags: { version: "string", "dry-run": "boolean" },
     stateless: true,
     positionals: 0,
@@ -64077,16 +64138,13 @@ var PUBLIC_MAINTENANCE_COMMANDS = [
 init_settings7();
 init_setup3();
 init_toon();
-var [, hostDoctor] = SETUP_COMMANDS;
+var [, doctor3] = SETUP_COMMANDS;
 var publicCommands = [
   ...PUBLIC_SETUP_COMMANDS,
-  {
-    ...hostDoctor,
-    notes: hostDoctor.notes.filter((note) => !/internal Claude|claude\.ai cloud/.test(note))
-  },
+  doctor3,
   ...PUBLIC_MAINTENANCE_COMMANDS,
   ...SETTINGS_COMMANDS
-];
+].map(forPeople);
 var profiles = {
   host: { commands: COMMANDS },
   agent: AGENT_PROFILE,

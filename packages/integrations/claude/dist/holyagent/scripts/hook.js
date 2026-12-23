@@ -29071,7 +29071,7 @@ var topHelp = (commands, words, surface) => [
     "Run holyagent <command> [args]. Give JSON with --input '<json>' or stdin; results use TOON.",
     "Errors go to stderr with a hint: line. Exit codes: 2 for usage, 3 for refused work, 4 for state or I/O failure."
   ],
-  ...commands.filter((command) => surface !== "public" || command.path.length === 1).map((command) => {
+  ...surface === "public" ? commands.filter(({ path }) => path.length === 1).map(({ path, summary }) => `  ${path.join(" ").padEnd(10)}${summary}`) : commands.map((command) => {
     const { usage, summary } = forWords(command, words);
     return `${usage}  ${summary}`;
   }),

@@ -167,10 +167,6 @@ export const PUBLIC_MAINTENANCE_COMMANDS: ReadonlyArray<Command> = [
     path: ["update"],
     usage: USAGE,
     summary: "Update the Pi package and the global HolyAgent commands together",
-    notes: [
-      "Uses the latest stable release unless --version names a published version.",
-      "Use --dry-run to check the target version without installing it.",
-    ],
     flags: { version: "string", "dry-run": "boolean" },
     stateless: true,
     positionals: 0,

@@ -94,10 +94,9 @@ test.skipIf(!posix)(
       expect(visible).toContain("Run holyagent help [command] for details.")
       expect(visible.split("\n").every((line) => Bun.stringWidth(line) <= width)).toBe(true)
       if (width === 60) {
-        expect(visible).toContain("holyagent doctor\n  Check T3 Code")
-        expect(visible).toContain("feature\n  packages")
+        expect(visible).toContain("holyagent doctor\n  Check that everything")
       } else {
-        expect(visible).toContain("  holyagent doctor  Check T3 Code")
+        expect(visible).toContain("  holyagent doctor  Check that everything")
         expect(visible).toContain("  holyagent update  Update")
       }
     }
