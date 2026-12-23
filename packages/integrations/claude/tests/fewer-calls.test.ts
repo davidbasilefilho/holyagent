@@ -49,6 +49,22 @@ describe("contradictions that cost calls stay fixed", () => {
     states(ORCHESTRATION, ["Merge branches in dependency order, then rebuild once"])
   })
 
+  test("the design skills size the behavior checks to the actions the request names", () => {
+    for (const platform of ["web", "mobile", "desktop", "tui"])
+      states(`skills/${platform}-design/SKILL.md`, [
+        "doing each action the request names by pointer and by keyboard, once at the widest size and once at the narrowest",
+        "Build no general tester that presses every control at every size",
+        "with no closing pass over what already passed",
+      ])
+  })
+
+  test("the web skill counts what a product UI's first desktop view shows", () => {
+    states("skills/web-design/SKILL.md", [
+      "count what the first view shows at 1280 px wide",
+      "tighten the scale and the header until most of the range shows",
+    ])
+  })
+
   test("a platform design skill is only for work that changes or judges what renders", () => {
     const design = /holyagent:(?:web|mobile|desktop|tui)-design/
     for (const { name, kind } of BASE_AGENTS) {
