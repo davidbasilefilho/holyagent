@@ -45,9 +45,26 @@ export interface Pick {
 export interface Mark {
   readonly id: string
   readonly label: string
+  /** How many notes the pin stands for; from two on it shows a dot for each and not a number. */
+  readonly count?: number
   readonly selector?: string
   readonly region?: Box
 }
+
+/** The most dots a pin has room for. */
+const MAX_DOTS = 9
+
+/** How many dots a pin shows for its notes; none for one note, whose pin shows its number. */
+export const dotsOf = (count = 1): number => (count < 2 ? 0 : Math.min(count, MAX_DOTS))
+
+/** What a pin is called for someone who cannot see it. */
+export const pinName = ({
+  label,
+  count = 1,
+}: {
+  readonly label: string
+  readonly count?: number
+}): string => (count < 2 ? `Open note ${label}` : `Open ${count} notes`)
 
 /**
  * Where a saved note's outline goes, or nothing to draw. A note on a component follows that

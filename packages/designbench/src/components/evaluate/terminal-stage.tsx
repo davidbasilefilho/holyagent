@@ -2,7 +2,7 @@
 import { useState } from "react"
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react"
 
-import { DRAG_PX, SECONDARY } from "../../frame/protocol.ts"
+import { dotsOf, DRAG_PX, pinName, SECONDARY } from "../../frame/protocol.ts"
 import { cn } from "../../lib/cn.ts"
 import { CELL_PX, regionOfCells } from "../../lib/terminal-region.ts"
 import type { Cell } from "../../lib/terminal-region.ts"
@@ -19,6 +19,8 @@ import type { Insets } from "./stage.tsx"
 export interface AreaMark {
   readonly id: string
   readonly label: string
+  /** How many notes the pin stands for, drawn as dots from two on. */
+  readonly count?: number
   readonly region?: Region
 }
 
@@ -37,7 +39,7 @@ interface Press {
   readonly y: number
 }
 
-/** A note's numbered pin; while annotating it opens the note. */
+/** The pin of a note or of the notes on one thing; while annotating it opens them. */
 function Pin({
   mark,
   annotating,
@@ -49,10 +51,11 @@ function Pin({
   readonly onPin: (id: string, at: Anchor) => void
   readonly className?: string
 }) {
+  const dots = dotsOf(mark.count)
   return (
     <button
       type="button"
-      aria-label={`Open note ${mark.label}`}
+      aria-label={pinName(mark)}
       disabled={!annotating}
       onClick={(event) => {
         const rect = event.currentTarget.getBoundingClientRect()
@@ -62,7 +65,20 @@ function Pin({
         "flex size-6 items-center justify-center rounded-full bg-accent text-[0.75rem] font-semibold text-accent-ink t-num enabled:pointer-events-auto enabled:cursor-pointer enabled:hover:brightness-110 enabled:active:brightness-90",
         className,
       )}>
-      {mark.label}
+      <span className={cn(dots > 0 && "hidden")}>{mark.label}</span>
+      <span
+        className={cn(
+          "grid",
+          dots > 4 ? "grid-cols-3 gap-0.5" : "grid-cols-2 gap-[2.5px]",
+          dots === 0 && "hidden",
+        )}>
+        {Array.from({ length: dots }, (_, dot) => (
+          <span
+            key={dot}
+            className={cn("rounded-full bg-current", dots > 4 ? "size-[3.5px]" : "size-[4.5px]")}
+          />
+        ))}
+      </span>
     </button>
   )
 }
