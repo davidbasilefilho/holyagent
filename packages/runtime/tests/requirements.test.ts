@@ -95,6 +95,7 @@ describe("requirements tree", () => {
       "R-WEB-TARGET-SIZE",
       "R-WEB-TOUCH-TARGET",
       "R-WEB-UX-SCOPE",
+      "R-WEB-VERTICAL-SPACE",
     ])
     const text = await Bun.file(
       join(folderOf(REQUIREMENTS_FOLDER), "skills/web-design/SKILL.md"),
@@ -104,7 +105,7 @@ describe("requirements tree", () => {
       "A keyboard alternative to drag shows its preview, keeps the preview scrolled into view, and says so when a drop collides with other content",
       "Pointer targets are at least 24 by 24 px, including shapes drawn on charts or dials",
       "Where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px",
-      "At desktop widths the layout uses the available width instead of a narrow column with large empty margins, verified by a narrow-column check: at a desktop viewport (for example 1440 px) measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify",
+      "At desktop widths the layout uses the available width instead of a narrow column with large empty margins, keeps using it on a wider screen (for example 1920 px) and gives a progress bar or rule that heads the page its whole span, verified by a narrow-column check: at a desktop viewport (for example 1440 px) measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify",
       "A summary count or total agrees with what the view shows",
       "Controls inside a dialog or popover fit inside it at every width",
       "A marker or badge laid over content, such as a current-time or count badge, never covers the label beneath it",

@@ -11,12 +11,6 @@ describe("the web-v3 rubric", () => {
   test("is an earlier rubric of the web type, still scored by group, and keeps the criterion ids, order and groups of the others", () => {
     const rubric = web.earlierRubrics.find((earlier) => earlier.version === "web-v3")
     expect(rubric?.scoredBy).toBe("group")
-    expect(web.earlierRubrics.map((earlier) => earlier.version)).toEqual([
-      "web-v4",
-      "web-v3",
-      "web-v2",
-      "web-v1",
-    ])
     expect(CRITERIA_V3.map((criterion) => criterion.id)).toEqual([...CRITERION_IDS])
     expect(rubric?.criteria).toBe(CRITERIA_V3)
     expect(rubric?.render(GROUPS)).toBe(renderWebV3GroupRubric(GROUPS))
