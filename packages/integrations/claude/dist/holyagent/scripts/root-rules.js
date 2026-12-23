@@ -8262,12 +8262,6 @@ class AgentMismatch extends TaggedError2("AgentMismatch") {
     return `The Assignment was dispatched to ${this.expected}, but ${this.launched ?? "no agent type"} was launched`;
   }
 }
-
-class NoActiveIntent extends TaggedError2("NoActiveIntent") {
-  get message() {
-    return this.open.length === 0 ? "No Intent is open" : `${this.open.length} Intents are open and none is in use: ${this.open.map((intent) => `${intent.id} (${intent.objective})`).join("; ")}`;
-  }
-}
 var EXIT = { usage: 2, refused: 3, state: 4 };
 var USAGE_ERRORS = new Set([
   "Usage",

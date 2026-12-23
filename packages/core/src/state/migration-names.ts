@@ -1,4 +1,4 @@
-import { lstat, mkdir, readdir, readFile, rename, rm, rmdir } from "node:fs/promises"
+import { mkdir, readdir, readFile, rename, rm, rmdir } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { Effect, type Schema } from "effect"
@@ -7,7 +7,7 @@ import { Assignment } from "../domain/assignment.ts"
 import { Intent } from "../domain/intent.ts"
 import { BranchRecord, PullRecord } from "../domain/links.ts"
 import { CorruptRecord, type StateIo } from "./errors.ts"
-import { hasCode, io, readJson } from "./files.ts"
+import { exists, hasCode, io, readJson } from "./files.ts"
 import {
   assignmentFile,
   branchFile,
@@ -30,15 +30,6 @@ const entriesOf = (path: string) =>
     Effect.catchIf(
       (error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"),
       () => Effect.succeed([]),
-    ),
-  )
-
-const exists = (path: string) =>
-  io(path, () => lstat(path)).pipe(
-    Effect.as(true),
-    Effect.catchIf(
-      (error) => hasCode(error.cause, "ENOENT"),
-      () => Effect.succeed(false),
     ),
   )
 

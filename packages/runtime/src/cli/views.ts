@@ -1,4 +1,4 @@
-import { goalView } from "@holyagent/core/api/status-views.ts"
+import { goalView, present } from "@holyagent/core/api/status-views.ts"
 import {
   type Assignment,
   launchOfAssignment,
@@ -9,19 +9,12 @@ import type { CouncilStep } from "@holyagent/core/domain/council.ts"
 import type { Intent } from "@holyagent/core/domain/intent.ts"
 import { ranOn } from "@holyagent/core/domain/launch.ts"
 import { branchesOf, type Links, pullsOf } from "@holyagent/core/domain/links.ts"
+import { oneLine } from "@holyagent/core/domain/project-data.ts"
 import { UNKNOWN } from "@holyagent/core/domain/role.ts"
 import { type AgentUsage, usageView } from "@holyagent/core/domain/usage.ts"
 
-/** Drops absent values and empty lists, so a record prints only what it holds. */
-export const present = (record: Readonly<Record<string, unknown>>): Record<string, unknown> =>
-  Object.fromEntries(
-    Object.entries(record).filter(
-      ([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0),
-    ),
-  )
-
-/** Text on one line: runs of whitespace become a single space. */
-export const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim()
+export { byId, present } from "@holyagent/core/api/status-views.ts"
+export { oneLine } from "@holyagent/core/domain/project-data.ts"
 
 /**
  * The council steps of a record, one row each in the order they were recorded: the member, its
@@ -193,7 +186,3 @@ export const intentRow = (intent: Intent, inUse: boolean) => ({
   ...(intent.ship === undefined ? {} : { ship: intent.ship }),
   ...(intent.parked === undefined ? {} : { parked: oneLine(intent.parked.reason) }),
 })
-
-/** Orders records by id; generated ids start with their creation time, so this is creation order. */
-export const byId = <T extends { readonly id: string }>(rows: ReadonlyArray<T>): Array<T> =>
-  rows.toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))

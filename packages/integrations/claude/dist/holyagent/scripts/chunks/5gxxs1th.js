@@ -28,8 +28,9 @@ import {
   readText,
   readJson,
   encodeJson,
-  commitFile
-} from "./7edcjawn.js";
+  commitFile,
+  exists
+} from "./693937k6.js";
 import {
   RoleTask,
   caseInsensitive,
@@ -168,7 +169,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./qv8g05ev.js";
+} from "./h8cfnc0g.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -196,7 +197,7 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./n927n0j4.js";
+} from "./48wf0hgc.js";
 import {
   isBun,
   parseToml,
@@ -216,7 +217,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./a8kwscz9.js";
+} from "./zpcggsms.js";
 import {
   SetupFailure,
   errorMessage
@@ -225,7 +226,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./dy5zd8yr.js";
+} from "./c9qmrycf.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -264,15 +265,16 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./adkpkg5p.js";
+} from "./r4smmtzp.js";
 import {
   OFF_FILE2,
   markerSet2,
   clearMarker2
 } from "./dq4pv8s0.js";
 import {
+  oneLine,
   decode2
-} from "./h695rwq9.js";
+} from "./hfa5fzn9.js";
 import {
   harnessOf,
   telemetryFolder
@@ -5158,10 +5160,9 @@ var droppableBranches = (links, intentId, known = []) => {
   return [...new Set([...branchesOf(links, intentId), ...own.map(({ branch }) => branch)])].filter((branch) => !kept.has(branch));
 };
 
-import { lstat as lstat7, mkdir as mkdir6, readdir as readdir9, readFile as readFile5, rename as rename6, rm as rm9, rmdir as rmdir2 } from "fs/promises";
+import { mkdir as mkdir6, readdir as readdir9, readFile as readFile5, rename as rename6, rm as rm9, rmdir as rmdir2 } from "fs/promises";
 import { dirname as dirname7, join as join14 } from "path";
 var entriesOf = (path) => io(path, () => readdir9(path, { withFileTypes: true })).pipe(catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed3([])));
-var exists = (path) => io(path, () => lstat7(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
 var moveFile = (from, to) => gen(function* () {
   if (!(yield* exists(to))) {
     yield* io(to, () => mkdir6(dirname7(to), { recursive: true }));
@@ -5557,7 +5558,7 @@ class Unauthorized extends TaggedError("Unauthorized") {
 }
 var requireCapability = (context, capability) => suspend(() => context.authorize(capability) === true ? void_ : fail3(new Unauthorized({ capability })));
 
-class NoActiveIntent2 extends TaggedError("NoActiveIntent") {
+class NoActiveIntent extends TaggedError("NoActiveIntent") {
   get message() {
     return this.open.length === 0 ? "No Intent is open" : `${this.open.length} Intents are open and none is in use: ${this.open.map(({ id, objective }) => `${id} (${objective})`).join("; ")}`;
   }
@@ -5610,10 +5611,19 @@ var withState = (context, capability, ensure, use) => gen(function* () {
   }
   return result;
 });
+var openIntents = (snapshot) => snapshot.project.intents.filter((item) => item.state === "Open").toSorted((a, b) => a.id.localeCompare(b.id));
+var intentInUse = (snapshot) => {
+  const open = openIntents(snapshot);
+  return open.find((item) => item.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
+};
 var resolveIntent = (snapshot) => {
-  const open = snapshot.project.intents.filter((item) => item.state === "Open").toSorted((a, b) => a.id.localeCompare(b.id));
-  const chosen = open.find((item) => item.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
-  return chosen === undefined ? fail3(new NoActiveIntent2({ open: open.map(({ id, objective }) => ({ id, objective })) })) : succeed3(chosen);
+  const chosen = intentInUse(snapshot);
+  return chosen === undefined ? fail3(new NoActiveIntent({
+    open: openIntents(snapshot).map(({ id, objective }) => ({
+      id,
+      objective: oneLine(objective)
+    }))
+  })) : succeed3(chosen);
 };
 
 var CODEX_MEMBER_PROVIDER = "openai";
@@ -5715,7 +5725,7 @@ var hostRoute = (host, assignment, root, env) => {
   }), orElseSucceed(() => ({})));
 };
 
-var oneLine = (text) => text.replace(/\s+/g, " ").trim();
+var oneLine2 = (text) => text.replace(/\s+/g, " ").trim();
 var REPORT_FIELDS = Struct({
   status: Literals(["done", "partial", "blocked"]),
   changed_paths: ArraySchema(String2),
@@ -5727,9 +5737,9 @@ var REPORT_FIELDS = Struct({
 var JsonReport = StructWithRest(REPORT_FIELDS, [
   Record(String2, Unknown)
 ]);
-var section = (heading, lines) => lines.length === 0 ? [] : [`${heading}:`, ...lines.map((line) => `- ${oneLine(line)}`)];
+var section = (heading, lines) => lines.length === 0 ? [] : [`${heading}:`, ...lines.map((line) => `- ${oneLine2(line)}`)];
 var KNOWN = new Set(Object.keys(REPORT_FIELDS.fields));
-var extraLines = (report) => Object.entries(report).filter(([name]) => !KNOWN.has(name)).map(([name, value]) => `${name}: ${oneLine(typeof value === "string" ? value : JSON.stringify(value) ?? "")}`);
+var extraLines = (report) => Object.entries(report).filter(([name]) => !KNOWN.has(name)).map(([name, value]) => `${name}: ${oneLine2(typeof value === "string" ? value : JSON.stringify(value) ?? "")}`);
 var renderJsonReport = (report) => [
   `status: ${report.status}`,
   ...section("changed", report.changed_paths),
@@ -5737,7 +5747,7 @@ var renderJsonReport = (report) => [
   ...section("blockers", report.blockers),
   ...section("notes", report.notes),
   ...extraLines(report),
-  ...section("evidence", report.evidence.map(({ key, support }) => `${oneLine(key)}: ${support}`))
+  ...section("evidence", report.evidence.map(({ key, support }) => `${oneLine2(key)}: ${support}`))
 ].join(`
 `);
 
@@ -7889,7 +7899,7 @@ var applyCapabilityChoices = fn("applyCapabilityChoices")(function* (env, option
   ];
 });
 
-import { lstat as lstat8, mkdir as mkdir7, mkdtemp as mkdtemp2, realpath as realpath6, rm as rm12 } from "fs/promises";
+import { lstat as lstat7, mkdir as mkdir7, mkdtemp as mkdtemp2, realpath as realpath6, rm as rm12 } from "fs/promises";
 import { tmpdir as tmpdir3 } from "os";
 import { delimiter, dirname as dirname8, isAbsolute as isAbsolute7, join as join24, posix, relative as relative4, win32 } from "path";
 var fail5 = (message) => new SetupFailure({ message });
@@ -8011,7 +8021,7 @@ var createManagedPrefix = async (prefix) => {
       if (!(error instanceof Error && ("code" in error) && error.code === "EEXIST"))
         throw error;
     });
-    if (!(await lstat8(directory)).isDirectory())
+    if (!(await lstat7(directory)).isDirectory())
       throw new Error("non-directory in tool prefix");
   }
   await mkdir7(prefix, { mode: 448 });
@@ -9276,7 +9286,7 @@ var stateBranch = (context, input) => gen(function* () {
     return yield* setStateBranch(context.cwd, context.env, request.branch, request.scope);
   }));
 });
-import { copyFile as copyFile2, lstat as lstat9, mkdir as mkdir8, readdir as readdir11 } from "fs/promises";
+import { copyFile as copyFile2, mkdir as mkdir8, readdir as readdir11 } from "fs/promises";
 import { dirname as dirname10, join as join27, relative as relative6 } from "path";
 
 import { join as join26 } from "path";
@@ -9781,7 +9791,6 @@ class MigrationUnverified extends TaggedError("MigrationUnverified") {
     return `The records were written but reloading .holyagent/ failed: ${this.detail}. Delete the files written by this run (git status lists them) before trying again`;
   }
 }
-var exists2 = (path) => io(path, () => lstat9(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
 var countsOf = (gathered) => ({
   intents: gathered.records.filter((record) => record.kind === "intent").length,
   assignments: gathered.records.filter((record) => record.kind === "assignment").length,
@@ -9804,12 +9813,12 @@ var conflictsOf = (root, directory, found) => gen(function* () {
     else {
       if (first !== undefined)
         problems.push(`${record.kind} ${record.id} is in both ${first} and ${record.from}`);
-      if (yield* exists2(record.file.path))
+      if (yield* exists(record.file.path))
         problems.push(`${shown(record.file.path)} already exists`);
     }
   }
   for (const note of found.flatMap((gathered) => gathered.notes))
-    if (yield* exists2(note.to))
+    if (yield* exists(note.to))
       problems.push(`${shown(note.to)} already exists`);
   return problems;
 });
@@ -9979,12 +9988,6 @@ class StateFolderMissing extends TaggedError("StateFolderMissing") {
 class AgentMismatch extends TaggedError("AgentMismatch") {
   get message() {
     return `The Assignment was dispatched to ${this.expected}, but ${this.launched ?? "no agent type"} was launched`;
-  }
-}
-
-class NoActiveIntent extends TaggedError("NoActiveIntent") {
-  get message() {
-    return this.open.length === 0 ? "No Intent is open" : `${this.open.length} Intents are open and none is in use: ${this.open.map((intent) => `${intent.id} (${intent.objective})`).join("; ")}`;
   }
 }
 var EXIT = { usage: 2, refused: 3, state: 4 };
@@ -10222,7 +10225,7 @@ class Streamed {
 
 import { join as join29 } from "path";
 
-var loadSettings = () => promise(() => import("./9z6ahyf0.js"));
+var loadSettings = () => promise(() => import("./7rzbebdr.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10474,7 +10477,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./9pmtytaf.js"));
+var setupCommands = () => promise(() => import("./s61ev300.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10741,4 +10744,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`
 }))));
 
-export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readState, readOpenState, updateState, decode, withState, memberLaunch, renderPrompt, schemas, create, edit, dispatch, start, record, close, accept, show, launchPending, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readState, readOpenState, updateState, decode, withState, resolveIntent, memberLaunch, renderPrompt, schemas, create, edit, dispatch, start, record, close, accept, show, launchPending, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

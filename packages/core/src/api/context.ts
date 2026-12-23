@@ -6,6 +6,7 @@ import type { ExecutionConfig } from "../domain/directive.ts"
 import type { AgentHost } from "../domain/host.ts"
 import { decodeInput } from "../domain/input.ts"
 import type { Intent } from "../domain/intent.ts"
+import { oneLine } from "../domain/project-data.ts"
 import type { RoleTask } from "../domain/route.ts"
 import type { PiRoutingAvailability } from "../routing/selection.ts"
 import { StateIo } from "../state/errors.ts"
@@ -206,17 +207,35 @@ export const withState = <A, E, R>(
     return result
   })
 
-/** Resolves the active open Intent without guessing among several open records. */
-export const resolveIntent = (snapshot: Snapshot): Effect.Effect<Intent, NoActiveIntent> => {
-  const open = snapshot.project.intents
+/** The open Intents, oldest id first. */
+export const openIntents = (snapshot: Snapshot): ReadonlyArray<Intent> =>
+  snapshot.project.intents
     .filter((item) => item.state === "Open")
     .toSorted((a, b) => a.id.localeCompare(b.id))
-  const chosen =
+
+/** The Intent in use: the one chosen in this work tree, else the only one open. */
+export const intentInUse = (snapshot: Snapshot): Intent | undefined => {
+  const open = openIntents(snapshot)
+  return (
     open.find((item) => item.id === snapshot.activeIntent) ??
     (open.length === 1 ? open[0] : undefined)
+  )
+}
+
+/**
+ * The Intent a command works on: the one in use, see {@link intentInUse}. With none open, or several
+ * open and none in use, it fails listing the open ones, so it never guesses.
+ */
+export const resolveIntent = (snapshot: Snapshot): Effect.Effect<Intent, NoActiveIntent> => {
+  const chosen = intentInUse(snapshot)
   return chosen === undefined
     ? Effect.fail(
-        new NoActiveIntent({ open: open.map(({ id, objective }) => ({ id, objective })) }),
+        new NoActiveIntent({
+          open: openIntents(snapshot).map(({ id, objective }) => ({
+            id,
+            objective: oneLine(objective),
+          })),
+        }),
       )
     : Effect.succeed(chosen)
 }

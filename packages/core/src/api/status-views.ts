@@ -6,18 +6,21 @@ import {
 } from "../domain/assignment.ts"
 import type { Goal } from "../domain/goal.ts"
 import type { HostWords } from "../domain/host.ts"
+import { oneLine } from "../domain/project-data.ts"
 import { compareShip } from "../domain/ship.ts"
 import { sumUsage, usageView } from "../domain/usage.ts"
 import type { Snapshot } from "../state/store.ts"
 
-const present = (record: Readonly<Record<string, unknown>>) =>
+/** Drops absent values and empty lists, so a record prints only what it holds. */
+export const present = (record: Readonly<Record<string, unknown>>): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(record).filter(
       ([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0),
     ),
   )
-const oneLine = (text: string) => text.replace(/\s+/g, " ").trim()
-const byId = <T extends { readonly id: string }>(rows: ReadonlyArray<T>) =>
+
+/** Records in the order of their ids, which is the order they were made in. */
+export const byId = <T extends { readonly id: string }>(rows: ReadonlyArray<T>): Array<T> =>
   rows.toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 const assignmentRow = (row: Assignment) => ({
   id: row.id,

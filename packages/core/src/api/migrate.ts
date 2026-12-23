@@ -1,10 +1,10 @@
-import { copyFile, lstat, mkdir, readdir } from "node:fs/promises"
+import { copyFile, mkdir, readdir } from "node:fs/promises"
 import { dirname, join, relative } from "node:path"
 
 import { Data, Effect, Schema } from "effect"
 
 import { StateIo } from "../state/errors.ts"
-import { commitFile, hasCode, io, readText } from "../state/files.ts"
+import { commitFile, exists, io, readText } from "../state/files.ts"
 import { STATE_DIRECTORY } from "../state/layout.ts"
 import { type Gathered, gatherLegacy, LEGACY_FOLDERS } from "../state/legacy.ts"
 import { withStateLock } from "../state/lock.ts"
@@ -48,15 +48,6 @@ export class MigrationUnverified extends Data.TaggedError("MigrationUnverified")
     return `The records were written but reloading .holyagent/ failed: ${this.detail}. Delete the files written by this run (git status lists them) before trying again`
   }
 }
-
-const exists = (path: string) =>
-  io(path, () => lstat(path)).pipe(
-    Effect.as(true),
-    Effect.catchIf(
-      (error) => hasCode(error.cause, "ENOENT"),
-      () => Effect.succeed(false),
-    ),
-  )
 
 /** The counts of one source, as the dry run and the run print them. */
 const countsOf = (gathered: Gathered) => ({

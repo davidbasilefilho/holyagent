@@ -16,11 +16,12 @@ import {
   succeed3,
   flatMap,
   map3,
+  as,
   catchIf,
   mapError
 } from "./ve77fh3h.js";
 
-import { readFile } from "fs/promises";
+import { lstat, readFile } from "fs/promises";
 
 class StateIo extends TaggedError("StateIo") {
   get message() {
@@ -60,5 +61,6 @@ var readJson = (schema, path) => readText(path).pipe(flatMap((text) => text === 
 var encodeJson = (schema, value) => encodeEffect(schema)(value).pipe(map3((encoded) => `${JSON.stringify(encoded, null, 2)}
 `));
 var commitFile = (path, content) => writeFileAtomic(path, content, { suffix: ".tmp" }).pipe(mapError(({ cause }) => new StateIo({ path, cause })));
+var exists = (path) => io(path, () => lstat(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
 
-export { StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly, io, hasCode, readText, readJson, encodeJson, commitFile };
+export { StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly, io, hasCode, readText, readJson, encodeJson, commitFile, exists };

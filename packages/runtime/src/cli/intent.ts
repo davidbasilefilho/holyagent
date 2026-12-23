@@ -1,5 +1,5 @@
+import { resolveIntent } from "@holyagent/core/api/context.ts"
 import { addIntentCouncilStep, CouncilStep } from "@holyagent/core/domain/council.ts"
-import type { Intent } from "@holyagent/core/domain/intent.ts"
 import { droppableBranches, pullsOf } from "@holyagent/core/domain/links.ts"
 import { findIntent } from "@holyagent/core/domain/project.ts"
 import {
@@ -10,7 +10,7 @@ import {
   snoozeIntent,
 } from "@holyagent/core/domain/reminder.ts"
 import { DROP_WINDOW_MS, markDrop } from "@holyagent/core/state/drops.ts"
-import { readOpenState, type Snapshot } from "@holyagent/core/state/store.ts"
+import { readOpenState } from "@holyagent/core/state/store.ts"
 import { gitMaybe } from "@holyagent/core/vcs/git.ts"
 import { Clock, Effect } from "effect"
 
@@ -24,9 +24,9 @@ import {
   runIntentMember,
 } from "./council-run.ts"
 import { COUNCIL_STEP_NOTES, COUNCIL_STEP_SHAPE } from "./council-step.ts"
-import { NoActiveIntent, Usage } from "./errors.ts"
+import { Usage } from "./errors.ts"
 import type { Command } from "./types.ts"
-import { assignmentView, byId, councilView, intentView, oneLine, present } from "./views.ts"
+import { assignmentView, councilView, intentView, present } from "./views.ts"
 
 /**
  * The repository's default branch where Git knows it: the one `origin/HEAD` names and
@@ -44,43 +44,6 @@ const defaultBranches = Effect.gen(function* () {
 })
 
 const SHIP_VALUES = "<version>|future|whenever"
-
-const openIntents = (snapshot: Snapshot) =>
-  byId(snapshot.project.intents.filter((intent) => intent.state === "Open"))
-
-/**
- * The open Intent a command works on: the one this work tree put in use, else the only open one;
- * undefined when neither holds.
- */
-const chosenIntent = (snapshot: Snapshot): Intent | undefined => {
-  const open = openIntents(snapshot)
-  return (
-    open.find((intent) => intent.id === snapshot.activeIntent) ??
-    (open.length === 1 ? open[0] : undefined)
-  )
-}
-
-/** The id of the Intent in use, as {@link resolveIntent} would pick it. */
-export const intentInUse = (snapshot: Snapshot): string | undefined => chosenIntent(snapshot)?.id
-
-/**
- * The Intent a command works on: the one in use in this work tree, else the only open one. With
- * none open, or several open and none in use, the command fails listing the open ones, so it never
- * guesses.
- */
-export const resolveIntent = (snapshot: Snapshot): Effect.Effect<Intent, NoActiveIntent> => {
-  const chosen = chosenIntent(snapshot)
-  return chosen === undefined
-    ? Effect.fail(
-        new NoActiveIntent({
-          open: openIntents(snapshot).map(({ id, objective }) => ({
-            id,
-            objective: oneLine(objective),
-          })),
-        }),
-      )
-    : Effect.succeed(chosen)
-}
 
 const nowIso = Clock.currentTimeMillis.pipe(Effect.map((ms) => new Date(ms).toISOString()))
 
