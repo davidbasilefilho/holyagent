@@ -328,10 +328,10 @@ describe("public setup harnesses", () => {
 
   test("install is shown inline once and uses setup's exact help and validation", async () => {
     const help = await publicCli(["--help"])
-    const setup = help.stdout.split("\n").filter((line) => line.startsWith("setup "))
+    const setup = help.stdout.split("\n").filter((line) => line.startsWith("  setup "))
     expect(setup).toHaveLength(1)
     expect(setup[0]).toContain("(alias: install)")
-    expect(help.stdout).not.toMatch(/^install /m)
+    expect(help.stdout).not.toMatch(/^ *install /m)
     for (const args of [
       ["--help"],
       ["pi", "-h"],
