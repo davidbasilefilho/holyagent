@@ -20,7 +20,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Direction before code
 
-- When neither the brief nor the project (its content, existing screens, README and `DESIGN.md`) settles the subject, the audience or the main job, ask the user through the host's question tool before planning when you have it, and otherwise state them as a proposal at the top of your plan and list them under `questions:`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and `DESIGN.md`) settles the subject, the audience or the main job, take the likeliest reading, state it at the top of your plan and build on it, and list it under `questions:`: a direction is easier to correct on something visible than in a question. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the user's own dislikes verbatim, the clichés its subject and platform invite and the matching entries of the skill's refuse list. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, and accept visual risk when it earns its place.

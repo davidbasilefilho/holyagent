@@ -95,6 +95,7 @@ describe("requirements tree", () => {
       "R-WEB-TARGET-SIZE",
       "R-WEB-TOUCH-TARGET",
       "R-WEB-UX-SCOPE",
+      "R-WEB-VERTICAL-SPACE",
     ])
     const text = await Bun.file(
       join(folderOf(REQUIREMENTS_FOLDER), "skills/web-design/SKILL.md"),

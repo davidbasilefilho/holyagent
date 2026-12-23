@@ -20,7 +20,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 ### Direction before code
 
-- When neither the brief nor the project (its content, existing screens, README and `DESIGN.md`) settles the subject, the audience or the main job, ask the user through the host's question tool before planning when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and `DESIGN.md`) settles the subject, the audience or the main job, take the likeliest reading, state it at the top of your plan and build on it: a direction is easier to correct on something visible than in a question. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the user's own dislikes verbatim, the clichés its subject and platform invite and the matching entries of the skill's refuse list. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, and accept visual risk when it earns its place.
@@ -80,13 +80,13 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 ## Web rules
 
-- Name the mode in the plan. An expressive page (marketing, editorial) is judged on point of view and composition; a task-oriented product UI is judged on familiarity and speed of use. (preference)
-- A product UI earns familiarity: one type family, motion of about 150 to 250 ms as feedback to an action plus one short entry transition when the page loads, and a modal only as a last resort. (default)
+- Name the mode in the plan. An expressive page (marketing, editorial) is judged on point of view and composition; a task-oriented product UI is judged on familiarity and speed of use. (preference) A product UI earns familiarity: one type family, motion of about 150 to 250 ms as feedback to an action plus one short entry transition when the page loads, and a modal only as a last resort. (default)
 - Every feature the brief names, motion included, is present in every variant or vision; a placeholder or a missing feature is a defect. (behavior check)
 
 ### Hero and typography
 
 - Fill the hero with what is most distinctive about the subject, then pick the form that shows it best: a headline, an image, motion, a live demo or an interaction. The stock hero (one big figure over a small caption, a row of supporting stats, a gradient accent) needs a reason to be chosen. Treat headline and display type as a design element in its own right, not a transparent carrier for the words.
+- Treat the height of an expressive page as material, and let the subject decide how to spend it: an object from the subject that travels with the scroll and arrives somewhere, a step that stays in view while its result builds beside it, sections whose heights follow what they carry, or one short dense page when that serves the reader better. It is creative when the scroll tells something true about the subject, and sensible when content and the main action stay easy to reach, scrolling keeps its normal speed and direction, and reduced motion shows the same content at rest. Symptom: every section with the same height and shape, a tall empty band, or a scroll effect that would fit any product.
 - Typography is where a page gets its character. One family may carry both display and body when it suits the brief; two work if they differ plainly. Pick faces for this brief, and build a clear scale on the conventions of The Elements of Typographic Style, with weights, widths and spacing set on purpose. (preference)
 
 ### Systems, not values

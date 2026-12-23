@@ -1318,6 +1318,10 @@ const webDesign = (family: Family): Record<string, Coverage> => {
       phrase:
         "fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content",
     },
+    "R-WEB-VERTICAL-SPACE": {
+      section,
+      phrase: "Treat the height of an expressive page as material",
+    },
     "R-WEB-DESKTOP-WIDTH": {
       section,
       phrase: "measure the main content's width against the viewport",
@@ -1732,7 +1736,7 @@ const REVISED: Readonly<
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
-      phrase: "state them as a proposal at the top of your plan",
+      phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -1848,7 +1852,7 @@ const REVISED: Readonly<
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
-      phrase: "states them as a proposal at the top of its plan",
+      phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -1954,7 +1958,7 @@ const REVISED: Readonly<
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
-      phrase: "states them as a proposal at the top of its plan",
+      phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -2064,7 +2068,7 @@ const REVISED: Readonly<
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
-      phrase: "states them as a proposal at the top of its plan",
+      phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
