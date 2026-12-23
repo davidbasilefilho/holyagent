@@ -515,6 +515,13 @@ export const PI_HOST_PACKAGES: ReadonlyArray<string> = [
 export const isPiHostPeer = (field: string, name: string, range: unknown): boolean =>
   field === "peerDependencies" && range === "*" && PI_HOST_PACKAGES.includes(name)
 
+/**
+ * Whether a dependency is another package of this repository, which the registry does not have. It
+ * is written `*`, because npm refuses `workspace:*` and `pi install git:` runs npm.
+ */
+export const isSiblingPackage = (name: string, range: unknown): boolean =>
+  range === "*" && name.startsWith("@holyagent/")
+
 /** A package dependency read from a manifest. */
 export interface PackageDependency {
   readonly field: string
@@ -533,9 +540,10 @@ const record = (value: unknown): Readonly<Record<string, unknown>> =>
     : {}
 
 /**
- * The registry dependencies of a parsed manifest, including catalogs and nested overrides.
- * Protocols, aliases, constrained or multi-line peer contracts, prerelease-only ranges and npm's
- * direct dependency references (e.g. "$react") are not rewritten by the stable updater.
+ * The registry dependencies of a parsed manifest, including catalogs and nested overrides. Packages
+ * of this repository, protocols, aliases, constrained or multi-line peer contracts, prerelease-only
+ * ranges and npm's direct dependency references (e.g. "$react") are not rewritten by the stable
+ * updater.
  */
 export const packageDependencies = (
   manifest: Readonly<Record<string, unknown>>,
@@ -550,7 +558,8 @@ export const packageDependencies = (
       if (
         !registryName.test(name) ||
         !registryRange.test(range) ||
-        isPiHostPeer(field, name, range)
+        isPiHostPeer(field, name, range) ||
+        isSiblingPackage(name, range)
       )
         return []
       const dependency = { field, name, range }

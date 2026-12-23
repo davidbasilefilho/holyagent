@@ -103,7 +103,10 @@ const nitroPrerelease = (file: string, field: string, name: string, range: strin
   name === "nitro" &&
   /^\^3\.0\.\d+-rc(?:\.\d+)?$/.test(range)
 
-/** Find range violations without rewriting workspace, Pi host or other protocol contracts. */
+/**
+ * Find range violations without rewriting Pi host or other protocol contracts. A workspace package
+ * is `*`, which npm and Bun both link; npm refuses `workspace:*`, and `pi install git:` runs npm.
+ */
 const problems = (
   file: string,
   manifest: Record<string, unknown>,
@@ -114,7 +117,7 @@ const problems = (
     const ok =
       typeof range === "string" &&
       ((DEPENDENCY_FIELDS.slice(0, 4).includes(field) && workspaces.has(name)
-        ? range === "workspace:*"
+        ? range === "*"
         : boundary(range) ||
           PROTOCOL.test(range) ||
           peerNarrows(range, peers.get(name) ?? []) ||
@@ -231,11 +234,12 @@ describe("the rule", () => {
       1,
     )
   })
-  test("workspace:* is for workspace packages only", () => {
+  test("* is for workspace packages only, and workspace:* for none", () => {
+    expect(problems("f", { dependencies: { "@holyagent/runtime": "*" } }, workspaces)).toEqual([])
+    expect(problems("f", { dependencies: { other: "*" } }, workspaces)).toHaveLength(1)
     expect(
       problems("f", { dependencies: { "@holyagent/runtime": "workspace:*" } }, workspaces),
-    ).toEqual([])
-    expect(problems("f", { dependencies: { other: "workspace:*" } }, workspaces)).toHaveLength(1)
+    ).toHaveLength(1)
     expect(
       problems("f", { dependencies: { "@holyagent/runtime": "^1.0.0" } }, workspaces),
     ).toHaveLength(1)
@@ -379,7 +383,7 @@ describe("mise.lock", () => {
 })
 
 describe("every package.json of the repository", () => {
-  test("holds only boundary caret ranges, or workspace:* for workspace packages", async () => {
+  test("holds only boundary caret ranges, or * for workspace packages", async () => {
     const manifests = await loadManifests()
     expect(manifests.length).toBeGreaterThanOrEqual(3)
     const workspaces = new Set(

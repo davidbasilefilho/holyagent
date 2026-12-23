@@ -228,13 +228,13 @@ describe("mise tools", () => {
 describe("package dependencies", () => {
   const manifest = {
     name: "x",
-    dependencies: { effect: "^4.0.0", "@holyagent/runtime": "workspace:*", alias: "npm:other@1" },
+    dependencies: { effect: "^4.0.0", "@holyagent/runtime": "*", alias: "npm:other@1" },
     devDependencies: { mise: "2026.10.24" },
     overrides: { acorn: "8.19.0" },
     scripts: { build: "x" },
   }
 
-  test("lists registry ranges of every dependency field, not workspace or aliased ones", () => {
+  test("lists registry ranges of every dependency field, not packages of this repository or aliased ones", () => {
     expect(packageDependencies(manifest)).toEqual([
       { field: "dependencies", name: "effect", range: "^4.0.0" },
       { field: "devDependencies", name: "mise", range: "2026.10.24" },
