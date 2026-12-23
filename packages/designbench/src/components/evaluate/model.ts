@@ -5,7 +5,13 @@ import { CONDITIONS, VISIONS } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import type { JudgeNoteRow, JudgeScoreRow } from "../../shared/data.ts"
 import { progressOf, scoredGroups, statusKey, statusOf } from "../../shared/evaluation.ts"
-import type { Progress, ScoreRow, StatusRow, VisionStatus } from "../../shared/evaluation.ts"
+import type {
+  Progress,
+  ScoreRow,
+  SessionInfo,
+  StatusRow,
+  VisionStatus,
+} from "../../shared/evaluation.ts"
 import { groupOf } from "../../shared/groups.ts"
 import type { Group } from "../../shared/groups.ts"
 import type { TypeId } from "../../shared/types.ts"
@@ -197,3 +203,22 @@ export const judgedPoints = (
     )
     .toSorted((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
     .map((point) => ({ point, label: scoreLabel(point.criterion, type) }))
+
+/**
+ * Why a design takes no note from someone who may not evaluate, and what they can do: a visitor is
+ * told to sign in, and an account without the permission that it only reads.
+ */
+export const readOnlyWords = (
+  session: Pick<SessionInfo, "user">,
+): { readonly title: string; readonly description: string } =>
+  session.user === null
+    ? {
+        title: "Sign in to write notes",
+        description:
+          "You can open the notes on this design. To write your own, sign in with GitHub at the top of the page.",
+      }
+    : {
+        title: "This account only reads",
+        description:
+          "You can open the notes on this design. Only collaborators of the repository write them.",
+      }
