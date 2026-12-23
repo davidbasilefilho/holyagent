@@ -51,7 +51,7 @@ test("sibling items share one review sized by the cost of a miss, and the root s
   for (const [surface, text] of await roots())
     expect(text, surface).toContain("sized by what a miss would cost")
   for (const [surface, text] of await skill("dev-server"))
-    expect(text, surface).toContain("one Reviewer.visual judging sibling items together")
+    expect(text, surface).toMatch(/one Reviewer.visual judg(es|ing) sibling items together/i)
 })
 
 test("a root runs two or more Assignments that belong together as one workflow, so it wakes once", async () => {
