@@ -9,7 +9,7 @@
   },
   "slug": "rewrite-the-guide-pages-on-the-council",
   "objective": "Rewrite the guide pages on the council, hooks, telemetry, native tools and the agent CLI so they read as a person wrote them for a person, in the voice of README.md, with every fact a reader acts on kept exact.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Pages: docs/guide/council.md, docs/guide/hooks.md, docs/guide/telemetry.md, docs/guide/native-tools.md, docs/guide/agent-cli-output.md",
     "The launch prompt names a file with the voice to aim for and a before and after example; read it and README.md first"
@@ -61,7 +61,45 @@
     "tier": "default",
     "kind": "writer",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-23T14:26:42.342Z"
+    "startedAt": "2026-12-23T14:26:42.342Z",
+    "finishedAt": "2026-12-23T15:04:13.184Z"
+  },
+  "result": "result: All five guide pages are rewritten in the README's voice, 27,537 words down to 19,161. Links, formatter and the tests that read the pages pass.\n\nchanged: docs/guide/council.md, docs/guide/hooks.md, docs/guide/telemetry.md, docs/guide/native-tools.md, docs/guide/agent-cli-output.md\n\nchecks (Bun 1.5.0):\n- `bun fmt --no-script --check <5 pages>` -> exit 0\n- `bun test scripts/install-guides.test.ts` -> 8 pass, 0 fail\n- `bun test packages/integrations/claude/tests/plugin.test.ts -t \"agent counts\"` -> 1 pass, 0 fail (113 filtered out)\n- `bun test packages/runtime/tests/instruction-behavior.test.ts` -> 15 pass, 0 fail\n- Throwaway link script over every tracked `*.md` outside `dist` -> 0 broken links or anchors to or from the five pages. The other writers' pages were changing at the time.\n- Search for em and en dashes in the five pages -> none\n- Full suite, lint, type-check and build: left to CI\n\nblockers: none\nquestions: none\n\nnotes:\n- No link in another file needs changing, and no test line needs changing. Every heading that another file links to keeps its anchor. That is why some headings in hooks.md are still bare hook names, and \"Removed from the predecessor\" stays as a short last section.\n- `coverage.ts` pins no phrase in these pages.\n- docs/README.md describes council.md as \"The council launcher\" and hooks.md as \"what was removed and why\". Both descriptions are now a little off; that page is not mine.\n- I made one batch of small follow-up edits to hooks.md and agent-cli-output.md with a script instead of the Edit tool. They are in the diff.\n- Diff for the reviewer: a local diff file\n\nevidence:\n1: Each page opens with what it is for in plain words, then the common path: turning the council on, the hook table, \"What you can do\" for telemetry, who needs a flag for native tools, and a three-command example for the agent CLI. Limits and internals come later. This is my own reading; no independent reader has checked it.\n2: I compared every inline-code token, number and URL of the old pages with the new ones by script and went through what was missing. Limits I was unsure of were checked in the code (council, workflow check, telemetry, hook payloads). What was removed or corrected is listed under the last label. The comparison finds missing tokens, not changed meaning, so the security passages deserve a reviewer's eye: destructive-git, the workflow check, \"Only you decide what the job runs\", and what a council member can see.\n3: Link script 0 broken; the three test runs above pass; formatter exit 0.\nchanged paths with word counts before and after: docs/guide/council.md 2166 -> 2025; docs/guide/hooks.md 11257 -> 6635; docs/guide/telemetry.md 9412 -> 5701; docs/guide/native-tools.md 1280 -> 1235; docs/guide/agent-cli-output.md 3422 -> 3565 (longer because dense paragraphs became sections and lists)\nfacts removed or corrected, each with its reason:\n  Corrected against the code:\n  - hooks.md: a workflow's `agentType` accepts only the ten base agents. The old page also said the eighteen old role names work; `CLAUDE_SPECIALISTS` in workflow-check.ts does not accept them.\n  - hooks.md: the hooks do not call `scripts/holyagent.js`; hooks.json starts `hook.js` and the four small scripts.\n  - hooks.md: any hook exits 1 on input it cannot decode, `cloud-child` included. I ran all seven with a broken payload.\n  - hooks.md: \"no subagent reminder\" is gone as a symptom on Windows, because no such hook exists.\n  - native-tools.md: the tests run on Pi 1.10.0, not 1.8.0 (installed package). Versions 1.8.0 and 0.26.3 remain only as the ones whose source was read. The subagent package range is now ^0.27.0, so those source notes may need a new check.\n  Added from the code or the command's help:\n  - `repeat` takes a literal of at most 8 characters.\n  - `--clear-ship` is refused when `intents.requireShip` is set.\n  Removed:\n  - agent-cli-output.md: the HolyCodex v0.16.12 precedent and its two source links, because it is history and nobody acts on it.\n  - hooks.md: the story of removed hooks and the old wrapper, internal constant and function names, the exact wording of the setup line, the note that tests compare each small script with the CLI, and several worked examples of refused scripts. The rules those examples illustrate stay.\n  - hooks.md: the claim that the Pi reminder is covered on 1.8.0, because it is out of date.\n  - telemetry.md: which bundle loads which module, the `loop.json`, `registering` and `FETCH_HEAD` file details, the umask 002 example, the 48-trigger reason behind the allowed intervals, and step-by-step merge recovery beyond what a reader sees. The outcomes, limits and checks stay.\n  - council.md: only wording and repeated reasons.",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Links (692) and page tests rechecked on the merged branch, council page and the hooks and telemetry security passages read again. The other pages still need an independent read, which PR 464 says.",
+    "criteria": [
+      {
+        "criterion": "Each page opens with what it is for in words a newcomer understands, puts the common path first, and reads in the README's voice throughout, with no paragraph left in the old specification style",
+        "support": "Each page opens with what it is for in plain words, then the common path: turning the council on, the hook table, \"What you can do\" for telemetry, who needs a flag for native tools, and a three-command example for the agent CLI. Limits and internals come later. This is my own reading; no independent reader has checked it."
+      },
+      {
+        "criterion": "No command, flag, key, default, limit, exit code, security boundary, source or measured number was lost or changed, except those the report lists with the reason",
+        "support": "I compared every inline-code token, number and URL of the old pages with the new ones by script and went through what was missing. Limits I was unsure of were checked in the code (council, workflow check, telemetry, hook payloads). What was removed or corrected is listed under the last label. The comparison finds missing tokens, not changed meaning, so the security passages deserve a reviewer's eye: destructive-git, the workflow check, \"Only you decide what the job runs\", and what a council member can see."
+      },
+      {
+        "criterion": "Links and anchors resolve, the tests that read the pages pass or their needed change is reported, and the formatter is clean",
+        "support": "Link script 0 broken; the three test runs above pass; formatter exit 0."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "changed paths with word counts before and after",
+        "support": "docs/guide/council.md 2166 -> 2025; docs/guide/hooks.md 11257 -> 6635; docs/guide/telemetry.md 9412 -> 5701; docs/guide/native-tools.md 1280 -> 1235; docs/guide/agent-cli-output.md 3422 -> 3565 (longer because dense paragraphs became sections and lists)"
+      },
+      {
+        "label": "facts removed or corrected, each with its reason",
+        "support": "Corrected against the code: hooks.md: a workflow's `agentType` accepts only the ten base agents. The old page also said the eighteen old role names work; `CLAUDE_SPECIALISTS` in workflow-check.ts does not accept them.; hooks.md: the hooks do not call `scripts/holyagent.js`; hooks.json starts `hook.js` and the four small scripts.; hooks.md: any hook exits 1 on input it cannot decode, `cloud-child` included. I ran all seven with a broken payload.; hooks.md: \"no subagent reminder\" is gone as a symptom on Windows, because no such hook exists.; native-tools.md: the tests run on Pi 1.10.0, not 1.8.0 (installed package). Versions 1.8.0 and 0.26.3 remain only as the ones whose source was read. The subagent package range is now ^0.27.0, so those source notes may need a new check.; Added from the code or the command's help: `repeat` takes a literal of at most 8 characters.; `--clear-ship` is refused when `intents.requireShip` is set.; Removed: agent-cli-output.md: the HolyCodex v0.16.12 precedent and its two source links, because it is history and nobody acts on it.; hooks.md: the story of removed hooks and the old wrapper, internal constant and function names, the exact wording of the setup line, the note that tests compare each small script with the CLI, and several worked examples of refused scripts. The rules those examples illustrate stay.; hooks.md: the claim that the Pi reminder is covered on 1.8.0, because it is out of date.; telemetry.md: which bundle loads which module, the `loop.json`, `registering` and `FETCH_HEAD` file details, the umask 002 example, the 48-trigger reason behind the allowed intervals, and step-by-step merge recovery beyond what a reader sees. The outcomes, limits and checks stay.; council.md: only wording and repeated reasons."
+      }
+    ]
+  },
+  "usage": {
+    "input": 44,
+    "cacheRead": 3306453,
+    "cacheWrite": 235584,
+    "output": 66951,
+    "calls": 22,
+    "apiEquivalentUsd": 3.885159
   },
   "createdAt": "2026-12-23T14:26:42.342Z"
 }
