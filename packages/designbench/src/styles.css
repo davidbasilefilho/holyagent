@@ -142,7 +142,8 @@ body {
   font-feature-settings: "ss01";
 }
 
-:focus-visible {
+/* A stretched link's row draws the ring, so the link inside it draws none of its own. */
+:focus-visible:not([data-stretch]) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -169,6 +170,11 @@ textarea {
 .press:active:not(:disabled, [aria-disabled="true"], [data-disabled]) {
   transform: scale(0.97);
   transition-duration: 60ms;
+}
+/* A table row is as wide as the page, so scaling it moves every cell; it only changes its fill. */
+tr.press:active:not(:disabled, [aria-disabled="true"], [data-disabled]) {
+  transform: none;
+  transition-duration: var(--dur-1);
 }
 
 /* ---- Pop-ups: each grows out of its anchor (Base UI's --transform-origin) and returns to it ---- */
@@ -295,16 +301,6 @@ textarea {
     transform: scaleX(0);
   }
 }
-.rise-in {
-  animation: rise-in var(--dur-4) var(--ease-out) both;
-}
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-
 .shimmer {
   background: linear-gradient(
     90deg,
@@ -460,7 +456,6 @@ html[data-step="back"]::view-transition-new(.vt-step) {
     transition-property: none;
   }
   .fill-in,
-  .rise-in,
   .shimmer {
     animation: none;
   }

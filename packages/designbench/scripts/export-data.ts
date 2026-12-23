@@ -14,6 +14,7 @@ import {
 } from "../../../scripts/benchmark/schema.ts"
 import type { CaptureReport, Manifest } from "../../../scripts/benchmark/schema.ts"
 import {
+  ALL_GROUPS,
   criterionMean,
   decodeEvaluation,
   groupMean,
@@ -23,9 +24,11 @@ import {
   visionMean,
 } from "../../../scripts/benchmark/scores.ts"
 import type { Evaluation } from "../../../scripts/benchmark/scores.ts"
+import { tokenCosts } from "../../../scripts/benchmark/token-cost.ts"
 import { Frame } from "../../../scripts/benchmark/types/tui/frames.ts"
 import { ARM_CONDITION, CONDITIONS, RUN_CONDITIONS } from "../src/shared/benchmark.ts"
 import type { Condition, RunCondition } from "../src/shared/benchmark.ts"
+import { VERSION_URL } from "../src/shared/data.ts"
 import type {
   CaptureFile,
   GateResult,
@@ -311,6 +314,7 @@ const exportRound = (
             exit: { status: manifest.exit.status, detail: manifest.exit.detail ?? null },
             turns: metrics?.turns ?? manifest.turns,
             tokens: { ...manifest.tokens },
+            tokenCosts: metrics === undefined ? null : tokenCosts(metrics.models),
             metrics:
               metrics === undefined
                 ? null
@@ -421,7 +425,9 @@ const exportRound = (
             note: entry.note,
           })
         }
-        vision.elementNotes.forEach((note, index) =>
+        for (const [index, note] of vision.elementNotes.entries()) {
+          // The schema refuses a judge's note on every group, which only a person writes.
+          if (note.criterion === ALL_GROUPS) continue
           judgeNotes.push({
             id: `${round}/${condition}/${vision.vision}/${note.id ?? `point-${index + 1}`}`,
             round,
@@ -437,8 +443,8 @@ const exportRound = (
             rank: note.rank ?? null,
             optional: note.optional ?? false,
             pattern: note.pattern ?? null,
-          }),
-        )
+          })
+        }
       }
     }
 
@@ -656,12 +662,20 @@ export const writeBundle = (bundle: Bundle, rounds: string, publicDir: string) =
     yield* writeAgent(publicDir)
   })
 
+/** Names this build, so an open page can tell that a newer one was published. */
+const writeVersion = (publicDir: string) =>
+  Effect.tryPromise({
+    try: () => Bun.write(join(publicDir, VERSION_URL), JSON.stringify({ id: crypto.randomUUID() })),
+    catch: () => new ExportFailed({ path: VERSION_URL, detail: "could not be written" }),
+  })
+
 if (import.meta.main) {
   const root = resolve(import.meta.dir, "..")
   const rounds = resolve(root, "../../benchmark/rounds")
   const program = Effect.gen(function* () {
     const bundle = yield* buildBundle(rounds)
     yield* writeBundle(bundle, rounds, join(root, "public"))
+    yield* writeVersion(join(root, "public"))
     yield* Console.log(
       `exported ${bundle.rounds.length} rounds, ${bundle.runs.length} runs, ${bundle.files.length} capture files and ${bundle.sites.length} sites`,
     )

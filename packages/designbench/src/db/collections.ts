@@ -7,6 +7,7 @@ import { DATA_FILES } from "../shared/data.ts"
 import type { JudgeNoteRow, JudgeScoreRow, RoundRow, RunRow } from "../shared/data.ts"
 import type { NoteRow, ScoreRow, StatusRow } from "../shared/evaluation.ts"
 import type { ApiClient } from "./api.ts"
+import { readJson } from "./read.ts"
 
 /**
  * What a persisted collection needs from the browser's SQLite persistence; `undefined` keeps rows
@@ -18,7 +19,7 @@ export type Persistence = Parameters<typeof persistedCollectionOptions>[0]["pers
  * The version of the persisted rows' shape. A bump drops the cache and refetches it from the
  * server.
  */
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 /**
  * How long the browser waits for the network before it renders restored rows. Zero renders them as
@@ -36,22 +37,25 @@ const staticOptions = <T extends { readonly id: string }>(
     id,
     queryKey: ["designbench", id],
     queryClient,
-    queryFn: async () => {
-      const response = await fetch(url)
-      if (!response.ok) throw new Error(`${url} answered ${response.status}`)
-      return (await response.json()) as Array<T>
-    },
+    queryFn: () => readJson<Array<T>>(url),
+    // One more try, so a page that cannot load says so in seconds.
+    retry: 1,
     getKey: (row) => row.id,
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   })
 
 /** Wraps a collection's sync options in SQLite persistence when the browser offers it. */
-const withPersistence = <O extends object>(options: O, persistence: Persistence | undefined) =>
+const withPersistence = <O extends { readonly id?: string }>(
+  options: O,
+  persistence: Persistence | undefined,
+) =>
   persistence === undefined
-    ? options
+    ? // A page that moves off a failed cache holds both kinds for a moment, and a live query tells
+      // two collections apart by their id.
+      { ...options, id: `${options.id}-in-memory` }
     : persistedCollectionOptions({
-        ...(options as Parameters<typeof persistedCollectionOptions>[0]),
+        ...(options as unknown as Parameters<typeof persistedCollectionOptions>[0]),
         persistence,
         schemaVersion: SCHEMA_VERSION,
         initialRender: RESTORED_FIRST,

@@ -121,20 +121,20 @@ export function Critique({
 
   return (
     <section aria-labelledby="judge-title" className="flex flex-col gap-3">
-      <h3 id="judge-title" className="t-label">
-        Judge
-      </h3>
-      <p
-        className={cn(
-          "flex items-center gap-2 t-body text-ink-2",
-          (revealed || empty) && "hidden",
-        )}>
-        <IconLock aria-hidden size={16} className="shrink-0 text-ink-3" />
-        Score this group to see what the judge said.
-      </p>
-      <p className={cn("t-body text-ink-2", !empty && "hidden")}>
-        The judge left no line on this group for this vision.
-      </p>
+      <div className="flex items-center justify-between gap-3">
+        <h3 id="judge-title" className="t-label">
+          Judge
+        </h3>
+        <p
+          className={cn(
+            "flex items-center gap-1.5 t-label font-normal",
+            (revealed || empty) && "hidden",
+          )}>
+          <IconLock aria-hidden size={16} className="shrink-0 text-ink-3" />
+          Shown after you score
+        </p>
+        <p className={cn("t-label font-normal", !empty && "hidden")}>Nothing on this group</p>
+      </div>
       <ul className={cn("flex flex-col gap-3", (!revealed || lines.length === 0) && "hidden")}>
         {lines.map(({ line, label }) => (
           <li key={line.id} className="flex flex-col gap-1">

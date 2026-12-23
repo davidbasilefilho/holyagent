@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test"
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 
 import { TUI_CRITERIA, TUI_SCALE_ANCHORS } from "../../../scripts/benchmark/rubrics/tui-v1.ts"
 import { CRITERIA, SCALE_ANCHORS } from "../../../scripts/benchmark/rubrics/web-v1.ts"
 import { evaluationHints } from "../src/components/evaluate/hints.ts"
+import { TerminalStage } from "../src/components/evaluate/terminal-stage.tsx"
 import { CriteriaTable } from "../src/components/round/criteria.tsx"
 import { JudgeReport } from "../src/components/round/judge.tsx"
 import { criterionLabel, criterionOf, scaleAnchorsOf } from "../src/lib/rubric.ts"
@@ -90,12 +92,45 @@ describe("the run a score belongs to", () => {
   })
 })
 
+describe("the saved notes on a terminal frame", () => {
+  const stage = (annotating: boolean) =>
+    renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(TerminalStage, {
+          url: undefined,
+          cols: 80,
+          rows: 24,
+          title: "Vision 1",
+          insets: { top: 0, right: 0, bottom: 0, left: 0 },
+          marks: [
+            { id: "area", label: "1", region: { x: 0, y: 0, width: 96, height: 40 } },
+            { id: "whole", label: "2" },
+          ],
+          draft: undefined,
+          annotating,
+          onArea: () => undefined,
+          onPin: () => undefined,
+        }),
+      ),
+    )
+
+  test("each have a pin that opens them, the ones on no area included", () => {
+    expect(stage(true)).toContain('aria-label="Open note 1"')
+    expect(stage(true)).toContain('aria-label="Open note 2"')
+  })
+
+  test("open only while annotating is on", () => {
+    expect(stage(true)).not.toContain('disabled=""')
+    expect(stage(false).match(/disabled=""/g)).toHaveLength(2)
+  })
+})
+
 describe("the hints on the evaluate page", () => {
   test("keep the web wording for a web design", () => {
     const hints = evaluationHints("web")
-    expect(hints.notes).toContain("Turn on Annotate")
-    expect(hints.notes).toContain("drag on the design to note an area")
-    expect(hints.notes).toContain("hold on it")
+    expect(hints.notes).toBe("Drag to note an area, hold to note an element")
     expect(hints.awaiting).toBe("Drag or hold on the design where the answer belongs")
   })
 

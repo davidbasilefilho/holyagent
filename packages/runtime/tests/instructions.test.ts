@@ -389,7 +389,10 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     // The body holds the light path and the shared rules; the domain procedures live in references.
     for (const check of [
       "Take the light path by default",
-      "when further trials stop bringing a meaningful gain",
+      "until the objective is reached, whatever kind it is",
+      "say in one line the objective you understood",
+      "start without asking or waiting for an answer",
+      "remove the code, tests and files it left behind",
       "the request and context do not settle it",
       "report the ambiguity and your assumption to whoever assigned the work",
       "not for ordinary building, fixing, writing or research",

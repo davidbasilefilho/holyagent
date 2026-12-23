@@ -73,7 +73,7 @@ export function VisionPicker({
           type="button"
           {...context.target}
           className="press inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.875rem] font-semibold whitespace-nowrap text-ink hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-ink/10 data-[popup-open]:bg-ink/8">
-          <ConditionMark condition={condition} />
+          <ConditionMark condition={condition} className="max-sm:hidden" />
           <span>
             <span className="max-sm:sr-only">{CONDITION_LABELS[condition]}, </span>vision {vision}
           </span>
