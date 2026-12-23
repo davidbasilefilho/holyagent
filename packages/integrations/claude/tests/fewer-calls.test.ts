@@ -182,6 +182,24 @@ describe("the approved cuts", () => {
       ])
   })
 
+  test("the capture script measures what a still hides in every design skill", () => {
+    for (const platform of ["web", "mobile", "desktop", "tui"])
+      states(`skills/${platform}-design/SKILL.md`, [
+        "Have the capture script measure each view too",
+        "each box whose content is wider than the box",
+        "that an open message or menu covers",
+      ])
+  })
+
+  test("a toast has a place of its own, a spanning item names itself once and focus keeps the view", () => {
+    states("skills/web-design/SKILL.md", [
+      "give it an empty corner or a strip of its own",
+      "shows its title once, whole",
+      "the view stays where the person was working",
+      "or inside a panel",
+    ])
+  })
+
   test("focus outlives its control, placing starts where the item fits and a short item keeps its title", () => {
     states("skills/web-design/SKILL.md", [
       "focus moves to what replaced it or to the nearest related control",
