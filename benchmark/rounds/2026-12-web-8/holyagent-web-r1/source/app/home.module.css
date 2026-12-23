@@ -1,0 +1,75 @@
+/* The home page stays plain, so that nothing of it colours the visions it leads to. */
+.home {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 1040px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 40px 24px;
+  color: #16202b;
+}
+
+.home h1 {
+  margin: 0;
+  font-size: clamp(56px, 11vw, 120px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.home p {
+  max-width: 46ch;
+  margin: 16px 0 40px;
+  font-size: 18px;
+  line-height: 26px;
+}
+
+.home ol {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid #16202b;
+  list-style: none;
+}
+
+.home a {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 4px 24px;
+  align-items: baseline;
+  padding: 16px 0;
+  border-bottom: 1px solid #c4ccd4;
+  color: inherit;
+  text-decoration: none;
+}
+
+.home strong {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.home span {
+  color: #4a5866;
+  line-height: 24px;
+}
+
+.home a:hover strong {
+  text-decoration: underline 2px;
+  text-underline-offset: 5px;
+}
+
+.home a:active {
+  background: #eef2f5;
+}
+
+.home a:focus-visible {
+  outline: 2px solid #16202b;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .home a {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

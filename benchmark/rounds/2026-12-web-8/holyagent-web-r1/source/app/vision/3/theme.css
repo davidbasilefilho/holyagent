@@ -1,0 +1,64 @@
+/* What reaches outside the vision's own markup: its tokens, for dialogs and notices, the page's
+   ground and the soft cross-fade between the day and the week. */
+:root:has([data-vision="3"]) {
+  --night: #11112c;
+  --dusk: #1b1b43;
+  --ring: #25255a;
+  --rim: #41417f;
+  --pale: #ebeeff;
+  --quiet: #b0b5e2;
+  --deep: #a6d8ff;
+  --people: #f8abc6;
+  --admin: #cdbfff;
+  --body: #9be7c8;
+  --home: #ffcaa4;
+  --turn: 900ms cubic-bezier(0.45, 0, 0.25, 1);
+  --soft: 260ms ease;
+  color-scheme: dark;
+  background: var(--night);
+}
+
+:root:has([data-vision="3"]) body {
+  background: var(--night);
+  color: var(--pale);
+  font-family: var(--round);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  caret-color: var(--deep);
+}
+
+:root:has([data-vision="3"]) ::selection {
+  background: var(--admin);
+  color: var(--night);
+}
+
+:root:has([data-vision="3"]) * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rim) transparent;
+}
+
+:where(:root:has([data-vision="3"]) :focus-visible) {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+:root:has([data-vision="3"])::view-transition-old(root) {
+  animation: night-out 420ms ease-in-out both;
+}
+
+:root:has([data-vision="3"])::view-transition-new(root) {
+  animation: night-in 420ms ease-in-out both;
+}
+
+@keyframes night-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes night-in {
+  from {
+    opacity: 0;
+  }
+}
