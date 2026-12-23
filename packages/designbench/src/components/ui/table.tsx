@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import type { ReactNode } from "react"
+import type { MouseEvent, ReactNode } from "react"
 
 import { cn } from "../../lib/cn.ts"
 
@@ -80,16 +80,19 @@ export function Tr({
   children,
   interactive = false,
   selected = false,
+  onContextMenu,
   className,
 }: {
   readonly children: ReactNode
   readonly interactive?: boolean
   readonly selected?: boolean
+  readonly onContextMenu?: ((event: MouseEvent<HTMLElement>) => void) | undefined
   readonly className?: string
 }) {
   return (
     <tr
       aria-selected={interactive ? selected : undefined}
+      onContextMenu={onContextMenu}
       className={cn(
         "border-b border-line transition-colors duration-[var(--dur-1)] last:border-b-0 hover:bg-surface-2/70",
         "max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-5 max-sm:gap-y-2 max-sm:px-4 max-sm:py-3.5",
