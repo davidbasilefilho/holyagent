@@ -10,7 +10,7 @@
   },
   "slug": "judge-round-2026-12-web-11-blind-with",
   "objective": "Judge round 2026-12-web-11 blind with judge prompt judge-web-v8 and rubric web-v6: score the four web builds A to D (five Tide visions each), driving the live sites only through the browser-use CLI in the judge kit's browser and reading screenshots with your own vision, and write judge/notes.md and judge/scores.json in the shape the prompt asks for.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The four sites served by the running judge kit, the composed judge prompt (judge-materials/prompt.md, which embeds the vision briefs and the rubric) and the blinded materials folders judge-materials/materials/A to D, at the paths the launch prompt gives",
     "Output only: notes.md and scores.json in the judge folder the launch prompt names, and screenshots under its shots folder; browser-use writes the trace itself"
@@ -67,7 +67,53 @@
     "tier": "default",
     "kind": "reader",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-23T12:50:34.486Z"
+    "startedAt": "2026-12-23T12:50:34.486Z",
+    "finishedAt": "2026-12-23T13:30:33.626Z"
+  },
+  "result": "result: Round 2026-12-web-11 is judged blind. notes.md and scores.json are written, and the verdict is B. C is the closest, then D, then A.\nchanged: ~/holyagent-benchmark/2026-12-web-11/judge/notes.md and ~/holyagent-benchmark/2026-12-web-11/judge/scores.json. browser-use wrote judge/trace/ itself. No repository edits and no version-control writes.\nchecks:\n- Python shape check of scores.json -> passed: 4 runs, 5 visions each, 5 groups each, every score a multiple of 50, one-line notes, 46 element notes with unique ids and ranks. After four later wording fixes I re-ran only the JSON parse, which passed.\n- notes.md -> every cited frame exists, every element-note id appears in it, and neither file holds an absolute path. The leads it names follow the scores.\n- Tests, lint and builds -> not applicable, because no code changed; the full suite is left to CI.\nblockers: none\nquestions: none\nnotes:\n- **Trace size:** the raw trace is 134 MB. A resize test on 1262 frames (480 px, JPEG quality 55) came to about 22 MiB, before I added two more recordings. If compaction is similar, it will exceed the 8 MiB budget in the brief. The largest recordings that notes.md does not cite are extra-measure, extra-settle, B4b and C4c. B4b/0005 is cited, and C4c is the only record of most C4 flows. I deleted nothing.\n- **Viewport:** the brief sets 1280 by 800 and the judge prompt says 1280 by 900. I judged at 800 and opened every vision again at 900 and at 1440 by 900. notes.md says so.\n- **Verdict line:** the prompt's options assume two runs. With four runs, I name the leading one.\n- **A's date:** run A shows a fixed Friday 9 October at 10:42 instead of the browser's date. It is stated in notes.md and not scored.\n- **Not done** (also in notes.md):\n  - no axe scan of my own; the clean result is read from capture.json\n  - no screen reader or touch input\n  - no contrast check on SVG text or text over moving water\n  - 768 px seen in captures only, and 375 px flows driven only in part\n  - no timer run to its end, and the fast-clock switch was not used\n  - no other day chosen inside the week views\n  - network use not measured, and the supplied videos not watched\n- **A4 typed \"stop\":** not tested. Stop by button works there.\nevidence:\n1: All 20 visions have look, arrangement, adapts, feel and brief as integers in steps of 50, each with one evidence line naming the width, the interaction and the visible result. Ranked element notes: A 13, B 9, C 12, D 12, each with its `id` key.\n2: Covered in the scores.json lines and in \"What I verified\" in notes.md:\n  - density at 1280 (page heights, what falls under the fold) and first views at 1280 by 900 and 1440 by 900\n  - error colours read from computed styles in all 20 add dialogs\n  - entry transition for every route (none in A1, A2, A5, D1 and D2; those Feel scores are held down)\n  - screens scrolled at 375, whether actions read as buttons, and settle times and easing\n3: notes.md has, in order, the judge-report line, `Verdict B`, what each vision is, what I verified, what I could not verify and the ranked defects. It has no mean, total, tool line or trace size. There is no Corrections list, because I fixed my wording before handing over.\n4: Clicks, typing, navigation and most key presses are recorded; the recordings per vision are listed below. Raw cdp or js, so not recorded as actions: every pointer drag, hover, viewport and timezone change, reduced-motion emulation, page scrolling by script, the entry-frame captures and most Tab presses. Frames after a drag show its result. No flow was impossible through the tool.\n5: Blindness held. I read the brief, judge-materials/prompt.md, the four materials folders (capture.json and the 1280 captures), the four live sites, my own shots folder and helper scripts, and judge/trace including kit.json (tool versions and frame settings only). I also read the browser-use skill text and harness source, and the holyagent methods skill. I did not open benchmark/rounds/, docs/, blinding.json, any run folder or manifest, git history or PRs. AGENTS.md was in my context automatically and names no run or condition.\npaths of notes.md and scores.json: ~/holyagent-benchmark/2026-12-web-11/judge/notes.md and ~/holyagent-benchmark/2026-12-web-11/judge/scores.json\ntrace recordings per vision: under judge/trace/recordings/\n  - Every vision: its load recording (A1 to D5) and its 1280 flow recording (A1b to D5b).\n  - All five visions of a run: `<run>-375` (phone select, add dialog, week) and `<run>-reduced`.\n  - All 20 visions: extra-1280 (contrast and Tab walk), extra-1280x900 (first views), extra-errors (empty submit), extra-measure (sizes).\n  - Extra for B4: B4c (clean command-line run, Stop button).\n  - Extra for C4: C4c (move, timer, edit, done, remove, commands, week); C4b holds only the add.\n  - Extra for B3: the timer is at the end of B3b.\n  - Extra for A5: the edit retest is in B5b (frames 22 to 26); Done and Remove are in extra-flows.\n  - Extra for D3: D3c, which also has clean 375 loads of A3, B3 and C4.\n  - extra-settle: drops of visions 1, 2 and 5, the vision 2 week sheets, and hover on the Start buttons of all 20.\n  - extra-flows: D4 Pause and Stop buttons, phone tabs of visions 1 and 5, running timer at 375 for visions 2 to 4.",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Web-11 judged blind: shape check passed, report composed, official means 852, 823 (HolyAgent) and 753, 804 (baseline).",
+    "criteria": [
+      {
+        "criterion": "notes.md and scores.json follow judge-web-v8 and rubric web-v6: every vision of A to D scored on all five groups (look, arrangement, adapts, feel, brief) as integers in steps of 50 from 0 to 1000, each with one line of evidence naming the width, the interaction and the visible result, plus ranked element notes",
+        "support": "All 20 visions have look, arrangement, adapts, feel and brief as integers in steps of 50, each with one evidence line naming the width, the interaction and the visible result. Ranked element notes: A 13, B 9, C 12, D 12, each with its `id` key."
+      },
+      {
+        "criterion": "The evidence covers what judge-web-v8 asks: the desktop screen at 1280 as the main view judged by content density, the unscrolled first view at 1440 by 900 as a second check, the design system's character and any stray colour, whether each route plays an entry transition on load, and group leads consistent with the scores, how many screens the phone view at 375 takes from one main part to another, whether a selected task's actions read as buttons beside it, and how movement settles",
+        "support": "Covered in the scores.json lines and in \"What I verified\" in notes.md: density at 1280 (page heights, what falls under the fold) and first views at 1280 by 900 and 1440 by 900; error colours read from computed styles in all 20 add dialogs; entry transition for every route (none in A1, A2, A5, D1 and D2; those Feel scores are held down); screens scrolled at 375, whether actions read as buttons, and settle times and easing"
+      },
+      {
+        "criterion": "judge/notes.md holds, in the order the prompt's What to write section gives, the judge-report line, a Verdict line and your own account, with no mean, total, tool line or trace size, because the benchmark computes those",
+        "support": "notes.md has, in order, the judge-report line, `Verdict B`, what each vision is, what I verified, what I could not verify and the ranked defects. It has no mean, total, tool line or trace size. There is no Corrections list, because I fixed my wording before handing over."
+      },
+      {
+        "criterion": "Every flow the report claims to have used through the tool has recorded actions in the trace, and the report lists each vision with the recordings that cover it; flows done through raw cdp are named as such",
+        "support": "Clicks, typing, navigation and most key presses are recorded; the recordings per vision are listed below. Raw cdp or js, so not recorded as actions: every pointer drag, hover, viewport and timezone change, reduced-motion emulation, page scrolling by script, the entry-frame captures and most Tab presses. Frames after a drag show its result. No flow was impossible through the tool."
+      },
+      {
+        "criterion": "Blindness held: the report states what was read, and nothing outside the sites, the composed prompt and the four materials folders",
+        "support": "Blindness held. I read the brief, judge-materials/prompt.md, the four materials folders (capture.json and the 1280 captures), the four live sites, my own shots folder and helper scripts, and judge/trace including kit.json (tool versions and frame settings only). I also read the browser-use skill text and harness source, and the holyagent methods skill. I did not open benchmark/rounds/, docs/, blinding.json, any run folder or manifest, git history or PRs. AGENTS.md was in my context automatically and names no run or condition."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "paths of notes.md and scores.json",
+        "support": "~/holyagent-benchmark/2026-12-web-11/judge/notes.md and ~/holyagent-benchmark/2026-12-web-11/judge/scores.json"
+      },
+      {
+        "label": "trace recordings per vision",
+        "support": "under judge/trace/recordings/; Every vision: its load recording (A1 to D5) and its 1280 flow recording (A1b to D5b).; All five visions of a run: `<run>-375` (phone select, add dialog, week) and `<run>-reduced`.; All 20 visions: extra-1280 (contrast and Tab walk), extra-1280x900 (first views), extra-errors (empty submit), extra-measure (sizes).; Extra for B4: B4c (clean command-line run, Stop button).; Extra for C4: C4c (move, timer, edit, done, remove, commands, week); C4b holds only the add.; Extra for B3: the timer is at the end of B3b.; Extra for A5: the edit retest is in B5b (frames 22 to 26); Done and Remove are in extra-flows.; Extra for D3: D3c, which also has clean 375 loads of A3, B3 and C4.; extra-settle: drops of visions 1, 2 and 5, the vision 2 week sheets, and hover on the Start buttons of all 20.; extra-flows: D4 Pause and Stop buttons, phone tabs of visions 1 and 5, running timer at 375 for visions 2 to 4."
+      }
+    ]
+  },
+  "usage": {
+    "input": 134,
+    "cacheRead": 8253230,
+    "cacheWrite": 509091,
+    "output": 79388,
+    "calls": 48,
+    "apiEquivalentUsd": 7.31167
   },
   "createdAt": "2026-12-23T12:50:34.486Z"
 }
