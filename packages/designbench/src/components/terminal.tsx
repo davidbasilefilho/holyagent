@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import type { CSSProperties, ReactNode } from "react"
 
 import type { Frame, Span } from "../../../../scripts/benchmark/types/tui/frames.ts"
+import { readJson } from "../db/read.ts"
 import { cn } from "../lib/cn.ts"
 import { Block } from "./skeleton.tsx"
 
@@ -147,11 +148,7 @@ const useFrameFile = (url: string | undefined) =>
     queryKey: ["designbench", "frame", url],
     enabled: url !== undefined,
     staleTime: Infinity,
-    queryFn: async (): Promise<Frame> => {
-      const response = await fetch(url ?? "")
-      if (!response.ok) throw new Error(`${url} answered ${response.status}`)
-      return (await response.json()) as Frame
-    },
+    queryFn: () => readJson<Frame>(url ?? ""),
   })
 
 /**

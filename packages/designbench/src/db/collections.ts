@@ -7,6 +7,7 @@ import { DATA_FILES } from "../shared/data.ts"
 import type { JudgeNoteRow, JudgeScoreRow, RoundRow, RunRow } from "../shared/data.ts"
 import type { NoteRow, ScoreRow, StatusRow } from "../shared/evaluation.ts"
 import type { ApiClient } from "./api.ts"
+import { readJson } from "./read.ts"
 
 /**
  * What a persisted collection needs from the browser's SQLite persistence; `undefined` keeps rows
@@ -36,11 +37,9 @@ const staticOptions = <T extends { readonly id: string }>(
     id,
     queryKey: ["designbench", id],
     queryClient,
-    queryFn: async () => {
-      const response = await fetch(url)
-      if (!response.ok) throw new Error(`${url} answered ${response.status}`)
-      return (await response.json()) as Array<T>
-    },
+    queryFn: () => readJson<Array<T>>(url),
+    // One more try, so a page that cannot load says so in seconds.
+    retry: 1,
     getKey: (row) => row.id,
     staleTime: 60_000,
     refetchOnWindowFocus: false,
