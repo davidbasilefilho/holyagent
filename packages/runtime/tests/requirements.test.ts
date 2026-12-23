@@ -84,14 +84,11 @@ describe("requirements tree", () => {
       "R-WEB-DESKTOP-FILL",
       "R-WEB-DESKTOP-LAYOUT",
       "R-WEB-DESKTOP-WIDTH",
-      "R-WEB-DIALOG-FIT",
       "R-WEB-DIRECT-TOGGLE",
       "R-WEB-KEYBOARD-DRAG",
-      "R-WEB-MARKER-CLEAR",
       "R-WEB-ONE-STEP",
       "R-WEB-PHONE-CHROME",
       "R-WEB-ROUTE-ENTRY",
-      "R-WEB-SUMMARY-AGREES",
       "R-WEB-SYSTEM-CHARACTER",
       "R-WEB-TARGET-SIZE",
       "R-WEB-TOUCH-TARGET",
@@ -107,9 +104,6 @@ describe("requirements tree", () => {
       "Pointer targets are at least 24 by 24 px, including shapes drawn on charts or dials",
       "Where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px",
       "At desktop widths the layout uses the available width instead of a narrow column with large empty margins, keeps using it on a wider screen (for example 1920 px) and gives a progress bar or rule that heads the page its whole span, verified by a narrow-column check: at a desktop viewport (for example 1440 px) measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify",
-      "A summary count or total agrees with what the view shows",
-      "Controls inside a dialog or popover fit inside it at every width",
-      "A marker or badge laid over content, such as a current-time or count badge, never covers the label beneath it",
       "Every feature the brief names, motion included, is present in every variant or vision of the page",
       "a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing",
       "(R-DESIGN-WORK-OBJECT)",
@@ -118,6 +112,18 @@ describe("requirements tree", () => {
       "A page or route has a short entry transition when it loads or the route changes",
     ])
       expect({ rule, stated: text.includes(rule) }).toEqual({ rule, stated: true })
+  })
+
+  test("holds the rules that fit every platform in the shared design core, where each design skill gets them", async () => {
+    const core = (await requirementFiles()).find(({ file }) => file === "design-core/core.md")
+    expect(core?.ids).toEqual(
+      expect.arrayContaining([
+        "R-DESIGN-PRIMARY-ACTION",
+        "R-DESIGN-SUMMARY-AGREES",
+        "R-DESIGN-DIALOG-FIT",
+        "R-DESIGN-MARKER-CLEAR",
+      ]),
+    )
   })
 
   test("holds the UI and UX rules of each platform design skill, with their boundaries and capture frames", async () => {

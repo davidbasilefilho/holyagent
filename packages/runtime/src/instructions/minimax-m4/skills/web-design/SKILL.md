@@ -40,8 +40,6 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 
 ### Actions and hierarchy
 
-- One primary action per view, visibly dominant over the rest.
-- A destructive action is not a big red button by default; the strong styling sits inside its confirmation. Capture the confirmation step.
 - Destructive actions are confirmed or undoable. (behavior check)
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, so a choice that fits one press takes no dropdown. A sort button cycles ascending, descending and off.
 - A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
@@ -65,9 +63,6 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 
 - Truncation, long words, an empty state and very long content render without overflow, overlap or a broken layout.
 - On a phone, fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it. Symptom: a title or control under a bar or tray mid-scroll.
-- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list.
-- Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge.
-- A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title.
 - State that should survive a reload or a share lives in the URL: reload and open the copied URL fresh, and the same view returns. (behavior check)
 
 ### Motion

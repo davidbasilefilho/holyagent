@@ -63,7 +63,12 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
 - A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
+- One primary action per view, visibly dominant over the rest.
+- A destructive action is not a big red button by default; the strong styling sits inside its confirmation. Capture the confirmation step.
 - When something fails or nothing is there yet, point the way. An error states what happened and how to recover, speaks as the interface and not as a person, and neither apologizes nor stays vague; an empty state invites the first action.
+- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list.
+- Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge.
+- A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title.
 
 ### Spacing and alignment
 
@@ -86,6 +91,7 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. It leaves at the size it had, with nothing widening or re-wrapping as it starts to close. Symptom: an element that animates in and then vanishes in one frame, or the reverse, or a dialog that jumps wider before it fades.
 - When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
 - Where the platform draws motion, movement a person causes settles like something physical, as in iOS and HyperOS: a sheet, a dropped item, a card changing place or a sliding indicator starts from where and how fast the finger or pointer left it and arrives with a light spring. Choose the strength for each element and product (livelier for a large or playful piece, barely there in a dense work tool, none on fades and text) and never one setting for everything; the platform's or the project's own springs come first. Under reduced motion there is none. A press moves its own item a little and nothing around it. Symptom: every movement slides on the same flat curve and stops dead.
+- Pick the principles of animation that suit each element: Disney's twelve are a vocabulary, not a checklist. Timing and slow in and out fit nearly everything that moves, and staging keeps one movement leading at a time. Add another only where it helps the person follow what happened: follow-through on what was dragged or thrown, anticipation before a large change, an arc for what crosses the screen, a second movement that supports the first. Squash and stretch or exaggeration are for a small playful piece in a product with that character. Most elements need one or two, many need none, and a screen gains nothing from showing more of them. Symptom: a calm tool where every control winds up, bounces and overshoots.
 
 ### Iteration quality
 
@@ -137,8 +143,6 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 ### Actions and hierarchy
 
-- One primary action per view, visibly dominant over the rest.
-- A destructive action is not a big red button by default; the strong styling sits inside its confirmation. Capture the confirmation step.
 - Destructive actions are confirmed or undoable. (behavior check)
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, so a choice that fits one press takes no dropdown. A sort button cycles ascending, descending and off.
 - A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
@@ -162,9 +166,6 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 - Truncation, long words, an empty state and very long content render without overflow, overlap or a broken layout.
 - On a phone, fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it. Symptom: a title or control under a bar or tray mid-scroll.
-- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list.
-- Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge.
-- A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title.
 - State that should survive a reload or a share lives in the URL: reload and open the copied URL fresh, and the same view returns. (behavior check)
 
 ### Motion
