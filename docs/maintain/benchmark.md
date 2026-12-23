@@ -593,7 +593,7 @@ Older rounds carry a Deprecated label. When a new round becomes the current one,
 Press Evaluate on a round, and sign in with GitHub. You score the five visions of HolyAgent's build, never the baseline's, and you can stop and go on later.
 
 - **Score** each vision in Look, Layout, Adapts and Feel, with up to five stars (200 points each) and a mark: worse than, equal to or better than the baseline. The Baseline button opens the baseline's vision beside it.
-- **Leave notes** with Annotate, or the `A` key. Click an element, or empty space for the whole page, and drag for an area. Either mouse button works. A finger taps, and holds before it drags. While Annotate is on, the design takes no clicks. Each note gets a numbered pin, where you can read, edit or delete it.
+- **Leave notes** with Annotate, or the `A` key. Click an element, or empty space for the whole page, and drag for an area. Either mouse button works. A finger taps, and holds before it drags. On a terminal frame a click notes the whole frame. While Annotate is on, the design takes no clicks. Each note gets a numbered pin, where you can read, edit or delete it.
 - **Export** when all 20 scores of a run are in, from `GET /api/export/<round>`, and commit the file as `human/<id>.json`.
 
 ### Who may write

@@ -16,10 +16,9 @@ export interface Box {
 }
 
 /**
- * What a gesture meant: one component, a drawn area, or the whole page. A quick press uses the
- * design as it is; a press held for {@link HOLD_MS} (or made with Alt) annotates, and so does the
- * right button, which picks on a click and draws an area on a drag. What it picks follows from the
- * gesture alone, so nobody chooses a mode.
+ * What a gesture meant: one component, a drawn area, or the whole page. While annotating, a click
+ * picks and a drag draws an area; what it picks follows from the gesture alone, so nobody chooses a
+ * tool.
  */
 export type PickKind = "component" | "area" | "page"
 
@@ -178,7 +177,7 @@ export const isToFrame = (data: unknown): data is ToFrame => {
 /** The size of a saved note's pin, in pixels of the screen at any scale of the design. */
 export const PIN_PX = 24
 
-/** How long a press is held before it annotates instead of using the design. */
+/** How long a finger is held in place before moving it draws an area instead of scrolling. */
 export const HOLD_MS = 420
 
 /** How far a press moves before it draws an area instead of picking a component. */
@@ -204,25 +203,6 @@ export const near = (
 
 /** The button of a right click, the one that also asks for the browser's menu. */
 export const SECONDARY = 2
-
-/**
- * Whether a press that moves before it has been held long enough draws an area at once. A mouse or
- * a pen drags to draw, unless the press began on a control or something draggable, whose own drag
- * it keeps; a finger that moves is scrolling, so it draws only after a hold. The right button has
- * no drag of the design's own, so it draws from anywhere.
- */
-export const drawsAreaOnDrag = (
-  pointerType: string,
-  startedOnControl: boolean,
-  button: number,
-): boolean => button === SECONDARY || (pointerType !== "touch" && !startedOnControl)
-
-/**
- * Whether releasing a press that never moved picks what is under it. The left button does after a
- * hold armed it; the right button does at once, as the click that picks without a hold.
- */
-export const picksOnRelease = (button: number, armed: boolean): boolean =>
-  armed || button === SECONDARY
 
 /**
  * Whether the browser's menu request picks what is under it. A right button picks or draws from its
