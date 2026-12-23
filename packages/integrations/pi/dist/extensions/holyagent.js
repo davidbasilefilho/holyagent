@@ -14601,6 +14601,9 @@ var exists = (path) => io(path, () => lstat2(path)).pipe(as2(true), catchIf2((er
 import { join as join2 } from "node:path";
 
 init_dist();
+
+var INTEGRATIONS = ["claude", "pi", "codex"];
+
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
   "map",
@@ -14690,7 +14693,7 @@ var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tie
 var baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name);
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
-  host: Literals(["pi", "claude", "codex"]),
+  host: Literals(INTEGRATIONS),
   provider: String6,
   model: String6,
   effort: String6,
@@ -14819,8 +14822,6 @@ class SettingRefused extends TaggedError2("SettingRefused") {
 init_dist();
 
 init_dist();
-
-var INTEGRATIONS = ["claude", "pi", "codex"];
 
 init_dist();
 

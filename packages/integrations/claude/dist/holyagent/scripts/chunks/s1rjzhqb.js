@@ -7,7 +7,6 @@ import"./jsk4vwje.js";
 import"./twm9scxp.js";
 import {
   SettingRefused,
-  INTEGRATIONS2,
   CAPABILITIES,
   ConfigFile,
   defaultConfig,
@@ -22,15 +21,17 @@ import {
   isJsonObject,
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged
-} from "./h8cfnc0g.js";
-import"./drmth7wg.js";
+} from "./nym6nfpj.js";
+import {
+  INTEGRATIONS2
+} from "./pswkqnsa.js";
 import {
   CONFIG_FILE,
   stateDirectory
-} from "./c5m0kvpq.js";
+} from "./g5eyxbem.js";
 import {
   refuseLinks
-} from "./c9qmrycf.js";
+} from "./p6q08p8c.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";

@@ -32,6 +32,7 @@ import {
   exists
 } from "./693937k6.js";
 import {
+  INTEGRATIONS2,
   RoleTask,
   caseInsensitive,
   RoleTaskName,
@@ -50,7 +51,7 @@ import {
   BASE_AGENT_ALIASES,
   isWriter,
   isReviewer
-} from "./drmth7wg.js";
+} from "./pswkqnsa.js";
 import {
   Slug,
   slugOf,
@@ -69,7 +70,7 @@ import {
   legacyPullFile,
   localFile,
   userConfigFile
-} from "./c5m0kvpq.js";
+} from "./g5eyxbem.js";
 import {
   Ship,
   UnknownRecord,
@@ -169,7 +170,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./h8cfnc0g.js";
+} from "./nym6nfpj.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -197,7 +198,7 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./48wf0hgc.js";
+} from "./hc606nsx.js";
 import {
   isBun,
   parseToml,
@@ -217,7 +218,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./zpcggsms.js";
+} from "./tg4dyyd3.js";
 import {
   SetupFailure,
   errorMessage
@@ -226,7 +227,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./c9qmrycf.js";
+} from "./p6q08p8c.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -265,7 +266,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./9r5dvgnr.js";
+} from "./gr1pczfz.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -276,9 +277,10 @@ import {
   decode2
 } from "./hfa5fzn9.js";
 import {
+  HARNESSES,
   harnessOf,
   telemetryFolder
-} from "./ddzpkmw3.js";
+} from "./tx4r959c.js";
 import {
   package_default
 } from "./3snq6g98.js";
@@ -1348,7 +1350,7 @@ var directiveFor = (assignment, config) => {
   };
 };
 
-var AGENT_HOSTS = ["claude", "pi", "codex"];
+var AGENT_HOSTS = INTEGRATIONS2;
 var CLAUDE_WORDS = {
   workflowTool: "Workflow",
   workflowsUnavailable: "the Workflow tool is disabled or unavailable",
@@ -10246,7 +10248,7 @@ class Streamed {
 
 import { join as join29 } from "path";
 
-var loadSettings = () => promise(() => import("./faq2t6jm.js"));
+var loadSettings = () => promise(() => import("./s1rjzhqb.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10290,7 +10292,8 @@ var withMarker = (call, result, integration) => {
 };
 var clearMarkers = (call, key) => {
   const [first] = key.segments;
-  const named = first === "claude" || first === "pi" || first === "codex" ? [first] : ["claude", "pi", "codex"];
+  const own = HARNESSES.find((harness) => harness === first);
+  const named = own === undefined ? HARNESSES : [own];
   return forEach(named, (harness) => clearMarker2(telemetryFolder(harness, call.env, mainScript())));
 };
 var view = (call) => gen(function* () {
@@ -10498,7 +10501,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./sfkc484e.js"));
+var setupCommands = () => promise(() => import("./t93f5np8.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

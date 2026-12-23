@@ -7,10 +7,10 @@ import {
 } from "./qyx90ddz.js";
 import {
   userConfigFile
-} from "./c5m0kvpq.js";
+} from "./g5eyxbem.js";
 import {
   HARNESSES
-} from "./ddzpkmw3.js";
+} from "./tx4r959c.js";
 import {
   decodeUnknownOption,
   Unknown,
@@ -45,7 +45,7 @@ var telemetrySyncInterval2 = (env) => try_(() => JSON.parse(readFileSync(userCon
 }), orElseSucceed(() => DEFAULT_SYNC_INTERVAL));
 var telemetryEnabled2 = (env, integration) => telemetrySetting2(env, integration, "enable", true);
 var telemetryAutosync2 = (env, integration) => telemetrySetting2(env, integration, "autosync", false);
-var telemetryConfigured2 = (env) => try_(() => JSON.parse(readFileSync(userConfigFile(env), "utf8"))).pipe(map3((config) => [undefined, "claude", "pi", "codex"].some((integration) => ["enable", "autosync"].some((name) => flagAt(config, [
+var telemetryConfigured2 = (env) => try_(() => JSON.parse(readFileSync(userConfigFile(env), "utf8"))).pipe(map3((config) => [undefined, ...HARNESSES].some((integration) => ["enable", "autosync"].some((name) => flagAt(config, [
   ...integration === undefined ? [] : [integration],
   "telemetry",
   name

@@ -10,14 +10,15 @@ import {
   hasCode
 } from "./693937k6.js";
 import {
+  INTEGRATIONS2,
   RoleTask,
   IntendedLaunch,
   isReviewer
-} from "./drmth7wg.js";
+} from "./pswkqnsa.js";
 import {
   CONFIG_FILE,
   userConfigFile
-} from "./c5m0kvpq.js";
+} from "./g5eyxbem.js";
 import {
   THINKING_RANK,
   stepDown,
@@ -98,8 +99,6 @@ class ConfigInvalid extends TaggedError("ConfigInvalid") {
 
 class SettingRefused extends TaggedError("SettingRefused") {
 }
-
-var INTEGRATIONS2 = ["claude", "pi", "codex"];
 
 var SHIP_WORDS = ["future", "whenever"];
 var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
@@ -2058,4 +2057,4 @@ var compactionWindowDefaulted = fn("compactionWindowDefaulted")(function* (env, 
   return !named.some(Boolean);
 });
 
-export { SettingRefused, INTEGRATIONS2, Ship, compareShip, UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired, decodeInput, Text, Revision, Timestamp, TextList, findIntent, findAssignment, requireOpen, requireLive, CouncilRole, CouncilStep, addAssignmentCouncilStep, addIntentCouncilStep, ROLE_DOMAIN, providersFor, orchestrationOrder, REVIEWS, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, RELEASE_CHANNEL_RULE, ReleaseChannel, PiProvider, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, savedChannel, pluginRef, releaseCore, added, present, skipped, hint, failed, show3, pass, fail, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded, PLUGIN_ID, cloudPluginNote, cloudSetupLine, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix, CACHE_TTLS, DEFAULT_CACHE_TTL, COMPACTION_KEYS, compactionAnswered, mergeUserSettings, take, undoUserSettings, missingSettingKeys, compactionOverride };
+export { SettingRefused, Ship, compareShip, UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired, decodeInput, Text, Revision, Timestamp, TextList, findIntent, findAssignment, requireOpen, requireLive, CouncilRole, CouncilStep, addAssignmentCouncilStep, addIntentCouncilStep, ROLE_DOMAIN, providersFor, orchestrationOrder, REVIEWS, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, RELEASE_CHANNEL_RULE, ReleaseChannel, PiProvider, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, savedChannel, pluginRef, releaseCore, added, present, skipped, hint, failed, show3, pass, fail, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded, PLUGIN_ID, cloudPluginNote, cloudSetupLine, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix, CACHE_TTLS, DEFAULT_CACHE_TTL, COMPACTION_KEYS, compactionAnswered, mergeUserSettings, take, undoUserSettings, missingSettingKeys, compactionOverride };

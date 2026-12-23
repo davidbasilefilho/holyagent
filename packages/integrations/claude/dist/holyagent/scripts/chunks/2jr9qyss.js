@@ -3,7 +3,7 @@
 import {
   RoleTask,
   ROUTES
-} from "./drmth7wg.js";
+} from "./pswkqnsa.js";
 import {
   SOL,
   CODEX_ROUTES

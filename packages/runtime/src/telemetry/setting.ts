@@ -117,7 +117,7 @@ export const telemetryAutosync = (env: Env, integration: string): Effect.Effect<
 export const telemetryConfigured = (env: Env): Effect.Effect<boolean> =>
   Effect.try(() => JSON.parse(readFileSync(userConfigFile(env), "utf8")) as unknown).pipe(
     Effect.map((config) =>
-      [undefined, "claude", "pi", "codex"].some((integration) =>
+      [undefined, ...HARNESSES].some((integration) =>
         (["enable", "autosync"] as const).some(
           (name) =>
             flagAt(config, [

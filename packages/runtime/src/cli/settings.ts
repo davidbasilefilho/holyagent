@@ -23,7 +23,7 @@ import { Effect } from "effect"
 
 import type { Tone } from "../setup/tui/theme.ts"
 import type { TerminalOutputLine } from "../setup/tui/types.ts"
-import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
+import { HARNESSES, harnessOf, telemetryFolder } from "../telemetry/folder.ts"
 import { clearMarker, markerSet, OFF_FILE } from "../telemetry/marker.ts"
 import { printable, userApproval } from "./approval.ts"
 import { booleanFlag, stringFlag } from "./args.ts"
@@ -105,10 +105,8 @@ const withMarker = (
 /** Removes the marker of every integration a `telemetry.enable` key turned on. */
 const clearMarkers = (call: Call, key: SettingKey) => {
   const [first] = key.segments
-  const named =
-    first === "claude" || first === "pi" || first === "codex"
-      ? [first]
-      : (["claude", "pi", "codex"] as const)
+  const own = HARNESSES.find((harness) => harness === first)
+  const named = own === undefined ? HARNESSES : [own]
   return Effect.forEach(named, (harness) =>
     clearMarker(telemetryFolder(harness, call.env, mainScript())),
   )

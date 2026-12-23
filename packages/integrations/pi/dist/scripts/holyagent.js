@@ -12689,6 +12689,11 @@ var init_files2 = __esm(() => {
   strict = { onExcessProperty: "error" };
 });
 
+var INTEGRATIONS;
+var init_integrations = __esm(() => {
+  INTEGRATIONS = ["claude", "pi", "codex"];
+});
+
 var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
   return;
 }) => String6.pipe(decodeTo2(names, {
@@ -12729,6 +12734,7 @@ var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
 ], isHeadlessScreenAgent = (agent) => agent?.endsWith(HEADLESS_SCREEN_AGENT_SUFFIX) === true, ROUTES, BASE_AGENT_ALIASES, isWriter = (roleTask) => SPECS[roleTask].mutability === "ScopedWrite", isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 var init_route = __esm(() => {
   init_dist2();
+  init_integrations();
   Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
   Task = Literals([
     "map",
@@ -12793,7 +12799,7 @@ var init_route = __esm(() => {
   })));
   LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
   IntendedLaunch = Struct({
-    host: Literals(["pi", "claude", "codex"]),
+    host: Literals(INTEGRATIONS),
     provider: String6,
     model: String6,
     effort: String6,
@@ -12884,11 +12890,6 @@ var init_errors2 = __esm(() => {
   };
   SettingRefused = class SettingRefused extends TaggedError2("SettingRefused") {
   };
-});
-
-var INTEGRATIONS;
-var init_integrations = __esm(() => {
-  INTEGRATIONS = ["claude", "pi", "codex"];
 });
 
 var SHIP_WORDS, RELEASE, SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)", isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value), Ship, parts2 = (release) => release.split(".").map(Number), compareShip = (a, b) => {
@@ -14403,9 +14404,10 @@ var init_directive = __esm(() => {
 
 var AGENT_HOSTS, CLAUDE_WORDS, PI_WORDS, CODEX_WORDS, wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS, launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
 var init_host = __esm(() => {
+  init_integrations();
   init_directive();
   init_route();
-  AGENT_HOSTS = ["claude", "pi", "codex"];
+  AGENT_HOSTS = INTEGRATIONS;
   CLAUDE_WORDS = {
     workflowTool: "Workflow",
     workflowsUnavailable: "the Workflow tool is disabled or unavailable",
@@ -34387,8 +34389,9 @@ var HARNESSES, EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", LOCA
   return join51(folder, "holyagent", "telemetry");
 };
 var init_folder = __esm(() => {
+  init_integrations();
   init_dist2();
-  HARNESSES = ["claude", "pi", "codex"];
+  HARNESSES = INTEGRATIONS;
 });
 
 var exports_setting = {};
@@ -34413,7 +34416,7 @@ var isRecord2 = (value) => typeof value === "object" && value !== null && !Array
 })), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryAutosyncAny = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => HARNESSES.some((integration) => resolved(config, integration, "autosync") === true)), orElseSucceed2(() => false)), telemetrySyncInterval = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => {
   const value = objectAt2(objectAt2(config, "telemetry"), "syncInterval");
   return isSyncInterval(value) ? value : DEFAULT_SYNC_INTERVAL;
-}), orElseSucceed2(() => DEFAULT_SYNC_INTERVAL)), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryConfigured = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, "claude", "pi", "codex"].some((integration) => ["enable", "autosync"].some((name) => flagAt(config, [
+}), orElseSucceed2(() => DEFAULT_SYNC_INTERVAL)), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryConfigured = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, ...HARNESSES].some((integration) => ["enable", "autosync"].some((name) => flagAt(config, [
   ...integration === undefined ? [] : [integration],
   "telemetry",
   name
@@ -58914,7 +58917,8 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
   };
 }, clearMarkers = (call, key) => {
   const [first] = key.segments;
-  const named = first === "claude" || first === "pi" || first === "codex" ? [first] : ["claude", "pi", "codex"];
+  const own = HARNESSES.find((harness) => harness === first);
+  const named = own === undefined ? HARNESSES : [own];
   return forEach2(named, (harness) => clearMarker(telemetryFolder(harness, call.env, mainScript())));
 }, view2 = (call) => gen2(function* () {
   const settings = yield* loadSettings();
