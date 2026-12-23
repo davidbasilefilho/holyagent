@@ -4,6 +4,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared and may 
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Every call rereads the context, so fewer calls save time and tokens. Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining them with `&&` so a failure stops the chain; end the call where a result needs your judgment. Send independent calls in one message. Drop a step that adds nothing (a check or read repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence.
 
 Write each shell call so an auto-approver can read it: use `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool when you have one. Run a short list of items as plain commands in the same call, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.

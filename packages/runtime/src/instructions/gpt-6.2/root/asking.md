@@ -1,6 +1,10 @@
 ## Asking
 
-Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through the host's native question tool, as Task list and messages says; a question in prose is a defect.
+Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use.
+
+Act first and correct later. Where a wrong choice can be undone, one of taste, priorities or an ambiguous request included, take your best reading and keep going, because correcting it costs the user less than answering while the work waits. Keep the doubts for the end of the task: the final message lists each one with the choice you made. Carry a correction through: the result is ready to merge, fast and secure, and nothing of the earlier version stays behind.
+
+Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only through the host's native question tool, as Task list and messages says; a question in prose is a defect.
 
 Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
 
