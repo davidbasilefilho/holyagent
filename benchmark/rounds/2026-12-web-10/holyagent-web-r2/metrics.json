@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "runId": "holyagent-web-r2",
+  "models": {
+    "claude-opus-5-6": {
+      "input": 1877,
+      "output": 282748,
+      "cacheCreation": 554961,
+      "cacheRead": 12738672,
+      "costUsd": 12.6498904,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 554961,
+      "thinking": 67063,
+      "outputNotInStream": 7378
+    }
+  },
+  "tokens": {
+    "input": 1877,
+    "output": 282748,
+    "cacheCreation": 554961,
+    "cacheRead": 12738672
+  },
+  "costUsd": 12.6498904,
+  "turns": 301,
+  "wakes": 0,
+  "wallMs": 3584104,
+  "rootActiveMs": 3583000,
+  "waitMs": 1104,
+  "apiMs": 2135259,
+  "calls": {
+    "root": 69,
+    "subagent": 0
+  },
+  "subagents": {
+    "spawned": 0,
+    "completed": 0,
+    "failed": 0,
+    "stopped": 0,
+    "unfinished": 0,
+    "byType": {},
+    "resumed": 0,
+    "resumeFailed": 0
+  },
+  "agents": [],
+  "roles": {
+    "root": {
+      "agents": 1,
+      "calls": 69,
+      "input": 144,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 554961,
+      "cacheRead": 12374418,
+      "output": 275370,
+      "costUsd": 12.4225476
+    }
+  },
+  "transcripts": {
+    "used": 0,
+    "missing": 0
+  },
+  "parts": [
+    {
+      "turns": 301,
+      "rootActiveMs": 3583000,
+      "waitMs": null,
+      "calls": 69,
+      "costUsd": 12.4225476
+    }
+  ],
+  "pricing": {
+    "streamUsd": 12.4225476,
+    "outputNotInStreamUsd": 0.14756
+  },
+  "permissionDenials": {
+    "total": 14,
+    "byTool": {
+      "Bash": 12,
+      "Write": 2
+    }
+  },
+  "idle": {
+    "thresholdMs": 60000,
+    "gaps": 0,
+    "totalMs": 0,
+    "longestMs": 0
+  }
+}
