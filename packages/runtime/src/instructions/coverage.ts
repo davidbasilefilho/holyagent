@@ -2320,6 +2320,7 @@ const SKILL_MOVES_SHARED = {
   "R-ACT-FIRST": { section: "root/asking.md", phrase: "Act first and correct later" },
   "R-MISSING-NOTICE": { section: "root/user-messages.md", phrase: "redo the work on it" },
   "R-READABLE-ALONE": { section: "shared/records.md", phrase: "only that text in front of them" },
+  "R-HUMAN-MODEL": { section: "shared/records.md", phrase: "text an agent wrote is no model" },
   "R-PICTURE-CHOICE": { section: "shared/records.md", phrase: "a figure is text too" },
   "R-ONE-READING": { section: "shared/records.md", phrase: "what will really happen" },
   "R-CONSISTENT": {
