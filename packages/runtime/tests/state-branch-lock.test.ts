@@ -72,7 +72,7 @@ describe("a lock file that Windows has not finished deleting", () => {
 describe("breaking a stale lock", () => {
   /** The pid of a process that has ended. */
   const deadPid = async () =>
-    Number(await $`${process.execPath} -e "console.log(process.pid)"`.quiet().text())
+    Number(await $`${process.execPath} -e "console.log(String(process.pid))"`.quiet().text())
 
   test("a lock claimed after the stale check stays, on a file system without hard links", async () => {
     const file = join(await scratch(), "worktree.lock")

@@ -9,6 +9,7 @@ import { $ } from "bun"
 import { Effect } from "effect"
 
 import { botIdentity, gitEnv } from "./reconcile-git.ts"
+import { RESULTS } from "./test-cache.ts"
 import {
   bunTestArguments,
   describeSelection,
@@ -719,6 +720,45 @@ describe("the command", () => {
       )
       expect(process.exitCode).toBe(1)
       expect(existsSync(output)).toBe(false)
+    })
+  })
+
+  describe("with --reuse", () => {
+    const saved = () => {
+      const calls: Array<ReadonlyArray<string> | "all"> = []
+      return {
+        calls,
+        run: (files: ReadonlyArray<string> | "all") => (calls.push(files), Promise.resolve(0)),
+      }
+    }
+
+    test("a pull request into dev repeats saved results, and a whole suite is not recorded as fresh", async () => {
+      const root = await repository()
+      await pullRequest(root, { "package.json": "{}\n" })
+      const [output, tests, reused] = [await stepOutput(), runner(0), saved()]
+      const env = {
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_BASE_REF: "dev",
+        GITHUB_OUTPUT: output.file,
+      }
+      await Effect.runPromise(main(["run", "--reuse"], env, root, tests.run, reused.run))
+      await mkdir(join(root, RESULTS), { recursive: true })
+      await Effect.runPromise(main(["run", "--reuse"], env, root, tests.run, reused.run))
+      expect(tests.calls).toEqual([])
+      expect(reused.calls).toEqual(["all", "all"])
+      expect(await output.text()).toBe("mode=full\nmode=reused\n")
+    })
+
+    test("a push and a pull request into main run their tests", async () => {
+      const root = await repository()
+      const [tests, reused] = [runner(0), saved()]
+      for (const env of [
+        { GITHUB_EVENT_NAME: "push" },
+        { GITHUB_EVENT_NAME: "pull_request", GITHUB_BASE_REF: "main" },
+      ])
+        await Effect.runPromise(main(["run", "--reuse"], env, root, tests.run, reused.run))
+      expect(tests.calls).toHaveLength(2)
+      expect(reused.calls).toEqual([])
     })
   })
 

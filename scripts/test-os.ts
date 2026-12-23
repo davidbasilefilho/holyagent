@@ -4,10 +4,12 @@ import { Effect } from "effect"
 
 import {
   bunTest,
+  mayReuse,
   parseRunOptions,
   plan,
   planOptions,
   printable,
+  reuseTests,
   type Selection,
 } from "./test-impact.ts"
 
@@ -55,21 +57,22 @@ export const entriesToRun = (
  * pattern selects tests in that file only. Every run happens even when an earlier one fails, and
  * the exit code is the first failure. `--shard <i>/<n>` runs one part of the list. A pull request
  * run, or `--base <ref>`, runs only the entries the change can affect (`scripts/test-impact.ts`);
- * every other run covers the whole list.
+ * every other run covers the whole list. `--reuse` repeats saved results where that is allowed.
  */
 const main = async (args: ReadonlyArray<string>): Promise<number> => {
   const options = parseRunOptions(args)
   if (options === undefined) {
-    console.error('Expected at most "--base <ref>" and "--shard <i>/<n>"')
+    console.error('Expected at most "--base <ref>", "--shard <i>/<n>" and "--reuse"')
     return 2
   }
-  const { base, shard } = options
+  const { base, shard, reuse } = options
+  const run = planOptions(process.env, base)
   const listed = parseOsSensitiveList(await Bun.file(OS_SENSITIVE_LIST).text())
   if (listed.length === 0) {
     console.error(`${OS_SENSITIVE_LIST} lists no test files`)
     return 1
   }
-  const selection = await Effect.runPromise(plan(repoRoot, planOptions(process.env, base)))
+  const selection = await Effect.runPromise(plan(repoRoot, run))
   const entries = entriesToRun(listed, selection)
   console.log(
     printable(
@@ -82,18 +85,19 @@ const main = async (args: ReadonlyArray<string>): Promise<number> => {
     console.log("No OS-sensitive test file is affected.")
     return 0
   }
-  const whole = entries.filter((entry) => entry.pattern === undefined)
-  const codes =
-    whole.length === 0
-      ? []
-      : [
-          await bunTest(
-            whole.map(({ file }) => `./${file}`),
+  const whole = entries.filter((entry) => entry.pattern === undefined).map(({ file }) => file)
+  const codes: number[] = []
+  if (whole.length > 0)
+    codes.push(
+      reuse === true && mayReuse(run)
+        ? await reuseTests(whole, repoRoot, shard)
+        : await bunTest(
+            whole.map((file) => `./${file}`),
             true,
             repoRoot,
             shard,
           ),
-        ]
+    )
   // An entry with a pattern is a run of its own, so the shards take turns at them, from the last one.
   const patterned = entries.filter((entry) => entry.pattern !== undefined)
   for (const [at, { file, pattern = "" }] of patterned.entries())
