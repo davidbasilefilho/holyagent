@@ -139,7 +139,7 @@ If you want HolyAgent's skills without its agent, install this instead:
 pi install npm:pi-holyagent-skills
 ```
 
-It holds `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server`, `hillclimb`, `babysit`, `user-busy`, `version-control` and `instruction-writing`. It has no extension, specialist, prompt template, command, dependency or task records.
+It holds `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server`, `hillclimb`, `babysit`, `version-control` and `instruction-writing`. It has no extension, specialist, prompt template, command, dependency or task records.
 
 Install this or `holyagent`, not both, or each skill is listed twice. Both are published at the same version. The skills are in the Kimi K3.1 wording, because without an extension the package cannot pick a wording for your model. [development.md](../maintain/development.md#the-generated-pi-standalone-package) says how it is built.
 

@@ -46991,7 +46991,6 @@ var init_skill_catalog = __esm(() => {
     orchestration: "Use before drafting or dispatching the first Assignment of a piece of work, and when planning parallel writers or a fan-out, choosing a route, agent, effort or reviewer, judging a contested finding, writing a workflow script on a host that offers one, running the first full gate of a change in a repository with no CI, or when the user states a limit that holds for the project and not only this task. Holds what an Assignment and its brief carry, the dispatch, record and close steps, the Assignment lifecycle, the order of work, review rounds, evidence arbitration, the workflow script rules, the gates without CI and how to record a project limit. Not for other direct work, which needs only the root's own rules.",
     "state-mode": "Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.",
     "tui-design": "Use when building, changing, polishing or reviewing a terminal UI or a command-line tool's terminal output, interactive or not: full-screen layout and spacing, keyboard navigation and focus, task flow and friction, resize, color and glyph handling, accessibility and piped output, including a request to improve any of these. Holds the terminal checklist and the named quality axes a visual iteration judges, on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
-    "user-busy": "Use when the user says they are away, unavailable or busy, or asks not to be interrupted or asked questions. Keeps authorized work moving without questions: settles each decision on the recommended default, parks actions that need their approval, and records every default, parked action and blocker for their return.",
     "version-control": "Use before creating a branch or worktree, committing, pushing, opening or updating a pull request, merging, or planning a stack of pull requests: the work up to an open pull request, and the method to merge it once the merge is authorized. Holds the commit and pull request mechanics and text, the branch, worktree and stack plan, the branch-name fallback and the merge method. It authorizes nothing: merging, force-pushing and pushing to the base, default or a protected branch need the user's explicit approval, and branches stay unless the user asks to delete one. Once the pull request is open, babysit drives it through its checks and reviews to the merge.",
     "web-design": "Use when building, changing, polishing or reviewing a website or web app: page layout, composition, distribution and spacing, responsive behavior, components, forms, navigation, task flow and friction, interactivity, optimistic and reactive data, semantics and accessibility for keyboard, pointer and screen reader, including a request to improve any of these. Holds the web checklist and the named quality axes a visual iteration judges, on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
   };
@@ -47061,7 +47060,7 @@ var init_skills = __esm(() => {
     },
     {
       name: "delivery",
-      description: "Deliver a change and work while the user is away: branch, commit, push and write the pull request (version-control), take a finished change through its pull request, CI and review to a verified merge (babysit), and keep authorized work moving without questions when the user is busy (user-busy)."
+      description: "Deliver a change: branch, commit, push and write the pull request (version-control), and take a finished change through its pull request, CI and review to a verified merge (babysit)."
     },
     {
       name: "prompting",
@@ -47125,12 +47124,6 @@ var init_skills = __esm(() => {
     {
       name: "state-mode",
       when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
-      roles: []
-    },
-    {
-      name: "user-busy",
-      standalone: "delivery",
-      when: "the user is away, busy or says not to ask",
       roles: []
     },
     {
@@ -48659,27 +48652,6 @@ Capture text frames (with and without escapes) and image frames at 80\xD724 and 
 - piped output.
 
 Also capture a resize, the help view, the error view, each menu or dialog open and a few-state setting before and after one press of its key.
-`
-    },
-    {
-      path: "skills/user-busy/SKILL.md",
-      content: `---
-# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/user-busy/SKILL.md; edit the source and rebuild.
-name: user-busy
-description: "Use when the user says they are away, unavailable or busy, or asks not to be interrupted or asked questions. Keeps authorized work moving without questions: settles each decision on the recommended default, parks actions that need their approval, and records every default, parked action and blocker for their return."
----
-
-# User busy
-
-A question to an absent user blocks the work and gains nothing, so ask nothing (no question tool call) and keep the work moving. The root's rules still apply; this mode adds no authority.
-
-1. On entry, tell the user in the final message of that turn that you will ask every pending question when they say they are back or no longer busy.
-2. Settle a decision you would have asked on the recommended default and record it under the Asking rules (reassessing Assignments planned on the old revision), so the user can revisit it at the least rework.
-3. Park every action that needs the user's explicit permission, whatever its default: skip it, continue with everything independent of it, and list it for the return. While busy, call no tool that opens an approval prompt (an environment update, a credential form, a permission-gated action), because an unanswered prompt blocks the work and proceeding would spend authority the user never gave.
-4. Never reach a denial, or an action the user's rules refuse, another way: park and report it. Work around other blockers where a safe path exists; otherwise stop the blocked work, list it and continue the rest.
-5. Put each default, parked action and blocker in the task list as it happens, creating the list if the work has none; the final report gathers them: defaults with the alternative, parked actions and blockers.
-
-The mode lasts until the user writes a message that is not a reply to a notification, or says they are back or no longer busy; a short "ok" counts as back. Then ask every parked question through the host's native question tool, one decision at a time, per the Asking rules.
 `
     },
     {
@@ -53167,27 +53139,6 @@ Also capture a resize, the help view, the error view, each menu or dialog open a
 Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text, each message to the user included, is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Before you write documentation, read what a person wrote in the same project, or the user's own messages when there is none, and take its words, tone and length as your model; text an agent wrote is no model. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Do the same thing the same way everywhere, so that when two things differ, the difference means something. Before adding something (a name, a command, a control, a sentence, a pattern), look at how the repository already does it and do it that way. When that way is bad, change it everywhere or keep it; two ways of doing one thing is never the result.
-`
-    },
-    {
-      path: "delivery/skills/user-busy/SKILL.md",
-      content: `---
-# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/user-busy/SKILL.md; edit the source and rebuild.
-name: user-busy
-description: "Use when the user says they are away, unavailable or busy, or asks not to be interrupted or asked questions. Keeps authorized work moving without questions: settles each decision on the recommended default, parks actions that need their approval, and records every default, parked action and blocker for their return."
----
-
-# User busy
-
-A question to an absent user blocks the work and gains nothing, so ask nothing (no question tool call) and keep the work moving. The host's and the user's rules still apply; this mode adds no authority.
-
-1. On entry, tell the user in the final message of that turn that you will ask every pending question when they say they are back or no longer busy.
-2. Settle a decision you would have asked on the recommended default and record it in your notes, so the user can revisit it at the least rework.
-3. Park every action that needs the user's explicit permission, whatever its default: skip it, continue with everything independent of it, and list it for the return. While busy, call no tool that opens an approval prompt (an environment update, a credential form, a permission-gated action), because an unanswered prompt blocks the work and proceeding would spend authority the user never gave.
-4. Never reach a denial, or an action the user's rules refuse, another way: park and report it. Work around other blockers where a safe path exists; otherwise stop the blocked work, list it and continue the rest.
-5. Put each default, parked action and blocker in the task list as it happens, creating the list if the work has none; the final report gathers them: defaults with the alternative, parked actions and blockers.
-
-The mode lasts until the user writes a message that is not a reply to a notification, or says they are back or no longer busy; a short "ok" counts as back. Then ask every parked question through the host's native question tool, one decision at a time.
 `
     },
     {

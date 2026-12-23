@@ -168,19 +168,19 @@ describe("a built output that drifts from its sources fails the check", () => {
       await Effect.runPromise(verifyPiDistribution(root))
       const skills = join(root, PI_DIST, "skills")
       await rm(join(skills, "gpt-6/hillclimb/SKILL.md"))
-      await mkdir(dirname(join(root, PI_DIST, "guidance/kimi-k3.1/user-busy/SKILL.md")), {
+      await mkdir(dirname(join(root, PI_DIST, "guidance/kimi-k3.1/babysit/SKILL.md")), {
         recursive: true,
       })
       await rename(
-        join(skills, "kimi-k3.1/user-busy/SKILL.md"),
-        join(root, PI_DIST, "guidance/kimi-k3.1/user-busy/SKILL.md"),
+        join(skills, "kimi-k3.1/babysit/SKILL.md"),
+        join(root, PI_DIST, "guidance/kimi-k3.1/babysit/SKILL.md"),
       )
       await Bun.write(join(skills, "gpt-6.2/dev-server/stale.md"), "old")
       expect(await problemsOf(verifyPiDistribution(root))).toEqual([
         "left over: skills/gpt-6.2/dev-server/stale.md",
-        "misplaced: guidance/kimi-k3.1/user-busy/SKILL.md (a copy of user-busy/SKILL.md)",
+        "misplaced: guidance/kimi-k3.1/babysit/SKILL.md (a copy of babysit/SKILL.md)",
         "missing: skills/gpt-6/hillclimb/SKILL.md",
-        "missing: skills/kimi-k3.1/user-busy/SKILL.md",
+        "missing: skills/kimi-k3.1/babysit/SKILL.md",
       ])
     } finally {
       await rm(root, { recursive: true, force: true })

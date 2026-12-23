@@ -143,7 +143,6 @@ describe("the approved cuts", () => {
       ["Put independent decisions in one AskUserQuestion call", "Ask alone, and first, a decision"],
       [/Ask one decision at a time/],
     )
-    states("skills/user-busy/SKILL.md", ["independent decisions together"])
   })
 
   test("a writer saves a diff file only when its brief asks, and a long command runs in the foreground", () => {

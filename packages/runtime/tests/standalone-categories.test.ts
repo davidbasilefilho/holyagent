@@ -22,10 +22,9 @@ test("the categories are design, iteration, delivery and prompting, in marketpla
     expect({ name, described: description.length > 0 }).toEqual({ name, described: true })
 })
 
-test("dev-server joins design, babysit, user-busy and version-control join delivery, instruction-writing joins prompting", () => {
+test("dev-server joins design, babysit and version-control join delivery, instruction-writing joins prompting", () => {
   expect(categoryOf("dev-server")).toBe("design")
   expect(categoryOf("babysit")).toBe("delivery")
-  expect(categoryOf("user-busy")).toBe("delivery")
   expect(categoryOf("version-control")).toBe("delivery")
   expect(categoryOf("instruction-writing")).toBe("prompting")
   expect(categoryOf("hillclimb")).toBe("iteration")
@@ -41,7 +40,7 @@ test("state-mode stays root-internal because it needs HolyAgent state", async ()
   ).toEqual({
     design: ["desktop-design", "dev-server", "mobile-design", "tui-design", "web-design"],
     iteration: ["hillclimb"],
-    delivery: ["babysit", "user-busy", "version-control"],
+    delivery: ["babysit", "version-control"],
     prompting: ["instruction-writing"],
   })
 })

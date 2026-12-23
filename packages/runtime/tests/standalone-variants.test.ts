@@ -130,11 +130,6 @@ const NEW_SKILLS: ReadonlyArray<{
     standalone: ["## Target record", "## Start and share", "## Stop", "start none of their own"],
   },
   {
-    skill: "user-busy",
-    holyagent: /Asking rules/,
-    standalone: ["# User busy", "The host's and the user's rules", "in your notes"],
-  },
-  {
     skill: "instruction-writing",
     holyagent: /\broute\b/i,
     standalone: ["# Writing instructions", "## Repository instructions"],
