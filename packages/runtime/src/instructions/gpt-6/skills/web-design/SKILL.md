@@ -13,13 +13,13 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 
 ## Web rules
 
-- Name the mode in the plan. An expressive page (marketing, editorial) is judged on point of view and composition; a task-oriented product UI is judged on familiarity and speed of use. (preference)
-- A product UI earns familiarity: one type family, motion of about 150 to 250 ms as feedback to an action plus one short entry transition when the page loads, and a modal only as a last resort. (default)
+- Name the mode in the plan. An expressive page (marketing, editorial) is judged on point of view and composition; a task-oriented product UI is judged on familiarity and speed of use. (preference) A product UI earns familiarity: one type family, motion of about 150 to 250 ms as feedback to an action plus one short entry transition when the page loads, and a modal only as a last resort. (default)
 - Every feature the brief names, motion included, is present in every variant or vision; a placeholder or a missing feature is a defect. (behavior check)
 
 ### Hero and typography
 
 - Fill the hero with what is most distinctive about the subject, then pick the form that shows it best: a headline, an image, motion, a live demo or an interaction. The stock hero (one big figure over a small caption, a row of supporting stats, a gradient accent) needs a reason to be chosen.
+- Treat the height of an expressive page as material, and let the subject decide how to spend it: an object from the subject that travels with the scroll and arrives somewhere, a step that stays in view while its result builds beside it, sections whose heights follow what they carry, or one short dense page when that serves the reader better. It is creative when the scroll tells something true about the subject, and sensible when content and the main action stay easy to reach, scrolling keeps its normal speed and direction, and reduced motion shows the same content at rest. Symptom: every section with the same height and shape, a tall empty band, or a scroll effect that would fit any product.
 - Typography is where a page gets its character. One family may carry both display and body when it suits the brief; two work if they differ plainly. Pick faces for this brief and not the ones you reach for every time, and build a clear scale on the conventions of The Elements of Typographic Style, with weights, widths and spacing set on purpose. (preference)
 - Treat headline and display type as a design element in its own right and not a transparent carrier for the words.
 
@@ -31,11 +31,11 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 - An element a few pixels off its neighbors' line is a defect unless the offset is deliberate and visible as such. Measure element boxes where a tool allows instead of trusting the eye. Symptom: a label, icon, badge or column header off its neighbors' line, or two blocks of one kind starting at different offsets.
 - Two font weights. Hierarchy comes from weight and color before size, with at most three text colors. (default)
 - The layout holds its hierarchy in grayscale before color is added. (preference)
-- Judge the design system on its quality as well as its consistency: a palette and type with a distinctive, lively character chosen for this brief, not a safe default that reads as lifeless. Every color on the page belongs to one set. Check it by listing the palette and comparing each color in the captures against it; a stray color outside the set is a defect.
+- Judge the design system on its quality as well as its consistency: a palette and type with a distinctive, lively character chosen for this brief, not a safe default that reads as lifeless, and enough colors to tell the kinds of item and their states apart, which black, white and one accent seldom do. Every color on the page belongs to one set. Check it by listing the palette and comparing each color in the captures against it; a stray color outside the set is a defect.
 - Body text measure is 65 to 75 characters, and a line never spans a wide screen. A serif body face tolerates a somewhat longer measure but wants extra leading compared with a sans. (default)
 - Set section spacing in one place and keep selector specificity flat, so a class rule and an element rule never override each other's padding or margin. Symptom: uneven or doubled gaps between sections.
 - The layout holds from phone width to desktop with no horizontal scroll or clipped content.
-- At desktop widths the layout uses the available width instead of a narrow column with large empty margins. Narrow-column check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
+- At desktop widths the layout uses the available width instead of a narrow column with large empty margins, keeps using it on a wider screen (for example 1920 px) and gives a progress bar or rule that heads the page its whole span. Narrow-column check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
 - At desktop widths the work also fills the viewport's height: no large empty band below or around the content that the design does not justify, and a product UI shows enough at once to work from, not a sparse view. Density check: at a desktop viewport of 1440 by 900, measure where the content ends against the viewport height and report an empty band or a sparse view that the design does not justify.
 
 ### Actions and hierarchy
@@ -45,8 +45,8 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 - Destructive actions are confirmed or undoable. (behavior check)
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, so a choice that fits one press takes no dropdown. A sort button cycles ascending, descending and off.
 - A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
-- An item with a dropdown menu also opens its actions as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
+- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. A field that takes commands or known values suggests them as the person types. Symptom: a daily action two menus deep, a confirmation on a harmless change.
+- An item with actions of its own (in a dropdown menu, a bar or a panel) also opens them as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
 - The context menu is an alternative route and never the only one: the visible trigger and the keyboard still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
 
 ### Semantics and input

@@ -1914,7 +1914,7 @@ describe("agents", () => {
 
   test("the platform design skills carry the design directives that the visual roles no longer embed", () => {
     const core = [
-      "ask the user through the host's question tool before planning when you have it",
+      "take the likeliest reading, state it at the top of your plan and build on it",
       "Let the subject supply the look",
       "accept visual risk when it earns its place",
       "settle the palette (a small named set, each color with a role)",
