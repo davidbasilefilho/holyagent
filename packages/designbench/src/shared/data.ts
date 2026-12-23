@@ -144,6 +144,14 @@ export interface RunTokens {
   readonly cacheRead: number
 }
 
+/** What each kind of token of a run costs at API prices, in dollars; together, the run's cost. */
+export interface RunTokenCosts {
+  readonly input: number
+  readonly cacheRead: number
+  readonly cacheWrite: number
+  readonly output: number
+}
+
 /** One run of a round: a condition's session and what capture and the judge made of it. */
 export interface RunRow {
   readonly id: string
@@ -158,6 +166,11 @@ export interface RunRow {
   /** The session's turns: the sum its `metrics.json` gives, else the manifest's count. */
   readonly turns: number
   readonly tokens: RunTokens
+  /**
+   * The cost of each kind of token; `null` for a run with no measurements, or whose recorded cost
+   * the price table does not explain.
+   */
+  readonly tokenCosts: RunTokenCosts | null
   /** The session's measurements; `null` for a run recorded before `metrics.json` existed. */
   readonly metrics: RunMetrics | null
   /**
@@ -247,3 +260,6 @@ export const DATA_FILES = {
   judgeScores: "/data/judge-scores.json",
   judgeNotes: "/data/judge-notes.json",
 } as const
+
+/** The static file that names the published build, written anew on every build. */
+export const VERSION_URL = "/data/version.json"

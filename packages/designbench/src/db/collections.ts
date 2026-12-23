@@ -18,7 +18,7 @@ export type Persistence = Parameters<typeof persistedCollectionOptions>[0]["pers
  * The version of the persisted rows' shape. A bump drops the cache and refetches it from the
  * server.
  */
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 /**
  * How long the browser waits for the network before it renders restored rows. Zero renders them as
@@ -47,11 +47,16 @@ const staticOptions = <T extends { readonly id: string }>(
   })
 
 /** Wraps a collection's sync options in SQLite persistence when the browser offers it. */
-const withPersistence = <O extends object>(options: O, persistence: Persistence | undefined) =>
+const withPersistence = <O extends { readonly id?: string }>(
+  options: O,
+  persistence: Persistence | undefined,
+) =>
   persistence === undefined
-    ? options
+    ? // A page that moves off a failed cache holds both kinds for a moment, and a live query tells
+      // two collections apart by their id.
+      { ...options, id: `${options.id}-in-memory` }
     : persistedCollectionOptions({
-        ...(options as Parameters<typeof persistedCollectionOptions>[0]),
+        ...(options as unknown as Parameters<typeof persistedCollectionOptions>[0]),
         persistence,
         schemaVersion: SCHEMA_VERSION,
         initialRender: RESTORED_FIRST,

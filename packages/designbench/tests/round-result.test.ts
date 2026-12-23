@@ -130,8 +130,9 @@ describe("how each run went", () => {
       "Wakes",
       "Subagents",
       "Idle time",
+      "Input tokens",
       "Output tokens",
-      "Cache creation tokens",
+      "Cache write tokens",
       "Cache read tokens",
     ])
       expect(html).toContain(label)

@@ -49,6 +49,8 @@ export const createApiClient = (
     const response = await request(path, {
       method,
       credentials: "same-origin",
+      // A write still goes out when the page reloads or closes right after it.
+      keepalive: method !== "GET",
       headers: body === undefined ? {} : { "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })

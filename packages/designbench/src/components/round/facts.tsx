@@ -23,6 +23,16 @@ const timed = (seconds: number | null | undefined): string =>
 
 const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? "" : "s"}`
 
+/** A count of tokens with what it costs, or with a note that its cost was not recorded. */
+const spent = (tokens: number, cost: number | undefined): string =>
+  `${formatTokens(tokens)}, ${
+    cost === undefined
+      ? `cost ${NOT_RECORDED}`
+      : cost > 0 && cost < 0.005
+        ? "under $0.01"
+        : formatCost(cost)
+  }`
+
 const FACTS: ReadonlyArray<Fact> = [
   [
     "Session",
@@ -83,9 +93,10 @@ const FACTS: ReadonlyArray<Fact> = [
     "Permission denials",
     (run) => measured(run, ({ denials }) => (denials === 0 ? "none" : String(denials))),
   ],
-  ["Output tokens", (run) => formatTokens(run.tokens.output)],
-  ["Cache creation tokens", (run) => formatTokens(run.tokens.cacheCreation)],
-  ["Cache read tokens", (run) => formatTokens(run.tokens.cacheRead)],
+  ["Input tokens", (run) => spent(run.tokens.input, run.tokenCosts?.input)],
+  ["Cache read tokens", (run) => spent(run.tokens.cacheRead, run.tokenCosts?.cacheRead)],
+  ["Cache write tokens", (run) => spent(run.tokens.cacheCreation, run.tokenCosts?.cacheWrite)],
+  ["Output tokens", (run) => spent(run.tokens.output, run.tokenCosts?.output)],
   ["API-equivalent cost", (run) => formatCost(run.costUsd)],
   [
     "Cost by role",
@@ -118,7 +129,7 @@ const FACTS: ReadonlyArray<Fact> = [
  * API's rates, never an amount that was paid.
  */
 const COST_NOTE =
-  "API-equivalent cost is what the tokens would cost at API prices, not what was paid. Wall time is the whole session; the main agent's active time and its waiting for agents add up to it, and turns, active time and waiting are summed over every resume."
+  "API-equivalent cost is what the tokens would cost at API prices, not what was paid, and the four kinds of token add up to it. Input is the part of the prompts that was neither read from the cache nor written to it. Wall time is the whole session; the main agent's active time and its waiting for agents add up to it, and turns, active time and waiting are summed over every resume."
 
 /**
  * How each condition's session ran, side by side. A round that ran the Sonnet-builder arm shows it

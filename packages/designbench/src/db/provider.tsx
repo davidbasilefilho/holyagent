@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { QueryClientProvider } from "@tanstack/react-query"
-import { createContext, Suspense, use, useContext, useEffect } from "react"
+import { createContext, Suspense, use, useContext, useEffect, useState } from "react"
 import type { ReactNode } from "react"
 
 import type { Db } from "./boot.ts"
@@ -18,10 +18,16 @@ export const useDb = (): Db => {
 
 /**
  * Reads the opened database, suspending until it is open, shares it with the pages below and keeps
- * the evaluators' collections live for every viewer.
+ * the evaluators' collections live for every viewer. When the browser's cache fails later, the
+ * pages go on with a database that reads the network alone.
  */
 function Opened({ children }: { readonly children: ReactNode }) {
-  const db = use(loadDb())
+  const opened = use(loadDb())
+  const [db, setDb] = useState(opened)
+  useEffect(() => {
+    const follow = async () => setDb(await opened.replacement)
+    void follow()
+  }, [opened])
   useEffect(() => startLiveUpdates(db.collections), [db])
   return (
     <DbContext value={db}>
