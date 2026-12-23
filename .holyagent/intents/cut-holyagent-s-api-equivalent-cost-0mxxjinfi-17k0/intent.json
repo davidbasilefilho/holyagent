@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "web-6 judged blind with both repeats: holyagent mean 741 at about $12.54, baseline mean 727 at about $9.85, so the score gap is noise and the cost is higher. PR #441 (green, held) is being measured in round web-7: its first run cost $9.60 with 61 captures; the second is running. Next: judge web-7 blind, merge #441 into dev only if the score does not drop, export web-5 to web-7, finish the session audit.",
+  "status": "#441 merged into dev after round web-7 (HolyAgent 842 at $10.87, baseline 824 at $9.85, two runs each). PR #442 (dialog focus, toasts, placing mode, hover check by kind) is held for round web-8, now running. PR #443 records web-5 to web-7 and merges when green. Next: judge web-8 blind at a fixed hour, merge #442 only if the score does not drop, finish the session audit, then the release PR, which needs the maintainer.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
