@@ -40,6 +40,23 @@ describe("reading a session", () => {
     expect(parseSession(init + resumed(80) + resumed(3) + resumed(2)).turns).toBe(85)
   })
 
+  test("a session that lists its tools gives what it could reach", () => {
+    const start = line({
+      type: "system",
+      subtype: "init",
+      tools: ["Bash", "Read"],
+      mcp_servers: [{ name: "docs", status: "connected" }],
+      permissionMode: "dontAsk",
+      sandbox_enabled: true,
+    })
+    expect(parseSession(start + success).loaded?.access).toEqual({
+      tools: ["Bash", "Read"],
+      mcpServers: ["docs"],
+      permissionMode: "dontAsk",
+      sandbox: true,
+    })
+  })
+
   test("a completed session gives its load, turns, tokens and cost", () => {
     const summary = parseSession(`not json\n${init}${line({ type: "assistant" })}${success}`)
     expect(summary.loaded).toEqual({

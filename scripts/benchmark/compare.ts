@@ -9,7 +9,7 @@ import { BenchmarkFile, BenchmarkUsage } from "./errors.ts"
 import { decodeMetrics } from "./metrics.ts"
 import type { Metrics } from "./metrics.ts"
 import { MAX_SCORE } from "./rubrics/web-v1.ts"
-import type { CaptureReport, Condition, Manifest, RunTelemetry, Tokens } from "./schema.ts"
+import type { Access, CaptureReport, Condition, Manifest, RunTelemetry, Tokens } from "./schema.ts"
 import {
   accessibilityCounts,
   accessibilityScans,
@@ -708,12 +708,55 @@ const runTable = (round: RoundRecord) => {
 }
 
 /**
+ * Each way the runs of a round could not reach the same things: a tool or an MCP server that some
+ * runs had and others lacked, or another permission mode or sandbox. Such a difference can decide a
+ * score by itself, so it is said beside the result. A round with a run that did not record its
+ * access says so instead, because nothing then shows that the runs were equal.
+ */
+const accessNotes = (round: RoundRecord) => {
+  const runs = round.runs.map((run) => ({
+    name: columnName(round, run),
+    access: run.manifest.loaded?.access,
+  }))
+  if (runs.every((run) => run.access === undefined)) return []
+  const unknown = runs.filter((run) => run.access === undefined).map((run) => run.name)
+  const known = runs.flatMap(({ name, access }) => (access === undefined ? [] : [{ name, access }]))
+  const lacking = (kind: string, of: (access: Access) => ReadonlyArray<string>) =>
+    [...new Set(known.flatMap(({ access }) => of(access)))].sort().flatMap((item) => {
+      const without = known.filter(({ access }) => !of(access).includes(item))
+      return without.length === 0
+        ? []
+        : [
+            `Unequal access: ${without.map(({ name }) => name).join(", ")} had no ${kind} ${item}, which the other runs had.`,
+          ]
+    })
+  const differing = (what: string, of: (access: Access) => string) =>
+    new Set(known.map(({ access }) => of(access))).size < 2
+      ? []
+      : [
+          `Unequal access: the ${what} differed (${known.map(({ name, access }) => `${name} ${of(access)}`).join(", ")}).`,
+        ]
+  return [
+    ...(unknown.length === 0
+      ? []
+      : [`Access not recorded for ${unknown.join(", ")}, so equal access is unproven.`]),
+    ...lacking("tool", (access) => access.tools),
+    ...lacking("MCP server", (access) => access.mcpServers),
+    ...differing("permission mode", (access) => access.permissionMode ?? NOT_RECORDED),
+    ...differing("sandbox", (access) =>
+      access.sandbox === undefined ? NOT_RECORDED : access.sandbox ? "on" : "off",
+    ),
+  ]
+}
+
+/**
  * The facts of a round that a table cell cannot carry: why it is invalid, a timeout, a missing
  * vision.
  */
 const roundNotes = (round: RoundRecord) => {
   const notes: Array<string> = []
   if (round.invalid !== undefined) notes.push(`Invalid: ${round.invalid}`)
+  notes.push(...accessNotes(round))
   for (const run of round.runs) {
     const name = columnName(round, run)
     const { manifest } = run
@@ -821,17 +864,6 @@ export const renderComparison = (rounds: ReadonlyArray<RoundRecord>) =>
     .join("\n")
     .trimEnd()
     .concat("\n")
-
-/**
- * Reads the committed rounds and writes their comparison to `file`, replacing it. Gives the number
- * of rounds compared.
- */
-export const writeComparison = (roundsDirectory: string, file: string) =>
-  Effect.gen(function* () {
-    const rounds = yield* readRounds(roundsDirectory)
-    yield* writeText(file, renderComparison(rounds))
-    return rounds.length
-  })
 
 /**
  * The `compare` command: `compare [--rounds <folder>] [--to <file>]`. It writes the comparison of

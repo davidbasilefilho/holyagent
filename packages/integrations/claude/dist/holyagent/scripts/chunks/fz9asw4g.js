@@ -168,7 +168,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./g3efe4pa.js";
+} from "./92a8xbz6.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -196,7 +196,7 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./qf6wpw9m.js";
+} from "./2dkgshf6.js";
 import {
   isBun,
   parseToml,
@@ -216,7 +216,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./685g7fvk.js";
+} from "./h2yeathr.js";
 import {
   SetupFailure,
   errorMessage
@@ -225,7 +225,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./z0a28q92.js";
+} from "./srty0gsj.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -264,7 +264,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./xhj0kdhs.js";
+} from "./dy9dbxdc.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -10244,7 +10244,7 @@ class Streamed {
 
 import { join as join29 } from "path";
 
-var loadSettings = () => promise(() => import("./99nrkaj1.js"));
+var loadSettings = () => promise(() => import("./ewmfajj7.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10496,7 +10496,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./cp4hqzad.js"));
+var setupCommands = () => promise(() => import("./w0qk632b.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
