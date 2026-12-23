@@ -1,0 +1,53 @@
+.home {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: clamp(40px, 12vh, 120px) 24px;
+  font-size: 18px;
+  line-height: 28px;
+}
+
+.home h1 {
+  margin: 0 0 8px;
+  font-size: 64px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.home p {
+  margin: 0 0 40px;
+  color: #555;
+}
+
+.home ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home li {
+  display: grid;
+  padding: 14px 0;
+}
+
+.home a {
+  width: fit-content;
+  color: inherit;
+  font-size: 24px;
+  line-height: 32px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+
+.home a:hover {
+  text-decoration-thickness: 3px;
+}
+
+.home a:focus-visible {
+  outline: 3px solid currentcolor;
+  outline-offset: 4px;
+}
+
+.home span {
+  color: #555;
+}
