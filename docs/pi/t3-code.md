@@ -1,260 +1,274 @@
-# T3 Code: HolyAgent’s supported interface
+# Using HolyAgent in T3 Code
 
-**Status: built for 0.3.0, except the macOS permission walkthrough for computer use and the adapter for rpiv tools that need `custom()`; the specifics still to verify are in [To verify](#to-verify).** What the code does under T3 Code: the extension detects a T3 session, keeps only the T3 tools HolyAgent uses active, blocks a call to any other T3 tool, and warns when the thread is below Full access ([T3's tools](#t3s-tools-kept-and-deactivated), [Full access](#full-access-is-required)); `holyagent setup` writes T3's settings through an interactive screen with flags ([T3 settings](#t3-settings-written-by-setup), [the setup screen](#the-setup-screen-and-its-flags)); and a replay of synthesized T3 traffic tests it ([Tests](#tests)). HolyAgent 0.2.x supports Claude Code only. This page records what the maintainer decided for T3 Code as the primary interface of the Pi integration, with the research it rests on. Where a section says "decided" or "will" without a "built" note, check [the Pi status table](README.md#what-ships-now-and-what-is-planned).
+[T3 Code](https://github.com/pingdotgg/t3code) is the app you work in when HolyAgent runs on Pi. You open threads there, answer questions, watch the browser and review the diff, while Pi does the work behind it. This page explains how the two fit together, what setup changes in T3 Code, and what does not work yet.
 
-The maintainer's words: "also I want holyagent pi to be compatible with t3 code", in scope "In 0.3.0"; then "t3code shall be the primary interface for the pi integration, so we will deeply integrate with it. that means we can rely on its integrated browser, computer use, as well as enable anything beneficial we can from it globally or locally".
+To install, follow the [quickstart](../guide/usage.md#install), or the [migration guide](../guide/usage.md#migrate-to-t3-code) if you used Pi on its own. Then remember three things:
 
-The research read T3 Code's documentation and pull requests on 2026-11-07. Several T3 source files were read through mirrors rather than upstream `main`; those links are labelled "third-party", and so are the third-party packages. T3's Pi provider is Early Access, so details change: the T3 release must be checked before a detail is relied on ([To verify](#to-verify)). "Inference:" marks a conclusion drawn here, not a stated fact. For the maintained standalone Claude integration, see [Claude Code](../install/claude-code.md).
+1. **Give the thread Full access.** Anything less makes every tool call ask you first ([why](#full-access-is-required)).
+2. **Ask the root for its task list.** T3 Code does not show Pi's live one.
+3. **Trust the folder** you work in, or Pi skips the project's own extensions, skills and MCP servers ([configuration.md](configuration.md#project-trust)).
 
-## The decisions
-
-| Area                  | Decision                                                                                                                                                                               | Detail                                                                    |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Primary interface     | T3 Code is the supported interface for the Pi integration. HolyAgent relies on T3 features instead of rebuilding them.                                                                 | [Primary interface](#the-primary-interface)                               |
-| How T3 runs Pi        | `pi --mode rpc` on the user's own Pi 0.80.5 or newer, enabled in T3 Settings. The Pi 1.x the lockfile resolves satisfies the floor. HolyAgent sets no launch args for mode or session. | [How T3 runs Pi](#how-t3-runs-pi)                                         |
-| Dialogs and UI        | T3 renders Pi’s synchronous questions. The native todo panel and asynchronous Pi questions are not supported ([details](#dialogs-and-status-only)).                                    | [Dialogs and status](#dialogs-and-status-only)                            |
-| Approval              | HolyAgent threads run in T3's Full access mode. The docs say so, and HolyAgent's extension warns in Supervised and Auto-accept edits; setup writes no access mode.                     | [Full access](#full-access-is-required)                                   |
-| Specialists           | They report through `@tintinweb/pi-subagents`' own new-turn trigger, not T3's `delegate_task`. A synthesized fixture documents the assumed behavior; it is not a regression test.      | [Specialists and completion notices](#specialists-and-completion-notices) |
-| T3's MCP tools        | Keep `html_render`, `html_preview`, `preview_*`, `t3_preview_*` and `device_*`. Deactivate every other `mcp__t3-code__` tool with `pi.setActiveTools`.                                 | [T3's tools](#t3s-tools-kept-and-deactivated)                             |
-| Browser               | T3's integrated browser through the named `preview_*` tools, pinned in the fixed tool set.                                                                                             | [Browser](#browser)                                                       |
-| Computer use          | Official Cua Driver over local MCP for graphical visual specialists only.                                                                                                              | [Computer use](#computer-use-through-cua-driver)                          |
-| Devices               | T3's `device_*` tools are kept, and device access is enabled where the host supports it. Whether Pi reaches `device_*` is verified during implementation.                              | [Devices](#devices)                                                       |
-| T3 settings           | Setup writes the beneficial T3 settings into T3's `settings.json` with an undo, and doctor reports them.                                                                               | [T3 settings](#t3-settings-written-by-setup)                              |
-| Relied on as they are | T3's pickers, checkpoints, skills menu, worktrees, terminal, diff and PR flow.                                                                                                         | [Relied on](#relied-on-as-they-are)                                       |
-| Tests                 | Synthesized `pi --mode rpc` fixtures, replayed inside the existing CI jobs.                                                                                                            | [Tests](#tests)                                                           |
-
-## The primary interface
-
-T3 Code is the supported interface for HolyAgent’s Pi backend. Start with the [quickstart](../guide/usage.md#install) or [migration guide](../guide/usage.md#migrate-to-t3-code). HolyAgent uses Pi as its backend and relies on T3 Code's browser, dialogs, pickers and worktrees.
-
-## How T3 runs Pi
-
-Sourced from T3's [Pi provider page](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-pi.md) and [PR #7211](https://github.com/pingdotgg/t3code/pull/7211) (merged 2026-09-10; the PR marks the provider "Early Access"):
-
-- T3 Code (`pingdotgg/t3code`, MIT) lists Pi as a built-in provider next to Codex, Claude, Cursor, Grok, OpenCode, Antigravity and fx ([FAQ](https://github.com/pingdotgg/t3code/blob/main/docs/user/faq.md)). Pi is off by default and is enabled in T3 Settings.
-- T3 runs the user's own `pi` install, so Pi's models, authentication, extensions, skills and context files carry over. It needs Pi 0.80.5 or newer; HolyAgent develops against Pi 1.x ([installation.md](installation.md#the-pin)), which satisfies the floor.
-- The protocol is `pi --mode rpc` over stdio JSONL. T3 rejects launch args that change the mode or pick a session. Pi's own [RPC](https://pi.dev/docs/latest/rpc) and [extension UI](https://pi.dev/docs/latest/rpc-extension-ui) docs describe the same protocol.
-- T3 injects its own MCP bridge extension into Pi, started as `pi --mode rpc --extension <t3 mcp extension>` with `T3_MCP_URL` and `T3_MCP_BEARER_TOKEN`; it routes calls to `http://127.0.0.1:<port>/mcp` with a per-session credential ([orchestrator-mcp-server.md](https://github.com/pingdotgg/t3code/blob/main/docs/orchestration-v2/orchestrator-mcp-server.md), "Pi V2"). Pi does not need `builtin:mcp` to reach these tools. Pi's own project MCP servers are separate, and untrusted folders skip them; T3's `mcp.json` entries override Pi's native MCP registrations (research of 2026-11-07, from T3's docs).
-- Pi keeps its own discovery: user extensions and skills load from `~/.pi` (or `PI_CODING_AGENT_DIR`), and project `.pi/` extensions, skills and MCP load only after the folder is trusted ([configuration.md](configuration.md#project-trust)). A Pi instance in T3 can set the binary path, environment variables and launch args.
-
-**What HolyAgent does under RPC mode.** Its extension sees `ctx.mode` as `"rpc"` and `ctx.hasUI` as true, and sets no launch args for mode or session. It already has to work in RPC mode for its own children ([extensions.md](extensions.md#the-holyagent-package)). Because `hasUI` is true for any RPC client, it grants the root the native `holyagent_*` tools by default only when the T3 variables name T3 Code as the host; other RPC automation needs `--holyagent-native-root` ([../guide/native-tools.md](../guide/native-tools.md#who-gets-the-native-tools)).
-
-## Dialogs and status only
-
-HolyAgent uses T3’s native interface through Pi’s RPC extension UI. It does not embed a terminal interface in T3.
-
-| Pi call                                | Where T3 shows it | Source                                                                      |
-| -------------------------------------- | ----------------- | --------------------------------------------------------------------------- |
-| `select`, `confirm`, `input`, `editor` | T3's composer     | [rpc-extension-ui](https://pi.dev/docs/latest/rpc-extension-ui), T3 Pi page |
-| `notify`                               | The work log      | same                                                                        |
-| `setStatus`                            | Near the composer | same                                                                        |
-
-The T3 Code 0.1.12 web client was exercised locally with Pi 1.5.0 and the 2.15.0 extensions that were pinned then (the pin is now 2.16.0, exercised in the paragraph after the list). The client and tools were real. A local deterministic provider supplied the tool inputs, so this does not verify a live model or provider account.
-
-- **Synchronous questions work.** `@juicesharp/rpiv-ask-user-question` uses the RPC dialog in T3. Reopening the client while the question was pending and submitting a choice returned that choice once to the same Pi turn. **Stop generation** dismissed a second pending question without submitting a choice. This stops the whole turn, not just the question.
-- **The todo tool works, but its list is not rendered.** `@juicesharp/rpiv-todo` created a task and returned it to Pi. Its `setWidget` panel did not appear in T3. The [Pi adapter capabilities](https://github.com/pingdotgg/t3code/blob/v0.1.12/packages/provider-pi/src/server/adapter.ts#L159-L164) do not advertise a todo list, and the [adapter's widget handler](https://github.com/pingdotgg/t3code/blob/v0.1.12/packages/provider-pi/src/server/adapter.ts#L1838-L1857) only handles the subagent widget.
-- **Pi does not have a native asynchronous question in this T3 release.** The adapter handles Pi’s `select`, `confirm`, `input` and `editor` as dialog requests. The subagent widget reports background work, not questions. A status message or a notification cannot collect an answer and is not a substitute.
-
-The official [T3 Code 0.1.13](https://github.com/pingdotgg/t3code/releases/tag/v0.1.13) server and [Pi 1.7.0](https://github.com/earendil-works/pi/releases/tag/v1.7.0) also passed local RPC runs with the published HolyAgent build `gd653c0d` and both question and todo extensions at `2.16.0`. On each of the OpenAI Codex and Kimi routes, a loopback provider drove a successful synchronous question and todo call. Neither run exposed a native asynchronous question or projected a task into T3's Tasks pane. These runs exercised real client and extension code, but did not sign in to either provider or test request conversion.
+T3 Code can also run Claude Code. That is a different route, described in [Claude Code](../install/claude-code.md).
 
 ## Full access is required
 
-The maintainer's words: "Require Full access". HolyAgent threads in T3 run in T3's Full access mode, consistent with full access as the default ([auto-mode.md](auto-mode.md)).
+T3 Code has three access modes for a Pi thread: Supervised, Auto-accept edits and Full access. There is no "Auto" mode. Pick Full access in the composer.
 
-- **How T3 applies modes (sourced):** Supervised, Auto-accept edits and Full access are applied through Pi's blocking tool hook; extension tools prompt in Supervised and Auto-accept edits; changing the mode restarts the Pi session and resumes it; there is no "Auto" mode for Pi.
-- **Why not the other modes (inference):** HolyAgent's extension tools and codemode would prompt on every call, and background specialists' tool calls could stall waiting on a human.
-- **What HolyAgent does (built, `packages/integrations/pi/src/t3.ts`):** a session counts as a T3 session when Pi runs in RPC mode and T3's bridge set `T3_PI_RUNTIME_MODE` or `T3_MCP_URL`. The mode is the value of `T3_PI_RUNTIME_MODE` (`approval-required`, `auto-accept-edits` or `full-access`); an unset mode counts as Full access, as in T3's bridge. Below Full access the extension sets the `holyagent` status near the composer and delivers one notice with the next run (T3 drops a notification outside a turn), both telling you to switch the thread to Full access, after which T3 restarts the session. The warning is the only enforcement: the thread keeps running, and `holyagent setup` writes no access mode. Pi's own launch of `pi` outside T3 has no such mode and no warning.
+In the other two, T3 asks you to approve the calls of every extension tool. HolyAgent's tools and codemode are extension tools, and a specialist in the background could wait for an answer you never see.
 
-## Specialists and completion notices
+**If a thread is below Full access**, HolyAgent shows a status near the composer and a notice on the next run. It does not stop you, and setup never changes the mode. When you switch, T3 restarts the session and continues it.
 
-The maintainer's words: "pi's stuff". Specialists and workflows run through `@tintinweb/pi-subagents` ([orchestration.md](orchestration.md#decision-for-030)), and its own new-turn trigger reports each completion to the root. T3's `delegate_task` is not used, and the tool is deactivated ([next section](#t3s-tools-kept-and-deactivated)).
+T3 passes the mode in `T3_PI_RUNTIME_MODE`, as `approval-required`, `auto-accept-edits` or `full-access`. An unset one counts as Full access. HolyAgent knows it is in T3 Code when Pi runs in RPC mode and that variable or `T3_MCP_URL` is set.
 
-- **Why it needs a check (inference):** T3 treats a turn as done on Pi's `agent_settled`, so a completion notice from detached work that arrives afterwards may not appear as a turn. T3 does handle detached compaction at settlement. This needs a real test.
-- **The test:** a synthesized fixture of T3's RPC traffic documents that a completion notice arriving after `agent_settled` starts a new root turn. It is not a regression test, because it needs `@tintinweb/pi-subagents` and T3 Code, which the tests do not run ([Tests](#tests), [development.md](../maintain/development.md#re-recording-the-pi-fixtures)). What HolyAgent does if T3 behaves otherwise is not decided.
-- **What T3 would give instead (sourced):** `delegate_task` creates T3 child threads, which are durable, while Pi's example `subagent` extension shows as progress cards only and its children cannot be resumed. Inference: HolyAgent's specialists would appear like those cards if they work like that extension. Choosing `delegate_task` would couple HolyAgent to T3, which the maintainer did not choose.
+## Dialogs and status only
 
-## T3's tools: kept and deactivated
+HolyAgent talks to you through the few things T3 Code shows for Pi ([Pi's documentation](https://pi.dev/docs/latest/rpc-extension-ui)):
 
-T3's bridge declares tools under `mcp__t3-code__`. It also registers `mcp__t3_code__` aliases for compatibility. The aliases have no separate model schemas, and the bridge can route an alias to the active public name. HolyAgent checks both spellings. See the [T3 Code 0.1.12 bridge](https://github.com/pingdotgg/t3code/blob/v0.1.12/packages/provider-pi/src/server/mcpExtensionSource.ts#L396-L536).
+| Pi call                                | Where you see it  |
+| -------------------------------------- | ----------------- |
+| `select`, `confirm`, `input`, `editor` | In the composer   |
+| `notify`                               | In the work log   |
+| `setStatus`                            | Near the composer |
 
-| Tool                                                                                                                                                                                                                                                 | Decision   | Why                                                                                                                                                                                                                                            |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `html_render`, `html_preview`                                                                                                                                                                                                                        | Keep       | HolyAgent's visual route for the root ([html-renders](https://github.com/pingdotgg/t3code/blob/main/docs/user/html-renders.md))                                                                                                                |
-| `preview_*`, the integrated browser, and `t3_preview_*` (`t3_preview_list`, `t3_preview_close`)                                                                                                                                                      | Keep       | The visual specialists' browser ([Browser](#browser))                                                                                                                                                                                          |
-| `device_*` (`device_list`, `device_open`, `device_screenshot`, `device_close`)                                                                                                                                                                       | Keep       | HolyAgent's device access for simulators and emulators ([Devices](#devices))                                                                                                                                                                   |
-| `orchestrator_capabilities`, `delegate_task`, `task_status`, `task_cancel`                                                                                                                                                                           | Deactivate | They duplicate `@tintinweb/pi-subagents`                                                                                                                                                                                                       |
-| `create_threads`, `t3_thread_launch`, `t3_thread_list`, `t3_thread_read`, `t3_thread_update`, `t3_thread_send`, `t3_thread_wait`, `t3_thread_interrupt` (the `t3_thread_*` family), `schedule_task`, `list_scheduled_tasks`, `delete_scheduled_task` | Deactivate | They are outside HolyAgent's flow; T3's scheduled tasks stay usable from T3's UI, which needs no agent tool                                                                                                                                    |
-| `t3_pending_request`                                                                                                                                                                                                                                 | Deactivate | It manages existing pending requests, defaulting to the current thread. It does not ask the user or approve permissions. [T3 toolkit](https://github.com/pingdotgg/t3code/blob/v0.1.12/apps/server/src/mcp/toolkits/thread/tools.ts#L129-L147) |
-| Any other `mcp__t3-code__` tool outside the kept families (the research also saw `t3_thread_search` and PR watch and worktree tools in [PR #15219](https://github.com/pingdotgg/t3code/pull/15219), third-party mirror)                              | Deactivate | Same rule: HolyAgent keeps the families above and removes the rest. The doc names `OrchestratorToolkit` as the authoritative list, and the research read it only in part                                                                       |
+- **Questions work.** You can close and reopen the app while one is open, and your answer arrives once. **Stop generation** dismisses it without an answer, and stops the whole turn.
+- **The task list is not shown.** The `todo` tool works, but its panel does not appear, because T3's Pi adapter shows only the sub-agent widget ([capabilities](https://github.com/pingdotgg/t3code/blob/v0.1.12/packages/provider-pi/src/server/adapter.ts#L159-L164), [widget handler](https://github.com/pingdotgg/t3code/blob/v0.1.12/packages/provider-pi/src/server/adapter.ts#L1838-L1857)).
+- **A question always holds the turn.** Pi has no question in T3 Code that waits while the work goes on.
 
-**Mechanism.** Pi's `pi.getAllTools()`, `pi.getActiveTools()` and `pi.setActiveTools(names)` work on any tool, including ones another extension registered; `setActiveTools` ignores unknown and `hidden` tools, and Pi has no `unregisterTool` ([extensions](https://pi.dev/docs/latest/extensions)). Built (`isDeactivatedT3Tool` in `packages/core/src/pi/tools.ts`, the glue in `packages/integrations/pi/src/extension.ts`): the extension calls `pi.setActiveTools` with the registered T3 tools outside the kept families removed, under either spelling of the server name (`mcp__t3-code__` and `mcp__t3_code__`), so only the kept T3 families (`html_render`, `html_preview`, `preview_*`, `t3_preview_*` and `device_*`) stay. It applies to the root's tools only; a specialist's tools are the `tools:` line of its agent file.
-
-- HolyAgent removes deactivated tools at session start, before an agent run, when returning to a branch of the conversation, and after Tool Search. In the released `g8e82bec` build, a search could activate a disabled tool within a turn and advertise its schema on the next request. Filtering Pi's final tool declarations also covers tool state restored from an earlier turn.
-- Tool Search still loads allowed tools. Its built-in search receipt omits blocked matches, although Pi ranks and limits the matches before HolyAgent sees them. Pi retains registry entries for other extensions' tools, so Code Mode can still list a blocked name. The `tool_call` gate refuses it before execution, including nested calls.
-- **There is no T3 setting for this.** The research found none for Pi: issue [#4150](https://github.com/pingdotgg/t3code/issues/4150) asks for a browser-MCP toggle and says none exists, and its workarounds are for Codex and Claude only. A Pi launch-arg route (`--tools` as a strict allowlist, per a third-party source) would drop Pi's own tools too and was not verified.
-- **Resume and restart.** Pi can replay the saved active tool set. The filter runs at session start and removes disabled declarations again before making a provider request.
-- **Residue (to verify):** disabled tools may still leave a small orchestration-instructions residue in T3's first-turn prompt.
-
-**Prompt caching.** Reapplying the filter without finding drift leaves the active tool list and its order unchanged. A successful discovery of an allowed tool can still change the provider's declarations mid-turn. See [caching and subagents](caching-and-subagents.md#cache-target).
-
-## Browser
-
-The visual roles use T3's integrated browser. The toolkit has these twelve tools (source: a mirror of [`toolkits/preview/tools.ts`](https://git.kaki87.net/VibedByKaKi/t3-code-android-nightly/src/branch/main/apps/server/src/mcp/toolkits/preview/tools.ts), third-party; DeepWiki, third-party; [discussion #24799](https://github.com/pingdotgg/t3code/discussions/24799)); upstream `main` was not read directly:
-
-- `preview_status`, `preview_open`, `preview_dialog`, `preview_navigate`, `preview_resize`, `preview_set_appearance`;
-- `preview_snapshot` (accessibility tree, console, network and a screenshot);
-- `preview_act` (click, type, hover, select, drag, upload, press, scroll);
-- `preview_evaluate`, `preview_wait_for`, `preview_recording_start`, `preview_recording_stop`.
-
-Console and network output arrive through snapshot diagnostics; dedicated `preview_console` and `preview_network` tools are only a proposal in the discussion. The same discussion names `t3_preview_list` and `t3_preview_close`, which are kept with the rest of the `t3_preview_*` family. The bridge is always on for Pi and T3 has no toggle for it ([issue #4150](https://github.com/pingdotgg/t3code/issues/4150)).
-
-The allowlist preserves these names, plus `html_render`, `html_preview`, `t3_preview_list` and `t3_preview_close`. This does not send every schema upfront. With Pi 1.5.0 and the built-in `tool_search`, the T3 bridge lets the model discover `preview_snapshot`; the next request declares it directly. Do not disable Tool Search to trim the surface. In T3 0.1.12, disabling it can cause the bridge to register optional tools as direct instead of deferred. [Bridge reconciliation](https://github.com/pingdotgg/t3code/blob/v0.1.12/packages/provider-pi/src/server/mcpExtensionSource.ts#L489-L520)
-
-**Screen specialists in T3 use T3's browser, and browser-use is not started.** In a session T3 hosts (`hostedByT3`, specialists included: the root records it in `HOLYAGENT_T3_HOSTED`, since a specialist runs in-process with the mode `print`), HolyAgent registers no browser-use server, whatever the form of the machine, so no Chromium is launched and no `mcp__browser_use__*` tool reaches a specialist: it drives the pane through the `preview_*` tools. T3 exposes no endpoint, such as a Chrome DevTools Protocol URL, that browser-use could attach to, so inside T3 it would only add a second, invisible browser. Opencode browse and computer use stay in the normal form: they drive the person's real browser and desktop, which T3's pane does not replace. Outside T3 nothing changes ([screen.md](screen.md#headless-the-browser-use-mcp-server)).
-
-## Computer use through Cua Driver
-
-T3 serves no OS-level desktop control of its own. Codex threads get Codex's computer use, Claude threads get none, and the Pi adapter is not mentioned ([issue #31437](https://github.com/pingdotgg/t3code/issues/31437)); a proposal for a T3-mediated desktop toolkit on Linux ([#32088](https://github.com/pingdotgg/t3code/issues/32088), quoted in #31437 by a third-party comment) is unshipped as far as the research found. So HolyAgent adds computer use itself.
-
-Install the official [Cua Driver release](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.62.1) for your host and check that `cua-driver --version` works in the environment that starts Pi. Run the driver's own permission checks. HolyAgent does not obtain or change operating-system permissions.
-
-HolyAgent registers `cua-driver mcp` over stdio only for graphical Worker.visual and Reviewer.visual sessions when Pi MCP and computer use are enabled. The driver provides a small set of desktop primitives. Server administration, extension installation, arbitrary driver scripts, and browser tools are not exposed. T3 device access and browser-use remain separate.
-
-No Pi package is installed for this capability. On upgrade, HolyAgent clears old confirmation settings only when its setup journal records them and their values are unchanged. Earlier package registrations have no ownership receipt. Setup leaves those registrations in place and refuses calls to their desktop tools while the HolyAgent integration is enabled. Remove the registration separately in Pi if you no longer need it.
-
-The Linux 0.62.1 driver passed the MCP handshake and a read-only `list_windows` check against an isolated X11 desktop. In Pi 1.5.0, only the graphical visual session exposed the allowed Cua Driver tools. The Windows release was verified and inspected, but its desktop behavior and grants still need a Windows test.
-
-## Devices
-
-T3's device tools (`device_list`, `device_open`, `device_screenshot`, `device_close`; taps and typing go through the `agent-device` CLI) cover iOS simulators and Android emulators. They need macOS with Xcode for iOS or the Android SDK. They are enabled in T3 under Settings, Integrations, Devices, "Agent device access", and the session is restarted afterwards ([devices.md](https://git.cafe/pingdotgg/t3code/blob/d06f0ff1048d42a156824765316c5a2dc54f5bca/docs/user/devices.md), third-party mirror).
-
-Decided (the root's default from the maintainer's "enable anything beneficial"): device access is enabled where the host supports it. The research found no documented way for a Pi session to reach `device_*`; the orchestrator doc lists only the `preview` and `orchestration` credential capabilities. Whether Pi reaches it, and so whether the visual roles can use it, is verified during implementation. The `device_*` tools are kept by the deactivation rule above. If Pi reaches them, the fixed set pins them for the visual roles, which the implementation settles.
-
-### Preparing the local Android device host
-
-In the public setup, select **T3 Device Simulator**. On a fresh Windows x64 user profile, setup reports the default SDK path without silently downloading or accepting terms. To prepare the SDK:
-
-1. Review Google's terms on the official download page and download the original Windows **Command-line Tools** ZIP. Use `holyagent setup pi --device-access true --android-sdk-tools-zip "<absolute ZIP path>"`. Setup verifies the pinned Google archive and imports it into the default user SDK without running it or replacing existing tools. [Official Android downloads](https://developer.android.com/studio#command-tools)
-2. Run the displayed `sdkmanager --licenses` command with a compatible JDK in your own terminal. Review and answer Google's prompts yourself. HolyAgent supplies no input. [SDK Manager licenses](https://developer.android.com/tools/sdkmanager#licenses)
-3. Rerun `holyagent setup pi --device-access true`. Setup uses the official Windows SDK Manager to install missing Platform-Tools and Emulator packages with stdin closed, then verifies them on disk. SDK preparation does not require virtualization or FFmpeg. The setup checks AVD and live-video prerequisites separately. No global PATH change, elevation, or license acceptance is performed by setup.
-
-T3's local Android host requires Platform-Tools, Emulator and the current Command-line Tools layout (including `cmdline-tools/latest/bin/avdmanager.bat` on Windows). Setup separately checks for a configured AVD, its system image, hardware acceleration, and a trusted `ffmpeg` that advertises `libx264`. It honors `SERVE_EMU_FFMPEG` before PATH. That probe runs in the setup environment, so it cannot establish that a running T3 server has the same PATH or that video works. Update the **environment server** if needed, restart it, then open the Device panel in a project, list and start or attach to the AVD, and verify changing video. [T3 device host prerequisites](https://github.com/pingdotgg/t3code/blob/v0.1.13/docs/user/devices.md#host-prerequisites)
-
-## T3 settings written by setup
-
-Built. `holyagent setup` for Pi merges the settings below into T3's server settings file, `userdata/settings.json` under `T3CODE_HOME` (default `~/.t3`), and `holyagent setup --undo` backs them out. `holyagent doctor` reports the state. The step is part of the Pi steps: Pi in use, not a claude.ai cloud session, `pi.enable` true. It reads the user's own `~/.holyagent/config.json` only, since the file is the user's and a repository's config must not steer it, and runs at `--scope user` only (a `project` or `local` run leaves T3 alone). The step is skipped when T3 is not installed, meaning the T3 home folder does not exist.
-
-**How it writes.** T3 writes the file sparsely (a key at its default is absent) and watches it for edits from outside; the maintainer confirmed that on [issue #18571](https://github.com/pingdotgg/t3code/issues/18571), the same issue that records the two risks the step guards against. A key is written only when the file does not have it and the value differs from T3's default; a value the user set stays, whatever it is. A group of keys that mean something together (`backgroundActivity`, `sourceControlWritingStyle`) is written only while the file has no such key at all. The write goes through a temporary file renamed over the target only while the file still has the text setup read, so a save by T3 Code made after setup read the file is detected right before the rename: the step fails naming the file and writes nothing, and a rerun picks up T3's change. A save can still race the rename after the final check. The file is read again afterwards. A `settings.json` that is not a JSON object stops the step with an error naming the file and is left as it is. When the read-back does not decode or differs from what was written (a T3 client saving its cached settings right after ours is the known cause, issue #18571), the previous content is put back, or the file removed when there was none, and the step fails naming the file; close T3 Code and run setup again. That is done only while the file still holds what the read-back saw: after a newer save it is left as it is, and the failure says so. A rerun reports the groups setup wrote earlier (`backgroundActivity`, `sourceControlWritingStyle`, known from the setup record) as already written, not as left out. Existing keys, including ones HolyAgent does not know, are never touched.
-
-**What it writes.** Key names, values and defaults are from the settings schema (`packages/contracts/src/settings.ts` and `packages/shared/src/backgroundActivitySettings.ts` on T3's `main`, read 2026-11-08); T3's Pi provider is Early Access, so re-check them against the T3 release in use.
-
-| Keys                                                                                                                                                                    | Value                                                                                                                             | T3 default                     | Only when                                                                                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `providerInstances.pi` (`driver`, `enabled`)                                                                                                                            | `"pi"`, `true`                                                                                                                    | the Pi driver is off           | `pi.enable` is true; not when `providerInstances.pi` is another driver's or its `config.enabled` is false                  |
-| `enableDeviceSupport`, `enableAgentDeviceAccess`                                                                                                                        | `true`                                                                                                                            | `false`                        | Xcode's iOS simulator platform (macOS) or an Android SDK is found, `pi.t3.deviceAccess` is true and the setup option is on |
-| `defaultThreadEnvMode`                                                                                                                                                  | `"worktree"`                                                                                                                      | `null` (local)                 | `pi.t3.worktrees` is true and the setup option is on                                                                       |
-| `backgroundActivity`: `profile` `"custom"` on `baseProfile` `"balanced"`, with `overrides` `pauseWhenHostLocked`, `pauseWhenHostLowPower` and `pauseWhenClientLowPower` | `false`                                                                                                                           | `true` in the balanced profile | no `backgroundActivity` in the file                                                                                        |
-| `sourceControlWritingStyle` (`mode`, `customInstructions`)                                                                                                              | `"conventional_commits"`, instructions that keep AI agents, sessions and attribution trailers out of commit and pull request text | `"repo_conventions"`, empty    | no `sourceControlWritingStyle` in the file                                                                                 |
-| `branchNamingMode`, `branchNameInstructions`                                                                                                                            | `"custom"`, the rule below                                                                                                        | `"static"`, empty              | each key on its own is absent                                                                                              |
-| `removeAgentCreditsOnMerge`, `autoResumeLimitedThreads`, `snoozeLimitedThreads`, `defaultAutoPull`                                                                      | `true`                                                                                                                            | `false`                        | the key is absent                                                                                                          |
-| `storageCleanup.worktreeOnMerge`                                                                                                                                        | `true`                                                                                                                            | `false`                        | the key is absent                                                                                                          |
-| `storageCleanup.logsAfterDays`, `browserArtifactsAfterDays`, `worktreeSettledAfterDays`                                                                                 | 30, 14, 14                                                                                                                        | `null` (never)                 | the key is absent                                                                                                          |
-
-T3 applies `backgroundActivity.overrides` only under the `custom` profile, and the balanced profile pauses background work while the host is locked or in low power mode, which would stall unattended specialists; hence the three overrides. `pauseWhenOnBattery` is already off in the balanced profile and is not written. Device access needs the host check because T3's device tools need macOS with Xcode or an Android SDK ([Devices](#devices)); setup finds Xcode through `DEVELOPER_DIR`, else `/Applications/Xcode.app`, and the Android SDK through `ANDROID_HOME`, `ANDROID_SDK_ROOT` or Android Studio's default folder, and runs no process. `pi.t3.scope` `project` writes nothing yet: per-project overrides (the branch naming rule is global, see below) come in a later change. The two setup choices, devices and worktrees (both default to on), are made on [the setup screen](#the-setup-screen-and-its-flags) or with flags.
-
-**Branch naming.** T3 names the branch of a new thread itself: `static` mode (its default) uses the `t3` prefix. Setup switches the environment-wide setting to `custom` and gives the generator this rule: "Name each branch by the repository's own branch naming convention, as its AGENTS.md, CONTRIBUTING guide or existing branch names show it. When the repository states none, use a short, lowercase, hyphenated name under the `t3/` prefix." Each key is written only while it is absent, so a mode or instructions set in T3 stay (and a `static` or `semantic` mode kept by the user makes the instructions inert). The rule is global, with no per-project override, because T3's `projectSettingsOverrides` is keyed by project id, a random UUID that T3 mints when a project is added (the web app and `t3 project add`) and stores in its own database: setup cannot derive it from a repository, and reading T3's database or running `t3 project add` to learn it is outside what setup does. `pullRequestMergeMethod` is not written: T3's default (`null`) keeps the method last chosen on the device, and the maintainer chose to leave it. The research did not find a length limit on the instructions field; the rule is kept short. Change it in T3's settings.
-
-**What the generator reads.** Read on 2026-11-09: `apps/server/src/textGeneration/TextGenerationPrompts.ts` in `pingdotgg/t3code` at commit `78f462c4`; the Pi provider's `packages/provider-pi/src/server/textGeneration.ts` and `mcpInjection.ts` from a mirror of T3 Code (`git.kaki87.net/VibedByKaKi/t3-code-android-nightly`, branch `main`); and T3's `docs/user/providers-pi.md`. `ThreadLaunchService.ts` was not read. Re-check against the release in use. T3 appends the custom instructions to its naming prompt, which holds the thread's first message; attached images reach it only as metadata (name, MIME type, size), because the Pi runner sends the prompt as text and the generator sees no image content. It gives the generator no repository search. The generator runs in the thread's worktree on the text-generation model you chose in T3 (setup never picks one). When that model is on the Pi provider, T3 starts Pi with `--no-tools` and `--no-extensions` and does not pass `--no-context-files`, so Pi's own context files, `AGENTS.md` and `CLAUDE.md` from Pi's agent directory, the worktree and its parents, are the only repository text it can see. A `--no-context-files` entry in the user's own Pi launch arguments in T3 is passed through, and it would hide `AGENTS.md` and `CLAUDE.md` from the generator too. Other providers act as they do for any text generation, which this page did not check. So a branch convention reaches the generator through the first message and through `AGENTS.md` or `CLAUDE.md`; a CONTRIBUTING guide or the existing branch names help only where one of those files repeats them, because the generator cannot open them, whatever the rule says. State the branch convention in `AGENTS.md`.
-
-**Storage cleanup values.** They are HolyAgent's choice; T3 turns every one off. Logs are kept 30 days, enough to look into a failure. Browser artifacts (the screenshots and recordings of the visual specialists) are kept 14 days, the evidence of a piece of work that is over within that time. The worktree of a thread that has settled (merged or closed) is removed after 14 days, and a worktree is removed at once when its pull request merges. T3 removes a worktree only while it has no uncommitted changes (its `worktreeKeepWhen` default), so unfinished work stays whatever these say. Change a value in T3's Settings, Worktrees, Cleanup; setup does not overwrite it.
-
-**Initial model for new threads.** User-scope setup writes `defaultModelSelection` once if it is unset and the Pi provider instance is available. T3 Code 0.1.12 takes the Pi instance ID, a `provider/model` slug and the `thinking` option. It uses the selection when it creates a new thread that has no more specific native choice. Setup preserves changes and resets made in T3 Code. [Settings schema](https://github.com/pingdotgg/t3code/blob/ca81b7b97a1c4b91e5ac25768d0f6629f37732fd/packages/contracts/src/settings.ts#L1460-L1463) · [New-thread selection](https://github.com/pingdotgg/t3code/blob/ca81b7b97a1c4b91e5ac25768d0f6629f37732fd/apps/web/src/hooks/useHandleNewThread.ts#L201-L231)
-
-**Never written.** The context meter (`contextWindowMeterEnabled`, a per-device client setting), other model choices such as `textGenerationModelSelection`, Pi launch settings (`config.binaryPath`, `launchArgs`, `environment`) and provider update checks, and every client setting. Keys whose wanted value is T3's default are also left out: `defaultRuntimeMode` (`"full-access"`), `enableAgentBrowserAccess`, `continueThreadsAfterServerUpdate`, `newWorktreesStartFromOrigin`, `sidebarAutoSettleOnMerge`, `followUpBehavior` (`"steer"`) and `planModeEnabled`. A managed policy that caps the permission mode below Full access is not checked.
-
-**Undo.** The keys the step adds are recorded in `holyagent/setup-records.json` under the Claude Code folder, as for the other settings. `holyagent setup --undo` removes a recorded key only while its value still equals what setup wrote, so a value changed since stays and is named; a key setup did not add is never removed, and an object the removal empties is dropped. The removal is written, guarded and read back like the install, and a failed undo keeps the record so it can be run again. `--dry-run` shows the lines and writes nothing.
-
-**Doctor.** With Pi in use, `pi.enable` true and T3 installed, `holyagent doctor` prints one line at `--scope user`: `ok t3 settings` when the file holds every key setup would write, a `~` hint naming the missing keys, or a `~` hint naming a file that does not decode. A key the user set to another value counts as held. The lines never fail doctor, `--fix` does not write them, and nothing is said about per-device client settings.
-
-What is known from T3 ([project-settings](https://github.com/pingdotgg/t3code/blob/main/docs/user/project-settings.md); the `useSettings.ts` source, read through a third-party mirror): server-side settings apply to all environments or to one, with per-project overrides, and a provider can be switched on or off per project; appearance, confirmations and browser profiles are per device. `~/.t3/service.env` takes `T3CODE_*` variables for the background service.
-
-The settings that stay with the user, as UI steps: turn on the context meter and the notification settings in T3's Settings (per device), and choose the model for commit and pull request text generation. Use the model picker to change the default for a thread.
+We checked this with the T3 Code 0.1.12 web client and Pi 1.5.0, and again with [T3 Code 0.1.13](https://github.com/pingdotgg/t3code/releases/tag/v0.1.13), [Pi 1.7.0](https://github.com/earendil-works/pi/releases/tag/v1.7.0) and version 2.16.0 of the question and todo extensions. A local stand-in played the model, so no real provider sign-in was tested.
 
 ## The setup screen and its flags
 
-The T3 part of `holyagent setup` is an interactive screen with a flag for each choice. It shows when the T3 step has work (Pi in use, scope `user`, T3 Code installed, not `--undo`, not a cloud session) and the terminal can draw it; the flags and the line-based setup cover every other case.
+`holyagent setup pi` opens a screen where you pick what to turn on. Nothing is written until you review and apply. The basics are in [the usage guide](../guide/usage.md#the-t3-code-setup-screen).
 
-**Rows.** The screen is built with OpenTUI's Solid renderer in the style of holycodex v0.16.12 (its Tokyo Night tokens, `❯` focus marker, `[x]`/`[ ]` boxes, uppercase headings and a hint line for the focused row), and offers:
+These rows are about T3 Code:
 
-| Row                      | Starts        | What it sets                                     | Shown                                                                                        |
-| ------------------------ | ------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| Agent device access      | `[x] enabled` | `enableDeviceSupport`, `enableAgentDeviceAccess` | Only where Xcode's iOS simulator or an Android SDK is found and `pi.t3.deviceAccess` is true |
-| New threads in worktrees | `[x] enabled` | `defaultThreadEnvMode`                           | While `pi.t3.worktrees` is true                                                              |
+| Row                      | Starts | What it sets                                     | When you see it                                                                                                                   |
+| ------------------------ | ------ | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| T3 Device Simulator      | off    | `enableDeviceSupport`, `enableAgentDeviceAccess` | On a computer with a desktop where the device tools are supported, even when some are missing, while `pi.t3.deviceAccess` is true |
+| New threads in worktrees | on     | `defaultThreadEnvMode`                           | While `pi.t3.worktrees` is true                                                                                                   |
 
-Enter toggles the focused choice. The Pi tab can enable both Kimi for Coding (global) and OpenAI Codex (ChatGPT). The checkboxes indicate which providers are enabled, not a primary provider or default model. The Pi entry in T3 Code selects the harness, not a model provider. The review names a switched-off choice as `off; nothing written`. In a long review or result, use Page Up and Page Down, the mouse wheel, or click the scrollbar.
+They appear when Pi is in use, the scope is `user`, T3 Code is installed, and you are not undoing or in a cloud session.
 
-**Capability rows.** When Pi is in use and the config loads with `pi.enable` true, the screen also shows a row for each capability of the registry ([configuration](configuration.md)), and opens for them alone where the T3 step has no work. Each row starts from what the merged config decides and writes `pi.features.<key>` only when you change it, so an untouched row never freezes a default into the file; a capability the detected form does not offer is listed as not offered. At scope `project` or `local` the choice is written to the project's `.holyagent/config.json`, which setup refuses to write through a symlink, and turning on a capability that the user config switches off for good (`computerUse`) is refused with a message naming the user setting. When the choices cannot be saved, setup does not run the package and settings steps.
+The same screen has a row for each model provider and for each HolyAgent [capability](configuration.md#capabilities). A provider's checkbox means HolyAgent may use it. It does not choose a default model. A capability row starts from your current config, and writes `pi.features.<key>` only if you change it. One the machine cannot offer says so. At scope `project` or `local` it writes to the project's `.holyagent/config.json`, but not through a symlink, and it cannot turn on what your own config switched off for good, such as `computerUse`. If your choices cannot be saved, the packages and settings are not touched either.
 
-Setup uses the effective HolyAgent root route to seed an untouched native model and effort for new Pi and T3 sessions. It preserves later choices and resets. This does not affect specialist routing. The other T3 settings get no menu row. The review lists what setup will add, what is already configured and what it skips.
+**Keys**
 
-**Keys.** Up and down (or `j` and `k`) move, Enter activates the focused option, and the **Review choices** button opens the plan by click or Enter, Esc, `q` or Ctrl-C cancels and writes nothing. On the review, Enter on Apply runs setup with the choices and shows its report lines; Back returns to the rows with the choices kept; Esc, `q` or Ctrl-C cancels (Esc stays a cancel there, as on the rows, so one key means one thing on every screen). On the result, Enter, Esc or `q` closes the screen. Text wraps at the width, a path or key after its last `/`, `.`, `_` or `-` that fits; a review or result taller than the window scrolls with Page Up and Page Down, shows `Lines a-b of n` above the actions, and names the keys in the hint line only then. On a dry run the review and the result say what would change and that nothing was written; a failed review or run names the next step. Ctrl-C during the apply stops the screen and the run. `NO_COLOR` (or `TERM=dumb`) removes the colour and keeps bold; `FORCE_COLOR` forces it; a locale that is not UTF-8 gets ASCII glyphs.
+| Key                                                | What it does                                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------- |
+| Up, Down, `j`, `k`                                 | Move                                                                      |
+| Enter                                              | Change the focused row, or press the focused button                       |
+| **Review choices**                                 | Show the plan, with what will be added, what is there and what is skipped |
+| Apply, on the review                               | Run setup and show its report                                             |
+| Back, on the review                                | Return with your choices kept                                             |
+| Page Up, Page Down, the mouse wheel, the scrollbar | Scroll a long review or result                                            |
+| Esc, `q`, Ctrl-C                                   | Cancel and write nothing. While setup is applying, Ctrl-C stops it        |
 
-**Flags.** Each choice has a flag, and giving one skips the screen and applies directly, with the other choice left on:
+`NO_COLOR` or `TERM=dumb` removes the colors, and `FORCE_COLOR` forces them. A terminal that is not UTF-8 gets plain characters.
 
-| Flag                          | Effect                                                                                 |
-| ----------------------------- | -------------------------------------------------------------------------------------- |
-| `--worktrees true\|false`     | New threads start in worktrees (`defaultThreadEnvMode "worktree"`) or stay as they are |
-| `--device-access true\|false` | Device access is written where a host is found, or left out                            |
-| `--no-tui`                    | No screen; both choices on                                                             |
+**Flags** skip the screen and apply at once. The choice you do not name stays on.
 
-Line-based setup runs for a non-terminal, truthy CI setting, dumb terminal, or explicit flag that skips the screen. If the public renderer cannot start or review its options, setup reports the failure and leaves settings unchanged.
+| Flag                          | Effect                                                                                             |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| `--worktrees true\|false`     | New threads start in a worktree (`defaultThreadEnvMode "worktree"`), or T3's setting is left alone |
+| `--device-access true\|false` | Device access is written where a device host is found, or left out                                 |
+| `--no-tui`                    | No screen, both choices on                                                                         |
 
-**Packaging.** The public package declares OpenTUI and Solid as runtime dependencies. The package manager installs the renderer for the current platform. When setup opens `scripts/setup-tui.js`, Bun resolves its dependencies from the installed package and leaves the package-manager cache alone. Explicitly selected integration setup may still require network access.
+Without a terminal, in CI or in a dumb terminal, setup prints plain lines instead. If the screen fails to start, setup says so and changes nothing.
 
-## Relied on as they are
+The screen is built with OpenTUI and Solid, which the public package installs for your platform.
 
-| T3 feature                            | Pi gets it  | Basis                                                                                                                                  |
-| ------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Model and effort pickers              | Yes         | Per thread (T3 docs)                                                                                                                   |
-| Checkpoints and rollback              | Yes         | Native Pi session files; forks and provider switches use T3 handoff summaries; `/compact` works                                        |
-| Skills menu (`$`)                     | Yes         | Pi skills, user and project                                                                                                            |
-| Worktrees, terminal, diff and PR flow | Yes         | Inference: UI-side and provider-agnostic                                                                                               |
-| Context meter                         | Yes         | Reads Pi's usage and context window; inference that it works while Billion Context leaves Pi's usage reporting unchanged, not verified |
-| Scheduled tasks and webhooks          | UI only     | They run from T3's own scheduler (inference) and need no agent tool, so the agent tools stay deactivated                               |
-| Permission mode                       | Full access | [Full access is required](#full-access-is-required)                                                                                    |
-| T3's "Auto-compact after" setting     | Not for Pi  | Documented only for Claude; Pi's own `/compact` and compaction apply                                                                   |
-| MCP server management in T3           | Unknown     | HolyAgent uses Pi's own MCP configuration                                                                                              |
+## T3 settings written by setup
+
+Setup adds the settings below to T3 Code's file, `userdata/settings.json` in `T3CODE_HOME` (`~/.t3` by default). **It only fills in what is missing.** A value you set stays, whatever it is.
+
+It does this for `holyagent setup pi` at scope `user`, with `pi.enable` on, outside cloud sessions and only where T3 Code is installed. It reads your own `~/.holyagent/config.json` alone, so a repository cannot steer it.
+
+| Setting                                                                                            | Value                                                                                                                                                            | T3's default                | Only when                                                                                           |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------- |
+| `providerInstances.pi` (`driver`, `enabled`)                                                       | `"pi"`, `true`                                                                                                                                                   | the Pi provider is off      | the entry is not another driver's, and its `config.enabled` is not false                            |
+| `defaultModelSelection`                                                                            | the root's provider, model and thinking level                                                                                                                    | unset                       | it was never set, and the Pi provider is there. Written once                                        |
+| `enableDeviceSupport`, `enableAgentDeviceAccess`                                                   | `true`                                                                                                                                                           | `false`                     | Xcode's iOS simulator or an Android SDK is found, `pi.t3.deviceAccess` is true and the choice is on |
+| `defaultThreadEnvMode`                                                                             | `"worktree"`                                                                                                                                                     | `null` (local)              | `pi.t3.worktrees` is true and the choice is on                                                      |
+| `backgroundActivity`                                                                               | `profile` `"custom"`, `baseProfile` `"balanced"`, and `pauseWhenHostLocked`, `pauseWhenHostLowPower` and `pauseWhenClientLowPower` set to `false` in `overrides` | `true` for all three        | the file has no `backgroundActivity`                                                                |
+| `sourceControlWritingStyle` (`mode`, `customInstructions`)                                         | `"conventional_commits"`, with instructions that keep AI agents, sessions and attribution out of commits and pull requests                                       | `"repo_conventions"`, empty | the file has no `sourceControlWritingStyle`                                                         |
+| `branchNamingMode`, `branchNameInstructions`                                                       | `"custom"`, and the rule below                                                                                                                                   | `"static"`, empty           | that key is missing                                                                                 |
+| `removeAgentCreditsOnMerge`, `autoResumeLimitedThreads`, `snoozeLimitedThreads`, `defaultAutoPull` | `true`                                                                                                                                                           | `false`                     | that key is missing                                                                                 |
+| `storageCleanup.worktreeOnMerge`                                                                   | `true`                                                                                                                                                           | `false`                     | that key is missing                                                                                 |
+| `storageCleanup.logsAfterDays`, `browserArtifactsAfterDays`, `worktreeSettledAfterDays`            | 30, 14, 14                                                                                                                                                       | `null` (never)              | that key is missing                                                                                 |
+
+Names and defaults are from T3's settings code on `main`, read on 2026-11-08, so a T3 release can differ. `pi.t3.scope: "project"` writes nothing yet.
+
+What a few of them mean for you:
+
+- **Background work goes on** while your computer is locked or in low power mode. T3 would pause it, and a specialist would stall. T3 already keeps it running on battery.
+- **Storage cleanup.** Logs go after 30 days, screenshots and recordings after 14, and the worktree of a merged or closed thread after 14 days or as soon as its pull request merges. T3 keeps a worktree with uncommitted changes. Change this in Settings, Worktrees, Cleanup.
+- **The starting model** is used for new threads that have no choice of their own ([settings schema](https://github.com/pingdotgg/t3code/blob/ca81b7b97a1c4b91e5ac25768d0f6629f37732fd/packages/contracts/src/settings.ts#L1460-L1463), [how a thread picks it](https://github.com/pingdotgg/t3code/blob/ca81b7b97a1c4b91e5ac25768d0f6629f37732fd/apps/web/src/hooks/useHandleNewThread.ts#L201-L231)). Change it with the model picker.
+
+**Left to you**, in T3's Settings: the context meter and the notifications, which belong to each device, and the model that writes commit and pull request text. Setup also leaves alone the merge method, Pi's launch settings, the update checks, and everything whose T3 default is already right: `defaultRuntimeMode` (`"full-access"`), `enableAgentBrowserAccess`, `continueThreadsAfterServerUpdate`, `newWorktreesStartFromOrigin`, `sidebarAutoSettleOnMerge`, `followUpBehavior` (`"steer"`) and `planModeEnabled`. It does not check whether a company policy caps the access mode.
+
+### Branch names
+
+T3 Code names the branch of a new thread, by default with the prefix `t3`. Setup asks it to follow your repository instead:
+
+> Name each branch by the repository's own branch naming convention, as its AGENTS.md, CONTRIBUTING guide or existing branch names show it. When the repository states none, use a short, lowercase, hyphenated name under the `t3/` prefix.
+
+**Write your branch convention in `AGENTS.md` or `CLAUDE.md`.** The model that picks the name cannot search the repository. On Pi, all it sees is the thread's first message and those files, from Pi's own folder, the worktree and its parents. It does not open a CONTRIBUTING guide or list branches, and sees an attached image only by name, type and size. If you added `--no-context-files` to Pi's launch arguments, it does not see those files either. We did not check other providers.
+
+The rule applies to all projects. T3 identifies a project by a random id in its own database, so setup cannot write one rule per project.
+
+### When T3 Code is open
+
+T3 Code can save its settings while setup is writing them. Setup checks for that just before it writes and again afterwards:
+
+- **The file changed in between.** Setup writes nothing and tells you. Run it again.
+- **The result is not what setup wrote.** It puts the old content back, or leaves a newer save alone, and tells you. Close T3 Code and run setup again.
+- **The file is not valid.** Setup stops and leaves it as it is.
+
+A save at the very last moment can still be lost. T3's own [issue #18571](https://github.com/pingdotgg/t3code/issues/18571) has the background.
+
+### Undo and doctor
+
+`holyagent setup --undo` removes only what setup added, and only while the value is still the one it wrote. What you changed stays and is named. The record is in `holyagent/setup-records.json`, in the Claude Code folder. If the undo fails, run it again. `--dry-run` shows the plan and writes nothing.
+
+`holyagent doctor --scope user` prints `ok t3 settings`, or a `~` hint with the missing keys or an unreadable file. A value you chose counts as fine. These lines never fail doctor, and `--fix` does not write the settings.
+
+## Browser
+
+The visual specialists use T3 Code's own browser, so you can watch. A screen specialist does too, and HolyAgent starts no hidden browser there ([screen.md](screen.md#headless-the-browser-use-mcp-server)). OpenCode Browse and computer use stay available on a machine with a display, because they drive your real browser and desktop.
+
+T3's browser tools are:
+
+- `preview_status`, `preview_open`, `preview_dialog`, `preview_navigate`, `preview_resize`, `preview_set_appearance`
+- `preview_snapshot`, which gives the page's structure, console, network and a screenshot
+- `preview_act`, which clicks, types, hovers, selects, drags, uploads, presses and scrolls
+- `preview_evaluate`, `preview_wait_for`, `preview_recording_start`, `preview_recording_stop`
+
+The list is from a [third-party copy](https://git.kaki87.net/VibedByKaKi/t3-code-android-nightly/src/branch/main/apps/server/src/mcp/toolkits/preview/tools.ts) of T3's source and [discussion #24799](https://github.com/pingdotgg/t3code/discussions/24799), which also names `t3_preview_list` and `t3_preview_close`. Separate console and network tools are only proposed there.
+
+**Do not turn off Tool Search to save space.** Pi loads these tools when the model looks for them. In T3 0.1.12, turning Tool Search off can load them all up front ([source](https://github.com/pingdotgg/t3code/blob/v0.1.12/packages/provider-pi/src/server/mcpExtensionSource.ts#L489-L520)). T3 has no switch for the browser tools on Pi ([issue #4150](https://github.com/pingdotgg/t3code/issues/4150)).
+
+## Computer use through Cua Driver
+
+T3 Code has no desktop control for Pi ([issue #31437](https://github.com/pingdotgg/t3code/issues/31437), with a proposal in [#32088](https://github.com/pingdotgg/t3code/issues/32088)). HolyAgent adds it with the official Cua Driver.
+
+1. Install the [Cua Driver release](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.62.1) for your system.
+2. Check that `cua-driver --version` works in the environment that starts Pi.
+3. Run the driver's own permission checks. HolyAgent does not ask for or change permissions of your system.
+
+Only `Worker.visual` and `Reviewer.visual` get it, on a machine with a display and with Pi's MCP and computer use on. They get basic actions such as listing windows, clicking and typing. The driver's administration, its scripts, its extension installer and its browser tools are not exposed. See Cua's [quickstart](https://cua.ai/docs/cua-driver/quickstart), [connect your agent](https://cua.ai/docs/cua-driver/guides/connect-your-agent) and [operate](https://cua.ai/docs/cua-driver/guides/operate).
+
+**If you had an older computer-use package**, setup leaves its registration in Pi and HolyAgent refuses its desktop tools. Remove it in Pi if you do not need it. Its confirmation settings are cleared only when HolyAgent wrote them and you did not change them.
+
+We checked version 0.62.1 on Linux: it connected and listed windows on a separate X11 desktop, and only the visual sessions got its tools. On Windows we inspected the release but have not tested the desktop.
+
+## Devices
+
+T3 Code can open iOS simulators and Android emulators, and its `device_list`, `device_open`, `device_screenshot` and `device_close` tools belong to the visual roles. Taps and typing go through the `agent-device` command. iOS needs macOS with Xcode, and Android needs the Android SDK ([T3's page, third-party copy](https://git.cafe/pingdotgg/t3code/blob/d06f0ff1048d42a156824765316c5a2dc54f5bca/docs/user/devices.md)).
+
+Setup turns on the access when it finds one of them. By hand, it is Settings, Integrations, Devices, "Agent device access", and then a new session. Setup looks for Xcode in `DEVELOPER_DIR`, then `/Applications/Xcode.app`, and for the Android SDK in `ANDROID_HOME`, `ANDROID_SDK_ROOT`, then Android Studio's usual folder.
+
+**We have not confirmed that a Pi session can reach these tools.** T3 documents none for Pi.
+
+### Preparing the local Android device host
+
+[device-toolchains.md](device-toolchains.md) covers every system. On a new Windows x64 machine:
+
+1. Read Google's terms and download the Windows **Command-line Tools** ZIP from [the official page](https://developer.android.com/studio#command-tools). Then run `holyagent setup pi --device-access true --android-sdk-tools-zip "<absolute ZIP path>"`. Setup checks that it is Google's file and unpacks it into the default SDK folder. It runs nothing from it and replaces no tools you have.
+2. In your own terminal, with a compatible JDK, run the `sdkmanager --licenses` command it shows, and answer Google's questions yourself ([licenses](https://developer.android.com/tools/sdkmanager#licenses)).
+3. Run `holyagent setup pi --device-access true` again. It installs the missing Platform-Tools and Emulator, and checks them.
+
+Setup never accepts a license, asks for administrator rights or changes your `PATH`.
+
+T3 also needs a virtual device with its system image, hardware acceleration, and an `ffmpeg` with `libx264`. Setup checks these and looks at `SERVE_EMU_FFMPEG` before `PATH`. It cannot see the `PATH` of a T3 Code that is already running. So update and restart T3's environment server if needed, open the Device panel in a project, start the device and check that the picture moves ([T3's list of needs](https://github.com/pingdotgg/t3code/blob/v0.1.13/docs/user/devices.md#host-prerequisites)).
+
+## Specialists and completion notices
+
+HolyAgent's specialists run inside Pi ([orchestration.md](orchestration.md#specialists-and-workflows)), not as T3 threads. When one finishes, it starts a new turn of the root.
+
+T3 Code counts a turn as done once Pi is idle, so this new turn has to show up as one. We assume it does, and have not confirmed it in the app.
+
+T3's own `delegate_task` would create threads that last, while a Pi sub-agent shows as a progress card. HolyAgent does not use it, so that its specialists work the same everywhere.
+
+## T3's tools: kept and deactivated
+
+T3 Code gives every Pi session its own tools. HolyAgent keeps the ones for seeing things and turns the others off for the root:
+
+| Tool                                                                                                                                                                                                                      | Kept | Why                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `html_render`, `html_preview`                                                                                                                                                                                             | yes  | The root shows you things with them ([T3's page](https://github.com/pingdotgg/t3code/blob/main/docs/user/html-renders.md))                                                                   |
+| `preview_*`, `t3_preview_*`                                                                                                                                                                                               | yes  | The [browser](#browser)                                                                                                                                                                      |
+| `device_*`                                                                                                                                                                                                                | yes  | [Simulators and emulators](#devices)                                                                                                                                                         |
+| `orchestrator_capabilities`, `delegate_task`, `task_status`, `task_cancel`                                                                                                                                                | no   | HolyAgent has its own specialists                                                                                                                                                            |
+| `create_threads`, `t3_thread_launch`, `t3_thread_list`, `t3_thread_read`, `t3_thread_update`, `t3_thread_send`, `t3_thread_wait`, `t3_thread_interrupt`, `schedule_task`, `list_scheduled_tasks`, `delete_scheduled_task` | no   | HolyAgent does not work with T3 threads. You can still schedule tasks in T3's interface                                                                                                      |
+| `t3_pending_request`                                                                                                                                                                                                      | no   | It manages requests that are already open, and does not ask you anything ([source](https://github.com/pingdotgg/t3code/blob/v0.1.12/apps/server/src/mcp/toolkits/thread/tools.ts#L129-L147)) |
+| Any other T3 tool, such as `t3_thread_search` and those of [PR #15219](https://github.com/pingdotgg/t3code/pull/15219)                                                                                                    | no   | Only the families above are kept                                                                                                                                                             |
+
+You may still see a turned-off name in a list inside codemode. Calling it is refused, from a script too.
+
+T3 has no setting for this. A specialist is not affected, because its tools come from its own file.
+
+## What you use from T3 Code as it is
+
+| Feature                            | On Pi       | Notes                                                            |
+| ---------------------------------- | ----------- | ---------------------------------------------------------------- |
+| Model and effort pickers           | yes         | Per thread                                                       |
+| Checkpoints and rollback           | yes         | Forks and provider switches carry a T3 summary. `/compact` works |
+| Skills menu (`$`)                  | yes         | Your Pi skills and the project's                                 |
+| Worktrees, terminal, diff, PR flow | yes         | They do not depend on the provider, as far as we can tell        |
+| Context meter                      | yes         | Not checked together with Billion Context                        |
+| Scheduled tasks and webhooks       | in the app  | They run from T3's own scheduler                                 |
+| Permission mode                    | Full access | [Required](#full-access-is-required)                             |
+| "Auto-compact after"               | no          | Documented for Claude only. Pi compacts on its own               |
+| MCP servers managed in T3          | unknown     | HolyAgent uses Pi's own MCP configuration                        |
+
+## How T3 runs Pi
+
+T3 Code starts your own `pi` with `pi --mode rpc`, so your models, sign-ins, extensions and skills carry over. It needs Pi 0.80.5 or newer. Pi is off in T3 Code until you enable it, which setup does. In T3 you can set Pi's path, environment variables and launch arguments, except ones that change the mode or pick a session ([T3's Pi page](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-pi.md), [PR #7211](https://github.com/pingdotgg/t3code/pull/7211)). T3 marks its Pi support as Early Access, so details can change.
+
+T3's own tools come over a bridge that it adds to Pi, with `T3_MCP_URL` and `T3_MCP_BEARER_TOKEN` for the session at `http://127.0.0.1:<port>/mcp` ([T3's page](https://github.com/pingdotgg/t3code/blob/main/docs/orchestration-v2/orchestrator-mcp-server.md)). They work without Pi's MCP extension. Entries in T3's `mcp.json` win over Pi's own.
+
+HolyAgent gives the root its native `holyagent_*` tools in T3 Code by itself. Another program that drives Pi over RPC has to start it with `--holyagent-native-root` ([native-tools.md](../guide/native-tools.md#who-gets-the-native-tools)).
+
+T3's background service reads `T3CODE_*` variables from `~/.t3/service.env`, and its settings can apply to one environment, to all, or to one project ([project settings](https://github.com/pingdotgg/t3code/blob/main/docs/user/project-settings.md)).
+
+### How the tools are turned off
+
+This part is for people who work on HolyAgent.
+
+- **Names.** T3 declares tools under `mcp__t3-code__`, with `mcp__t3_code__` aliases ([bridge at 0.1.12](https://github.com/pingdotgg/t3code/blob/v0.1.12/packages/provider-pi/src/server/mcpExtensionSource.ts#L396-L536)). `isDeactivatedT3Tool` in `packages/core/src/pi/tools.ts` checks both.
+- **When.** The extension takes the tools out with `pi.setActiveTools` when a session starts, before a run, on return to an earlier branch and after a Tool Search. It also filters the tool declarations of each request, because Pi can restore the tools of a saved turn.
+- **Tool Search** can still pick one. HolyAgent leaves it out of the receipt, but Pi has counted it among the matches. The check on each call is what refuses it.
+- **The cache** is not affected when nothing had to be removed. Loading an allowed tool in mid-turn can still change the request ([caching-and-subagents.md](caching-and-subagents.md#cache-target)).
+- **What may remain** is a small part about orchestration in T3's first prompt.
 
 ## To verify
 
-The automated checks exercise setup and doctor with isolated config files and replay synthesized T3 RPC traffic. They do not launch the T3 Code desktop client or verify live provider login. The points below still need live verification:
+The automated tests replay made-up T3 traffic. They do not start T3 Code or sign in to a provider. These points still need a real check:
 
-- The T3 release that contains PR #7211.
-- The exact `preview_*` set on upstream `main` against the mirror.
-- The tool names Pi sees after T3's namespacing.
-- Whether T3's bridge re-adds tools after HolyAgent filters them, and whether a deferred tool stays discoverable through `tool_search` once excluded.
-- Pi 1.5.0 against T3's `agent_settled` and `clear_queue` assumptions. T3's adapter mentions Pi 0.84.4, 0.85.1 and 0.86 behaviors; the research did not check 1.x.
-- Native asynchronous questions and a visible todo list once the Pi adapter exposes those capabilities. The current synchronous dialog and todo tool results were observed separately in the T3 web client.
-- Whether a completion notice after `agent_settled` starts a new root turn in T3.
-- Whether Pi reaches `device_*`, which is kept either way.
-- Whether the `settings.json` keys setup writes keep their names and defaults in the T3 release in use (read from `main` on 2026-11-08, not from a release tag).
-- How the extension's confirmations are turned off.
-- Whether T3's context meter holds with Billion Context.
-- That the T3 documents, which the research read in part, match the release in use.
+- which T3 release first had the Pi provider, and whether T3's documentation matches the release you use
+- the exact `preview_*` tools on T3's `main`, and the names Pi sees
+- whether T3 adds its tools again after HolyAgent removed them, and whether Tool Search still finds a removed one
+- Pi 1.x with T3's use of `agent_settled` and `clear_queue`, which mentions Pi 0.84.4, 0.85.1 and 0.86
+- whether a specialist that finishes late starts a turn you can see
+- whether Pi reaches `device_*`
+- whether the settings above keep their names and defaults
+- the context meter with Billion Context
+- questions that do not hold the turn and a visible task list, once T3's Pi adapter supports them
 
 ## Tests
 
-CI covers T3 with fixtures of `pi --mode rpc` traffic that are synthesized from T3's launch code and Pi's RPC types, not recorded from T3, inside the existing `check` and `windows` jobs, as the other Pi tests do ([orchestration.md](orchestration.md#ci-and-windows)); no job is added or renamed. `mise run deps:update` moves the Pi host used for development and tests with the lockfile, and the Pi package pins, but does not rewrite the fixtures; a move that changes Pi's traffic shows up as a failing replay until they are written again ([development.md](../maintain/development.md#re-recording-the-pi-fixtures)). The replay runs the real extension and covers:
+The tests replay `pi --mode rpc` traffic that we wrote from T3's launch code and Pi's types. It was not recorded from T3. They run in the existing `check` and `windows` jobs and check that HolyAgent uses only `select`, `confirm`, `input`, `editor`, `notify` and `setStatus`, and never `setWidget`, `custom()` or `setTitle`.
 
-- the `ctx.ui` calls HolyAgent makes: only `select`, `confirm`, `input`, `editor`, `notify` and `setStatus`, and no `setWidget`, `custom()` or `setTitle` call, with the one `setStatus` warning below Full access.
+`t3.test.ts` and `extension.test.ts` in `packages/integrations/pi/tests` cover the detection of T3, the access mode, the active tools and the refused calls. The fixture of a specialist that finishes late only documents what we assume.
 
-Unit tests (`packages/integrations/pi/tests/t3.test.ts` and `extension.test.ts`) cover the rest: T3 session detection, the access-mode check, the active tool set after the start and its correction, and the `tool_call` block on a deactivated T3 tool.
-
-The late-completion fixture, a completion notice after `agent_settled` opening a new root turn, documents an assumed T3 behavior and is not a regression test.
+A Pi update can make a replay fail. Then [write the traffic again](../maintain/development.md#re-recording-the-pi-fixtures).
 
 ## Sources
 
-- T3 Code: [repository](https://github.com/pingdotgg/t3code), [Pi provider page](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-pi.md), [FAQ](https://github.com/pingdotgg/t3code/blob/main/docs/user/faq.md), [ACP providers](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-acp.md), [orchestrator MCP server](https://github.com/pingdotgg/t3code/blob/main/docs/orchestration-v2/orchestrator-mcp-server.md), [HTML renders](https://github.com/pingdotgg/t3code/blob/main/docs/user/html-renders.md), [project settings](https://github.com/pingdotgg/t3code/blob/main/docs/user/project-settings.md), [PR #7211](https://github.com/pingdotgg/t3code/pull/7211), [issue #4150](https://github.com/pingdotgg/t3code/issues/4150), [issue #31437](https://github.com/pingdotgg/t3code/issues/31437), [discussion #24799](https://github.com/pingdotgg/t3code/discussions/24799).
-- Pi: [RPC](https://pi.dev/docs/latest/rpc), [RPC extension UI](https://pi.dev/docs/latest/rpc-extension-ui), [extensions](https://pi.dev/docs/latest/extensions), [packages](https://pi.dev/docs/latest/packages), [settings](https://pi.dev/docs/latest/settings), [security](https://pi.dev/docs/latest/security), [example tools.ts](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/examples/extensions/tools.ts).
-- Cua: [trycua/cua](https://github.com/trycua/cua), [releases](https://github.com/trycua/cua/releases), [quickstart](https://cua.ai/docs/cua-driver/quickstart), [connect your agent](https://cua.ai/docs/cua-driver/guides/connect-your-agent), [operate](https://cua.ai/docs/cua-driver/guides/operate).
-- Third-party: mirrors of T3 source ([bridge](https://git.cafe/pingdotgg/t3code/blob/c273a8f6fa921f02e7f2fc2d055aa6891cfe04f9/packages/provider-pi/src/server/mcpExtensionSource.ts), [html toolkit](https://git.cafe/pingdotgg/t3code/blob/e2875821820e34047bc70bc786b8b39ef3fc35eb/apps/server/src/mcp/toolkits/html/tools.ts), [preview toolkit](https://git.kaki87.net/VibedByKaKi/t3-code-android-nightly/src/branch/main/apps/server/src/mcp/toolkits/preview/tools.ts), [devices.md](https://git.cafe/pingdotgg/t3code/blob/d06f0ff1048d42a156824765316c5a2dc54f5bca/docs/user/devices.md)); [DeepWiki on MCP and preview automation](https://deepwiki.com/pingdotgg/t3code/5.9-mcp-and-preview-automation); [flaviocopes.com on T3 Code](https://flaviocopes.com/t3-code/); `pi-pstack-adapter` 0.7.0, `pi-lazy-tools` and `pi-capability-index` package pages.
+Read on 2026-11-07 unless a line above says otherwise. T3's documents were read in part, and some of its source through copies.
+
+- **T3 Code:** [repository](https://github.com/pingdotgg/t3code), [FAQ](https://github.com/pingdotgg/t3code/blob/main/docs/user/faq.md), [ACP providers](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-acp.md), and the pages linked above. The branch generator was read on 2026-11-09, in `TextGenerationPrompts.ts` at commit `78f462c4` and in the `t3-code-android-nightly` copy.
+- **Pi:** [RPC](https://pi.dev/docs/latest/rpc), [extension UI](https://pi.dev/docs/latest/rpc-extension-ui), [extensions](https://pi.dev/docs/latest/extensions), [packages](https://pi.dev/docs/latest/packages), [settings](https://pi.dev/docs/latest/settings), [security](https://pi.dev/docs/latest/security), [example tools.ts](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/examples/extensions/tools.ts).
+- **Cua:** [repository](https://github.com/trycua/cua), [releases](https://github.com/trycua/cua/releases).
+- **Third-party copies of T3's source:** [bridge](https://git.cafe/pingdotgg/t3code/blob/c273a8f6fa921f02e7f2fc2d055aa6891cfe04f9/packages/provider-pi/src/server/mcpExtensionSource.ts), [HTML tools](https://git.cafe/pingdotgg/t3code/blob/e2875821820e34047bc70bc786b8b39ef3fc35eb/apps/server/src/mcp/toolkits/html/tools.ts).
+- **Other third-party pages:** [DeepWiki on MCP and preview](https://deepwiki.com/pingdotgg/t3code/5.9-mcp-and-preview-automation), [flaviocopes.com on T3 Code](https://flaviocopes.com/t3-code/), and the package pages of `pi-pstack-adapter` 0.7.0, `pi-lazy-tools` and `pi-capability-index`.
