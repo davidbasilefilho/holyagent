@@ -1,0 +1,107 @@
+.static {
+  opacity: 0;
+}
+
+.live {
+  animation: arrive 320ms ease-out;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.viewport {
+  position: fixed;
+  right: 0;
+  bottom: var(--toast-bottom, 24px);
+  left: 0;
+  z-index: 80;
+  width: min(440px, 100% - 32px);
+  margin: 0 auto;
+}
+
+.toast {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  border: var(--form-border);
+  border-radius: var(--form-corner);
+  background: var(--toast-ground);
+  color: var(--toast-ink);
+  transition:
+    opacity var(--form-time) var(--form-ease),
+    transform var(--form-time) var(--form-ease);
+}
+
+.toast[data-starting-style],
+.toast[data-ending-style] {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.toast[data-limited] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.content {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 6px 16px;
+}
+
+.message {
+  flex: 1;
+  margin: 0;
+  padding: 6px 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+.button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--form-corner);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live {
+    animation: none;
+  }
+
+  .toast {
+    transition: none;
+  }
+}

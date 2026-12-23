@@ -1,0 +1,290 @@
+.week {
+  animation: arrive 500ms ease-in-out;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.summary {
+  margin: 16px 0 32px;
+}
+
+.summary h2 {
+  font-size: clamp(36px, 5.6vw, 64px);
+  line-height: 1.1;
+  font-weight: 200;
+}
+
+.summary h2 span {
+  color: var(--pale);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 400;
+}
+
+.summary p {
+  margin: 12px 0 0;
+  color: var(--pale);
+}
+
+.rings {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+
+.rings button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 14px 4px 12px;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 260ms;
+}
+
+.rings button:hover {
+  background: var(--panel);
+}
+
+.rings button:active,
+.rings button[aria-pressed="true"] {
+  background: var(--lift);
+}
+
+.circle {
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 132px);
+  aspect-ratio: 1;
+}
+
+.circle svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.circle strong {
+  position: relative;
+  font-size: max(11px, 23cqw);
+  font-weight: 300;
+}
+
+.track,
+.part {
+  fill: none;
+  stroke-width: 11;
+}
+
+.track {
+  stroke: #343985;
+}
+
+.part {
+  stroke: var(--tone);
+  animation: draw 1100ms cubic-bezier(0.45, 0, 0.25, 1) calc(var(--order) * 70ms) backwards;
+}
+
+@keyframes draw {
+  from {
+    stroke-dasharray: 0 360;
+  }
+}
+
+.name {
+  margin-top: 10px;
+  font-weight: 500;
+}
+
+.date {
+  color: var(--pale);
+  font-size: 14px;
+}
+
+.part,
+.day li,
+.kinds li {
+  --tone: var(--ice);
+}
+
+.week [data-category="people"] {
+  --tone: var(--rose);
+}
+
+.week [data-category="admin"] {
+  --tone: var(--violet);
+}
+
+.week [data-category="body"] {
+  --tone: var(--mint);
+}
+
+.week [data-category="home"] {
+  --tone: var(--peach);
+}
+
+.beneath {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  gap: 48px;
+  margin-top: 32px;
+}
+
+.day {
+  animation: arrive 400ms ease-in-out;
+}
+
+.day h3,
+.kinds h3 {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.day > p {
+  margin: 4px 0 12px;
+  color: var(--pale);
+}
+
+.day ul,
+.kinds ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day li {
+  display: grid;
+  grid-template-columns: 48px 36px minmax(0, 1fr) auto 92px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-top: 1px solid var(--lift);
+}
+
+.day time {
+  color: var(--pale);
+  font-variant-numeric: tabular-nums;
+}
+
+.day strong {
+  font-weight: 400;
+}
+
+.tone {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 22%, var(--night));
+  color: var(--tone);
+}
+
+.spent {
+  color: var(--pale);
+  text-align: right;
+}
+
+.done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kinds ul {
+  margin-top: 12px;
+}
+
+.kinds li {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.kinds li > :last-child {
+  color: var(--pale);
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 1139px) {
+  .beneath {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+}
+
+@media (max-width: 719px) {
+  .summary {
+    margin: 8px 0 20px;
+  }
+
+  .summary h2 span {
+    display: block;
+    font-size: 18px;
+  }
+
+  .rings {
+    gap: 2px;
+  }
+
+  .rings button {
+    padding: 8px 2px;
+    border-radius: 14px;
+  }
+
+  .date {
+    display: none;
+  }
+
+  .name {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+
+  .day li {
+    grid-template-columns: 44px 32px minmax(0, 1fr) auto;
+    gap: 0 10px;
+    padding: 8px 0;
+  }
+
+  .spent {
+    grid-row: 2;
+    grid-column: 3;
+    text-align: left;
+    font-size: 15px;
+  }
+
+  .done {
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .week,
+  .week * {
+    animation: none;
+    transition: none;
+  }
+}

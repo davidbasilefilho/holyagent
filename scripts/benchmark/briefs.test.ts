@@ -377,8 +377,13 @@ describe("rounds recorded before the briefs", () => {
     const rounds = join(REPOSITORY_ROOT, "benchmark", "rounds")
     let seen = 0
     for (const round of await readdir(rounds)) {
-      for (const condition of ["holyagent", "baseline"]) {
-        const path = join(rounds, round, condition, "manifest.json")
+      // A round with repeats names its run folders for the run, not for the condition alone.
+      const runs = (await readdir(join(rounds, round))).filter((folder) =>
+        /^(?:holyagent|baseline)/.test(folder),
+      )
+      expect(runs.length).toBeGreaterThanOrEqual(2)
+      for (const run of runs) {
+        const path = join(rounds, round, run, "manifest.json")
         const manifest = await Effect.runPromise(decodeManifest(path, await readFile(path, "utf8")))
         // A round run with the briefs records their set and a composed prompt hash instead.
         if (manifest.cell.briefsVersion !== undefined) continue

@@ -590,7 +590,8 @@ describe("the Sonnet-builder arm in the comparison", () => {
       expect(text).toContain(
         "Judge mean of the Sonnet-builder condition: 850.0, -50.0 to HolyAgent, +150.0 to baseline.",
       )
-      const without = renderComparison(await Effect.runPromise(readRounds(ROUNDS_DIRECTORY)))
+      const recorded = await Effect.runPromise(readRounds(ROUNDS_DIRECTORY))
+      const without = renderComparison(recorded.filter(({ round }) => round !== "2026-12-web-5"))
       expect(without).not.toContain("Sonnet-builder")
     } finally {
       await rm(arm, { recursive: true, force: true })

@@ -1,0 +1,42 @@
+.home {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12vh 24px 48px;
+  line-height: 1.5;
+}
+
+.home h1 {
+  margin: 0;
+  font-size: 56px;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+
+.home p {
+  margin: 4px 0 0;
+  color: #555;
+}
+
+.home ol {
+  list-style: none;
+  margin: 40px 0 0;
+  padding: 0;
+}
+
+.home li {
+  padding: 16px 0;
+  border-top: 1px solid #ddd;
+}
+
+.home a {
+  display: inline-block;
+  color: #000;
+  font-size: 20px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+.home a:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 4px;
+}

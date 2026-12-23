@@ -1,0 +1,51 @@
+.home {
+  max-width: 720px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 64px 24px;
+  color: #14171a;
+}
+
+.home h1 {
+  margin: 0 0 8px;
+  font-size: 48px;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.home p {
+  margin: 0 0 40px;
+  color: #535a62;
+}
+
+.home ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home a {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 4px 16px;
+  padding: 18px 0;
+  color: inherit;
+  border-top: 1px solid #d3d7dc;
+  text-decoration: none;
+}
+
+.home a:hover strong,
+.home a:focus-visible strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.home a:focus-visible {
+  outline: 2px solid #14171a;
+  outline-offset: 4px;
+}
+
+.home a span:last-child {
+  grid-column: 2;
+  color: #535a62;
+}

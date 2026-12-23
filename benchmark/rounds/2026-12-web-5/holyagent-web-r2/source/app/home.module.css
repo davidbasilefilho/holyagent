@@ -1,0 +1,125 @@
+.home {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  color: #0a0a0a;
+  background: #ffffff;
+}
+
+.home header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 24px;
+  padding: 24px clamp(16px, 4vw, 48px);
+}
+
+.home h1 {
+  margin: 0;
+  font-size: clamp(40px, 6vw, 72px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.home p {
+  margin: 0;
+  font-size: 18px;
+}
+
+.home ul {
+  display: grid;
+  grid-auto-rows: 1fr;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home li {
+  --ground: #ffffff;
+  --ink: #0b3bff;
+
+  border-top: 1px solid #0a0a0a;
+}
+
+.home li[data-vision="2"] {
+  --ground: #b5e2d4;
+  --ink: #0c4a45;
+}
+
+.home li[data-vision="3"] {
+  --ground: #0c0f30;
+  --ink: #e6eaff;
+}
+
+.home li[data-vision="4"] {
+  --ground: #ffe100;
+  --ink: #000000;
+}
+
+.home li[data-vision="5"] {
+  --ground: #e4d3fb;
+  --ink: #46173f;
+}
+
+.home li:nth-child(n + 2) {
+  border-top: 0;
+}
+
+.home a {
+  height: 100%;
+  min-height: 96px;
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 24px;
+  padding: 16px clamp(16px, 4vw, 48px);
+  background: var(--ground);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.home a:hover,
+.home a:active {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.home a:active strong {
+  translate: 4px 0;
+}
+
+.home a:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -8px;
+}
+
+.home a:hover:focus-visible {
+  outline-color: var(--ground);
+}
+
+.home strong {
+  font-size: clamp(26px, 4.4vw, 52px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+@media (max-width: 719px) {
+  .home a {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home a {
+    transition:
+      background-color 160ms ease-out,
+      color 160ms ease-out;
+  }
+
+  .home strong {
+    transition: translate 160ms ease-out;
+  }
+}

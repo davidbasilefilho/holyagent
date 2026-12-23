@@ -23,12 +23,18 @@ describe("the recorded rounds", () => {
   test("become a rounds list with each round's verdict, judge scores and gate summary", async () => {
     const bundle = await Effect.runPromise(buildBundle(rounds))
     expect(bundle.rounds.map((round) => round.id)).toEqual([
+      "2026-12-web-7-r2",
+      "2026-12-web-7-r1",
+      "2026-12-web-6-r2",
+      "2026-12-web-6-r1",
+      "2026-12-web-5-r2",
+      "2026-12-web-5-r1",
       "2026-12-web-4",
       "2026-12-web-3",
       "2026-12-web-2",
       "2026-12-web-1",
     ])
-    const [fourth, third, second, first] = bundle.rounds
+    const [fourth, third, second, first] = bundle.rounds.slice(-4)
     expect(fourth).toMatchObject({
       invalid: null,
       // The judge recorded the baseline ahead: the 38-point gap is past the 25-point margin.
@@ -74,6 +80,28 @@ describe("the recorded rounds", () => {
     expect(first?.verdict).toBe("invalid")
     expect(first?.verdictSource).toBe("none")
     expect(first?.invalid).toContain("background agents")
+  })
+
+  test("show a round with repeats as one round for each repeat, with the runs made side by side", async () => {
+    const bundle = await Effect.runPromise(buildBundle(rounds))
+    const second = bundle.rounds.find((round) => round.id === "2026-12-web-7-r2")
+    expect(second).toMatchObject({
+      verdict: "holyagent",
+      scores: { baseline: 803, holyagent: 863 },
+      // The baseline run was reused from web-6, so the round starts with the run it made.
+      startedAt: bundle.runs.find((run) => run.id === "2026-12-web-7-r2/holyagent")?.startedAt,
+    })
+    const runs = bundle.runs.filter((run) => run.round === "2026-12-web-5-r2")
+    expect(runs.map((run) => [run.condition, run.runId])).toEqual([
+      ["baseline", "baseline-web-r2"],
+      ["holyagent", "holyagent-web-r2"],
+      ["holyagent-sonnet", "holyagent-sonnet-web-r2"],
+    ])
+    expect(runs[1]?.captures[0]?.url).toStartWith("/captures/2026-12-web-5-r2/holyagent/")
+    expect(bundle.sites).toContainEqual({
+      from: "2026-12-web-5/holyagent-web-r2/site",
+      base: "/sites/2026-12-web-5-r2/holyagent/",
+    })
   })
 
   test("keep each run's gates, captures at every width and video, and its judge critique", async () => {
@@ -131,6 +159,12 @@ describe("the recorded rounds", () => {
         id: string
       }>
       expect(list.map((round) => round.id)).toEqual([
+        "2026-12-web-7-r2",
+        "2026-12-web-7-r1",
+        "2026-12-web-6-r2",
+        "2026-12-web-6-r1",
+        "2026-12-web-5-r2",
+        "2026-12-web-5-r1",
         "2026-12-web-4",
         "2026-12-web-3",
         "2026-12-web-2",
