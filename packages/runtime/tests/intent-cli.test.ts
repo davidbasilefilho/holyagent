@@ -11,6 +11,7 @@ import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { Intent, IMMUTABLE_INTENT_FIELDS, updateIntent } from "@holyagent/core/domain/intent.ts"
 import { decode } from "@toon-format/toon"
 import { Effect, Schema } from "effect"
 
@@ -18,7 +19,6 @@ import { adaptAgentInput } from "../src/cli/agent-input.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { CONTEXT_BUDGET, sessionContext } from "../src/cli/sessioncontext.ts"
-import { Intent, IMMUTABLE_INTENT_FIELDS, updateIntent } from "../src/domain/intent.ts"
 import { assignment, intent, ok, project, refused } from "./fixtures.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)

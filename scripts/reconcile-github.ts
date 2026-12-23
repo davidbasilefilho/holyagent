@@ -1,5 +1,7 @@
 import { Data, Effect, Schema } from "effect"
 
+import { requestGitHub } from "./github-request.ts"
+
 /** A GitHub request failed, or its answer was not what the reconciler expects. */
 export class ApiError extends Data.TaggedError("ApiError")<{
   readonly detail: string
@@ -63,24 +65,16 @@ const maxPages = 10
 
 /** The GitHub client over the REST API. The token goes only in the Authorization header. */
 export const makeGitHub = (options: GitHubOptions): GitHubApi => {
-  const base = `${options.baseUrl ?? "https://api.github.com"}/repos/${options.repository}`
-  const send = options.fetch ?? fetch
+  const { repository, ...reach } = options
 
   const request = (method: string, path: string, body?: unknown) =>
     Effect.tryPromise({
       try: async () => {
-        const response = await send(`${base}${path}`, {
+        const response = await requestGitHub(repository, path, {
+          ...reach,
           method,
-          headers: {
-            Authorization: `Bearer ${options.token}`,
-            Accept: "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-          },
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-          cache: "no-store",
-          redirect: "error",
-          signal: AbortSignal.timeout(20000),
+          body,
+          timeout: 20000,
         })
         const text = await response.text()
         return { status: response.status, text }

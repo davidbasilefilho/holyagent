@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
+import { CAPABILITIES, enabledCapabilities } from "@holyagent/core/config/capabilities.ts"
 import { Effect } from "effect"
 
-import { CAPABILITIES, enabledCapabilities } from "../../src/config/capabilities.ts"
 import {
   accountIdOf,
   endedOnUsageLimit,

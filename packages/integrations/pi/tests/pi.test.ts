@@ -6,13 +6,14 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 
+import { Config, defaultConfig } from "@holyagent/core/config/schema.ts"
+import { toPosix } from "@holyagent/core/domain/paths.ts"
+import { ROLE_PURPOSES, type Route, ROUTES } from "@holyagent/core/domain/route.ts"
+import { toolArgs } from "@holyagent/core/pi/tools.ts"
 import { $ } from "bun"
 import { Effect, Schema } from "effect"
 
 import { PI_HOST_PACKAGES } from "../../../../scripts/dependency-pins.ts"
-import { Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
-import { toPosix } from "../../../runtime/src/domain/paths.ts"
-import { ROLE_PURPOSES, type Route, ROUTES } from "../../../runtime/src/domain/route.ts"
 import { PI_ROOT_PLACEHOLDER } from "../../../runtime/src/hooks/pi-context.ts"
 import { FAMILIES } from "../../../runtime/src/instructions/families.ts"
 import {
@@ -20,7 +21,6 @@ import {
   instructionsDirectory,
   stripCitations,
 } from "../../../runtime/src/instructions/skills.ts"
-import { toolArgs } from "../../../runtime/src/pi/tools.ts"
 import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
 import { build } from "../build.ts"
 import packageJson from "../package.json" with { type: "json" }

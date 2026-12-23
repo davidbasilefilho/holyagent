@@ -4,11 +4,11 @@ import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 
 import { AA_PI_COMPARISON } from "@holyagent/core/routing/evidence.ts"
+import { readState } from "@holyagent/core/state/store.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
-import { readState } from "../src/state/store.ts"
 
 const now = new Date().toISOString()
 const row = (harness: "pi" | "claude", model: string, quality: number, taskCostUsd: number) => ({

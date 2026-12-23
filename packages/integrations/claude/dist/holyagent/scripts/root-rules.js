@@ -6762,6 +6762,36 @@ var ANSI = new RegExp([
   "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
   "\\u001b[ -/]*[0-~]?"
 ].join("|"), "g");
+var NUMERIC = /^\d+$/;
+var compareIdentifiers = (left, right) => {
+  const leftNumber = NUMERIC.test(left);
+  const rightNumber = NUMERIC.test(right);
+  if (leftNumber && rightNumber)
+    return Math.sign(Number(left) - Number(right));
+  if (leftNumber)
+    return -1;
+  if (rightNumber)
+    return 1;
+  return left < right ? -1 : left > right ? 1 : 0;
+};
+var matchedVersionOrder = (a, b) => {
+  const sign = (value) => value < 0 ? -1 : value > 0 ? 1 : 0;
+  for (const at of [1, 2, 3]) {
+    const order = sign(Number(a[at]) - Number(b[at]));
+    if (order !== 0)
+      return order;
+  }
+  const first = a[4]?.split(".");
+  const second = b[4]?.split(".");
+  if (first === undefined || second === undefined)
+    return first === second ? 0 : first === undefined ? 1 : -1;
+  for (let at = 0;at < Math.min(first.length, second.length); at += 1) {
+    const order = sign(compareIdentifiers(first[at] ?? "", second[at] ?? ""));
+    if (order !== 0)
+      return order;
+  }
+  return sign(first.length - second.length);
+};
 import { statSync } from "fs";
 import { mkdir, open, readFile, stat, unlink, writeFile as writeNodeFile } from "fs/promises";
 import { text } from "stream/consumers";
@@ -6879,12 +6909,34 @@ import { fileURLToPath } from "url";
 import { spawn as spawnChild } from "child_process";
 import { win32 } from "path";
 var taskkillCommand = (pid, env = process.env) => {
-  const root = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "C:\\Windows";
+  const named = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "";
+  const root = /^[a-z]:[/\\]/i.test(named) ? named : "C:\\Windows";
   return {
     program: win32.join(root, "System32", "taskkill.exe"),
     args: ["/pid", String(pid), "/T", "/F"],
     cwd: root
   };
+};
+var killGroup = (child, platform = process.platform, timeout = 0) => {
+  const pid = child.pid ?? 0;
+  const real = Number.isInteger(pid) && pid > 1;
+  const alone = try_2(() => child.kill("SIGKILL")).pipe(ignore2);
+  if (platform !== "win32")
+    return real ? try_2(() => void process.kill(-pid, "SIGKILL")).pipe(catch_2(() => alone)) : void_3;
+  if (!real)
+    return alone;
+  const { program, args, cwd } = taskkillCommand(pid);
+  return callback2((done) => {
+    const killer = spawnChild(program, args, {
+      cwd,
+      timeout,
+      killSignal: "SIGKILL",
+      stdio: "ignore",
+      windowsHide: true
+    });
+    killer.once("error", () => done(void_3));
+    killer.once("close", () => done(void_3));
+  }).pipe(catchDefect2(() => void_3), andThen2(alone));
 };
 var spawn = (program, args, options) => callback2((resume) => {
   const child = spawnChild(program, args, {
@@ -6926,28 +6978,9 @@ var spawn = (program, args, options) => callback2((resume) => {
   return suspend2(() => {
     if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined)
       return void_3;
-    const killed = process.platform === "win32" ? options.singleProcess === true ? sync2(() => {
+    const killed = process.platform === "win32" && options.singleProcess === true ? sync2(() => {
       child.kill("SIGKILL");
-    }) : callback2((done) => {
-      const command = taskkillCommand(child.pid ?? 0);
-      const killer = spawnChild(command.program, command.args, {
-        cwd: command.cwd,
-        stdio: "ignore",
-        windowsHide: true
-      });
-      killer.once("error", () => {
-        child.kill("SIGKILL");
-        done(void_3);
-      });
-      killer.once("close", () => done(void_3));
-    }) : sync2(() => {
-      try {
-        if (child.pid !== undefined)
-          process.kill(-child.pid, "SIGKILL");
-      } catch {
-        child.kill("SIGKILL");
-      }
-    });
+    }) : killGroup(child);
     const exited = callback2((done) => {
       const finish = () => done(void_3);
       child.once("exit", finish);
@@ -8130,6 +8163,7 @@ var CLAUDE_WORDS = {
   journal: "Workflow run's journal",
   recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
 };
+
 class GitFailed extends TaggedError2("GitFailed") {
   get message() {
     return `git ${this.args.join(" ")} exited ${this.code}: ${this.output}`;
@@ -8204,6 +8238,7 @@ var VCS_HINTS = {
   RemoteMismatch: "Set origin to the GitHub repository (`git remote add origin <url>`) and retry.",
   DetachedHead: "Check out a branch: in a cloud session, work in a git worktree (`git worktree add -b <name> <path>`), not the primary checkout; otherwise `git switch -c <name>`."
 };
+
 class StdinMissing extends TaggedError2("StdinMissing") {
   get message() {
     return `This command needs input on stdin: ${this.reason}`;
@@ -8450,43 +8485,17 @@ var readStartedVersion = (sessionId) => {
   }));
 };
 
+var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
+
 import { readdir, readFile as readFile3 } from "fs/promises";
 import { basename as basename3, dirname as dirname8, join as join10 } from "path";
 var VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 var LONGEST_VERSION = 64;
 var isVersion = (text) => text !== undefined && text.length <= LONGEST_VERSION && VERSION.test(text);
-var NUMERIC = /^\d+$/;
-var compareIdentifiers = (left, right) => {
-  const leftNumber = NUMERIC.test(left);
-  const rightNumber = NUMERIC.test(right);
-  if (leftNumber && rightNumber)
-    return Math.sign(Number(left) - Number(right));
-  if (leftNumber)
-    return -1;
-  if (rightNumber)
-    return 1;
-  return left < right ? -1 : left > right ? 1 : 0;
-};
 var compareVersions = (left, right) => {
   const a = VERSION.exec(left);
   const b = VERSION.exec(right);
-  if (a === null || b === null)
-    return 0;
-  for (const at of [1, 2, 3]) {
-    const order = Math.sign(Number(a[at]) - Number(b[at]));
-    if (order !== 0)
-      return order;
-  }
-  const first = a[4]?.split(".");
-  const second = b[4]?.split(".");
-  if (first === undefined || second === undefined)
-    return first === second ? 0 : first === undefined ? 1 : -1;
-  for (let at = 0;at < Math.min(first.length, second.length); at += 1) {
-    const order = compareIdentifiers(first[at] ?? "", second[at] ?? "");
-    if (order !== 0)
-      return order;
-  }
-  return Math.sign(first.length - second.length);
+  return a === null || b === null ? 0 : matchedVersionOrder(a, b);
 };
 var newestVersion = (names) => names.filter(isVersion).reduce((newest, name) => newest === undefined || compareVersions(name, newest) > 0 ? name : newest, undefined);
 var newestInstalledVersion = (root) => root === undefined || root === "" || !isVersion(basename3(root)) ? succeed6(undefined) : tryPromise2(() => readdir(dirname8(root), { withFileTypes: true })).pipe(map4((entries) => newestVersion(entries.filter((entry) => !entry.isFile()).map((entry) => entry.name))), orElseSucceed2(() => {
@@ -8546,7 +8555,6 @@ Put every question for the user (clarification, confirmation, approval, choice, 
 
 The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement (the options and your recommendation), say no question tool was available, and do no work that depends on the answer.`;
 
-var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
 var SESSION_REMINDER = `Rules the core leaves out:
 
 - Keep Intent and Assignment records current at each transition, in its step's call, and push before the final message.

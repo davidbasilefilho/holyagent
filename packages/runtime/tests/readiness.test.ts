@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { dispatchBlock, workTreeValue } from "../src/domain/readiness.ts"
+import { dispatchBlock, workTreeValue } from "@holyagent/core/domain/readiness.ts"
+
 import { assignment, NOW, project, running } from "./fixtures.ts"
 
 describe("operational scheduling ownership", () => {

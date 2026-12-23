@@ -54,7 +54,7 @@ Start independent Assignments together, each writer in its own git worktree from
 ## Gates without CI and project limits
 
 Where the repository has no CI, the full gates run on this machine. Before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`), not once per Assignment, so parallel writers do not multiply the heaviest work.
-When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through the question tool whether you may, and write it only on a yes; a no records nothing, and you still carry the limit in the Intent's requirements. Do not ask when those instructions already hold it.
+When the user states a limit that holds for the project and not only this task, suggest, in a repository the user controls, recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through the question tool whether you may, and write it only on a yes; a no records nothing, and you still carry the limit in the Intent's requirements. Do not ask when those instructions already hold it.
 
 ## Routes and agents
 

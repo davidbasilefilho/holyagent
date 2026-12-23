@@ -1210,6 +1210,10 @@ const QUALITY_AXES_COVERAGE = {
     section: "design-core/core.md",
     phrase: "lay the content out once at its final size, and reveal it as the element grows",
   },
+  "R-DESIGN-MOTION-SPRING": {
+    section: "design-core/core.md",
+    phrase: "arrives with a light spring",
+  },
   "R-DESIGN-WORK-OBJECT": {
     section: "design-core/core.md",
     phrase: "is the largest element at its real readable scale",
@@ -1317,6 +1321,10 @@ const webDesign = (family: Family): Record<string, Coverage> => {
       section,
       phrase:
         "fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content",
+    },
+    "R-WEB-VERTICAL-SPACE": {
+      section,
+      phrase: "Treat the height of an expressive page as material",
     },
     "R-WEB-DESKTOP-WIDTH": {
       section,
@@ -1732,7 +1740,7 @@ const REVISED: Readonly<
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
-      phrase: "state them as a proposal at the top of your plan",
+      phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -1848,7 +1856,7 @@ const REVISED: Readonly<
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
-      phrase: "states them as a proposal at the top of its plan",
+      phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -1954,7 +1962,7 @@ const REVISED: Readonly<
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
-      phrase: "states them as a proposal at the top of its plan",
+      phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -2064,7 +2072,7 @@ const REVISED: Readonly<
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
-      phrase: "states them as a proposal at the top of its plan",
+      phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -2308,6 +2316,19 @@ const SKILL_MOVES_SHARED = {
     section: "root/version-control.md",
     phrase: "standing authorization to merge when ready covers every later PR of the same delivery",
   },
+  "R-ACT-FIRST": { section: "root/asking.md", phrase: "Act first and correct later" },
+  "R-MISSING-NOTICE": { section: "root/user-messages.md", phrase: "redo the work on it" },
+  "R-READABLE-ALONE": { section: "shared/records.md", phrase: "only that text in front of them" },
+  "R-PICTURE-CHOICE": { section: "shared/records.md", phrase: "a figure is text too" },
+  "R-ONE-READING": { section: "shared/records.md", phrase: "what will really happen" },
+  "R-RULE-SCOPE": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "in every case it covered before",
+  },
+  "R-REPORT-READER": {
+    section: "root/user-messages.md",
+    phrase: "someone who was not watching",
+  },
   "R-NOASK-TEST": {
     section: "skills/asking-questions/SKILL.md",
     phrase: "A question whose recommended option you would take anyway is not asked",
@@ -2327,7 +2348,7 @@ const SKILL_MOVES_SHARED = {
   "R-PARALLEL-PLAN": { section: "skills/orchestration/SKILL.md", phrase: "one owner per wave" },
   "R-PHASE-QUESTIONS": {
     section: "skills/asking-questions/SKILL.md",
-    phrase: "for the end of a phase",
+    phrase: "for the end of the task",
   },
   "R-QUESTION-MODE": {
     section: "skills/asking-questions/SKILL.md",
@@ -2581,6 +2602,10 @@ const COST_COVERAGE = {
   "R-STOP-OWN": {
     section: "shared/records.md",
     phrase: "Stop only a process you started, by the id you recorded",
+  },
+  "R-FOREIGN-REPO": {
+    section: "shared/records.md",
+    phrase: "carries only what that project needs",
   },
   "R-SCRATCH-INSIDE": {
     section: "shared/records.md",

@@ -5,6 +5,7 @@ import {
   isSessionId,
   readStartedVersion,
 } from "@holyagent/core/state/delivery.ts"
+import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect } from "effect"
 
 import { fileExists } from "../../../core/src/platform/index.ts"
@@ -15,7 +16,6 @@ import {
   versionChangeNotice,
 } from "../hooks/version-notice.ts"
 import { ROOT_CORE } from "../instructions/claude-5.6/root-core.ts"
-import { inCloudSession } from "../vcs/identity.ts"
 import type { Payload } from "./hook-payload.ts"
 import { bareContext, CLOUD_IDENTITY, ROOT_TAKEOVER } from "./sessioncontext.ts"
 import { BUNDLED_VERSION } from "./version.ts"

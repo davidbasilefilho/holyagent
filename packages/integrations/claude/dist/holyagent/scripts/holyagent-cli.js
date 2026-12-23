@@ -8,7 +8,8 @@ import {
   homeDirectory,
   findCommand,
   Shell
-} from "./chunks/p9yxqh4a.js";
+} from "./chunks/ddbewetr.js";
+import"./chunks/fgfzwgcj.js";
 import {
   StateIo,
   CorruptRecord,
@@ -18,7 +19,7 @@ import {
   readJson,
   encodeJson,
   commitFile
-} from "./chunks/tj3zekfv.js";
+} from "./chunks/7934szva.js";
 import {
   RoleTask,
   roleTaskReading,
@@ -46,7 +47,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/92a8xbz6.js";
+} from "./chunks/n01p3zz9.js";
 import"./chunks/256sfbhc.js";
 import"./chunks/qyx90ddz.js";
 import {
@@ -166,15 +167,15 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/esbx2hr7.js";
+} from "./chunks/smd1n9qr.js";
 import {
   pathProblem,
   toPosix
-} from "./chunks/m1vq54ez.js";
+} from "./chunks/06fra3cj.js";
 import {
   inCloudSession,
   providerEnv
-} from "./chunks/2dkgshf6.js";
+} from "./chunks/8y987147.js";
 import {
   isSemver,
   readJson2,
@@ -182,7 +183,7 @@ import {
   readStdin,
   spawnProcess,
   mainScript
-} from "./chunks/pcanca8a.js";
+} from "./chunks/yvcmt12w.js";
 import {
   Usage
 } from "./chunks/7crcggt7.js";
@@ -197,29 +198,28 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/5jx8wbts.js";
+} from "./chunks/3nv62s5j.js";
 import"./chunks/mmsffbx1.js";
-import"./chunks/srty0gsj.js";
+import"./chunks/r0kzzwqk.js";
 import {
   detectForm
-} from "./chunks/dy9dbxdc.js";
+} from "./chunks/12772erx.js";
 import"./chunks/40t96jj4.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/qsa09g8t.js";
-import"./chunks/s9xb8mxa.js";
+} from "./chunks/cwgsavvj.js";
+import"./chunks/yrz09b3q.js";
 import"./chunks/r9zqzb1h.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/tc6p4kja.js";
+} from "./chunks/rr37npzd.js";
 import {
   shellLive
-} from "./chunks/t5cjad16.js";
-import"./chunks/0sncb949.js";
+} from "./chunks/6967kcnf.js";
 import {
   harnessOf,
   telemetryFolder
@@ -227,7 +227,6 @@ import {
 import {
   version
 } from "./chunks/rhb15p5y.js";
-import"./chunks/6wm1b8am.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,
@@ -310,6 +309,7 @@ var loadConfig = (env, root) => gen(function* () {
   const host = yield* agentHostOf(env);
   return yield* executionConfig({ cwd: root, env, host, authorize: () => true }, root).pipe(mapError((error) => new Usage({ message: error.message, hint: "Check HolyAgent execution settings." })));
 });
+
 var present = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
 var oneLine = (text) => text.replace(/\s+/g, " ").trim();
 var byId = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -398,6 +398,7 @@ var reconcileRows = (rows, words) => {
     })
   };
 };
+
 var present2 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
 var oneLine2 = (text) => text.replace(/\s+/g, " ").trim();
 var councilView = (steps) => steps?.map((step) => present2({
@@ -523,6 +524,7 @@ var requiredValue = (args, name, usage) => {
     hint: `Usage: holyagent ${usage}`
   })) : succeed3(value);
 };
+
 var coreContext = (call) => agentHostOf(call.env).pipe(map3((host) => ({
   cwd: call.cwd,
   env: call.env,
@@ -634,6 +636,7 @@ var VCS_COMMANDS = [
     }).pipe(provide(call.vcs))
   }
 ];
+
 var COUNCIL_STEP_SHAPE = "{member: claude|pi|codex, role: delegate|review|opine, launch: {host: <member>, provider, model, effort, profile: normal|fast, evidenceRevision?}, startedAt: <UTC time>, finishedAt?: <UTC time>, outcome: accepted|rejected|failed|stopped, result: text}";
 var COUNCIL_STEP_NOTES = [
   "a council step is one run of a member, which is another integration's model run in its own harness (never root, never a dispatcher): member is that integration, role what it did (delegate does the work, review checks it, opine helps decide direction), launch the model and effort it was asked to run (launch.host is the member; take the values from the council list of plan or dispatch), outcome how the root judged it (accepted, rejected, failed or stopped) and result what came back or why it failed",
@@ -1236,6 +1239,7 @@ var adaptAgentInput = (path, argv) => {
     return assignmentInput(command, argv, help.usage);
   return reportInput(command, argv, help.usage);
 };
+
 var CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.";
 var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map3((view) => !view.configured), orElseSucceed(() => false));
 var createStateModeNotice = (context) => gen(function* () {
@@ -1411,6 +1415,7 @@ var FIRST_PASS = {
 };
 var ARGUMENTS_DEFAULT = /\$\{@:-([^}]*)\}/g;
 var firstPassPrompt = (roleTask) => FIRST_PASS[roleTask]?.body.replace(ARGUMENTS_DEFAULT, (_match, fallback) => fallback);
+
 import { dirname, join } from "path";
 var claudeRootOf = (call) => gen(function* () {
   const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
@@ -1428,6 +1433,7 @@ var methodsFolder = (call) => gen(function* () {
   const present = yield* promise(() => fileExists2(join(folder, "reviewing.md")));
   return present ? folder : undefined;
 });
+
 var REFLOG_MOVE = /^checkout: moving from (\S+) to (\S+)$/;
 var FULL_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 var SAFE_BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
@@ -2481,7 +2487,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/ertakkbf.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/z7vaddm3.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2504,7 +2510,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/hm364wk1.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/gbtk9rbk.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3940,7 +3946,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/m5g58519.js"));
+var detectModule = () => promise(() => import("./chunks/8999vs2x.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -3979,7 +3985,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/ca16tgtz.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/w20d250x.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat as stat2 } from "fs/promises";
@@ -4197,12 +4203,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/qka4exf3.js"));
-var scheduler = () => promise(() => import("./chunks/veg37cf1.js"));
+var repository = () => promise(() => import("./chunks/bt6q0phh.js"));
+var scheduler = () => promise(() => import("./chunks/q9tebyth.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/k4g7jw72.js")),
-  promise(() => import("./chunks/g6smq3dj.js"))
+  promise(() => import("./chunks/p928jq3x.js")),
+  promise(() => import("./chunks/bg1b8598.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -4268,7 +4274,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/rg0e33wv.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/6vxy52cf.js"));
       const { telemetryMachineName } = yield* promise(() => import("./chunks/n43fx0se.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
@@ -4408,7 +4414,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/s9stt1jq.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/5arr1mpe.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -4439,10 +4445,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/gb34e5xz.js")),
+  promise(() => import("./chunks/pr1p4xyj.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/p9mj7f9q.js"));
+var meterModule = () => promise(() => import("./chunks/rzpdykf4.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -4526,6 +4532,7 @@ import { resolve as resolve3 } from "path";
 
 var PI_PROJECT_FLAG = "--project";
 var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
+
 var vcsLive = (root, env) => merge(gitLive(root, env), githubLive(root, env));
 
 var stdin = suspend(() => process.stdin.isTTY ? fail3(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({

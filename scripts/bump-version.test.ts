@@ -508,8 +508,6 @@ describe("a build whose version sync fails", () => {
         "packages/integrations/claude/src/files.ts",
         "packages/core/package.json",
         "packages/core/src",
-        "packages/runtime/src/domain/paths.ts",
-        "packages/runtime/src/domain/route.ts",
         "packages/runtime/src/instructions",
       ])
         cpSync(join(repository, file), join(copy, file), { recursive: true })

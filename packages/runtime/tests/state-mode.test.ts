@@ -2,9 +2,9 @@ import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "
 import { lstat, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
+import { commitScope } from "@holyagent/core/vcs/commit.ts"
 import { Effect } from "effect"
 
-import { commitScope } from "../src/vcs/commit.ts"
 import {
   cleanup,
   fakeGitHub,
@@ -568,8 +568,8 @@ describe("the exclude file edge cases", () => {
     const folder = await scratch()
     const exclude = join(dir, ".git", "info", "exclude")
     await rm(exclude, { force: true })
-    await writeFile(join(folder, "e".repeat(230)), text)
-    await symlink(join(folder, "e".repeat(230)), exclude)
+    await writeFile(join(folder, "e".repeat(250)), text)
+    await symlink(join(folder, "e".repeat(250)), exclude)
   }
 
   test("a failure after the mode was written leaves the clone in the mode it was in", async () => {

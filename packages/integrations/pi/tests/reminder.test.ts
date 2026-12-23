@@ -4,11 +4,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { createEventBus, type ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
 import { Effect } from "effect"
 
 import { StdinMissing } from "../../../runtime/src/cli/errors.ts"
 import { run } from "../../../runtime/src/cli/program.ts"
-import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
 import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
 import {
   createWorkTracker,

@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join, relative } from "node:path"
 
+import { loadPiConfig } from "@holyagent/core/setup/pi-check.ts"
+import type { Scope } from "@holyagent/core/setup/scope.ts"
 import { Effect } from "effect"
 
 import release from "../../../package.json" with { type: "json" }
@@ -11,8 +13,6 @@ import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
 import type { Env } from "../../core/src/setup/environment.ts"
 import { bunxReleaseChannel } from "../../core/src/setup/package-runner.ts"
 import { installPiPackages, PiRegistrationReview } from "../../core/src/setup/pi-install.ts"
-import { loadPiConfig } from "../src/setup/pi-check.ts"
-import type { Scope } from "../src/setup/scope.ts"
 import { fakeShell, scratch } from "./setup-fixture.ts"
 
 let directory: string

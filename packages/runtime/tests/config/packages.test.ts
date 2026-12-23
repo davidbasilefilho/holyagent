@@ -1,21 +1,22 @@
 import { describe, expect, test } from "bun:test"
 
-import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
-import pypiPins from "../../../core/src/config/pypi-packages.json" with { type: "json" }
-import { commandSpecifier } from "../../../core/src/config/version-range.ts"
 import {
   BROWSE_PACKAGE,
   FEATURE_PACKAGES,
   ZAI_VISION_PACKAGE,
-} from "../../src/config/capabilities.ts"
-import { piPackages, WEB_KIT_PACKAGE } from "../../src/config/packages.ts"
+} from "@holyagent/core/config/capabilities.ts"
+import { piPackages, WEB_KIT_PACKAGE } from "@holyagent/core/config/packages.ts"
 import {
   PI_PACKAGE_VERSIONS,
   type PiPackageName,
   piPackageSource,
-} from "../../src/config/pi-packages.ts"
-import { PYPI_PACKAGE_VERSIONS } from "../../src/config/pypi-packages.ts"
-import type { Config } from "../../src/config/schema.ts"
+} from "@holyagent/core/config/pi-packages.ts"
+import { PYPI_PACKAGE_VERSIONS } from "@holyagent/core/config/pypi-packages.ts"
+import type { Config } from "@holyagent/core/config/schema.ts"
+
+import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
+import pypiPins from "../../../core/src/config/pypi-packages.json" with { type: "json" }
+import { commandSpecifier } from "../../../core/src/config/version-range.ts"
 import { DEFAULT_CONFIG } from "./defaults.ts"
 
 const withFeatures = (features: Partial<Config["pi"]["features"]>): Config => ({

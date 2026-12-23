@@ -81,11 +81,15 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with `&&` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
-Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a `.gitignore` holding `*` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
+In a repository the user does not control (a fork, another owner, no push access, or you cannot tell), a change carries only what that project needs. Nothing of HolyAgent or of the user's own setup goes into its files, its `.gitignore`, its commits or its pull requests: state, settings, agent instructions and scratch files stay on the machine, hidden through the clone's own `.git/info/exclude` when git would show them.
+
+Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (give the folder its own `.gitignore` holding `*` and leave the project's alone), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
@@ -116,6 +120,8 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
+- Write the final message for someone who was not watching: what you did, what you found, why it matters to them and what comes next. Open it with what changed for them and with any problem, limit or unchecked result, instead of leaving one in the middle. Send in it whatever you said you would send, or say that it is missing and why.
+- When something the work needs turns out to be missing (a source, an access, a tool, a file), say so in one line at once: what is missing, what you do instead and what would settle it. Then keep going, and keep looking where you have access. When it turns up, redo the work on it and remove the stopgap.
 
 ### What to leave unmentioned and unanswered
 
@@ -130,7 +136,7 @@ What you write to the user (a blocker, the final report) states requested answer
 ## Evidence and steering
 
 - Keep the conditions and exceptions on an authorized change. Verify the criterion for each applicable item before changing it. If evidence is missing, keep that item's current state and explain the gap. Act only on the items whose evidence satisfies the condition.
-- Treat corrections as steering for the affected task and preserve its other requirements. When the user repeats a condition, review the original wording before proceeding. Treat “no” as a stop in the affected scope. Continue authorized independent work. A reference to finished or unrelated work does not reopen it. Resolve the correction’s target from context. If a consequential ambiguity remains, leave the disputed scope unchanged and ask one focused question.
+- Treat corrections as steering for the affected task and preserve its other requirements. When the user repeats a condition, review the original wording before proceeding. Treat “no” as a stop in the affected scope. Continue authorized independent work. A reference to finished or unrelated work does not reopen it. Resolve the correction’s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question.
 
 ## Routing
 
@@ -215,7 +221,11 @@ At every commit, with or without the skill:
 
 ## Asking
 
-Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only the way Task list and messages says.
+Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use.
+
+Act first and correct later. Where a wrong choice can be undone, one of taste, priorities or an ambiguous request included, take your best reading and keep going, because correcting it costs the user less than answering while the work waits. Keep the doubts for the end of the task: the final message lists each one with the choice you made. Carry a correction through: the result is ready to merge, fast and secure, and nothing of the earlier version stays behind.
+
+Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only the way Task list and messages says.
 
 Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
 

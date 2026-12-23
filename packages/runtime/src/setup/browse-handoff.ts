@@ -2,6 +2,17 @@ import { realpath, stat } from "node:fs/promises"
 import { release } from "node:os"
 import { isAbsolute, win32 } from "node:path"
 
+import { cmdExeArguments, isBatchFile } from "@holyagent/core/pi/bash/cmd.ts"
+import {
+  BROWSE_EXTENSION_IDS,
+  BROWSE_EXTENSION_STORE,
+  findBrowseProfiles,
+  readBrowsePairing,
+} from "@holyagent/core/setup/browse.ts"
+import { definedEnv, type Env, homeDirectory } from "@holyagent/core/setup/environment.ts"
+import { SetupFailure } from "@holyagent/core/setup/errors.ts"
+import { type FormChoice, localGraphicalHostUnavailable } from "@holyagent/core/setup/form.ts"
+import { hint, type Report } from "@holyagent/core/setup/report.ts"
 import { Effect, Option, Schema } from "effect"
 
 import { spawnProcess } from "../../../core/src/platform/index.ts"
@@ -10,7 +21,6 @@ import {
   isChromiumBrowser,
   systemDefaultBrowser,
 } from "../../../core/src/setup/browser-discovery.ts"
-import { cmdExeArguments, isBatchFile } from "../pi/bash/cmd.ts"
 import { liveHost, stopGroup } from "../pi/browser-launch.ts"
 import {
   browseRelaySafe,
@@ -18,17 +28,7 @@ import {
   checkLocalBrowseRelay,
 } from "./browse-local-relay.ts"
 import { type BrowsePair, configureBrowse, planBrowse } from "./browse-setup.ts"
-import {
-  BROWSE_EXTENSION_IDS,
-  BROWSE_EXTENSION_STORE,
-  findBrowseProfiles,
-  readBrowsePairing,
-} from "./browse.ts"
 import { readBrowserPreference } from "./browser-preferences.ts"
-import { definedEnv, type Env, homeDirectory } from "./environment.ts"
-import { SetupFailure } from "./errors.ts"
-import { type FormChoice, localGraphicalHostUnavailable } from "./form.ts"
-import { hint, type Report } from "./report.ts"
 import { findCommand, pathWithBunBin, Shell } from "./shell.ts"
 import type { Terminal } from "./tui/session.ts"
 

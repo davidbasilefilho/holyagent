@@ -1,8 +1,8 @@
+import type { Config } from "@holyagent/core/config/schema.ts"
+import { enabledPiProviders, PROVIDERS } from "@holyagent/core/pi/provider.ts"
 import { Effect } from "effect"
 
-import type { Config } from "../config/schema.ts"
 import { checkModelCatalog, listModelCatalog } from "./catalog.ts"
-import { enabledPiProviders, PROVIDERS } from "./provider.ts"
 import { type CommandRunner, providerReadiness } from "./readiness.ts"
 
 /**

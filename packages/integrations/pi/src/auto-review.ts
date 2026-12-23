@@ -1,8 +1,9 @@
 import type { ExtensionAPI, ExtensionContext, ToolInfo } from "@earendil-works/pi-coding-agent"
+import type { Config } from "@holyagent/core/config/schema.ts"
+import { canonicalPiToolName } from "@holyagent/core/domain/host.ts"
+import { CODEX_PROVIDER_ID } from "@holyagent/core/pi/codex/routes.ts"
 import { Effect } from "effect"
 
-import type { Config } from "../../../runtime/src/config/schema.ts"
-import { canonicalPiToolName } from "../../../runtime/src/domain/host.ts"
 import {
   isStateOnlyTool,
   type ToolTraits,
@@ -18,7 +19,6 @@ import { createReviewSession } from "../../../runtime/src/pi/codex/auto-review/s
 import { entriesFromMessages } from "../../../runtime/src/pi/codex/auto-review/transcript.ts"
 import { isCodexProvider } from "../../../runtime/src/pi/codex/context-management.ts"
 import type { Fetch } from "../../../runtime/src/pi/codex/luna-reserve.ts"
-import { CODEX_PROVIDER_ID } from "../../../runtime/src/pi/codex/routes.ts"
 
 /**
  * What the user's own config decides for auto-review: the policy text while it is on, `undefined`

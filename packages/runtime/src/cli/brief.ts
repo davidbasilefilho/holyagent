@@ -1,8 +1,8 @@
 import { briefText as sharedBriefText } from "@holyagent/core/api/report.ts"
+import type { Assignment } from "@holyagent/core/domain/assignment.ts"
+import type { GoalCriterion } from "@holyagent/core/domain/goal.ts"
+import type { AgentHost } from "@holyagent/core/domain/host.ts"
 
-import type { Assignment } from "../domain/assignment.ts"
-import type { GoalCriterion } from "../domain/goal.ts"
-import type { AgentHost } from "../domain/host.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
 
 /** Builds the host brief using the shared prompt and the installed first-pass asset. */

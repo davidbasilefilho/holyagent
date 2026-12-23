@@ -14,7 +14,7 @@ HolyAgent reads `.holyagent/config.json` in the project and `~/.holyagent/config
 
 `holyagent settings` lists, reads and changes these keys ([settings.md](../guide/settings.md)).
 
-The file is the one place that sets the Pi integration's options, which functionality is on, and the model provider. Turning a function or the provider on or off turns on or off the existing Pi extensions and packages that supply it, and a disabled one is neither loaded nor required. The schema is `packages/runtime/src/config/schema.ts` (the `Config` schema, with every default in it); `piPackages(config)` in `packages/runtime/src/config/packages.ts` returns the package sources a config must load, each `npm:<name>@<range>` at the minimum-version range recorded in `packages/core/src/config/pi-packages.json`.
+The file is the one place that sets the Pi integration's options, which functionality is on, and the model provider. Turning a function or the provider on or off turns on or off the existing Pi extensions and packages that supply it, and a disabled one is neither loaded nor required. The schema is `packages/core/src/config/schema.ts` (the `Config` schema, with every default in it); `piPackages(config)` in `packages/core/src/config/packages.ts` returns the package sources a config must load, each `npm:<name>@<range>` at the minimum-version range recorded in `packages/core/src/config/pi-packages.json`.
 
 Rules for the file:
 

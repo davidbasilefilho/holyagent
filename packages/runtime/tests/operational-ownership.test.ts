@@ -3,15 +3,15 @@ import { chmod, mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 
+import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
+import { recommend } from "@holyagent/core/domain/plan.ts"
+import { validateOperationalResources } from "@holyagent/core/state/operational.ts"
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { DEFAULT_CONFIG } from "../src/domain/directive.ts"
-import { recommend } from "../src/domain/plan.ts"
-import { validateOperationalResources } from "../src/state/operational.ts"
 import { assignment, project } from "./fixtures.ts"
 
 let base: string

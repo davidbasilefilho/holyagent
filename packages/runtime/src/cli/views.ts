@@ -1,17 +1,16 @@
-import { ranOn } from "@holyagent/core/domain/launch.ts"
-import { UNKNOWN } from "@holyagent/core/domain/role.ts"
-
+import { goalView } from "@holyagent/core/api/status-views.ts"
 import {
   type Assignment,
   launchOfAssignment,
   roleOfAssignment,
   runnerOf,
-} from "../domain/assignment.ts"
-import type { CouncilStep } from "../domain/council.ts"
-import type { Intent } from "../domain/intent.ts"
-import { branchesOf, type Links, pullsOf } from "../domain/links.ts"
-import { type AgentUsage, usageView } from "../domain/usage.ts"
-import { goalView } from "./status-views.ts"
+} from "@holyagent/core/domain/assignment.ts"
+import type { CouncilStep } from "@holyagent/core/domain/council.ts"
+import type { Intent } from "@holyagent/core/domain/intent.ts"
+import { ranOn } from "@holyagent/core/domain/launch.ts"
+import { branchesOf, type Links, pullsOf } from "@holyagent/core/domain/links.ts"
+import { UNKNOWN } from "@holyagent/core/domain/role.ts"
+import { type AgentUsage, usageView } from "@holyagent/core/domain/usage.ts"
 
 /** Drops absent values and empty lists, so a record prints only what it holds. */
 export const present = (record: Readonly<Record<string, unknown>>): Record<string, unknown> =>

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { ROUTES } from "../src/domain/route.ts"
+import { ROUTES } from "@holyagent/core/domain/route.ts"
+
 import { firstPassPrompt, PROMPT_TEMPLATES } from "../src/prompts/index.ts"
 
 const text = (name: string) => PROMPT_TEMPLATES.find((t) => t.name === name)?.body ?? ""

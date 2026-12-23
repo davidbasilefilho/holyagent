@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test"
 
-import { Schema } from "effect"
-
 import {
   closeIntent,
   createIntent,
   Intent,
   reopenIntent,
   updateIntent,
-} from "../src/domain/intent.ts"
+} from "@holyagent/core/domain/intent.ts"
+import { Schema } from "effect"
+
 import {
   assignment,
   entry,

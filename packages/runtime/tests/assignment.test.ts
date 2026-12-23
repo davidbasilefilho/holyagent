@@ -2,14 +2,14 @@ import { describe, expect, test } from "bun:test"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { Schema } from "effect"
-
 import {
   Assignment,
   AssignmentDraft,
   type AssignmentDraft as Draft,
   createAssignment,
-} from "../src/domain/assignment.ts"
+} from "@holyagent/core/domain/assignment.ts"
+import { Schema } from "effect"
+
 import { assignment, intent, NOW, ok, project, refused, running, succeeded } from "./fixtures.ts"
 
 const draft = (over: Partial<Draft> = {}): Draft => ({

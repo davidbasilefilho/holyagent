@@ -1,7 +1,8 @@
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { join } from "node:path"
 
-import { cleanMessage, forbiddenPhrases } from "../src/vcs/message.ts"
+import { cleanMessage, forbiddenPhrases } from "@holyagent/core/vcs/message.ts"
+
 import { cleanup, fakeGitHub, initRepo, put, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
 
 // Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass

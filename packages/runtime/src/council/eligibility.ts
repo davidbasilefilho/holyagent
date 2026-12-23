@@ -3,14 +3,14 @@ import { loadConfig } from "@holyagent/core/config/load.ts"
 import type { Config } from "@holyagent/core/config/schema.ts"
 import { defaultRoles } from "@holyagent/core/council/command.ts"
 import type { MemberStatus } from "@holyagent/core/council/members.ts"
+import { homeDirectory } from "@holyagent/core/setup/environment.ts"
+import { INTEGRATION_LABELS } from "@holyagent/core/setup/integration.ts"
+import { projectRoots } from "@holyagent/core/setup/scope.ts"
+import { stateDirectory } from "@holyagent/core/state/layout.ts"
 import { Effect, Option } from "effect"
 
 import { outputDetail, providerReadiness } from "../pi/readiness.ts"
-import { homeDirectory } from "../setup/environment.ts"
-import { INTEGRATION_LABELS } from "../setup/integration.ts"
-import { projectRoots } from "../setup/scope.ts"
 import { Shell, type ShellResult } from "../setup/shell.ts"
-import { stateDirectory } from "../state/layout.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 

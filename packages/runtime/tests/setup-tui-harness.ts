@@ -1,6 +1,6 @@
+import type { T3Preview } from "@holyagent/core/setup/t3-settings.ts"
 import solidPlugin from "@opentui/solid/bun-plugin"
 
-import type { T3Preview } from "../src/setup/t3-settings.ts"
 import { capabilityReview, reviewOf } from "../src/setup/tui/session.ts"
 import type { Background } from "../src/setup/tui/theme.ts"
 import type {

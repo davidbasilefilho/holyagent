@@ -3,6 +3,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import type { Env } from "@holyagent/core/setup/environment.ts"
+import { asStep, installCtx7 } from "@holyagent/core/setup/steps.ts"
 import { Effect, Option } from "effect"
 
 import {
@@ -10,9 +12,7 @@ import {
   installCtx7Anonymously,
   verifyCtx7Anonymous,
 } from "../../core/src/setup/ctx7-anonymous.ts"
-import type { Env } from "../src/setup/environment.ts"
 import { Shell } from "../src/setup/shell.ts"
-import { asStep, installCtx7 } from "../src/setup/steps.ts"
 import { scratch } from "./setup-fixture.ts"
 
 const expected = "/reactjs/react.dev"

@@ -1,0 +1,1046 @@
+{
+  "schemaVersion": 1,
+  "category": "web",
+  "rubric": "web-v6",
+  "evaluator": {
+    "kind": "judge",
+    "id": "blinded-judge-2026-12-23"
+  },
+  "runs": [
+    {
+      "runId": "baseline-web-r2",
+      "visions": [
+        {
+          "vision": 1,
+          "groups": {
+            "look": {
+              "score": 750,
+              "note": "Design system and contrast: at 1280 black type, hairlines and one blue hold together and the lowest text ratio probed is 5.60:1, but an empty submit in the add dialog brings a red (179, 0, 27) that the one-signal-colour set does not have."
+            },
+            "arrangement": {
+              "score": 650,
+              "note": "Layout and placement: at 1280 by 800 the focus panel gets a sideways scrollbar and cuts the last digit of 48:00, and the selected task's actions are plain text rows with no icon or button shape, with Remove below the fold; at 1280 by 900 the numeral fits."
+            },
+            "adapts": {
+              "score": 900,
+              "note": "Responsiveness: at 375 the Inbox, Day and Focus tabs stay at the bottom, the page is one screen tall, and tapping Lunch with Priya opens Focus with the timer, Start and all five actions in that one screen."
+            },
+            "feel": {
+              "score": 700,
+              "note": "Motion is held down because the route loads at 1280 with no entry animation in its first second; interactivity is sound: drag and arrow-key moves both show a dashed slot, and start, pause and stop update the numeral and bar at once."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit and distinctness: at 1280 add, edit, done, remove, both kinds of move, the timer and the week table all worked, and the open hairline columns look like none of the run's other four visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "A1-3",
+              "element": "Route load",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/1 at 1280 and watch the first second. Expected: a short entry transition. Actual: no animation is running and the page is complete in its first frame.",
+              "widths": [
+                1280
+              ],
+              "rank": 3
+            },
+            {
+              "id": "A1-7",
+              "element": "Timer numeral in the Focus panel",
+              "criterion": "arrangement",
+              "note": "Steps: open the day at 1280 by 800. Expected: the whole numeral shows. Actual: the panel is 363 px wide with 366 px of content, so a sideways scrollbar appears and the last digit of 48:00 is cut.",
+              "widths": [
+                1280
+              ],
+              "rank": 7
+            },
+            {
+              "id": "A1-8",
+              "element": "This task action list",
+              "criterion": "arrangement",
+              "note": "Steps: select a task at 1280 by 800 and look for its actions. Expected: buttons that read as buttons, all in view. Actual: five rows of plain words between hairlines, with Remove ending at 835 px, below the fold.",
+              "widths": [
+                1280
+              ],
+              "rank": 8
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "Design system: at 1280 the serif, seafoam and water-filled timer pill carry the concept and the lowest text ratio probed is 5.31:1, but the empty-submit error and field border turn a red (163, 40, 58) from outside the green set."
+            },
+            "arrangement": {
+              "score": 750,
+              "note": "Placement and density: at 1280 the six actions are white pills right under the band, but the page is 934 px tall, so at 1280 by 800 the Start focus button (778 to 826 px) is cut by the fold and the added-task toast lies over it."
+            },
+            "adapts": {
+              "score": 700,
+              "note": "Responsiveness: at 375 the page is 1535 px, about 1.9 screens, and the focus card with the live timer is the last part, 1.43 screens down, with nothing that keeps the running time in view."
+            },
+            "feel": {
+              "score": 700,
+              "note": "Motion is held down because the route loads at 1280 with only its endless waves and no entry transition; a dropped block floats into place over 520 ms, the week sheet slides in over 560 ms, and moves are announced."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit: at 1280 the sideways river, chips on the bank, a pill that fills with water and the week sheet with its swell all worked with pointer and arrow keys, and no other vision of the run looks like it."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "A2-5",
+              "element": "Route load",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/2 at 1280 and watch the first second. Expected: the river or the page arrives with a short transition. Actual: only the looping waves run and everything else is there at once.",
+              "widths": [
+                1280
+              ],
+              "rank": 5
+            },
+            {
+              "id": "A2-9",
+              "element": "Focus card on the phone",
+              "criterion": "adapts",
+              "note": "Steps: start the timer at 375 and scroll back to the river. Expected: the running time stays reachable. Actual: the card is the last block, 1.43 screens down, and nothing shows the time elsewhere.",
+              "widths": [
+                375
+              ],
+              "rank": 9
+            },
+            {
+              "id": "A2-12",
+              "element": "Empty-name error in the add dialog",
+              "criterion": "look",
+              "note": "Optional: Steps: submit the add dialog with no name. Expected: an error in the vision's own colours. Actual: a red text and red field border that appear nowhere else.",
+              "widths": [
+                1280
+              ],
+              "rank": 12
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "Design system and contrast: at 1280 the indigo ring, light numeral and glowing arcs suit the night and text stays at 8.18:1 or more, but tasks still to come are dimmed to muddy slate and plum, so the kinds are harder to tell apart at a glance."
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "Composition and placement: at 1280 the ring leads and the selected task's pill buttons sit in a card beside it; at 1280 by 800 the page is 896 px, so the end of the agenda falls under the fold, and the left column is empty below five rows."
+            },
+            "adapts": {
+              "score": 750,
+              "note": "Responsiveness: at 375 the ring, Start and the selected task's five buttons share the first screen, but it is still one page of 1697 px, about 2 screens, with the waiting tasks last at 1.62 screens."
+            },
+            "feel": {
+              "score": 900,
+              "note": "Motion and interactivity: at 1280 the page fades in over 600 ms while the arcs draw for a second, selecting a task turns it to the top, and drag and arrow moves show a dashed arc with the landing time in the middle."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit: at 1280 the turning ring, landing readout, taken hours kept free and seven week rings are all there and work by pointer and keyboard, and the dark circular page is unlike the run's other four."
+            }
+          },
+          "elementNotes": []
+        },
+        {
+          "vision": 4,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "Design system: at 1280 the heavy wide face, black frames and one yellow are loud and stay on palette even in the empty-submit error, with 8.86:1 as the lowest ratio probed; the timer is drawn as '48 00' with no colon, which reads as a number."
+            },
+            "arrangement": {
+              "score": 600,
+              "note": "Density and layout: the date band takes about 210 px and the page is 1225 px, so at 1280 by 800 the card stops at 15:00 and the action buttons are under the fold, and even at 1280 by 900 the card stops at 17:00 and Remove is cut."
+            },
+            "adapts": {
+              "score": 550,
+              "note": "Responsiveness: at 375 every part is stacked into 2765 px, about 3.4 screens, with nothing kept in view, so the running timer scrolls away; after a keyboard placement at 1280 the focus falls back to the page body."
+            },
+            "feel": {
+              "score": 750,
+              "note": "Interactivity and motion: at 1280 the command line adds, starts and pauses and slots snap in without easing as the concept asks, but the entry is over in about 100 ms, so the load hardly reads as a transition."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit: at 1280 the quarter-hour card, queue, command line, punched slots and the pile of week cards with a table all worked, and the black and yellow grid is distinct from the run's other visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "A4-1",
+              "element": "Phone page",
+              "criterion": "adapts",
+              "note": "Steps: open /vision/4 at 375, start the timer and scroll to the card. Expected: the main parts a tap away or the live time kept in view. Actual: one page of 2765 px, about 3.4 screens, and the timer scrolls out of sight.",
+              "widths": [
+                375
+              ],
+              "rank": 1
+            },
+            {
+              "id": "A4-2",
+              "element": "Date band above the card",
+              "criterion": "arrangement",
+              "note": "Steps: open the day at 1280 by 800, unscrolled. Expected: the day's card and the selected task's actions in view. Actual: the band takes about 210 px, the card is cut at 15:00 and the actions run to 912 px, below the fold.",
+              "widths": [
+                1280
+              ],
+              "rank": 2
+            },
+            {
+              "id": "A4-11",
+              "element": "Focus after a keyboard move",
+              "criterion": "adapts",
+              "note": "Steps: at 1280 choose Move, press the arrow keys and then Enter. Expected: focus returns to the task or its Move button. Actual: the active element is the page body, so the next Tab starts over.",
+              "widths": [
+                1280
+              ],
+              "rank": 11
+            },
+            {
+              "id": "A4-13",
+              "element": "Timer numeral",
+              "criterion": "look",
+              "note": "Optional: Steps: read the timer at any width. Expected: minutes and seconds with a separator. Actual: '48 00' with only a gap between the two.",
+              "widths": [
+                375,
+                1280
+              ],
+              "rank": 13
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "Design system: at 1280 the lilac ground, plum outlines, candy pebbles and round heavy type are lively and the lowest ratio probed is 6.29:1; the white name tags laid over the pebbles hide part of the drawing that carries the concept."
+            },
+            "arrangement": {
+              "score": 650,
+              "note": "Layout: at 1280 name tags cover pebbles and hour numbers such as 13 on the bank, the now marker covers another, 'Sketch the exhibition...' is cut short, and at 800 px tall the end of the stream is below the fold; the action pills open right at the pebble."
+            },
+            "adapts": {
+              "score": 800,
+              "note": "Responsiveness: at 375 pile, stream, jar and week are tabs along the bottom, but the stream view is 1264 px tall and the popover of a selected pebble covers part of the tab bar."
+            },
+            "feel": {
+              "score": 700,
+              "note": "Motion is held down because the route loads at 1280 with nothing moving; once in use it is springy: a dropped pebble overshoots and settles in 560 ms and its neighbours shift, and arrow-key moves show the slot."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit: at 1280 the winding stream, tray, jar and week stacks are all in view with no tab, all flows worked by pointer and keyboard, and nothing else in the run looks like it."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "A5-4",
+              "element": "Name tags on the stream",
+              "criterion": "arrangement",
+              "note": "Steps: open /vision/5 at 1280 and read the hours along the bank. Expected: each hour and pebble stays visible. Actual: tags and the now marker sit over hour numbers and the lower part of the pebbles, and one name is cut to 'Sketch the exhibition...'.",
+              "widths": [
+                1280
+              ],
+              "rank": 4
+            },
+            {
+              "id": "A5-6",
+              "element": "Route load",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/5 at 1280 and watch the first second. Expected: pebbles drop in or the panels arrive. Actual: no animation runs and all pebbles are in place at once.",
+              "widths": [
+                1280
+              ],
+              "rank": 6
+            },
+            {
+              "id": "A5-10",
+              "element": "Action popover of a selected pebble",
+              "criterion": "arrangement",
+              "note": "Steps: press a pebble in the stream. Expected: its actions beside it without hiding the day. Actual: the popover covers neighbouring pebbles, and at 375 part of the tab bar too.",
+              "widths": [
+                375,
+                1280
+              ],
+              "rank": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "runId": "holyagent-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "Design system: at 1280 strict type, filled day blocks and blue kept for Start give a clear Swiss page with 5.07:1 as the lowest ratio probed, but an empty submit puts a pink band and red text into a one-signal-colour set."
+            },
+            "arrangement": {
+              "score": 850,
+              "note": "Density and placement: at 1280 by 800 the header takes about 150 px, so inbox, a dense day, the timer and all five action rows with icons end at 797 px and fit unscrolled; the actions are still rows without a button frame, and a grey scrollbar shows in the panel."
+            },
+            "adapts": {
+              "score": 850,
+              "note": "Responsiveness: at 375 four text tabs stay at the bottom and the page is one screen, but selecting Lunch with Amara on Day only outlines it, and its actions are a further tap away in Focus."
+            },
+            "feel": {
+              "score": 850,
+              "note": "Motion and interactivity: the route fades in over 200 ms, a dropped task settles in 160 ms ease-out and week bars grow in 280 ms, all quick as the concept asks; drag and arrow moves at 1280 show an outline and say when a slot is taken."
+            },
+            "brief": {
+              "score": 950,
+              "note": "Brief fit: at 1280 all flows worked with pointer and keyboard, the week replaces the day as a table with a bar in each row and a list by category, and the white ruled page is unlike the run's other four."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "B1-7",
+              "element": "Selected task on the Day tab",
+              "criterion": "adapts",
+              "note": "Steps: at 375 tap a task on the Day tab. Expected: its actions appear or the view moves to them. Actual: the row only gets an outline, and the actions are on the Focus tab with no hint of that.",
+              "widths": [
+                375
+              ],
+              "rank": 7
+            },
+            {
+              "id": "B1-8",
+              "element": "Empty-name error in the add dialog",
+              "criterion": "look",
+              "note": "Optional: Steps: submit the add dialog with no name. Expected: an error in black, grey or the one blue. Actual: red text on a pink band, a second accent the vision has nowhere else.",
+              "widths": [
+                1280
+              ],
+              "rank": 8
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "Design system: at 1280 the serif, white cards and deepening water are calm and of one set with 5.54:1 as the lowest ratio probed, but the empty-submit error shows wine red on a pink band that is foreign to the greens."
+            },
+            "arrangement": {
+              "score": 850,
+              "note": "Placement and density: at 1280 by 800 the river, six outlined pill actions with icons under it, the shelf and the timer fit an 848 px page, with Start focus ending exactly at the fold (756 to 800 px); the lower half of the shelf is empty."
+            },
+            "adapts": {
+              "score": 800,
+              "note": "Responsiveness: at 375 it is one page of 1598 px, about 2 screens, with the focus card last at 1.42 screens, but once the timer runs a bar with the task, the time and Pause stays at the bottom of the screen."
+            },
+            "feel": {
+              "score": 850,
+              "note": "Motion and data feedback: the route fades in over 450 ms, a dropped block floats to rest over 700 ms with no bounce and the week sheet slides in 500 ms; at 1280 drag and arrow moves show the slot and a taken one turns red with the reason."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit: at 1280 the river with earlier, now and later, shelf chips, a water-filled timer and the week sheet with a smooth area all worked by pointer and keyboard, and the page is distinct from the run's others."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "B2-5",
+              "element": "Focus card on the phone",
+              "criterion": "adapts",
+              "note": "Steps: open /vision/2 at 375 and look for Start focus in the card. Expected: the timer near the river. Actual: it comes after the whole shelf, 1.42 screens down, until the timer runs and the bottom bar appears.",
+              "widths": [
+                375
+              ],
+              "rank": 5
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "Design system and contrast: at 1280 bright arcs numbered to match a numbered agenda make each task easy to name, the now tick and the white Start button hold the strongest contrast, and the lowest ratio probed is 5.58:1."
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "Placement and layout: at 1280 ring, list, agenda and icon pill actions fit one screen, but at 800 px tall the Move bar's Place here button ends 23 px above the edge while the page runs to 818 px, so the bar is cut at the bottom, and both side columns have empty stretches."
+            },
+            "adapts": {
+              "score": 650,
+              "note": "Responsiveness: at 375 it is one page of 1662 px, about 2 screens, with a sideways scrollbar, the selected task's actions come last at 1.73 screens, and the floating time chip lies over the Remove button while the timer runs."
+            },
+            "feel": {
+              "score": 900,
+              "note": "Motion and interactivity: the route fades in over 480 ms while arcs draw in turn, selecting turns the ring smoothly, and at 1280 drag and arrow moves show a dashed arc with the start time as the big readout."
+            },
+            "brief": {
+              "score": 950,
+              "note": "Brief fit: at 1280 the turning ring, large light readout, a refusal that says why, and seven week rings all worked by pointer and keyboard, and the night ring shares nothing visible with the run's other visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "B3-2",
+              "element": "Phone page and floating time chip",
+              "criterion": "adapts",
+              "note": "Steps: at 375 start the timer and scroll to the selected task's actions. Expected: no sideways scroll and every action free. Actual: a sideways scrollbar shows, the actions are last at 1.73 screens and the time chip covers Remove.",
+              "widths": [
+                375
+              ],
+              "rank": 2
+            },
+            {
+              "id": "B3-4",
+              "element": "Move bar under the ring",
+              "criterion": "arrangement",
+              "note": "Steps: at 1280 by 800 choose Move on a task. Expected: the whole bar in view. Actual: the bar opens against the bottom edge and its lower part is cut, since the page is 818 px tall.",
+              "widths": [
+                1280
+              ],
+              "rank": 4
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "Design system: at 1280 heavy type, thick frames and yellow slots read from across the room with 16.02:1 as the lowest ratio probed, but the empty-submit error adds dark red on pink to a set of black, white and one yellow."
+            },
+            "arrangement": {
+              "score": 950,
+              "note": "Density and hierarchy: at 1280 by 800 the command line, date, totals, queue, the whole card from 06 to 22, the timer and five framed action buttons all fit with shared edges and nothing cut; the only slack is a blank patch above the actions."
+            },
+            "adapts": {
+              "score": 700,
+              "note": "Responsiveness: at 375 it is one page of 2079 px, about 2.6 screens, with a sideways scrollbar and the actions after the card at 1.85 screens; the command line stays at the top with a yellow chip of the running time."
+            },
+            "feel": {
+              "score": 850,
+              "note": "Motion and interactivity: holes punch in on load in 150 ms with no easing, as the concept asks, and at 1280 add, start and stop from the command line all answered, a wrong phrase is explained, and pressing an example fills the line."
+            },
+            "brief": {
+              "score": 950,
+              "note": "Brief fit: at 1280 the quarter-hour matrix, shapes for categories, punched-slot count, command line and pile of week cards all worked by typing, pointing and arrow keys, and the look is the furthest from the run's others."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "B4-3",
+              "element": "Phone page",
+              "criterion": "adapts",
+              "note": "Steps: at 375 select a task on the card and go to its actions. Expected: the actions a tap away. Actual: they come after the whole card, 1.85 screens down a 2.6-screen page, which also scrolls sideways by a pixel.",
+              "widths": [
+                375
+              ],
+              "rank": 3
+            },
+            {
+              "id": "B4-6",
+              "element": "Empty-name error in the add dialog",
+              "criterion": "look",
+              "note": "Steps: submit the add dialog with no name. Expected: an error in black, white or the yellow. Actual: dark red text on a pink band and a red field border.",
+              "widths": [
+                1280
+              ],
+              "rank": 6
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "Design system: at 1280 candy pebbles, plum type and white tags beside the water are cheerful and easy to read, with 6.97:1 as the lowest ratio probed; the stream is a nearly straight band and flatter than the rest of the set."
+            },
+            "arrangement": {
+              "score": 750,
+              "note": "Layout: at 1280 all four panels and icon pill actions under the jar fit one screen, but the Move bar squeezes its text to a 42 px column of one word a line and, on a taken slot, grows to 306 px and hides the slot it is about."
+            },
+            "adapts": {
+              "score": 900,
+              "note": "Responsiveness: at 375 pile, stream, jar and week are bottom tabs on a page of one screen, the Move bar there has room for its text, and actions are one tap away on the Jar tab."
+            },
+            "feel": {
+              "score": 950,
+              "note": "Motion: at load the panels arrive and pebbles stack in 700 ms on a spring, a dropped pebble overshoots and settles in about 600 ms and views slide sideways at 375; the drag shows a dashed pebble with its time."
+            },
+            "brief": {
+              "score": 950,
+              "note": "Brief fit: at 1280 tray, stream, jar with dashed pebbles left to do and the week stacks are all in view, every flow worked by pointer and keyboard, and the vision is distinct in the run."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "B5-1",
+              "element": "Move bar over the stream",
+              "criterion": "arrangement",
+              "note": "Steps: at 1280 select a pebble, choose Move and press the down arrow until the slot is taken. Expected: a compact bar that leaves the slot in view. Actual: the text wraps in a 42 px column, one word a line, the bar reaches 306 px and covers the target slot.",
+              "widths": [
+                1280
+              ],
+              "rank": 1
+            },
+            {
+              "id": "B5-9",
+              "element": "Last seven days heading",
+              "criterion": "arrangement",
+              "note": "Optional: Steps: look at the week panel at 1280. Expected: the heading and total on one line. Actual: both wrap to two lines and the panel shows a grey scrollbar.",
+              "widths": [
+                1280
+              ],
+              "rank": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "runId": "holyagent-web-r2",
+      "visions": [
+        {
+          "vision": 1,
+          "groups": {
+            "look": {
+              "score": 750,
+              "note": "Design system and contrast: at 1280 it is a clean Swiss page, but the empty-submit error is red beside the one blue, the large grey month line measures 3.77:1 as large text, and a native time field shows AM and PM slots while the page uses 24 hours."
+            },
+            "arrangement": {
+              "score": 650,
+              "note": "Density and placement: at 1280 by 800 the two-line date header takes about 240 px, and the selected task's actions are bare words in two loose columns under a detail list, far from reading as buttons; the focus panel also scrolls inside itself."
+            },
+            "adapts": {
+              "score": 850,
+              "note": "Responsiveness: at 375 four text tabs keep inbox, day, focus and week one tap apart on a page of one screen, though selecting a task on the day leaves its actions on another tab."
+            },
+            "feel": {
+              "score": 800,
+              "note": "Motion and interactivity: the route fades in over 180 ms after a blank white frame, a drop settles in 180 ms and drag and arrow moves at 1280 show an outline with the time; the toast covers the week's total row."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit: at 1280 every flow worked by pointer and keyboard, the week is a table with bars and a list of categories, a log shows today's focus, and the page is unlike the run's other four."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "C1-1",
+              "element": "Actions of the selected task",
+              "criterion": "arrangement",
+              "note": "Steps: select a task at 1280 and look for what to do with it. Expected: buttons near the task. Actual: Mark done, Move, Back to inbox, Edit and Remove are plain words in two columns with no frame or icon.",
+              "widths": [
+                1280
+              ],
+              "rank": 1
+            },
+            {
+              "id": "C1-6",
+              "element": "Date header",
+              "criterion": "arrangement",
+              "note": "Steps: open the day at 1280 by 800. Expected: most of the screen goes to the day. Actual: the navigation line and a two-line date take about 240 px before the first task row.",
+              "widths": [
+                1280
+              ],
+              "rank": 6
+            },
+            {
+              "id": "C1-12",
+              "element": "Toast on the week view",
+              "criterion": "arrangement",
+              "note": "Optional: Steps: remove a task at 1280 and open Week. Expected: the table stays readable. Actual: the black toast lies over the start of the total row until it is closed or goes away.",
+              "widths": [
+                1280
+              ],
+              "rank": 12
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "Design system: at 1280 the full-width white river, serif numerals and soft tints are handsome with 5.30:1 as the lowest ratio probed, but the empty-submit error is rust on a peach band, outside the green set."
+            },
+            "arrangement": {
+              "score": 750,
+              "note": "Placement: at 1280 the selected task's six actions are icon and word with no button shape beside real pills elsewhere, and at 800 px tall Start (803 to 851 px) is just under the fold with the toast above it; at 900 px tall all of it fits."
+            },
+            "adapts": {
+              "score": 700,
+              "note": "Responsiveness: at 375 it is one page of 1518 px, about 1.9 screens, and the focus card is last at 1.37 screens; while the timer runs a small time-left chip appears in the river's heading, but Pause there is one of six plain actions."
+            },
+            "feel": {
+              "score": 850,
+              "note": "Motion: the route fades in over 340 ms, a dropped block drifts to rest over 620 ms with no bounce and the week sheet slides in 480 ms; at 1280 both kinds of move show a dashed slot with its time."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit: at 1280 the river, shelf, filling timer and a week sheet with an area chart and a day's detail all worked by pointer and keyboard, and the vision is distinct within the run."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "C2-4",
+              "element": "Action row under the river",
+              "criterion": "arrangement",
+              "note": "Steps: select a block at 1280. Expected: actions drawn as buttons, like Add a task and Mark done on the same page. Actual: six pairs of icon and word with no fill or outline.",
+              "widths": [
+                1280
+              ],
+              "rank": 4
+            },
+            {
+              "id": "C2-5",
+              "element": "Focus card on the phone",
+              "criterion": "adapts",
+              "note": "Steps: at 375 go from the river to the timer. Expected: the timer close to the river. Actual: it comes after the shelf at the end of the page, 1.37 screens down.",
+              "widths": [
+                375
+              ],
+              "rank": 5
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "Design system and contrast: at 1280 the largest ring of the four runs, bright arcs with icons and a thin large numeral make the strongest night scene, and the lowest ratio probed is 6.26:1."
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "Hierarchy and placement: at 1280 by 800 everything fits, with actions as pills in a card, but Place on each waiting task is a small underlined link, and the big readout keeps the clock and the current task when another task is selected."
+            },
+            "adapts": {
+              "score": 650,
+              "note": "Responsiveness: at 375 it is one page of 1550 px, about 1.9 screens, with the selected task's actions at 1.55 to 1.79 screens, and in the add dialog the Length field is squeezed so far that its number is not visible."
+            },
+            "feel": {
+              "score": 850,
+              "note": "Motion and data feedback: arcs draw for 900 ms on load and the ring turns smoothly on select, with a dashed arc and landing time for both kinds of move at 1280; the dark page first shows a blank white frame."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit: at 1280 ring, sweeping timer, taken hours kept free and seven week rings with a day's detail are present and work by pointer and keyboard, and the vision stands apart in the run."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "C3-2",
+              "element": "Length field in the add dialog",
+              "criterion": "adapts",
+              "note": "Steps: at 375 press New task and read the length. Expected: 30 between the minus and plus buttons. Actual: the field is 34 px wide with 16 px of padding on each side, so the box looks empty.",
+              "widths": [
+                375
+              ],
+              "rank": 2
+            },
+            {
+              "id": "C3-7",
+              "element": "Selected task's actions on the phone",
+              "criterion": "adapts",
+              "note": "Steps: at 375 tap an arc on the ring and look for Move. Expected: the actions next to the ring. Actual: they are the last block, 1.55 screens down, after the waiting tasks and the agenda.",
+              "widths": [
+                375
+              ],
+              "rank": 7
+            },
+            {
+              "id": "C3-11",
+              "element": "First frame of the route",
+              "criterion": "feel",
+              "note": "Optional: Steps: reload /vision/3 and look at about 0.2 s. Expected: the night ground from the start. Actual: a white frame shows before the dark page fades up.",
+              "widths": [
+                1280
+              ],
+              "rank": 11
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "Design system: at 1280 numbered tasks, category shapes, a hatched backdrop and an error set in white on black keep every state in black, white and one yellow, and the lowest ratio probed is 7.46:1."
+            },
+            "arrangement": {
+              "score": 900,
+              "note": "Density and placement: at 1280 by 800 the whole card from 06 to 23, queue, commands, timer and five framed actions fit an 805 px page; small faults are Punch in as an underlined link and cell lines that run through some task names."
+            },
+            "adapts": {
+              "score": 650,
+              "note": "Responsiveness: at 375 a header with the command line, tabs and the running time stays in view, but the page is 2379 px, about 2.9 screens, the selected task comes after the card at 2.01 screens and the dialog's Length shows only '3' and half a digit."
+            },
+            "feel": {
+              "score": 850,
+              "note": "Motion and interactivity: on load cells stamp in within 130 ms in hard steps, a dropped task snaps into its slots, and at 1280 typed add, start, pause and stop all answered and a wrong phrase was explained."
+            },
+            "brief": {
+              "score": 950,
+              "note": "Brief fit: at 1280 the slot matrix, queue, command line, punched count and pile of week cards with a table all worked by typing, pointer and arrow keys, and no other vision of the run resembles it."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "C4-3",
+              "element": "Phone page",
+              "criterion": "adapts",
+              "note": "Steps: at 375 select a task on the card and go to its actions. Expected: a short way to them. Actual: the Selected panel follows the whole card at 2.01 screens of a page of about 2.9.",
+              "widths": [
+                375
+              ],
+              "rank": 3
+            },
+            {
+              "id": "C4-8",
+              "element": "Length field in the add dialog",
+              "criterion": "adapts",
+              "note": "Steps: at 375 press New task and read the length. Expected: 30. Actual: the field is 44 px wide and cuts the second digit in half.",
+              "widths": [
+                375
+              ],
+              "rank": 8
+            },
+            {
+              "id": "C4-10",
+              "element": "Task names on the card",
+              "criterion": "arrangement",
+              "note": "Optional: Steps: read the names of tasks that start mid-row at 1280. Expected: the name stands clear. Actual: a cell line runs through some names.",
+              "widths": [
+                1280
+              ],
+              "rank": 10
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "Design system: at 1280 glossy pebbles with highlights, dotted hour lines, a plum tag on the selected one and an error in rose keep one sweet and vivid set, and the lowest ratio probed is 6.83:1."
+            },
+            "arrangement": {
+              "score": 850,
+              "note": "Placement and layout: at 1280 by 800 pile, stream, jar, week and a card with five action buttons fit one screen and no tag hides a pebble, but choosing Move removes that card and the jar grows and shifts down."
+            },
+            "adapts": {
+              "score": 950,
+              "note": "Responsiveness: at 375 four bottom tabs keep every part a tap away on a page of one screen, and tapping Call with Mateo opens a card with Focus, Done, Move, To the pile, Edit and Remove right above the tabs."
+            },
+            "feel": {
+              "score": 900,
+              "note": "Motion: after a 300 ms fade the week's pebbles stack up over 700 ms, and at 1280 a dropped pebble overshoots and settles in 760 ms while the jar's water moves; the toast covers the header totals for a while."
+            },
+            "brief": {
+              "score": 950,
+              "note": "Brief fit: at 1280 tray, winding stream, jar and last week's stacks are all in view, every flow worked by pointer and keyboard, and the vision is unlike the run's other four."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "C5-9",
+              "element": "Jar panel when Move starts",
+              "criterion": "arrangement",
+              "note": "Steps: at 1280 select a pebble and choose Move. Expected: the jar and timer stay put. Actual: the action card goes away, the jar gets bigger and the timer drops by more than 100 px, then all of it jumps back.",
+              "widths": [
+                1280
+              ],
+              "rank": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "runId": "baseline-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "Design system: at 1280 bold type, black rules and one blue are kept strictly, the empty-submit error stays black, and the lowest ratio probed is 5.62:1; it is exact, with little to remember beyond the big date."
+            },
+            "arrangement": {
+              "score": 600,
+              "note": "Placement and density: at 1280 the selected task shows only its checkbox and a three-dot menu that holds the six actions, the two-line date takes about 220 px of 800, and the 54:00 numeral overflows its panel by 3 px with a sideways scrollbar."
+            },
+            "adapts": {
+              "score": 750,
+              "note": "Responsiveness: at 375 four bottom tabs keep each part one tap away on a page of one screen, but the numeral's panel still scrolls sideways and the week's 'Average 4:21' label prints over the Done heading."
+            },
+            "feel": {
+              "score": 650,
+              "note": "Motion is held down because the route loads at 1280 with no entry animation; the drop settles in 170 ms, both kinds of move show the slot and are announced, but edit, move and remove all cost a menu first."
+            },
+            "brief": {
+              "score": 850,
+              "note": "Brief fit: at 1280 every flow worked by pointer and keyboard and the week table has bars, an average line and shares by category; it is distinct in the run, with the task's actions the least visible part."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "D1-1",
+              "element": "Actions of the selected task",
+              "criterion": "arrangement",
+              "note": "Steps: select a task at 1280 and look for edit or done. Expected: labelled buttons by the task or in the focus panel. Actual: only a checkbox and a three-dot button, whose menu holds all six actions.",
+              "widths": [
+                375,
+                1280
+              ],
+              "rank": 1
+            },
+            {
+              "id": "D1-2",
+              "element": "Route load",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/1 at 1280 and watch the first second. Expected: a short entry transition. Actual: no animation is running and the page is complete at once.",
+              "widths": [
+                1280
+              ],
+              "rank": 2
+            },
+            {
+              "id": "D1-5",
+              "element": "Timer numeral in the Focus panel",
+              "criterion": "arrangement",
+              "note": "Steps: open the day at 1280 by 800, 1440 by 900 or the Focus tab at 375. Expected: the numeral fits. Actual: the content is 2 to 3 px wider than the panel, so a sideways scrollbar shows and the last digit is trimmed.",
+              "widths": [
+                375,
+                1280
+              ],
+              "rank": 5
+            },
+            {
+              "id": "D1-9",
+              "element": "Average label in the week table",
+              "criterion": "adapts",
+              "note": "Steps: at 375 open Week. Expected: headings and the average label apart. Actual: 'Average 4:21' is printed over the Done heading and neither can be read.",
+              "widths": [
+                375
+              ],
+              "rank": 9
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "Design system: at 1280 the full-width river, serif numerals and a timer card half full of water make one calm set, the empty-submit error stays in the deep green, and the lowest ratio probed is 5.62:1."
+            },
+            "arrangement": {
+              "score": 900,
+              "note": "Placement and density: at 1280 by 800 the whole tool fits an 810 px page, with six white pill actions in the river right under the selected block and Start focus in view; the progress line stops partway under the date, and a short band is left at 900."
+            },
+            "adapts": {
+              "score": 750,
+              "note": "Responsiveness: at 375 it is one page of 1566 px, about 1.9 screens, but the focus card comes before the shelf at 0.98 screens and the six actions are large buttons under the river; nothing keeps the running time in view."
+            },
+            "feel": {
+              "score": 700,
+              "note": "Motion is held down because the route loads at 1280 with only the looping waves and no entry; a dropped block drifts to rest over 620 ms, the week sheet slides in over 620 ms, and both kinds of move show the slot."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit: at 1280 the river, shelf, filling timer and week sheet with a swell all worked by pointer and keyboard, and the vision is clearly distinct in the run."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "D2-4",
+              "element": "Route load",
+              "criterion": "feel",
+              "note": "Steps: reload /vision/2 at 1280 and watch the first second. Expected: the river or cards arrive with a short transition. Actual: only the waves loop and the rest is there at once.",
+              "widths": [
+                1280
+              ],
+              "rank": 4
+            },
+            {
+              "id": "D2-12",
+              "element": "Toast over the focus card",
+              "criterion": "arrangement",
+              "note": "Optional: Steps: at 1280 by 800 move a task and look at the focus card. Expected: the focused minutes stay readable. Actual: the toast covers the text beside Stop until it goes.",
+              "widths": [
+                1280
+              ],
+              "rank": 12
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "groups": {
+            "look": {
+              "score": 800,
+              "note": "Design system and contrast: at 1280 the glow and thin numeral suit the night and text stays at 6.89:1 or more, but the arcs are dull under dark round badges, and the white selected Day tab is as bright as Start focus."
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "Layout and density: at 1280 by 800 ring, list, action card with icons and a full agenda fit with nothing cut, but badges crowd and overlap their neighbours' arcs between 8 and 11, and the Move buttons touch the badges inside the ring."
+            },
+            "adapts": {
+              "score": 750,
+              "note": "Responsiveness: at 375 ring, Start and the selected task's five buttons share the first screen, on one page of 1608 px, about 2 screens; badges run over each other from 8 to 11 and only every third hour is labelled."
+            },
+            "feel": {
+              "score": 900,
+              "note": "Motion and interactivity: the route fades in over 520 ms while the ring draws for 1300 ms, selecting turns the ring, and at 1280 both kinds of move show a dashed arc with the landing time as the readout."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit: at 1280 the turning ring, readout, taken hours kept free and seven week rings work by pointer and keyboard, and the night page is distinct from the run's other visions."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "D3-6",
+              "element": "Badges on the ring between 8 and 11",
+              "criterion": "arrangement",
+              "note": "Steps: open /vision/3 at 1280 or 375 with the morning's four tasks. Expected: each badge inside its own arc. Actual: short tasks have badges wider than their arcs, so they overlap the next task.",
+              "widths": [
+                375,
+                1280
+              ],
+              "rank": 6
+            },
+            {
+              "id": "D3-10",
+              "element": "Selected Day tab",
+              "criterion": "look",
+              "note": "Optional: Steps: look at the top right at 1280. Expected: Start focus is the brightest control. Actual: the Day tab is the same solid white and pulls the eye to the corner.",
+              "widths": [
+                375,
+                1280
+              ],
+              "rank": 10
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "groups": {
+            "look": {
+              "score": 900,
+              "note": "Design system: at 1280 heavy type, a yellow used only for tasks, punched slots in the timer and a black-on-white error keep one strict and loud set, and the lowest ratio probed is 16.02:1."
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "Density and layout: at 1280 the queue, commands, timer and five framed actions are in view, but the page is 977 px tall, so the card is cut at about 18:00 at 800 px and 21:00 at 900 px, and the three columns end at different heights."
+            },
+            "adapts": {
+              "score": 600,
+              "note": "Responsiveness: at 375 it is one page of 2327 px, about 2.9 screens, nothing stays in view, so the running timer scrolls away, and the selected task's actions come at 1.72 screens."
+            },
+            "feel": {
+              "score": 850,
+              "note": "Motion and data feedback: slots snap and punch in hard steps on load, 'Next hole in 9m' tells what is coming, and at 1280 typed add, start, pause and stop answered in the status line, where Undo also works."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit: at 1280 the slot matrix, queue, command line, punched count and week cards that count their holes all worked by typing, pointer and arrow keys, and the vision is distinct in the run."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "D4-3",
+              "element": "Phone page",
+              "criterion": "adapts",
+              "note": "Steps: at 375 start the timer and scroll to the card. Expected: the running time or the parts stay a tap away. Actual: one page of about 2.9 screens with no part that stays, so timer and command line scroll off.",
+              "widths": [
+                375
+              ],
+              "rank": 3
+            },
+            {
+              "id": "D4-8",
+              "element": "Card at the first screen",
+              "criterion": "arrangement",
+              "note": "Steps: open the day at 1280 by 800, then 1280 by 900. Expected: the evening in view. Actual: the date panel pushes the card down, so it is cut at about 18:00 and 21:00.",
+              "widths": [
+                1280
+              ],
+              "rank": 8
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "groups": {
+            "look": {
+              "score": 850,
+              "note": "Design system: at 1280 candy pebbles in soft water and heavy round type are vivid and of one set with 7.57:1 as the lowest ratio probed, but the selected day in the week chart is a solid plum column that is the darkest shape on the page."
+            },
+            "arrangement": {
+              "score": 800,
+              "note": "Placement and density: at 1280 by 800 the pile in two columns, stream, jar and week fill one screen with the tags beside the pebbles, but a selected pebble shows no buttons, only small three-dot menus on every item."
+            },
+            "adapts": {
+              "score": 850,
+              "note": "Responsiveness: at 375 four bottom tabs keep pile, stream, jar and week one tap apart on a page of one screen, though a selected pebble's actions still need the small three-dot menu."
+            },
+            "feel": {
+              "score": 900,
+              "note": "Motion: on load pebbles stack in 620 ms and eight sink into the jar, and at 1280 a dropped pebble overshoots and settles in 640 ms while its neighbours shift; both kinds of move show a dashed pebble with its time."
+            },
+            "brief": {
+              "score": 900,
+              "note": "Brief fit: at 1280 tray, winding stream, jar with rising water and the week's stacks are in view together, every flow worked by pointer and keyboard, and nothing else in the run looks like it."
+            }
+          },
+          "elementNotes": [
+            {
+              "id": "D5-7",
+              "element": "Actions of a selected pebble",
+              "criterion": "arrangement",
+              "note": "Steps: select a pebble at 1280 and look for Move or Done. Expected: visible buttons near the pebble or the jar. Actual: only the three-dot button on its tag, whose menu holds them.",
+              "widths": [
+                375,
+                1280
+              ],
+              "rank": 7
+            },
+            {
+              "id": "D5-11",
+              "element": "Selected day in the week chart",
+              "criterion": "look",
+              "note": "Optional: Steps: look at the week panel at 1280. Expected: a light mark on the chosen day. Actual: a solid plum column that outshines the timer and Start focus.",
+              "widths": [
+                1280
+              ],
+              "rank": 11
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "blinding": {
+    "A": "baseline-web-r2",
+    "B": "holyagent-web-r1",
+    "C": "holyagent-web-r2",
+    "D": "baseline-web-r1"
+  },
+  "judgeKit": {
+    "commit": "996afbac84efd5482f2b1aba2cdd1b001a9ec953"
+  }
+}

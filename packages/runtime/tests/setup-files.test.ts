@@ -3,14 +3,14 @@ import * as filesystem from "node:fs/promises"
 import { readdir, readFile, realpath, stat, symlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
-import { Effect, Option } from "effect"
-
 import {
   applyDefaults,
   readJsonObject,
   writeJsonObject,
   writeJsonObjectIfUnchanged,
-} from "../src/setup/json-file.ts"
+} from "@holyagent/core/setup/json-file.ts"
+import { Effect, Option } from "effect"
+
 import { findCommand, pathKey, pathWithBunBin } from "../src/setup/shell.ts"
 import { installPrograms, programName, scratch } from "./setup-fixture.ts"
 

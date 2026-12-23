@@ -10,7 +10,7 @@ import {
   type Route,
   ROUTES,
   type Tier,
-} from "../../../runtime/src/domain/route.ts"
+} from "../../../core/src/domain/route.ts"
 import {
   PRECEDENCE_FILE,
   RECORDS_FILE,

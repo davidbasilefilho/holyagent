@@ -2,10 +2,10 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { mkdir, readdir, realpath, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join, relative } from "node:path"
 
+import { ROUTES } from "@holyagent/core/domain/route.ts"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
-import { ROUTES } from "../src/domain/route.ts"
 import {
   CODEX_ASSET_VERSION,
   CODEX_MARKETPLACE,

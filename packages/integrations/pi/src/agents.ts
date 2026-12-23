@@ -1,21 +1,21 @@
-import { Effect } from "effect"
-
-import type { CapabilityForm } from "../../../runtime/src/config/capabilities.ts"
-import { WEB_KIT_PACKAGE } from "../../../runtime/src/config/packages.ts"
-import { type Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
-import { agentFor, type Route } from "../../../runtime/src/domain/route.ts"
-import type { Family } from "../../../runtime/src/instructions/families.ts"
-import { instructionsDirectory } from "../../../runtime/src/instructions/skills.ts"
-import { FFF_TOOLS } from "../../../runtime/src/pi/fff/settings.ts"
-import { providerProfile, PROVIDERS, webChoice } from "../../../runtime/src/pi/provider.ts"
-import { piSkillAccess } from "../../../runtime/src/pi/skills.ts"
+import type { CapabilityForm } from "@holyagent/core/config/capabilities.ts"
+import { WEB_KIT_PACKAGE } from "@holyagent/core/config/packages.ts"
+import { type Config, defaultConfig } from "@holyagent/core/config/schema.ts"
+import { agentFor, type Route } from "@holyagent/core/domain/route.ts"
+import { FFF_TOOLS } from "@holyagent/core/pi/fff/settings.ts"
+import { providerProfile, PROVIDERS, webChoice } from "@holyagent/core/pi/provider.ts"
 import {
   CODEMODE_TOOL,
   READ_TOOLS,
   SHELL_TOOLS,
   toolArgs,
   WRITE_TOOLS,
-} from "../../../runtime/src/pi/tools.ts"
+} from "@holyagent/core/pi/tools.ts"
+import { Effect } from "effect"
+
+import type { Family } from "../../../runtime/src/instructions/families.ts"
+import { instructionsDirectory } from "../../../runtime/src/instructions/skills.ts"
+import { piSkillAccess } from "../../../runtime/src/pi/skills.ts"
 // The specialist prompt is the Claude generator's: both families mirror the same files, so one
 // builder names what each role and the shared conduct are made of.
 import { frontmatter, specialistFiles } from "../../claude/src/agents.ts"

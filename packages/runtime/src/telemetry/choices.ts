@@ -1,10 +1,10 @@
 import { createInterface } from "node:readline"
 
+import { errorMessage } from "@holyagent/core/setup/errors.ts"
+import { added, failed, hint, present, type Report, skipped } from "@holyagent/core/setup/report.ts"
 import { Context, Effect, Option } from "effect"
 
 import { mainScript } from "../../../core/src/platform/index.ts"
-import { errorMessage } from "../setup/errors.ts"
-import { added, failed, hint, present, type Report, skipped } from "../setup/report.ts"
 import { Shell } from "../setup/shell.ts"
 import { type Discovery, discoverTelemetryRepository } from "./discover.ts"
 import { claudeDefaultFolder, type Harness, HARNESSES, telemetryFolder } from "./folder.ts"

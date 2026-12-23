@@ -1,6 +1,7 @@
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 
-import { looksLikeAgent } from "../src/vcs/identity.ts"
+import { looksLikeAgent } from "@holyagent/core/vcs/identity.ts"
+
 import { cleanup, fakeGitHub, initRepo, put, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
 
 // Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass

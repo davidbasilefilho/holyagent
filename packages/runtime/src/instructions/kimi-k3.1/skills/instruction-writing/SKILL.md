@@ -21,6 +21,7 @@ The tag after each rule names its page: P1 Best Practices for Prompts, P2 Kimi K
 - Keep the system prompt to a role, a workflow and quality boundaries, and leave argument details to the tool description and schema: a long prompt that repeats tool behavior dilutes the rules that matter. (P3 "Design the Prompt")
 - Assign the role in the system message. (P1 "Requesting the Model to Assume a Role")
 - Write the workflow as numbered steps: explicit steps are easier to follow and give better output. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result. (P1 "Clearly Define the Steps"; UH)
+- When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.
 - Add a constraint when a format, compliance or audience need appears, not ahead of it. (P3 "Design the Prompt")
 - Put situation-specific rules in a skill that loads when the situation arises, and leave them out of the always-on prompt. (P1 "Categorize to Identify Instructions Relevant to User Queries"; P3 "Custom Tools and Optimization")
 - Separate instructions, context and inputs with consistent headings, lists or tags, and put long inputs before the question. (P1 "Using Delimiters"; the long-input placement is house, carried over from the Claude set)

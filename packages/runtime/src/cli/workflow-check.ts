@@ -1,7 +1,6 @@
+import { BASE_AGENTS } from "@holyagent/core/domain/route.ts"
 import { parse } from "acorn"
 import { Effect } from "effect"
-
-import { BASE_AGENTS } from "../domain/route.ts"
 
 // The Workflow tool runs a script the root writes inline, and the only way that script starts an
 // agent is the global `agent()`. The PreToolUse hook lets such a script run without a prompt when

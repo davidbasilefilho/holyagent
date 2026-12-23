@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
+import { Config, PROVIDER_ROUTES } from "@holyagent/core/config/schema.ts"
 import { Effect, Schema } from "effect"
 
-import { Config, PROVIDER_ROUTES } from "../../src/config/schema.ts"
 import { mixedProviderCheck } from "../../src/pi/mixed-check.ts"
 import { type CommandRunner } from "../../src/pi/readiness.ts"
 

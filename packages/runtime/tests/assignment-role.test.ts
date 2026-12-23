@@ -11,22 +11,22 @@ import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { roleMatches, roleOf, roleText } from "@holyagent/core/domain/role.ts"
-import { decode } from "@toon-format/toon"
-import { Effect, Schema } from "effect"
-
-import { StdinMissing } from "../src/cli/errors.ts"
-import { run } from "../src/cli/program.ts"
-import { statusFrom } from "../src/cli/status-views.ts"
-import { assignmentRow, assignmentView } from "../src/cli/views.ts"
+import { statusFrom } from "@holyagent/core/api/status-views.ts"
 import {
   Assignment,
   createAssignment,
   editAssignment,
   launchOfAssignment,
   roleOfAssignment,
-} from "../src/domain/assignment.ts"
-import { RoleTask } from "../src/domain/route.ts"
+} from "@holyagent/core/domain/assignment.ts"
+import { roleMatches, roleOf, roleText } from "@holyagent/core/domain/role.ts"
+import { RoleTask } from "@holyagent/core/domain/route.ts"
+import { decode } from "@toon-format/toon"
+import { Effect, Schema } from "effect"
+
+import { StdinMissing } from "../src/cli/errors.ts"
+import { run } from "../src/cli/program.ts"
+import { assignmentRow, assignmentView } from "../src/cli/views.ts"
 import { assignment, intent, NOW, ok, project, refused, running, succeeded } from "./fixtures.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)

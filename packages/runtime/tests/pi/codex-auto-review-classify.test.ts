@@ -4,10 +4,10 @@ import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 
+import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
 import { Effect } from "effect"
 
 import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
-import { piPackageSource } from "../../src/config/pi-packages.ts"
 import { parsePatch } from "../../src/pi/codex/apply-patch.ts"
 import {
   actionJson,

@@ -1,4 +1,6 @@
 import { type Context, vcs } from "@holyagent/core"
+import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
+import { IDENTITY_USAGE } from "@holyagent/core/vcs/author.ts"
 import { Effect } from "effect"
 
 import { type FlagShape, readFlags } from "../cli/args.ts"
@@ -6,9 +8,7 @@ import { agentHostOf } from "../cli/config.ts"
 import { Usage } from "../cli/errors.ts"
 import { type Call, type Command } from "../cli/types.ts"
 import { present } from "../cli/views.ts"
-import { DEFAULT_CONFIG } from "../domain/directive.ts"
 import { requiredValue, valueOf } from "./arguments.ts"
-import { IDENTITY_USAGE } from "./author.ts"
 
 /**
  * The folder that holds the config file: `.holyagent` of the work tree. The config file is the
