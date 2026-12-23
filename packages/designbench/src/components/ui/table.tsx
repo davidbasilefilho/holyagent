@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import type { ReactNode } from "react"
+import type { MouseEvent, ReactNode } from "react"
 
 import { cn } from "../../lib/cn.ts"
 
@@ -73,28 +73,31 @@ export function Th({
 
 /**
  * One body row. Every row answers the pointer with a quiet hover; an interactive row (one that
- * opens or selects something) also shows focus and a pressed state like any control. Put a link
- * with {@link STRETCH} and `data-stretch` in it to make the whole row the target.
+ * opens or selects something) also shows focus and a pressed state like any control. Put a link or
+ * a checkbox with {@link STRETCH} and `data-stretch` in it to make the whole row its target.
  */
 export function Tr({
   children,
   interactive = false,
   selected = false,
+  onContextMenu,
   className,
 }: {
   readonly children: ReactNode
   readonly interactive?: boolean
   readonly selected?: boolean
+  readonly onContextMenu?: ((event: MouseEvent<HTMLElement>) => void) | undefined
   readonly className?: string
 }) {
   return (
     <tr
       aria-selected={interactive ? selected : undefined}
+      onContextMenu={onContextMenu}
       className={cn(
         "border-b border-line transition-colors duration-[var(--dur-1)] last:border-b-0 hover:bg-surface-2/70",
         "max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-5 max-sm:gap-y-2 max-sm:px-4 max-sm:py-3.5",
         interactive &&
-          "press relative cursor-pointer hover:bg-surface-2 focus-within:bg-surface-2 active:bg-surface-3 has-[a[data-stretch]:focus-visible]:outline-2 has-[a[data-stretch]:focus-visible]:-outline-offset-2 has-[a[data-stretch]:focus-visible]:outline-accent",
+          "press relative cursor-pointer hover:bg-surface-2 focus-within:bg-surface-2 active:bg-surface-3 has-[[data-stretch]:focus-visible]:outline-2 has-[[data-stretch]:focus-visible]:-outline-offset-2 has-[[data-stretch]:focus-visible]:outline-accent",
         selected && "bg-accent/6 hover:bg-accent/10",
         className,
       )}>
@@ -141,6 +144,6 @@ export function Td({
   )
 }
 
-/** The class a row's main link takes so that the whole row is its target. */
+/** The class a row's main link or checkbox takes so that the whole row is its target. */
 export const STRETCH =
   "outline-none after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"

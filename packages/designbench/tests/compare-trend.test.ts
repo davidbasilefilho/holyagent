@@ -126,11 +126,12 @@ describe("the rounds list's compare bar", () => {
     expect(box(false)).not.toContain('aria-checked="true"')
   })
 
-  test("the box fills its cell, so a click near it never falls through to the row's link", () => {
+  test("the box's target is the whole row, so a click on the row ticks it", () => {
     const html = renderToStaticMarkup(
       createElement(RoundBox, { round: web4.id, picked: false, onChange: () => {} }),
     )
-    expect(html).toMatch(/role="checkbox"[^>]*class="[^"]*absolute inset-0/)
+    expect(html).toMatch(/role="checkbox"[^>]*data-stretch=""/)
+    expect(html).toMatch(/role="checkbox"[^>]*class="[^"]*after:absolute after:inset-0/)
   })
 })
 
