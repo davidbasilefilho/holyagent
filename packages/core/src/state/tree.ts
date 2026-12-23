@@ -48,7 +48,7 @@ import {
 import { MigrationRunnerConflict, runMigrationTransaction } from "./migration-runner.ts"
 import { STATE_BRANCH_KEY, STATE_MODE_KEY, type StateMode } from "./mode.ts"
 import { definedEnv, looksLikeAgent } from "./portable.ts"
-import { spawn, taskkillCommand } from "./process.ts"
+import { killGroup, spawn } from "./process.ts"
 import { scanFiles } from "./scan.ts"
 import {
   orNone,
@@ -58,6 +58,8 @@ import {
   type SettingSource,
   userKey,
 } from "./settings.ts"
+
+export { killGroup } from "./process.ts"
 
 // In the `branch` mode the Intent state lives on one branch of its own, checked out in one
 // linked worktree that every worktree of the clone shares. Work branches never carry `.holyagent/`,
@@ -645,38 +647,6 @@ export const fetchEnvironment = (
     GCM_INTERACTIVE: "never",
     ...(chosen ? {} : { GIT_SSH_COMMAND: `${configured ?? "ssh"} ${NON_INTERACTIVE_SSH_OPTIONS}` }),
   }
-}
-
-/**
- * Kills the process group of a detached child: git's helpers (ssh, credential helpers) are its
- * children, and a kill of git alone would leave them running. A group that is already gone is not
- * an error. Windows has no process groups, so `taskkill /T` ends the child and the tree of
- * processes below it, and the child is killed on its own as well in case that fails. `platform` is
- * a parameter so a test can stand in for either system.
- */
-export const killGroup = (
-  child: { readonly pid: number; readonly kill: (signal?: NodeJS.Signals | number) => unknown },
-  platform: string = process.platform,
-) => {
-  // A pid of 0 or 1 is no child's: a negative one reaches every process the user may signal.
-  const real = Number.isInteger(child.pid) && child.pid > 1
-  return platform === "win32"
-    ? (real
-        ? Effect.suspend(() => {
-            const taskkill = taskkillCommand(child.pid)
-            return spawn(taskkill.program, taskkill.args, {
-              cwd: taskkill.cwd,
-              env: gitEnvironment({}),
-            })
-          }).pipe(
-            Effect.catchDefect(() => Effect.void),
-            Effect.ignore,
-          )
-        : Effect.void
-      ).pipe(Effect.andThen(Effect.try(() => child.kill("SIGKILL"))), Effect.ignore)
-    : Effect.try(() => {
-        if (real) process.kill(-child.pid, "SIGKILL")
-      }).pipe(Effect.ignore)
 }
 
 /**

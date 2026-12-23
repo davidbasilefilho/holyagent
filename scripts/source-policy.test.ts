@@ -185,7 +185,6 @@ const ONE_SHOT =
  */
 const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
   "packages/core/src/platform/process.ts": { count: 1, reason: WRAPPER },
-  "packages/core/src/setup/ctx7-anonymous.ts": { count: 1, reason: WINDOWS_EXEC },
   "packages/core/src/state/migration-files.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/src/state/migration-journal.ts": { count: 1, reason: WINDOWS_EXEC },
   "packages/core/src/state/migration-names.test.ts": { count: 1, reason: ONE_SHOT },

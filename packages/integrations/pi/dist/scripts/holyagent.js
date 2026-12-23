@@ -1080,11 +1080,7 @@ var sha256Hex = (data) => {
   if (rightNumber)
     return 1;
   return left < right ? -1 : left > right ? 1 : 0;
-}, nodeSemverOrder = (left, right) => {
-  const a = SEMVER.exec(left.trim());
-  const b = SEMVER.exec(right.trim());
-  if (a === null || b === null)
-    return a === null ? b === null ? 0 : -1 : 1;
+}, matchedVersionOrder = (a, b) => {
   const sign = (value) => value < 0 ? -1 : value > 0 ? 1 : 0;
   for (const at of [1, 2, 3]) {
     const order = sign(Number(a[at]) - Number(b[at]));
@@ -1101,6 +1097,12 @@ var sha256Hex = (data) => {
       return order;
   }
   return sign(first.length - second.length);
+}, nodeSemverOrder = (left, right) => {
+  const a = SEMVER.exec(left.trim());
+  const b = SEMVER.exec(right.trim());
+  if (a === null || b === null)
+    return a === null ? b === null ? 0 : -1 : 1;
+  return matchedVersionOrder(a, b);
 }, semverOrder = (left, right) => {
   const bun = bunRuntime();
   return bun === undefined ? nodeSemverOrder(left, right) : bun.semver.order(left, right);
@@ -12101,12 +12103,33 @@ var init_filesystem = __esm(() => {
 import { spawn as spawnChild } from "child_process";
 import { win32 } from "path";
 var taskkillCommand = (pid, env = process.env) => {
-  const root = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "C:\\Windows";
+  const named = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "";
+  const root = /^[a-z]:[/\\]/i.test(named) ? named : "C:\\Windows";
   return {
     program: win32.join(root, "System32", "taskkill.exe"),
     args: ["/pid", String(pid), "/T", "/F"],
     cwd: root
   };
+}, killGroup = (child, platform = process.platform, timeout = 0) => {
+  const pid = child.pid ?? 0;
+  const real = Number.isInteger(pid) && pid > 1;
+  const alone = try_2(() => child.kill("SIGKILL")).pipe(ignore2);
+  if (platform !== "win32")
+    return real ? try_2(() => void process.kill(-pid, "SIGKILL")).pipe(catch_2(() => alone)) : void_3;
+  if (!real)
+    return alone;
+  const { program, args, cwd } = taskkillCommand(pid);
+  return callback2((done) => {
+    const killer = spawnChild(program, args, {
+      cwd,
+      timeout,
+      killSignal: "SIGKILL",
+      stdio: "ignore",
+      windowsHide: true
+    });
+    killer.once("error", () => done(void_3));
+    killer.once("close", () => done(void_3));
+  }).pipe(catchDefect2(() => void_3), andThen2(alone));
 }, spawn = (program, args, options) => callback2((resume) => {
   const child = spawnChild(program, args, {
     cwd: options.cwd,
@@ -12147,28 +12170,9 @@ var taskkillCommand = (pid, env = process.env) => {
   return suspend2(() => {
     if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined)
       return void_3;
-    const killed = process.platform === "win32" ? options.singleProcess === true ? sync2(() => {
+    const killed = process.platform === "win32" && options.singleProcess === true ? sync2(() => {
       child.kill("SIGKILL");
-    }) : callback2((done) => {
-      const command = taskkillCommand(child.pid ?? 0);
-      const killer = spawnChild(command.program, command.args, {
-        cwd: command.cwd,
-        stdio: "ignore",
-        windowsHide: true
-      });
-      killer.once("error", () => {
-        child.kill("SIGKILL");
-        done(void_3);
-      });
-      killer.once("close", () => done(void_3));
-    }) : sync2(() => {
-      try {
-        if (child.pid !== undefined)
-          process.kill(-child.pid, "SIGKILL");
-      } catch {
-        child.kill("SIGKILL");
-      }
-    });
+    }) : killGroup(child);
     const exited = callback2((done) => {
       const finish = () => done(void_3);
       child.once("exit", finish);
@@ -12563,6 +12567,38 @@ var init_platform = __esm(() => {
   init_process2();
 });
 
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "fs";
+import { dirname as dirname4 } from "path";
+var AtomicWriteFailed, writeFileAtomic = (file, text, options = {}) => {
+  const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}${options.suffix ?? ""}`;
+  const step = (run) => try_2({
+    try: run,
+    catch: (cause) => new AtomicWriteFailed({
+      path: file,
+      detail: cause instanceof Error ? cause.message : String(cause),
+      cause
+    })
+  });
+  return step(() => {
+    mkdirSync(dirname4(file), {
+      recursive: true,
+      ...options.folderMode === undefined ? {} : { mode: options.folderMode }
+    });
+    writeFileSync(temporary, text, {
+      flag: "wx",
+      ...options.mode === undefined ? {} : { mode: options.mode }
+    });
+  }).pipe(andThen2(step(() => renameSync(temporary, file))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
+};
+var init_atomic_file = __esm(() => {
+  init_dist2();
+  AtomicWriteFailed = class AtomicWriteFailed extends TaggedError2("AtomicWriteFailed") {
+    get message() {
+      return `cannot write ${this.path}: ${this.detail}`;
+    }
+  };
+});
+
 var StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly;
 var init_errors = __esm(() => {
   init_dist2();
@@ -12593,16 +12629,12 @@ var init_errors = __esm(() => {
   };
 });
 
-import { mkdir as mkdir3, readFile as readFile3, rename as rename2, rm as rm2, writeFile as writeFile2 } from "fs/promises";
-import { dirname as dirname4 } from "path";
+import { readFile as readFile3 } from "fs/promises";
 var io = (path, run) => tryPromise2({ try: run, catch: (cause) => new StateIo({ path, cause }) }), hasCode = (cause, code) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === code, readText2 = (path) => io(path, () => readFile3(path, "utf8")).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(undefined))), strict, readJson2 = (schema, path) => readText2(path).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(schema), strict)(text).pipe(mapError2((error) => new CorruptRecord({ path, reason: error.message }))))), encodeJson = (schema, value) => encodeEffect(schema)(value).pipe(map5((encoded) => `${JSON.stringify(encoded, null, 2)}
-`)), commitFile = (path, content) => {
-  const temporary = `${path}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  const write = io(path, () => mkdir3(dirname4(temporary), { recursive: true })).pipe(andThen2(io(path, () => writeFile2(temporary, content))));
-  return write.pipe(andThen2(io(path, () => rename2(temporary, path))), tapError2(() => io(temporary, () => rm2(temporary, { force: true })).pipe(ignore2)));
-};
+`)), commitFile = (path, content) => writeFileAtomic(path, content, { suffix: ".tmp" }).pipe(mapError2(({ cause }) => new StateIo({ path, cause })));
 var init_files2 = __esm(() => {
   init_dist2();
+  init_atomic_file();
   init_errors();
   strict = { onExcessProperty: "error" };
 });
@@ -15969,14 +16001,14 @@ var init_portable_text = __esm(() => {
 import { readdirSync as readdirSync2, readFileSync, unlinkSync, watch } from "fs";
 import {
   link as link2,
-  mkdir as mkdir4,
+  mkdir as mkdir3,
   readdir,
   readFile as readFile4,
-  rename as rename3,
+  rename as rename2,
   stat as stat3,
   unlink as unlink2,
   utimes,
-  writeFile as writeFile3
+  writeFile as writeFile2
 } from "fs/promises";
 import { availableParallelism, cpus, freemem, loadavg } from "os";
 import { basename as basename2, dirname as dirname5, join as join7 } from "path";
@@ -16034,7 +16066,7 @@ var LeaseIo, HEARTBEAT_MS = 5000, STALE_MS = 30000, FALLBACK_MS = 1e4, FILE, io2
   };
 }), drafts = 0, draftOf = (path) => join7(dirname5(path), `.${basename2(path)}.${process.pid}.${drafts += 1}.draft`), DRAFT, created = (path) => {
   const draft = draftOf(path);
-  return io2(path, () => writeFile3(draft, `${process.pid}
+  return io2(path, () => writeFile2(draft, `${process.pid}
 `).then(() => link2(draft, path).then(() => unlink2(draft).then(() => true), (error) => unlink2(draft).then(() => Promise.reject(error))))).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => succeed6(false)));
 }, unlinked = (path) => io2(path, () => unlink2(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3)), lockCleanup = (lock) => gen2(function* () {
   if (yield* created(lock))
@@ -16042,7 +16074,7 @@ var LeaseIo, HEARTBEAT_MS = 5000, STALE_MS = 30000, FALLBACK_MS = 1e4, FILE, io2
   if ((yield* holder(lock, CLEANUP_STALE_MS)) !== "stale")
     return false;
   const aside = `${lock}.${process.pid}.${crypto.randomUUID()}`;
-  const moved = yield* io2(lock, () => rename3(lock, aside)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+  const moved = yield* io2(lock, () => rename2(lock, aside)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
   if (moved && (yield* holder(aside, CLEANUP_STALE_MS)) !== "stale")
     yield* io2(lock, () => link2(aside, lock)).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => void_3));
   if (moved)
@@ -16097,7 +16129,7 @@ var LeaseIo, HEARTBEAT_MS = 5000, STALE_MS = 30000, FALLBACK_MS = 1e4, FILE, io2
     close: sync2(() => watcher?.close())
   };
 }), acquireLease = (directory, options = {}) => gen2(function* () {
-  yield* io2(directory, () => mkdir4(directory, { recursive: true, mode: 448 }));
+  yield* io2(directory, () => mkdir3(directory, { recursive: true, mode: 448 }));
   const watching = yield* openWatch(directory);
   return yield* gen2(function* () {
     let announced = false;
@@ -16218,24 +16250,24 @@ var init_local = __esm(() => {
   });
 });
 
-import { link as link3, lstat as lstat3, mkdir as mkdir5, open as open3, rename as rename4, rm as rm3, stat as stat4 } from "fs/promises";
+import { link as link3, lstat as lstat3, mkdir as mkdir4, open as open3, rename as rename3, rm as rm2, stat as stat4 } from "fs/promises";
 import { dirname as dirname6 } from "path";
 var LockOwner, UNREADABLE_STALE_MS = 30000, readOwner = (file) => readJson2(LockOwner, file).pipe(orElseSucceed2(() => {
   return;
-})), processAlive = (pid) => try_2({ try: () => process.kill(pid, 0), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ESRCH")))), inTheWay = (file) => tryPromise2({ try: () => lstat3(file), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ENOENT")))), putBack = (taken, file) => io(file, () => link3(taken, file)).pipe(catch_2((error) => hasCode(error.cause, "EEXIST") ? void_3 : inTheWay(file).pipe(flatMap2((present) => present ? void_3 : io(file, () => rename4(taken, file))))), ignore2), breakIfStale = (file, authorize) => gen2(function* () {
+})), processAlive = (pid) => try_2({ try: () => process.kill(pid, 0), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ESRCH")))), inTheWay = (file) => tryPromise2({ try: () => lstat3(file), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ENOENT")))), putBack = (taken, file) => io(file, () => link3(taken, file)).pipe(catch_2((error) => hasCode(error.cause, "EEXIST") ? void_3 : inTheWay(file).pipe(flatMap2((present) => present ? void_3 : io(file, () => rename3(taken, file))))), ignore2), breakIfStale = (file, authorize) => gen2(function* () {
   const owner = yield* readOwner(file);
   const stale = owner ? !(yield* processAlive(owner.pid)) : (yield* currentTimeMillis2) - (yield* io(file, () => stat4(file)).pipe(map5((item) => item.mtimeMs), orElseSucceed2(() => 0))) > UNREADABLE_STALE_MS;
   if (!stale)
     return;
   yield* authorize;
   const taken = `${file}.stale-${crypto.randomUUID()}`;
-  const moved = yield* io(file, () => rename4(file, taken)).pipe(as2(true), catch_2(() => succeed6(false)));
+  const moved = yield* io(file, () => rename3(file, taken)).pipe(as2(true), catch_2(() => succeed6(false)));
   if (!moved)
     return;
   const claimedMeanwhile = (yield* readOwner(taken))?.token !== owner?.token;
   if (claimedMeanwhile)
     yield* putBack(taken, file);
-  yield* io(taken, () => rm3(taken, { force: true }));
+  yield* io(taken, () => rm2(taken, { force: true }));
 }).pipe(catchTag2("StateIo", () => void_3)), BLOCKED_CODES, create = (file, retry = true) => tryPromise2({ try: () => open3(file, "wx"), catch: (cause) => cause }).pipe(catch_2((cause) => {
   if (hasCode(cause, "EEXIST"))
     return fail5(new StateLocked({ lockFile: file }));
@@ -16251,7 +16283,7 @@ var LockOwner, UNREADABLE_STALE_MS = 30000, readOwner = (file) => readJson2(Lock
   const content = yield* encodeJson(LockOwner, owner).pipe(orDie2);
   yield* authorize;
   const handle = yield* create(file);
-  yield* io(file, () => handle.writeFile(content)).pipe(tapError2(() => io(file, () => rm3(file, { force: true })).pipe(ignore2)), ensuring2(io(file, () => handle.close()).pipe(ignore2)));
+  yield* io(file, () => handle.writeFile(content)).pipe(tapError2(() => io(file, () => rm2(file, { force: true })).pipe(ignore2)), ensuring2(io(file, () => handle.close()).pipe(ignore2)));
   return owner.token;
 }), HOOK_WAIT_MS = 5000, deadlineIn = (ms) => map5(currentTimeMillis2, (now) => ({ until: now + ms })), STATE_PATIENCE = "short", WORKTREE_PATIENCE = "long", WAITS, DEADLINE_WAIT, holderBusy = (file, limit) => gen2(function* () {
   const owner = yield* readOwner(file);
@@ -16274,12 +16306,12 @@ var LockOwner, UNREADABLE_STALE_MS = 30000, readOwner = (file) => readJson2(Lock
   const owner = yield* readOwner(file);
   if (owner !== undefined) {
     if (owner.token === token)
-      yield* io(file, () => rm3(file, { force: true }));
+      yield* io(file, () => rm2(file, { force: true }));
     return;
   }
   if (yield* inTheWay(file))
     return yield* new StateIo({ path: file, cause: "lock unreadable" });
-}).pipe(retry2({ schedule: spaced(RELEASE_RETRY.delay), times: RELEASE_RETRY.times }), ignore2), withFileLock = (file, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(authorize.pipe(andThen2(io(file, () => mkdir5(dirname6(file), { recursive: true }))), andThen2(acquire(file, patience, authorize))), () => use, (token) => release(file, token)), withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(ensureLocalDirectory(directory, authorize).pipe(andThen2(acquire(localFile(directory, "lock"), patience, authorize))), () => use, (token) => release(localFile(directory, "lock"), token));
+}).pipe(retry2({ schedule: spaced(RELEASE_RETRY.delay), times: RELEASE_RETRY.times }), ignore2), withFileLock = (file, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(authorize.pipe(andThen2(io(file, () => mkdir4(dirname6(file), { recursive: true }))), andThen2(acquire(file, patience, authorize))), () => use, (token) => release(file, token)), withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(ensureLocalDirectory(directory, authorize).pipe(andThen2(acquire(localFile(directory, "lock"), patience, authorize))), () => use, (token) => release(localFile(directory, "lock"), token));
 var init_lock = __esm(() => {
   init_dist2();
   init_errors();
@@ -16305,7 +16337,7 @@ var sameMigrationIdentity = (left, right) => left.ino !== 0n && left.dev === rig
 import { execFile } from "child_process";
 import { createHash as createHash3 } from "crypto";
 import { constants as constants3 } from "fs";
-import { link as link4, lstat as lstat4, mkdir as mkdir6, open as open4, readdir as readdir2, realpath as realpath2, rename as rename5, rm as rm4 } from "fs/promises";
+import { link as link4, lstat as lstat4, mkdir as mkdir5, open as open4, readdir as readdir2, realpath as realpath2, rename as rename4, rm as rm3 } from "fs/promises";
 import { basename as basename3, dirname as dirname7, isAbsolute as isAbsolute4, join as join8, resolve as resolve4 } from "path";
 import { promisify } from "util";
 var MigrationJournalFile, MigrationJournalSource, MigrationJournalPhase, MigrationJournal, MigrationJournalError, MAX_BYTES, OID, FINGERPRINT, PHASES, decode2, invalid3 = (location, reason) => new MigrationJournalError({ path: location.path, reason }), canonicalAbsolute = (path) => isAbsolute4(path) && resolve4(path) === path, isMissing = (cause) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT", validate2 = (location, value) => {
@@ -16444,7 +16476,7 @@ exit 0
 }, ensureMigrationJournalDirectory = async (directory) => {
   if (process.platform !== "win32") {
     try {
-      await mkdir6(directory, { mode: 448 });
+      await mkdir5(directory, { mode: 448 });
     } catch (cause) {
       if (!(typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "EEXIST"))
         throw cause;
@@ -16480,7 +16512,7 @@ exit 0
     const aliases = await temporaryAlias(location, info);
     if (aliases.length !== 1)
       throw invalid3(location, "journal has an unexpected hard link");
-    await rm4(aliases[0]);
+    await rm3(aliases[0]);
   }
 }, checkLocation = async (location) => {
   if (![location.path, location.sourceRoot, location.targetRoot].every(canonicalAbsolute))
@@ -16583,13 +16615,13 @@ exit 0
     handle = undefined;
     if (create) {
       await link4(temporary, location.path);
-      await rm4(temporary);
+      await rm3(temporary);
     } else
-      await rename5(temporary, location.path);
+      await rename4(temporary, location.path);
     await syncDirectory(location);
   } finally {
     await handle?.close().catch(() => {});
-    await rm4(temporary, { force: true }).catch(() => {});
+    await rm3(temporary, { force: true }).catch(() => {});
   }
 }, operation = (location, run) => tryPromise2({
   try: run,
@@ -16630,7 +16662,7 @@ exit 0
     if (latest === undefined || JSON.stringify(latest) !== JSON.stringify(current))
       throw invalid3(location, "journal changed during authorization; reload recovery state");
     await removeTemporaryAlias(location);
-    await rm4(location.path);
+    await rm3(location.path);
     await syncDirectory(location);
   }));
 });
@@ -16690,7 +16722,7 @@ var init_migration_journal = __esm(() => {
 
 import { createHash as createHash4, randomUUID } from "crypto";
 import { constants as constants4 } from "fs";
-import { link as link5, lstat as lstat5, mkdir as mkdir7, open as open5, realpath as realpath3, rename as rename6, rm as rm5, unlink as unlink3 } from "fs/promises";
+import { link as link5, lstat as lstat5, mkdir as mkdir6, open as open5, realpath as realpath3, rename as rename5, rm as rm4, unlink as unlink3 } from "fs/promises";
 import { dirname as dirname8, isAbsolute as isAbsolute5, join as join9, resolve as resolve5 } from "path";
 var MigrationFilesError, fail6 = (path, reason) => new MigrationFilesError({ path, reason }), oid, blob = (bytes, id) => createHash4(id.length === 40 ? "sha1" : "sha256").update(`blob ${bytes.length}\x00`).update(bytes).digest("hex"), operation2 = (path, run) => tryPromise2({
   try: run,
@@ -16811,7 +16843,7 @@ var MigrationFilesError, fail6 = (path, reason) => new MigrationFilesError({ pat
       yield* operation2(dir, async () => {
         terminal(dir, options.authorize, options.terminalAuthorize);
         try {
-          await mkdir7(dir);
+          await mkdir6(dir);
         } catch (cause) {
           if (!hasCode(cause, "EEXIST"))
             throw cause;
@@ -16851,7 +16883,7 @@ var MigrationFilesError, fail6 = (path, reason) => new MigrationFilesError({ pat
       }
       yield* operation2(path, () => {
         terminal(path, options.authorize, options.terminalAuthorize);
-        return existing === undefined ? link5(temporary, path) : rename6(temporary, path);
+        return existing === undefined ? link5(temporary, path) : rename5(temporary, path);
       }).pipe(uninterruptible2);
     }), (preparation) => sync2(() => {
       preparation.catch(() => {}).then(async () => {
@@ -16861,7 +16893,7 @@ var MigrationFilesError, fail6 = (path, reason) => new MigrationFilesError({ pat
           return;
         });
         if (current?.isFile() && !current.isSymbolicLink() && sameMigrationIdentity(identity, current))
-          await rm5(temporary, { force: true }).catch(() => {});
+          await rm4(temporary, { force: true }).catch(() => {});
       });
     }));
   }
@@ -16958,7 +16990,7 @@ var init_migration_files = __esm(() => {
 
 import { createHash as createHash5, randomUUID as randomUUID2 } from "crypto";
 import { constants as constants5 } from "fs";
-import { copyFile, mkdtemp, open as open6, readFile as readFile5, rename as rename7, rm as rm6, writeFile as writeFile4 } from "fs/promises";
+import { copyFile, mkdtemp, open as open6, readFile as readFile5, rename as rename6, rm as rm5, writeFile as writeFile3 } from "fs/promises";
 import { tmpdir } from "os";
 import { isAbsolute as isAbsolute6, join as join10, resolve as resolve6 } from "path";
 var defaultRunner = ({ cwd, args, env, stdin }) => spawn("git", args, { cwd, env, stdin }).pipe(catchDefect2((cause) => fail5(new StateIo({ path: cwd, cause })))), repositoryVariables, fail7 = (path, cause) => new StateIo({ path, cause }), validPath = (path) => path !== "" && !isAbsolute6(path) && !path.includes("\\") && !path.includes("\x00") && path.split("/").every((part) => part !== "" && part !== "." && part !== ".."), oidPattern, validContent = (content) => Buffer.from(content, "base64").toString("base64") === content, validMode = (mode) => mode === 33188 || mode === 33261, validate3 = (cwd, files) => {
@@ -17006,7 +17038,7 @@ var defaultRunner = ({ cwd, args, env, stdin }) => spawn("git", args, { cwd, env
   file.path,
   after ? file.after : file.before,
   after || file.before !== null ? file.mode : null
-]))).digest("hex"), temporary = (options, use) => acquireUseRelease2(options.authorize.pipe(andThen2(io(tmpdir(), () => mkdtemp(join10(tmpdir(), "holyagent-migration-"))))), use, (dir) => io(dir, () => rm6(dir, { recursive: true, force: true })).pipe(ignore2)), prepareMigrationCommit = (options) => gen2(function* () {
+]))).digest("hex"), temporary = (options, use) => acquireUseRelease2(options.authorize.pipe(andThen2(io(tmpdir(), () => mkdtemp(join10(tmpdir(), "holyagent-migration-"))))), use, (dir) => io(dir, () => rm5(dir, { recursive: true, force: true })).pipe(ignore2)), prepareMigrationCommit = (options) => gen2(function* () {
   const invalid = validate3(options.cwd, options.files);
   if (invalid !== undefined)
     return yield* invalid;
@@ -17023,7 +17055,7 @@ var defaultRunner = ({ cwd, args, env, stdin }) => spawn("git", args, { cwd, env
     for (const file of options.files) {
       const contentPath = join10(dir, randomUUID2());
       yield* options.authorize;
-      yield* io(contentPath, () => writeFile4(contentPath, Buffer.from(file.content, "base64")));
+      yield* io(contentPath, () => writeFile3(contentPath, Buffer.from(file.content, "base64")));
       yield* options.authorize;
       const after = (yield* git(options, [
         "hash-object",
@@ -17119,10 +17151,10 @@ var defaultRunner = ({ cwd, args, env, stdin }) => spawn("git", args, { cwd, env
     });
     yield* options.authorize;
     yield* io(index, async () => {
-      await rename7(lock, index);
+      await rename6(lock, index);
       published = true;
     }).pipe(uninterruptible2);
-  })), (handle) => io(lock, () => handle.close()).pipe(ignore2, andThen2(suspend2(() => published ? void_3 : io(lock, () => rm6(lock, { force: true })).pipe(ignore2)))));
+  })), (handle) => io(lock, () => handle.close()).pipe(ignore2, andThen2(suspend2(() => published ? void_3 : io(lock, () => rm5(lock, { force: true })).pipe(ignore2)))));
 }), treeEntries = (options, tree) => git(options, ["ls-tree", "-r", "-t", "-z", "--full-tree", tree]).pipe(flatMap2((output) => {
   const found = new Map;
   for (const record of output.split("\x00")) {
@@ -17443,15 +17475,15 @@ var init_settings2 = __esm(() => {
 import { createHash as createHash6 } from "crypto";
 import {
   lstat as lstat6,
-  mkdir as mkdir8,
+  mkdir as mkdir7,
   open as open7,
   readdir as readdir4,
   readFile as readFile6,
   realpath as realpath4,
-  rm as rm7,
+  rm as rm6,
   rmdir,
   stat as stat5,
-  writeFile as writeFile5
+  writeFile as writeFile4
 } from "fs/promises";
 import { basename as basename4, dirname as dirname9, join as join12, relative, sep as sep2 } from "path";
 function resolveState(cwd, env, ensure, online = true, patience, authorize = void_3, terminalAuthorize) {
@@ -17763,18 +17795,6 @@ ${ran.stdout}`.trim().split(`
     GCM_INTERACTIVE: "never",
     ...chosen ? {} : { GIT_SSH_COMMAND: `${configured ?? "ssh"} ${NON_INTERACTIVE_SSH_OPTIONS}` }
   };
-}, killGroup = (child, platform = process.platform) => {
-  const real = Number.isInteger(child.pid) && child.pid > 1;
-  return platform === "win32" ? (real ? suspend2(() => {
-    const taskkill = taskkillCommand(child.pid);
-    return spawn(taskkill.program, taskkill.args, {
-      cwd: taskkill.cwd,
-      env: gitEnvironment({})
-    });
-  }).pipe(catchDefect2(() => void_3), ignore2) : void_3).pipe(andThen2(try_2(() => child.kill("SIGKILL"))), ignore2) : try_2(() => {
-    if (real)
-      process.kill(-child.pid, "SIGKILL");
-  }).pipe(ignore2);
 }, gitBounded = (cwd, env, args, timeout) => spawn("git", args, { cwd, env, discard: true }).pipe(map5((result) => result.code), catchDefect2((cause) => fail5(new StateIo({ path: cwd, cause }))), timeoutOption2(timeout), map5((code) => code._tag === "Some" ? code.value : -1)), fetchRemoteBranch = (top, env, branch, timeout = FETCH_TIMEOUT_MS, authorize = void_3) => git2(top, env, ["config", "--get", "core.sshCommand"]).pipe(map5((ran) => ran.code === 0 ? ran.stdout.trim() : ""), flatMap2((configured) => authorize.pipe(andThen2(gitBounded(top, fetchEnvironment(env, configured === "" ? undefined : configured), [
   "-c",
   "core.askPass=",
@@ -17840,7 +17860,7 @@ ${ran.stdout}`.trim().split(`
       throw new Error("migration sweep marker changed during authorization");
     if (terminalAuthorize() !== true)
       throw new Error("terminal migration authority is unavailable or revoked");
-    await rm7(path);
+    await rm6(path);
     await syncSweepDirectory(path);
   }).pipe(uninterruptible2);
 }), readyMarker = (path) => `${path}.ready`, ensureWorktree = (top, common, env, branch, path, options, patience = WORKTREE_PATIENCE, authorize = void_3) => withFileLock(join12(common, "holyagent", "worktree.lock"), gen2(function* () {
@@ -17850,7 +17870,7 @@ ${ran.stdout}`.trim().split(`
   if (again !== undefined) {
     if (!options.peek && (yield* samePath(again, path)) && !(yield* fileExists2(ready))) {
       yield* authorize;
-      yield* io(ready, () => mkdir8(dirname9(ready), { recursive: true }).then(() => writeFile5(ready, "")));
+      yield* io(ready, () => mkdir7(dirname9(ready), { recursive: true }).then(() => writeFile4(ready, "")));
     }
     return { kind: "ready", path: again, created: false };
   }
@@ -17872,14 +17892,14 @@ ${ran.stdout}`.trim().split(`
     return { kind: "deferred" };
   yield* beginMigrationSweep(common, branch, authorize);
   yield* authorize;
-  yield* io(ready, () => rm7(ready, { force: true }));
+  yield* io(ready, () => rm6(ready, { force: true }));
   yield* authorize;
-  yield* io(path, () => rm7(path, { recursive: true, force: true }));
+  yield* io(path, () => rm6(path, { recursive: true, force: true }));
   yield* authorize;
-  yield* io(path, () => mkdir8(dirname9(path), { recursive: true }));
+  yield* io(path, () => mkdir7(dirname9(path), { recursive: true }));
   yield* authorize;
   yield* gitText(top, env, [...add, ...target]);
-  yield* uninterruptible2(io(ready, () => mkdir8(dirname9(ready), { recursive: true }).then(() => writeFile5(ready, ""))));
+  yield* uninterruptible2(io(ready, () => mkdir7(dirname9(ready), { recursive: true }).then(() => writeFile4(ready, ""))));
   return { kind: "ready", path, created: true };
 }), patience, authorize), LOCAL_FILES, fileExists2 = (path) => io(path, () => stat5(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false))), kindAt = (path) => io(path, () => lstat6(path)).pipe(map5((info) => info.isSymbolicLink() ? "link" : info.isFile() ? "file" : info.isDirectory() ? "directory" : "other"), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6(undefined))), realStateFolder = (root) => canonical(dirname9(root)).pipe(map5((parent) => join12(parent, basename4(root)))), requireStateFolder = (root) => kindAt(root).pipe(flatMap2((kind) => kind === undefined || kind === "directory" ? void_3 : fail5(new StateIo({
   path: root,
@@ -17957,7 +17977,7 @@ ${ran.stdout}`.trim().split(`
       return;
     if (!(yield* pendingMigration(common)) && (yield* workTreeEntries(top, env)).length === 0) {
       yield* authorize;
-      yield* io(marker, () => mkdir8(dirname9(marker), { recursive: true }).then(() => writeFile5(marker, "")));
+      yield* io(marker, () => mkdir7(dirname9(marker), { recursive: true }).then(() => writeFile4(marker, "")));
       return;
     }
     const sourceRoot = yield* io(top, () => realpath4(top));
@@ -17968,7 +17988,7 @@ ${ran.stdout}`.trim().split(`
     for (const directory of [privateRoot, join12(privateRoot, "migration")]) {
       yield* authorize;
       if (directory === privateRoot) {
-        yield* io(directory, () => mkdir8(directory, { mode: 448 })).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => void_3));
+        yield* io(directory, () => mkdir7(directory, { mode: 448 })).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => void_3));
       } else {
         yield* io(directory, () => ensureMigrationJournalDirectory(directory));
       }
@@ -18112,7 +18132,7 @@ ${ran.stdout}`.trim().split(`
           yield* begin;
           yield* io(source, () => rmdir(source)).pipe(ignore2);
           yield* begin;
-          yield* io(marker, () => mkdir8(dirname9(marker), { recursive: true }).then(() => writeFile5(marker, "")));
+          yield* io(marker, () => mkdir7(dirname9(marker), { recursive: true }).then(() => writeFile4(marker, "")));
         })
       }
     });
@@ -18378,6 +18398,7 @@ var init_tree = __esm(() => {
   init_process();
   init_scan();
   init_settings2();
+  init_process();
   REPOSITORY_VARIABLES = new Set([
     "GIT_DIR",
     "GIT_WORK_TREE",
@@ -18816,7 +18837,7 @@ var init_affinity = __esm(() => {
   });
 });
 
-import { readdir as readdir5, rm as rm8 } from "fs/promises";
+import { readdir as readdir5, rm as rm7 } from "fs/promises";
 import { join as join14 } from "path";
 var ProviderCooldown, MAX_COOLDOWN_MINUTES, cooldownsFolder = (directory) => localFile(directory, "cooldowns"), activeCooldowns = (directory, now) => gen2(function* () {
   const folder = cooldownsFolder(directory);
@@ -18825,7 +18846,7 @@ var ProviderCooldown, MAX_COOLDOWN_MINUTES, cooldownsFolder = (directory) => loc
     const file = join14(folder, name);
     return readText2(file).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(ProviderCooldown), {
       onExcessProperty: "error"
-    })(text)), flatMap2((entry) => entry === undefined || Date.parse(entry.until) > now.getTime() ? succeed6(entry) : io(file, () => rm8(file, { force: true })).pipe(as2(undefined))), orElseSucceed2(() => {
+    })(text)), flatMap2((entry) => entry === undefined || Date.parse(entry.until) > now.getTime() ? succeed6(entry) : io(file, () => rm7(file, { force: true })).pipe(as2(undefined))), orElseSucceed2(() => {
       return;
     }));
   });
@@ -18846,7 +18867,7 @@ var init_cooldowns = __esm(() => {
   MAX_COOLDOWN_MINUTES = 6 * 60;
 });
 
-import { readdir as readdir6, rm as rm9 } from "fs/promises";
+import { readdir as readdir6, rm as rm8 } from "fs/promises";
 import { join as join15 } from "path";
 var LaunchNote, launchesFolder = (directory) => localFile(directory, "launches"), noteFile = (directory, assignmentId) => join15(launchesFolder(directory), `${assignmentId}.json`), writeLaunchNote = (directory, note) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(LaunchNote, note)), flatMap2((text) => commitFile(noteFile(directory, note.assignmentId), text).pipe(retry2({ schedule: spaced("25 millis"), times: 3 })))), pendingLaunches = (directory) => gen2(function* () {
   const folder = launchesFolder(directory);
@@ -18896,7 +18917,7 @@ var LaunchNote, launchesFolder = (directory) => localFile(directory, "launches")
   return { project: current, registry: bound, recorded, seen: pending };
 }), discardLaunchNotes = (directory, seen) => forEach2(seen, ({ note, text }) => {
   const file = noteFile(directory, note.assignmentId);
-  return readText2(file).pipe(flatMap2((now) => now === text ? io(file, () => rm9(file, { force: true })) : void_3), ignore2);
+  return readText2(file).pipe(flatMap2((now) => now === text ? io(file, () => rm8(file, { force: true })) : void_3), ignore2);
 }, { discard: true });
 var init_launches = __esm(() => {
   init_dist2();
@@ -18976,7 +18997,7 @@ var init_operational = __esm(() => {
   init_files2();
 });
 
-import { readdir as readdir7, rm as rm10 } from "fs/promises";
+import { readdir as readdir7, rm as rm9 } from "fs/promises";
 import { join as join17 } from "path";
 var ProviderQuota, RESET_HEADERS, quotaFolder = (directory) => localFile(directory, "quota"), activeQuotas = (directory, now) => gen2(function* () {
   const folder = quotaFolder(directory);
@@ -18985,7 +19006,7 @@ var ProviderQuota, RESET_HEADERS, quotaFolder = (directory) => localFile(directo
     const file = join17(folder, name);
     return readText2(file).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(ProviderQuota), {
       onExcessProperty: "error"
-    })(text)), flatMap2((entry) => entry === undefined || Date.parse(entry.resetAt) > now.getTime() ? succeed6(entry) : io(file, () => rm10(file, { force: true })).pipe(as2(undefined))), orElseSucceed2(() => {
+    })(text)), flatMap2((entry) => entry === undefined || Date.parse(entry.resetAt) > now.getTime() ? succeed6(entry) : io(file, () => rm9(file, { force: true })).pipe(as2(undefined))), orElseSucceed2(() => {
       return;
     }));
   });
@@ -20786,12 +20807,12 @@ var init_links = __esm(() => {
   SHARED_BRANCHES = ["main", "master", "dev"];
 });
 
-import { lstat as lstat8, mkdir as mkdir9, readdir as readdir9, readFile as readFile8, rename as rename8, rm as rm11, rmdir as rmdir2 } from "fs/promises";
+import { lstat as lstat8, mkdir as mkdir8, readdir as readdir9, readFile as readFile8, rename as rename7, rm as rm10, rmdir as rmdir2 } from "fs/promises";
 import { dirname as dirname11, join as join20 } from "path";
 var entriesOf = (path) => io(path, () => readdir9(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([]))), exists = (path) => io(path, () => lstat8(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false))), moveFile = (from, to) => gen2(function* () {
   if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir9(dirname11(to), { recursive: true }));
-    yield* io(from, () => rename8(from, to));
+    yield* io(to, () => mkdir8(dirname11(to), { recursive: true }));
+    yield* io(from, () => rename7(from, to));
     return;
   }
   const [a, b] = yield* all2([io(from, () => readFile8(from)), io(to, () => readFile8(to))]);
@@ -20800,11 +20821,11 @@ var entriesOf = (path) => io(path, () => readdir9(path, { withFileTypes: true })
       path: from,
       reason: `the record exists under both names with different content; delete the copy you do not want, ${to} or this one`
     });
-  yield* io(from, () => rm11(from));
+  yield* io(from, () => rm10(from));
 }), moveFolder = (from, to) => gen2(function* () {
   if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir9(dirname11(to), { recursive: true }));
-    yield* io(from, () => rename8(from, to));
+    yield* io(to, () => mkdir8(dirname11(to), { recursive: true }));
+    yield* io(from, () => rename7(from, to));
     return;
   }
   for (const entry of yield* entriesOf(from))
@@ -20865,19 +20886,19 @@ var init_migration_names = __esm(() => {
   init_layout();
 });
 
-import { lstat as lstat9, mkdir as mkdir10, open as open8, rm as rm12, writeFile as writeFile6 } from "fs/promises";
+import { lstat as lstat9, mkdir as mkdir9, open as open8, rm as rm11, writeFile as writeFile5 } from "fs/promises";
 import { tmpdir as tmpdir2, userInfo } from "os";
 import { join as join21 } from "path";
 var SAFE_SESSION, isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id), markers = () => join21(tmpdir2(), `holyagent-sessions-${(process.getuid?.() ?? userInfo().username).toString().replace(/[^\w.-]/g, "_")}`), markerOf = (sessionId) => join21(markers(), sessionId), ensureMarkers = () => {
   const folder = markers();
   const uid = process.getuid?.();
-  return io(folder, () => mkdir10(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat9(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
+  return io(folder, () => mkdir9(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat9(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
     path: folder,
     cause: new Error("not a private directory owned by the current user")
   })));
 }, create2 = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open8(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false))), markRulesDelivered = (sessionId) => create2(sessionId).pipe(asVoid2), claimRulesDelivery, startedOf = (sessionId) => markerOf(`${sessionId}.started`), recordStartedVersion = (sessionId, version) => {
   const file = startedOf(sessionId);
-  return ensureMarkers().pipe(andThen2(io(file, () => rm12(file, { force: true }).then(() => writeFile6(file, version, { flag: "wx" })))), asVoid2);
+  return ensureMarkers().pipe(andThen2(io(file, () => rm11(file, { force: true }).then(() => writeFile5(file, version, { flag: "wx" })))), asVoid2);
 }, STARTED_BYTES = 80, readStartedVersion = (sessionId) => {
   const file = startedOf(sessionId);
   return ensureMarkers().pipe(andThen2(io(file, () => readTextPrefix(file, STARTED_BYTES))), map5((text) => text.trim() || undefined), orElseSucceed2(() => {
@@ -20893,7 +20914,7 @@ var init_delivery = __esm(() => {
   claimRulesDelivery = create2;
 });
 
-import { readdir as readdir10, rm as rm13, stat as stat7 } from "fs/promises";
+import { readdir as readdir10, rm as rm12, stat as stat7 } from "fs/promises";
 import { join as join22 } from "path";
 var SESSION_VARIABLES, sessionOf = (env) => {
   for (const name of SESSION_VARIABLES) {
@@ -20904,7 +20925,7 @@ var SESSION_VARIABLES, sessionOf = (env) => {
   return;
 }, TouchedFile, FiredFile, ChildFile, CountsFile, folder = (directory) => localFile(directory, "reminders"), touchedFile = (directory, sessionId) => join22(folder(directory), "touched", `${sessionId}.json`), firedFile = (directory, sessionId) => join22(folder(directory), "fired", `${sessionId}.json`), countsFile = (directory) => join22(folder(directory), "snoozes.json"), CHILD_WINDOW_MS, STALE_MS2, prune = (directory, now) => forEach2(["touched", "fired", "children"], (name) => {
   const where = join22(folder(directory), name);
-  return io(where, () => readdir10(where)).pipe(flatMap2((names) => forEach2(names, (file) => io(file, () => stat7(join22(where, file))).pipe(filterOrFail2((found) => now - found.mtimeMs > STALE_MS2), flatMap2(() => io(file, () => rm13(join22(where, file), { force: true, recursive: true }))), ignore2), { discard: true })), ignore2);
+  return io(where, () => readdir10(where)).pipe(flatMap2((names) => forEach2(names, (file) => io(file, () => stat7(join22(where, file))).pipe(filterOrFail2((found) => now - found.mtimeMs > STALE_MS2), flatMap2(() => io(file, () => rm12(join22(where, file), { force: true, recursive: true }))), ignore2), { discard: true })), ignore2);
 }, { discard: true }), readTouched = (directory, sessionId) => readJson2(TouchedFile, touchedFile(directory, sessionId)).pipe(map5((found) => found ?? { intents: [], assignments: [] })), recordTouched = (directory, env, change) => {
   const sessionId = sessionOf(env);
   const intents = [
@@ -20939,7 +20960,7 @@ var SESSION_VARIABLES, sessionOf = (env) => {
   if (!isSessionId(child))
     return void_3;
   const root = join22(folder(directory), "children");
-  return io(root, () => readdir10(root)).pipe(flatMap2((parents) => forEach2(parents, (parent) => io(parent, () => rm13(join22(root, parent, `${child}.json`), { force: true })), { discard: true })), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3));
+  return io(root, () => readdir10(root)).pipe(flatMap2((parents) => forEach2(parents, (parent) => io(parent, () => rm12(join22(root, parent, `${child}.json`), { force: true })), { discard: true })), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3));
 }, runningChildren = (directory, parent) => gen2(function* () {
   if (!isSessionId(parent))
     return [];
@@ -22395,7 +22416,7 @@ var init_assignment2 = __esm(() => {
   now = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
 });
 
-import { rm as rm14 } from "fs/promises";
+import { rm as rm13 } from "fs/promises";
 var schemas2, now2, requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip), orElseSucceed2(() => false)), create4 = (context, input) => gen2(function* () {
   const draft = yield* decode4(schemas2.create, input);
   const id = yield* newId("intent");
@@ -22452,7 +22473,7 @@ var schemas2, now2, requiresShip = (env, root) => loadConfig({ projectDirectorie
     const change = yield* apply((snapshot) => resolveIntent(snapshot).pipe(flatMap2((current) => closeIntent(snapshot.project, snapshot.specialists, current.id, request, at).pipe(map5((closed) => ({
       ...closed,
       owned: snapshot.project.assignments.filter((row) => row.intentId === current.id).map((row) => row.id)
-    }))))), (closed) => forEach2(closed.owned, (id) => forEach2(["briefs", "reports"], (kind) => artifactFile(context, root, directory, kind, id).pipe(flatMap2((path) => io(path, () => rm14(path, { force: true })).pipe(catch_2((error) => sync2(() => {
+    }))))), (closed) => forEach2(closed.owned, (id) => forEach2(["briefs", "reports"], (kind) => artifactFile(context, root, directory, kind, id).pipe(flatMap2((path) => io(path, () => rm13(path, { force: true })).pipe(catch_2((error) => sync2(() => {
       unremoved.push(error.message);
     }))))))).pipe(asVoid2));
     return { ...change, unremoved };
@@ -24311,7 +24332,7 @@ var normalizePiProfilePath = (input, home, platform = process.platform) => {
 var init_pi_profile = () => {};
 
 import { constants as constants7 } from "fs";
-import { mkdtemp as mkdtemp2, rm as rm15, writeFile as writeFile7 } from "fs/promises";
+import { mkdtemp as mkdtemp2, rm as rm14, writeFile as writeFile6 } from "fs/promises";
 import { tmpdir as tmpdir4 } from "os";
 import { join as join33, posix as posix5, win32 as win327 } from "path";
 var PROBE_COMMAND = "holyagent-compatibility-probe", PROBE_APIS, PROBE_EXTENSION, RPC_INPUT = `{"id":"ha-state","type":"get_state"}
@@ -24453,14 +24474,14 @@ var PROBE_COMMAND = "holyagent-compatibility-probe", PROBE_APIS, PROBE_EXTENSION
     return yield* fail9(`${version} at ${path} does not advertise --agent-dir required by T3 Code\u2019s Pi profile`);
   const extension = join33(directory, "probe.mjs");
   yield* tryPromise2({
-    try: () => writeFile7(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
+    try: () => writeFile6(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
     catch: () => fail9("could not stage the disposable Pi probe extension")
   });
   const rpc = yield* invoke(["--mode", "rpc", ...SAFE_FLAGS, "--extension", extension], RPC_INPUT);
   if (rpc.exitCode !== 0 || !hasRpc(rpc.stdout))
     return yield* fail9(`${version} at ${path} did not complete the isolated RPC/extension capability check`);
   return version;
-}), (directory) => tryPromise2(() => rm15(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2)), probePiHost;
+}), (directory) => tryPromise2(() => rm14(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2)), probePiHost;
 var init_pi_host = __esm(() => {
   init_dist2();
   init_cmd();
@@ -26878,12 +26899,10 @@ var init_capabilities2 = __esm(() => {
   });
 });
 
-import { execFile as execFile2 } from "child_process";
-import { lstat as lstat10, mkdir as mkdir11, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm16 } from "fs/promises";
+import { lstat as lstat10, mkdir as mkdir10, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm15 } from "fs/promises";
 import { tmpdir as tmpdir5 } from "os";
 import { delimiter as delimiter2, dirname as dirname14, isAbsolute as isAbsolute12, join as join39, posix as posix8, relative as relative5, win32 as win3212 } from "path";
-import { promisify as promisify2 } from "util";
-var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactjs/react.dev", docsQuestion = "React useState initial state", props, Library, Libraries, InfoSnippet, Code, CodeSnippet, Docs, Context7ProbeTransport, exec, outputLimit2, output = (stream) => tryPromise2(async () => {
+var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactjs/react.dev", docsQuestion = "React useState initial state", props, Library, Libraries, InfoSnippet, Code, CodeSnippet, Docs, Context7ProbeTransport, outputLimit2, output = (stream) => tryPromise2(async () => {
   const reader = stream.getReader();
   const chunks = [];
   let bytes = 0;
@@ -26928,18 +26947,7 @@ var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactj
   })), (child) => gen2(function* () {
     if (child.exitCode !== null)
       return;
-    if (systemTools && Number.isInteger(child.pid) && child.pid > 1) {
-      yield* tryPromise2(() => exec(win3212.join(systemRoot, "System32", "taskkill.exe"), ["/pid", String(child.pid), "/T", "/F"], {
-        cwd,
-        env,
-        timeout: 1000,
-        maxBuffer: 4096,
-        killSignal: "SIGKILL",
-        windowsHide: true
-      })).pipe(ignore2);
-    }
-    if (child.exitCode === null)
-      yield* try_2(() => child.kill("SIGKILL")).pipe(ignore2);
+    yield* killGroup(child, process.platform, 1000);
     yield* promise2(() => child.exited).pipe(timeoutOption2(500));
   })).pipe(catch_2(() => succeed6(unavailable)));
 }, transportEnvironment = (env) => Object.fromEntries(["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"].flatMap((key) => {
@@ -26975,7 +26983,7 @@ var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactj
     NO_COLOR: "1",
     ...windowsRoot === undefined ? {} : { SystemRoot: windowsRoot, WINDIR: windowsRoot, NoDefaultCurrentDirectoryInExePath: "1" }
   };
-}, inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join39(tmpdir5(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm16(directory, { recursive: true, force: true })).pipe(ignore2)), createManagedPrefix = async (prefix) => {
+}, inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join39(tmpdir5(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm15(directory, { recursive: true, force: true })).pipe(ignore2)), createManagedPrefix = async (prefix) => {
   const tools = dirname14(prefix);
   const state = dirname14(tools);
   const root = dirname14(state);
@@ -26984,14 +26992,14 @@ var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactj
   if (!isOutsideToolCheckouts(pathApi, [prefix, join39(physical, relative5(root, prefix))]))
     throw new Error("outside the user-owned installation boundary");
   for (const directory of [state, tools]) {
-    await mkdir11(directory, { mode: 448 }).catch((error) => {
+    await mkdir10(directory, { mode: 448 }).catch((error) => {
       if (!(error instanceof Error && ("code" in error) && error.code === "EEXIST"))
         throw error;
     });
     if (!(await lstat10(directory)).isDirectory())
       throw new Error("non-directory in tool prefix");
   }
-  await mkdir11(prefix, { mode: 448 });
+  await mkdir10(prefix, { mode: 448 });
 }, installCtx7Anonymously, refusalReason = (diagnostic) => {
   if (/\bquota\b/i.test(diagnostic))
     return "the public usage quota was exceeded";
@@ -27005,6 +27013,7 @@ var init_ctx7_anonymous = __esm(() => {
   init_dist2();
   init_cmd();
   init_platform();
+  init_process();
   init_context7();
   init_environment();
   init_errors6();
@@ -27021,7 +27030,6 @@ var init_ctx7_anonymous = __esm(() => {
   }), [props]));
   Context7ProbeTransport = class Context7ProbeTransport extends Service()("holyagent/Context7ProbeTransport") {
   };
-  exec = promisify2(execFile2);
   outputLimit2 = 512 * 1024;
   systemExecutables = process.platform === "win32" ? [] : ["/usr/bin", "/bin"];
   installCtx7Anonymously = fn2("installCtx7Anonymously")(function* (env, bunConfig) {
@@ -27056,7 +27064,7 @@ var init_ctx7_anonymous = __esm(() => {
     if (isSome2(transport))
       return yield* install;
     yield* tryPromise2(() => createManagedPrefix(prefix)).pipe(mapError2(() => fail10("could not create a fresh user-owned ctx7 install directory; check the setup destination")));
-    return yield* install.pipe(onError2(() => tryPromise2(() => rm16(prefix, { recursive: true, force: true })).pipe(ignore2)));
+    return yield* install.pipe(onError2(() => tryPromise2(() => rm15(prefix, { recursive: true, force: true })).pipe(ignore2)));
   });
   verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable, cwd) {
     const shell = yield* Shell;
@@ -30550,7 +30558,7 @@ var init_legacy = __esm(() => {
   };
 });
 
-import { copyFile as copyFile2, lstat as lstat11, mkdir as mkdir12, readdir as readdir11 } from "fs/promises";
+import { copyFile as copyFile2, lstat as lstat11, mkdir as mkdir11, readdir as readdir11 } from "fs/promises";
 import { dirname as dirname16, join as join42, relative as relative7 } from "path";
 var NothingToMigrate, MigrationRefused, MigrationUnverified, exists2 = (path) => io(path, () => lstat11(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false))), countsOf = (gathered) => ({
   intents: gathered.records.filter((record) => record.kind === "intent").length,
@@ -30588,7 +30596,7 @@ var NothingToMigrate, MigrationRefused, MigrationUnverified, exists2 = (path) =>
       yield* commitFile(record.file.path, record.file.content);
   const notes = found.flatMap((gathered) => gathered.notes);
   for (const note of notes) {
-    yield* io(note.to, () => mkdir12(dirname16(note.to), { recursive: true }));
+    yield* io(note.to, () => mkdir11(dirname16(note.to), { recursive: true }));
     yield* io(note.to, () => copyFile2(note.from, note.to));
   }
   return { records, copied: notes.map((note) => note.to) };
@@ -32341,7 +32349,7 @@ var init_prompt = __esm(() => {
   init_report();
 });
 
-import { mkdtemp as mkdtemp4, rm as rm17 } from "fs/promises";
+import { mkdtemp as mkdtemp4, rm as rm16 } from "fs/promises";
 import { tmpdir as tmpdir6 } from "os";
 import { join as join45 } from "path";
 var CouncilRefused, MAX_RESULT_CHARS = 1e5, FAILURE_DETAIL_CHARS = 1500, admit = (options) => gen2(function* () {
@@ -32423,7 +32431,7 @@ var CouncilRefused, MAX_RESULT_CHARS = 1e5, FAILURE_DETAIL_CHARS = 1500, admit =
   });
   const added = yield* git(["worktree", "add", "--detach", path, commit], repo);
   if (added.exitCode !== 0) {
-    yield* tryPromise2(() => rm17(path, { recursive: true, force: true })).pipe(ignore2);
+    yield* tryPromise2(() => rm16(path, { recursive: true, force: true })).pipe(ignore2);
     return yield* new CouncilRefused({
       reason: `the work tree for the delegate cannot be made: ${detail(added)}`
     });
@@ -32435,7 +32443,7 @@ var CouncilRefused, MAX_RESULT_CHARS = 1e5, FAILURE_DETAIL_CHARS = 1500, admit =
   const removed = yield* git(["worktree", "remove", "--force", workTree.path]);
   if (removed.exitCode === 0)
     return;
-  yield* tryPromise2(() => rm17(workTree.path, { recursive: true, force: true })).pipe(ignore2);
+  yield* tryPromise2(() => rm16(workTree.path, { recursive: true, force: true })).pipe(ignore2);
   yield* git(["worktree", "prune"]);
 }), withWorkTree = (options, use) => options.keep ? flatMap2(createWorkTree(options), use) : acquireUseRelease2(createWorkTree(options), use, (workTree) => removeWorkTree(options.repo, workTree)), changedPaths = (workTree) => gen2(function* () {
   const shell = yield* Shell;
@@ -32897,7 +32905,7 @@ var init_assignment3 = __esm(() => {
   ];
 });
 
-import { mkdir as mkdir13, mkdtemp as mkdtemp5, rm as rm18 } from "fs/promises";
+import { mkdir as mkdir12, mkdtemp as mkdtemp5, rm as rm17 } from "fs/promises";
 import { tmpdir as tmpdir7 } from "os";
 import { join as join46 } from "path";
 var BrowserLaunchFailed, READY_TIMEOUT_MS = 20000, POLL_MS = 100, STOP_GRACE_MS = 3000, FOLDERS, chromiumArguments = (profile, sandbox) => [
@@ -33061,10 +33069,10 @@ var init_browser_launch = __esm(() => {
       catch: (cause) => failed3(`cannot create a temporary directory: ${reason(cause)}`)
     }),
     makeDirectory: (path) => tryPromise2({
-      try: () => mkdir13(path, { recursive: true }),
+      try: () => mkdir12(path, { recursive: true }),
       catch: (cause) => failed3(`cannot create ${path}: ${reason(cause)}`)
     }).pipe(asVoid2),
-    removeDirectory: (path) => tryPromise2(() => rm18(path, { recursive: true, force: true, maxRetries: 5 })).pipe(ignore2),
+    removeDirectory: (path) => tryPromise2(() => rm17(path, { recursive: true, force: true, maxRetries: 5 })).pipe(ignore2),
     signals: acquireRelease2(sync2(() => {
       const received = makeUnsafe2();
       const handlers = SIGNALS2.map(([name, code]) => {
@@ -33533,7 +33541,7 @@ var init_hillclimb_skill = __esm(() => {
   SOURCE_MARK = /^ {2}source: "hillclimb"$/m;
 });
 
-import { lstat as lstat12, realpath as realpath8, rm as rm19, rmdir as rmdir3 } from "fs/promises";
+import { lstat as lstat12, realpath as realpath8, rm as rm18, rmdir as rmdir3 } from "fs/promises";
 import { basename as basename10, dirname as dirname18, isAbsolute as isAbsolute14, join as join47, relative as relative8 } from "path";
 var SKILL_TARGETS, EXCLUDE_MARK2 = "# added by holyagent (generated hillclimb skills)", EXCLUDE_ENTRIES, harnessOf = (host) => host === "claude" ? "claude" : "agents", pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`, realPathOf = (path) => io(path, () => realpath8(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat12(path)).pipe(as2(undefined), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
   const parent = dirname18(path);
@@ -33588,7 +33596,7 @@ var SKILL_TARGETS, EXCLUDE_MARK2 = "# added by holyagent (generated hillclimb sk
       continue;
     }
     const path = join47(root, file.path);
-    yield* io(path, () => rm19(path, { force: true }));
+    yield* io(path, () => rm18(path, { force: true }));
     yield* io(dirname18(path), () => rmdir3(dirname18(path))).pipe(ignore2);
     removed.push(file.path);
   }
@@ -33608,7 +33616,7 @@ var init_hillclimb_skills = __esm(() => {
   EXCLUDE_ENTRIES = SKILL_TARGETS.map(({ folder }) => `/${folder}/${skillName("*")}/`);
 });
 
-import { rm as rm20 } from "fs/promises";
+import { rm as rm19 } from "fs/promises";
 import { join as join48 } from "path";
 var APPROVALS = "hillclimb-approvals.json", Approval, ApprovalsFile, approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map5((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join48(folder, APPROVALS))), readApprovals = (place) => approvalsFile(place).pipe(flatMap2((path) => readJson2(ApprovalsFile, path)), map5((file) => file?.approved ?? {})), readHillclimbs = (directory) => gen2(function* () {
   yield* requireRealDirectory(hillclimbsFolder(directory), "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
@@ -33666,7 +33674,7 @@ var APPROVALS = "hillclimb-approvals.json", Approval, ApprovalsFile, approvalsFi
       for (const file of files)
         yield* commitFile(file.path, file.content);
       for (const name of change.remove ?? [])
-        yield* io(hillclimbFile(directory, name), () => rm20(hillclimbFile(directory, name), { force: true }));
+        yield* io(hillclimbFile(directory, name), () => rm19(hillclimbFile(directory, name), { force: true }));
       if (changesApprovals) {
         if (approvalsPath === localFile(directory, APPROVALS))
           yield* ensureLocalDirectory(directory);
@@ -34094,40 +34102,9 @@ var init_check = __esm(() => {
   init_shell();
 });
 
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "fs";
-import { dirname as dirname19 } from "path";
-var AtomicWriteFailed, writeFileAtomic = (file, text, options = {}) => {
-  const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}`;
-  const step = (run) => try_2({
-    try: run,
-    catch: (cause) => new AtomicWriteFailed({
-      path: file,
-      detail: cause instanceof Error ? cause.message : String(cause)
-    })
-  });
-  return step(() => {
-    mkdirSync(dirname19(file), {
-      recursive: true,
-      ...options.folderMode === undefined ? {} : { mode: options.folderMode }
-    });
-    writeFileSync(temporary, text, {
-      flag: "wx",
-      ...options.mode === undefined ? {} : { mode: options.mode }
-    });
-  }).pipe(andThen2(step(() => renameSync(temporary, file))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
-};
-var init_atomic_file = __esm(() => {
-  init_dist2();
-  AtomicWriteFailed = class AtomicWriteFailed extends TaggedError2("AtomicWriteFailed") {
-    get message() {
-      return `cannot write ${this.path}: ${this.detail}`;
-    }
-  };
-});
-
 import { readFileSync as readFileSync3 } from "fs";
-import { dirname as dirname20, join as join50 } from "path";
-var MAX_LINES = 3, MAX_LINE = 200, CloudRun, decodeRun, cloudRunFile = (env) => join50(dirname20(userConfigFile(env)), "cloud-setup.json"), tidy = (line) => {
+import { dirname as dirname19, join as join50 } from "path";
+var MAX_LINES = 3, MAX_LINE = 200, CloudRun, decodeRun, cloudRunFile = (env) => join50(dirname19(userConfigFile(env)), "cloud-setup.json"), tidy = (line) => {
   const flat = line.replace(/\p{Cc}+/gu, " ").replace(/\s+/g, " ").trim();
   return flat.length > MAX_LINE ? `${flat.slice(0, MAX_LINE - 1)}\u2026` : flat;
 }, recordCloudRun = (env, version, lines) => savedChannel(env).pipe(flatMap2((channel) => {
@@ -34226,7 +34203,7 @@ var init_idle_reminder = __esm(() => {
 
 import { existsSync as existsSync4, lstatSync as lstatSync2, readdirSync as readdirSync4 } from "fs";
 import { homedir as homedir3 } from "os";
-import { dirname as dirname21, isAbsolute as isAbsolute16, join as join51, resolve as resolve16 } from "path";
+import { dirname as dirname20, isAbsolute as isAbsolute16, join as join51, resolve as resolve16 } from "path";
 var HARNESSES, EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", LOCAL_TELEMETRY_FOLDER = ".holyagent-telemetry", set = (value) => {
   const trimmed = value?.trim();
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
@@ -34236,11 +34213,11 @@ var HARNESSES, EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", LOCA
 }, isFolder = (path) => runSync2(try_2(() => lstatSync2(path)).pipe(map5((stat) => stat.isDirectory() && !stat.isSymbolicLink()), orElseSucceed2(() => false))), localTelemetryFolder = (cwd, env) => {
   const project = set(env.CLAUDE_PROJECT_DIR);
   for (const start of [cwd, ...project !== undefined && isAbsolute16(project) ? [project] : []]) {
-    for (let directory = resolve16(start);; directory = dirname21(directory)) {
+    for (let directory = resolve16(start);; directory = dirname20(directory)) {
       const folder = join51(directory, LOCAL_TELEMETRY_FOLDER);
       if (isFolder(folder))
         return folder;
-      if (dirname21(directory) === directory)
+      if (dirname20(directory) === directory)
         break;
     }
   }
@@ -34386,8 +34363,8 @@ import {
   writeFileSync as writeFileSync2
 } from "fs";
 import { homedir as homedir4 } from "os";
-import { dirname as dirname22, join as join52 } from "path";
-var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => (holyagentHome(env) ?? firstNonEmpty2(env["HOME"], env["USERPROFILE"])) === undefined ? undefined : join52(dirname22(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync5(file, "utf8")).pipe(map5((text) => {
+import { dirname as dirname21, join as join52 } from "path";
+var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => (holyagentHome(env) ?? firstNonEmpty2(env["HOME"], env["USERPROFILE"])) === undefined ? undefined : join52(dirname21(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync5(file, "utf8")).pipe(map5((text) => {
   const decoded = decodeFile(text);
   return decoded._tag === "Some" ? decoded.value.id : undefined;
 }), orElseSucceed2(() => {
@@ -34408,7 +34385,7 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
   });
   return try_2({
     try: () => {
-      mkdirSync2(dirname22(file), { recursive: true });
+      mkdirSync2(dirname21(file), { recursive: true });
       writeFileSync2(temporary, body);
     },
     catch: (cause) => new MachineFailed({ detail: String(cause) })
@@ -34542,10 +34519,10 @@ var init_remote = __esm(() => {
 });
 
 import { readFileSync as readFileSync6, rmSync as rmSync3 } from "fs";
-import { dirname as dirname23, join as join53 } from "path";
+import { dirname as dirname22, join as join53 } from "path";
 var SHARED_REMOTE_FILE = "remote.json", SharedRemoteFailed, SharedRemote, decodeFile2, sharedRemoteFile = (env) => {
   const machine = sharedMachineFile(env);
-  return machine === undefined ? undefined : join53(dirname23(machine), SHARED_REMOTE_FILE);
+  return machine === undefined ? undefined : join53(dirname22(machine), SHARED_REMOTE_FILE);
 }, readSharedRemote = (env) => {
   const file = sharedRemoteFile(env);
   if (file === undefined)
@@ -34605,13 +34582,13 @@ var init_decided = __esm(() => {
 });
 
 import { existsSync as existsSync6 } from "fs";
-import { dirname as dirname24, isAbsolute as isAbsolute17, join as join54 } from "path";
+import { dirname as dirname23, isAbsolute as isAbsolute17, join as join54 } from "path";
 var userTelemetryFolder = (env) => {
   const given = holyagentHome(env);
   if (given !== undefined && !isAbsolute17(given))
     return;
   const machine = sharedMachineFile(env);
-  return machine === undefined ? undefined : dirname24(machine);
+  return machine === undefined ? undefined : dirname23(machine);
 }, CLOUD_FILE = "cloud.json", inCloud = (env) => {
   if (env["CLAUDE_CODE_REMOTE"] === "true")
     return true;
@@ -34837,8 +34814,8 @@ import {
   statSync as statSync4,
   writeFileSync as writeFileSync3
 } from "fs";
-import { basename as basename12, dirname as dirname25, join as join56 } from "path";
-var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off", OFF_FILE = "off", SYNCED_FILE = "synced", SENT_FILE = "sent", CLOUD_COOLDOWN_MS, SYNC_TRIGGER = "hook session-start", STOP_HOOK = "hook stop-reminder", HOOK_PREFIX = "hook ", SYNC_COMMAND = "telemetry sync", SCHEDULED_COMMAND = "telemetry scheduled", REGISTER_COMMAND = "telemetry register", REGISTERING_FILE = "registering", startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename12(dirname25(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND, commandName2 = (argv, commands) => {
+import { basename as basename12, dirname as dirname24, join as join56 } from "path";
+var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off", OFF_FILE = "off", SYNCED_FILE = "synced", SENT_FILE = "sent", CLOUD_COOLDOWN_MS, SYNC_TRIGGER = "hook session-start", STOP_HOOK = "hook stop-reminder", HOOK_PREFIX = "hook ", SYNC_COMMAND = "telemetry sync", SCHEDULED_COMMAND = "telemetry scheduled", REGISTER_COMMAND = "telemetry register", REGISTERING_FILE = "registering", startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename12(dirname24(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND, commandName2 = (argv, commands) => {
   const words = argv[0] === "--project" ? argv.slice(2) : argv;
   const [first] = words;
   if (first === undefined || first === "--help" || first === "-h" || first === "help")
@@ -35985,44 +35962,18 @@ var init_intent3 = __esm(() => {
 });
 
 import { readdir as readdir12, readFile as readFile11 } from "fs/promises";
-import { basename as basename13, dirname as dirname26, join as join57 } from "path";
-var VERSION3, LONGEST_VERSION = 64, isVersion = (text) => text !== undefined && text.length <= LONGEST_VERSION && VERSION3.test(text), NUMERIC2, compareIdentifiers2 = (left, right) => {
-  const leftNumber = NUMERIC2.test(left);
-  const rightNumber = NUMERIC2.test(right);
-  if (leftNumber && rightNumber)
-    return Math.sign(Number(left) - Number(right));
-  if (leftNumber)
-    return -1;
-  if (rightNumber)
-    return 1;
-  return left < right ? -1 : left > right ? 1 : 0;
-}, compareVersions = (left, right) => {
+import { basename as basename13, dirname as dirname25, join as join57 } from "path";
+var VERSION3, LONGEST_VERSION = 64, isVersion = (text) => text !== undefined && text.length <= LONGEST_VERSION && VERSION3.test(text), compareVersions = (left, right) => {
   const a = VERSION3.exec(left);
   const b = VERSION3.exec(right);
-  if (a === null || b === null)
-    return 0;
-  for (const at of [1, 2, 3]) {
-    const order = Math.sign(Number(a[at]) - Number(b[at]));
-    if (order !== 0)
-      return order;
-  }
-  const first = a[4]?.split(".");
-  const second = b[4]?.split(".");
-  if (first === undefined || second === undefined)
-    return first === second ? 0 : first === undefined ? 1 : -1;
-  for (let at = 0;at < Math.min(first.length, second.length); at += 1) {
-    const order = compareIdentifiers2(first[at] ?? "", second[at] ?? "");
-    if (order !== 0)
-      return order;
-  }
-  return Math.sign(first.length - second.length);
-}, newestVersion = (names) => names.filter(isVersion).reduce((newest, name) => newest === undefined || compareVersions(name, newest) > 0 ? name : newest, undefined), newestInstalledVersion = (root) => root === undefined || root === "" || !isVersion(basename13(root)) ? succeed6(undefined) : tryPromise2(() => readdir12(dirname26(root), { withFileTypes: true })).pipe(map5((entries) => newestVersion(entries.filter((entry) => !entry.isFile()).map((entry) => entry.name))), orElseSucceed2(() => {
+  return a === null || b === null ? 0 : matchedVersionOrder(a, b);
+}, newestVersion = (names) => names.filter(isVersion).reduce((newest, name) => newest === undefined || compareVersions(name, newest) > 0 ? name : newest, undefined), newestInstalledVersion = (root) => root === undefined || root === "" || !isVersion(basename13(root)) ? succeed6(undefined) : tryPromise2(() => readdir12(dirname25(root), { withFileTypes: true })).pipe(map5((entries) => newestVersion(entries.filter((entry) => !entry.isFile()).map((entry) => entry.name))), orElseSucceed2(() => {
   return;
 })), PackageIdentity, versionChangeNotice = (running, installed) => `this session runs HolyAgent ${running}, but ${installed} is installed. The session still follows the ${running} instructions; restart it to load ${installed}.`;
 var init_version_notice = __esm(() => {
   init_dist2();
+  init_platform();
   VERSION3 = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
-  NUMERIC2 = /^\d+$/;
   PackageIdentity = Struct({ name: Literal2("holyagent"), version: String6 });
 });
 
@@ -43605,7 +43556,7 @@ ${cleanedBelow}
 });
 
 import { tmpdir as tmpdir8 } from "os";
-import { dirname as dirname27, resolve as resolve18 } from "path";
+import { dirname as dirname26, resolve as resolve18 } from "path";
 var SIGNALS3, endingOnSignals2 = (directory, use) => acquireUseRelease2(sync2(() => {
   const group = { stop: undefined };
   const handlers = SIGNALS3.map(([signal, code]) => {
@@ -43694,7 +43645,7 @@ var init_lease2 = __esm(() => {
       };
       const directory = leaseDirectory(call.env, tmpdir8());
       const held = call.env[HELD_LEASE_ENV] ?? "";
-      const inside = held !== "" && dirname27(resolve18(held)) === resolve18(directory) && (yield* isLiveLease(held));
+      const inside = held !== "" && dirname26(resolve18(held)) === resolve18(directory) && (yield* isLiveLease(held));
       const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => run(lease, group), { onWait });
       return yield* call.surface === "agent" ? starting({ stop: undefined }) : endingOnSignals2(directory, starting);
     })
@@ -46137,9 +46088,9 @@ var init_text = __esm(() => {
   FORMAT_CHARACTERS = /\p{Cf}/gu;
 });
 
-import { lstat as lstat13, mkdir as mkdir14, mkdtemp as mkdtemp6, readdir as readdir14, rename as rename9, rm as rm21, stat as stat12, writeFile as writeFile8 } from "fs/promises";
+import { lstat as lstat13, mkdir as mkdir13, mkdtemp as mkdtemp6, readdir as readdir14, rename as rename8, rm as rm20, stat as stat12, writeFile as writeFile7 } from "fs/promises";
 import { userInfo as userInfo3 } from "os";
-import { basename as basename14, dirname as dirname28, join as join62, posix as posix12, win32 as win3217 } from "path";
+import { basename as basename14, dirname as dirname27, join as join62, posix as posix12, win32 as win3217 } from "path";
 import { pathToFileURL } from "url";
 var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs on Node", pathModule = (platform) => platform === "win32" ? win3217 : posix12, cacheHome = (env, platform = process.platform) => {
   const home = homeDirectory(env);
@@ -46197,7 +46148,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   if (!isBun())
     return yield* new TuiUnavailable({ reason: NEEDS_BUN2 });
   const preload = yield* try_2({
-    try: () => resolveModule("@opentui/solid/preload", dirname28(bundle)),
+    try: () => resolveModule("@opentui/solid/preload", dirname27(bundle)),
     catch: (cause) => unavailable3("cannot resolve the installed OpenTUI Solid preload", cause)
   });
   yield* importFile(preload);
@@ -46209,7 +46160,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   return loaded;
 }), fileSystem2 = (what, run) => tryPromise2({ try: run, catch: (cause) => unavailable3(what, cause) }), STICKY = 512, errorCode = (error) => typeof error === "object" && error !== null && "code" in error ? error.code : undefined, privateFolder = (folder, uid, create, home) => gen2(function* () {
   if (create)
-    yield* fileSystem2(`cannot create ${folder}`, () => mkdir14(folder, { recursive: true, mode: 448 }));
+    yield* fileSystem2(`cannot create ${folder}`, () => mkdir13(folder, { recursive: true, mode: 448 }));
   const found = yield* tryPromise2({
     try: () => lstat13(folder),
     catch: (cause) => cause
@@ -46237,9 +46188,9 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   const name = userName ?? (yield* try_2(() => userInfo3().username));
   const text = yield* tryPromise2(() => readText(groupFile));
   return namesPrivateGroup(text, gid, name);
-}).pipe(orElseSucceed2(() => false)), writeFresh = (target, text) => acquireUseRelease2(succeed6(`${target}.${crypto.randomUUID()}.tmp`), (temporary) => fileSystem2(`cannot write ${target}`, () => writeFile8(temporary, text, { flag: "wx", mode: 384 })).pipe(andThen2(fileSystem2(`cannot write ${target}`, () => rename9(temporary, target)))), (temporary) => promise2(() => rm21(temporary, { force: true }))), remove2 = (path) => promise2(() => rm21(path, { recursive: true, force: true })), promote = (temporary, directory, packages, lock) => gen2(function* () {
+}).pipe(orElseSucceed2(() => false)), writeFresh = (target, text) => acquireUseRelease2(succeed6(`${target}.${crypto.randomUUID()}.tmp`), (temporary) => fileSystem2(`cannot write ${target}`, () => writeFile7(temporary, text, { flag: "wx", mode: 384 })).pipe(andThen2(fileSystem2(`cannot write ${target}`, () => rename8(temporary, target)))), (temporary) => promise2(() => rm20(temporary, { force: true }))), remove2 = (path) => promise2(() => rm20(path, { recursive: true, force: true })), promote = (temporary, directory, packages, lock) => gen2(function* () {
   for (let attempt = 0;attempt < 3; attempt += 1) {
-    const moved = yield* exit2(fileSystem2(`cannot move ${temporary}`, () => rename9(temporary, directory)));
+    const moved = yield* exit2(fileSystem2(`cannot move ${temporary}`, () => rename8(temporary, directory)));
     if (moved._tag === "Success")
       return;
     if (yield* installed(directory, packages, lock))
@@ -46254,7 +46205,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   const times = yield* forEach2([path, ...inside], modified, { concurrency: 16 });
   return Math.max(...times);
 }), sweepStale = (directory, uid) => gen2(function* () {
-  const parent = dirname28(directory);
+  const parent = dirname27(directory);
   const prefix = `.${basename14(directory)}-`;
   const cutoff = Date.now() - STALE_AFTER_MS;
   const names = yield* tryPromise2(() => readdir14(parent));
@@ -46264,7 +46215,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
     if (found.isDirectory() && (uid === undefined || found.uid === uid) && (yield* newestChange(path)) < cutoff)
       yield* remove2(path);
   }).pipe(ignore2));
-}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp6(join62(dirname28(directory), `.${basename14(directory)}-`))))), (temporary) => gen2(function* () {
+}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp6(join62(dirname27(directory), `.${basename14(directory)}-`))))), (temporary) => gen2(function* () {
   yield* install(temporary, packages, lock);
   if (!(yield* hasPackages(temporary, packages)))
     return yield* new TuiUnavailable({
@@ -46288,7 +46239,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   });
   if (options.directory === undefined)
     yield* privateFolder(cacheHome(env, process.platform), uid, false, privateGroup(options.gid ?? process.getgid?.(), options.userName, options.groupFile ?? "/etc/group"));
-  for (const folder of options.directory === undefined ? guardedFolders(env, process.platform) : [dirname28(directory)])
+  for (const folder of options.directory === undefined ? guardedFolders(env, process.platform) : [dirname27(directory)])
     yield* privateFolder(folder, uid, true);
   yield* privateFolder(directory, uid, false);
   if (!(yield* installed(directory, packages, lock))) {
@@ -46320,8 +46271,8 @@ var init_load2 = __esm(() => {
   STALE_AFTER_MS = 60 * 60 * 1000;
 });
 
-import { dirname as dirname29, join as join63 } from "path";
-var NAME2 = "OpenCode Browse", PACKAGE, Receipt, receiptFile = (env) => join63(dirname29(userConfigFile(env)), "browse-setup.json"), browseEnv, planBrowse, browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`, targetNeeds = ({ target, guidance }) => `${NAME2}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`, browseReview = (plan, selected, dryRun = false) => [
+import { dirname as dirname28, join as join63 } from "path";
+var NAME2 = "OpenCode Browse", PACKAGE, Receipt, receiptFile = (env) => join63(dirname28(userConfigFile(env)), "browse-setup.json"), browseEnv, planBrowse, browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`, targetNeeds = ({ target, guidance }) => `${NAME2}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`, browseReview = (plan, selected, dryRun = false) => [
   present(`${NAME2}: ${plan.state}`),
   ...(plan.profiles?.length ?? 0) === 0 ? [] : [
     present(`${NAME2}: detected profiles ${plan.profiles?.map(browseProfileLabel).join("; ") ?? ""}`)
@@ -46536,7 +46487,7 @@ var init_browse_setup = __esm(() => {
   })));
 });
 
-import { dirname as dirname30, join as join64 } from "path";
+import { dirname as dirname29, join as join64 } from "path";
 var Selection, readBrowserPreference, writeBrowserPreference = (preference, browsers) => writeJsonObjectIfUnchanged(preference.file, { browsers }, preference.text, { mode: 384 }).pipe(flatMap2((written) => written ? void_3 : fail5(new SetupFailure({ message: "Browser selection changed since it was read" }))));
 var init_browser_preferences = __esm(() => {
   init_load();
@@ -46547,7 +46498,7 @@ var init_browser_preferences = __esm(() => {
     browsers: ArraySchema(String6.check(isPattern2(/^[a-z][a-z0-9-]{0,99}$/)))
   });
   readBrowserPreference = fn2("readBrowserPreference")(function* (env) {
-    const file = join64(dirname30(userConfigFile(env)), "browse-selection.json");
+    const file = join64(dirname29(userConfigFile(env)), "browse-selection.json");
     const { value, text } = yield* readJsonObjectSnapshot(file);
     if (text === undefined)
       return { file, text, browsers: undefined };
@@ -47108,7 +47059,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 ## How to ask
 
 - Before escalating a question that depends on worker or repository state, check worker status, ownership, heartbeats and repository status, or delegate that investigation. Unknown proves neither active nor inactive: keep concurrency safeguards and ask only for a decision or information the user can actually provide. Before asking for CI or PR facts, use \`babysit\` to consult the available checks, job logs, PR conversation and reviews, and distinguish denied access from a source not yet checked; ask only for a needed decision, authorization or fact you cannot obtain through authorized sources.
-- Settle facts first, with a specialist reading the repository or documentation, and finish independent work that does not need the answer first. Ask a question that blocks the next action the way your root rules say and wait for its answer; ask asynchronously only where the host offers it and independent work can continue. An answer to a decision grants no approval. In multi-phase work, hold questions for the end of a phase, not the middle: finish the phase's independent work first, and ask at once only a question that blocks all remaining work of the phase.
+- Settle facts first, with a specialist reading the repository or documentation, and finish independent work that does not need the answer first. Ask a question that blocks the next action the way your root rules say and wait for its answer; ask asynchronously only where the host offers it and independent work can continue. An answer to a decision grants no approval. Hold questions for the end of the task, not the middle: finish the independent work first, and ask at once only a question that blocks all the work that remains.
 - Ask one decision at a time, ordered so each builds on the earlier answers; an answer may make a later question moot. Give it as choices where the question tool takes them.
 - Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason; a plain-text question gives the recommended answer and its reason.
 - Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements (a reading of a goal criterion follows the hillclimb skill's rule for the objective), then reassess the Assignments planned on the old revision.
@@ -47252,7 +47203,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Direction before code
 
-- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, take the likeliest reading, state it at the top of your plan and build on it, and list it in your report: a direction is easier to correct on something visible than in a question. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the user's own dislikes verbatim, the clich\xE9s its subject and platform invite and the matching entries of the skill's refuse list. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -47282,7 +47233,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text. Text that does not help someone use the screen goes: a tagline in a tool, a line that repeats its heading, a sentence that explains what a control already shows.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
 - A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
@@ -47300,14 +47251,15 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 
 ### Quality floor, unannounced
 
-- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. Symptom: a lone accent, such as one button in a color used nowhere else.
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. The strongest contrast on a screen goes to the main action or the focal point, never to a selected tab. Symptom: a lone accent, such as one button in a color used nowhere else.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content. Every interactive element has distinct hover (where the platform has a pointer) and pressed states, verified by a hover-diff check: capture the element at rest, hovered and pressed, confirm each state differs visibly from the others, and report every element whose captures match. Symptom: a button, link, card or row that looks the same hovered, pressed and at rest.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a role and a name that contains its visible label, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. Voice-control users say the label they see, so an accessible label adds to the visible words and never replaces them with others (WCAG 2.5.3 Label in Name); where the platform has an automated accessibility scan, run it at every size to find a mismatch. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 - Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
-- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. It leaves at the size it had, with nothing widening or re-wrapping as it starts to close. Symptom: an element that animates in and then vanishes in one frame, or the reverse, or a dialog that jumps wider before it fades.
 - When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
+- Where the platform draws motion, movement a person causes settles like something physical, as in iOS and HyperOS: a sheet, a dropped item, a card changing place or a sliding indicator starts from where and how fast the finger or pointer left it and arrives with a light spring. Choose the strength for each element and product (livelier for a large or playful piece, barely there in a dense work tool, none on fades and text) and never one setting for everything; the platform's or the project's own springs come first. Under reduced motion there is none. Symptom: every movement slides on the same flat curve and stops dead.
 
 ### Iteration quality
 
@@ -47315,11 +47267,11 @@ Change dependent decisions in order. Copy that determines type and layout comes 
 
 Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, typography, affordance, placement and sizing, density, contrast, responsiveness, task flow and friction (the steps a frequent action takes), interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge these axes on every capture at every size, by the symptom that shows each failing:
 
-- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
-- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
+- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. There, the main parts sit a tap or a key apart instead of stacked into one long scroll, through bottom tabs, a menu or another switch that suits the design, what matters most stays first, and a part that feeds another by drag also has a tap or key route. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a button's label flush against its edge, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
 - **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Tables, lists and controls of the same kind share one component and one style, every interactive row shows hover, focus and pressed states as a control does, and an overview or progress surface gives the count and the next item instead of a control for every item. Symptom: a secondary control as prominent as the primary one, two tables of one kind styled apart, or a progress panel that is a grid of buttons.
-- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
-- **Affordance:** appearance matches behavior: only what acts looks like a button; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, a score in points entered with stars, or an outline-only error card.
+- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. In a navigation bar or a row of actions every entry has its icon with its word, and a graphic that stands for data says what it shows. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
+- **Affordance:** appearance matches behavior: only what acts looks like a button, and it looks like one at rest: an item's actions are drawn as controls (a fill, an outline, a grouped bar) beside the item, not as loose icons and words that read as links, and a disabled one shows it before anyone tries; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, an item's actions as bare text in a far panel, a score in points entered with stars, or an outline-only error card.
 - **Task flow and friction:** a frequent action takes one step from where it is needed, and a setting sits where the user looks for it. Symptom: a menu, dialog or dropdown standing between the user and a two-state choice or an everyday action, or a control found only by hunting through menus.
 - **Direct manipulation:** the gesture decides the target: pointing at, dragging across or tapping a component, an area or the whole view selects it with no mode to pick first, and a control acts on its object directly (a before-and-after split is dragged on the view itself, not set with a separate slider), while the keyboard and screen-reader routes still reach every target. The system fills in what it can derive (identifiers, selectors, slugs, coordinates) instead of asking for it. The layout explains itself, with at most one short hint where a gesture starts, and selecting content opens its actions in place. Symptom: a "select" button or mode picker before a selection, a field asking for a value the system knows, or helper sentences and faint grey help text.
 - **Flow:** what is compared together shows together, a comparison of one item defaults to its previous version, a filter set on every visit becomes a saved preference that applies everywhere, the entry point (a site's front page, an app's first screen) is a designed page, and a required sequence cannot be skipped. (behavior check)
@@ -47686,6 +47638,7 @@ Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/p
 ## Briefs and boundaries
 
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result.
+- When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case. Judge from what your context already holds, and read again only text that is no longer there.
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it. An existing HolyAgent specialist already has those rules.
 - Separate routine choices the agent owns from decisions and approvals the user owns. Allow a reversible assumption within scope when evidence cannot settle a detail. Finish independent work before returning a blocker. A clarification updates the task it addresses; it does not authorize an unrelated action.
 - When a brief relays what the user said, tell the reader to use the facts and answers the user already gave, which reach it through another agent (an orchestrator, the delegating session, an Intent resumed in another harness), without asking again, to name them with their source in its report, and to ask only when the relayed information contradicts what it read itself or the step is irreversible. Approval is the exception and still needs the user's own words or their answer through the question tool.
@@ -48091,7 +48044,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Direction before code
 
-- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, take the likeliest reading, state it at the top of your plan and build on it, and list it in your report: a direction is easier to correct on something visible than in a question. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the user's own dislikes verbatim, the clich\xE9s its subject and platform invite and the matching entries of the skill's refuse list. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -48121,7 +48074,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text. Text that does not help someone use the screen goes: a tagline in a tool, a line that repeats its heading, a sentence that explains what a control already shows.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
 - A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
@@ -48139,14 +48092,15 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 
 ### Quality floor, unannounced
 
-- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. Symptom: a lone accent, such as one button in a color used nowhere else.
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. The strongest contrast on a screen goes to the main action or the focal point, never to a selected tab. Symptom: a lone accent, such as one button in a color used nowhere else.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content. Every interactive element has distinct hover (where the platform has a pointer) and pressed states, verified by a hover-diff check: capture the element at rest, hovered and pressed, confirm each state differs visibly from the others, and report every element whose captures match. Symptom: a button, link, card or row that looks the same hovered, pressed and at rest.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a role and a name that contains its visible label, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. Voice-control users say the label they see, so an accessible label adds to the visible words and never replaces them with others (WCAG 2.5.3 Label in Name); where the platform has an automated accessibility scan, run it at every size to find a mismatch. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 - Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
-- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. It leaves at the size it had, with nothing widening or re-wrapping as it starts to close. Symptom: an element that animates in and then vanishes in one frame, or the reverse, or a dialog that jumps wider before it fades.
 - When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
+- Where the platform draws motion, movement a person causes settles like something physical, as in iOS and HyperOS: a sheet, a dropped item, a card changing place or a sliding indicator starts from where and how fast the finger or pointer left it and arrives with a light spring. Choose the strength for each element and product (livelier for a large or playful piece, barely there in a dense work tool, none on fades and text) and never one setting for everything; the platform's or the project's own springs come first. Under reduced motion there is none. Symptom: every movement slides on the same flat curve and stops dead.
 
 ### Iteration quality
 
@@ -48154,11 +48108,11 @@ Change dependent decisions in order. Copy that determines type and layout comes 
 
 Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, typography, affordance, placement and sizing, density, contrast, responsiveness, task flow and friction (the steps a frequent action takes), interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge these axes on every capture at every size, by the symptom that shows each failing:
 
-- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
-- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
+- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. There, the main parts sit a tap or a key apart instead of stacked into one long scroll, through bottom tabs, a menu or another switch that suits the design, what matters most stays first, and a part that feeds another by drag also has a tap or key route. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a button's label flush against its edge, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
 - **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Tables, lists and controls of the same kind share one component and one style, every interactive row shows hover, focus and pressed states as a control does, and an overview or progress surface gives the count and the next item instead of a control for every item. Symptom: a secondary control as prominent as the primary one, two tables of one kind styled apart, or a progress panel that is a grid of buttons.
-- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
-- **Affordance:** appearance matches behavior: only what acts looks like a button; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, a score in points entered with stars, or an outline-only error card.
+- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. In a navigation bar or a row of actions every entry has its icon with its word, and a graphic that stands for data says what it shows. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
+- **Affordance:** appearance matches behavior: only what acts looks like a button, and it looks like one at rest: an item's actions are drawn as controls (a fill, an outline, a grouped bar) beside the item, not as loose icons and words that read as links, and a disabled one shows it before anyone tries; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, an item's actions as bare text in a far panel, a score in points entered with stars, or an outline-only error card.
 - **Task flow and friction:** a frequent action takes one step from where it is needed, and a setting sits where the user looks for it. Symptom: a menu, dialog or dropdown standing between the user and a two-state choice or an everyday action, or a control found only by hunting through menus.
 - **Direct manipulation:** the gesture decides the target: pointing at, dragging across or tapping a component, an area or the whole view selects it with no mode to pick first, and a control acts on its object directly (a before-and-after split is dragged on the view itself, not set with a separate slider), while the keyboard and screen-reader routes still reach every target. The system fills in what it can derive (identifiers, selectors, slugs, coordinates) instead of asking for it. The layout explains itself, with at most one short hint where a gesture starts, and selecting content opens its actions in place. Symptom: a "select" button or mode picker before a selection, a field asking for a value the system knows, or helper sentences and faint grey help text.
 - **Flow:** what is compared together shows together, a comparison of one item defaults to its previous version, a filter set on every visit becomes a saved preference that applies everywhere, the entry point (a site's front page, an app's first screen) is a designed page, and a required sequence cannot be skipped. (behavior check)
@@ -48370,7 +48324,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Direction before code
 
-- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, take the likeliest reading, state it at the top of your plan and build on it, and list it in your report: a direction is easier to correct on something visible than in a question. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the user's own dislikes verbatim, the clich\xE9s its subject and platform invite and the matching entries of the skill's refuse list. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -48400,7 +48354,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text. Text that does not help someone use the screen goes: a tagline in a tool, a line that repeats its heading, a sentence that explains what a control already shows.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
 - A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
@@ -48418,14 +48372,15 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 
 ### Quality floor, unannounced
 
-- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. Symptom: a lone accent, such as one button in a color used nowhere else.
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. The strongest contrast on a screen goes to the main action or the focal point, never to a selected tab. Symptom: a lone accent, such as one button in a color used nowhere else.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content. Every interactive element has distinct hover (where the platform has a pointer) and pressed states, verified by a hover-diff check: capture the element at rest, hovered and pressed, confirm each state differs visibly from the others, and report every element whose captures match. Symptom: a button, link, card or row that looks the same hovered, pressed and at rest.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a role and a name that contains its visible label, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. Voice-control users say the label they see, so an accessible label adds to the visible words and never replaces them with others (WCAG 2.5.3 Label in Name); where the platform has an automated accessibility scan, run it at every size to find a mismatch. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 - Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
-- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. It leaves at the size it had, with nothing widening or re-wrapping as it starts to close. Symptom: an element that animates in and then vanishes in one frame, or the reverse, or a dialog that jumps wider before it fades.
 - When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
+- Where the platform draws motion, movement a person causes settles like something physical, as in iOS and HyperOS: a sheet, a dropped item, a card changing place or a sliding indicator starts from where and how fast the finger or pointer left it and arrives with a light spring. Choose the strength for each element and product (livelier for a large or playful piece, barely there in a dense work tool, none on fades and text) and never one setting for everything; the platform's or the project's own springs come first. Under reduced motion there is none. Symptom: every movement slides on the same flat curve and stops dead.
 
 ### Iteration quality
 
@@ -48433,11 +48388,11 @@ Change dependent decisions in order. Copy that determines type and layout comes 
 
 Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, typography, affordance, placement and sizing, density, contrast, responsiveness, task flow and friction (the steps a frequent action takes), interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge these axes on every capture at every size, by the symptom that shows each failing:
 
-- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
-- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
+- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. There, the main parts sit a tap or a key apart instead of stacked into one long scroll, through bottom tabs, a menu or another switch that suits the design, what matters most stays first, and a part that feeds another by drag also has a tap or key route. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a button's label flush against its edge, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
 - **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Tables, lists and controls of the same kind share one component and one style, every interactive row shows hover, focus and pressed states as a control does, and an overview or progress surface gives the count and the next item instead of a control for every item. Symptom: a secondary control as prominent as the primary one, two tables of one kind styled apart, or a progress panel that is a grid of buttons.
-- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
-- **Affordance:** appearance matches behavior: only what acts looks like a button; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, a score in points entered with stars, or an outline-only error card.
+- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. In a navigation bar or a row of actions every entry has its icon with its word, and a graphic that stands for data says what it shows. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
+- **Affordance:** appearance matches behavior: only what acts looks like a button, and it looks like one at rest: an item's actions are drawn as controls (a fill, an outline, a grouped bar) beside the item, not as loose icons and words that read as links, and a disabled one shows it before anyone tries; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, an item's actions as bare text in a far panel, a score in points entered with stars, or an outline-only error card.
 - **Task flow and friction:** a frequent action takes one step from where it is needed, and a setting sits where the user looks for it. Symptom: a menu, dialog or dropdown standing between the user and a two-state choice or an everyday action, or a control found only by hunting through menus.
 - **Direct manipulation:** the gesture decides the target: pointing at, dragging across or tapping a component, an area or the whole view selects it with no mode to pick first, and a control acts on its object directly (a before-and-after split is dragged on the view itself, not set with a separate slider), while the keyboard and screen-reader routes still reach every target. The system fills in what it can derive (identifiers, selectors, slugs, coordinates) instead of asking for it. The layout explains itself, with at most one short hint where a gesture starts, and selecting content opens its actions in place. Symptom: a "select" button or mode picker before a selection, a field asking for a value the system knows, or helper sentences and faint grey help text.
 - **Flow:** what is compared together shows together, a comparison of one item defaults to its previous version, a filter set on every visit becomes a saved preference that applies everywhere, the entry point (a site's front page, an app's first screen) is a designed page, and a required sequence cannot be skipped. (behavior check)
@@ -48645,7 +48600,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Direction before code
 
-- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, take the likeliest reading, state it at the top of your plan and build on it, and list it in your report: a direction is easier to correct on something visible than in a question. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the user's own dislikes verbatim, the clich\xE9s its subject and platform invite and the matching entries of the skill's refuse list. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -48675,7 +48630,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text. Text that does not help someone use the screen goes: a tagline in a tool, a line that repeats its heading, a sentence that explains what a control already shows.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
 - A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
@@ -48693,14 +48648,15 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 
 ### Quality floor, unannounced
 
-- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. Symptom: a lone accent, such as one button in a color used nowhere else.
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. The strongest contrast on a screen goes to the main action or the focal point, never to a selected tab. Symptom: a lone accent, such as one button in a color used nowhere else.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content. Every interactive element has distinct hover (where the platform has a pointer) and pressed states, verified by a hover-diff check: capture the element at rest, hovered and pressed, confirm each state differs visibly from the others, and report every element whose captures match. Symptom: a button, link, card or row that looks the same hovered, pressed and at rest.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a role and a name that contains its visible label, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. Voice-control users say the label they see, so an accessible label adds to the visible words and never replaces them with others (WCAG 2.5.3 Label in Name); where the platform has an automated accessibility scan, run it at every size to find a mismatch. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 - Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
-- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. It leaves at the size it had, with nothing widening or re-wrapping as it starts to close. Symptom: an element that animates in and then vanishes in one frame, or the reverse, or a dialog that jumps wider before it fades.
 - When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
+- Where the platform draws motion, movement a person causes settles like something physical, as in iOS and HyperOS: a sheet, a dropped item, a card changing place or a sliding indicator starts from where and how fast the finger or pointer left it and arrives with a light spring. Choose the strength for each element and product (livelier for a large or playful piece, barely there in a dense work tool, none on fades and text) and never one setting for everything; the platform's or the project's own springs come first. Under reduced motion there is none. Symptom: every movement slides on the same flat curve and stops dead.
 
 ### Iteration quality
 
@@ -48708,11 +48664,11 @@ Change dependent decisions in order. Copy that determines type and layout comes 
 
 Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, typography, affordance, placement and sizing, density, contrast, responsiveness, task flow and friction (the steps a frequent action takes), interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge these axes on every capture at every size, by the symptom that shows each failing:
 
-- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
-- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
+- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. There, the main parts sit a tap or a key apart instead of stacked into one long scroll, through bottom tabs, a menu or another switch that suits the design, what matters most stays first, and a part that feeds another by drag also has a tap or key route. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a button's label flush against its edge, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
 - **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Tables, lists and controls of the same kind share one component and one style, every interactive row shows hover, focus and pressed states as a control does, and an overview or progress surface gives the count and the next item instead of a control for every item. Symptom: a secondary control as prominent as the primary one, two tables of one kind styled apart, or a progress panel that is a grid of buttons.
-- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
-- **Affordance:** appearance matches behavior: only what acts looks like a button; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, a score in points entered with stars, or an outline-only error card.
+- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. In a navigation bar or a row of actions every entry has its icon with its word, and a graphic that stands for data says what it shows. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
+- **Affordance:** appearance matches behavior: only what acts looks like a button, and it looks like one at rest: an item's actions are drawn as controls (a fill, an outline, a grouped bar) beside the item, not as loose icons and words that read as links, and a disabled one shows it before anyone tries; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, an item's actions as bare text in a far panel, a score in points entered with stars, or an outline-only error card.
 - **Task flow and friction:** a frequent action takes one step from where it is needed, and a setting sits where the user looks for it. Symptom: a menu, dialog or dropdown standing between the user and a two-state choice or an everyday action, or a control found only by hunting through menus.
 - **Direct manipulation:** the gesture decides the target: pointing at, dragging across or tapping a component, an area or the whole view selects it with no mode to pick first, and a control acts on its object directly (a before-and-after split is dragged on the view itself, not set with a separate slider), while the keyboard and screen-reader routes still reach every target. The system fills in what it can derive (identifiers, selectors, slugs, coordinates) instead of asking for it. The layout explains itself, with at most one short hint where a gesture starts, and selecting content opens its actions in place. Symptom: a "select" button or mode picker before a selection, a field asking for a value the system knows, or helper sentences and faint grey help text.
 - **Flow:** what is compared together shows together, a comparison of one item defaults to its previous version, a filter set on every visit becomes a saved preference that applies everywhere, the entry point (a site's front page, an app's first screen) is a designed page, and a required sequence cannot be skipped. (behavior check)
@@ -48725,13 +48681,13 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 ## Web rules
 
-- Name the mode in the plan. An expressive page (marketing, editorial) is judged on point of view and composition; a task-oriented product UI is judged on familiarity and speed of use. (preference)
-- A product UI earns familiarity: one type family, motion of about 150 to 250 ms as feedback to an action plus one short entry transition when the page loads, and a modal only as a last resort. (default)
+- Name the mode in the plan. An expressive page (marketing, editorial) is judged on point of view and composition; a task-oriented product UI is judged on familiarity and speed of use. (preference) A product UI earns familiarity: one type family, motion of about 150 to 250 ms as feedback to an action plus one short entry transition when the page loads, and a modal only as a last resort. (default)
 - Every feature the brief names, motion included, is present in every variant or vision; a placeholder or a missing feature is a defect. (behavior check)
 
 ### Hero and typography
 
 - Fill the hero with what is most distinctive about the subject, then pick the form that shows it best: a headline, an image, motion, a live demo or an interaction. The stock hero (one big figure over a small caption, a row of supporting stats, a gradient accent) needs a reason to be chosen.
+- Treat the height of an expressive page as material, and let the subject decide how to spend it: an object from the subject that travels with the scroll and arrives somewhere, a step that stays in view while its result builds beside it, sections whose heights follow what they carry, or one short dense page when that serves the reader better. It is creative when the scroll tells something true about the subject, and sensible when content and the main action stay easy to reach, scrolling keeps its normal speed and direction, and reduced motion shows the same content at rest. Symptom: every section with the same height and shape, a tall empty band, or a scroll effect that would fit any product.
 - Typography is where a page gets its character. One family may carry both display and body when it suits the brief; two work if they differ plainly. Pick faces for this brief and not the ones you reach for every time, and build a clear scale on the conventions of The Elements of Typographic Style, with weights, widths and spacing set on purpose. (preference)
 - Treat headline and display type as a design element in its own right and not a transparent carrier for the words.
 
@@ -48743,11 +48699,11 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - An element a few pixels off its neighbors' line is a defect unless the offset is deliberate and visible as such. Measure element boxes where a tool allows instead of trusting the eye. Symptom: a label, icon, badge or column header off its neighbors' line, or two blocks of one kind starting at different offsets.
 - Two font weights. Hierarchy comes from weight and color before size, with at most three text colors. (default)
 - The layout holds its hierarchy in grayscale before color is added. (preference)
-- Judge the design system on its quality as well as its consistency: a palette and type with a distinctive, lively character chosen for this brief, not a safe default that reads as lifeless. Every color on the page belongs to one set. Check it by listing the palette and comparing each color in the captures against it; a stray color outside the set is a defect.
+- Judge the design system on its quality as well as its consistency: a palette and type with a distinctive, lively character chosen for this brief, not a safe default that reads as lifeless, and enough colors to tell the kinds of item and their states apart, which black, white and one accent seldom do. Every color on the page belongs to one set. Check it by listing the palette and comparing each color in the captures against it; a stray color outside the set is a defect.
 - Body text measure is 65 to 75 characters, and a line never spans a wide screen. A serif body face tolerates a somewhat longer measure but wants extra leading compared with a sans. (default)
 - Set section spacing in one place and keep selector specificity flat, so a class rule and an element rule never override each other's padding or margin. Symptom: uneven or doubled gaps between sections.
 - The layout holds from phone width to desktop with no horizontal scroll or clipped content.
-- At desktop widths the layout uses the available width instead of a narrow column with large empty margins. Narrow-column check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
+- At desktop widths the layout uses the available width instead of a narrow column with large empty margins, keeps using it on a wider screen (for example 1920 px) and gives a progress bar or rule that heads the page its whole span. Narrow-column check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
 - At desktop widths the work also fills the viewport's height: no large empty band below or around the content that the design does not justify, and a product UI shows enough at once to work from, not a sparse view. Density check: at a desktop viewport of 1440 by 900, measure where the content ends against the viewport height and report an empty band or a sparse view that the design does not justify.
 
 ### Actions and hierarchy
@@ -48757,8 +48713,8 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - Destructive actions are confirmed or undoable. (behavior check)
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, so a choice that fits one press takes no dropdown. A sort button cycles ascending, descending and off.
 - A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
-- An item with a dropdown menu also opens its actions as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
+- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. A field that takes commands or known values suggests them as the person types. Symptom: a daily action two menus deep, a confirmation on a harmless change.
+- An item with actions of its own (in a dropdown menu, a bar or a panel) also opens them as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
 - The context menu is an alternative route and never the only one: the visible trigger and the keyboard still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
 
 ### Semantics and input
@@ -48874,6 +48830,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -49007,6 +48965,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -49138,6 +49098,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -49271,6 +49233,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -49403,6 +49367,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -49534,6 +49500,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -49702,6 +49670,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -49833,6 +49803,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -50000,6 +49972,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -50131,6 +50105,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -50297,6 +50273,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -50507,6 +50485,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -50542,6 +50522,8 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
+- Write the final message for someone who was not watching: what you did, what you found, why it matters to them and what comes next. Open it with what changed for them and with any problem, limit or unchecked result, instead of leaving one in the middle. Send in it whatever you said you would send, or say that it is missing and why.
+- When something the work needs turns out to be missing (a source, an access, a tool, a file), say so in one line at once: what is missing, what you do instead and what would settle it. Then keep going, and keep looking where you have access. When it turns up, redo the work on it and remove the stopgap.
 
 ### What to leave unmentioned and unanswered
 
@@ -50556,7 +50538,7 @@ What you write to the user (a blocker, the final report) states requested answer
 ## Evidence and steering
 
 - Keep the conditions and exceptions on an authorized change. Verify the criterion for each applicable item before changing it. If evidence is missing, keep that item's current state and explain the gap. Act only on the items whose evidence satisfies the condition.
-- Treat corrections as steering for the affected task and preserve its other requirements. When the user repeats a condition, review the original wording before proceeding. Treat \u201Cno\u201D as a stop in the affected scope. Continue authorized independent work. A reference to finished or unrelated work does not reopen it. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, leave the disputed scope unchanged and ask one focused question.
+- Treat corrections as steering for the affected task and preserve its other requirements. When the user repeats a condition, review the original wording before proceeding. Treat \u201Cno\u201D as a stop in the affected scope. Continue authorized independent work. A reference to finished or unrelated work does not reopen it. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question.
 
 ## Routing
 
@@ -50641,7 +50623,11 @@ At every commit, with or without the skill:
 
 ## Asking
 
-Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only the way Task list and messages says.
+Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use.
+
+Act first and correct later. Where a wrong choice can be undone, one of taste, priorities or an ambiguous request included, take your best reading and keep going, because correcting it costs the user less than answering while the work waits. Keep the doubts for the end of the task: the final message lists each one with the choice you made. Carry a correction through: the result is ready to merge, fast and secure, and nothing of the earlier version stays behind.
+
+Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only the way Task list and messages says.
 
 Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
 
@@ -50705,6 +50691,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -50884,6 +50872,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -51065,6 +51055,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -51240,6 +51232,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -51414,6 +51408,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -51556,6 +51552,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -51688,6 +51686,8 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -51999,7 +51999,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 ### Direction before code
 
-- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, take the likeliest reading, state it at the top of your plan and build on it: a direction is easier to correct on something visible than in a question. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the user's own dislikes verbatim, the clich\xE9s its subject and platform invite and the matching entries of the skill's refuse list. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -52029,7 +52029,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text. Text that does not help someone use the screen goes: a tagline in a tool, a line that repeats its heading, a sentence that explains what a control already shows.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
 - A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
@@ -52047,14 +52047,15 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 
 ### Quality floor, unannounced
 
-- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. Symptom: a lone accent, such as one button in a color used nowhere else.
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. The strongest contrast on a screen goes to the main action or the focal point, never to a selected tab. Symptom: a lone accent, such as one button in a color used nowhere else.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content. Every interactive element has distinct hover (where the platform has a pointer) and pressed states, verified by a hover-diff check: capture the element at rest, hovered and pressed, confirm each state differs visibly from the others, and report every element whose captures match. Symptom: a button, link, card or row that looks the same hovered, pressed and at rest.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a role and a name that contains its visible label, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. Voice-control users say the label they see, so an accessible label adds to the visible words and never replaces them with others (WCAG 2.5.3 Label in Name); where the platform has an automated accessibility scan, run it at every size to find a mismatch. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 - Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
-- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. It leaves at the size it had, with nothing widening or re-wrapping as it starts to close. Symptom: an element that animates in and then vanishes in one frame, or the reverse, or a dialog that jumps wider before it fades.
 - When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
+- Where the platform draws motion, movement a person causes settles like something physical, as in iOS and HyperOS: a sheet, a dropped item, a card changing place or a sliding indicator starts from where and how fast the finger or pointer left it and arrives with a light spring. Choose the strength for each element and product (livelier for a large or playful piece, barely there in a dense work tool, none on fades and text) and never one setting for everything; the platform's or the project's own springs come first. Under reduced motion there is none. Symptom: every movement slides on the same flat curve and stops dead.
 
 ### Iteration quality
 
@@ -52062,11 +52063,11 @@ Change dependent decisions in order. Copy that determines type and layout comes 
 
 Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, typography, affordance, placement and sizing, density, contrast, responsiveness, task flow and friction (the steps a frequent action takes), interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge these axes on every capture at every size, by the symptom that shows each failing:
 
-- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
-- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
+- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. There, the main parts sit a tap or a key apart instead of stacked into one long scroll, through bottom tabs, a menu or another switch that suits the design, what matters most stays first, and a part that feeds another by drag also has a tap or key route. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a button's label flush against its edge, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
 - **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Tables, lists and controls of the same kind share one component and one style, every interactive row shows hover, focus and pressed states as a control does, and an overview or progress surface gives the count and the next item instead of a control for every item. Symptom: a secondary control as prominent as the primary one, two tables of one kind styled apart, or a progress panel that is a grid of buttons.
-- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
-- **Affordance:** appearance matches behavior: only what acts looks like a button; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, a score in points entered with stars, or an outline-only error card.
+- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. In a navigation bar or a row of actions every entry has its icon with its word, and a graphic that stands for data says what it shows. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
+- **Affordance:** appearance matches behavior: only what acts looks like a button, and it looks like one at rest: an item's actions are drawn as controls (a fill, an outline, a grouped bar) beside the item, not as loose icons and words that read as links, and a disabled one shows it before anyone tries; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, an item's actions as bare text in a far panel, a score in points entered with stars, or an outline-only error card.
 - **Task flow and friction:** a frequent action takes one step from where it is needed, and a setting sits where the user looks for it. Symptom: a menu, dialog or dropdown standing between the user and a two-state choice or an everyday action, or a control found only by hunting through menus.
 - **Direct manipulation:** the gesture decides the target: pointing at, dragging across or tapping a component, an area or the whole view selects it with no mode to pick first, and a control acts on its object directly (a before-and-after split is dragged on the view itself, not set with a separate slider), while the keyboard and screen-reader routes still reach every target. The system fills in what it can derive (identifiers, selectors, slugs, coordinates) instead of asking for it. The layout explains itself, with at most one short hint where a gesture starts, and selecting content opens its actions in place. Symptom: a "select" button or mode picker before a selection, a field asking for a value the system knows, or helper sentences and faint grey help text.
 - **Flow:** what is compared together shows together, a comparison of one item defaults to its previous version, a filter set on every visit becomes a saved preference that applies everywhere, the entry point (a site's front page, an app's first screen) is a designed page, and a required sequence cannot be skipped. (behavior check)
@@ -52415,6 +52416,7 @@ Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/p
 ## Briefs and boundaries
 
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result.
+- When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case. Judge from what your context already holds, and read again only text that is no longer there.
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it.
 - Separate routine choices the agent owns from decisions and approvals the user owns. Allow a reversible assumption within scope when evidence cannot settle a detail. Finish independent work before returning a blocker. A clarification updates the task it addresses; it does not authorize an unrelated action.
 - When a brief relays what the user said, tell the reader to use the facts and answers the user already gave, which reach it through another agent (an orchestrator, the delegating session), without asking again, to name them with their source in its report, and to ask only when the relayed information contradicts what it read itself or the step is irreversible. Approval is the exception and still needs the user's own words or their answer through the question tool.
@@ -52478,7 +52480,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 ### Direction before code
 
-- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, take the likeliest reading, state it at the top of your plan and build on it: a direction is easier to correct on something visible than in a question. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the user's own dislikes verbatim, the clich\xE9s its subject and platform invite and the matching entries of the skill's refuse list. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -52508,7 +52510,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text. Text that does not help someone use the screen goes: a tagline in a tool, a line that repeats its heading, a sentence that explains what a control already shows.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
 - A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
@@ -52526,14 +52528,15 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 
 ### Quality floor, unannounced
 
-- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. Symptom: a lone accent, such as one button in a color used nowhere else.
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. The strongest contrast on a screen goes to the main action or the focal point, never to a selected tab. Symptom: a lone accent, such as one button in a color used nowhere else.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content. Every interactive element has distinct hover (where the platform has a pointer) and pressed states, verified by a hover-diff check: capture the element at rest, hovered and pressed, confirm each state differs visibly from the others, and report every element whose captures match. Symptom: a button, link, card or row that looks the same hovered, pressed and at rest.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a role and a name that contains its visible label, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. Voice-control users say the label they see, so an accessible label adds to the visible words and never replaces them with others (WCAG 2.5.3 Label in Name); where the platform has an automated accessibility scan, run it at every size to find a mismatch. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 - Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
-- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. It leaves at the size it had, with nothing widening or re-wrapping as it starts to close. Symptom: an element that animates in and then vanishes in one frame, or the reverse, or a dialog that jumps wider before it fades.
 - When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
+- Where the platform draws motion, movement a person causes settles like something physical, as in iOS and HyperOS: a sheet, a dropped item, a card changing place or a sliding indicator starts from where and how fast the finger or pointer left it and arrives with a light spring. Choose the strength for each element and product (livelier for a large or playful piece, barely there in a dense work tool, none on fades and text) and never one setting for everything; the platform's or the project's own springs come first. Under reduced motion there is none. Symptom: every movement slides on the same flat curve and stops dead.
 
 ### Iteration quality
 
@@ -52541,11 +52544,11 @@ Change dependent decisions in order. Copy that determines type and layout comes 
 
 Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, typography, affordance, placement and sizing, density, contrast, responsiveness, task flow and friction (the steps a frequent action takes), interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge these axes on every capture at every size, by the symptom that shows each failing:
 
-- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
-- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
+- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. There, the main parts sit a tap or a key apart instead of stacked into one long scroll, through bottom tabs, a menu or another switch that suits the design, what matters most stays first, and a part that feeds another by drag also has a tap or key route. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a button's label flush against its edge, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
 - **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Tables, lists and controls of the same kind share one component and one style, every interactive row shows hover, focus and pressed states as a control does, and an overview or progress surface gives the count and the next item instead of a control for every item. Symptom: a secondary control as prominent as the primary one, two tables of one kind styled apart, or a progress panel that is a grid of buttons.
-- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
-- **Affordance:** appearance matches behavior: only what acts looks like a button; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, a score in points entered with stars, or an outline-only error card.
+- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. In a navigation bar or a row of actions every entry has its icon with its word, and a graphic that stands for data says what it shows. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
+- **Affordance:** appearance matches behavior: only what acts looks like a button, and it looks like one at rest: an item's actions are drawn as controls (a fill, an outline, a grouped bar) beside the item, not as loose icons and words that read as links, and a disabled one shows it before anyone tries; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, an item's actions as bare text in a far panel, a score in points entered with stars, or an outline-only error card.
 - **Task flow and friction:** a frequent action takes one step from where it is needed, and a setting sits where the user looks for it. Symptom: a menu, dialog or dropdown standing between the user and a two-state choice or an everyday action, or a control found only by hunting through menus.
 - **Direct manipulation:** the gesture decides the target: pointing at, dragging across or tapping a component, an area or the whole view selects it with no mode to pick first, and a control acts on its object directly (a before-and-after split is dragged on the view itself, not set with a separate slider), while the keyboard and screen-reader routes still reach every target. The system fills in what it can derive (identifiers, selectors, slugs, coordinates) instead of asking for it. The layout explains itself, with at most one short hint where a gesture starts, and selecting content opens its actions in place. Symptom: a "select" button or mode picker before a selection, a field asking for a value the system knows, or helper sentences and faint grey help text.
 - **Flow:** what is compared together shows together, a comparison of one item defaults to its previous version, a filter set on every visit becomes a saved preference that applies everywhere, the entry point (a site's front page, an app's first screen) is a designed page, and a required sequence cannot be skipped. (behavior check)
@@ -52653,7 +52656,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 ### Direction before code
 
-- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, take the likeliest reading, state it at the top of your plan and build on it: a direction is easier to correct on something visible than in a question. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the user's own dislikes verbatim, the clich\xE9s its subject and platform invite and the matching entries of the skill's refuse list. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -52683,7 +52686,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text. Text that does not help someone use the screen goes: a tagline in a tool, a line that repeats its heading, a sentence that explains what a control already shows.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
 - A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
@@ -52701,14 +52704,15 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 
 ### Quality floor, unannounced
 
-- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. Symptom: a lone accent, such as one button in a color used nowhere else.
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. The strongest contrast on a screen goes to the main action or the focal point, never to a selected tab. Symptom: a lone accent, such as one button in a color used nowhere else.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content. Every interactive element has distinct hover (where the platform has a pointer) and pressed states, verified by a hover-diff check: capture the element at rest, hovered and pressed, confirm each state differs visibly from the others, and report every element whose captures match. Symptom: a button, link, card or row that looks the same hovered, pressed and at rest.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a role and a name that contains its visible label, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. Voice-control users say the label they see, so an accessible label adds to the visible words and never replaces them with others (WCAG 2.5.3 Label in Name); where the platform has an automated accessibility scan, run it at every size to find a mismatch. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 - Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
-- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. It leaves at the size it had, with nothing widening or re-wrapping as it starts to close. Symptom: an element that animates in and then vanishes in one frame, or the reverse, or a dialog that jumps wider before it fades.
 - When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
+- Where the platform draws motion, movement a person causes settles like something physical, as in iOS and HyperOS: a sheet, a dropped item, a card changing place or a sliding indicator starts from where and how fast the finger or pointer left it and arrives with a light spring. Choose the strength for each element and product (livelier for a large or playful piece, barely there in a dense work tool, none on fades and text) and never one setting for everything; the platform's or the project's own springs come first. Under reduced motion there is none. Symptom: every movement slides on the same flat curve and stops dead.
 
 ### Iteration quality
 
@@ -52716,11 +52720,11 @@ Change dependent decisions in order. Copy that determines type and layout comes 
 
 Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, typography, affordance, placement and sizing, density, contrast, responsiveness, task flow and friction (the steps a frequent action takes), interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge these axes on every capture at every size, by the symptom that shows each failing:
 
-- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
-- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
+- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. There, the main parts sit a tap or a key apart instead of stacked into one long scroll, through bottom tabs, a menu or another switch that suits the design, what matters most stays first, and a part that feeds another by drag also has a tap or key route. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a button's label flush against its edge, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
 - **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Tables, lists and controls of the same kind share one component and one style, every interactive row shows hover, focus and pressed states as a control does, and an overview or progress surface gives the count and the next item instead of a control for every item. Symptom: a secondary control as prominent as the primary one, two tables of one kind styled apart, or a progress panel that is a grid of buttons.
-- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
-- **Affordance:** appearance matches behavior: only what acts looks like a button; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, a score in points entered with stars, or an outline-only error card.
+- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. In a navigation bar or a row of actions every entry has its icon with its word, and a graphic that stands for data says what it shows. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
+- **Affordance:** appearance matches behavior: only what acts looks like a button, and it looks like one at rest: an item's actions are drawn as controls (a fill, an outline, a grouped bar) beside the item, not as loose icons and words that read as links, and a disabled one shows it before anyone tries; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, an item's actions as bare text in a far panel, a score in points entered with stars, or an outline-only error card.
 - **Task flow and friction:** a frequent action takes one step from where it is needed, and a setting sits where the user looks for it. Symptom: a menu, dialog or dropdown standing between the user and a two-state choice or an everyday action, or a control found only by hunting through menus.
 - **Direct manipulation:** the gesture decides the target: pointing at, dragging across or tapping a component, an area or the whole view selects it with no mode to pick first, and a control acts on its object directly (a before-and-after split is dragged on the view itself, not set with a separate slider), while the keyboard and screen-reader routes still reach every target. The system fills in what it can derive (identifiers, selectors, slugs, coordinates) instead of asking for it. The layout explains itself, with at most one short hint where a gesture starts, and selecting content opens its actions in place. Symptom: a "select" button or mode picker before a selection, a field asking for a value the system knows, or helper sentences and faint grey help text.
 - **Flow:** what is compared together shows together, a comparison of one item defaults to its previous version, a filter set on every visit becomes a saved preference that applies everywhere, the entry point (a site's front page, an app's first screen) is a designed page, and a required sequence cannot be skipped. (behavior check)
@@ -52926,7 +52930,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 ### Direction before code
 
-- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, take the likeliest reading, state it at the top of your plan and build on it: a direction is easier to correct on something visible than in a question. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the user's own dislikes verbatim, the clich\xE9s its subject and platform invite and the matching entries of the skill's refuse list. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -52956,7 +52960,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text. Text that does not help someone use the screen goes: a tagline in a tool, a line that repeats its heading, a sentence that explains what a control already shows.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
 - A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
@@ -52974,14 +52978,15 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 
 ### Quality floor, unannounced
 
-- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. Symptom: a lone accent, such as one button in a color used nowhere else.
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, the colors work together as a palette, and every accent comes from the palette and means one thing. The strongest contrast on a screen goes to the main action or the focal point, never to a selected tab. Symptom: a lone accent, such as one button in a color used nowhere else.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content. Every interactive element has distinct hover (where the platform has a pointer) and pressed states, verified by a hover-diff check: capture the element at rest, hovered and pressed, confirm each state differs visibly from the others, and report every element whose captures match. Symptom: a button, link, card or row that looks the same hovered, pressed and at rest.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a role and a name that contains its visible label, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. Voice-control users say the label they see, so an accessible label adds to the visible words and never replaces them with others (WCAG 2.5.3 Label in Name); where the platform has an automated accessibility scan, run it at every size to find a mismatch. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 - Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
-- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. It leaves at the size it had, with nothing widening or re-wrapping as it starts to close. Symptom: an element that animates in and then vanishes in one frame, or the reverse, or a dialog that jumps wider before it fades.
 - When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
+- Where the platform draws motion, movement a person causes settles like something physical, as in iOS and HyperOS: a sheet, a dropped item, a card changing place or a sliding indicator starts from where and how fast the finger or pointer left it and arrives with a light spring. Choose the strength for each element and product (livelier for a large or playful piece, barely there in a dense work tool, none on fades and text) and never one setting for everything; the platform's or the project's own springs come first. Under reduced motion there is none. Symptom: every movement slides on the same flat curve and stops dead.
 
 ### Iteration quality
 
@@ -52989,11 +52994,11 @@ Change dependent decisions in order. Copy that determines type and layout comes 
 
 Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, typography, affordance, placement and sizing, density, contrast, responsiveness, task flow and friction (the steps a frequent action takes), interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge these axes on every capture at every size, by the symptom that shows each failing:
 
-- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
-- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
+- **Composition, distribution and reach:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. The work object, whatever the user reads, judges or edits (a document, a design, a canvas, a record), is the largest element at its real readable scale, with tools over or beside it that never shrink it. At the narrowest size the platform targets (a phone width, a compact size class, a narrow window, the terminal floor), the main task stays within one gesture: the work object and what feeds it (the list dragged from, the surface dropped on) sit close enough that a drag needs no long autoscroll, live state (a running timer, an operation in progress) stays in view while the person works elsewhere, and a time-based view opens at the relevant time, usually now, with content in view. There, the main parts sit a tap or a key apart instead of stacked into one long scroll, through bottom tabs, a menu or another switch that suits the design, what matters most stays first, and a part that feeds another by drag also has a tap or key route. Symptom: two elements competing for the first look, a crowded cluster beside a large empty region, the work object scaled down beside a larger tool panel, a drag source a screen or more away from its target, a running timer scrolled out of view, or a timeline that opens hours before now.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. A side column is no taller than the main area it serves, stays in view while that area scrolls and shares its top edge. UI that appears on an action (a selection toolbar, a hint or key bar, an inline panel, a validation message) overlays the content, anchors to what it acts on or opens into space reserved for it, so nothing the person is reading or dragging moves; compare the frames just before and after it appears, mid-drag included. Symptom: edges that nearly line up, near-identical gaps between unrelated groups, a button's label flush against its edge, a side panel running past the main area with a void beside it, or content that jumps when a toolbar, hint bar or message appears.
 - **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Tables, lists and controls of the same kind share one component and one style, every interactive row shows hover, focus and pressed states as a control does, and an overview or progress surface gives the count and the next item instead of a control for every item. Symptom: a secondary control as prominent as the primary one, two tables of one kind styled apart, or a progress panel that is a grid of buttons.
-- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
-- **Affordance:** appearance matches behavior: only what acts looks like a button; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, a score in points entered with stars, or an outline-only error card.
+- **Typography:** display, section heading, body and label differ clearly in size or weight, and one label style serves every label. When the project or platform has an icon library, its icons replace text that only repeats them, one icon per meaning, used the same way everywhere and each with an accessible name; keep the word where the icon alone is ambiguous. In a navigation bar or a row of actions every entry has its icon with its word, and a graphic that stands for data says what it shows. Symptom: typography without hierarchy (section titles barely larger than body), two label styles, or a label restating its icon.
+- **Affordance:** appearance matches behavior: only what acts looks like a button, and it looks like one at rest: an item's actions are drawn as controls (a fill, an outline, a grouped bar) beside the item, not as loose icons and words that read as links, and a disabled one shows it before anyone tries; status and progress read as status; a placeholder looks empty and says what its field takes instead of showing a value that reads as typed; an error or alert sits on a translucent fill of its semantic color, not an outline alone; and one value shows on one scale, never two at once. Symptom: a status styled as a button, an item's actions as bare text in a far panel, a score in points entered with stars, or an outline-only error card.
 - **Task flow and friction:** a frequent action takes one step from where it is needed, and a setting sits where the user looks for it. Symptom: a menu, dialog or dropdown standing between the user and a two-state choice or an everyday action, or a control found only by hunting through menus.
 - **Direct manipulation:** the gesture decides the target: pointing at, dragging across or tapping a component, an area or the whole view selects it with no mode to pick first, and a control acts on its object directly (a before-and-after split is dragged on the view itself, not set with a separate slider), while the keyboard and screen-reader routes still reach every target. The system fills in what it can derive (identifiers, selectors, slugs, coordinates) instead of asking for it. The layout explains itself, with at most one short hint where a gesture starts, and selecting content opens its actions in place. Symptom: a "select" button or mode picker before a selection, a field asking for a value the system knows, or helper sentences and faint grey help text.
 - **Flow:** what is compared together shows together, a comparison of one item defaults to its previous version, a filter set on every visit becomes a saved preference that applies everywhere, the entry point (a site's front page, an app's first screen) is a designed page, and a required sequence cannot be skipped. (behavior check)
@@ -53006,13 +53011,13 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 ## Web rules
 
-- Name the mode in the plan. An expressive page (marketing, editorial) is judged on point of view and composition; a task-oriented product UI is judged on familiarity and speed of use. (preference)
-- A product UI earns familiarity: one type family, motion of about 150 to 250 ms as feedback to an action plus one short entry transition when the page loads, and a modal only as a last resort. (default)
+- Name the mode in the plan. An expressive page (marketing, editorial) is judged on point of view and composition; a task-oriented product UI is judged on familiarity and speed of use. (preference) A product UI earns familiarity: one type family, motion of about 150 to 250 ms as feedback to an action plus one short entry transition when the page loads, and a modal only as a last resort. (default)
 - Every feature the brief names, motion included, is present in every variant or vision; a placeholder or a missing feature is a defect. (behavior check)
 
 ### Hero and typography
 
 - Fill the hero with what is most distinctive about the subject, then pick the form that shows it best: a headline, an image, motion, a live demo or an interaction. The stock hero (one big figure over a small caption, a row of supporting stats, a gradient accent) needs a reason to be chosen.
+- Treat the height of an expressive page as material, and let the subject decide how to spend it: an object from the subject that travels with the scroll and arrives somewhere, a step that stays in view while its result builds beside it, sections whose heights follow what they carry, or one short dense page when that serves the reader better. It is creative when the scroll tells something true about the subject, and sensible when content and the main action stay easy to reach, scrolling keeps its normal speed and direction, and reduced motion shows the same content at rest. Symptom: every section with the same height and shape, a tall empty band, or a scroll effect that would fit any product.
 - Typography is where a page gets its character. One family may carry both display and body when it suits the brief; two work if they differ plainly. Pick faces for this brief and not the ones you reach for every time, and build a clear scale on the conventions of The Elements of Typographic Style, with weights, widths and spacing set on purpose. (preference)
 - Treat headline and display type as a design element in its own right and not a transparent carrier for the words.
 
@@ -53024,11 +53029,11 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - An element a few pixels off its neighbors' line is a defect unless the offset is deliberate and visible as such. Measure element boxes where a tool allows instead of trusting the eye. Symptom: a label, icon, badge or column header off its neighbors' line, or two blocks of one kind starting at different offsets.
 - Two font weights. Hierarchy comes from weight and color before size, with at most three text colors. (default)
 - The layout holds its hierarchy in grayscale before color is added. (preference)
-- Judge the design system on its quality as well as its consistency: a palette and type with a distinctive, lively character chosen for this brief, not a safe default that reads as lifeless. Every color on the page belongs to one set. Check it by listing the palette and comparing each color in the captures against it; a stray color outside the set is a defect.
+- Judge the design system on its quality as well as its consistency: a palette and type with a distinctive, lively character chosen for this brief, not a safe default that reads as lifeless, and enough colors to tell the kinds of item and their states apart, which black, white and one accent seldom do. Every color on the page belongs to one set. Check it by listing the palette and comparing each color in the captures against it; a stray color outside the set is a defect.
 - Body text measure is 65 to 75 characters, and a line never spans a wide screen. A serif body face tolerates a somewhat longer measure but wants extra leading compared with a sans. (default)
 - Set section spacing in one place and keep selector specificity flat, so a class rule and an element rule never override each other's padding or margin. Symptom: uneven or doubled gaps between sections.
 - The layout holds from phone width to desktop with no horizontal scroll or clipped content.
-- At desktop widths the layout uses the available width instead of a narrow column with large empty margins. Narrow-column check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
+- At desktop widths the layout uses the available width instead of a narrow column with large empty margins, keeps using it on a wider screen (for example 1920 px) and gives a progress bar or rule that heads the page its whole span. Narrow-column check: at a desktop viewport (for example 1440 px), measure the main content's width against the viewport and report a narrow column that leaves empty space the design does not justify.
 - At desktop widths the work also fills the viewport's height: no large empty band below or around the content that the design does not justify, and a product UI shows enough at once to work from, not a sparse view. Density check: at a desktop viewport of 1440 by 900, measure where the content ends against the viewport height and report an empty band or a sparse view that the design does not justify.
 
 ### Actions and hierarchy
@@ -53038,8 +53043,8 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 - Destructive actions are confirmed or undoable. (behavior check)
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, so a choice that fits one press takes no dropdown. A sort button cycles ascending, descending and off.
 - A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
-- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. Symptom: a daily action two menus deep, a confirmation on a harmless change.
-- An item with a dropdown menu also opens its actions as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
+- A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. A field that takes commands or known values suggests them as the person types. Symptom: a daily action two menus deep, a confirmation on a harmless change.
+- An item with actions of its own (in a dropdown menu, a bar or a panel) also opens them as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it.
 - The context menu is an alternative route and never the only one: the visible trigger and the keyboard still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
 
 ### Semantics and input
@@ -53355,21 +53360,21 @@ import {
   chown,
   link as linkFile,
   lstat as lstat14,
-  mkdir as mkdir15,
+  mkdir as mkdir14,
   mkdtemp as mkdtemp8,
   open as open9,
   readdir as readdir15,
   readFile as readFile12,
   realpath as realpath10,
-  rename as rename10,
-  rm as rm22,
+  rename as rename9,
+  rm as rm21,
   rmdir as rmdir4,
-  writeFile as writeFile9
+  writeFile as writeFile8
 } from "fs/promises";
 import { tmpdir as tmpdir9 } from "os";
 import {
   basename as basename15,
-  dirname as dirname31,
+  dirname as dirname30,
   isAbsolute as isAbsolute20,
   join as join66,
   posix as posix13,
@@ -53542,7 +53547,7 @@ var init_setup2 = __esm(() => {
     const suffix = [];
     while ((yield* statOptional(ancestor)) === undefined) {
       suffix.unshift(basename15(ancestor));
-      ancestor = dirname31(ancestor);
+      ancestor = dirname30(ancestor);
     }
     return join66(yield* io3(ancestor, () => realpath10(ancestor)), ...suffix);
   });
@@ -53575,7 +53580,7 @@ var init_setup2 = __esm(() => {
     const allowed = new Set(expected.map(({ path }) => path));
     const directories = new Set([root]);
     for (const { path } of expected)
-      for (let parent = dirname31(path);parent !== root; parent = dirname31(parent))
+      for (let parent = dirname30(path);parent !== root; parent = dirname30(parent))
         directories.add(parent);
     for (const directory of directories) {
       const absolute = yield* inside3(home, directory);
@@ -53607,7 +53612,7 @@ var init_setup2 = __esm(() => {
     return a !== undefined && b !== undefined && a.isDirectory() && b.isDirectory() && a.ino > 0 && a.ino === b.ino && a.dev === b.dev;
   });
   priorMarketplaceProof = fn2("priorCodexMarketplaceProof")(function* (market) {
-    const oldHome = dirname31(dirname31(market));
+    const oldHome = dirname30(dirname30(market));
     const expected = join66(oldHome, CODEX_STARTUP_MARKETPLACE);
     if (!sameCodexMarketplacePath(expected, market))
       return;
@@ -53953,7 +53958,7 @@ var init_setup2 = __esm(() => {
   replaceProfileText = fn2("replaceExistingCodexProfileText")(function* (home, before, content, name = "config.toml", retainedBackup) {
     const lockPath = yield* inside3(home, delegationLock);
     const path = yield* inside3(home, name);
-    yield* io3(lockPath, () => mkdir15(dirname31(lockPath), { recursive: true, mode: 448 }));
+    yield* io3(lockPath, () => mkdir14(dirname30(lockPath), { recursive: true, mode: 448 }));
     yield* acquireUseRelease2(io3(lockPath, () => open9(lockPath, "wx", 384)).pipe(mapError2(() => fail12("Could not lock this Codex profile's delegation migration; kept config.toml unchanged."))), () => gen2(function* () {
       const original = yield* statOptional(path);
       const windows = process.platform === "win32";
@@ -53984,10 +53989,10 @@ var init_setup2 = __esm(() => {
           return yield* fail12("Codex config changed; kept the newer settings.");
         if (!windows) {
           if (retainedBackup !== undefined)
-            yield* io3(retainedBackup, () => writeFile9(retainedBackup, before, { flag: "wx", mode: 384 }));
+            yield* io3(retainedBackup, () => writeFile8(retainedBackup, before, { flag: "wx", mode: 384 }));
           if (!(yield* sameFile()))
             return yield* fail12(`Codex ${name} changed; kept the newer version.`);
-          yield* io3(path, () => rename10(next, path));
+          yield* io3(path, () => rename9(next, path));
           return;
         }
         const backup = retainedBackup ?? `${path}.${randomUUID5()}.holyagent-backup`;
@@ -53995,7 +54000,7 @@ var init_setup2 = __esm(() => {
           created = true;
         })) {
           if (retainedBackup === undefined)
-            yield* io3(backup, () => rm22(backup, { force: true }));
+            yield* io3(backup, () => rm21(backup, { force: true }));
           return;
         }
         const retained = yield* statOptional(backup);
@@ -54003,35 +54008,35 @@ var init_setup2 = __esm(() => {
           if ((yield* statOptional(path)) === undefined && (yield* io3(backup, () => readFile12(backup, "utf8"))) === before)
             yield* io3(path, () => linkFile(backup, path)).pipe(ignore2);
           if ((yield* read2(home, name)) === before)
-            yield* io3(backup, () => rm22(backup, { force: true }));
+            yield* io3(backup, () => rm21(backup, { force: true }));
           else
             return yield* fail12(`Windows could not preserve config.toml automatically. The previous file is retained at ${backup}.`);
         }
         return yield* fail12("Windows did not confirm replacement with the existing config access controls; review config.toml before retrying.");
-      }).pipe(ensuring2(suspend2(() => created ? io3(next, () => rm22(next, { force: true })).pipe(ignore2) : void_3)));
+      }).pipe(ensuring2(suspend2(() => created ? io3(next, () => rm21(next, { force: true })).pipe(ignore2) : void_3)));
     }).pipe(uninterruptible2), (lock) => gen2(function* () {
       yield* io3(lockPath, () => lock.close()).pipe(ignore2);
-      yield* io3(lockPath, () => rm22(lockPath, { force: true })).pipe(ignore2);
+      yield* io3(lockPath, () => rm21(lockPath, { force: true })).pipe(ignore2);
     }));
   });
   store = fn2("writeOwnedCodexSetupFile")(function* (home, relativePath, expected, content, during = "during setup") {
     if (expected === content)
       return;
     const path = yield* inside3(home, relativePath);
-    yield* io3(path, () => mkdir15(dirname31(path), { recursive: true }));
+    yield* io3(path, () => mkdir14(dirname30(path), { recursive: true }));
     if ((yield* read2(home, relativePath)) !== expected)
       return yield* fail12(`Profile changed ${during}: ${path}`);
     if (expected === undefined) {
-      yield* io3(path, () => writeFile9(path, content, { flag: "wx", mode: 384 }));
+      yield* io3(path, () => writeFile8(path, content, { flag: "wx", mode: 384 }));
       return;
     }
     const next = `${path}.${randomUUID5()}.tmp`;
-    yield* io3(path, () => writeFile9(next, content, { flag: "wx", mode: 384 }));
+    yield* io3(path, () => writeFile8(next, content, { flag: "wx", mode: 384 }));
     yield* gen2(function* () {
       if ((yield* read2(home, relativePath)) !== expected)
         return yield* fail12(`Profile changed ${during}: ${path}`);
-      yield* io3(path, () => rename10(next, path));
-    }).pipe(ensuring2(io3(next, () => rm22(next, { force: true })).pipe(ignore2)));
+      yield* io3(path, () => rename9(next, path));
+    }).pipe(ensuring2(io3(next, () => rm21(next, { force: true })).pipe(ignore2)));
   });
   checkNativeCodex = fn2("validateNativeCodexCapabilities")(function* (run, managedCloud = false) {
     return yield* acquireUseRelease2(io3(tmpdir9(), () => mkdtemp8(join66(tmpdir9(), "holyagent-codex-probe-"))), (probe) => gen2(function* () {
@@ -54049,13 +54054,13 @@ var init_setup2 = __esm(() => {
             return yield* fail12(`${command} does not support --${flag}.`);
       })).pipe(mapError2(({ detail }) => fail12(`Detected Codex ${release}. ${detail}`)));
       return release;
-    }), (probe) => io3(probe, () => rm22(probe, { recursive: true, force: true })).pipe(ignore2)).pipe(mapError2((error) => fail12(`Incompatible native Codex CLI. ${error.detail} ${managedCloud ? managedCodexUnavailable : updateCodex}`)));
+    }), (probe) => io3(probe, () => rm21(probe, { recursive: true, force: true })).pipe(ignore2)).pipe(mapError2((error) => fail12(`Incompatible native Codex CLI. ${error.detail} ${managedCloud ? managedCodexUnavailable : updateCodex}`)));
   });
   setupCodex = fn2("setupCodex")(function* (env, options) {
     if (!isAbsolute20(options.home))
       return yield* fail12("--codex-home must be an absolute path");
     const home = yield* canonicalProfile(options.home);
-    if (home === dirname31(home))
+    if (home === dirname30(home))
       return yield* fail12("Choose a dedicated Codex profile, not a filesystem root");
     const freshProfile = (yield* statOptional(home)) === undefined;
     const version = options.version ?? CODEX_ASSET_VERSION;
@@ -54346,27 +54351,27 @@ var init_setup2 = __esm(() => {
             const legacyPath = yield* inside3(home, asset.path);
             const backupRelative = join66(backupRoot, asset.path);
             const backup = yield* inside3(home, backupRelative);
-            yield* io3(backup, () => mkdir15(dirname31(backup), { recursive: true, mode: 448 }));
+            yield* io3(backup, () => mkdir14(dirname30(backup), { recursive: true, mode: 448 }));
             if ((yield* read2(home, asset.path)) !== asset.content)
               return yield* fail12("The legacy skill changed. Review it before migrating.");
             yield* gen2(function* () {
-              yield* io3(legacyPath, () => rename10(legacyPath, backup));
+              yield* io3(legacyPath, () => rename9(legacyPath, backup));
               const removed = yield* gen2(function* () {
                 if ((yield* read2(home, backupRelative)) !== asset.content)
                   return yield* fail12("The legacy skill was edited during migration.");
-                yield* io3(legacyPath, () => rmdir4(dirname31(legacyPath)));
+                yield* io3(legacyPath, () => rmdir4(dirname30(legacyPath)));
               }).pipe(result2);
               if (removed._tag === "Failure") {
                 const restored = yield* io3(legacyPath, () => linkFile(backup, legacyPath)).pipe(result2);
                 if (restored._tag === "Success")
-                  yield* io3(backup, () => rm22(backup)).pipe(ignore2);
+                  yield* io3(backup, () => rm21(backup)).pipe(ignore2);
                 return yield* fail12(`The legacy skill directory changed. Review it and recovery backup ${backup}.`);
               }
             }).pipe(uninterruptible2);
             backups.push(backup);
             lines.push(`+ Codex legacy skill: backup saved in ${backup}`);
           }
-          yield* io3(home, () => mkdir15(home, { recursive: true, mode: 448 }));
+          yield* io3(home, () => mkdir14(home, { recursive: true, mode: 448 }));
           if (beforeConfig === undefined) {
             const questions = freshProfile && rootOnlyPolicy === undefined && verifiedRootOnly(nativeRelease);
             yield* store(home, "config.toml", undefined, questions ? auditableCodexQuestionConfig : config);
@@ -54377,7 +54382,7 @@ var init_setup2 = __esm(() => {
             if (asset.path === "AGENTS.md" && asset.before !== undefined && asset.before !== asset.content) {
               const backup = asset.conflict ? yield* inside3(home, join66(backupRoot, asset.path)) : undefined;
               if (backup !== undefined)
-                yield* io3(backup, () => mkdir15(dirname31(backup), { recursive: true, mode: 448 }));
+                yield* io3(backup, () => mkdir14(dirname30(backup), { recursive: true, mode: 448 }));
               yield* replaceProfileText(home, asset.before, asset.content, "AGENTS.md", backup);
               rootWrite = { before: asset.before, after: asset.content };
               if (backup !== undefined) {
@@ -54398,7 +54403,7 @@ var init_setup2 = __esm(() => {
             yield* replace.pipe(uninterruptible2, onError2(() => gen2(function* () {
               if ((yield* read2(home, asset.path)) !== asset.before)
                 return;
-              yield* io3(backupFile, () => rm22(backupFile, { force: true }));
+              yield* io3(backupFile, () => rm21(backupFile, { force: true }));
               backups.pop();
             }).pipe(ignore2)));
             lines.push(`+ Codex instructions: backup saved in ${backupFile}`);
@@ -54502,9 +54507,9 @@ var init_setup2 = __esm(() => {
     const path = yield* inside3(home, relativePath);
     if ((yield* read2(home, relativePath)) !== expected)
       return yield* fail12(`Profile changed ${WHILE_OFF}: ${path}`);
-    yield* io3(path, () => rm22(path));
+    yield* io3(path, () => rm21(path));
     const own = join66(home, "holyagent");
-    for (let parent = dirname31(path);withinFolder(own, parent); parent = dirname31(parent)) {
+    for (let parent = dirname30(path);withinFolder(own, parent); parent = dirname30(parent)) {
       const emptied = yield* tryPromise2(() => rmdir4(parent)).pipe(as2(true), orElseSucceed2(() => false));
       if (!emptied)
         break;
@@ -54662,8 +54667,8 @@ var browserSubject = (detail, mark) => {
   ];
 };
 
-import { lstat as lstat15, mkdir as mkdir16, mkdtemp as mkdtemp9, writeFile as writeFile10 } from "fs/promises";
-import { dirname as dirname32, join as join67, resolve as resolve20 } from "path";
+import { lstat as lstat15, mkdir as mkdir15, mkdtemp as mkdtemp9, writeFile as writeFile9 } from "fs/promises";
+import { dirname as dirname31, join as join67, resolve as resolve20 } from "path";
 
 class SetupResult {
   title;
@@ -54713,14 +54718,14 @@ var init_result_file = __esm(() => {
   init_dist2();
   init_text();
   saveSetupResult = fn2("saveSetupResult")(function* (report, dryRun, env) {
-    const directory = resolve20(dirname32(userConfigFile(env)), "setup-reports");
+    const directory = resolve20(dirname31(userConfigFile(env)), "setup-reports");
     const title = resultHeadline(report.ok, dryRun);
     const sections = summarizeResult(report, dryRun);
     const code = report.ok ? 0 : 1;
     if (dryRun)
       return new SetupResult(title, sections, code);
     return yield* tryPromise2({
-      try: () => mkdir16(directory, { mode: 448, recursive: true }).then(() => lstat15(directory)).then((metadata) => {
+      try: () => mkdir15(directory, { mode: 448, recursive: true }).then(() => lstat15(directory)).then((metadata) => {
         if (!metadata.isDirectory())
           throw new Error("report folder is not a directory");
         return mkdtemp9(join67(directory, "run-"));
@@ -54728,7 +54733,7 @@ var init_result_file = __esm(() => {
         const file = join67(run, "report.txt");
         const contents = [title, "", ...report.lines.map(plain3), ""].join(`
 `);
-        return writeFile10(file, contents, { flag: "wx", mode: 384 }).then(() => file);
+        return writeFile9(file, contents, { flag: "wx", mode: 384 }).then(() => file);
       }),
       catch: (cause) => cause instanceof Error ? cause.message : String(cause)
     }).pipe(match4({
@@ -56150,7 +56155,7 @@ if (import.meta.main) await main(process.argv.slice(2), account())
 var init_launcher = () => {};
 
 import { existsSync as existsSync9, readdirSync as readdirSync8, readFileSync as readFileSync8, realpathSync as realpathSync5, statSync as statSync5 } from "fs";
-import { dirname as dirname33, isAbsolute as isAbsolute21, join as join68, relative as relative10, sep as sep9 } from "path";
+import { dirname as dirname32, isAbsolute as isAbsolute21, join as join68, relative as relative10, sep as sep9 } from "path";
 var below = (path, home) => {
   const windows = process.platform === "win32";
   const from = windows ? relative10(home.toLowerCase(), path.toLowerCase()) : relative10(home, path);
@@ -56196,13 +56201,13 @@ var below = (path, home) => {
   return runSync2(try_2(() => {
     const real = realpathSync5(script);
     const root = realpathSync5(home);
-    const folder = dirname33(real);
+    const folder = dirname32(real);
     if (!below(folder, root))
       return "outside your home";
     const own = ownerFlaw(real, privateGid);
     if (own !== undefined)
       return own;
-    for (let up = folder;up !== root && up !== dirname33(up); up = dirname33(up)) {
+    for (let up = folder;up !== root && up !== dirname32(up); up = dirname32(up)) {
       const above = found("a folder above it", ownerFlaw(up, privateGid));
       if (above !== undefined)
         return above;
@@ -56225,8 +56230,8 @@ var below = (path, home) => {
       }
       return;
     };
-    const manifest = join68(dirname33(folder), "package.json");
-    return look(folder) ?? (below(dirname33(folder), root) && existsSync9(manifest) ? found("something it loads", ownerFlaw(manifest, privateGid)) : undefined);
+    const manifest = join68(dirname32(folder), "package.json");
+    return look(folder) ?? (below(dirname32(folder), root) && existsSync9(manifest) ? found("something it loads", ownerFlaw(manifest, privateGid)) : undefined);
   }).pipe(orElseSucceed2(() => MISSING3)));
 };
 var init_trust = __esm(() => {
@@ -56253,9 +56258,9 @@ __export(exports_schedule2, {
   reconcileSchedule: () => reconcileSchedule
 });
 import { existsSync as existsSync10, readFileSync as readFileSync9, rmSync as rmSync6 } from "fs";
-import { dirname as dirname34, join as join69 } from "path";
+import { dirname as dirname33, join as join69 } from "path";
 var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launcher, minutes, cli, env) => {
-  const config = cli === undefined ? undefined : join69(dirname34(cli), "empty-bunfig.toml");
+  const config = cli === undefined ? undefined : join69(dirname33(cli), "empty-bunfig.toml");
   return {
     cmd: [
       process.execPath,
@@ -56501,7 +56506,7 @@ import {
   utimesSync,
   writeFileSync as writeFileSync5
 } from "fs";
-import { delimiter as delimiter3, dirname as dirname35, isAbsolute as isAbsolute22, join as join70, resolve as resolve21 } from "path";
+import { delimiter as delimiter3, dirname as dirname34, isAbsolute as isAbsolute22, join as join70, resolve as resolve21 } from "path";
 var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute22(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
@@ -56721,7 +56726,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 `;
     if (existsSync11(file) && sizeOf(file) === Buffer.byteLength(body) && readFileSync10(file, "utf8") === body)
       return;
-    mkdirSync6(dirname35(file), { recursive: true });
+    mkdirSync6(dirname34(file), { recursive: true });
     writeFileSync5(file, body);
   },
   catch: (cause) => new TelemetryFailed({ step: "meta", detail: String(cause) })
@@ -56858,7 +56863,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }), PART_LIMIT = 140, restoreRuns = (folder, rescued) => forEach2(rescued, ({ path, lines }) => try_2({
   try: () => {
     const file = join70(folder, path);
-    mkdirSync6(dirname35(file), { recursive: true });
+    mkdirSync6(dirname34(file), { recursive: true });
     const text = existsSync11(file) ? readFileSync10(file, "utf8") : "";
     const present = new Set(text.split(`
 `));
@@ -59244,7 +59249,7 @@ var init_setup_status = __esm(() => {
 });
 
 import { stat as stat14 } from "fs/promises";
-import { dirname as dirname36 } from "path";
+import { dirname as dirname35 } from "path";
 var StateSyncRefused, REMOTE = "origin", PULL_TIMEOUT_MS = 30000, PUSH_TIMEOUT_MS = 60000, said = (ran) => `${ran.stderr}
 ${ran.stdout}`.replace(/\/\/[^/@\s]+@/g, "//").trim().split(`
 `).slice(-6).join(`
@@ -59255,7 +59260,7 @@ ${ran.stdout}`.replace(/\/\/[^/@\s]+@/g, "//").trim().split(`
   path: worktree,
   cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1000} seconds`
 })))), stateWorktree = (tree, env, branch) => gen2(function* () {
-  const worktree = dirname36(tree.directory);
+  const worktree = dirname35(tree.directory);
   const present = yield* io(worktree, () => stat14(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
   if (!present)
     return;
@@ -60441,7 +60446,24 @@ var session_reminder_default5 = `Rules the core leaves out:
 `;
 var init_session_reminder5 = () => {};
 
-var asking_default = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change and passed as `--user-answer` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
+var asking_default = `## Asking
+
+Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use.
+
+Act first and correct later. Where a wrong choice can be undone, one of taste, priorities or an ambiguous request included, take your best reading and keep going, because correcting it costs the user less than answering while the work waits. Keep the doubts for the end of the task: the final message lists each one with the choice you made. Carry a correction through: the result is ready to merge, fast and secure, and nothing of the earlier version stays behind.
+
+Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only through \`ask_user_question\`, as Task list and messages says; a question in prose is a defect.
+
+When the user asks, in any words, to be asked for what needs their ok, wait for their answer through \`ask_user_question\` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
+
+Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+
+### Approvals
+
+- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.
+- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through \`ask_user_question\` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
+- Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change and passed as \`--user-answer\` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
+`;
 var init_asking = () => {};
 
 var assignments_default = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. Keep going past a specialist's or other agent's objection or request that the task and its sources do not support, and put any rule an agent depends on where it loads it (its brief or the project instructions), since a relay through another agent can lose it. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, when the user states a limit that holds for the project and not only this task, and before the first full gate of a change in a repository with no CI, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing, workflows, the gates without CI and how to record a project limit.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- H1: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. With no CI the gates run here, as the `orchestration` skill says.\n\n- Check in proportion: run the tests of what changed once, on the final code, without benchmarks, old-against-new comparisons or a second run of tests that passed on the same code unless the task or the user asks for them (a hillclimb asks for its measurement). A bug that is hard to reproduce or a risky change such as a migration gets as much checking as it needs, and a new test is still seen failing before it passes.\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it, sized by what a miss would cost: one reviewer judges sibling items that share criteria together, and a supported blocker goes back to the writer that built the item (the Review rules of the `orchestration` skill). Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\n### Finishing\n\nReport Unknown results, waived gates and relevant review and merge state in the final report. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message. It opens with the outcome and what could make it wrong: the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were. Three sections follow, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences and defects met outside the change.\n\nA section with nothing in it says none.\n";
@@ -60481,7 +60503,7 @@ var init_dispatch = () => {};
 var evidence_and_steering_default = `## Evidence and steering
 
 - Keep conditions and exceptions on authorized changes. Check each item against the criterion before changing it. If evidence is missing, keep that item's current state and report why. Decide each item separately.
-- Apply corrections only to the task they address and retain the other requirements. When a condition is repeated, inspect its original wording first. Treat \u201Cno\u201D as a stop for the affected scope. Keep independent authorized work moving and reopen finished work only on request. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, leave the disputed scope unchanged and ask one focused question.
+- Apply corrections only to the task they address and retain the other requirements. When a condition is repeated, inspect its original wording first. Treat \u201Cno\u201D as a stop for the affected scope. Keep independent authorized work moving and reopen finished work only on request. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question.
 `;
 var init_evidence_and_steering = () => {};
 
@@ -60564,6 +60586,8 @@ Answer first. <!-- H6: keep every reply to a few sentences or bullets. -->
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
+- Write the final message for someone who was not watching: what you did, what you found, why it matters to them and what comes next. Open it with what changed for them and with any problem, limit or unchecked result, instead of leaving one in the middle. Send in it whatever you said you would send, or say that it is missing and why.
+- When something the work needs turns out to be missing (a source, an access, a tool, a file), say so in one line at once: what is missing, what you do instead and what would settle it. Then keep going, and keep looking where you have access. When it turns up, redo the work on it and remove the stopgap.
 
 ### What to leave unmentioned and unanswered
 
@@ -60609,6 +60633,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -60636,7 +60662,11 @@ var init_writing = () => {};
 
 var asking_default2 = `## Asking
 
-Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through the host's native question tool, as Task list and messages says; a question in prose is a defect.
+Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use.
+
+Act first and correct later. Where a wrong choice can be undone, one of taste, priorities or an ambiguous request included, take your best reading and keep going, because correcting it costs the user less than answering while the work waits. Keep the doubts for the end of the task: the final message lists each one with the choice you made. Carry a correction through: the result is ready to merge, fast and secure, and nothing of the earlier version stays behind.
+
+Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only through the host's native question tool, as Task list and messages says; a question in prose is a defect.
 
 Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
 
@@ -60689,7 +60719,7 @@ var init_dispatch2 = () => {};
 var evidence_and_steering_default2 = `## Evidence and steering
 
 - Keep the conditions and exceptions on an authorized change. Verify the criterion for each applicable item before changing it. If evidence is missing, keep that item's current state and explain the gap. Act only on the items whose evidence satisfies the condition.
-- Treat corrections as steering for the affected task and preserve its other requirements. When the user repeats a condition, review the original wording before proceeding. Treat \u201Cno\u201D as a stop in the affected scope. Continue authorized independent work. A reference to finished or unrelated work does not reopen it. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, leave the disputed scope unchanged and ask one focused question.
+- Treat corrections as steering for the affected task and preserve its other requirements. When the user repeats a condition, review the original wording before proceeding. Treat \u201Cno\u201D as a stop in the affected scope. Continue authorized independent work. A reference to finished or unrelated work does not reopen it. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question.
 `;
 var init_evidence_and_steering2 = () => {};
 
@@ -60773,6 +60803,8 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it. <!-- O20 -->
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
+- Write the final message for someone who was not watching: what you did, what you found, why it matters to them and what comes next. Open it with what changed for them and with any problem, limit or unchecked result, instead of leaving one in the middle. Send in it whatever you said you would send, or say that it is missing and why.
+- When something the work needs turns out to be missing (a source, an access, a tool, a file), say so in one line at once: what is missing, what you do instead and what would settle it. Then keep going, and keep looking where you have access. When it turns up, redo the work on it and remove the stopgap.
 
 ### What to leave unmentioned and unanswered
 
@@ -60818,6 +60850,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -60845,7 +60879,11 @@ var init_writing2 = () => {};
 
 var asking_default3 = `## Asking
 
-Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through the host's native question tool, as Task list and messages says; a question in prose is a defect. <!-- O3: the boundary is stated with its reason, in place of a blanket "always ask". -->
+Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use.
+
+Act first and correct later. Where a wrong choice can be undone, one of taste, priorities or an ambiguous request included, take your best reading and keep going, because correcting it costs the user less than answering while the work waits. Keep the doubts for the end of the task: the final message lists each one with the choice you made. Carry a correction through: the result is ready to merge, fast and secure, and nothing of the earlier version stays behind.
+
+Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only through the host's native question tool, as Task list and messages says; a question in prose is a defect. <!-- O3: the boundary is stated with its reason, in place of a blanket "always ask". -->
 
 When the user asks, in any words, to be asked for what needs their ok, wait for their answer through the host's native question tool before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
 
@@ -60899,7 +60937,7 @@ var init_dispatch3 = () => {};
 var evidence_and_steering_default3 = `## Evidence and steering
 
 - Preserve the conditions and exceptions of an authorized action. Check each item's criterion before changing it. For missing evidence, keep the item's current state and name the gap. A result for one item does not decide the others.
-- Use corrections to steer the affected task and keep its other requirements. If the user repeats a condition, go back to the original wording. A \u201Cno\u201D stops the affected scope, not independent authorized work. A reference alone does not reopen completed or unrelated work. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, leave the disputed scope unchanged and ask one focused question.
+- Use corrections to steer the affected task and keep its other requirements. If the user repeats a condition, go back to the original wording. A \u201Cno\u201D stops the affected scope, not independent authorized work. A reference alone does not reopen completed or unrelated work. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question.
 `;
 var init_evidence_and_steering3 = () => {};
 
@@ -60985,6 +61023,8 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - Reply on threads or post comments only when the request or repository workflow authorizes it. <!-- O20 -->
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
+- Write the final message for someone who was not watching: what you did, what you found, why it matters to them and what comes next. Open it with what changed for them and with any problem, limit or unchecked result, instead of leaving one in the middle. Send in it whatever you said you would send, or say that it is missing and why.
+- When something the work needs turns out to be missing (a source, an access, a tool, a file), say so in one line at once: what is missing, what you do instead and what would settle it. Then keep going, and keep looking where you have access. When it turns up, redo the work on it and remove the stopgap.
 
 ### What to leave unmentioned and unanswered
 
@@ -61041,6 +61081,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -61066,7 +61108,24 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 `;
 var init_writing3 = () => {};
 
-var asking_default4 = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change and passed as `--user-answer` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
+var asking_default4 = `## Asking
+
+Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use.
+
+Act first and correct later. Where a wrong choice can be undone, one of taste, priorities or an ambiguous request included, take your best reading and keep going, because correcting it costs the user less than answering while the work waits. Keep the doubts for the end of the task: the final message lists each one with the choice you made. Carry a correction through: the result is ready to merge, fast and secure, and nothing of the earlier version stays behind.
+
+Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only through \`ask_user_question\`, as Task list and messages says; a question in prose is a defect.
+
+When the user asks, in any words, to be asked for what needs their ok, wait for their answer through \`ask_user_question\` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
+
+Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+
+### Approvals
+
+- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.
+- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through \`ask_user_question\` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
+- Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change and passed as \`--user-answer\` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
+`;
 var init_asking4 = () => {};
 
 var assignments_default4 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. Keep going past a specialist's or other agent's objection or request that the task and its sources do not support, and put any rule an agent depends on where it loads it (its brief or the project instructions), since a relay through another agent can lose it. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, when the user states a limit that holds for the project and not only this task, and before the first full gate of a change in a repository with no CI, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing, workflows, the gates without CI and how to record a project limit.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- K2: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. With no CI the gates run here, as the `orchestration` skill says.\n\n- Check in proportion: run the tests of what changed once, on the final code, without benchmarks, old-against-new comparisons or a second run of tests that passed on the same code unless the task or the user asks for them (a hillclimb asks for its measurement). A bug that is hard to reproduce or a risky change such as a migration gets as much checking as it needs, and a new test is still seen failing before it passes.\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it, sized by what a miss would cost: one reviewer judges sibling items that share criteria together, and a supported blocker goes back to the writer that built the item (the Review rules of the `orchestration` skill). Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\n### Finishing\n\nReport Unknown results, waived gates and relevant review and merge state in the final report. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message. It opens with the outcome and what could make it wrong: the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were. Three sections follow, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences and defects met outside the change.\n\nA section with nothing in it says none.\n";
@@ -61106,7 +61165,7 @@ var init_dispatch4 = () => {};
 var evidence_and_steering_default4 = `## Evidence and steering
 
 - Keep conditions and exceptions on authorized changes. Check each item against the criterion before changing it. If evidence is missing, keep that item's current state and report why. Decide each item separately.
-- Apply corrections only to the task they address and retain the other requirements. When a condition is repeated, inspect its original wording first. Treat \u201Cno\u201D as a stop for the affected scope. Keep independent authorized work moving and reopen finished work only on request. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, leave the disputed scope unchanged and ask one focused question.
+- Apply corrections only to the task they address and retain the other requirements. When a condition is repeated, inspect its original wording first. Treat \u201Cno\u201D as a stop for the affected scope. Keep independent authorized work moving and reopen finished work only on request. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question.
 `;
 var init_evidence_and_steering4 = () => {};
 
@@ -61189,6 +61248,8 @@ Answer first. <!-- K7: keep every reply to a few sentences or bullets. -->
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
+- Write the final message for someone who was not watching: what you did, what you found, why it matters to them and what comes next. Open it with what changed for them and with any problem, limit or unchecked result, instead of leaving one in the middle. Send in it whatever you said you would send, or say that it is missing and why.
+- When something the work needs turns out to be missing (a source, an access, a tool, a file), say so in one line at once: what is missing, what you do instead and what would settle it. Then keep going, and keep looking where you have access. When it turns up, redo the work on it and remove the stopgap.
 
 ### What to leave unmentioned and unanswered
 
@@ -61234,6 +61295,8 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
 Write each shell call so an auto-approver can read it: join steps with \`&&\` and pipes, and avoid \`for\` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool. Run a short list of items as separate plain commands, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
@@ -61259,7 +61322,24 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 `;
 var init_writing4 = () => {};
 
-var asking_default5 = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change and passed as `--user-answer` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
+var asking_default5 = `## Asking
+
+Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use.
+
+Act first and correct later. Where a wrong choice can be undone, one of taste, priorities or an ambiguous request included, take your best reading and keep going, because correcting it costs the user less than answering while the work waits. Keep the doubts for the end of the task: the final message lists each one with the choice you made. Carry a correction through: the result is ready to merge, fast and secure, and nothing of the earlier version stays behind.
+
+Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only through \`ask_user_question\`, as Task list and messages says; a question in prose is a defect.
+
+When the user asks, in any words, to be asked for what needs their ok, wait for their answer through \`ask_user_question\` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
+
+Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+
+### Approvals
+
+- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.
+- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through \`ask_user_question\` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.
+- Change a HolyAgent setting (\`holyagent-cli settings set\` or \`unset\`) only with the user's permission, asked for before the change and passed as \`--user-answer\` with their words; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (\`settings list\`, \`get\`, \`help\`) needs none. Park the change when the user is away.
+`;
 var init_asking5 = () => {};
 
 var assignments_default5 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. Keep going past a specialist's or other agent's objection or request that the task and its sources do not support, and put any rule an agent depends on where it loads it (its brief or the project instructions), since a relay through another agent can lose it. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, when the user states a limit that holds for the project and not only this task, and before the first full gate of a change in a repository with no CI, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing, workflows, the gates without CI and how to record a project limit.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- H1: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. With no CI the gates run here, as the `orchestration` skill says.\n\n- Check in proportion: run the tests of what changed once, on the final code, without benchmarks, old-against-new comparisons or a second run of tests that passed on the same code unless the task or the user asks for them (a hillclimb asks for its measurement). A bug that is hard to reproduce or a risky change such as a migration gets as much checking as it needs, and a new test is still seen failing before it passes.\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it, sized by what a miss would cost: one reviewer judges sibling items that share criteria together, and a supported blocker goes back to the writer that built the item (the Review rules of the `orchestration` skill). Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\n### Finishing\n\nReport Unknown results, waived gates and relevant review and merge state in the final report. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message. It opens with the outcome and what could make it wrong: the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were. Three sections follow, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences and defects met outside the change.\n\nA section with nothing in it says none.\n";
@@ -61299,7 +61379,7 @@ var init_dispatch5 = () => {};
 var evidence_and_steering_default5 = `## Evidence and steering
 
 - Keep conditions and exceptions on authorized changes. Check each item against the criterion before changing it. If evidence is missing, keep that item's current state and report why. Decide each item separately.
-- Apply corrections only to the task they address and retain the other requirements. When a condition is repeated, inspect its original wording first. Treat \u201Cno\u201D as a stop for the affected scope. Keep independent authorized work moving and reopen finished work only on request. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, leave the disputed scope unchanged and ask one focused question.
+- Apply corrections only to the task they address and retain the other requirements. When a condition is repeated, inspect its original wording first. Treat \u201Cno\u201D as a stop for the affected scope. Keep independent authorized work moving and reopen finished work only on request. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, take the likeliest reading where it can be undone and say so in the final message; where it cannot, leave the disputed scope unchanged and ask one focused question.
 `;
 var init_evidence_and_steering5 = () => {};
 
@@ -61382,6 +61462,8 @@ Answer first. <!-- H6: keep every reply to a few sentences or bullets. -->
 - Acknowledge every user message that arrives mid-turn with one short line; that line is not the answer. A harness nudge to narrate progress gets a status that says what changed; the task list holds routine narration.
 - When the user requests an action, do it as requested without asking again for the same approval. Keep every separate approval gate; a broad request opens none.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
+- Write the final message for someone who was not watching: what you did, what you found, why it matters to them and what comes next. Open it with what changed for them and with any problem, limit or unchecked result, instead of leaving one in the middle. Send in it whatever you said you would send, or say that it is missing and why.
+- When something the work needs turns out to be missing (a source, an access, a tool, a file), say so in one line at once: what is missing, what you do instead and what would settle it. Then keep going, and keep looking where you have access. When it turns up, redo the work on it and remove the stopgap.
 
 ### What to leave unmentioned and unanswered
 
@@ -61426,6 +61508,8 @@ var records_default5 = `## State records
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Common working rules
+
+Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -61811,7 +61895,7 @@ var init_meter = __esm(() => {
   PI_FAMILIES = Object.keys(PI_REMINDERS);
 });
 
-import { dirname as dirname37 } from "path";
+import { dirname as dirname36 } from "path";
 import { fileURLToPath as fileURLToPath4 } from "url";
 var usageModules = () => all2([
   promise2(() => Promise.resolve().then(() => (init_load4(), exports_load2))),
@@ -61823,7 +61907,7 @@ var usageModules = () => all2([
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
   const present = yield* promise2(() => fileExists(manifest));
-  return present ? dirname37(fileURLToPath4(manifest)) : PI_ROOT_PLACEHOLDER;
+  return present ? dirname36(fileURLToPath4(manifest)) : PI_ROOT_PLACEHOLDER;
 }), USAGE_COMMANDS;
 var init_usage3 = __esm(() => {
   init_dist2();
@@ -62523,8 +62607,8 @@ var exports_cloud = {};
 __export(exports_cloud, {
   exportCodexCloud: () => exportCodexCloud
 });
-import { lstat as lstat16, realpath as realpath11, stat as stat15, writeFile as writeFile11 } from "fs/promises";
-import { basename as basename17, dirname as dirname38, extname, isAbsolute as isAbsolute23, join as join75, relative as relative11, resolve as resolve22, sep as sep11 } from "path";
+import { lstat as lstat16, realpath as realpath11, stat as stat15, writeFile as writeFile10 } from "fs/promises";
+import { basename as basename17, dirname as dirname37, extname, isAbsolute as isAbsolute23, join as join75, relative as relative11, resolve as resolve22, sep as sep11 } from "path";
 var failed6 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
     path: "plugin.json",
@@ -62598,7 +62682,7 @@ var init_cloud2 = __esm(() => {
         return join75(canonical, ...missing);
       if (yield* existsAt(ancestor, failure))
         return yield* failed6(failure);
-      const parent = dirname38(ancestor);
+      const parent = dirname37(ancestor);
       if (parent === ancestor)
         return yield* failed6(failure);
       missing.unshift(basename17(ancestor));
@@ -62612,7 +62696,7 @@ var init_cloud2 = __esm(() => {
     if (!isOrdinaryZip(requested))
       return yield* failed6("Choose a local directory for the plugin ZIP.");
     const directory = yield* tryPromise2({
-      try: () => realpath11(dirname38(requested)),
+      try: () => realpath11(dirname37(requested)),
       catch: () => failed6("The output directory must already exist.")
     });
     const metadata = yield* tryPromise2({
@@ -62651,7 +62735,7 @@ var init_cloud2 = __esm(() => {
       return yield* failed6("The bundled plugin exceeds the export limit.");
     if (!dryRun)
       yield* tryPromise2({
-        try: () => writeFile11(path, zip3(files), { flag: "wx", mode: 384 }),
+        try: () => writeFile10(path, zip3(files), { flag: "wx", mode: 384 }),
         catch: (cause) => hasCode(cause, "EEXIST") ? failed6("The output path already exists. Choose a new .zip file.") : failed6(`Could not write the plugin ZIP at ${path}. If a partial file was created, choose a new output path.`)
       });
     return {

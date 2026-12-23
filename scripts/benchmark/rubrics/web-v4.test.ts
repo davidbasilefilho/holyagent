@@ -14,9 +14,8 @@ const rubric = renderWebV4GroupRubric(GROUPS)
 const section = (id: string) => rubric.slice(rubric.indexOf(`### ${id} (`)).split("\n### ")[0] ?? ""
 
 describe("the web-v4 rubric", () => {
-  test("is the web type's first earlier rubric, scored by group, and keeps the criterion ids, order and groups", () => {
-    const [earlier] = web.earlierRubrics
-    expect(earlier?.version).toBe("web-v4")
+  test("is an earlier web rubric, scored by group, and keeps the criterion ids, order and groups", () => {
+    const earlier = web.earlierRubrics.find((candidate) => candidate.version === "web-v4")
     expect(earlier?.scoredBy).toBe("group")
     expect(earlier?.criteria).toBe(CRITERIA_V4)
     expect(earlier?.render(GROUPS)).toBe(rubric)

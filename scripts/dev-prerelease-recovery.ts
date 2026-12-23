@@ -6,6 +6,7 @@ import { $ } from "bun"
 import { Console, Data, Effect, Schema } from "effect"
 
 import { COMMIT_SHA, Comparison, isAhead, movedDevHead } from "./dev-head.ts"
+import { requestGitHub } from "./github-request.ts"
 import { readDevChannel } from "./npm-publishing.ts"
 import {
   type DevPublicationError,
@@ -245,12 +246,7 @@ const github = (token: string) => {
   const get = (path: string, missing = false) =>
     Effect.tryPromise({
       try: async (): Promise<unknown> => {
-        const response = await fetch(`https://api.github.com/repos/${repository}/${path}`, {
-          headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
-          cache: "no-store",
-          redirect: "error",
-          signal: AbortSignal.timeout(10000),
-        })
+        const response = await requestGitHub(repository, `/${path}`, { token, timeout: 10000 })
         if (missing && response.status === 404) return undefined
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         return response.json()
