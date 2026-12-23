@@ -316,21 +316,22 @@ export function SavedNotePopover({
       if (words.trim() !== "") onSave(id, words.trim())
     close()
   }
-  const subject = note !== undefined && (
-    <>
-      <Segmented
-        label="Notes here"
-        value={note.id}
-        choices={here.map(({ number, row }) => ({ value: row.id, label: String(number) }))}
-        onValueChange={(id) => {
-          const next = here.find(({ row }) => row.id === id)
-          if (next !== undefined) onOpen(next.row)
-        }}
-        className={cn(here.length < 2 && "hidden")}
-      />
-      <NoteSubject kind={kindOfNote(note)} element={note.element} quote={note.about?.quote} />
-    </>
-  )
+  const subject =
+    note === undefined ? undefined : (
+      <>
+        <Segmented
+          label="Notes here"
+          value={note.id}
+          choices={here.map(({ number, row }) => ({ value: row.id, label: String(number) }))}
+          onValueChange={(id) => {
+            const next = here.find(({ row }) => row.id === id)
+            if (next !== undefined) onOpen(next.row)
+          }}
+          className={cn(here.length < 2 && "hidden")}
+        />
+        <NoteSubject kind={kindOfNote(note)} element={note.element} quote={note.about?.quote} />
+      </>
+    )
   return (
     <Popover
       open={open && note !== undefined}
