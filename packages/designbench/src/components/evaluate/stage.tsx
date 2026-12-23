@@ -120,6 +120,7 @@ export function Stage({
   width,
   insets,
   stacked = false,
+  bare = false,
   onScale,
 }: {
   readonly panes: ReadonlyArray<Pane>
@@ -127,6 +128,8 @@ export function Stage({
   readonly insets: Insets
   /** Stack the designs instead of setting them side by side, for a room that is narrow. */
   readonly stacked?: boolean
+  /** Draw the design with no corners and no shadow, for one that takes the whole window. */
+  readonly bare?: boolean
   /** Called with the scale the designs are drawn at, each time it changes. */
   readonly onScale?: (scale: number) => void
 }) {
@@ -185,8 +188,10 @@ export function Stage({
             <div
               className={cn(
                 "absolute top-0 left-0 origin-top-left overflow-hidden rounded-[10px] bg-white shadow-panel transition-transform duration-[var(--dur-3)] ease-[var(--ease-out)]",
+                bare && "rounded-none shadow-none transition-none",
                 room.width === 0 && "opacity-0",
               )}
+              data-design={pane.hidden === true ? undefined : pane.id}
               style={{
                 width: `${width}px`,
                 height: `${height}px`,

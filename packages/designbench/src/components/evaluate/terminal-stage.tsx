@@ -235,13 +235,16 @@ export function TerminalStage({
   )
 }
 
+/** Which terminals the stage shows: the one being evaluated, the baseline, or both in halves. */
+export type TerminalView = "evaluated" | "baseline" | "both"
+
 /**
- * The terminal vision being evaluated and, on demand, the baseline's beside it: the two share the
- * room the panel leaves in halves, each at the same size. Only the first takes notes; the baseline
- * is looked at.
+ * The terminal vision being evaluated and, on demand, the baseline's beside it or in its place: two
+ * share the room the panel leaves in halves, each at the same size. Only the first takes notes; the
+ * baseline is looked at.
  */
 export function TerminalStages({
-  comparing,
+  view,
   insets,
   baselineUrl,
   baselineTitle,
@@ -249,7 +252,7 @@ export function TerminalStages({
   heading,
   ...first
 }: {
-  readonly comparing: boolean
+  readonly view: TerminalView
   readonly insets: Insets
   readonly baselineUrl: string | undefined
   readonly baselineTitle: string
@@ -267,10 +270,13 @@ export function TerminalStages({
   readonly onPin: (id: string, at: Anchor) => void
 }) {
   // The room beside the panel, shared in halves while the baseline is open.
+  const comparing = view === "both"
   const half = `calc((100% - ${insets.right}px) / 2)`
   return (
     <>
-      <div className="absolute inset-y-0 left-0" style={{ width: comparing ? half : "100%" }}>
+      <div
+        className={cn("absolute inset-y-0 left-0", view === "baseline" && "invisible")}
+        style={{ width: comparing ? half : "100%" }}>
         <TerminalStage
           {...first}
           insets={comparing ? { ...insets, right: BETWEEN_TERMINALS } : insets}
@@ -278,22 +284,20 @@ export function TerminalStages({
         />
       </div>
       <div
-        className={
-          comparing ? "absolute inset-y-0 right-0" : "invisible absolute inset-y-0 right-0"
-        }
-        style={{ left: half }}>
+        className={cn("absolute inset-y-0 right-0", view === "evaluated" && "invisible")}
+        style={{ left: view === "baseline" ? 0 : half }}>
         <TerminalStage
-          url={comparing ? baselineUrl : undefined}
+          url={view === "evaluated" ? undefined : baselineUrl}
           cols={first.cols}
           rows={first.rows}
           title={baselineTitle}
-          insets={{ ...insets, left: BETWEEN_TERMINALS }}
+          insets={comparing ? { ...insets, left: BETWEEN_TERMINALS } : insets}
           marks={[]}
           draft={undefined}
           annotating={false}
           onPick={() => undefined}
           onPin={() => undefined}
-          heading={baselineHeading}
+          heading={comparing ? baselineHeading : undefined}
         />
       </div>
     </>

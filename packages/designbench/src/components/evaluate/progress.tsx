@@ -45,11 +45,14 @@ export function ProgressSheet({
   entries,
   next,
   onGo,
+  className,
 }: {
   readonly round: string
   readonly entries: ReadonlyArray<VisionEntry>
   readonly next: VisionEntry | undefined
   readonly onGo: (condition: Condition, vision: number) => void
+  /** Classes of the button that opens the sheet. */
+  readonly className?: string
 }) {
   const scored = (condition: Condition) =>
     entries
@@ -65,7 +68,10 @@ export function ProgressSheet({
         <button
           type="button"
           aria-label={`Progress, ${total} of ${all} groups scored`}
-          className="press inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 max-sm:px-2 text-[0.875rem] font-semibold text-ink hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-ink/10">
+          className={cn(
+            "press inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 max-sm:px-2 text-[0.875rem] font-semibold text-ink hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-ink/10",
+            className,
+          )}>
           <ProgressRing share={total / all} />
           <span className="max-lg:sr-only">Progress</span>
         </button>

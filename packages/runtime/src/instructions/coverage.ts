@@ -1335,6 +1335,10 @@ const webDesign = (family: Family): Record<string, Coverage> => {
       section,
       phrase: "the work also fills the viewport's height",
     },
+    "R-WEB-DESKTOP-LAYOUT": {
+      section: "skills/web-design/SKILL.md",
+      phrase: "Give the desktop a layout of its own",
+    },
     "R-WEB-SYSTEM-CHARACTER": {
       section,
       phrase: "Judge the design system on its quality as well as its consistency",
