@@ -142,7 +142,8 @@ body {
   font-feature-settings: "ss01";
 }
 
-:focus-visible {
+/* A stretched link's row draws the ring, so the link inside it draws none of its own. */
+:focus-visible:not([data-stretch]) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

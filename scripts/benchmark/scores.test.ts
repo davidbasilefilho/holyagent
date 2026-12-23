@@ -521,6 +521,20 @@ describe("the criterion groups a person scores", () => {
     expect(vision && criterionScore(vision, "brief-fit")).toBeUndefined()
   })
 
+  test("share a person's note, which a judge must put under one of them", async () => {
+    const note = { element: "Toolbar", criterion: "all", note: "Too close to the edge" }
+    const withNote = (id: string, kind: string) => {
+      const run = aRun("A", 600)
+      const visions = run.visions.map((vision) => ({ ...vision, elementNotes: [note] }))
+      return anEvaluation({ evaluator: { kind, id }, runs: [{ ...run, visions }] })
+    }
+    const evaluation = await decoded(withNote("ana", "human"))
+    expect(evaluation.runs[0]?.visions[0]?.elementNotes[0]?.criterion).toBe("all")
+    expect((await failure(decode(withNote("j", "judge")))).message).toContain(
+      "counts for every group",
+    )
+  })
+
   test("still decode in an older person's file that holds all five", async () => {
     const evaluation = await decoded(groupedEvaluation())
     const vision = evaluation.runs[0]?.visions[0]
