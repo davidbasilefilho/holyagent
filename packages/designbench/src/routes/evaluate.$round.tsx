@@ -34,7 +34,7 @@ import { Stage, useFrame } from "../components/evaluate/stage.tsx"
 import type { Pane } from "../components/evaluate/stage.tsx"
 import { StarRating, starWords } from "../components/evaluate/stars.tsx"
 import { TerminalStages } from "../components/evaluate/terminal-stage.tsx"
-import type { Area } from "../components/evaluate/terminal-stage.tsx"
+import type { FramePick } from "../components/evaluate/terminal-stage.tsx"
 import { StatusLabel, VisionPicker } from "../components/evaluate/visions.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import { SizePicker } from "../components/round/captures.tsx"
@@ -504,12 +504,11 @@ function EvaluatePage() {
             draft={noteOpen ? draft?.pick.region : undefined}
             annotating={annotating}
             onPin={openPin}
-            onArea={(area: Area, at) =>
+            onPick={(pick: FramePick, at) =>
               beginNote(
                 {
-                  kind: "area",
-                  element: area.element,
-                  region: area.region,
+                  ...pick,
+                  kind: pick.region === undefined ? "page" : "area",
                   anchor: { x: 0, y: 0 },
                 },
                 pointAnchor(at.x, at.y),
