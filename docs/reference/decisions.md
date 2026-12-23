@@ -372,7 +372,7 @@ You can take one guide without the plugin, which would make the root your main a
 | ----------- | --------------------------------------------------------------------------- |
 | `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server` |
 | `iteration` | `hillclimb`                                                                 |
-| `delivery`  | `babysit`, `user-busy`, `version-control`                                   |
+| `delivery`  | `babysit`, `version-control`                                                |
 | `prompting` | `instruction-writing`                                                       |
 
 A plugin for each skill would mean five installs for design work. One for all would load every description into your session. Pi has one package with all ten, because a package cannot be split by theme there. `state-mode` stays inside, because it is about HolyAgent's own records.

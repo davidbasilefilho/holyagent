@@ -1722,30 +1722,6 @@ const REVISED: Readonly<
       section: "skills/version-control/SKILL.md",
       phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
     },
-    "R-BUSY-DENIAL": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "Never reach a denial, or an action the user's rules refuse, another way",
-    },
-    "R-BUSY-ENTRY": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "you will ask every pending question when they say they are back or no longer busy",
-    },
-    "R-BUSY-PARK": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "call no tool that opens an approval prompt",
-    },
-    "R-BUSY-RECORD": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "Put each default, parked action and blocker in the task list as it happens",
-    },
-    "R-BUSY-RETURN": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "ask every parked question through",
-    },
-    "R-BUSY-SETTLE": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "Settle a decision you would have asked on the recommended default",
-    },
     "R-DECIDE": { section: "root/task-list.md", phrase: "select:AskUserQuestion" },
     "R-DELEGATE": {
       section: "root/delegating.md",
@@ -1838,30 +1814,6 @@ const REVISED: Readonly<
       section: "skills/version-control/SKILL.md",
       phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
     },
-    "R-BUSY-DENIAL": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "Never reach a denial, or an action the user's rules refuse, another way",
-    },
-    "R-BUSY-ENTRY": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "you will ask every pending question when they say they are back or no longer busy",
-    },
-    "R-BUSY-PARK": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "call no tool that opens an approval prompt",
-    },
-    "R-BUSY-RECORD": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "Put each default, parked action and blocker in the task list as it happens",
-    },
-    "R-BUSY-RETURN": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "ask every parked question through",
-    },
-    "R-BUSY-SETTLE": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "Settle a decision you would have asked on the recommended default",
-    },
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
       section: "root/delegating.md",
@@ -1943,30 +1895,6 @@ const REVISED: Readonly<
     "R-BRANCH-NAMING": {
       section: "skills/version-control/SKILL.md",
       phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
-    },
-    "R-BUSY-DENIAL": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "Never reach a denial, or an action the user's rules refuse, another way",
-    },
-    "R-BUSY-ENTRY": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "you will ask every pending question when they say they are back or no longer busy",
-    },
-    "R-BUSY-PARK": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "call no tool that opens an approval prompt",
-    },
-    "R-BUSY-RECORD": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "Put each default, parked action and blocker in the task list as it happens",
-    },
-    "R-BUSY-RETURN": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "ask every parked question through",
-    },
-    "R-BUSY-SETTLE": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "Settle a decision you would have asked on the recommended default",
     },
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
@@ -2054,30 +1982,6 @@ const REVISED: Readonly<
       section: "skills/version-control/SKILL.md",
       phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
     },
-    "R-BUSY-DENIAL": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "Never reach a denial, or an action the user's rules refuse, another way",
-    },
-    "R-BUSY-ENTRY": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "you will ask every pending question when they say they are back or no longer busy",
-    },
-    "R-BUSY-PARK": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "call no tool that opens an approval prompt",
-    },
-    "R-BUSY-RECORD": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "Put each default, parked action and blocker in the task list as it happens",
-    },
-    "R-BUSY-RETURN": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "ask every parked question through",
-    },
-    "R-BUSY-SETTLE": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "Settle a decision you would have asked on the recommended default",
-    },
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
     "R-DELEGATE": {
       section: "root/delegating.md",
@@ -2149,10 +2053,10 @@ const REVISED: Readonly<
 }
 
 /**
- * The standalone copies of the dev-server, user-busy, version-control and instruction-writing
- * skills, by family. The first three read the same in every family; the writing guidance names the
- * host's own settings in the words of each family's text. Their text is marked standalone-only in
- * the family's source, so the source file carries it and the HolyAgent plugin copy does not.
+ * The standalone copies of the dev-server, version-control and instruction-writing skills, by
+ * family. The first two read the same in every family; the writing guidance names the host's own
+ * settings in the words of each family's text. Their text is marked standalone-only in the family's
+ * source, so the source file carries it and the HolyAgent plugin copy does not.
  */
 const standaloneSkills = (family: string, writing: string): Record<string, Coverage> => {
   const source = (skill: string): string =>
@@ -2162,7 +2066,6 @@ const standaloneSkills = (family: string, writing: string): Record<string, Cover
       carriedBy: source("dev-server"),
       phrase: "Capture and inspect from that target, and tell anyone else who inspects the work",
     },
-    "R-BUSY-STANDALONE": { carriedBy: source("user-busy"), phrase: "The host's and the user's" },
     "R-VCS-STANDALONE": {
       carriedBy: source("version-control"),
       phrase: "merge-ready as the `babysit` skill defines it",
@@ -2763,10 +2666,6 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-ASK": {
       section: "skills/asking-questions/SKILL.md",
       phrase: "Put independent decisions in one AskUserQuestion call",
-    },
-    "R-BUSY-RETURN": {
-      section: "skills/user-busy/SKILL.md",
-      phrase: "independent decisions together",
     },
     "R-OPEN-INTENTS": {
       section: "root/recover-work.md",

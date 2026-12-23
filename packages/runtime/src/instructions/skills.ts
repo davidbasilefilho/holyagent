@@ -362,7 +362,7 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
   {
     name: "delivery",
     description:
-      "Deliver a change and work while the user is away: branch, commit, push and write the pull request (version-control), take a finished change through its pull request, CI and review to a verified merge (babysit), and keep authorized work moving without questions when the user is busy (user-busy).",
+      "Deliver a change: branch, commit, push and write the pull request (version-control), and take a finished change through its pull request, CI and review to a verified merge (babysit).",
   },
   {
     name: "prompting",
@@ -443,12 +443,6 @@ export const OWNED_SKILLS: ReadonlyArray<{
   {
     name: "state-mode",
     when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
-    roles: [],
-  },
-  {
-    name: "user-busy",
-    standalone: "delivery",
-    when: "the user is away, busy or says not to ask",
     roles: [],
   },
   {
@@ -569,7 +563,7 @@ export const checkStandaloneSkills = (
 
 /**
  * The standalone skills whose work leaves text that people read: an interface, a commit, a pull
- * request, a report or an instruction. `dev-server` and `user-busy` write none.
+ * request, a report or an instruction. `dev-server` writes none.
  */
 export const WRITING_SKILLS: ReadonlyArray<string> = [
   ...DESIGN_SKILLS,

@@ -40,7 +40,7 @@ const ROOT_INTERNAL = ["asking-questions", "catch-up", "methods", "orchestration
 const CATEGORIES = {
   design: ["dev-server", "web-design", "mobile-design", "desktop-design", "tui-design"],
   iteration: ["hillclimb"],
-  delivery: ["babysit", "user-busy", "version-control"],
+  delivery: ["babysit", "version-control"],
   prompting: ["instruction-writing"],
 }
 
@@ -235,7 +235,6 @@ describe("standaloneSkillFiles", () => {
     for (const [skill, holyagentOnly, standaloneOnly] of [
       ["babysit", "persisted Intent", "pull request description or a handoff note"],
       ["dev-server", "Worker.operations", "Start the target in the background per the record"],
-      ["user-busy", "AskUserQuestion", "The host's and the user's rules"],
       ["version-control", "holyagent-cli state sync", "the repository's merge method, else squash"],
       ["instruction-writing", "the route", "the host's effort setting"],
     ] as const) {
