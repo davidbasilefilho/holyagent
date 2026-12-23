@@ -350,7 +350,11 @@ One line in the setup script is enough: `(cd ~ && bunx --bun holyagent@latest se
 
 ### CI runs on Windows
 
-Native Windows was tested only by hand. A `windows` job now runs on every pull request. It runs `mise run test:os`, the tests whose result depends on the system, as macOS does. The full suite runs once, in `check`.
+Native Windows was tested only by hand. A `windows` job now runs on every pull request. It runs `mise run test:os`, the tests whose result depends on the system, as macOS does. The full suite runs once, on Linux.
+
+### The tests of a pull request run in parts
+
+A pull request waited seven to ten minutes for one job on Linux and one on Windows. The suite now runs in four parts on Linux and three on Windows, on standard runners, and `check` and `windows` only report whether every part passed. The branch rules therefore name the same two checks as before. Tests of the command line also stopped starting a process for each call: two files took 330 seconds and now take under 50.
 
 ## Skills and instructions
 
