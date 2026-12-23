@@ -132,7 +132,7 @@ describe("the expression evaluator", () => {
 const read = (file: string) => readFileSync(join(import.meta.dir, "..", file), "utf8")
 const validation = Bun.YAML.parse(read(".github/workflows/validation.yml")) as {
   concurrency: { group: string }
-  jobs: Record<string, { if?: string; needs?: string }>
+  jobs: Record<string, { if?: string; needs?: string | string[] }>
 }
 
 const REPOSITORY = "owner/repo"
@@ -195,11 +195,12 @@ const running = (scenario: Scenario): string[] => {
     },
   }
   for (const id of Object.keys(validation.jobs).filter((name) => name !== "reuse"))
-    if (decide(id, validation.jobs[id]?.needs === "reuse" ? needs : undefined)) ran.add(id)
+    if (decide(id, [validation.jobs[id]?.needs].flat().includes("reuse") ? needs : undefined))
+      ran.add(id)
   return [...ran].sort()
 }
 
-const FULL = ["check", "installers", "macos", "windows"]
+const FULL = ["check", "installers", "macos", "static", "tests", "windows", "windows-tests"]
 
 describe("which jobs run", () => {
   test.each(["opened", "synchronize", "reopened"])(

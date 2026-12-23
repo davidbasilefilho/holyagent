@@ -174,6 +174,7 @@ const GITHUB = "https://github.com"
 
 /** The mise tools whose releases are tags of a GitHub repository. */
 export const MISE_SOURCES: Record<string, { repository: string; prefix: string }> = {
+  arbitre: { repository: "jdx/arbitre", prefix: "v" },
   bun: { repository: "oven-sh/bun", prefix: "bun-v" },
   hk: { repository: "jdx/hk", prefix: "v" },
 }

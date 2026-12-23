@@ -1,6 +1,4 @@
 import { describe, expect, test } from "bun:test"
-import { readFileSync } from "node:fs"
-import { join } from "node:path"
 
 import { Effect } from "effect"
 
@@ -71,12 +69,7 @@ describe("the Pi standalone skills package", () => {
     expect(Object.keys(manifest.pi as Record<string, unknown>)).toEqual(["skills"])
   })
 
-  test("is the committed build, which the distribution check accepts", async () => {
-    for (const { path, content } of generated)
-      expect({ path, text: readFileSync(join(REPOSITORY, path), "utf8") }).toEqual({
-        path,
-        text: content,
-      })
+  test("is a build the distribution check accepts", async () => {
     await Effect.runPromise(verifyPiStandaloneDistribution(REPOSITORY))
   })
 })

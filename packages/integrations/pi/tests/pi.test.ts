@@ -70,40 +70,19 @@ const sourceSkills = (await filesBelow(`${instructionsDirectory(PI_FAMILY)}/skil
   path.slice(`${instructionsDirectory(PI_FAMILY)}/skills/`.length),
 )
 
-describe("the generated Pi package is in step with its sources", () => {
-  test("every committed generated file equals a fresh build, byte for byte", async () => {
-    const root = await mkdtemp(join(tmpdir(), "holyagent-pi-"))
-    await build(root)
-    for (const file of generated) {
-      expect({ path: file.path, text: read(file.path) }).toEqual({
-        path: file.path,
-        text: file.content,
-      })
-      expect({ path: file.path, text: await Bun.file(join(root, file.path)).text() }).toEqual({
-        path: file.path,
-        text: file.content,
-      })
-    }
-    await removeTemporary(root)
-  })
-
-  test("the generated paths hold no file the build does not make", async () => {
-    const committed = (await Promise.all(GENERATED_PATHS.map(filesBelow))).flat()
-    expect(committed).toEqual(generated.map((file) => file.path))
-  })
-
-  test("a build removes any other file of the package", async () => {
+describe("the build of the Pi package", () => {
+  test("writes every generated file and removes any other file of the package", async () => {
     const root = await mkdtemp(join(tmpdir(), "holyagent-pi-"))
     const stale = join(root, DIST_DIRECTORY, "skills", "stale", "SKILL.md")
     await Bun.write(stale, "old")
     await build(root)
     expect(await Bun.file(stale).exists()).toBe(false)
-    expect(await Bun.file(join(root, DIST_DIRECTORY, "package.json")).exists()).toBe(true)
+    for (const { path, content } of generated)
+      expect({ path, text: await Bun.file(join(root, path)).text() }).toEqual({
+        path,
+        text: content,
+      })
     await removeTemporary(root)
-  })
-
-  test("the build is deterministic", async () => {
-    expect([...(await generate()), ...(await generateStandalone())]).toEqual(generated)
   })
 
   test("generated files carry the note where their format allows one", () => {

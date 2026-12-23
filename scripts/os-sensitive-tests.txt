@@ -58,8 +58,9 @@ packages/core/src/state/migration-worktrees.test.ts
 packages/core/tests/revocation.test.ts
 packages/runtime/tests/state-hook-locks.test.ts
 packages/integrations/claude/tests/hook-locks.test.ts
-# The rest of hooks.test.ts (about 160 s on Linux) is hook logic that does not depend on the OS.
-packages/integrations/claude/tests/hooks.test.ts :: the hooks as the host runs them|marker folder
+# The rest of these two files is hook logic that does not depend on the OS.
+packages/integrations/claude/tests/hooks.test.ts :: the hooks as the host runs them
+packages/integrations/claude/tests/hooks-session.test.ts :: marker folder
 packages/runtime/tests/state-branch.test.ts
 packages/runtime/tests/state-mode.test.ts
 packages/runtime/tests/operational-ownership.test.ts

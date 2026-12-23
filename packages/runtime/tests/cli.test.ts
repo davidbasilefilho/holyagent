@@ -21,6 +21,9 @@ import { parseArgs, readFlags } from "../src/cli/args.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { workflowRefusal } from "../src/cli/workflow-check.ts"
+import { cliBundle } from "./run-cli.ts"
+
+const BUNDLE = await cliBundle()
 
 // A test that makes a repository and a state worktree runs a dozen git processes, and process
 // creation on Windows is slow enough on the CI runner (2.7 seconds for one such test, a stall of 5
@@ -1591,8 +1594,6 @@ describe("failures", () => {
 })
 
 describe("process", () => {
-  const main = join(import.meta.dir, "..", "src", "cli", "main.ts")
-
   test("the state lives in the shared state worktree, and the entry point sets the exit code", async () => {
     await $`git init -q -b main`.cwd(project).quiet()
     await $`git config holyagent.stateMode branch`.cwd(project).quiet()
@@ -1602,7 +1603,7 @@ describe("process", () => {
     const inner = join(project, "packages", "app")
     await mkdir(inner, { recursive: true })
 
-    const created = await $`bun ${main} intent create < ${new Response('{"objective":"Parse"}')}`
+    const created = await $`bun ${BUNDLE} intent create < ${new Response('{"objective":"Parse"}')}`
       .cwd(inner)
       .env({ ...process.env, HOME: home })
       .quiet()
@@ -1624,10 +1625,10 @@ describe("process", () => {
     )
     expect((await stat(join(worktree ?? "", ".holyagent", "intents"))).isDirectory()).toBe(true)
 
-    const unknown = await $`bun ${main} bogus`.cwd(inner).quiet().nothrow()
+    const unknown = await $`bun ${BUNDLE} bogus`.cwd(inner).quiet().nothrow()
     expect(unknown.exitCode).toBe(2)
     expect(unknown.stderr.toString()).toStartWith("error: Usage:")
-    expect((await $`bun ${main} --version`.quiet()).text()).toMatch(/^\d+\.\d+\.\d+(?:-\d+)?\n$/)
+    expect((await $`bun ${BUNDLE} --version`.quiet()).text()).toMatch(/^\d+\.\d+\.\d+(?:-\d+)?\n$/)
   })
 })
 
