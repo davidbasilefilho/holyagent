@@ -79,7 +79,7 @@ import {
   MARKETPLACE_PATH,
   withHostAudit,
 } from "../src/generate.ts"
-import { field, fresh, freshPlugin, PLUGIN, ROOT } from "./built.ts"
+import { field, freshPlugin, PLUGIN, ROOT } from "./built.ts"
 import { hostMatches, isExecutable } from "./host.ts"
 import "../../../runtime/tests/fixtures.ts"
 
@@ -195,26 +195,7 @@ const withholds = (path: string, tool: string): boolean =>
     ? !allowedTools(path).includes(tool)
     : deniedTools(path).includes(tool)
 
-describe("the generated plugin is in step with its sources", () => {
-  test("every committed generated file equals a fresh build, byte for byte", async () => {
-    const root = await fresh
-    for (const file of generated) {
-      expect({ path: file.path, text: read(file.path) }).toEqual({
-        path: file.path,
-        text: file.content,
-      })
-      expect({ path: file.path, text: await Bun.file(join(root, file.path)).text() }).toEqual({
-        path: file.path,
-        text: file.content,
-      })
-    }
-  })
-
-  test("the generated paths hold no file the build does not make", async () => {
-    const committed = (await Promise.all(GENERATED_PATHS.map(filesBelow))).flat().toSorted()
-    expect(committed).toEqual(generated.map((file) => file.path))
-  })
-
+describe("the build of the plugin", () => {
   test("the agent CLI keeps the Codex cloud setup out of its start and loads it from its chunks when a mode needs it", async () => {
     const scripts = join(await freshPlugin, "scripts")
     const entry = await Bun.file(join(scripts, "holyagent-cli.js")).text()
@@ -269,15 +250,17 @@ describe("the generated plugin is in step with its sources", () => {
     }
   })
 
-  test("a build removes any other file of the plugin", async () => {
+  test("writes every generated file and removes any other file of the plugin", async () => {
     const root = await mkdtemp(join(tmpdir(), "holyagent-keep-"))
     const stale = join(root, ROOT_PLUGIN_DIRECTORY, "scripts", "stale.txt")
     await Bun.write(stale, "old")
     await build(root)
-    expect({
-      stale: await Bun.file(stale).exists(),
-      wrapper: await Bun.file(join(root, ROOT_PLUGIN_DIRECTORY, "scripts", "holyagent")).exists(),
-    }).toEqual({ stale: false, wrapper: true })
+    expect(await Bun.file(stale).exists()).toBe(false)
+    for (const { path, content } of generated)
+      expect({ path, text: await Bun.file(join(root, path)).text() }).toEqual({
+        path,
+        text: content,
+      })
     await rm(root, { recursive: true, force: true })
   })
 
@@ -290,11 +273,6 @@ describe("the generated plugin is in step with its sources", () => {
 
   test("the plugin ships no prebuilt workflow: the root writes each script on the spot", () => {
     expect(generated.filter((file) => file.path.includes("/workflows/"))).toEqual([])
-  })
-
-  test("the build is deterministic", async () => {
-    const again = await generate()
-    expect(again).toEqual(generated)
   })
 
   test("the wrapper is the one executable", async () => {

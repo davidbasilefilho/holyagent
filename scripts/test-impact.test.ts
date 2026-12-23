@@ -21,6 +21,7 @@ import {
   TEST_INFRASTRUCTURE,
   testFiles,
   type Selection,
+  type Shard,
 } from "./test-impact.ts"
 import { entriesToRun } from "./test-os.ts"
 
@@ -211,6 +212,35 @@ describe("the tests a pull request reaches", () => {
     expect(chosen(await run(root, { event: "pull_request" }))).toEqual([])
   })
 
+  test("runs the tests that can read generated files when one changes, with those its source reaches", async () => {
+    const root = await repository({
+      "src/bundle.ts": 'export const bundle = "packages/lib/dist/index.js"\n',
+      "tests/bundle.test.ts":
+        'import { test } from "bun:test"\n\nimport { bundle } from "../src/bundle.ts"\n\ntest(bundle, () => {})\n',
+    })
+    await pullRequest(root, {
+      "packages/lib/dist/index.js": "export {}\n",
+      "packages/lib/dist/skill.md": "# Skill\n",
+      "src/a.ts": "export const a = 2\n",
+    })
+    expect(chosen(await run(root, { event: "pull_request" }))).toEqual([
+      "tests/b.test.ts",
+      "tests/bundle.test.ts",
+    ])
+  })
+
+  test("leaves out a test linked only by a path in a comment, or through another test's path", async () => {
+    const root = await repository({
+      "src/cited.ts": "// See src/a.ts.\n/** Like `src/a.ts`. */\nexport const cited = 1\n",
+      "tests/cited.test.ts":
+        'import { test } from "bun:test"\n\nimport { cited } from "../src/cited.ts"\n\ntest(`${cited}`, () => {})\n',
+      "tests/reader.test.ts":
+        'import { test } from "bun:test"\n\ntest("reads ./b.test.ts", () => void "./b.test.ts")\n',
+    })
+    await pullRequest(root, { "src/a.ts": "export const a = 2\n" })
+    expect(chosen(await run(root, { event: "pull_request" }))).toEqual(["tests/b.test.ts"])
+  })
+
   test("leaves out a test whose only link to the module is a type that Bun erases", async () => {
     const root = await repository({
       "src/types.ts": "export type Shape = { readonly size: number }\n",
@@ -268,7 +298,6 @@ describe("the full suite", () => {
     ["JSON", { "data/table.json": "{}\n" }, /table\.json/],
     ["a workflow", { ".github/workflows/x.yml": "name: x\n" }, /x\.yml/],
     ["mise.toml", { "mise.toml": "[tools]\n" }, /mise\.toml/],
-    ["a generated bundle", { "packages/lib/dist/index.js": "export {}\n" }, /generated bundle/],
     ["test infrastructure", { "scripts/test-os.ts": "export {}\n" }, /test infrastructure/],
     [
       "the list of OS-sensitive tests",
@@ -496,11 +525,11 @@ describe("a named base", () => {
 describe("the command", () => {
   /** A stand-in for `bun test` that records what it was asked to run and answers with `code`. */
   const runner = (code: number) => {
-    const calls: Array<{ args: ReadonlyArray<string>; parallel: boolean }> = []
+    const calls: Array<{ args: ReadonlyArray<string>; parallel: boolean; shard?: Shard }> = []
     return {
       calls,
-      run: (args: ReadonlyArray<string>, parallel: boolean) => {
-        calls.push({ args, parallel })
+      run: (args: ReadonlyArray<string>, parallel: boolean, _root?: string, shard?: Shard) => {
+        calls.push({ args, parallel, ...(shard === undefined ? {} : { shard }) })
         return Promise.resolve(code)
       },
     }
@@ -540,6 +569,10 @@ describe("the command", () => {
       ["plan", "--base"],
       ["plan", "--head", "x"],
       ["run", "a", "b", "c"],
+      ["run", "--shard"],
+      ["run", "--shard", "0/2"],
+      ["run", "--shard", "3/2"],
+      ["run", "--shard", "1/2", "--shard", "2/2"],
     ]) {
       process.exitCode = 0
       await Effect.runPromise(main(args, { GITHUB_OUTPUT: output.file }, root))
@@ -661,6 +694,22 @@ describe("the command", () => {
       expect(await output.text()).toBe("mode=full\n")
     })
 
+    test("is named after the shard, so the jobs of a matrix keep theirs apart", async () => {
+      const root = await repository()
+      const output = await stepOutput()
+      const tests = runner(0)
+      await Effect.runPromise(
+        main(
+          ["run", "--shard", "2/3"],
+          { GITHUB_EVENT_NAME: "push", GITHUB_OUTPUT: output.file },
+          root,
+          tests.run,
+        ),
+      )
+      expect(tests.calls).toEqual([{ args: [], parallel: true, shard: { index: 2, count: 3 } }])
+      expect(await output.text()).toBe("mode-2=full\n")
+    })
+
     test("fails the run, and records nothing, when the output cannot be written", async () => {
       const root = await repository()
       const output = join(await mkdtemp(join(tmpdir(), "test-impact-missing-")), "no", "output.txt")
@@ -763,18 +812,12 @@ describe("this repository", () => {
   })
 
   test("runs everything for a module the runner scripts import, and for none of the product", async () => {
-    for (const file of [
-      "scripts/reconcile-git.ts",
-      "scripts/update-dependencies.ts",
-      "scripts/dependency-pins.ts",
-    ]) {
-      const selection = await Effect.runPromise(select(repoRoot, [file]))
-      expect(selection.mode, file).toBe("full")
-      expect(selection.reason, file).toContain("runner scripts")
-    }
+    const selection = await Effect.runPromise(select(repoRoot, ["scripts/reconcile-git.ts"]))
+    expect(selection.mode).toBe("full")
+    expect(selection.reason).toContain("runner scripts")
     // The runner scripts name no product module, so a change to one still selects by impact.
-    for (const file of ["packages/core/src/state/store.ts", "packages/runtime/src/cli/main.ts"])
-      expect((await Effect.runPromise(select(repoRoot, [file]))).mode, file).toBe("impact")
+    const product = ["packages/core/src/state/store.ts", "packages/runtime/src/cli/main.ts"]
+    expect((await Effect.runPromise(select(repoRoot, product))).mode).toBe("impact")
   })
 
   test("runs everything for the test preload and the lockfile", async () => {

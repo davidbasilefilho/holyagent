@@ -13,6 +13,12 @@ hooks {
           argv = List("bun", "x", "--no-install", "mise", "run", "lint:fix", "--", "--no-error-on-unmatched-pattern", "--", "{{files}}")
         }
       }
+      ["workflows"] {
+        glob = List(".github/**/*.yml", ".github/**/*.yaml")
+        check = new Command {
+          argv = List("bun", "x", "--no-install", "mise", "run", "lint:workflows")
+        }
+      }
       ["format"] {
         depends = "lint"
         batch = true

@@ -9,6 +9,9 @@ import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
+import { cliBundle } from "./run-cli.ts"
+
+const BUNDLE = await cliBundle()
 
 let base: string
 let leases: string
@@ -183,7 +186,6 @@ describe("lease run", () => {
 })
 
 describe("lease run when a signal ends it", () => {
-  const MAIN = join(import.meta.dir, "..", "src", "cli", "main.ts")
   /**
    * Whether the process still runs. A signal-0 probe also succeeds on a zombie, a process that has
    * ended but that no parent has reaped yet; an orphaned grandchild waits for its new parent to
@@ -219,7 +221,7 @@ describe("lease run when a signal ends it", () => {
 
   /** Starts the CLI as a process that runs `command` under a lease of its own. */
   const spawnCli = (command: ReadonlyArray<string>) =>
-    Bun.spawn([process.execPath, MAIN, "lease", "run", "--", ...command], {
+    Bun.spawn([process.execPath, BUNDLE, "lease", "run", "--", ...command], {
       cwd: base,
       // The suite itself runs under `lease run` (mise's test task), so the inherited marker of the
       // outer lease is dropped: this process must take a lease of its own.

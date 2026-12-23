@@ -2,7 +2,14 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { bunTest, plan, planOptions, printable, type Selection } from "./test-impact.ts"
+import {
+  bunTest,
+  parseRunOptions,
+  plan,
+  planOptions,
+  printable,
+  type Selection,
+} from "./test-impact.ts"
 
 const repoRoot = join(import.meta.dir, "..")
 
@@ -46,21 +53,23 @@ export const entriesToRun = (
 /**
  * Run the whole files in one `bun test` and each file with a name pattern in its own, so the
  * pattern selects tests in that file only. Every run happens even when an earlier one fails, and
- * the exit code is the first failure. A pull request run, or `--base <ref>`, runs only the entries
- * the change can affect (`scripts/test-impact.ts`); every other run covers the whole list.
+ * the exit code is the first failure. `--shard <i>/<n>` runs one part of the list. A pull request
+ * run, or `--base <ref>`, runs only the entries the change can affect (`scripts/test-impact.ts`);
+ * every other run covers the whole list.
  */
 const main = async (args: ReadonlyArray<string>): Promise<number> => {
-  const [flag, ref, ...rest] = args
-  if (args.length > 0 && (flag !== "--base" || ref === undefined || rest.length > 0)) {
-    console.error('Expected no argument or "--base <ref>"')
+  const options = parseRunOptions(args)
+  if (options === undefined) {
+    console.error('Expected at most "--base <ref>" and "--shard <i>/<n>"')
     return 1
   }
+  const { base, shard } = options
   const listed = parseOsSensitiveList(await Bun.file(OS_SENSITIVE_LIST).text())
   if (listed.length === 0) {
     console.error(`${OS_SENSITIVE_LIST} lists no test files`)
     return 1
   }
-  const selection = await Effect.runPromise(plan(repoRoot, planOptions(process.env, ref)))
+  const selection = await Effect.runPromise(plan(repoRoot, planOptions(process.env, base)))
   const entries = entriesToRun(listed, selection)
   console.log(
     printable(
@@ -82,11 +91,14 @@ const main = async (args: ReadonlyArray<string>): Promise<number> => {
             whole.map(({ file }) => `./${file}`),
             true,
             repoRoot,
+            shard,
           ),
         ]
-  for (const { file, pattern } of entries)
-    if (pattern !== undefined)
-      codes.push(await bunTest([`./${file}`, "-t", pattern], false, repoRoot))
+  // An entry with a pattern is a run of its own, which only the last shard makes.
+  if (shard === undefined || shard.index === shard.count)
+    for (const { file, pattern } of entries)
+      if (pattern !== undefined)
+        codes.push(await bunTest([`./${file}`, "-t", pattern], false, repoRoot))
   return codes.find((code) => code !== 0) ?? 0
 }
 

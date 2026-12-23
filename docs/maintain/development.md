@@ -38,10 +38,11 @@ A development install also sets up the [Git hooks](#git-hooks), through `bun scr
 
 | Task                                | What it does                                                                                                     |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `verify`                            | `check`, `lint`, `fmt:check`, `test` and `test:node`. Changes nothing                                            |
-| `verify:impact`                     | The same with `test:impact` for `test`: the check of a pull request                                              |
+| `verify`                            | `verify:static` and `test`. Changes nothing                                                                      |
+| `verify:static`                     | Everything but the suite: `check`, `lint`, `lint:workflows`, `fmt:check` and `test:node`                         |
 | `check`                             | `bun check`: type-checks the whole project                                                                       |
 | `lint`, `lint:fix`                  | `bun lint`, type-aware. `lint:fix` also fixes, and takes file names                                              |
+| `lint:workflows`                    | `arbitre`: checks the GitHub workflows                                                                           |
 | `fmt`, `fmt:check`                  | `bun fmt`: formats in place (takes file names), or only checks                                                   |
 | `test`                              | The whole suite, `bun test --parallel`                                                                           |
 | `test:impact`                       | Only the tests a change can affect ([how it chooses](#testing-what-a-change-affects))                            |
@@ -374,23 +375,28 @@ A merge also publishes: `dev` to the npm channel `dev`, and `main` to `latest`. 
 
 `.github/workflows/validation.yml` runs on every pull request, and again when `stable.yml` or `dev.yml` publishes.
 
-| Check          | Runs on                       | What it does                                                                                                    |
-| -------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `reuse`        | Pushes, release PRs and edits | Looks for a run that already tested the same files. Never fails the run                                         |
-| `check`        | PRs and publications          | Types, lint, format, Node tests, the suite (on a pull request, the affected tests), generated files and plugins |
-| `windows`      | PRs and publications          | The tests that depend on the operating system, on Windows                                                       |
-| `macos`        | PRs and publications          | The same on macOS                                                                                               |
-| `installers`   | PRs and publications          | Packs the package, installs it with Bun and npm and starts both commands                                        |
-| `branch-model` | PRs only                      | Refuses forks and wrong titles, and lets only the current `dev` into `main`                                     |
-| `version`      | PRs into `main` only          | Requires a newer version                                                                                        |
+| Check           | Runs on                       | What it does                                                                               |
+| --------------- | ----------------------------- | ------------------------------------------------------------------------------------------ |
+| `reuse`         | Pushes, release PRs and edits | Looks for a run that already tested the same files. Never fails the run                    |
+| `static`        | PRs and publications          | Types, lint, format, Node tests, generated files and plugins                               |
+| `tests`         | PRs and publications          | The suite in four parts at the same time. On a pull request, only the affected tests       |
+| `check`         | PRs and publications          | Passes when `static` and every part of `tests` passed                                      |
+| `windows-tests` | PRs and publications          | The tests that depend on the operating system, on Windows, in three parts at the same time |
+| `windows`       | PRs and publications          | Passes when every part of `windows-tests` passed                                           |
+| `macos`         | PRs and publications          | The same on macOS                                                                          |
+| `installers`    | PRs and publications          | Packs the package, installs it with Bun and npm and starts both commands                   |
+| `branch-model`  | PRs only                      | Refuses forks and wrong titles, and lets only the current `dev` into `main`                |
+| `version`       | PRs into `main` only          | Requires a newer version                                                                   |
 
 **Changing the title or description** runs the lookup, and skips what an earlier run already proved. **Changing the base** validates in full. A new push cancels the older run of that pull request. A run that publishes is never cancelled, because that would leave a commit without its tag.
+
+**Two names stand for several jobs.** `check` and `windows` do no work of their own: branch protection asks for those two names, so the parts behind them can change without a change to the rules.
 
 A skipped job counts as passed on GitHub, so `version` can be required on `main` without blocking other pull requests.
 
 **Tests that depend on the system** are listed in `scripts/os-sensitive-tests.txt`. Add a test file there when it touches real paths, links, file modes, `.cmd` files, shells, processes or file locks, or expects something else per platform. When in doubt, add it. A test that only passes a made-up platform to the code does not belong there.
 
-**Tests run in parallel**, one worker per core, slowest first. A test file must not depend on running alone or after another, because the workers share ports and temp folders. `scripts/test-timings.json` only sets the order. An old number does no harm, but every entry must name a file that exists, so remove one when you delete or rename its file. Run `mise run test:timings` only to change the order on purpose, because it rewrites every entry.
+**Tests run in parallel**, one worker per core, slowest first. A test file must not depend on running alone or after another, because the workers share ports and temp folders. `scripts/test-timings.json` only sets the order. An old number does no harm, but every entry must name a file that exists, so remove one when you delete or rename its file. The parts of `tests` and `windows-tests` come from Bun's own `--shard`. Run `mise run test:timings` only to change the order on purpose, because it rewrites every entry.
 
 ### Branch protection
 
@@ -419,10 +425,12 @@ bun scripts/test-impact.ts plan             # shows the choice and runs nothing
 **The whole suite runs whenever the script is not sure.** Its output `mode` says why:
 
 - `impact`: it chose the tests.
-- `full`: the change needs everything. That is the case for a push, for a pull request into `main`, and when a changed file is not a module (Markdown, JSON, YAML, lockfiles, configuration, generated bundles), was deleted or renamed, or belongs to the test runner.
+- `full`: the change needs everything. That is the case for a push, for a pull request into `main`, and when a changed file is not a module (Markdown, JSON, YAML, lockfiles, configuration), was deleted or renamed, or belongs to the test runner.
 - `fallback`: it could not choose. The base could not be read, the diff was empty, or the imports could not be followed.
 
-Most changes in `packages/runtime` and `packages/core` reach most tests, and change the generated bundles too, so they run everything. You save the most on scripts, tests and `packages/designbench`.
+The generated packages (`dist`) are the exception. A change to them runs only the tests that read them, because `static` already builds them again and compares every file.
+
+A change in `packages/runtime` or `packages/core` reaches about half of the test files. You save the most on scripts, tests and `packages/designbench`.
 
 A name from a pull request reaches only the log, escaped. The workflow reads only `mode`, which the script sets to one of three fixed words, and only after the tests pass.
 
@@ -430,7 +438,7 @@ A name from a pull request reaches only the log, escaped. The workflow reads onl
 
 A squash usually gives `dev` or `main` exactly the files that the pull request already tested. CI then skips the same tests on the push.
 
-After a full, green suite, `check` uploads an artifact called `validated-tree-<tree>`, named after the Git tree it tested. A run that chose its tests, or fell back, leaves none, so a push after it tests in full.
+After a green suite in which every part ran in full, `check` uploads an artifact called `validated-tree-<tree>`, named after the Git tree it tested. A run that chose its tests, or fell back, leaves none, so a push after it tests in full.
 
 Later, `reuse` looks for an artifact with the tree of its own commit. It looks on a push to `dev` or `main`, on a release pull request, and on an edit that did not change the base. It looks at the ten newest at most, and accepts a run only when all of this is true:
 
@@ -470,9 +478,10 @@ Then check the exact pull request: it comes from this repository's `dev`, its he
 3. Just before the push, it fetches `dev` again and checks once more that merging changes nothing.
 4. It pushes without force. If `dev` moved meanwhile, it starts over, three attempts at most.
 
-**After a push to `dev`**, it first does the same if `main` is still missing from `dev`, so a green run on `dev` means that `main` is in it. Then it updates every open pull request into `dev` whose branch is in this repository:
+**After a push to `dev`**, it first does the same if `main` is still missing from `dev`, so a green run on `dev` means that `main` is in it. Then it looks at every open pull request into `dev` whose branch is in this repository:
 
-- If `dev` merges cleanly, it adds a merge commit, never by force. That starts the pull request's own checks.
+- If `dev` merges cleanly, it leaves the branch alone. Updating it would only start its checks again, and `dev` does not ask for an up-to-date branch.
+- If it merges cleanly but still holds commits that were already squashed, it adds a merge commit, never by force, so that the pull request shows only its own changes.
 - If it conflicts only because of commits that were already squashed, it resolves the conflict and keeps the branch's files.
 - Otherwise it leaves the branch alone and comments with the files in conflict, once for each state of the branch and with at most 30 paths.
 

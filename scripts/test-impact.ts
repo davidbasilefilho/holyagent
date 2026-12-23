@@ -27,7 +27,7 @@ export class OutputError extends Data.TaggedError("OutputError")<{ readonly deta
 export class Usage extends Data.TaggedError("Usage")<{ readonly args: ReadonlyArray<string> }> {
   /** The description shown to the user. */
   override get message() {
-    return `Expected "plan [--base <ref>]" or "run [--base <ref>]"; got ${this.args.join(" ") || "nothing"}`
+    return `Expected "plan" or "run", each with an optional "--base <ref>" and "--shard <i>/<n>"; got ${this.args.join(" ") || "nothing"}`
   }
 }
 
@@ -77,8 +77,14 @@ const MODULE = /\.(?:ts|tsx|js|mjs)$/
 /** The files `bun test` runs: `*.test.*`, `*_test.*`, `*.spec.*` and `*_spec.*`. */
 const TEST_FILE = /(?:\.|_)(?:test|spec)\.[cm]?[jt]sx?$/
 
-/** Generated bundles. Tests read them through the file system, so a change to one runs everything. */
+/** Generated output. The build writes it from the sources, so it has no imports of its own. */
 const GENERATED = /(?:^|\/)dist(?:-standalone)?\//
+
+/**
+ * A quoted path that names a generated folder (`"dist"`, `` `../dist/x.js` ``). A module with one
+ * can read generated files, so a change to any of them counts as a change to that module.
+ */
+const NAMES_GENERATED = /["'`/]dist(?:-standalone)?["'`/]/
 
 /**
  * The roots of what decides which tests run and how: the two runner scripts and the files they
@@ -125,6 +131,10 @@ export const scansRepository = (text: string): boolean =>
 // repository counts as an edge too, because tests spawn a CLI entry file and read sources by path.
 // This file is one of the runner scripts whose import closure is test infrastructure, so it names
 // no module of the product in quotes: a quoted path here would link every change to it to "full".
+// A path a comment cites is not one the module reads, and counting it links unrelated modules: one
+// comment that names a test makes the module that holds it depend on all the test imports. Only a
+// comment that starts its line is removed, since `//` further on can be inside a string.
+const COMMENT = /^[ \t]*(?:\/\/.*|\/\*[\s\S]*?\*\/)/gm
 const LITERAL = /"([^"\\\n]*)"|'([^'\\\n]*)'|`([^`\\\n$]*)`/g
 const IMPORT_SPECIFIER = /\b(?:from|import|require)\s*\(?\s*(?:"[^"\n]*"|'[^'\n]*')/g
 const PATHLIKE = /^[\w@.\-/]+$/
@@ -166,11 +176,15 @@ interface Workspace {
   readonly manifest: typeof Manifest.Type
 }
 
-/** The module graph: what each module imports or names by path, and which tests scan the repository. */
+/**
+ * The module graph: what each module imports or names by path, which tests scan the repository and
+ * which modules name a generated folder.
+ */
 export interface Graph {
   readonly modules: ReadonlySet<string>
   readonly edges: ReadonlyMap<string, ReadonlySet<string>>
   readonly scanning: ReadonlySet<string>
+  readonly readsGenerated: ReadonlySet<string>
 }
 
 const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
@@ -365,6 +379,7 @@ export const buildGraph = (root: string): Effect.Effect<Graph, GraphError> =>
     }
     const edges = new Map<string, ReadonlySet<string>>()
     const scanning = new Set<string>()
+    const readsGenerated = new Set<string>()
     yield* Effect.forEach(
       paths,
       (path) =>
@@ -389,7 +404,8 @@ export const buildGraph = (root: string): Effect.Effect<Graph, GraphError> =>
             const target = importTarget(path, specifier)
             if (target !== undefined) targets.add(target)
           }
-          const body = text.replace(IMPORT_SPECIFIER, "")
+          const code = text.replace(COMMENT, "")
+          const body = code.replace(IMPORT_SPECIFIER, "")
           for (const match of body.matchAll(LITERAL))
             for (const target of literalTargets(path, match[1] ?? match[2] ?? match[3] ?? ""))
               targets.add(target)
@@ -399,18 +415,27 @@ export const buildGraph = (root: string): Effect.Effect<Graph, GraphError> =>
           targets.delete(path)
           edges.set(path, targets)
           if (TEST_FILE.test(path) && scansRepository(text)) scanning.add(path)
+          if (NAMES_GENERATED.test(code)) readsGenerated.add(path)
         }),
       { concurrency: 16 },
     )
-    return { modules, edges, scanning }
+    return { modules, edges, scanning, readsGenerated }
   })
 
-/** Every node reachable from `start` along `adjacency`, `start` included. */
-const walk = (adjacency: ReadonlyMap<string, Iterable<string>>, start: Iterable<string>) => {
-  const seen = new Set(start)
+/**
+ * Every node reachable from `start` along `adjacency`, `start` included, going no further than
+ * `ends`.
+ */
+const walk = (
+  adjacency: ReadonlyMap<string, Iterable<string>>,
+  start: Iterable<string>,
+  ends: (node: string) => boolean = () => false,
+) => {
+  const first = new Set(start)
+  const seen = new Set(first)
   const queue = [...seen]
   for (let next = queue.pop(); next !== undefined; next = queue.pop())
-    for (const neighbor of adjacency.get(next) ?? [])
+    for (const neighbor of !first.has(next) && ends(next) ? [] : (adjacency.get(next) ?? []))
       if (!seen.has(neighbor)) {
         seen.add(neighbor)
         queue.push(neighbor)
@@ -418,12 +443,16 @@ const walk = (adjacency: ReadonlyMap<string, Iterable<string>>, start: Iterable<
   return seen
 }
 
-/** The modules that import a changed one, directly or through others, and the changed ones. */
+/**
+ * The modules that import a changed one, directly or through others, and the changed ones. The walk
+ * ends at a test file: a module that names one by path reads its text, which only a change to that
+ * test alters.
+ */
 const reaching = (graph: Graph, changed: ReadonlyArray<string>) => {
   const importers = new Map<string, string[]>()
   for (const [module, targets] of graph.edges)
     for (const target of targets) push(importers, target, module)
-  return walk(importers, changed)
+  return walk(importers, changed, (path) => TEST_FILE.test(path))
 }
 
 /** The files `bunfig.toml` names under `[test] preload`, which run before every test file. */
@@ -464,23 +493,23 @@ const blame = (changed: ReadonlyArray<string>, why: (path: string) => string | u
 /**
  * The tests a change to `changed` (repository-relative paths) can affect, or the whole suite when a
  * test could depend on the change in a way an import graph does not see: any file that is not a
- * TypeScript or JavaScript module of the graph (tests read Markdown, JSON, YAML, lockfiles and
- * generated bundles through the file system), a deleted file, and test infrastructure (the runner
- * scripts, their data, what they import and what `bunfig.toml` preloads). Those reasons give
- * `full`; a change list that is empty or a graph that cannot be built gives `fallback`, because
- * something failed. Never fails; doubt means the whole suite.
+ * TypeScript or JavaScript module of the graph (tests read Markdown, JSON, YAML and lockfiles
+ * through the file system), a deleted file, and test infrastructure (the runner scripts, their
+ * data, what they import and what `bunfig.toml` preloads). A generated file is the exception: it
+ * affects the tests that reach a module naming a generated folder. Those reasons give `full`; a
+ * change list that is empty or a graph that cannot be built gives `fallback`, because something
+ * failed. Never fails; doubt means the whole suite.
  */
 export const select = (root: string, changed: ReadonlyArray<string>): Effect.Effect<Selection> =>
   Effect.gen(function* () {
     if (changed.length === 0) return fallback("no changed file was found")
-    const outside = blame(changed, (path) =>
-      GENERATED.test(path)
-        ? "a generated bundle"
-        : TEST_INFRASTRUCTURE.includes(path)
-          ? "test infrastructure"
-          : !MODULE.test(path)
-            ? "not a TypeScript or JavaScript module"
-            : undefined,
+    const sources = changed.filter((path) => !GENERATED.test(path))
+    const outside = blame(sources, (path) =>
+      TEST_INFRASTRUCTURE.includes(path)
+        ? "test infrastructure"
+        : !MODULE.test(path)
+          ? "not a TypeScript or JavaScript module"
+          : undefined,
     )
     if (outside !== undefined) return full(`${outside} changed`)
     const graph = yield* buildGraph(root)
@@ -494,7 +523,7 @@ export const select = (root: string, changed: ReadonlyArray<string>): Effect.Eff
       graph.edges,
       (yield* preloaded(root)).filter((file) => graph.modules.has(file)),
     )
-    const unseen = blame(changed, (path) =>
+    const unseen = blame(sources, (path) =>
       !graph.modules.has(path)
         ? "deleted or outside the module graph"
         : runners.has(path)
@@ -505,12 +534,15 @@ export const select = (root: string, changed: ReadonlyArray<string>): Effect.Eff
     )
     if (unseen !== undefined) return full(`${unseen} changed`)
 
-    const reached = reaching(graph, changed)
+    const reached = reaching(graph, [
+      ...sources,
+      ...(sources.length < changed.length ? graph.readsGenerated : []),
+    ])
     const tests = [...graph.modules].filter((path) => TEST_FILE.test(path)).toSorted()
     const chosen = tests.filter((test) => reached.has(test) || graph.scanning.has(test))
     return {
       mode: "impact",
-      reason: `${changed.length} changed ${changed.length === 1 ? "module reaches" : "modules reach"} ${chosen.length} of ${tests.length} test files`,
+      reason: `${changed.length} changed ${changed.length === 1 ? "file reaches" : "files reach"} ${chosen.length} of ${tests.length} test files`,
       tests: chosen,
       total: tests.length,
     } satisfies Selection
@@ -639,13 +671,19 @@ const TIMINGS = "scripts/test-timings.json"
  * The arguments of `bun test` (after `bun`): the options `mise run test:run` uses, then `args`
  * unchanged, one argument each. A caller writes a test file as `./path`, which Bun reads as a file
  * rather than a filter. No `args` runs every test file, so a caller passes none only for the full
- * suite.
+ * suite. A `shard` runs one part of the files, split by the recorded durations so that the parts
+ * take about as long as each other.
  */
-export const bunTestArguments = (args: ReadonlyArray<string>, parallel: boolean): string[] => [
+export const bunTestArguments = (
+  args: ReadonlyArray<string>,
+  parallel: boolean,
+  shard?: Shard,
+): string[] => [
   "test",
   "--timeout",
   "30000",
   ...(parallel ? ["--parallel", `--timings=${TIMINGS}`] : []),
+  ...(shard === undefined ? [] : [`--shard=${shard.index}/${shard.count}`]),
   ...args,
 ]
 
@@ -654,8 +692,9 @@ export const bunTest = async (
   args: ReadonlyArray<string>,
   parallel: boolean,
   root: string = repoRoot,
+  shard?: Shard,
 ): Promise<number> => {
-  const result = await $`${process.execPath} ${bunTestArguments(args, parallel)}`
+  const result = await $`${process.execPath} ${bunTestArguments(args, parallel, shard)}`
     .cwd(root)
     .nothrow()
   return result.exitCode
@@ -690,16 +729,42 @@ const appendOutput = (output: string | undefined, lines: ReadonlyArray<string>) 
         catch: () => new OutputError({ detail: "Cannot write the step output" }),
       })
 
-/** Reads `plan|run [--base <ref>]`. */
-const parseArguments = (args: ReadonlyArray<string>) =>
-  Effect.gen(function* () {
-    const [command, flag, ref, ...rest] = args
-    if ((command !== "plan" && command !== "run") || rest.length > 0)
-      return yield* new Usage({ args })
-    if (flag === undefined) return { command, base: undefined }
-    if (flag !== "--base" || ref === undefined) return yield* new Usage({ args })
-    return { command, base: ref }
-  })
+/** One of the equal parts a CI matrix splits the tests into, counted from 1. */
+export interface Shard {
+  readonly index: number
+  readonly count: number
+}
+
+/** The options `[--base <ref>] [--shard <i>/<n>]` of the test runners. */
+export interface RunOptions {
+  readonly base?: string
+  readonly shard?: Shard
+}
+
+/** Reads `[--base <ref>] [--shard <i>/<n>]`, or gives undefined when `args` holds anything else. */
+export const parseRunOptions = (args: ReadonlyArray<string>): RunOptions | undefined => {
+  let options: RunOptions = {}
+  for (let at = 0; at < args.length; at += 2) {
+    const [flag, value] = args.slice(at, at + 2)
+    if (value === undefined) return undefined
+    if (flag === "--base" && options.base === undefined) options = { ...options, base: value }
+    else if (flag === "--shard" && options.shard === undefined) {
+      const [, index, count] = /^([1-9]\d*)\/([1-9]\d*)$/.exec(value) ?? []
+      if (index === undefined || Number(index) > Number(count)) return undefined
+      options = { ...options, shard: { index: Number(index), count: Number(count) } }
+    } else return undefined
+  }
+  return options
+}
+
+/** Reads `plan|run` and its options. */
+const parseArguments = (args: ReadonlyArray<string>) => {
+  const [command, ...rest] = args
+  const options = parseRunOptions(rest)
+  return (command === "plan" || command === "run") && options !== undefined
+    ? Effect.succeed({ command, ...options })
+    : Effect.fail(new Usage({ args }))
+}
 
 /**
  * Runs `plan` (prints the choice) or `run` (prints it, runs the chosen tests and sets the exit
@@ -708,8 +773,9 @@ const parseArguments = (args: ReadonlyArray<string>) =>
  * local change affects). `run` is the process that tests, so it alone writes the step output `mode`
  * (`full`, `fallback` or `impact`) to `GITHUB_OUTPUT`, and only after the tests passed: a later
  * step that reads it records a tree as fully validated only for a `full` run, and a run that failed
- * to choose or chose by impact records nothing. Prints a failure and sets a failing exit code.
- * `runTests` stands in for {@link bunTest}, which tests replace.
+ * to choose or chose by impact records nothing. `--shard <i>/<n>` runs one part of the choice and
+ * writes `mode-<i>` instead, so the jobs of a matrix do not overwrite each other. Prints a failure
+ * and sets a failing exit code. `runTests` stands in for {@link bunTest}, which tests replace.
  */
 export const main = (
   args: ReadonlyArray<string>,
@@ -718,7 +784,7 @@ export const main = (
   runTests: typeof bunTest = bunTest,
 ) =>
   Effect.gen(function* () {
-    const { command, base } = yield* parseArguments(args)
+    const { command, base, shard } = yield* parseArguments(args)
     const selection = yield* plan(root, planOptions(env, base))
     yield* report(selection)
     if (command === "plan") return
@@ -728,9 +794,10 @@ export const main = (
       files === "none"
         ? 0
         : yield* Effect.promise(() =>
-            runTests(files === "all" ? [] : files.map((file) => `./${file}`), true, root),
+            runTests(files === "all" ? [] : files.map((file) => `./${file}`), true, root, shard),
           )
-    if (code === 0) yield* appendOutput(env["GITHUB_OUTPUT"], [`mode=${selection.mode}`])
+    const output = shard === undefined ? "mode" : `mode-${shard.index}`
+    if (code === 0) yield* appendOutput(env["GITHUB_OUTPUT"], [`${output}=${selection.mode}`])
     yield* Effect.sync(() => {
       process.exitCode = code
     })

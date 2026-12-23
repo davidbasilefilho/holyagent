@@ -32,11 +32,12 @@ import {
 } from "../src/telemetry/setting.ts"
 import { writeSharedRemote } from "../src/telemetry/shared-remote.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
+import { cliBundle, runCli } from "./run-cli.ts"
 
 setDefaultTimeout(PROCESS_TIMEOUT_MS)
 afterAll(() => setDefaultTimeout(30_000))
 
-const MAIN = new URL("../src/cli/main.ts", import.meta.url).pathname
+const BUNDLE = await cliBundle()
 
 let root: string
 let data: string
@@ -55,22 +56,37 @@ afterEach(async () => {
 
 const telemetry = () => join(data, "telemetry")
 
-/** Runs the CLI from its source as a hook or an agent would, with the telemetry folder in `data`. */
-const cli = async (args: ReadonlyArray<string>, stdin = "", env: Record<string, string> = {}) => {
-  const result = await $`${process.execPath} --no-env-file ${MAIN} ${args} < ${new Response(stdin)}`
-    .cwd(work)
-    .env({
-      PATH: process.env.PATH ?? "",
-      HOME: root,
-      USERPROFILE: root,
-      CLAUDE_PLUGIN_DATA: data,
-      HOLYAGENT_TELEMETRY: "on",
-      GIT_CONFIG_GLOBAL: join(root, "no-gitconfig"),
-      GIT_CONFIG_NOSYSTEM: "1",
-      ...env,
-    })
-    .quiet()
-    .nothrow()
+/** The environment of a run of the CLI, with the telemetry folder in `data`. */
+const environmentOf = (env: Record<string, string>): Record<string, string> => ({
+  PATH: process.env.PATH ?? "",
+  HOME: root,
+  USERPROFILE: root,
+  CLAUDE_PLUGIN_DATA: data,
+  HOLYAGENT_TELEMETRY: "on",
+  GIT_CONFIG_GLOBAL: join(root, "no-gitconfig"),
+  GIT_CONFIG_NOSYSTEM: "1",
+  ...env,
+})
+
+/** Runs the CLI as a hook or an agent would, in this process. */
+const cli = (args: ReadonlyArray<string>, stdin = "", env: Record<string, string> = {}) =>
+  runCli(args, { cwd: work, env: environmentOf(env), stdin })
+
+/**
+ * {@link cli} in a process of its own, from the bundle: for a run that starts a sync in the
+ * background, or that would if the code were wrong.
+ */
+const cliProcess = async (
+  args: ReadonlyArray<string>,
+  stdin = "",
+  env: Record<string, string> = {},
+) => {
+  const result =
+    await $`${process.execPath} --no-env-file ${BUNDLE} ${args} < ${new Response(stdin)}`
+      .cwd(work)
+      .env(environmentOf(env))
+      .quiet()
+      .nothrow()
   return {
     stdout: result.stdout.toString(),
     stderr: result.stderr.toString(),
@@ -293,7 +309,8 @@ describe("recording a run", () => {
 
 describe("the telemetry commands", () => {
   test("a run is recorded with its exit code and none of its arguments", async () => {
-    const refused = await cli(["telemetry", "remote", "-secret-argument"])
+    // The entry records the run, so this one goes through it.
+    const refused = await cliProcess(["telemetry", "remote", "-secret-argument"])
     expect(refused.code).toBe(2)
     const [record] = await records()
     expect(record).toMatchObject({ command: "telemetry remote", exit: 2, harness: "claude" })
@@ -597,7 +614,7 @@ describe("the end of a turn in a cloud container", () => {
     const { gate, env } = await gatedSsh()
     await connected(sshUrl(remote), env)
     await setAutosync(true)
-    const result = await cli(["hook", "stop-reminder"], stop, {
+    const result = await cliProcess(["hook", "stop-reminder"], stop, {
       HOLYAGENT_HOST: "claude",
       ...cloud,
       ...env,
@@ -615,7 +632,7 @@ describe("the end of a turn in a cloud container", () => {
     const ssh = await fakeSsh()
     await connected(sshUrl(join(root, "missing.git")), ssh)
     await setAutosync(true)
-    const result = await cli(["hook", "stop-reminder"], stop, {
+    const result = await cliProcess(["hook", "stop-reminder"], stop, {
       HOLYAGENT_HOST: "claude",
       ...cloud,
       ...ssh,
@@ -632,10 +649,18 @@ describe("the end of a turn in a cloud container", () => {
     expect((await cli(["telemetry", "sync"], "", ssh)).code).toBe(0)
     expect(existsSync(join(telemetry(), "sent"))).toBe(true)
     // The runs the sync took are sent, and the end of the turn's own record never counts.
-    await cli(["hook", "stop-reminder"], stop, { HOLYAGENT_HOST: "claude", ...cloud, ...ssh })
+    await cliProcess(["hook", "stop-reminder"], stop, {
+      HOLYAGENT_HOST: "claude",
+      ...cloud,
+      ...ssh,
+    })
     expect(existsSync(synced())).toBe(false)
     await cli(["telemetry"], "", ssh)
-    await cli(["hook", "stop-reminder"], stop, { HOLYAGENT_HOST: "claude", ...cloud, ...ssh })
+    await cliProcess(["hook", "stop-reminder"], stop, {
+      HOLYAGENT_HOST: "claude",
+      ...cloud,
+      ...ssh,
+    })
     expect(existsSync(synced())).toBe(true)
     await syncsEnded(telemetry(), 2)
   })
@@ -644,7 +669,7 @@ describe("the end of a turn in a cloud container", () => {
     const remote = await bare()
     const ssh = await fakeSsh()
     const stopped = (env: Record<string, string>) =>
-      cli(["hook", "stop-reminder"], stop, { HOLYAGENT_HOST: "claude", ...env, ...ssh })
+      cliProcess(["hook", "stop-reminder"], stop, { HOLYAGENT_HOST: "claude", ...env, ...ssh })
     // No remote: records are local, so there is nothing to send them to.
     await cli(["telemetry"])
     await setAutosync(true)
@@ -655,7 +680,7 @@ describe("the end of a turn in a cloud container", () => {
     await stopped({})
     expect(existsSync(synced())).toBe(false)
     // In a container, but the other hooks and commands are not the end of a turn.
-    await cli(
+    await cliProcess(
       ["hook", "session-start"],
       JSON.stringify({ hook_event_name: "SessionStart", source: "startup" }),
       {
@@ -664,7 +689,7 @@ describe("the end of a turn in a cloud container", () => {
         ...ssh,
       },
     )
-    await cli(["telemetry"], "", { ...cloud, ...ssh })
+    await cliProcess(["telemetry"], "", { ...cloud, ...ssh })
     expect(existsSync(synced())).toBe(false)
     // The sync turned off.
     await setAutosync(false)
@@ -678,7 +703,7 @@ describe("the end of a turn in a cloud container", () => {
     await connected(sshUrl(join(root, "missing.git")), ssh)
     await setAutosync(true)
     const stopped = () =>
-      cli(["hook", "stop-reminder"], stop, { HOLYAGENT_HOST: "claude", ...cloud, ...ssh })
+      cliProcess(["hook", "stop-reminder"], stop, { HOLYAGENT_HOST: "claude", ...cloud, ...ssh })
     await stopped()
     expect(existsSync(synced())).toBe(true)
     await syncsEnded(telemetry())
@@ -723,7 +748,7 @@ describe("the background sync under Pi and Codex", () => {
     await cli(["telemetry", "remote", sshUrl(remote)], "", { ...host.env(), ...env })
     await setAutosync(true)
     await markCloud()
-    const result = await cli(["telemetry"], "", { ...host.env(), ...env })
+    const result = await cliProcess(["telemetry"], "", { ...host.env(), ...env })
     expect(result).toMatchObject({ stderr: "", code: 0 })
     expect(existsSync(join(host.folder(), "synced"))).toBe(true)
     expect(await git(remote, "log", "--format=%s", "main")).toBe("")
@@ -737,11 +762,11 @@ describe("the background sync under Pi and Codex", () => {
     const ssh = await fakeSsh()
     await cli(["telemetry", "remote", sshUrl(await bare())], "", { ...host.env(), ...ssh })
     await setAutosync(true)
-    await cli(["telemetry"], "", { ...host.env(), ...ssh })
+    await cliProcess(["telemetry"], "", { ...host.env(), ...ssh })
     expect(existsSync(join(host.folder(), "synced"))).toBe(false)
     await markCloud()
     await setAutosync(false)
-    await cli(["telemetry"], "", { ...host.env(), ...ssh })
+    await cliProcess(["telemetry"], "", { ...host.env(), ...ssh })
     expect(existsSync(join(host.folder(), "synced"))).toBe(false)
   })
 
@@ -751,7 +776,7 @@ describe("the background sync under Pi and Codex", () => {
     await cli(["telemetry", "remote", sshUrl(await bare())], "", { ...host.env(), ...ssh })
     await setAutosync(true)
     await markCloud()
-    await cli(["telemetry"], "", { ...host.env(), ...ssh, CLAUDE_CODE_REMOTE: "true" })
+    await cliProcess(["telemetry"], "", { ...host.env(), ...ssh, CLAUDE_CODE_REMOTE: "true" })
     expect(existsSync(join(host.folder(), "synced"))).toBe(false)
   })
 
@@ -942,10 +967,10 @@ describe("the background sync under Pi and Codex", () => {
     await cli(["telemetry", "remote", sshUrl(await bare())], "", { ...host.env(), ...ssh })
     await setAutosync(true)
     await markCloud()
-    await cli(["telemetry", "sync"], "", { ...host.env(), ...ssh })
+    await cliProcess(["telemetry", "sync"], "", { ...host.env(), ...ssh })
     expect(existsSync(join(host.folder(), "synced"))).toBe(false)
     const before = await runFiles(host.folder())
-    const scheduled = await cli(["telemetry", "scheduled"], "", { ...host.env(), ...ssh })
+    const scheduled = await cliProcess(["telemetry", "scheduled"], "", { ...host.env(), ...ssh })
     expect(scheduled).toMatchObject({ stderr: "", code: 0 })
     // It syncs the repository it found, and leaves no record of its own run behind.
     const commands = (

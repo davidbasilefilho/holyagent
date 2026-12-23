@@ -489,14 +489,36 @@ const prBranch = async (
 }
 
 describe("dev into open pull requests", () => {
-  test("merges dev into a branch that merges cleanly, and a rerun changes nothing", async () => {
+  test("leaves a branch that merges cleanly alone, so its validation does not start again", async () => {
     const box = await sandbox()
     const base = await devHistory(box)
-    const { squash } = await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
+    const { head, squash } = await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
     const tip = await prBranch(box, "feature-b", base, { "b.txt": "b changed\n" })
     await publish(box)
     const { api, state } = fakeGitHub(box)
     state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+    state.merged = [
+      pullOf({ number: 7, head: "squashed", headSha: head, state: "closed", mergeSha: squash }),
+    ]
+
+    const outcomes = await succeeds(reconcileDevIntoPulls(contextFor(box, api)))
+
+    expect(outcomes.map((entry) => entry.result)).toEqual(["mergeable"])
+    expect(await remoteSha(box, "feature-b")).toBe(tip)
+    expect(state.comments.size).toBe(0)
+  })
+
+  test("merges dev into a branch that holds commits dev gained as a squash, and a rerun changes nothing", async () => {
+    const box = await sandbox()
+    const base = await devHistory(box)
+    const { head, squash } = await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
+    const tip = await prBranch(box, "feature-b", head, { "b.txt": "b changed\n" })
+    await publish(box)
+    const { api, state } = fakeGitHub(box)
+    state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+    state.merged = [
+      pullOf({ number: 7, head: "squashed", headSha: head, state: "closed", mergeSha: squash }),
+    ]
 
     const outcomes = await succeeds(reconcileDevIntoPulls(contextFor(box, api)))
 
@@ -665,11 +687,14 @@ describe("dev into open pull requests", () => {
   test("decides again when the branch moves between the fetch and the push", async () => {
     const box = await sandbox()
     const base = await devHistory(box)
-    await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
-    const tip = await prBranch(box, "feature-b", base, { "b.txt": "b changed\n" })
+    const { head, squash } = await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
+    const tip = await prBranch(box, "feature-b", head, { "b.txt": "b changed\n" })
     await publish(box)
     const { api, state } = fakeGitHub(box)
     state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+    state.merged = [
+      pullOf({ number: 7, head: "squashed", headSha: head, state: "closed", mergeSha: squash }),
+    ]
     state.onPull = async (read) => {
       if (read === 1) {
         await g(box.seed, "checkout", "-q", "feature-b")
@@ -691,8 +716,8 @@ describe("dev into open pull requests", () => {
   test("decides again when the server's compare-and-swap of the branch is lost after the push began", async () => {
     const box = await sandbox()
     const base = await devHistory(box)
-    await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
-    const tip = await prBranch(box, "feature-b", base, { "b.txt": "b changed\n" })
+    const { head, squash } = await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
+    const tip = await prBranch(box, "feature-b", head, { "b.txt": "b changed\n" })
     // The author's next commit exists on the remote only on a spare branch until the hook moves
     // feature-b there, after the advertisement of the push.
     await g(box.seed, "checkout", "-q", "-b", "spare", "feature-b")
@@ -708,6 +733,9 @@ describe("dev into open pull requests", () => {
     await chmod(hook, 0o755)
     const { api, state } = fakeGitHub(box)
     state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+    state.merged = [
+      pullOf({ number: 7, head: "squashed", headSha: head, state: "closed", mergeSha: squash }),
+    ]
 
     const outcomes = await succeeds(
       reconcileDevIntoPulls(contextFor(box, api, { repo: { dir: box.runner, env: hooked } })),
@@ -752,11 +780,14 @@ describe("dev into open pull requests", () => {
   test("pushes nothing when the pull request closed while the merge was prepared", async () => {
     const box = await sandbox()
     const base = await devHistory(box)
-    await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
-    const tip = await prBranch(box, "feature-b", base, { "b.txt": "b changed\n" })
+    const { head, squash } = await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
+    const tip = await prBranch(box, "feature-b", head, { "b.txt": "b changed\n" })
     await publish(box)
     const { api, state } = fakeGitHub(box)
     state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+    state.merged = [
+      pullOf({ number: 7, head: "squashed", headSha: head, state: "closed", mergeSha: squash }),
+    ]
     state.onPull = async () => ({ state: "closed" })
 
     const outcomes = await succeeds(reconcileDevIntoPulls(contextFor(box, api)))
@@ -768,8 +799,8 @@ describe("dev into open pull requests", () => {
   test("reports a protected branch as skipped and fails the run only for real failures", async () => {
     const box = await sandbox()
     const base = await devHistory(box)
-    await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
-    const tip = await prBranch(box, "feature-b", base, { "b.txt": "b changed\n" })
+    const { head, squash } = await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
+    const tip = await prBranch(box, "feature-b", head, { "b.txt": "b changed\n" })
     await g(box.seed, "checkout", "-q", "--orphan", "unrelated")
     await commit(box.seed, { "z.txt": "z\n" }, "feat: unrelated")
     await g(box.seed, "checkout", "-q", "dev")
@@ -782,6 +813,9 @@ describe("dev into open pull requests", () => {
     await chmod(hook, 0o755)
     const { api, state } = fakeGitHub(box)
     state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+    state.merged = [
+      pullOf({ number: 7, head: "squashed", headSha: head, state: "closed", mergeSha: squash }),
+    ]
     const ctx = contextFor(box, api, { repo: { dir: box.runner, env: hooked } })
 
     const outcomes = await succeeds(reconcileDevIntoPulls(ctx))
@@ -798,21 +832,33 @@ describe("a push to dev", () => {
   test("makes main an ancestor of dev when a run on main could not, then refreshes the pull requests", async () => {
     const box = await sandbox()
     const { squash, released, dev } = await releasedHistory(box)
-    const tip = await prBranch(box, "feature-b", dev, { "d.txt": "d\n" })
+    const work = await squashOnDev(box, dev, { "e.txt": "e\n" })
+    const tip = await prBranch(box, "feature-b", work.head, { "d.txt": "d\n" })
     await publish(box)
     const { api, state } = fakeGitHub(box)
     state.commitPulls.set(squash, [releasePull(squash, released)])
     state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+    state.merged = [
+      pullOf({
+        number: 7,
+        head: "squashed",
+        headSha: work.head,
+        state: "closed",
+        mergeSha: work.squash,
+      }),
+    ]
 
     await succeeds(reconcileDev(contextFor(box, api)))
 
     const after = await remoteSha(box, "dev")
     expect((await g(box.remote, "rev-list", "--parents", "-n", "1", after)).split(" ")).toEqual([
       after,
-      dev,
+      work.squash,
       squash,
     ])
-    expect(await remoteTree(box, "dev")).toBe(await g(box.seed, "rev-parse", `${dev}^{tree}`))
+    expect(await remoteTree(box, "dev")).toBe(
+      await g(box.seed, "rev-parse", `${work.squash}^{tree}`),
+    )
     // The pull request was brought up to date with the dev that now holds main.
     expect(await remoteIsAncestor(box, after, "feature-b")).toBe(true)
     expect(await g(box.remote, "show", "feature-b:d.txt")).toBe("d")
@@ -821,12 +867,21 @@ describe("a push to dev", () => {
   test("still refreshes the pull requests when main cannot be reconciled, and fails naming why", async () => {
     const box = await sandbox()
     const { dev } = await releasedHistory(box)
-    const tip = await prBranch(box, "feature-b", dev, { "d.txt": "d\n" })
-    await commit(box.seed, { "e.txt": "e\n" }, "feat: four")
+    const work = await squashOnDev(box, dev, { "e.txt": "e\n" })
+    const tip = await prBranch(box, "feature-b", work.head, { "d.txt": "d\n" })
     await publish(box)
     const { api, state } = fakeGitHub(box)
     // No merged pull request from dev is known for main, so the main guard refuses.
     state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+    state.merged = [
+      pullOf({
+        number: 7,
+        head: "squashed",
+        headSha: work.head,
+        state: "closed",
+        mergeSha: work.squash,
+      }),
+    ]
     const devBefore = await remoteSha(box, "dev")
 
     const message = await failsWith(reconcileDev(contextFor(box, api)))
@@ -868,9 +923,9 @@ describe("where the merges run", () => {
   test("a pull request branch is checked out in a work tree of its own, never in the workspace that holds the running script", async () => {
     const box = await sandbox()
     const base = await devHistory(box)
-    await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
+    const { head, squash } = await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
     // The branch carries its own copies of the script and of a module the workspace runs from.
-    const tip = await prBranch(box, "feature-b", base, {
+    const tip = await prBranch(box, "feature-b", head, {
       "b.txt": "b changed\n",
       "scripts/reconcile-branches.ts": "poisoned script\n",
       "node_modules/pkg/index.js": "poisoned module\n",
@@ -881,6 +936,9 @@ describe("where the merges run", () => {
     const temp = await tempFolder()
     const { api, state } = fakeGitHub(box)
     state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+    state.merged = [
+      pullOf({ number: 7, head: "squashed", headSha: head, state: "closed", mergeSha: squash }),
+    ]
     // The work tree exists while the reconcile runs: the pull request is read again just before the
     // push, after the merge was prepared.
     let seenDuring: string[] = []

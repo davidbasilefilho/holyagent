@@ -31,7 +31,8 @@ HolyAgent is ergonomic for agents and for humans, human first: the history, the 
 
 `mise.toml` is the source of commands; `package.json` scripts and the git hooks delegate to it. Run the gates through mise with stable Bun and the locked development dependencies.
 
-- Done means `mise run verify` passes (type-check, lint, format check and tests). On a pull request into `dev`, CI runs it as `verify:impact`, which may run only the tests the change can affect. Run the full gates locally only where a user or project instruction requires it; otherwise run the targeted tests of what changed.
+- Done means `mise run verify` passes (type-check, lint, format check and tests). CI runs the same checks in parallel jobs, and on a pull request into `dev` only the tests the change can affect. Run the full gates locally only where a user or project instruction requires it; otherwise run the targeted tests of what changed.
+- Extend the test that already covers a case, and add one only for a failure no other test would catch; how deep it goes follows the damage that failure would do. Every test costs its time on each later change, so call the code in the test's own process and start a new one only where the process itself is what is tested (`packages/runtime/tests/run-cli.ts` runs the CLI both ways). The build step of CI compares the generated files, so no test repeats that.
 - When plugin sources change, rebuild the generated plugin with `mise run build`.
 
 ## Commits
