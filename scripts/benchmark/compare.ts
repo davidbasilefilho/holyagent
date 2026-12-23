@@ -823,17 +823,6 @@ export const renderComparison = (rounds: ReadonlyArray<RoundRecord>) =>
     .concat("\n")
 
 /**
- * Reads the committed rounds and writes their comparison to `file`, replacing it. Gives the number
- * of rounds compared.
- */
-export const writeComparison = (roundsDirectory: string, file: string) =>
-  Effect.gen(function* () {
-    const rounds = yield* readRounds(roundsDirectory)
-    yield* writeText(file, renderComparison(rounds))
-    return rounds.length
-  })
-
-/**
  * The `compare` command: `compare [--rounds <folder>] [--to <file>]`. It writes the comparison of
  * every round under the rounds folder (`benchmark/rounds` of this repository by default) to
  * `benchmark/comparison.md` (or `--to`), so a new round needs only the command run again, and says
