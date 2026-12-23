@@ -1,15 +1,18 @@
 /** @jsxImportSource react */
 import { IconArrowsLeftRight, IconListNumbers } from "@tabler/icons-react"
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
+import { createRootRoute, HeadContent, Outlet, Scripts, useRouter } from "@tanstack/react-router"
+import { useEffect } from "react"
 import type { ReactNode } from "react"
 
 import { BrandMark } from "../components/brand.tsx"
+import { LoadProblem } from "../components/load-problem.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import { SessionControl } from "../components/session-control.tsx"
 import { PageSkeleton } from "../components/skeleton.tsx"
 import { Toasts } from "../components/ui/toast.tsx"
 import { Hint, HintProvider } from "../components/ui/tooltip.tsx"
 import { DbProvider } from "../db/provider.tsx"
+import { keepCurrent } from "../lib/version.ts"
 
 import appCss from "../styles.css?url"
 
@@ -99,6 +102,8 @@ function Header() {
 }
 
 function App() {
+  const router = useRouter()
+  useEffect(() => keepCurrent(router), [router])
   return (
     <HintProvider delay={300}>
       <Toasts>
@@ -110,6 +115,7 @@ function App() {
         <DbProvider skeleton={<PageSkeleton />}>
           <Header />
           <main id="main">
+            <LoadProblem />
             <Outlet />
           </main>
         </DbProvider>

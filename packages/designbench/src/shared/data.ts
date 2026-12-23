@@ -260,3 +260,6 @@ export const DATA_FILES = {
   judgeScores: "/data/judge-scores.json",
   judgeNotes: "/data/judge-notes.json",
 } as const
+
+/** The static file that names the published build, written anew on every build. */
+export const VERSION_URL = "/data/version.json"
