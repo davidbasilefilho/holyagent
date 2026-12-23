@@ -6,7 +6,7 @@ A passing build, snapshot or test does not show what renders. Inspect the real r
 
 <!-- materiality -->
 
-After a repair, repeat only the affected inspection.
+Open the captures a criterion or a finding needs, at their real size. After a repair, repeat only the affected inspection and open only the captures the repair changed.
 
 Where to look:
 
