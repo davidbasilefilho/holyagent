@@ -1,0 +1,1223 @@
+/* Pebbles and jar: lilac ground, plum outlines, candy stones. Springy, but never restless. */
+
+.tokens {
+  --ground: #dcc8f8;
+  --panel: #eee3fd;
+  --card: #fcf9ff;
+  --plum: #3d1849;
+  --soft: #6a4478;
+  --spring: linear(
+    0,
+    0.34 12%,
+    0.86 26%,
+    1.09 37%,
+    1.12 43%,
+    1.04 56%,
+    0.98 68%,
+    0.99 80%,
+    1.004 90%,
+    1
+  );
+  font-family: var(--font-fredoka), "Arial Rounded MT Bold", sans-serif;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--plum);
+}
+
+:global(body):has(.root) {
+  background: #dcc8f8;
+}
+
+.tokens :where(h1, h2, h3, p, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tokens :where(button) {
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.tokens :focus-visible {
+  outline: 3px solid var(--plum);
+  outline-offset: 3px;
+}
+
+.tokens [data-category="deep"] {
+  --candy: #93d2ff;
+  --edge: #1d5f9a;
+}
+.tokens [data-category="home"] {
+  --candy: #ffc38a;
+  --edge: #97500f;
+}
+.tokens [data-category="people"] {
+  --candy: #ffa9c6;
+  --edge: #a02a5c;
+}
+.tokens [data-category="health"] {
+  --candy: #9debc0;
+  --edge: #1b7148;
+}
+.tokens [data-category="admin"] {
+  --candy: #fff0b3;
+  --edge: #86680c;
+}
+
+.root {
+  min-height: 100dvh;
+  max-width: 1520px;
+  margin: 0 auto;
+  padding: 14px 12px 96px;
+  background: var(--ground);
+  overflow-x: clip;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 4px 12px;
+}
+
+.head h1 {
+  font-size: clamp(28px, 4.4vw, 48px);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.add,
+.primary,
+.second,
+.save,
+.cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 24px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 420ms var(--spring);
+}
+
+.tokens :is(.add, .primary, .save) {
+  background: var(--plum);
+  color: #fff;
+}
+
+.tokens :is(.second, .cancel) {
+  background: var(--card);
+  box-shadow: inset 0 0 0 2.5px var(--plum);
+}
+
+:is(.add, .primary, .second, .save, .cancel):hover {
+  transform: scale(1.04);
+}
+
+:is(.add, .primary, .second, .save, .cancel):active {
+  transform: scale(0.96);
+}
+
+.tokens .second[aria-disabled="true"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 2.5px #a98bb8;
+  color: var(--soft);
+  cursor: default;
+  transform: none;
+}
+
+/* Views */
+
+.panel {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 32px;
+  background: var(--panel);
+}
+
+.panel h2 {
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 700;
+}
+
+.small {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--soft);
+}
+
+.stone {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--edge);
+  background: var(--candy);
+  color: var(--plum);
+  box-shadow: inset 0 -5px 0 rgb(61 24 73 / 0.12);
+}
+
+.pebble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 124px;
+  border-radius: 26px;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.tokens .pebble {
+  cursor: grab;
+}
+
+.pebble .stone {
+  transition: transform 460ms var(--spring);
+}
+
+.pebble:hover .stone,
+.pebble[data-popup-open] .stone {
+  transform: scale(1.07) rotate(-3deg);
+}
+
+.label {
+  position: relative;
+  display: block;
+  max-width: 124px;
+  margin-top: -7px;
+  padding: 3px 9px 4px;
+  border-radius: 13px;
+  background: var(--card);
+  box-shadow: 0 0 0 1.5px #b79ac6;
+  text-align: center;
+}
+
+.name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 16px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.time {
+  display: block;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--soft);
+}
+
+.pebble[data-popup-open] .label {
+  box-shadow: 0 0 0 3px var(--plum);
+}
+
+.isDone .name {
+  font-weight: 400;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.isActive .stone {
+  outline: 3px solid var(--plum);
+  outline-offset: 2px;
+}
+
+.isMoving {
+  opacity: 0.35;
+}
+
+/* The pile */
+
+.heap {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 14px 6px;
+  margin-top: 14px;
+}
+
+.heap .pebble {
+  width: 112px;
+}
+
+.heap .label {
+  max-width: 112px;
+}
+
+/* The stream */
+
+.bed {
+  margin: 0 -10px;
+}
+
+.water {
+  position: relative;
+  margin: 0 auto;
+}
+
+.river {
+  position: absolute;
+  inset: 0;
+}
+
+.river path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.river .ripples {
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-dasharray: 22 118;
+  opacity: 0.85;
+  animation: flow 9s linear infinite;
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -140;
+  }
+}
+
+.hour {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 20px;
+  margin: -10px 0 0 -13px;
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.water li {
+  position: absolute;
+  z-index: 1;
+}
+
+/* In the stream the button is the stone itself, and its label hangs on to it. */
+.water .pebble {
+  position: relative;
+  width: auto;
+}
+
+.water .label {
+  position: absolute;
+  top: calc(100% - 7px);
+  left: calc(50% + var(--aside));
+  width: max-content;
+  min-width: 92px;
+  margin: 0;
+  translate: -50% 0;
+}
+
+.water li[data-label="over"] .label {
+  top: auto;
+  bottom: calc(100% - 6px);
+}
+
+.hour[hidden] {
+  display: none;
+}
+
+.water li:hover,
+.water li:focus-within {
+  z-index: 3;
+}
+
+.boat {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transition: transform var(--tick) linear;
+}
+
+.boat > span {
+  position: absolute;
+  top: -62px;
+  left: -36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 72px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--plum);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.boatLine {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: transform var(--tick) linear;
+}
+
+.boatLine::after {
+  content: "";
+  position: absolute;
+  top: -37px;
+  left: -2px;
+  width: 4px;
+  height: 74px;
+  border-radius: 2px;
+  background: var(--plum);
+}
+
+.boat.isRunning > span {
+  animation: bob 2.4s ease-in-out infinite;
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-3px) rotate(-3deg);
+  }
+}
+
+.slot {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--plum);
+  border-radius: 54% 46% 48% 52% / 56% 50% 50% 44%;
+  background: rgb(252 249 255 / 0.82);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
+  transition: transform 300ms var(--spring);
+}
+
+.anchor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+  scroll-margin-block: 120px 300px;
+}
+
+.slot span {
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.ghost {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.ghost .stone {
+  box-shadow:
+    inset 0 -5px 0 rgb(61 24 73 / 0.12),
+    0 12px 0 -4px rgb(61 24 73 / 0.18);
+  animation: lift 360ms var(--spring) both;
+}
+
+@keyframes lift {
+  to {
+    transform: scale(1.1) rotate(-4deg);
+  }
+}
+
+.placing {
+  position: sticky;
+  z-index: 6;
+  bottom: 92px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 12px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: 0 0 0 3px var(--plum);
+  text-align: center;
+  animation: pop 420ms var(--spring);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+.placingText strong {
+  font-weight: 600;
+}
+
+.placingHint {
+  display: none;
+}
+
+.placingButtons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.placingButtons button,
+.popButtons button {
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 21px;
+  background: var(--panel);
+  font-weight: 500;
+}
+
+.placingButtons button:hover,
+.popButtons button:hover {
+  background: var(--ground);
+}
+
+.tokens .placingButtons .placingConfirm,
+.tokens .popButtons .popMain {
+  background: var(--plum);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* What can be done with a pebble */
+
+.positioner {
+  z-index: 12;
+}
+
+.popover {
+  width: min(300px, calc(100vw - 24px));
+  padding: 16px;
+  border-radius: 28px;
+  background: var(--card);
+  box-shadow: 0 0 0 3px var(--plum);
+  transform-origin: var(--transform-origin);
+  transition:
+    transform 420ms var(--spring),
+    opacity 140ms ease;
+}
+
+.popover[data-starting-style],
+.popover[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.popover[data-ending-style] {
+  transition-duration: 140ms;
+}
+
+.popTitle {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.popText {
+  margin: 2px 0 12px !important;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--soft);
+}
+
+.popButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* The jar */
+
+.jar {
+  text-align: center;
+}
+
+.jarTask {
+  min-height: 22px;
+  font-weight: 500;
+}
+
+.glass {
+  display: block;
+  width: min(100%, 212px);
+  margin: 4px auto 0;
+}
+
+.level {
+  transition: transform var(--tick) linear;
+}
+
+.isRunning .slosh {
+  animation: slosh 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes slosh {
+  from {
+    transform: translateX(-46px) rotate(0.8deg);
+  }
+  to {
+    transform: translateX(46px) rotate(-0.8deg);
+  }
+}
+
+.settled {
+  fill: var(--candy);
+  stroke: var(--edge);
+  stroke-width: 2.5;
+}
+
+/* They drop in when the timer starts, and each new one as its five minutes are done. */
+.isRunning .settled {
+  animation: plop 760ms var(--spring);
+}
+
+@keyframes plop {
+  from {
+    transform: translateY(-170px);
+  }
+}
+
+.awaited {
+  fill: none;
+  stroke: #8a6a99;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+}
+
+.glassLine {
+  fill: none;
+  stroke: var(--plum);
+  stroke-width: 4;
+}
+
+.shine {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.lid {
+  fill: #ffc38a;
+  stroke: var(--plum);
+  stroke-width: 4;
+}
+
+.numerals {
+  margin-top: 2px;
+  font-size: 68px;
+  line-height: 72px;
+  font-weight: 700;
+}
+
+.digits {
+  display: flex;
+  justify-content: center;
+}
+
+.digits span {
+  width: 0.62em;
+}
+
+.digits span[data-colon] {
+  width: 0.3em;
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+
+.fast {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--soft);
+}
+
+.fastSwitch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: 46px;
+  height: 26px;
+  padding: 4px;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: inset 0 0 0 2.5px var(--plum);
+}
+
+.fastThumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--plum);
+  transition: transform 460ms var(--spring);
+}
+
+.fastSwitch[data-checked] {
+  background: #8fd0ff;
+}
+
+.fastSwitch[data-checked] .fastThumb {
+  transform: translateX(20px);
+}
+
+/* The past week */
+
+.stacks {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 14px -6px 10px;
+}
+
+.stacks button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  min-height: 214px;
+  padding: 6px 2px;
+  border-radius: 16px;
+}
+
+.stacks button:hover {
+  background: #e3d3fa;
+}
+
+.stacks button[aria-pressed="true"] {
+  background: var(--card);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+}
+
+.finished,
+.planned {
+  height: 21px;
+  margin-top: 2px;
+  max-width: 48px;
+}
+
+.finished {
+  border: 2.5px solid var(--edge);
+  background: var(--candy);
+}
+
+/* The chosen day's stack hops, from the bottom pebble up. */
+.stacks button[aria-pressed="true"] .hops .finished {
+  animation: settle 520ms var(--spring);
+}
+
+@keyframes settle {
+  from {
+    transform: translateY(-9px);
+  }
+}
+
+.planned {
+  border: 2px dashed #7d5a8c;
+}
+
+.stackDay {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.dayCard {
+  padding: 14px;
+  border-radius: 24px;
+  background: var(--card);
+}
+
+.dayCard h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.dayCard dl {
+  margin: 6px 0 8px;
+}
+
+.dayCard dl div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.dayCard dt {
+  color: var(--soft);
+}
+
+.dayCard dd {
+  font-weight: 500;
+}
+
+.dayBar {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--plum);
+  overflow: hidden;
+}
+
+.dayBar span {
+  display: block;
+  height: 100%;
+  background: #8fd0ff;
+  box-shadow: inset 0 0 0 2px var(--plum);
+  transform-origin: left;
+  transition: transform 520ms var(--spring);
+}
+
+.dayTasks {
+  margin-top: 10px;
+}
+
+.dayTasks li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 15px;
+  line-height: 18px;
+}
+
+.dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  border: 2px solid var(--edge);
+  border-radius: 54% 46% 48% 52% / 56% 50% 50% 44%;
+  background: var(--candy);
+  color: var(--plum);
+}
+
+/* The bar of views on a narrow screen */
+
+.bar {
+  position: fixed;
+  z-index: 8;
+  inset: auto 8px max(8px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 6px;
+  border-radius: 28px;
+  background: var(--plum);
+  color: #fff;
+}
+
+.bar button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 0 5px;
+  border-radius: 22px;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.bar button[aria-current] {
+  background: var(--card);
+  color: var(--plum);
+}
+
+.bar :focus-visible {
+  outline-color: #fff;
+  outline-offset: 1px;
+}
+
+/* Messages */
+
+.noticeDock {
+  position: fixed;
+  z-index: 13;
+  inset: auto 12px 96px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.notice {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 600px;
+  padding: 8px 8px 8px 20px;
+  border-radius: 28px;
+  background: var(--card);
+  box-shadow: 0 0 0 3px var(--plum);
+  animation: pop 520ms var(--spring);
+}
+
+.notice button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  background: var(--panel);
+  font-weight: 600;
+}
+
+/* The form */
+
+.backdrop {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  background: rgb(61 24 73 / 0.5);
+  transition: opacity 200ms ease;
+}
+
+.dialog {
+  position: fixed;
+  z-index: 31;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(500px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+  padding: 22px;
+  border-radius: 36px;
+  background: var(--panel);
+  transition:
+    transform 480ms var(--spring),
+    opacity 160ms ease;
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.88);
+}
+
+.dialogTitle {
+  font-size: 30px;
+  line-height: 34px;
+  font-weight: 700;
+}
+
+.form {
+  display: grid;
+  gap: 12px;
+}
+
+.field > label,
+.fieldLabel {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.fieldValue {
+  font-weight: 400;
+}
+
+.input {
+  width: 100%;
+  height: 48px;
+  margin-top: 4px;
+  padding: 0 16px;
+  border: 2.5px solid var(--plum);
+  border-radius: 20px;
+  background: var(--card);
+  font-size: 17px;
+}
+
+.input[aria-invalid="true"] {
+  border-color: #b01245;
+}
+
+.error {
+  color: #a00f3f;
+  font-weight: 500;
+}
+
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.size {
+  flex: 1 1 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-height: 82px;
+  padding: 8px 4px 6px;
+  border-radius: 20px;
+  background: var(--card);
+  font-size: 14px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.sizeStone {
+  border: 2.5px solid var(--plum);
+  border-radius: 54% 46% 48% 52% / 56% 50% 50% 44%;
+  background: var(--ground);
+}
+
+.size[data-checked] {
+  box-shadow: inset 0 0 0 3px var(--plum);
+  font-weight: 600;
+}
+
+.size[data-checked] .sizeStone {
+  background: #8fd0ff;
+}
+
+.categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.categoryOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 10px;
+  border-radius: 22px;
+  background: var(--card);
+}
+
+.categoryOption[data-checked] {
+  box-shadow: inset 0 0 0 3px var(--plum);
+  font-weight: 600;
+}
+
+.formButtons {
+  display: flex;
+  gap: 8px;
+}
+
+/* One view at a time, each sliding in from its own side */
+
+@keyframes fromRight {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes fromLeft {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@media (max-width: 719px) {
+  .head h1 {
+    font-size: 24px;
+  }
+
+  .add {
+    padding: 0 14px;
+  }
+
+  .views > * {
+    display: none;
+  }
+
+  .views[data-view="pile"] > .pile,
+  .views[data-view="stream"] > .stream,
+  .views[data-view="jar"] > .jar,
+  .views[data-view="week"] > .week {
+    display: block;
+    animation: fromRight 420ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  .views[data-way="left"] > * {
+    animation-name: fromLeft !important;
+  }
+
+  .heap .pebble {
+    width: 136px;
+  }
+
+  .heap .label {
+    max-width: 136px;
+  }
+
+  .glass {
+    width: 230px;
+  }
+
+  .stacks button {
+    min-height: 230px;
+  }
+}
+
+@media (min-width: 720px) {
+  .root {
+    padding: 18px 18px 24px;
+  }
+
+  .bar {
+    display: none;
+  }
+
+  .noticeDock {
+    bottom: 20px;
+  }
+
+  .placing {
+    bottom: 16px;
+  }
+
+  .views {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-areas: "pile pile" "stream jar" "week week";
+    gap: 14px;
+  }
+
+  .week {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+    align-content: start;
+  }
+
+  .week > :is(h2, .small) {
+    grid-column: 1 / -1;
+  }
+
+  .pile {
+    grid-area: pile;
+  }
+  .stream {
+    grid-area: stream;
+  }
+  .jar {
+    grid-area: jar;
+  }
+  .week {
+    grid-area: week;
+  }
+}
+
+@media (min-width: 1120px) {
+  .root {
+    padding: 14px 18px 18px;
+  }
+
+  .views {
+    grid-template-columns: 196px minmax(0, 1fr) 236px 276px;
+    grid-template-areas: "pile stream jar week";
+  }
+
+  .week {
+    display: block;
+  }
+
+  .heap .pebble {
+    width: 150px;
+  }
+
+  .heap .label {
+    max-width: 150px;
+  }
+
+  .heap {
+    row-gap: 10px;
+  }
+
+  .placing {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    width: max-content;
+    max-width: 640px;
+    padding: 14px 22px;
+    translate: -50% 0;
+  }
+
+  /* Room to scroll the end of the stream clear of the controls. */
+  .root:has(.placing) {
+    padding-bottom: 180px;
+  }
+
+  .placingHint {
+    display: block;
+    color: var(--soft);
+    font-size: 15px;
+  }
+
+  .placingButtons {
+    flex-wrap: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tokens,
+  .tokens *,
+  .tokens *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
