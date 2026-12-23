@@ -80,10 +80,10 @@ function Header() {
       <div className="mx-auto flex h-14 w-full max-w-[100rem] items-center gap-1 px-2 sm:gap-4 sm:px-5">
         <OriginLink
           to="/"
-          aria-label="Designbench, home"
+          aria-label="designbench, home"
           className="press mr-1 inline-flex h-10 items-center gap-2 rounded-lg px-2 text-[0.9375rem] font-semibold tracking-tight hover:bg-ink/6 active:bg-ink/10">
           <BrandMark className="size-6" />
-          <span className="hidden min-[420px]:inline">Designbench</span>
+          <span className="hidden min-[420px]:inline">designbench</span>
         </OriginLink>
         <nav aria-label="Main" className="flex flex-1 items-center gap-0.5">
           {links.map(({ to, label, icon: Icon }) => (

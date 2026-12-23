@@ -18,6 +18,7 @@
     "@journeyapps/wa-sqlite": "^1.0.0",
     "@tabler/icons-react": "^3.0.0",
     "@tanstack/browser-db-sqlite-persistence": "^1.0.0-rc.1.8",
+    "@tanstack/charts": "^1.0.0",
     "@tanstack/query-db-collection": "^1.0.0",
     "@tanstack/react-db": "^1.0.0-rc.1.8",
     "@tanstack/react-form": "^1.0.0",
