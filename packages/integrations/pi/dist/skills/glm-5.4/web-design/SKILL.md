@@ -64,7 +64,12 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
 - A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
+- One primary action per view, visibly dominant over the rest.
+- A destructive action is not a big red button by default; the strong styling sits inside its confirmation. Capture the confirmation step.
 - When something fails or nothing is there yet, point the way. An error states what happened and how to recover, speaks as the interface and not as a person, and neither apologizes nor stays vague; an empty state invites the first action.
+- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list.
+- Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge.
+- A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title.
 
 ### Quality floor, unannounced
 
@@ -133,8 +138,6 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 ### Actions and hierarchy
 
-- One primary action per view, visibly dominant over the rest.
-- A destructive action is not a big red button by default; the strong styling sits inside its confirmation. Capture the confirmation step.
 - Destructive actions are confirmed or undoable. (behavior check)
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, so a choice that fits one press takes no dropdown. A sort button cycles ascending, descending and off.
 - A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
@@ -158,9 +161,6 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 - Truncation, long words, an empty state and very long content render without overflow, overlap or a broken layout.
 - On a phone, fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it. Symptom: a title or control under a bar or tray mid-scroll.
-- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list.
-- Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge.
-- A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title.
 - State that should survive a reload or a share lives in the URL: reload and open the copied URL fresh, and the same view returns. (behavior check)
 
 ### Motion

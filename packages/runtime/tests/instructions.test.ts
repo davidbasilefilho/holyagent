@@ -257,9 +257,6 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     for (const rule of [
       "Every feature the brief names, motion included, is present in every variant or vision",
       "fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it",
-      "A summary count or total agrees with what the view shows",
-      "Controls inside a dialog or popover fit inside it at every width",
-      "A marker or badge never covers the label beneath it",
       "A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content",
       "Pointer targets are at least 24 by 24 px, including shapes on charts and dials",
       "where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px",
@@ -288,6 +285,11 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     const scope = [
       "covers UX (task flow, friction and steps) as well as UI",
       "need not look or behave alike",
+      // The rules of the shared design core that fit every platform.
+      "One primary action per view",
+      "A summary count or total agrees with what the view shows",
+      "Controls inside a dialog or popover fit inside it at every width",
+      "A marker or badge never covers the label beneath it",
     ]
     const rules: Readonly<Record<string, ReadonlyArray<string>>> = {
       "web-design": [

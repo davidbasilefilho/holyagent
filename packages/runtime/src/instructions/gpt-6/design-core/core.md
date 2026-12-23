@@ -51,7 +51,12 @@ Apply the skill's capture checklist on the final captures: <!-- holyagent-only -
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
 - A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
+- One primary action per view, visibly dominant over the rest.
+- A destructive action is not a big red button by default; the strong styling sits inside its confirmation. Capture the confirmation step.
 - When something fails or nothing is there yet, point the way. An error states what happened and how to recover, speaks as the interface and not as a person, and neither apologizes nor stays vague; an empty state invites the first action.
+- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list.
+- Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge.
+- A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title.
 
 ### Spacing and alignment
 

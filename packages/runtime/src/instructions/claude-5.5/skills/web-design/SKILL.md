@@ -32,8 +32,6 @@ Rules for the UI and UX of pages and web apps, judged on what renders: the visua
 
 ### Actions and hierarchy
 
-- One primary action per view, visibly dominant over the rest.
-- A destructive action is confirmed or undoable (behavior check), and it is not a big red button by default: the strong styling sits inside its confirmation, so capture the confirmation step.
 - A control with few states (two or three, such as a table's sort order, a view mode or an on/off setting) changes state directly on each press and shows the new state on itself, since a dropdown adds a step to a choice that fits one press; a sort button cycles ascending, descending and off. A dropdown is for a choice too long to cycle through, and a destructive state still goes through its confirmation.
 - A frequent action sits where it is used and takes one step: a control on the item or surface it acts on, not behind a menu, a page or a confirmation it does not need; a rare or destructive action may take more. A field that takes commands or known values suggests them as the person types. Symptom: a daily action two menus deep, a confirmation on a harmless change.
 - An item with actions of its own (in a dropdown menu, a bar or a panel) also opens them as a context menu: a secondary press on the item's information or on its dropdown trigger opens the same actions at the pointer, growing from it. It is an alternative route and never the only one, since the visible trigger and the keyboard still reach the actions, and an area with no actions of its own keeps the browser's menu (text, links, images, fields).
@@ -53,7 +51,6 @@ Rules for the UI and UX of pages and web apps, judged on what renders: the visua
 
 - Truncation, long words, an empty state and very long content render without overflow, overlap or a broken layout.
 - On a phone, fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it. Symptom: a title or control under a bar or tray mid-scroll.
-- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list. Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge. A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title.
 - State that should survive a reload or a share lives in the URL: reload and open the copied URL fresh, and the same view returns. (behavior check)
 
 ### Motion

@@ -36,8 +36,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Focus expressive detail
 
-- When it suits the product, concentrate visual richness in one or two focal points or a recurring detail that belongs to the subject, with nearby controls subordinate. Keep expressive elements that already serve the brief, remove decoration that competes with the user’s task, and let a quiet screen stay quiet. (preference)
-- A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
+- When it suits the product, concentrate visual richness in one or two focal points or a recurring detail that belongs to the subject, with nearby controls subordinate. Keep expressive elements that already serve the brief, remove decoration that competes with the user’s task, and let a quiet screen stay quiet. A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
 
 ### Structure, content and copy
 
@@ -46,8 +45,9 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 - Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text. Text that does not help someone use the screen goes: a tagline in a tool, a line that repeats its heading, a sentence that explains what a control already shows.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
-- A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
+- A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation. One primary action per view, visibly dominant over the rest. A destructive action is confirmed or undoable (behavior check), and it is not a big red button by default: the strong styling sits inside its confirmation, so capture the confirmation step.
 - When something fails or nothing is there yet, point the way. An error states what happened and how to recover, speaks as the interface and not as a person, and neither apologizes nor stays vague; an empty state invites the first action.
+- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list. Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge. A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title. A toast appears where it covers no control the person needs next, at every width: give it an empty corner or a strip of its own, not a heading or a row of content. Symptom: a "Task added" toast over the Start button. An item drawn to the scale of its value (a 15-minute block in a day) still shows its title readable on one line; size the scale for the shortest item. An item that spans several rows or cells shows its title once, whole. Symptom: a 16 px block, or a title broken over three narrow lines. A dialog that asks for input opens with the keyboard focus in its first field, not on its close button, where Enter would close it.
 
 ### Quality floor, unannounced
 

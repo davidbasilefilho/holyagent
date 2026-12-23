@@ -1226,6 +1226,22 @@ const QUALITY_AXES_COVERAGE = {
     section: "design-core/core.md",
     phrase: "stays in view while that area scrolls and shares its top edge",
   },
+  "R-DESIGN-PRIMARY-ACTION": {
+    section: "design-core/core.md",
+    phrase: "One primary action per view",
+  },
+  "R-DESIGN-SUMMARY-AGREES": {
+    section: "design-core/core.md",
+    phrase: "A summary count or total agrees with what the view shows",
+  },
+  "R-DESIGN-DIALOG-FIT": {
+    section: "design-core/core.md",
+    phrase: "Controls inside a dialog or popover fit inside it at every width",
+  },
+  "R-DESIGN-MARKER-CLEAR": {
+    section: "design-core/core.md",
+    phrase: "A marker or badge never covers the label beneath it",
+  },
   "R-DESIGN-ONE-COMPONENT": {
     section: "design-core/core.md",
     phrase:
@@ -1350,18 +1366,6 @@ const webDesign = (family: Family): Record<string, Coverage> => {
     "R-WEB-ROUTE-ENTRY": {
       section,
       phrase: "A page or route has a short entry transition when it loads or the route changes",
-    },
-    "R-WEB-SUMMARY-AGREES": {
-      section,
-      phrase: "A summary count or total agrees with what the view shows",
-    },
-    "R-WEB-DIALOG-FIT": {
-      section,
-      phrase: "Controls inside a dialog or popover fit inside it at every width",
-    },
-    "R-WEB-MARKER-CLEAR": {
-      section,
-      phrase: "A marker or badge never covers the label beneath it",
     },
     "R-WEB-KEYBOARD-DRAG": {
       section,
@@ -2327,7 +2331,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-ACT-FIRST": { section: "root/asking.md", phrase: "Act first and correct later" },
   "R-MISSING-NOTICE": { section: "root/user-messages.md", phrase: "redo the work on it" },
-  "R-READABLE-ALONE": { section: "shared/records.md", phrase: "only that text in front of them" },
+  "R-READABLE-ALONE": { section: "shared/records.md", phrase: "each message to the user included" },
   "R-HUMAN-MODEL": { section: "shared/records.md", phrase: "text an agent wrote is no model" },
   "R-PICTURE-CHOICE": { section: "shared/records.md", phrase: "a figure is text too" },
   "R-ONE-READING": { section: "shared/records.md", phrase: "what will really happen" },
