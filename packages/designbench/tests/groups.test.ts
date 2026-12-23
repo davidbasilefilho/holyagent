@@ -44,6 +44,14 @@ describe("the groups a person scores", () => {
     }
   })
 
+  test("show a few words in the panel, and keep the full sentence for its detail", () => {
+    for (const group of GROUPS) {
+      expect(group.gist.length, group.id).toBeGreaterThan(0)
+      expect(group.gist.length, group.id).toBeLessThanOrEqual(45)
+      expect(group.gist.length, group.id).toBeLessThan(group.counts.length)
+    }
+  })
+
   test("do not share an id with a criterion, so a stored score names one or the other", () => {
     for (const id of GROUP_IDS)
       expect((CRITERION_IDS as ReadonlyArray<string>).includes(id)).toBe(false)

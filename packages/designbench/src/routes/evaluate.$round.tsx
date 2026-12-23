@@ -8,6 +8,7 @@ import {
   IconFilePlus,
   IconFlag,
   IconFlagFilled,
+  IconInfoCircle,
   IconLayoutColumns,
   IconLayoutSidebarRightCollapse,
   IconLayoutSidebarRightExpand,
@@ -731,9 +732,26 @@ function EvaluatePage() {
                 exit="vt-step"
                 default="none">
                 <div className="flex flex-col gap-3">
-                  <h2 className="t-section">{group.label}</h2>
-                  {/* On a narrow screen only the top of the sheet shows, so the controls come before the words. */}
-                  <p className="t-body text-ink-2 max-lg:order-last">{group.counts}</p>
+                  <div className="flex flex-col">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="t-section">{group.label}</h2>
+                      <Popover
+                        align="end"
+                        title={`What counts in ${group.label}`}
+                        trigger={
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`What counts in ${group.label}`}
+                            className="-mr-2">
+                            <IconInfoCircle aria-hidden size={18} />
+                          </Button>
+                        }>
+                        <p className="t-body text-ink-2">{group.counts}</p>
+                      </Popover>
+                    </div>
+                    <p className="t-body text-ink-2">{group.gist}</p>
+                  </div>
                   <div className="flex flex-wrap items-center justify-between gap-x-4">
                     <StarRating
                       label={`Stars for ${group.label}`}
@@ -741,7 +759,13 @@ function EvaluatePage() {
                       disabled={!canWrite}
                       onValueChange={rate}
                     />
-                    <p role="status" className="t-label font-normal t-num">
+                    <p
+                      role="status"
+                      className={cn(
+                        "t-label font-normal t-num",
+                        // The empty stars already show it.
+                        stars === null && evaluator.pending === 0 && "sr-only",
+                      )}>
                       {evaluator.pending > 0
                         ? "Saving"
                         : stars === null
@@ -750,9 +774,7 @@ function EvaluatePage() {
                     </p>
                   </div>
                   <div className="flex flex-col gap-2 pt-1">
-                    <p className="t-label">
-                      Compared with {CONDITION_LABELS.baseline}, vision {search.vision}
-                    </p>
+                    <p className="t-label">Compared with {CONDITION_LABELS.baseline}</p>
                     <Segmented
                       label={`${group.label} compared with the baseline`}
                       stretch
@@ -851,7 +873,11 @@ function EvaluatePage() {
                     </Hint>
                   </div>
                 </div>
-                <p className={cn("t-body text-ink-2", here.length > 0 && "hidden")}>
+                <p
+                  className={cn(
+                    "t-label font-normal",
+                    (!annotating || here.length > 0) && "hidden",
+                  )}>
                   {hints.notes}
                 </p>
                 <ol className="-mx-3 flex flex-col">

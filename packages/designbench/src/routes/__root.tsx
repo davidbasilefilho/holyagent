@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { IconArrowsLeftRight, IconListNumbers } from "@tabler/icons-react"
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 
@@ -9,7 +10,6 @@ import { PageSkeleton } from "../components/skeleton.tsx"
 import { Toasts } from "../components/ui/toast.tsx"
 import { Hint, HintProvider } from "../components/ui/tooltip.tsx"
 import { DbProvider } from "../db/provider.tsx"
-import { PLACES } from "../lib/places.ts"
 
 import appCss from "../styles.css?url"
 
@@ -63,10 +63,15 @@ const NAV =
 const NAV_TIP_OFFSET = 14
 
 /**
- * The header: the name, the three places of the site, the invalid-round preference and who is
- * signed in.
+ * The header: the name, the two places of the site, the invalid-round preference and who is signed
+ * in.
  */
 function Header() {
+  // A round is evaluated from its row in Rounds, so the header never picks one.
+  const links = [
+    { to: "/rounds", label: "Rounds", icon: IconListNumbers },
+    { to: "/compare", label: "Compare", icon: IconArrowsLeftRight },
+  ] as const
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface">
       <div className="mx-auto flex h-14 w-full max-w-[100rem] items-center gap-1 px-2 sm:gap-4 sm:px-5">
@@ -78,7 +83,7 @@ function Header() {
           <span className="hidden min-[420px]:inline">Designbench</span>
         </OriginLink>
         <nav aria-label="Main" className="flex flex-1 items-center gap-0.5">
-          {PLACES.map(({ to, label, icon: Icon }) => (
+          {links.map(({ to, label, icon: Icon }) => (
             <Hint key={to} label={label} side="bottom" offset={NAV_TIP_OFFSET}>
               <OriginLink to={to} className={NAV} aria-label={label}>
                 <Icon aria-hidden size={18} className="sm:hidden" />

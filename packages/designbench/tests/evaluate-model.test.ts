@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test"
 
 import {
   EVALUATE_ORDER,
-  groupsScored,
   holdGroup,
   nextOpen,
   resumeAt,
@@ -55,18 +54,6 @@ describe("the queue of visions to evaluate", () => {
   test("a score a person once gave a baseline vision adds nothing to the queue", () => {
     const entries = visionEntries([row(1, "look", "equal", "baseline")], [], WHO, "r")
     expect(entries.every((entry) => entry.progress.scored.size === 0)).toBe(true)
-  })
-
-  test("counts the groups scored in a round out of all its visions' groups, and no other round's", () => {
-    const scores = [
-      ...HUMAN_GROUP_IDS.map((group) => row(1, group, "equal")),
-      row(2, "look", "equal"),
-      { ...row(3, "look", "equal"), round: "another" },
-    ]
-    expect(groupsScored(visionEntries(scores, [], WHO, "r"))).toEqual({
-      scored: HUMAN_GROUP_IDS.length + 1,
-      total: 5 * HUMAN_GROUP_IDS.length,
-    })
   })
 
   test("goes on to the next vision still to evaluate", () => {
