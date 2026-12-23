@@ -9,7 +9,7 @@
   },
   "slug": "repair-the-two-blockers-and-seven",
   "objective": "Repair the two blockers and seven findings of the independent review of PR #426 (instruction cost) in all six families, resumed on the original writer.",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [
     "packages/runtime/src/instructions",
     "packages/runtime/tests",
@@ -53,7 +53,9 @@
     "direct": true,
     "model": "sonnet",
     "effort": "xhigh",
-    "startedAt": "2026-12-21T17:53:56.460Z"
+    "startedAt": "2026-12-21T17:53:56.460Z",
+    "finishedAt": "2026-12-23T13:55:16.521Z"
   },
+  "result": "interrupted: result: The work landed in dev and the agent is gone; the record was never closed.\nchanged: none\nchecks: none\nblockers: none\n",
   "createdAt": "2026-12-21T17:53:55.223Z"
 }
