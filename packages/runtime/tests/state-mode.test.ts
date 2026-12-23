@@ -568,8 +568,8 @@ describe("the exclude file edge cases", () => {
     const folder = await scratch()
     const exclude = join(dir, ".git", "info", "exclude")
     await rm(exclude, { force: true })
-    await writeFile(join(folder, "e".repeat(230)), text)
-    await symlink(join(folder, "e".repeat(230)), exclude)
+    await writeFile(join(folder, "e".repeat(250)), text)
+    await symlink(join(folder, "e".repeat(250)), exclude)
   }
 
   test("a failure after the mode was written leaves the clone in the mode it was in", async () => {

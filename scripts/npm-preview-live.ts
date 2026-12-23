@@ -1,6 +1,7 @@
 import { $ } from "bun"
 import { Console, Effect, Schema } from "effect"
 
+import { requestGitHub } from "./github-request.ts"
 import { comparePreviewControls, packPreview } from "./npm-preview-archive.ts"
 import {
   parsePreviewEvidence,
@@ -14,7 +15,6 @@ import {
 
 const repo = "davidbasilefilho/holyagent"
 const repoId = 1432373627
-const github = `https://api.github.com/repos/${repo}/`
 const npm = "https://registry.npmjs.org/"
 const open = <F extends Schema.Struct.Fields>(fields: F) =>
   Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Unknown)])
@@ -111,15 +111,10 @@ export const readPreviewEvidence = (
   Effect.tryPromise({
     try: async () => {
       const git = async <A, I>(endpoint: string, schema: Schema.Codec<A, I>) => {
-        const response = await request(github + endpoint, {
-          headers: {
-            Accept: "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          redirect: "error",
-          cache: "no-store",
-          signal: AbortSignal.timeout(10000),
+        const response = await requestGitHub(repo, `/${endpoint}`, {
+          token,
+          timeout: 10000,
+          fetch: request,
         })
         if (!response.ok)
           throw denied(`Could not read complete GitHub preview evidence (HTTP ${response.status})`)
