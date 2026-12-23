@@ -38,10 +38,6 @@ export const axisOf = (values: ReadonlyArray<number | null>): Axis => {
   return { min, max, ticks }
 }
 
-/** Where a value falls on an axis, from 0 at its bottom to 1 at its top. */
-export const shareOf = (value: number, axis: Axis): number =>
-  (value - axis.min) / (axis.max - axis.min)
-
 /** One gate of one condition that did not come out the same in every compared round. */
 export interface GateChange {
   readonly gate: string
