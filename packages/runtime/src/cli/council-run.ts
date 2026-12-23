@@ -9,6 +9,7 @@ import {
   opinePrompt,
   reviewPrompt,
 } from "@holyagent/core/council/prompt.ts"
+import { scoreReview } from "@holyagent/core/council/scorecard.ts"
 import { addAssignmentCouncilStep, addIntentCouncilStep } from "@holyagent/core/domain/council.ts"
 import type { Intent } from "@holyagent/core/domain/intent.ts"
 import { findAssignment, findIntent, requireOpen } from "@holyagent/core/domain/project.ts"
@@ -70,7 +71,7 @@ export const COUNCIL_RUN_NOTES: ReadonlyArray<string> = [
 
 /** The help lines of `assignment council run` alone. */
 export const ASSIGNMENT_RUN_NOTES: ReadonlyArray<string> = [
-  "--role review needs --diff-file, the diff you saved (a unified diff that starts with a `diff --git` or `--- ` header), which goes into the member's prompt (at most 300000 characters; narrow the range for more), and takes --range, the revision range it shows, as a label. It reviews the Assignment's work against its acceptance criteria",
+  "--role review needs --diff-file, the diff you saved (a unified diff that starts with a `diff --git` or `--- ` header), which goes into the member's prompt (at most 300000 characters; narrow the range for more), and takes --range, the revision range it shows, as a label. It reviews the Assignment's work against its acceptance criteria and scores each from 0 to 1000 with its evidence. The command works out verdict (pass; blocked, by a serious problem or a blocking criterion under 500; incomplete, when a criterion has no score), score (the mean), unscored (the criteria left out) and serious (how many serious problems). The member that did the Assignment's work is refused as its reviewer (exit 3)",
   "--role delegate gives the member the whole Assignment as its brief and a git work tree of its own: a new folder in the system temp area, outside the project, detached at --base (default HEAD of the work tree the command runs in). The member writes only there and leaves its changes uncommitted; the command prints the work tree, the base and the changed paths. Read the change there (`git -C <workTree> diff <base>`) and remove it with `git worktree remove --force <workTree>` when done. Pi has no sandbox of its own, so its work tree is where it starts, not a boundary",
   "opine is not a role of an Assignment's run: ask for it with `intent council run`",
 ]
@@ -206,6 +207,14 @@ export const runAssignmentMember = (call: Call) =>
     const goal =
       intent.goal?.criteria.filter(({ id: key }) => assignment.serves?.includes(key) === true) ?? []
 
+    const author = assignment.council?.findLast(
+      (step) => step.role === "delegate" && step.outcome === "accepted",
+    )?.member
+    if (role === "review" && author === member)
+      return yield* new CouncilRefused({
+        reason: `${member} did the work of ${assignment.id}, and whoever does the work does not review it: ask another member or one of your own reviewers`,
+      })
+
     return yield* endingOnSignals(
       Effect.gen(function* () {
         const { launch } = yield* admit({
@@ -261,7 +270,9 @@ export const runAssignmentMember = (call: Call) =>
                       base: workTree.base,
                       changedPaths: yield* changedPaths(workTree),
                     }
-                  : {},
+                  : run.outcome === "accepted"
+                    ? { ...scoreReview(assignment.criteria, run.result) }
+                    : {},
               )
             }),
         )

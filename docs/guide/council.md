@@ -23,7 +23,25 @@ The root is the main agent, the one you talk to. When the council is on, its mem
 - **The work itself**, done in a separate copy of the project (`delegate`).
 - **A review** of work someone else did (`review`).
 
-In most tasks a member is asked once, at the step where it helps. A hillclimb is different, because there a change is tried, measured and then kept or dropped, over several rounds. Each round uses all three roles in turn: one member suggests the next change, the best suited one makes it, and another reviews it. The measurement still decides whether it stays.
+You talk only to the root, but it is a member too, with a view of its own. How much of the council it uses depends on what you ask:
+
+| What you ask                                                             | Who takes part                                                                                         |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Something clear                                                          | The root and its own specialists                                                                       |
+| Something with one doubt that changes the direction                      | One member gives its opinion                                                                           |
+| A change where a mistake costs a lot, such as data or a public interface | One does the work, and another model reviews it                                                        |
+| An open problem, or a [hillclimb](hillclimbs.md)                         | Every member gives its opinion without seeing the others', the best suited does it, another reviews it |
+
+In a hillclimb the measurement still decides whether a change stays.
+
+### How the work is judged
+
+- **The criteria come first.** The root writes them from what you asked for, before any work starts. Each one is something you can observe or measure.
+- **Every score has evidence.** A reviewer scores each criterion from 0 to 1000 and says what it saw: a file and line, or an output. What it could not check gets no score.
+- **Whoever did the work does not score it.** That holds for the root too, and the command refuses a member that tries.
+- **A serious problem keeps the work out**, whatever the score.
+
+When the members disagree, a measurement settles it if one can. If not, a member that took no part in either option decides. The root decides only on work it did not do. If it is still open, the root takes the option that is easiest to undo and shows you both sides.
 
 Whatever a member answers is checked like any other report. Its work reaches your branch only after the same tests and review as everyone else's.
 
@@ -72,6 +90,15 @@ Read `outcome`, because the command exits 0 either way:
 - `accepted` means the member exited 0 and printed an answer. It does not mean the answer is right.
 - `failed` means it exited with an error, could not start, printed nothing or ran out of time. `result` then says why: the exit code, the end of its error output or the timeout.
 
+A review that was accepted also prints what its scores add up to:
+
+- `verdict` is `pass`, `blocked` or `incomplete`. A serious problem blocks, and so does a score under 500 on a criterion marked as blocking. It is `incomplete` when a criterion has no score, or when the answer has no readable scorecard.
+- `score` is the mean of the criteria that were scored.
+- `unscored` lists the numbers of the criteria that were not.
+- `serious` is how many serious problems the reviewer found.
+
+The command works these out itself. The reviewer only gives the score of each criterion.
+
 The answer is saved and printed as it came, with trailing whitespace trimmed. It is cut at 100000 characters, and the cut says how many more there were. Nothing in it is run or taken as an instruction. The host protocol shows control characters visibly.
 
 The run is saved as one `council` step on the Assignment or the Intent ([state.md](state.md#editing-records)).
@@ -83,6 +110,7 @@ A refused run starts nothing, saves nothing and exits 3 with `CouncilRefused`. I
 - the council is off, or the record is unknown;
 - the integration is not one of your members, or may not take that role;
 - the member is switched off, not installed, not logged in, or the integration the root runs in;
+- the member did the work of the Assignment it is asked to review;
 - its model, provider or effort is not one plain word: letters, digits and `. _ : / @ + -`, not starting with a dash;
 - the diff file is not a unified diff, or the base cannot be used.
 
@@ -127,7 +155,7 @@ The search path keeps only absolute folders outside the project and the member's
 
 ## What the member is told
 
-The prompt comes from the record. A reviewer gets the Assignment's objective, its acceptance criteria and your diff. A delegate gets the whole Assignment brief. For an opinion, the member gets the Intent and your question.
+The prompt comes from the record. A reviewer gets the Assignment's objective, its acceptance criteria, how to score them and your diff. A delegate gets the whole Assignment brief. For an opinion, the member gets the Intent and your question.
 
 Every prompt also says that the member is not the root and must not plan, dispatch or run `holyagent`. The prompt travels on standard input, so a long brief fits and no record text shows in a list of processes.
 

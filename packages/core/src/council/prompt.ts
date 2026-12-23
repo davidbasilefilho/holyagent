@@ -2,6 +2,7 @@ import { renderPrompt } from "../api/report.ts"
 import type { Assignment } from "../domain/assignment.ts"
 import type { GoalCriterion } from "../domain/goal.ts"
 import type { Intent } from "../domain/intent.ts"
+import { SCORECARD_REQUEST } from "./scorecard.ts"
 
 /**
  * The most characters of a diff a review prompt carries. A larger diff is refused instead of cut,
@@ -35,8 +36,8 @@ const goalLines = (goal: ReadonlyArray<GoalCriterion>) =>
 
 /**
  * The prompt of a `review` run: the Assignment's objective, scope, constraints, acceptance criteria
- * and evidence as the brief gives them, then the diff the root saved, in a fence the diff cannot
- * close, and its range when the root names one.
+ * and evidence as the brief gives them, the scorecard it ends with (see `scorecard.ts`), then the
+ * diff the root saved, in a fence the diff cannot close, and its range when the root names one.
  */
 export const reviewPrompt = (
   assignment: Assignment,
@@ -62,6 +63,7 @@ export const reviewPrompt = (
         ]),
     ...section("Required evidence", assignment.evidence),
     ...section("Goal criteria this Assignment serves", goalLines(goal)),
+    ...SCORECARD_REQUEST,
     change.range === undefined
       ? "The change under review:"
       : `The change under review (${change.range}):`,
@@ -95,7 +97,7 @@ export const opinePrompt = (intent: Intent, question: string): string =>
   [
     PREFACE,
     READ_ONLY,
-    "Task: help the root decide direction. Answer the question below with a recommendation and the reasons for it, and name what would change your mind.",
+    "Task: help the root decide direction. Answer the question below with a recommendation. Give each reason with what it rests on: the file and line you read, a measurement, or that it is your judgment. Name the measurement or fact that would change your mind, and how easy your choice is to undo.",
     `Objective of the work: ${intent.objective}`,
     ...section("Requirements", intent.requirements),
     ...(intent.status === undefined ? [] : [`Status: ${intent.status}`]),

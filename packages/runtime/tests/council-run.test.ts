@@ -208,6 +208,9 @@ describe.skipIf(process.platform === "win32")("assignment council run", () => {
       model: "gpt-6.3-astra",
       effort: "xhigh",
       result: "No blocking findings.\nOne nit: rename `a`.",
+      // The answer has no scorecard, so nothing was scored.
+      verdict: "incomplete",
+      unscored: [1],
     })
 
     const launched = await ran("codex")
@@ -250,6 +253,29 @@ describe.skipIf(process.platform === "win32")("assignment council run", () => {
     expect(Date.parse(step?.finishedAt ?? "")).toBeGreaterThanOrEqual(
       Date.parse(step?.startedAt ?? ""),
     )
+  })
+
+  test("a review's scorecard becomes a score and a verdict, and the member that did the work cannot review it", async () => {
+    await councilConfig([member("codex"), member("claude")])
+    const card = (score: number, serious: boolean) =>
+      `Read it.\n\`\`\`json\n${JSON.stringify({
+        criteria: [{ criterion: 1, score, evidence: "src/a.ts:1" }],
+        problems: [{ serious, where: "src/a.ts:1", what: "drops the last token" }],
+      })}\n\`\`\``
+    await stub("codex", { answer: card(900, false) })
+    const { assignment } = await seedRecords()
+    const ask = async (role: string, ...more: Array<string>) =>
+      agent(["assignment", "council", "run", assignment, ...memberFlags("codex", role, ...more)])
+    const review = async () => ask("review", "--diff-file", await diffFile())
+    expect(fieldsOf(await review())).toMatchObject({ verdict: "pass", score: 900, serious: 0 })
+    await stub("codex", { answer: card(900, true) })
+    expect(fieldsOf(await review())).toMatchObject({ verdict: "blocked", score: 900, serious: 1 })
+
+    const work = fieldsOf(await ask("delegate"))
+    delegated.push(String(work["workTree"]))
+    const refused = await review()
+    expect(refused.code).toBe(3)
+    expect(refused.stdout + refused.stderr).toContain("whoever does the work does not review it")
   })
 
   test("each member is launched in its own harness with its configured model and effort, read-only for a review", async () => {

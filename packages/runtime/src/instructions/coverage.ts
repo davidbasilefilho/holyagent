@@ -2568,6 +2568,14 @@ const COUNCIL_COVERAGE = {
     section: "skills/orchestration/references/council.md",
     phrase: "the roles combine in any step and with any listed member",
   },
+  "R-COUNCIL-SIZE": {
+    section: "skills/orchestration/references/council.md",
+    phrase: "Match the council to the request",
+  },
+  "R-COUNCIL-TIES": {
+    section: "skills/orchestration/references/council.md",
+    phrase: "take the option that is easiest to undo and give the user both sides",
+  },
   "R-COUNCIL-CHOOSE": {
     section: "skills/orchestration/references/council.md",
     phrase: "A listed member is one more candidate beside",

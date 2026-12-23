@@ -8,8 +8,8 @@ import {
   homeDirectory,
   findCommand,
   Shell
-} from "./chunks/ddbewetr.js";
-import"./chunks/fgfzwgcj.js";
+} from "./chunks/jsk4vwje.js";
+import"./chunks/r4q6m9sr.js";
 import {
   StateIo,
   CorruptRecord,
@@ -19,19 +19,19 @@ import {
   readJson,
   encodeJson,
   commitFile
-} from "./chunks/7934szva.js";
+} from "./chunks/7edcjawn.js";
 import {
   RoleTask,
   roleTaskReading,
   AgentKind,
   LaunchEffort
-} from "./chunks/3z1w9s8f.js";
+} from "./chunks/drmth7wg.js";
 import {
   stateDirectory,
   hillclimbsFolder,
   hillclimbFile,
   localFile
-} from "./chunks/1hc6mnwq.js";
+} from "./chunks/c5m0kvpq.js";
 import {
   INTEGRATIONS2,
   compareShip,
@@ -48,7 +48,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/n01p3zz9.js";
+} from "./chunks/qv8g05ev.js";
 import"./chunks/256sfbhc.js";
 import"./chunks/qyx90ddz.js";
 import {
@@ -168,15 +168,15 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/wv8zkm5b.js";
+} from "./chunks/fnfm7h74.js";
 import {
   pathProblem,
   toPosix
-} from "./chunks/06fra3cj.js";
+} from "./chunks/4f4q464j.js";
 import {
   inCloudSession,
   providerEnv
-} from "./chunks/8y987147.js";
+} from "./chunks/n927n0j4.js";
 import {
   isSemver,
   readJson2,
@@ -184,10 +184,10 @@ import {
   readStdin,
   spawnProcess,
   mainScript
-} from "./chunks/yvcmt12w.js";
+} from "./chunks/a2zdcx61.js";
 import {
   Usage
-} from "./chunks/7crcggt7.js";
+} from "./chunks/3dsvwaf5.js";
 import {
   defaultRoles,
   launchProblem,
@@ -199,32 +199,32 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/3nv62s5j.js";
-import"./chunks/mmsffbx1.js";
-import"./chunks/r0kzzwqk.js";
+} from "./chunks/a8kwscz9.js";
+import"./chunks/twm9scxp.js";
+import"./chunks/dy5zd8yr.js";
 import {
   detectForm
-} from "./chunks/12772erx.js";
-import"./chunks/40t96jj4.js";
+} from "./chunks/adkpkg5p.js";
+import"./chunks/dq4pv8s0.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/cwgsavvj.js";
-import"./chunks/yrz09b3q.js";
-import"./chunks/r9zqzb1h.js";
+} from "./chunks/d68k4bjg.js";
+import"./chunks/ex14ssg5.js";
+import"./chunks/12hbzcpx.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/rr37npzd.js";
+} from "./chunks/1kg1fm0f.js";
 import {
   shellLive
-} from "./chunks/6967kcnf.js";
+} from "./chunks/m38v0adv.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./chunks/8eswwz4a.js";
+} from "./chunks/ddzpkmw3.js";
 import {
   version
 } from "./chunks/rhb15p5y.js";
@@ -248,18 +248,20 @@ import {
   makeFilter,
   isPattern,
   isBetween,
+  isMultipleOf,
   Int,
   isMinLength,
   isMaxLength,
   fromJsonString
-} from "./chunks/7wevka37.js";
+} from "./chunks/faqtmcj8.js";
 import {
   TaggedError
-} from "./chunks/8n9bbnnx.js";
+} from "./chunks/xaaka9sj.js";
 import {
   some,
   isNone,
   isSome,
+  getOrUndefined,
   pretty,
   merge,
   all,
@@ -296,7 +298,7 @@ import {
   acquireUseRelease,
   uninterruptible,
   runPromise
-} from "./chunks/bka4gzv6.js";
+} from "./chunks/ve77fh3h.js";
 
 var HOST_VARIABLE = "HOLYAGENT_HOST";
 var hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`;
@@ -1853,6 +1855,46 @@ var coreCommand = (name) => (call) => gen(function* () {
 import { readFile, stat } from "fs/promises";
 import { resolve } from "path";
 
+var Line = String2.check(isPattern(/\S/));
+var StepsOf50 = Int.check(isBetween({ minimum: 0, maximum: 1000 }), isMultipleOf(50));
+var Scorecard = Struct({
+  criteria: ArraySchema(Struct({ criterion: Int, score: StepsOf50, evidence: Line })),
+  problems: ArraySchema(Struct({ serious: Boolean2, where: Line, what: Line }))
+});
+var decode3 = decodeUnknownOption(fromJsonString(Scorecard), {
+  onExcessProperty: "error"
+});
+var SCORECARD_REQUEST = [
+  "Score each acceptance criterion above, by its number, from 0 to 1000 in steps of 50: 0 is not met, 500 is met in the main case with a gap you can show, 1000 is met with nothing left that you could find. Score only what you can point to: evidence names the file and line you read or the output you saw, and a criterion you could not check is left out, not guessed.",
+  "A problem is serious when it breaks a criterion, loses or exposes data, or breaks what worked before. Name where it is and what happens.",
+  "End your answer with this scorecard, in one `json` code block and with nothing after it:",
+  "```json",
+  '{"criteria": [{"criterion": 1, "score": 850, "evidence": "src/a.ts:12 returns early on an empty list"}], "problems": [{"serious": true, "where": "src/a.ts:30", "what": "a second save overwrites the first"}]}',
+  "```"
+];
+var lastBlock = (answer) => [...answer.matchAll(/^```(?:json)?[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gm)].at(-1)?.[1];
+var scoreReview = (criteria, answer) => {
+  const all = criteria.map((_, index) => index + 1);
+  const unreadable = { verdict: "incomplete", unscored: all, serious: 0 };
+  const block = lastBlock(answer);
+  const card = block === undefined ? undefined : getOrUndefined(decode3(block));
+  if (card === undefined)
+    return unreadable;
+  const scores = new Map(card.criteria.map(({ criterion, score }) => [criterion, score]));
+  if (scores.size !== card.criteria.length || [...scores.keys()].some((at) => !all.includes(at)))
+    return unreadable;
+  const serious = card.problems.filter((problem) => problem.serious).length;
+  const unscored = all.filter((at) => !scores.has(at));
+  const failed = criteria.some(({ blocking }, index) => blocking && (scores.get(index + 1) ?? 1000) < 500);
+  const total = [...scores.values()].reduce((sum, score) => sum + score, 0);
+  return {
+    verdict: serious > 0 || failed ? "blocked" : unscored.length > 0 ? "incomplete" : "pass",
+    ...scores.size === 0 ? {} : { score: Math.round(total / scores.size) },
+    unscored,
+    serious
+  };
+};
+
 var MAX_DIFF_CHARS = 300000;
 var PREFACE = "You are a member of a council of coding agents. Another agent, the root, asked you for one piece of work, and your answer goes back to it as text that it judges. You are not the root: do not plan or dispatch work, do not create or change Intents or Assignments, and do not run holyagent or holyagent-cli.";
 var READ_ONLY = "This run is read-only: read, search and list files, and change nothing. Say for each claim whether you read it or ran it.";
@@ -1879,6 +1921,7 @@ var reviewPrompt = (assignment, goal, change) => {
     ],
     ...section("Required evidence", assignment.evidence),
     ...section("Goal criteria this Assignment serves", goalLines(goal)),
+    ...SCORECARD_REQUEST,
     change.range === undefined ? "The change under review:" : `The change under review (${change.range}):`,
     `${fence}diff`,
     change.diff.replace(/\n$/, ""),
@@ -1896,7 +1939,7 @@ var delegatePrompt = (assignment, goal, workTree) => [
 var opinePrompt = (intent, question) => [
   PREFACE,
   READ_ONLY,
-  "Task: help the root decide direction. Answer the question below with a recommendation and the reasons for it, and name what would change your mind.",
+  "Task: help the root decide direction. Answer the question below with a recommendation. Give each reason with what it rests on: the file and line you read, a measurement, or that it is your judgment. Name the measurement or fact that would change your mind, and how easy your choice is to undo.",
   `Objective of the work: ${intent.objective}`,
   ...section("Requirements", intent.requirements),
   ...intent.status === undefined ? [] : [`Status: ${intent.status}`],
@@ -2069,7 +2112,7 @@ var COUNCIL_RUN_NOTES = [
   "the prompt goes to the member on its standard input, never on its command line. review and opine run read-only (Claude Code in plan mode with only Read, Grep and Glob and no MCP tools, Codex in its read-only sandbox, Pi with only read, grep, find and ls) in a clean checkout of HEAD that is removed afterwards, with a trimmed environment; no member runs in a mode that skips its harness's permission prompts or sandbox, though Pi has neither a sandbox nor prompts, so it takes delegate only when council.members names it. A signal that stops this command (SIGINT, SIGTERM, SIGHUP) stops the member's process group first. A run takes minutes: run it in the background where your shell tool times out sooner"
 ];
 var ASSIGNMENT_RUN_NOTES = [
-  "--role review needs --diff-file, the diff you saved (a unified diff that starts with a `diff --git` or `--- ` header), which goes into the member's prompt (at most 300000 characters; narrow the range for more), and takes --range, the revision range it shows, as a label. It reviews the Assignment's work against its acceptance criteria",
+  "--role review needs --diff-file, the diff you saved (a unified diff that starts with a `diff --git` or `--- ` header), which goes into the member's prompt (at most 300000 characters; narrow the range for more), and takes --range, the revision range it shows, as a label. It reviews the Assignment's work against its acceptance criteria and scores each from 0 to 1000 with its evidence. The command works out verdict (pass; blocked, by a serious problem or a blocking criterion under 500; incomplete, when a criterion has no score), score (the mean), unscored (the criteria left out) and serious (how many serious problems). The member that did the Assignment's work is refused as its reviewer (exit 3)",
   "--role delegate gives the member the whole Assignment as its brief and a git work tree of its own: a new folder in the system temp area, outside the project, detached at --base (default HEAD of the work tree the command runs in). The member writes only there and leaves its changes uncommitted; the command prints the work tree, the base and the changed paths. Read the change there (`git -C <workTree> diff <base>`) and remove it with `git worktree remove --force <workTree>` when done. Pi has no sandbox of its own, so its work tree is where it starts, not a boundary",
   "opine is not a role of an Assignment's run: ask for it with `intent council run`"
 ];
@@ -2134,6 +2177,11 @@ var runAssignmentMember = (call) => gen(function* () {
   const assignment = yield* findAssignment(project, id);
   const intent = yield* findIntent(project, assignment.intentId);
   const goal = intent.goal?.criteria.filter(({ id: key }) => assignment.serves?.includes(key) === true) ?? [];
+  const author = assignment.council?.findLast((step) => step.role === "delegate" && step.outcome === "accepted")?.member;
+  if (role === "review" && author === member)
+    return yield* new CouncilRefused({
+      reason: `${member} did the work of ${assignment.id}, and whoever does the work does not review it: ask another member or one of your own reviewers`
+    });
   return yield* endingOnSignals(gen(function* () {
     const { launch } = yield* admit({
       env: call.env,
@@ -2161,7 +2209,7 @@ var runAssignmentMember = (call) => gen(function* () {
         workTree: workTree.path,
         base: workTree.base,
         changedPaths: yield* changedPaths(workTree)
-      } : {});
+      } : run.outcome === "accepted" ? { ...scoreReview(assignment.criteria, run.result) } : {});
     }));
   })).pipe(provide(shellLive(call.env)));
 });
@@ -2489,7 +2537,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/1tj3e8ra.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/zn891mrr.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2512,7 +2560,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/07r6b6zy.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/9pmtytaf.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2540,30 +2588,30 @@ var MAX_NAME = 64 - HILLCLIMB_PREFIX.length;
 var line = (max) => Text.check(isMaxLength(max), isPattern(/^[^\r\n]*$/)).annotate({
   description: `one line of at most ${max} characters`
 });
-var Line = line(1000);
-var Lines = (most) => ArraySchema(Line).check(isMaxLength(most));
+var Line2 = line(1000);
+var Lines = (most) => ArraySchema(Line2).check(isMaxLength(most));
 var HillclimbName = String2.check(isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/), isMaxLength(MAX_NAME), makeFilter((name) => /claude|anthropic/.test(name) ? "a name without claude or anthropic, which a skills client may refuse" : undefined));
 var CheckId = String2.check(isPattern(/^k[1-9]\d*$/));
 var HillclimbCheck = Struct({
   id: CheckId,
-  judges: Line,
+  judges: Line2,
   how: Literals(["command", "rubric", "observation"]),
-  command: optionalKey(Line),
+  command: optionalKey(Line2),
   repeat: optionalKey(Int.check(isBetween({ minimum: 1, maximum: 50 }))),
-  cost: optionalKey(Line)
+  cost: optionalKey(Line2)
 }).check(makeFilter((check) => check.how === "command" === (check.command !== undefined) ? undefined : "a command check names its command, and a rubric or observation check names none"));
 var HillclimbCriterion = Struct({
-  text: Line,
+  text: Line2,
   source: Literals(["user", "addition"]),
   why: optionalKey(AdditionWhy),
   kind: CriterionKind,
-  threshold: optionalKey(Line),
+  threshold: optionalKey(Line2),
   checks: ArraySchema(CheckId).check(isMinLength(1), isMaxLength(20))
 }).check(makeFilter((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
 var HillclimbStop = Struct({
-  target: optionalKey(Line),
+  target: optionalKey(Line2),
   noGain: optionalKey(Int.check(isBetween({ minimum: 1, maximum: 50 }))),
-  ceiling: optionalKey(Line)
+  ceiling: optionalKey(Line2)
 }).check(makeFilter((stop) => stop.target !== undefined || stop.noGain !== undefined ? undefined : "a stop rule names a target, a number of trials with no gain, or both"));
 var RecordPath = String2.check(isMaxLength(200), makeFilter((path) => pathProblem(path) ?? undefined));
 var HillclimbDraftFields = {
@@ -3948,7 +3996,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/8999vs2x.js"));
+var detectModule = () => promise(() => import("./chunks/kxbm087m.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -3987,7 +4035,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/zkmhr09h.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/5r1sfbc7.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat as stat2 } from "fs/promises";
@@ -4205,12 +4253,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/h1jytfh7.js"));
-var scheduler = () => promise(() => import("./chunks/9jqza917.js"));
+var repository = () => promise(() => import("./chunks/pg7bjc3e.js"));
+var scheduler = () => promise(() => import("./chunks/zntwsvrh.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/pttb0kcp.js")),
-  promise(() => import("./chunks/bg1b8598.js"))
+  promise(() => import("./chunks/adskcaby.js")),
+  promise(() => import("./chunks/ky7e71w0.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -4276,8 +4324,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/6vxy52cf.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/n43fx0se.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/81vw42fn.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/hc98pf4k.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -4416,7 +4464,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/ja1f8pjg.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/va611whq.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -4447,10 +4495,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/pr1p4xyj.js")),
+  promise(() => import("./chunks/j1f0b6cw.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/34adfcw2.js"));
+var meterModule = () => promise(() => import("./chunks/vc0h4rd9.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
