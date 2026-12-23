@@ -1,6 +1,7 @@
 // The annotation script the export adds to every served design page. It runs inside the sandboxed
 // frame, so it is the only code that can see the design's elements: it tells the evaluate page what
 // a pointer gesture picked and draws the saved notes, and otherwise leaves the design alone.
+import { alphaOf, clipOf, isSolid, seenParts, sharedBox } from "./cover.ts"
 import {
   CHANNEL,
   dotsOf,
@@ -79,6 +80,7 @@ root.innerHTML = `<style>
   .dots.many { grid-template-columns: repeat(3, auto); gap: calc(2px * var(--k, 1)); }
   .dots i { width: calc(4.5px * var(--k, 1)); height: calc(4.5px * var(--k, 1)); border-radius: 50%; background: currentColor; }
   .dots.many i { width: calc(3.5px * var(--k, 1)); height: calc(3.5px * var(--k, 1)); }
+  .mark[hidden] { display: none; }
   .corner { position: fixed; left: calc(12px * var(--k, 1)); bottom: calc(12px * var(--k, 1)); display: flex; flex-wrap: wrap; gap: calc(6px * var(--k, 1)); }
   .corner .pin { position: static; }
   .marks.on .pin { pointer-events: auto; cursor: pointer; }
@@ -114,7 +116,7 @@ const viewport = () => ({ width: window.innerWidth, height: window.innerHeight }
 
 const INLINE = new Set(["SPAN", "STRONG", "EM", "B", "I", "SMALL", "MARK", "SUB", "SUP", "BR"])
 
-const hasInk = (color: string): boolean => color !== "transparent" && !/[,/]\s*0\)$/.test(color)
+const hasInk = (color: string): boolean => alphaOf(color) > 0
 
 /** Whether an element draws something of its own: a fill, a picture, an edge or a shadow. */
 const isPainted = (element: Element): boolean => {
@@ -132,13 +134,36 @@ const isPainted = (element: Element): boolean => {
 
 const hasText = (element: Element): boolean => (element.textContent ?? "").trim() !== ""
 
+/** How an element is drawn, as far as its styles say: this holds until the design changes. */
+interface Shape {
+  /** Whether nothing is drawn around its words, so its words are what is seen of it. */
+  readonly wordsOnly: boolean
+  /** The containers around it that cut off what does not fit them. */
+  readonly cutters: ReadonlyArray<Element>
+}
+
+const shapeOf = (element: Element): Shape => {
+  const cutters: Array<Element> = []
+  for (
+    let parent = element.parentElement;
+    parent !== null && parent !== document.body;
+    parent = parent.parentElement
+  ) {
+    const { overflowX, overflowY } = getComputedStyle(parent)
+    if (overflowX !== "visible" || overflowY !== "visible") cutters.push(parent)
+  }
+  return {
+    wordsOnly:
+      [...element.children].every((child) => INLINE.has(child.tagName)) &&
+      hasText(element) &&
+      !isPainted(element),
+    cutters,
+  }
+}
+
 /** The box of an element, or of its words alone when nothing is drawn around them. */
-const drawnRect = (element: Element): DOMRect => {
+const drawnRect = (element: Element, { wordsOnly }: Shape): DOMRect => {
   const own = element.getBoundingClientRect()
-  const wordsOnly =
-    [...element.children].every((child) => INLINE.has(child.tagName)) &&
-    hasText(element) &&
-    !isPainted(element)
   if (!wordsOnly) return own
   const range = document.createRange()
   range.selectNodeContents(element)
@@ -151,17 +176,11 @@ const drawnRect = (element: Element): DOMRect => {
  * it is as wide as its words, not as the column it sits in, and what a scrolling container cuts off
  * is left out.
  */
-const seenRect = (element: Element): DOMRect => {
-  const { left, top, right, bottom } = drawnRect(element)
+const seenRect = (element: Element, shape = shapeOf(element)): DOMRect => {
+  const { left, top, right, bottom } = drawnRect(element, shape)
   const seen = { left, top, right, bottom }
-  for (
-    let parent = element.parentElement;
-    parent !== null && parent !== document.body;
-    parent = parent.parentElement
-  ) {
-    const { overflowX, overflowY } = getComputedStyle(parent)
-    if (overflowX === "visible" && overflowY === "visible") continue
-    const cut = parent.getBoundingClientRect()
+  for (const cutter of shape.cutters) {
+    const cut = cutter.getBoundingClientRect()
     seen.left = Math.max(seen.left, cut.left)
     seen.top = Math.max(seen.top, cut.top)
     seen.right = Math.min(seen.right, cut.right)
@@ -175,8 +194,8 @@ const seenRect = (element: Element): DOMRect => {
   )
 }
 
-const documentBox = (element: Element): Box => {
-  const rect = seenRect(element)
+const documentBox = (element: Element, shape = shapeOf(element)): Box => {
+  const rect = seenRect(element, shape)
   return {
     x: Math.round(rect.left + window.scrollX),
     y: Math.round(rect.top + window.scrollY),
@@ -698,35 +717,170 @@ const pinOf = (mark: Mark): HTMLButtonElement => {
   return pin
 }
 
-const drawMarks = () => {
-  if (marksLayer === null) return
-  const focused = root.activeElement instanceof HTMLElement ? root.activeElement : undefined
-  const corner = document.createElement("div")
-  corner.className = "corner"
-  const frames = marks.flatMap((mark) => {
-    const target = mark.selector === undefined ? null : document.querySelector(mark.selector)
-    const box = markBox(mark, target === null ? undefined : documentBox(target))
-    if (box === undefined) {
-      corner.append(pinOf(mark))
+/** An element of the design with the styles that say what is seen of it. */
+interface Seen {
+  readonly element: Element
+  readonly shape: Shape
+}
+
+/** A saved note on the design: its outline, its pin and the component it is on, if there is one. */
+interface Drawn {
+  readonly mark: Mark
+  readonly frame: HTMLElement
+  readonly pin: HTMLButtonElement
+  target: Seen | null
+  /** What can lie in front of the component. */
+  surfaces: ReadonlyArray<Seen>
+}
+
+const corner = document.createElement("div")
+corner.className = "corner"
+let drawn: ReadonlyArray<Drawn> = []
+
+const PICTURES = new Set(["IMG", "VIDEO", "CANVAS"])
+
+/**
+ * What can lie in front of a component: every solid surface that is positioned, or inside one that
+ * is, such as a dialog, a menu or a sticky header.
+ */
+const findSurfaces = (
+  parent: Element,
+  raised: boolean,
+  found: Array<Seen>,
+): ReadonlyArray<Seen> => {
+  for (const element of parent.children) {
+    if (element === host) continue
+    const style = getComputedStyle(element)
+    if (style.display === "none") continue
+    const up = raised || style.position !== "static"
+    if (up && (isSolid(style.backgroundColor) || PICTURES.has(element.tagName)))
+      found.push({ element, shape: shapeOf(element) })
+    if (element.tagName !== "svg") findSurfaces(element, up, found)
+  }
+  return found
+}
+
+/**
+ * Finds the notes' components and what can lie in front of each, after the design changed. All that
+ * needs a style is read here, so a frame of scrolling only measures boxes.
+ */
+const findTargets = () => {
+  const targets = drawn.map(({ mark }) =>
+    mark.selector === undefined ? null : document.querySelector(mark.selector),
+  )
+  const surfaces = targets.some((target) => target !== null)
+    ? findSurfaces(document.body, false, [])
+    : []
+  for (const [index, note] of drawn.entries()) {
+    const element = targets[index] ?? null
+    note.target = element === null ? null : { element, shape: shapeOf(element) }
+    note.surfaces = surfaces.filter(
+      (surface) =>
+        !surface.element.contains(element) && element?.contains(surface.element) === false,
+    )
+  }
+}
+
+/** Whether a surface is drawn over a component at a point of the frame's viewport. */
+const isInFront = (surface: Element, target: Element, x: number, y: number): boolean => {
+  const first = document
+    .elementsFromPoint(x, y)
+    .find((element) => surface.contains(element) || target.contains(element))
+  return first !== undefined && surface.contains(first)
+}
+
+/** The boxes that hide a part of a component, in document pixels. */
+const coversOf = (
+  target: Element,
+  box: Box,
+  surfaces: ReadonlyArray<Seen>,
+  boxOf: (seen: Seen) => Box,
+): ReadonlyArray<Box> => {
+  const shown = sharedBox(box, { x: window.scrollX, y: window.scrollY, ...viewport() })
+  if (shown === undefined) return []
+  return surfaces.flatMap((surface) => {
+    const cover = boxOf(surface)
+    const over = sharedBox(shown, cover)
+    if (over === undefined) return []
+    if (!surface.element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
       return []
-    }
-    const frame = document.createElement("div")
-    frame.className = "mark"
+    const x = over.x + over.width / 2 - window.scrollX
+    const y = over.y + over.height / 2 - window.scrollY
+    return isInFront(surface.element, target, x, y) ? [cover] : []
+  })
+}
+
+/** How far a pin and its shadow reach past the outline they are on, in pixels of the screen. */
+const PIN_ROOM = 24
+
+/**
+ * Where a note goes now: its box with what covers it, the design's corner for a note with no
+ * component on the page, or nowhere while its component is scrolled away or fully covered.
+ */
+const placeOf = (
+  { mark, target, surfaces }: Drawn,
+  boxOf: (seen: Seen) => Box,
+): { readonly box: Box; readonly clip: string } | "corner" | "unseen" => {
+  if (target === null) {
+    const box = markBox(mark, undefined)
+    return box === undefined ? "corner" : { box, clip: "none" }
+  }
+  const whole = target.element.getBoundingClientRect()
+  if (whole.width === 0 || whole.height === 0) return "corner"
+  const box = markBox(mark, boxOf(target))
+  if (box === undefined) return "unseen"
+  const covers = coversOf(target.element, box, surfaces, boxOf)
+  if (seenParts(box, covers).length === 0) return "unseen"
+  const room = PIN_ROOM * Number.parseFloat(host.style.getPropertyValue("--k") || "1")
+  return { box, clip: clipOf(box, covers, room) }
+}
+
+/**
+ * Puts every note where its component is now. All places are read before any is written, so a frame
+ * of scrolling lays the design out once however many notes there are.
+ */
+const placeMarks = () => {
+  const boxes = new Map<Element, Box>()
+  const boxOf = ({ element, shape }: Seen): Box => {
+    const box = boxes.get(element) ?? documentBox(element, shape)
+    boxes.set(element, box)
+    return box
+  }
+  const places = drawn.map((note) => ({ ...note, place: placeOf(note, boxOf) }))
+  const focused = root.activeElement
+  for (const { frame, pin, place } of places) {
+    frame.hidden = typeof place === "string"
+    const home = place === "corner" ? corner : frame
+    if (pin.parentElement !== home) home.append(pin)
+    if (typeof place === "string") continue
+    const { box, clip } = place
     Object.assign(frame.style, {
       left: `${box.x}px`,
       top: `${box.y}px`,
       width: `${box.width}px`,
       height: `${box.height}px`,
+      clipPath: clip,
     })
-    frame.append(pinOf(mark))
-    return [frame]
+  }
+  // A pin that moved between its outline and the corner lost the focus it had.
+  if (focused instanceof HTMLElement && focused !== root.activeElement) focused.focus()
+}
+
+const drawMarks = () => {
+  if (marksLayer === null) return
+  const focused = root.activeElement instanceof HTMLElement ? root.activeElement : undefined
+  corner.replaceChildren()
+  drawn = marks.map((mark) => {
+    const frame = document.createElement("div")
+    frame.className = "mark"
+    return { mark, frame, pin: pinOf(mark), target: null, surfaces: [] }
   })
-  marksLayer.replaceChildren(...frames, corner)
+  marksLayer.replaceChildren(...drawn.map(({ frame }) => frame), corner)
+  findTargets()
+  placeMarks()
   // The pins are new elements, so the one in focus gives its focus to its successor.
   if (focused?.dataset["id"] !== undefined)
-    [...marksLayer.querySelectorAll<HTMLElement>(".pin")]
-      .find((pin) => pin.dataset["id"] === focused.dataset["id"])
-      ?.focus()
+    drawn.find(({ mark }) => mark.id === focused.dataset["id"])?.pin.focus()
 }
 
 window.addEventListener("message", (event) => {
@@ -788,18 +942,46 @@ const mount = () => {
   drawMarks()
   send({ type: "ready" })
 }
-window.addEventListener("resize", drawMarks)
-// The design changes under its notes (a dialog closes, a list reorders), so the outlines are
-// redrawn once per frame after any change outside the overlay.
+
+// ---- Following the design ----
+// The outlines move with the design in the same frame: with a list that scrolls inside it, a header
+// that sticks, a dialog that opens. Every cause shares one redraw per frame.
 let redraw = 0
-new MutationObserver((records) => {
-  if (records.every((record) => record.target === host || host.contains(record.target))) return
-  if (redraw !== 0) return
+let changed = false
+let movingUntil = 0
+/** How long the outlines follow a transition that starts, unless another one starts meanwhile. */
+const MOVING_MS = 600
+
+const follow = () => {
+  if (redraw !== 0 || drawn.length === 0) return
   redraw = requestAnimationFrame(() => {
     redraw = 0
-    drawMarks()
-    preview()
+    if (changed) findTargets()
+    changed = false
+    placeMarks()
+    if (performance.now() < movingUntil) follow()
   })
+}
+
+window.addEventListener("resize", follow)
+window.addEventListener("scroll", follow, { capture: true, passive: true })
+for (const name of ["transitionrun", "animationstart"] as const)
+  window.addEventListener(
+    name,
+    () => {
+      movingUntil = performance.now() + MOVING_MS
+      follow()
+    },
+    { capture: true },
+  )
+for (const name of ["transitionend", "animationend"] as const)
+  window.addEventListener(name, follow, { capture: true })
+
+new MutationObserver((records) => {
+  if (records.every((record) => record.target === host || host.contains(record.target))) return
+  changed = true
+  follow()
+  preview()
 }).observe(document.documentElement, {
   subtree: true,
   childList: true,
