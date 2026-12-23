@@ -8,10 +8,8 @@ import { $ } from "bun"
 import { Effect } from "effect"
 
 import { LOCKFILE, VERSION_COPIES } from "../../../../scripts/bump-version.ts"
-import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
-import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
-import { Dimension } from "../../../runtime/src/domain/assignment.ts"
-import { toPosix } from "../../../runtime/src/domain/paths.ts"
+import { Dimension } from "../../../core/src/domain/assignment.ts"
+import { toPosix } from "../../../core/src/domain/paths.ts"
 import {
   type AgentKind,
   agentsFor,
@@ -23,7 +21,9 @@ import {
   ROUTES,
   TIER_EFFORTS,
   TIER_MODELS,
-} from "../../../runtime/src/domain/route.ts"
+} from "../../../core/src/domain/route.ts"
+import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
+import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import {
   PRECEDENCE_FILE,
   RECORDS_FILE,

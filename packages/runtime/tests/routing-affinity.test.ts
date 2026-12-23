@@ -3,7 +3,11 @@ import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { Config, type PiProvider } from "@holyagent/core/config/schema.ts"
+import type { RoleTask } from "@holyagent/core/domain/route.ts"
+import { enabledProviderRoute, PROVIDERS } from "@holyagent/core/pi/provider.ts"
 import { AA_PI_COMPARISON } from "@holyagent/core/routing/evidence.ts"
+import { selectConfiguredRoute } from "@holyagent/core/routing/selection.ts"
 import type { RouteBinding } from "@holyagent/core/state/affinity.ts"
 import { readThreadAffinity, recordThreadRun } from "@holyagent/core/state/affinity.ts"
 import { classifyProviderFailure } from "@holyagent/core/state/cooldowns.ts"
@@ -15,11 +19,6 @@ import {
   writeProviderQuota,
 } from "@holyagent/core/state/quota.ts"
 import { Effect, Schema } from "effect"
-
-import { Config, type PiProvider } from "../src/config/schema.ts"
-import type { RoleTask } from "../src/domain/route.ts"
-import { enabledProviderRoute, PROVIDERS } from "../src/pi/provider.ts"
-import { selectConfiguredRoute } from "../src/routing/selection.ts"
 
 const NOW = "2026-12-07T12:00:00.000Z"
 const now = new Date(NOW)

@@ -3,23 +3,23 @@ import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { Effect, Schema } from "effect"
-
-import { accept } from "../src/domain/acceptance.ts"
-import { type AssignmentDraft, createAssignment } from "../src/domain/assignment.ts"
-import { DEFAULT_CONFIG } from "../src/domain/directive.ts"
-import { Goal } from "../src/domain/goal.ts"
+import { accept } from "@holyagent/core/domain/acceptance.ts"
+import { type AssignmentDraft, createAssignment } from "@holyagent/core/domain/assignment.ts"
+import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
+import { Goal } from "@holyagent/core/domain/goal.ts"
 import {
   Intent,
   createIntent,
   recordBaseline,
   reopenIntent,
   updateIntent,
-} from "../src/domain/intent.ts"
-import { dispatch } from "../src/domain/lifecycle.ts"
-import { stateDirectory } from "../src/state/layout.ts"
-import { WorkTree } from "../src/state/local.ts"
-import { readState, updateState } from "../src/state/store.ts"
+} from "@holyagent/core/domain/intent.ts"
+import { dispatch } from "@holyagent/core/domain/lifecycle.ts"
+import { stateDirectory } from "@holyagent/core/state/layout.ts"
+import { WorkTree } from "@holyagent/core/state/local.ts"
+import { readState, updateState } from "@holyagent/core/state/store.ts"
+import { Effect, Schema } from "effect"
+
 import { after, intent as intentFixture, NOW, ok, project, refused, succeeded } from "./fixtures.ts"
 
 /** An Intent with two user criteria (c1 a metric, c2 a check) and one addition (c3). */

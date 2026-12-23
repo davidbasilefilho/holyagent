@@ -10,11 +10,11 @@ import {
   CouncilStep,
 } from "@holyagent/core/domain/council.ts"
 import { Intent } from "@holyagent/core/domain/intent.ts"
+import { readState } from "@holyagent/core/state/store.ts"
 import { decode } from "@toon-format/toon"
 import { Effect, Schema } from "effect"
 
 import { run } from "../src/cli/program.ts"
-import { readState } from "../src/state/store.ts"
 import { assignment, intent, NOW, ok, project, refused } from "./fixtures.ts"
 
 const step = (over: Record<string, unknown> = {}) => ({

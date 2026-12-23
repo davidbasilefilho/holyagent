@@ -1,8 +1,7 @@
 import { stat } from "node:fs/promises"
 
+import { hasCode, io } from "@holyagent/core/state/files.ts"
 import { Effect } from "effect"
-
-import { hasCode, io } from "../state/files.ts"
 
 /**
  * Whether the project has a `.holyagent` state folder at `directory`; a missing folder is false,

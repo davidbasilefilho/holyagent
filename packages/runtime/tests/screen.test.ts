@@ -11,6 +11,18 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { HEADLESS_SCREEN_LINE, renderPrompt } from "@holyagent/core/api/report.ts"
+import { BROWSE_PACKAGE, CAPABILITIES } from "@holyagent/core/config/capabilities.ts"
+import { PI_PACKAGE_VERSIONS, piPackageSpecifier } from "@holyagent/core/config/pi-packages.ts"
+import { DEFAULT_CONFIG as EXECUTION, directiveFor } from "@holyagent/core/domain/directive.ts"
+import { RoleTask } from "@holyagent/core/domain/route.ts"
+import { bindSpecialist } from "@holyagent/core/domain/specialists.ts"
+import {
+  CODEX_ROUTES,
+  SCREEN_MINIMUM_THINKING,
+  screenRoute,
+} from "@holyagent/core/pi/codex/routes.ts"
+import { routeModel } from "@holyagent/core/pi/provider.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
@@ -18,15 +30,7 @@ import piPins from "../../core/src/config/pi-packages.json" with { type: "json" 
 import { recordLaunch } from "../src/cli/assignment.ts"
 import { AgentMismatch, StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { HEADLESS_SCREEN_LINE, renderPrompt } from "../src/cli/report.ts"
 import type { Call } from "../src/cli/types.ts"
-import { BROWSE_PACKAGE, CAPABILITIES } from "../src/config/capabilities.ts"
-import { PI_PACKAGE_VERSIONS, piPackageSpecifier } from "../src/config/pi-packages.ts"
-import { DEFAULT_CONFIG as EXECUTION, directiveFor } from "../src/domain/directive.ts"
-import { RoleTask } from "../src/domain/route.ts"
-import { bindSpecialist } from "../src/domain/specialists.ts"
-import { CODEX_ROUTES, SCREEN_MINIMUM_THINKING, screenRoute } from "../src/pi/codex/routes.ts"
-import { routeModel } from "../src/pi/provider.ts"
 import { DEFAULT_CONFIG as DEFAULT_PI_CONFIG } from "./config/defaults.ts"
 import { assignment, ok, project as projectOf, refused, running } from "./fixtures.ts"
 

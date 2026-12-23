@@ -1,10 +1,10 @@
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { join } from "node:path"
 
+import { deadlineIn, HOOK_WAIT_MS } from "@holyagent/core/state/lock.ts"
+import { resolveState } from "@holyagent/core/state/tree.ts"
 import { Effect } from "effect"
 
-import { deadlineIn, HOOK_WAIT_MS } from "../src/state/lock.ts"
-import { resolveState } from "../src/state/tree.ts"
 import { cleanup, GIT_ENV, initRepo, seed, sh } from "./vcs-fixtures.ts"
 
 // Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass

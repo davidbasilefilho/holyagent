@@ -2,14 +2,14 @@ import { expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
+import { setup } from "@holyagent/core/setup/steps.ts"
 import { Effect, Option } from "effect"
 
 import { PiProbeTransport } from "../../core/src/setup/pi-host.ts"
 import { SetupProgress, type SetupProgressUpdate } from "../../core/src/setup/progress.ts"
-import { piPackages } from "../src/config/packages.ts"
-import { defaultConfig } from "../src/config/schema.ts"
 import { Shell } from "../src/setup/shell.ts"
-import { setup } from "../src/setup/steps.ts"
 import { fixturePiProbe, scratch } from "./setup-fixture.ts"
 
 test.each([false, true])(

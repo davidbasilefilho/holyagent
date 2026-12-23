@@ -14,6 +14,7 @@ import { Console, Effect, Result, Schema } from "effect"
 import { CHROMIUM_FIX } from "../../packages/core/src/config/capabilities.ts"
 import { PYPI_PACKAGE_VERSIONS } from "../../packages/core/src/config/pypi-packages.ts"
 import { spawnProcess } from "../../packages/core/src/platform/index.ts"
+import { findChromium } from "../../packages/core/src/setup/chromium.ts"
 import {
   type ChromiumRun,
   type LaunchHost,
@@ -22,7 +23,6 @@ import {
   stopGroup,
   withChromium,
 } from "../../packages/runtime/src/pi/browser-launch.ts"
-import { findChromium } from "../../packages/runtime/src/setup/chromium.ts"
 import { loadComposedPrompt } from "./briefs.ts"
 import {
   BenchmarkFile,

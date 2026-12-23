@@ -2,9 +2,9 @@ import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "
 import { lstat, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
+import { commitScope } from "@holyagent/core/vcs/commit.ts"
 import { Effect } from "effect"
 
-import { commitScope } from "../src/vcs/commit.ts"
 import {
   cleanup,
   fakeGitHub,

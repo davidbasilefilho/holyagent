@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test"
 
-import type { AcceptanceInput } from "../src/domain/acceptance.ts"
-import { accept } from "../src/domain/acceptance.ts"
-import { DEFAULT_CONFIG } from "../src/domain/directive.ts"
-import { closeAssignment, dispatch, record, startDirect } from "../src/domain/lifecycle.ts"
+import type { AcceptanceInput } from "@holyagent/core/domain/acceptance.ts"
+import { accept } from "@holyagent/core/domain/acceptance.ts"
+import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
+import { closeAssignment, dispatch, record, startDirect } from "@holyagent/core/domain/lifecycle.ts"
+
 import {
   after,
   assignment,

@@ -11,13 +11,13 @@ import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { RoleTask } from "@holyagent/core/domain/route.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { suggestCommands } from "../src/cli/suggest.ts"
-import { RoleTask } from "../src/domain/route.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))

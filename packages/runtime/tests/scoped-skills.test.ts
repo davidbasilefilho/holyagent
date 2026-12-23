@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
+import { ROUTES } from "@holyagent/core/domain/route.ts"
 import { Effect } from "effect"
 
 import { CLAUDE_SKILLS } from "../../integrations/claude/src/agents.ts"
-import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES, type Family } from "../src/instructions/families.ts"
 import {
   OWNED_SKILLS,

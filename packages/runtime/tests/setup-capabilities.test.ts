@@ -2,16 +2,16 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdir, rm, symlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
+import { CAPABILITIES } from "@holyagent/core/config/capabilities.ts"
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
+import { chooseForm } from "@holyagent/core/setup/form.ts"
+import { addRecordedPackage } from "@holyagent/core/setup/record.ts"
+import { setup } from "@holyagent/core/setup/steps.ts"
 import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { CAPABILITIES } from "../src/config/capabilities.ts"
-import { piPackages } from "../src/config/packages.ts"
-import { defaultConfig } from "../src/config/schema.ts"
-import { chooseForm } from "../src/setup/form.ts"
-import { addRecordedPackage } from "../src/setup/record.ts"
-import { setup } from "../src/setup/steps.ts"
 import { fakeShell, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 let home: string

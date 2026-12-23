@@ -1,15 +1,15 @@
 import { describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 
-import { Effect } from "effect"
-
 import {
   dispatchedCall,
   dispatchPrompt,
   piJournalReports,
   piRecordReports,
-} from "../../src/cli/report.ts"
-import { PI_WORDS } from "../../src/domain/host.ts"
+} from "@holyagent/core/api/report.ts"
+import { PI_WORDS } from "@holyagent/core/domain/host.ts"
+import { Effect } from "effect"
+
 import { assignment } from "../fixtures.ts"
 
 const lines = (...entries: ReadonlyArray<unknown>) =>

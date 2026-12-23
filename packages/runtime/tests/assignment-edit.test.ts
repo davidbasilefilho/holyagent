@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { editAssignment, IMMUTABLE_ASSIGNMENT_FIELDS } from "../src/domain/assignment.ts"
+import { editAssignment, IMMUTABLE_ASSIGNMENT_FIELDS } from "@holyagent/core/domain/assignment.ts"
+
 import { assignment, intent, NOW, ok, project, refused, running, succeeded } from "./fixtures.ts"
 
 const withGoal = () =>

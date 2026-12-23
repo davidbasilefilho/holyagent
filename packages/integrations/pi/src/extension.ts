@@ -23,9 +23,39 @@ import {
 } from "@holyagent/core"
 import { resolveIntent } from "@holyagent/core/api/context.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
+import {
+  BROWSER_SERVER_COMMAND,
+  type CapabilityForm,
+  CUA_DRIVER_NAME,
+  type McpServer,
+  type ProviderMcpServer,
+} from "@holyagent/core/config/capabilities.ts"
+import { type Config, defaultConfig } from "@holyagent/core/config/schema.ts"
+import { canonicalPiToolName, wordsFor } from "@holyagent/core/domain/host.ts"
+import { toPosix } from "@holyagent/core/domain/paths.ts"
+import { agentFor, ROUTES } from "@holyagent/core/domain/route.ts"
+import { cmdExeArguments, type CmdLaunch } from "@holyagent/core/pi/bash/cmd.ts"
+import { justBashOn } from "@holyagent/core/pi/bash/settings.ts"
+import {
+  enabledPiProviders,
+  nativeSearchInventory,
+  providerEnv,
+  WEB_KIT_TOOLS,
+} from "@holyagent/core/pi/provider.ts"
+import {
+  deactivatedT3Tools,
+  POWERSHELL_ENTRY,
+  rootActiveTools,
+  type ToolArgs,
+  toolArgs,
+  toolMatches,
+} from "@holyagent/core/pi/tools.ts"
 import { piRoutingProfile } from "@holyagent/core/routing/selection.ts"
+import { homeDirectory } from "@holyagent/core/setup/environment.ts"
+import { detectForm } from "@holyagent/core/setup/form.ts"
 import { isSessionId } from "@holyagent/core/state/delivery.ts"
 import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
+import { STATE_DIRECTORY } from "@holyagent/core/state/layout.ts"
 import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
 import type { Snapshot } from "@holyagent/core/state/store.ts"
 import { Cause, Data, Effect, Exit, Fiber, Schema } from "effect"
@@ -33,17 +63,6 @@ import { Cause, Data, Effect, Exit, Fiber, Schema } from "effect"
 import type { IntentRequirements } from "../../../runtime/src/cli/sessioncontext.ts"
 import { BUNDLED_VERSION } from "../../../runtime/src/cli/version.ts"
 import { literalWorkflowName, workflowRefusal } from "../../../runtime/src/cli/workflow-check.ts"
-import {
-  BROWSER_SERVER_COMMAND,
-  type CapabilityForm,
-  CUA_DRIVER_NAME,
-  type McpServer,
-  type ProviderMcpServer,
-} from "../../../runtime/src/config/capabilities.ts"
-import { type Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
-import { canonicalPiToolName, wordsFor } from "../../../runtime/src/domain/host.ts"
-import { toPosix } from "../../../runtime/src/domain/paths.ts"
-import { agentFor, ROUTES } from "../../../runtime/src/domain/route.ts"
 import {
   DEFAULT_PI_ROLE,
   PI_ROLES,
@@ -58,32 +77,13 @@ import {
   installedPackageVersion,
   versionChangeNotice,
 } from "../../../runtime/src/hooks/version-notice.ts"
-import { cmdExeArguments, type CmdLaunch } from "../../../runtime/src/pi/bash/cmd.ts"
 import { SHELL_BUNDLE } from "../../../runtime/src/pi/bash/protocol.ts"
-import { justBashOn } from "../../../runtime/src/pi/bash/settings.ts"
 import { bunFlags, fillPackageRoot, NODE_FLAGS } from "../../../runtime/src/pi/bun-flags.ts"
 import { validateModelCatalog } from "../../../runtime/src/pi/catalog.ts"
 import { APPLY_PATCH_TOOL } from "../../../runtime/src/pi/codex/apply-patch.ts"
 import { mixedProviderCheck } from "../../../runtime/src/pi/mixed-check.ts"
-import {
-  enabledPiProviders,
-  nativeSearchInventory,
-  providerEnv,
-  WEB_KIT_TOOLS,
-} from "../../../runtime/src/pi/provider.ts"
 import { type CommandRunner, requireProviderReady } from "../../../runtime/src/pi/readiness.ts"
 import { PI_ROOT_PROMPT, PI_ROOT_PROMPTS } from "../../../runtime/src/pi/root-prompt.ts"
-import {
-  deactivatedT3Tools,
-  POWERSHELL_ENTRY,
-  rootActiveTools,
-  type ToolArgs,
-  toolArgs,
-  toolMatches,
-} from "../../../runtime/src/pi/tools.ts"
-import { homeDirectory } from "../../../runtime/src/setup/environment.ts"
-import { detectForm } from "../../../runtime/src/setup/form.ts"
-import { STATE_DIRECTORY } from "../../../runtime/src/state/layout.ts"
 import {
   type AutoReviewChoice,
   autoReviewChoice,

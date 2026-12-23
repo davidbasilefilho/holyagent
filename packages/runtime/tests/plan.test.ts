@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
-import { DEFAULT_CONFIG } from "../src/domain/directive.ts"
-import { recommend } from "../src/domain/plan.ts"
+import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
+import { recommend } from "@holyagent/core/domain/plan.ts"
+
 import { assignment, NOW, project, running } from "./fixtures.ts"
 
 describe("the recommendation across work trees", () => {

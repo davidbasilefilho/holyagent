@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
+import { Config } from "@holyagent/core/config/schema.ts"
 import { Effect, Schema } from "effect"
 
-import { Config } from "../../src/config/schema.ts"
 import {
   COMPACT_THRESHOLD_SHARE,
   compactThreshold,

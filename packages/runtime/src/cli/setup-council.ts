@@ -2,10 +2,10 @@ import { booleanFromText } from "@holyagent/core/config/boolean.ts"
 import { INTEGRATIONS } from "@holyagent/core/config/integrations.ts"
 import { loadSettings } from "@holyagent/core/config/settings-lazy.ts"
 import { CouncilRole } from "@holyagent/core/domain/council.ts"
+import { errorMessage } from "@holyagent/core/setup/errors.ts"
+import { added, hint, present, type Report } from "@holyagent/core/setup/report.ts"
 import { Effect } from "effect"
 
-import { errorMessage } from "../setup/errors.ts"
-import { added, hint, present, type Report } from "../setup/report.ts"
 import { stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 

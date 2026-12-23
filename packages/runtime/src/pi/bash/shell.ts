@@ -2,6 +2,7 @@ import { statSync } from "node:fs"
 import { constants as osConstants } from "node:os"
 import { posix } from "node:path"
 
+import { cmdExeArguments, isBatchFile } from "@holyagent/core/pi/bash/cmd.ts"
 import { Data, Effect, Stream } from "effect"
 import {
   Bash,
@@ -24,7 +25,6 @@ import {
 
 import { spawnProcess } from "../../../../core/src/platform/index.ts"
 import { installStableWaitAsync } from "./atomics.ts"
-import { cmdExeArguments, isBatchFile } from "./cmd.ts"
 import { withNullDevice } from "./devices.ts"
 import { DONE, SNAPSHOT, watchExit } from "./exit.ts"
 import {

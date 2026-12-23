@@ -2,12 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { chmod, mkdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
-import { Effect } from "effect"
-
-import piPins from "../../core/src/config/pi-packages.json" with { type: "json" }
-import pypiPins from "../../core/src/config/pypi-packages.json" with { type: "json" }
-import { packageRunner } from "../../core/src/setup/package-runner.ts"
-import { CAPABILITIES } from "../src/config/capabilities.ts"
+import { CAPABILITIES } from "@holyagent/core/config/capabilities.ts"
 import {
   BROWSE_COMMAND,
   BROWSE_EXTENSION_IDS,
@@ -25,12 +20,17 @@ import {
   findBrowseExtension,
   readBrowsePairing,
   readBrowseState,
-} from "../src/setup/browse.ts"
-import { reportBrowserUse } from "../src/setup/browser-use.ts"
-import { doctor } from "../src/setup/doctor.ts"
-import { chooseForm } from "../src/setup/form.ts"
-import { checkPairing } from "../src/setup/pi-check.ts"
-import { setup } from "../src/setup/steps.ts"
+} from "@holyagent/core/setup/browse.ts"
+import { reportBrowserUse } from "@holyagent/core/setup/browser-use.ts"
+import { doctor } from "@holyagent/core/setup/doctor.ts"
+import { chooseForm } from "@holyagent/core/setup/form.ts"
+import { checkPairing } from "@holyagent/core/setup/pi-check.ts"
+import { setup } from "@holyagent/core/setup/steps.ts"
+import { Effect } from "effect"
+
+import piPins from "../../core/src/config/pi-packages.json" with { type: "json" }
+import pypiPins from "../../core/src/config/pypi-packages.json" with { type: "json" }
+import { packageRunner } from "../../core/src/setup/package-runner.ts"
 import {
   BROWSE_LAST_SEEN_TEXT,
   fakeShell,

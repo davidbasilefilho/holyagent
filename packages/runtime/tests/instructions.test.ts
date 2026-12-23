@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
+import { ROUTES } from "@holyagent/core/domain/route.ts"
 import { Effect } from "effect"
 
-import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES, type Family, familyFile } from "../src/instructions/families.ts"
 import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
 import { OWNED_SKILLS, skillFiles, standaloneSkillFiles } from "../src/instructions/skills.ts"

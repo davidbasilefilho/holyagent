@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { version } from "../../../../package.json" with { type: "json" }
-import { toPosix } from "../../../runtime/src/domain/paths.ts"
+import { toPosix } from "../../../core/src/domain/paths.ts"
 import { SKILL_CATEGORIES } from "../../../runtime/src/instructions/skills.ts"
 import { build } from "../build.ts"
 import {

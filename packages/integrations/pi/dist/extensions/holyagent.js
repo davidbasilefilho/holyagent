@@ -38538,6 +38538,7 @@ var workflowRefusal = (script, specialists = CLAUDE_SPECIALISTS, host = "claude"
   try: () => inspect(script, specialists, host === "pi"),
   catch: (cause) => `cannot read the script: ${String(cause)}`
 }).pipe(catch_2((reason) => succeed6(reason)));
+
 init_dist();
 
 var CONTEXT_BUDGET = 9400;
@@ -40047,8 +40048,8 @@ var piContext = (role, piRoot, state, family = defaultFamily, legacy = [], runti
   return text.length > CONTEXT_BUDGET && requirements !== undefined ? build(undefined) : text;
 };
 
-init_dist();
 import { stat as stat9 } from "node:fs/promises";
+init_dist();
 var hasStateFolder = (directory) => io(directory, () => stat9(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 init_dist();
@@ -40095,6 +40096,7 @@ var installedPackageVersion = (folder) => tryPromise2(() => readFile10(join42(fo
   return;
 }));
 var versionChangeNotice = (running, installed) => `this session runs HolyAgent ${running}, but ${installed} is installed. The session still follows the ${running} instructions; restart it to load ${installed}.`;
+
 init_dist();
 var SHELL_BUNDLE = "just-bash.js";
 var ShellRequest = Struct({
@@ -40128,7 +40130,9 @@ var parseFrame = (line) => decodeFrame(line).pipe(mapError2((error) => new Proto
 var decodeRequest = decodeUnknownEffect2(fromJsonString2(ShellRequest), strict4);
 var requestLine = (request) => `${JSON.stringify(request)}
 `;
+
 init_dist();
+
 init_dist();
 var DETAIL_CHARS = 400;
 
@@ -40562,13 +40566,15 @@ var mixedProviderCheck = (run, config) => gen2(function* () {
   }
   return lines.length === 0 ? lines : [...lines, "Roles that need such a provider fail over to the next enabled provider."];
 });
-init_dist();
 
 init_dist();
+
 import { lstatSync as lstatSync2, realpathSync as realpathSync4 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
 import { posix as posix9, win32 as win3213 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
+init_dist();
+
 init_dist();
 
 init_dist();
@@ -41837,9 +41843,9 @@ var createBash = (pi, host) => {
   };
 };
 
-init_dist();
 import { chmod as chmod2, lstat as lstat11, readlink, realpath as realpath8, symlink } from "node:fs/promises";
 import { basename as basename12, dirname as dirname19, join as join45, resolve as resolve16 } from "node:path";
+init_dist();
 import { Type } from "typebox";
 
 init_dist();
@@ -42011,6 +42017,7 @@ var dropFile = (directory, intentId) => localFile(directory, `drops/${intentId}.
 var droppedBranches = (directory, intent) => readJson(DropFile, dropFile(directory, intent.id)).pipe(zip2(currentTimeMillis2), map5(([mark, now]) => mark !== undefined && mark.revision === intent.revision && now - mark.at < DROP_WINDOW_MS ? mark.branches : undefined));
 
 init_dist();
+
 var NESTING = 3;
 var SEPARATORS = new Set([";", "&", "|", "(", ")"]);
 var SPACES = new Set([" ", "\t", "\r"]);
@@ -42614,10 +42621,11 @@ var subagentEventsKnown = (pi) => {
   }
 };
 
-init_dist();
 import { resolve as resolve18 } from "node:path";
+init_dist();
 
 init_dist();
+
 init_dist();
 class StdinMissing extends TaggedError2("StdinMissing") {
   get message() {
@@ -42756,6 +42764,7 @@ var describeFailure = (error, words = CLAUDE_WORDS) => {
     code: USAGE_ERRORS.has(tag) ? EXIT.usage : REFUSED_ERRORS.has(tag) ? EXIT.refused : EXIT.state
   };
 };
+
 var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () {
   const assignment = yield* findAssignment(snapshot.project, id);
   const route = routeFor(assignment.roleTask);

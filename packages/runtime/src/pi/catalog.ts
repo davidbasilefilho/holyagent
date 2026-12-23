@@ -1,8 +1,13 @@
+import type { Config, RouteKey } from "@holyagent/core/config/schema.ts"
+import type { PiProvider } from "@holyagent/core/config/schema.ts"
+import {
+  providerProfile,
+  providerRoutedModels,
+  PROVIDERS,
+  routedModels,
+} from "@holyagent/core/pi/provider.ts"
 import { Data, Effect, Option, Schema } from "effect"
 
-import type { Config, RouteKey } from "../config/schema.ts"
-import type { PiProvider } from "../config/schema.ts"
-import { providerProfile, providerRoutedModels, PROVIDERS, routedModels } from "./provider.ts"
 import { type CommandRunner, DETAIL_CHARS, outputDetail } from "./readiness.ts"
 
 /** One model of the user's catalog, as `pi --list-models` lists it. */

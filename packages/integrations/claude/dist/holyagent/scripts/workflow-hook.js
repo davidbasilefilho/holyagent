@@ -8121,6 +8121,7 @@ var CLAUDE_WORDS = {
   journal: "Workflow run's journal",
   recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
 };
+
 class GitFailed extends TaggedError2("GitFailed") {
   get message() {
     return `git ${this.args.join(" ")} exited ${this.code}: ${this.output}`;
@@ -8195,6 +8196,7 @@ var VCS_HINTS = {
   RemoteMismatch: "Set origin to the GitHub repository (`git remote add origin <url>`) and retry.",
   DetachedHead: "Check out a branch: in a cloud session, work in a git worktree (`git worktree add -b <name> <path>`), not the primary checkout; otherwise `git switch -c <name>`."
 };
+
 class StdinMissing extends TaggedError2("StdinMissing") {
   get message() {
     return `This command needs input on stdin: ${this.reason}`;
@@ -13793,6 +13795,7 @@ Parser.acorn = {
 function parse(input, options) {
   return Parser.parse(input, options);
 }
+
 var isNode = (value) => typeof value === "object" && value !== null && "type" in value && typeof value.type === "string";
 var nodeAt = (node, field) => {
   const value = node[field];

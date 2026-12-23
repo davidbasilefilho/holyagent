@@ -1,6 +1,6 @@
 import { sep } from "node:path"
 
-import { toPosix } from "../domain/paths.ts"
+import { toPosix } from "@holyagent/core/domain/paths.ts"
 
 /** Placeholder for the installed Pi package path in model-facing guidance. */
 export const PI_ROOT_PLACEHOLDER = "${HOLYAGENT_PI_ROOT}"

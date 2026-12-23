@@ -1,6 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
-
-import { piPackageSourceMatches } from "../../../runtime/src/config/pi-packages.ts"
+import { piPackageSourceMatches } from "@holyagent/core/config/pi-packages.ts"
 
 /** The package whose `subagents:*` lifecycle events the reminder and the wait tool read. */
 const SUBAGENT_PACKAGE = "@tintinweb/pi-subagents"

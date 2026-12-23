@@ -12,6 +12,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { makeContext } from "@holyagent/core"
+import { statusFrom } from "@holyagent/core/api/status-views.ts"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
+import { createIntent, Intent, updateIntent } from "@holyagent/core/domain/intent.ts"
 import { decode } from "@toon-format/toon"
 import { Effect, Schema } from "effect"
 
@@ -19,9 +22,6 @@ import { openIntentsNotice, type OtherIntent } from "../../core/src/domain/remin
 import { compareShip, Ship } from "../../core/src/domain/ship.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { statusFrom } from "../src/cli/status-views.ts"
-import { defaultConfig } from "../src/config/schema.ts"
-import { createIntent, Intent, updateIntent } from "../src/domain/intent.ts"
 import { executeNative } from "../src/native/catalog.ts"
 import { intent, NOW, ok, project, refused } from "./fixtures.ts"
 

@@ -1,9 +1,9 @@
 import { addAssignmentCouncilStep, CouncilStep } from "@holyagent/core/domain/council.ts"
+import { CLAUDE_WORDS, type HostWords } from "@holyagent/core/domain/host.ts"
 import { raiseTier } from "@holyagent/core/domain/lifecycle.ts"
+import { RoleTask } from "@holyagent/core/domain/route.ts"
 import { Effect } from "effect"
 
-import { CLAUDE_WORDS, type HostWords } from "../domain/host.ts"
-import { RoleTask } from "../domain/route.ts"
 import { launchTransition } from "./agent-launch.ts"
 import { requiredFlag } from "./args.ts"
 import { coreCommand } from "./core.ts"

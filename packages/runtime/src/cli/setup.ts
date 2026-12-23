@@ -2,34 +2,25 @@ import { join } from "node:path"
 
 import { type Context, setup as coreSetup } from "@holyagent/core"
 import { booleanFromText } from "@holyagent/core/config/boolean.ts"
+import { CAPABILITIES } from "@holyagent/core/config/capabilities.ts"
 import { RELEASE_CHANNEL_RULE, ReleaseChannel } from "@holyagent/core/config/release-channel.ts"
-import { Effect, Schema } from "effect"
-
-import { version } from "../../../../package.json" with { type: "json" }
-import { isSemver, readJson } from "../../../core/src/platform/index.ts"
-import { resolveT3PiProfile, withT3PiProfile } from "../../../core/src/setup/pi-host.ts"
-import { CAPABILITIES } from "../config/capabilities.ts"
-import type { PiProviderSelection } from "../config/schema.ts"
-import { councilDoctorLines } from "../council/doctor.ts"
-import { DEFAULT_CONFIG } from "../domain/directive.ts"
+import type { PiProviderSelection } from "@holyagent/core/config/schema.ts"
+import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
+import { savedChannel } from "@holyagent/core/setup/channel.ts"
+import { cloudPluginCheck, recordCloudRun } from "@holyagent/core/setup/cloud-run.ts"
+import type { Env } from "@holyagent/core/setup/environment.ts"
+import { errorDetail, SetupFailure } from "@holyagent/core/setup/errors.ts"
 import {
-  planTerminalBrowse,
-  runTerminalBrowse,
-  terminalBrowseUnavailable,
-} from "../setup/browse-handoff.ts"
-import { savedChannel } from "../setup/channel.ts"
-import { cloudPluginCheck, recordCloudRun } from "../setup/cloud-run.ts"
-import { defaultCodexHome, setupCodex, undoCodex } from "../setup/codex/setup.ts"
-import type { Env } from "../setup/environment.ts"
-import { errorDetail, SetupFailure } from "../setup/errors.ts"
-import { chooseForm, FORM_CHOICES, localGraphicalHostUnavailable } from "../setup/form.ts"
-import { effortOverride } from "../setup/gaps.ts"
+  chooseForm,
+  FORM_CHOICES,
+  localGraphicalHostUnavailable,
+} from "@holyagent/core/setup/form.ts"
 import {
   type Integration,
   INTEGRATION_LABELS,
   integrationEnabled,
   integrationSwitch,
-} from "../setup/integration.ts"
+} from "@holyagent/core/setup/integration.ts"
 import {
   type CapabilityChoices,
   isHolyagentSource,
@@ -39,21 +30,39 @@ import {
   piPresenceFiles,
   piSettingsSources,
   verifyPiAgentDirectory,
-} from "../setup/pi-check.ts"
-import { COMPACTION_ANSWERS, GIT_ANSWERS } from "../setup/record.ts"
-import { fail, hint, pass, type Report } from "../setup/report.ts"
+} from "@holyagent/core/setup/pi-check.ts"
+import { COMPACTION_ANSWERS, GIT_ANSWERS } from "@holyagent/core/setup/record.ts"
+import { fail, hint, pass, type Report } from "@holyagent/core/setup/report.ts"
 import {
   describeScope,
   installedScope,
   type ResolvedScope,
   scopeNotices,
   SCOPES,
-} from "../setup/scope.ts"
-import { CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND } from "../setup/settings.ts"
-import { CACHE_TTLS, type ClaudeChoices, DEFAULT_CACHE_TTL } from "../setup/settings.ts"
+} from "@holyagent/core/setup/scope.ts"
+import { CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND } from "@holyagent/core/setup/settings.ts"
+import {
+  CACHE_TTLS,
+  type ClaudeChoices,
+  DEFAULT_CACHE_TTL,
+} from "@holyagent/core/setup/settings.ts"
+import { asStep, installCtx7, type SetupTarget } from "@holyagent/core/setup/steps.ts"
+import { t3SettingsFile } from "@holyagent/core/setup/t3-settings.ts"
+import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
+import { Effect, Schema } from "effect"
+
+import { version } from "../../../../package.json" with { type: "json" }
+import { isSemver, readJson } from "../../../core/src/platform/index.ts"
+import { resolveT3PiProfile, withT3PiProfile } from "../../../core/src/setup/pi-host.ts"
+import { councilDoctorLines } from "../council/doctor.ts"
+import {
+  planTerminalBrowse,
+  runTerminalBrowse,
+  terminalBrowseUnavailable,
+} from "../setup/browse-handoff.ts"
+import { defaultCodexHome, setupCodex, undoCodex } from "../setup/codex/setup.ts"
+import { effortOverride } from "../setup/gaps.ts"
 import { Shell, shellLive } from "../setup/shell.ts"
-import { asStep, installCtx7, type SetupTarget } from "../setup/steps.ts"
-import { t3SettingsFile } from "../setup/t3-settings.ts"
 import { saveSetupResult } from "../setup/tui/result-file.ts"
 import { runInteractive } from "../setup/tui/session.ts"
 import type { Choices } from "../setup/tui/types.ts"
@@ -67,7 +76,6 @@ import {
 import { telemetryDecided } from "../telemetry/decided.ts"
 import { type Harness, harnessOf } from "../telemetry/folder.ts"
 import { savedRemoteProblem } from "../telemetry/remote.ts"
-import { inCloudSession } from "../vcs/identity.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { clearSwitch, writeSwitchOff } from "./settings.ts"
