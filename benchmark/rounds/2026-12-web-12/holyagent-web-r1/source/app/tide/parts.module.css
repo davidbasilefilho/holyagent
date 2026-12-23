@@ -1,0 +1,271 @@
+/* The bare structure of the shared parts. Every rule sits in :where(), so any class of a vision
+   wins over it whatever the order of the files. */
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Toasts */
+
+:where(.toasts) {
+  position: fixed;
+  z-index: 60;
+  right: 24px;
+  bottom: 24px;
+  width: min(380px, calc(100vw - 32px));
+}
+
+:where(.toast) {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  transition:
+    transform 240ms ease-out,
+    opacity 200ms ease-out;
+}
+
+:where(.toast[data-starting-style]),
+:where(.toast[data-ending-style]) {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+:where(.toast[data-limited]) {
+  opacity: 0;
+}
+
+:where(.toastContent) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+}
+
+:where(.toastTitle) {
+  flex: 1;
+  margin: 0;
+  padding: 8px 0;
+  line-height: 1.35;
+}
+
+:where(.toastAction),
+:where(.toastClose) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  flex: none;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* Placing a task by keyboard */
+
+:where(.placing) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  outline: none;
+}
+
+:where(.placingText) {
+  display: grid;
+  flex: 1 1 150px;
+  margin: 0;
+  min-width: 0;
+}
+
+:where(.placingText) > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(.placingButtons) {
+  display: flex;
+  gap: 8px;
+}
+
+/* Repeated on purpose: a square control keeps its shape over the padding of a vision's buttons. */
+.square.square.square {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+
+/* The add and edit dialog */
+
+:where(.backdrop) {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  transition: opacity 200ms ease-out;
+}
+
+:where(.backdrop[data-starting-style]),
+:where(.backdrop[data-ending-style]) {
+  opacity: 0;
+}
+
+:where(.dialog) {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 50;
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 200ms ease-out,
+    transform 200ms ease-out;
+}
+
+:where(.dialog[data-starting-style]),
+:where(.dialog[data-ending-style]) {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.98);
+}
+
+:where(.form) {
+  display: grid;
+  gap: 20px;
+}
+
+:where(.field) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+:where(.control) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+:where(.input) {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  background: transparent;
+}
+
+:where(.categories) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:where(.category) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+:where(.radio) {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  outline: none;
+}
+
+:where(.stepper) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+:where(.minutes) {
+  width: 76px;
+  text-align: center;
+}
+
+:where(.unit) {
+  margin-left: 4px;
+}
+
+:where(.select) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  cursor: pointer;
+}
+
+:where(.selectIcon) {
+  display: inline-flex;
+}
+
+:where(.selectPositioner) {
+  z-index: 55;
+  outline: none;
+}
+
+:where(.selectPopup) {
+  width: var(--anchor-width);
+  outline: none;
+  transform-origin: var(--transform-origin);
+  transition: opacity 140ms ease-out;
+}
+
+:where(.selectPopup[data-starting-style]),
+:where(.selectPopup[data-ending-style]) {
+  opacity: 0;
+}
+
+:where(.selectList) {
+  max-height: min(280px, var(--available-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+:where(.selectItem) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 12px;
+  cursor: pointer;
+  outline: none;
+}
+
+:where(.formActions) {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .backdrop,
+  .dialog,
+  .selectPopup {
+    transition-duration: 0s;
+  }
+}
