@@ -1,7 +1,7 @@
 import { loadSettings } from "@holyagent/core/config/settings-lazy.ts"
+import { errorMessage } from "@holyagent/core/setup/errors.ts"
 import { Effect } from "effect"
 
-import { errorMessage } from "../setup/errors.ts"
 import type { Harness } from "./folder.ts"
 
 type Env = Readonly<Record<string, string | undefined>>

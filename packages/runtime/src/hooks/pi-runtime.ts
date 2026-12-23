@@ -1,10 +1,10 @@
+import { loadConfig } from "@holyagent/core/config/load.ts"
+import type { Env } from "@holyagent/core/setup/environment.ts"
+import { StateIo } from "@holyagent/core/state/errors.ts"
 import { Effect } from "effect"
 
 import { describeFailure } from "../cli/errors.ts"
 import type { Result } from "../cli/program.ts"
-import { loadConfig } from "../config/load.ts"
-import type { Env } from "../setup/environment.ts"
-import { StateIo } from "../state/errors.ts"
 import { projectOf } from "./pi-project.ts"
 
 /**

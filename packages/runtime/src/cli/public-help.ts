@@ -1,4 +1,5 @@
-import { CODEX_CLOUD_SETUP_COMMAND } from "../setup/settings.ts"
+import { CODEX_CLOUD_SETUP_COMMAND } from "@holyagent/core/setup/settings.ts"
+
 import type { Command } from "./types.ts"
 
 const switches: Readonly<Record<string, string>> = {

@@ -2,12 +2,12 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { applyDefaults } from "@holyagent/core/setup/json-file.ts"
+import { userSettingsDefaults } from "@holyagent/core/setup/settings.ts"
 import { Effect, Layer, Option } from "effect"
 
 import { PiProbeTransport, type PiProbeRequest } from "../../core/src/setup/pi-host.ts"
 import { installedPiVersion } from "../../integrations/pi/tests/fixtures/record.ts"
-import { applyDefaults } from "../src/setup/json-file.ts"
-import { userSettingsDefaults } from "../src/setup/settings.ts"
 import { Shell, type ShellResult } from "../src/setup/shell.ts"
 
 /**

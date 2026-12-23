@@ -20,11 +20,11 @@ import {
   type ToolDefinition,
   type ToolInfo,
 } from "@earendil-works/pi-coding-agent"
+import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
 import { Effect } from "effect"
 import { Type } from "typebox"
 
 import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
-import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
 import { refuseNonSpecialist, refuseNonSpecialistWorkflow } from "../src/extension.ts"
 import { aliasFallbackNote, registerToolAliases } from "../src/tool-aliases.ts"
 

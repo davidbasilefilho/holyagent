@@ -11,6 +11,8 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { Assignment } from "@holyagent/core/domain/assignment.ts"
+import { sumUsage } from "@holyagent/core/domain/usage.ts"
 import { decode } from "@toon-format/toon"
 import { Effect, Schema } from "effect"
 
@@ -21,8 +23,6 @@ import {
 } from "../../core/src/usage/claude-agent.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { Assignment } from "../src/domain/assignment.ts"
-import { sumUsage } from "../src/domain/usage.ts"
 import { assignment, NOW } from "./fixtures.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)

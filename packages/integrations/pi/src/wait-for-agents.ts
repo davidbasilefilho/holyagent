@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import { canonicalPiToolName } from "@holyagent/core/domain/host.ts"
 import { Type } from "typebox"
 
-import { canonicalPiToolName } from "../../../runtime/src/domain/host.ts"
 import { encodeRecord } from "../../../runtime/src/toon.ts"
 import { subagentEventsKnown } from "./host-features.ts"
 import { NATIVE_ROOT_FLAG, nativeRootGranted } from "./native-tools.ts"

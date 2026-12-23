@@ -16643,10 +16643,6 @@ var init_errors5 = __esm(() => {
   NAMES = new Set(ERROR_NAMES);
 });
 
-var init_environment3 = __esm(() => {
-  init_environment();
-});
-
 import {
   closeSync,
   constants as constants10,
@@ -16735,9 +16731,9 @@ var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json"
 }));
 var init_job = __esm(() => {
   init_user_file();
+  init_environment();
   init_dist();
   init_platform();
-  init_environment3();
   Cron = class Cron extends Service()("holyagent/Cron") {
   };
   OWNER_ONLY = { mode: 384, folderMode: 448 };
@@ -17418,10 +17414,6 @@ var init_settings3 = __esm(() => {
   COLLAPSED_PREFIXES = ["pi.routes"];
 });
 
-var init_errors6 = __esm(() => {
-  init_errors4();
-});
-
 var exports_marker = {};
 __export(exports_marker, {
   MarkerFailed: () => MarkerFailed,
@@ -17507,7 +17499,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     stdout: new TextDecoder().decode(stdout).trim(),
     stderr: stderr.trim()
   })), catchDefect2(() => succeed6({ code: -2, stdout: "", stderr: `${name} could not be started` })));
-}, IDENTITY, git5 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve18(folder), ...IDENTITY, ...args]), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git5(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
+}, IDENTITY, git4 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve18(folder), ...IDENTITY, ...args]), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git4(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git4(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
   try: () => void mkdirSync6(folder, { recursive: true }),
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
 }), INFO_FILES, writeInfoFiles = (folder) => try_2({
@@ -17526,7 +17518,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   detail: result.stderr || `exit ${result.code}`
 }))))).pipe(andThen2(writeInfoFiles(folder))), recordingAllowed = (folder, env) => optedOut(env) || markerSet(folder) ? succeed6(false) : telemetryEnabled(env, harnessOf(env)), setRemote = (folder, env, url) => gen2(function* () {
   yield* ensureRepository(folder, env);
-  const known = (yield* git5(folder, env, ["remote", "get-url", "origin"])).code === 0;
+  const known = (yield* git4(folder, env, ["remote", "get-url", "origin"])).code === 0;
   const added = known ? false : (yield* gitConfigWrite(folder, env, ["remote", "add", "origin", url])).code === 0;
   if (!added) {
     const set = yield* gitConfigWrite(folder, env, ["remote", "set-url", "origin", url]);
@@ -17539,11 +17531,11 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   rmSync6(join55(folder, SYNCED_FILE), { force: true });
 }), adoptRemote = (folder, env, url) => gen2(function* () {
   yield* ensureRepository(folder, env);
-  if ((yield* git5(folder, env, ["remote", "get-url", "origin"])).code === 0)
+  if ((yield* git4(folder, env, ["remote", "get-url", "origin"])).code === 0)
     return false;
   const added = yield* gitConfigWrite(folder, env, ["remote", "add", "origin", url]);
   if (added.code !== 0) {
-    if ((yield* git5(folder, env, ["remote", "get-url", "origin"])).code === 0)
+    if ((yield* git4(folder, env, ["remote", "get-url", "origin"])).code === 0)
       return false;
     return yield* new TelemetryFailed({
       step: "remote",
@@ -17558,7 +17550,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }).pipe(as2(false)))), clearRemote = (folder, env) => gen2(function* () {
   if (!existsSync9(join55(folder, ".git")))
     return false;
-  if ((yield* git5(folder, env, ["remote", "get-url", "origin"])).code !== 0)
+  if ((yield* git4(folder, env, ["remote", "get-url", "origin"])).code !== 0)
     return false;
   const removed = yield* gitConfigWrite(folder, env, ["remote", "remove", "origin"]);
   if (removed.code !== 0)
@@ -17567,13 +17559,13 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       detail: removed.stderr || `exit ${removed.code}`
     });
   return true;
-}), configuredRemotes = (folder, env) => existsSync9(join55(folder, ".git")) ? git5(folder, env, ["config", "--get-all", "remote.origin.url"]).pipe(map5((result) => result.code === 0 ? result.stdout.split(`
+}), configuredRemotes = (folder, env) => existsSync9(join55(folder, ".git")) ? git4(folder, env, ["config", "--get-all", "remote.origin.url"]).pipe(map5((result) => result.code === 0 ? result.stdout.split(`
 `) : []), map5((urls) => urls.filter((url) => url !== ""))) : succeed6([]), scrub = (url) => url.replace(/\/\/[^/]*@/, "//"), urlsOf = (folder, env) => gen2(function* () {
   const lines = (text) => text.split(`
 `).filter((line) => line !== "");
-  const configured = yield* git5(folder, env, ["config", "--get-all", "remote.origin.url"]);
-  const fetching = yield* git5(folder, env, ["remote", "get-url", "--all", "origin"]);
-  const pushing = yield* git5(folder, env, ["remote", "get-url", "--push", "--all", "origin"]);
+  const configured = yield* git4(folder, env, ["config", "--get-all", "remote.origin.url"]);
+  const fetching = yield* git4(folder, env, ["remote", "get-url", "--all", "origin"]);
+  const pushing = yield* git4(folder, env, ["remote", "get-url", "--push", "--all", "origin"]);
   return {
     configured: lines(configured.stdout),
     all: [
@@ -17648,7 +17640,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     return;
   }));
   const repository = existsSync9(join55(folder, ".git"));
-  const dirty = repository ? (yield* git5(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout : "";
+  const dirty = repository ? (yield* git4(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout : "";
   const problem = yield* telemetryConfigProblem(env);
   return {
     recording: yield* recordingAllowed(folder, env),
@@ -17704,7 +17696,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     writeFileSync5(file, body);
   },
   catch: (cause) => new TelemetryFailed({ step: "meta", detail: String(cause) })
-}), clean = (text, limit = 300) => text.replaceAll(/[\p{Cc}\p{Cf}]/gu, " ").replaceAll(/\s+/g, " ").trim().slice(0, limit), shown = (url) => clean(scrub(url), 120), TIMED_OUT, remoteGit = (folder, env, args) => git5(folder, env, [
+}), clean = (text, limit = 300) => text.replaceAll(/[\p{Cc}\p{Cf}]/gu, " ").replaceAll(/\s+/g, " ").trim().slice(0, limit), shown = (url) => clean(scrub(url), 120), TIMED_OUT, remoteGit = (folder, env, args) => git4(folder, env, [
   "-c",
   "protocol.file.allow=never",
   "-c",
@@ -17731,7 +17723,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 `;
 }, CONFLICT_MARKER, withoutMarkers = (text) => text.split(`
 `).filter((line) => !CONFLICT_MARKER.test(line)).join(`
-`), unmergedPaths = (folder, env) => gitOk("merge", folder, env, ["diff", "--name-only", "--diff-filter=U", "-z"]).pipe(map5((listed) => listed.split("\x00").filter((path) => path !== ""))), blobAt = (folder, env, path, ref) => git5(folder, env, ["cat-file", "-s", ref]).pipe(flatMap2((size) => size.code !== 0 ? succeed6("") : Number(size.stdout) > MAX_FILE_BYTES ? fail5(new TelemetryFailed({ step: "merge", detail: tooLarge(path, Number(size.stdout)) })) : git5(folder, env, ["cat-file", "blob", ref]).pipe(map5((shownFile) => shownFile.stdout)))), settleConflicts = (folder, env, machine) => gen2(function* () {
+`), unmergedPaths = (folder, env) => gitOk("merge", folder, env, ["diff", "--name-only", "--diff-filter=U", "-z"]).pipe(map5((listed) => listed.split("\x00").filter((path) => path !== ""))), blobAt = (folder, env, path, ref) => git4(folder, env, ["cat-file", "-s", ref]).pipe(flatMap2((size) => size.code !== 0 ? succeed6("") : Number(size.stdout) > MAX_FILE_BYTES ? fail5(new TelemetryFailed({ step: "merge", detail: tooLarge(path, Number(size.stdout)) })) : git4(folder, env, ["cat-file", "blob", ref]).pipe(map5((shownFile) => shownFile.stdout)))), settleConflicts = (folder, env, machine) => gen2(function* () {
   const paths = yield* unmergedPaths(folder, env);
   const unsettled = paths.filter((path) => !RUN_PATH.test(path) && !META_PATH.test(path));
   if (paths.length === 0 || unsettled.length > 0)
@@ -17761,10 +17753,10 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     yield* gitOk("merge", folder, env, ["add", "--", path]);
   }
   return true;
-}), mergeRecorded = (folder, env) => git5(folder, env, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]).pipe(map5((result) => result.code === 0)), commitMerge = (folder, env) => gen2(function* () {
+}), mergeRecorded = (folder, env) => git4(folder, env, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]).pipe(map5((result) => result.code === 0)), commitMerge = (folder, env) => gen2(function* () {
   if (yield* mergeRecorded(folder, env))
     return yield* gitOk("merge", folder, env, ["commit", "-q", "--no-verify", "--no-edit"]);
-  const unchanged = yield* git5(folder, env, ["diff", "--cached", "--quiet", "HEAD"]);
+  const unchanged = yield* git4(folder, env, ["diff", "--cached", "--quiet", "HEAD"]);
   if (unchanged.code === 0)
     return "";
   return yield* gitOk("merge", folder, env, [
@@ -17775,7 +17767,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     "telemetry: settle an interrupted merge"
   ]);
 }), runPathsIn = (listed) => listed.split("\x00").filter((path) => RUN_PATH.test(path)), incomingTips = (folder, env) => gen2(function* () {
-  const recorded = yield* git5(folder, env, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]);
+  const recorded = yield* git4(folder, env, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]);
   if (recorded.code === 0)
     return [recorded.stdout];
   const fetched = yield* gitOk("merge", folder, env, [
@@ -17860,11 +17852,11 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   }));
 })), abortMerge = (folder, env) => gen2(function* () {
   const rescued = yield* rescueRuns(folder, env);
-  const aborted = yield* git5(folder, env, ["merge", "--abort"]);
+  const aborted = yield* git4(folder, env, ["merge", "--abort"]);
   if (aborted.code === 0)
     return yield* restoreRuns(folder, rescued);
   const again = yield* rescueRuns(folder, env);
-  const reset = yield* git5(folder, env, ["reset", "--hard", "HEAD"]);
+  const reset = yield* git4(folder, env, ["reset", "--hard", "HEAD"]);
   const restoring = restoreRuns(folder, [...rescued, ...again]);
   if (reset.code === 0)
     return yield* restoring;
@@ -18009,7 +18001,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   let merged = { code: 0, stdout: "", stderr: "" };
   for (let left = MERGE_ATTEMPTS;left > 0; left -= 1) {
     yield* commitRuns(folder, env);
-    merged = yield* git5(folder, env, [
+    merged = yield* git4(folder, env, [
       "merge",
       "-q",
       "--no-edit",
@@ -18939,12 +18931,12 @@ var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launche
 });
 var init_schedule2 = __esm(() => {
   init_sync_interval();
+  init_environment();
+  init_errors4();
   init_dist();
   init_package();
   init_platform();
   init_atomic_file();
-  init_environment3();
-  init_errors6();
   init_cloud();
   init_job();
   init_launcher();
@@ -19312,7 +19304,6 @@ var init_scheduled = __esm(() => {
   init_setting();
 });
 
-init_dist();
 import { constants as constants9, fstatSync } from "fs";
 import { open as open9, stat as stat9 } from "fs/promises";
 import { resolve as resolve15 } from "path";
@@ -19369,11 +19360,8 @@ var CODEX_WORDS = {
 };
 var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS;
 var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
-var PI_PROJECT_FLAG = "--project";
-var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
 
 init_errors();
-
 init_layout();
 
 init_dist();
@@ -20453,6 +20441,7 @@ var encodeLocal = (directory, change) => gen2(function* () {
     });
   return files;
 });
+
 init_dist();
 import { join as join13, relative as relative2, sep as sep3 } from "path";
 
@@ -23879,6 +23868,12 @@ var updateState = (directory, transition, env = {}, patience = STATE_PATIENCE, r
   }));
   return result;
 }), patience, authorize);
+
+init_dist();
+
+var PI_PROJECT_FLAG = "--project";
+var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
+
 var NULL_LITERAL = "null";
 var DELIMITERS = {
   comma: ",",
@@ -25610,8 +25605,6 @@ var encodeRecord = (value) => encode2(value, {
 }).replace(/[\u007f-\u009f]/g, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 init_dist();
-
-init_dist();
 init_usage();
 
 init_dist();
@@ -25728,6 +25721,7 @@ var currentBranch = gen2(function* () {
 });
 var stripUserinfo = (url) => url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1");
 var originUrl = gitMaybe(["remote", "get-url", "origin"]).pipe(map5((url) => stripUserinfo(url ?? "")));
+
 init_dist();
 class GitHub extends Service()("holyagent/vcs/GitHub") {
 }
@@ -25755,6 +25749,8 @@ var githubLive = (cwd, env) => succeed5(GitHub, {
     return gh(cwd, env, what, ["api", "-X", method, path, ...body === undefined ? [] : ["--input", "-"]], body === undefined ? undefined : JSON.stringify(body)).pipe(flatMap2((text) => parse2(what, text)));
   }
 });
+
+init_dist();
 var vcsLive = (root, env) => merge2(gitLive(root, env), githubLive(root, env));
 
 init_dist();
@@ -33530,9 +33526,8 @@ var loadConfig2 = (env, root) => gen2(function* () {
   return yield* executionConfig({ cwd: root, env, host, authorize: () => true }, root).pipe(mapError2((error) => new Usage({ message: error.message, hint: "Check HolyAgent execution settings." })));
 });
 
-init_dist();
-
 init_errors2();
+init_dist();
 
 init_dist();
 init_platform();
@@ -34027,10 +34022,8 @@ hint: ${hint}
 }));
 var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_2((error) => failed3(error, host.env, surface)), catchCause2((cause) => failed3({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
 
-init_dist();
-
 init_files();
-
+init_dist();
 init_folder();
 init_record2();
 var brokenPipe = (cause) => hasCode(cause, "EPIPE");
@@ -34077,44 +34070,95 @@ var mainWith = (runner, commands, interactiveSetup = false, surface = "host", in
     });
 }));
 
-init_dist();
-var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
-  if (gapMs > 0 && (yield* firedWithin(directory, sessionId, gapMs)))
-    return;
-  if ((yield* runningChildren(directory, sessionId)).length > 0)
-    return;
-  const touched = yield* readTouched(directory, sessionId);
-  if (touched.assignments.length === 0)
-    return;
-  const { project } = yield* readOpenState(directory);
-  const counts = yield* readCounts(directory).pipe(orElseSucceed2(() => ({})));
-  const reminder = remind(project, touched, counts);
-  yield* countStops(directory, counts, reminder.snoozed, snoozeKeys(project)).pipe(ignore2);
-  if (reminder.assignments.length === 0)
-    return;
-  yield* markFired(directory, sessionId).pipe(ignore2);
-  return reminderText(reminder);
-}).pipe(orElseSucceed2(() => {
-  return;
-}));
-
-init_dist();
-init_platform();
-
-init_dist();
-import { stat as stat10 } from "fs/promises";
-var hasStateFolder = (directory) => io(directory, () => stat10(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
-
-init_dist();
-var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. Load the holyagent:state-mode skill before the first `intent create`.";
-var CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.";
-var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map5((view) => !view.configured), orElseSucceed2(() => false));
-var createStateModeNotice = (context) => gen2(function* () {
-  if (!(yield* stateModeUnset(context.cwd, context.env)))
-    return;
-  const only = yield* list2(context, {}).pipe(map5((found) => found.intents.length <= 1), orElseSucceed2(() => false));
-  return only ? CREATE_STATE_MODE_NOTICE : undefined;
+init_ship();
+var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
+var oneLine3 = (text) => text.replace(/\s+/g, " ").trim();
+var byId2 = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+var assignmentRow = (row) => ({
+  id: row.id,
+  role: roleOfAssignment(row),
+  rev: row.intentRevision,
+  agent: runnerOf(row),
+  launch: launchOfAssignment(row) ?? null,
+  objective: oneLine3(row.objective)
 });
+var goalView = (goal) => present3({
+  criteria: goal.criteria.map(({ id, source, why, kind, threshold, text }) => present3({
+    id,
+    source: source === "user" ? "user" : `addition: ${why ?? ""}`,
+    kind,
+    threshold,
+    text
+  })),
+  assumptions: goal.assumptions,
+  baseline: goal.baseline === undefined ? goal.criteria.length === 0 ? undefined : "no baseline yet" : present3({
+    rev: goal.baseline.revision,
+    summary: goal.baseline.summary,
+    evidence: goal.baseline.evidence,
+    sha: goal.baseline.sha,
+    at: goal.baseline.at
+  })
+});
+var goalSummary = (goal) => {
+  const { assumptions: _assumptions, ...rest } = goalView(goal);
+  return rest;
+};
+var SHIP_MISSING = "missing (required by intents.requireShip)";
+var spendOf = (rows) => {
+  const spend = sumUsage(rows);
+  return spend === undefined ? {} : { spend: usageView(spend) };
+};
+var statusFrom = (snapshot, options = {}) => {
+  const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open")).toSorted((a, b) => compareShip(a.ship, b.ship));
+  const openIds = new Set(open.map((intent) => intent.id));
+  const live = byId2(snapshot.project.assignments.filter((row) => openIds.has(row.intentId)));
+  const waiting = (id) => live.filter((row) => row.intentId === id);
+  const isRunning = (row) => row.state === "Running";
+  const isUnaccepted = (row) => row.state === "Succeeded" && row.acceptance === undefined;
+  const active = open.find((row) => row.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
+  const inUse = active?.id;
+  const mine = live.filter((row) => row.intentId === inUse);
+  return {
+    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => ({
+      id,
+      revision,
+      objective: oneLine3(objective),
+      ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
+      ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
+      ...id === inUse ? present3({
+        status: status === undefined ? undefined : oneLine3(status),
+        requirements: requirements.length === 0 ? undefined : requirements.length,
+        assumptions: goal === undefined || goal.assumptions.length === 0 ? undefined : goal.assumptions.length
+      }) : {},
+      ...parked === undefined ? {} : { parked: oneLine3(parked.reason) },
+      ...id === inUse ? {} : {
+        running: waiting(id).filter(isRunning).length,
+        unaccepted: waiting(id).filter(isUnaccepted).length
+      }
+    })),
+    ...present3({
+      inUse,
+      goal: active?.goal === undefined ? undefined : goalSummary(active.goal),
+      running: mine.filter(isRunning).map(assignmentRow).map(({ id, role, agent, launch, objective }) => ({ id, role, agent, launch, objective })),
+      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, launch, objective }) => ({ id, role, rev, launch, objective }))
+    })
+  };
+};
+var reconcileRows = (rows, words) => {
+  const running = byId2(rows.filter((row) => row.state === "Running"));
+  return {
+    running: running.map((row) => ({
+      id: row.id,
+      role: roleOfAssignment(row),
+      agent: runnerOf(row),
+      launch: launchOfAssignment(row) ?? null,
+      startedAt: row.specialist?.startedAt ?? null
+    })),
+    ...present3({
+      next: running.length === 0 ? undefined : `close as interrupted only an agent confirmed gone (${words.confirmGone}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted`
+    })
+  };
+};
 
 init_dist();
 import { basename as basename11 } from "path";
@@ -34174,6 +34218,7 @@ var setupNotice = (env, cwd, found) => {
   }));
   return integrationEnabled(env, "claude").pipe(flatMap2((on) => on ? checked : succeed6(`holyagent: ${integrationOffText("claude")}. Tell the user once.`)));
 };
+
 init_dist();
 init_user_file();
 import { readFileSync as readFileSync6 } from "fs";
@@ -34237,6 +34282,54 @@ var cloudRunNotice = (env, setup) => gen2(function* () {
   const plugin = loaded === undefined ? undefined : comparePlugin(run, loaded);
   return plugin === undefined || plugin.ok ? undefined : `holyagent: ${plugin.text}. Tell the user once.`;
 });
+
+init_files();
+
+init_dist();
+var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
+  if (gapMs > 0 && (yield* firedWithin(directory, sessionId, gapMs)))
+    return;
+  if ((yield* runningChildren(directory, sessionId)).length > 0)
+    return;
+  const touched = yield* readTouched(directory, sessionId);
+  if (touched.assignments.length === 0)
+    return;
+  const { project } = yield* readOpenState(directory);
+  const counts = yield* readCounts(directory).pipe(orElseSucceed2(() => ({})));
+  const reminder = remind(project, touched, counts);
+  yield* countStops(directory, counts, reminder.snoozed, snoozeKeys(project)).pipe(ignore2);
+  if (reminder.assignments.length === 0)
+    return;
+  yield* markFired(directory, sessionId).pipe(ignore2);
+  return reminderText(reminder);
+}).pipe(orElseSucceed2(() => {
+  return;
+}));
+
+init_layout();
+init_dist();
+init_platform();
+
+init_files();
+init_dist();
+import { stat as stat10 } from "fs/promises";
+var hasStateFolder = (directory) => io(directory, () => stat10(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+
+init_dist();
+var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. Load the holyagent:state-mode skill before the first `intent create`.";
+var CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.";
+var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map5((view) => !view.configured), orElseSucceed2(() => false));
+var createStateModeNotice = (context) => gen2(function* () {
+  if (!(yield* stateModeUnset(context.cwd, context.env)))
+    return;
+  const only = yield* list2(context, {}).pipe(map5((found) => found.intents.length <= 1), orElseSucceed2(() => false));
+  return only ? CREATE_STATE_MODE_NOTICE : undefined;
+});
+
+init_channel();
+init_environment();
+init_json_file();
+init_scope();
 init_dist();
 
 init_dist();
@@ -34256,13 +34349,6 @@ var telemetryDecided = (env) => gen2(function* () {
 });
 
 init_record2();
-init_channel();
-
-init_environment3();
-init_json_file();
-
-init_scope();
-
 var TELEMETRY_QUESTION = "telemetry";
 var CHANNEL_QUESTION = "release channel";
 var setupGaps = (env, cwd) => gen2(function* () {
@@ -34279,6 +34365,7 @@ var setupGaps = (env, cwd) => gen2(function* () {
     ]
   };
 });
+
 init_dist();
 init_cloud();
 init_job();
@@ -34293,10 +34380,11 @@ var scheduleNotice = (env) => gen2(function* () {
     return;
   return failure.startsWith(LAUNCHER_REFUSED) ? `holyagent: the background telemetry sync job refused something it would run or read (${failure.slice(LAUNCHER_REFUSED.length)}); fix the owner or mode of what it names (for example \`chmod go-w\`); \`holyagent telemetry\` shows this.` : `holyagent: the background telemetry sync job could not be registered (${failure}); \`holyagent telemetry\` shows it and \`holyagent setup\` tries again.`;
 });
-init_dist();
-init_project();
 
+init_errors2();
+init_project();
 init_route();
+init_dist();
 var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () {
   const assignment = yield* findAssignment(snapshot.project, id);
   const route = routeFor(assignment.roleTask);
@@ -35010,8 +35098,12 @@ var Payload = Struct({
 });
 
 init_council();
+init_project();
 init_dist();
 
+init_errors2();
+init_route();
+init_mode();
 init_dist();
 
 init_integrations();
@@ -35180,6 +35272,9 @@ var memberEnvironment = (host, env, excluded = [], platform = process.platform) 
   return kept;
 };
 
+init_environment();
+init_scope();
+init_layout();
 init_dist();
 
 init_dist();
@@ -35216,13 +35311,11 @@ var providerReadiness = (run, config, provider) => {
   }));
 };
 
-init_environment3();
-
 init_shell();
+init_environment();
 init_dist();
 init_platform();
 init_shell();
-init_environment3();
 var shellLive = (env) => {
   const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory(env), bunInstall: env.BUN_INSTALL });
   return succeed5(Shell, Shell.of({
@@ -35292,9 +35385,10 @@ var councilConfig = (env, cwd) => gen2(function* () {
 }).pipe(orElseSucceed2(() => {
   return;
 }));
+
+init_environment();
 init_process();
 init_dist();
-init_environment3();
 
 init_dist();
 class CatalogUnavailable extends TaggedError2("CatalogUnavailable") {
@@ -35463,7 +35557,6 @@ var FIRST_PASS = {
 };
 var ARGUMENTS_DEFAULT = /\$\{@:-([^}]*)\}/g;
 var firstPassPrompt = (roleTask) => FIRST_PASS[roleTask]?.body.replace(ARGUMENTS_DEFAULT, (_match, fallback) => fallback);
-init_mode();
 
 init_dist();
 init_platform();
@@ -35485,95 +35578,6 @@ var methodsFolder = (call) => gen2(function* () {
   return present ? folder : undefined;
 });
 
-init_ship();
-var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
-var oneLine3 = (text) => text.replace(/\s+/g, " ").trim();
-var byId2 = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-var assignmentRow = (row) => ({
-  id: row.id,
-  role: roleOfAssignment(row),
-  rev: row.intentRevision,
-  agent: runnerOf(row),
-  launch: launchOfAssignment(row) ?? null,
-  objective: oneLine3(row.objective)
-});
-var goalView = (goal) => present3({
-  criteria: goal.criteria.map(({ id, source, why, kind, threshold, text }) => present3({
-    id,
-    source: source === "user" ? "user" : `addition: ${why ?? ""}`,
-    kind,
-    threshold,
-    text
-  })),
-  assumptions: goal.assumptions,
-  baseline: goal.baseline === undefined ? goal.criteria.length === 0 ? undefined : "no baseline yet" : present3({
-    rev: goal.baseline.revision,
-    summary: goal.baseline.summary,
-    evidence: goal.baseline.evidence,
-    sha: goal.baseline.sha,
-    at: goal.baseline.at
-  })
-});
-var goalSummary = (goal) => {
-  const { assumptions: _assumptions, ...rest } = goalView(goal);
-  return rest;
-};
-var SHIP_MISSING = "missing (required by intents.requireShip)";
-var spendOf = (rows) => {
-  const spend = sumUsage(rows);
-  return spend === undefined ? {} : { spend: usageView(spend) };
-};
-var statusFrom = (snapshot, options = {}) => {
-  const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open")).toSorted((a, b) => compareShip(a.ship, b.ship));
-  const openIds = new Set(open.map((intent) => intent.id));
-  const live = byId2(snapshot.project.assignments.filter((row) => openIds.has(row.intentId)));
-  const waiting = (id) => live.filter((row) => row.intentId === id);
-  const isRunning = (row) => row.state === "Running";
-  const isUnaccepted = (row) => row.state === "Succeeded" && row.acceptance === undefined;
-  const active = open.find((row) => row.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
-  const inUse = active?.id;
-  const mine = live.filter((row) => row.intentId === inUse);
-  return {
-    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => ({
-      id,
-      revision,
-      objective: oneLine3(objective),
-      ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
-      ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
-      ...id === inUse ? present3({
-        status: status === undefined ? undefined : oneLine3(status),
-        requirements: requirements.length === 0 ? undefined : requirements.length,
-        assumptions: goal === undefined || goal.assumptions.length === 0 ? undefined : goal.assumptions.length
-      }) : {},
-      ...parked === undefined ? {} : { parked: oneLine3(parked.reason) },
-      ...id === inUse ? {} : {
-        running: waiting(id).filter(isRunning).length,
-        unaccepted: waiting(id).filter(isUnaccepted).length
-      }
-    })),
-    ...present3({
-      inUse,
-      goal: active?.goal === undefined ? undefined : goalSummary(active.goal),
-      running: mine.filter(isRunning).map(assignmentRow).map(({ id, role, agent, launch, objective }) => ({ id, role, agent, launch, objective })),
-      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, launch, objective }) => ({ id, role, rev, launch, objective }))
-    })
-  };
-};
-var reconcileRows = (rows, words) => {
-  const running = byId2(rows.filter((row) => row.state === "Running"));
-  return {
-    running: running.map((row) => ({
-      id: row.id,
-      role: roleOfAssignment(row),
-      agent: runnerOf(row),
-      launch: launchOfAssignment(row) ?? null,
-      startedAt: row.specialist?.startedAt ?? null
-    })),
-    ...present3({
-      next: running.length === 0 ? undefined : `close as interrupted only an agent confirmed gone (${words.confirmGone}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted`
-    })
-  };
-};
 init_dist();
 var REFLOG_MOVE = /^checkout: moving from (\S+) to (\S+)$/;
 var FULL_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
@@ -35664,6 +35668,7 @@ var readOutcome = (given) => {
   const acceptance = word === "accepted" || word === "accept" ? "; acceptance is its own step, so add --accept <rationale> to accept it from the report's evidence" : "";
   return { value: meant, hint: `--outcome ${given} was read as ${meant}${acceptance}` };
 };
+
 var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
 var oneLine4 = (text) => text.replace(/\s+/g, " ").trim();
 var councilView = (steps) => steps?.map((step) => present4({
@@ -36158,6 +36163,7 @@ var opinePrompt = (intent, question) => [
 `);
 
 init_council();
+init_project();
 init_dist();
 
 import { mkdtemp as mkdtemp4, rm as rm16 } from "fs/promises";
@@ -36906,6 +36912,8 @@ var rootRulesReply = (payload, env) => {
 };
 
 init_dist();
+
+init_route();
 
 var astralIdentifierCodes = [509, 0, 227, 0, 150, 4, 294, 9, 1368, 2, 2, 1, 6, 3, 41, 2, 5, 0, 166, 1, 574, 3, 9, 9, 7, 9, 32, 4, 318, 1, 31, 4, 33, 15, 71, 10, 50, 3, 123, 2, 54, 14, 32, 10, 3, 1, 11, 3, 46, 10, 8, 0, 46, 9, 7, 2, 37, 13, 2, 9, 6, 1, 45, 0, 13, 2, 49, 13, 9, 3, 2, 11, 83, 11, 7, 0, 3, 0, 158, 11, 6, 9, 7, 3, 56, 1, 2, 6, 3, 1, 3, 2, 10, 0, 11, 1, 3, 6, 4, 4, 68, 8, 2, 0, 3, 0, 2, 3, 2, 4, 2, 0, 15, 1, 83, 17, 10, 9, 5, 0, 82, 19, 13, 9, 214, 6, 3, 8, 28, 1, 83, 16, 16, 9, 82, 12, 9, 9, 7, 19, 58, 14, 5, 9, 243, 14, 166, 9, 71, 5, 2, 1, 3, 3, 2, 0, 2, 1, 13, 9, 120, 6, 3, 6, 4, 0, 29, 9, 41, 6, 2, 3, 9, 0, 10, 10, 47, 15, 199, 7, 137, 9, 54, 7, 2, 7, 17, 9, 57, 21, 2, 13, 123, 5, 4, 0, 2, 1, 2, 6, 2, 0, 9, 9, 49, 4, 2, 1, 2, 4, 9, 9, 55, 9, 7, 0, 259, 3, 10, 1, 2, 0, 49, 6, 4, 4, 14, 10, 5350, 0, 7, 14, 11465, 27, 2343, 9, 87, 9, 39, 4, 60, 6, 26, 9, 535, 9, 470, 0, 2, 54, 8, 3, 82, 0, 12, 1, 19628, 1, 4178, 9, 519, 45, 3, 22, 481, 1, 61, 4, 4, 5, 9, 7, 3, 6, 31, 3, 149, 2, 12, 2, 9, 1, 3, 0, 33, 1, 1357, 49, 513, 54, 5, 49, 9, 0, 15, 0, 23, 4, 2, 14, 1361, 6, 2, 16, 3, 6, 2, 1, 2, 4, 101, 0, 161, 6, 10, 9, 357, 0, 62, 13, 499, 13, 245, 1, 2, 9, 233, 0, 3, 0, 8, 1, 6, 0, 475, 6, 110, 6, 6, 9, 4759, 9, 787719, 239];
 var astralIdentifierStartCodes = [0, 11, 2, 25, 2, 18, 2, 1, 2, 14, 3, 13, 35, 122, 70, 52, 268, 28, 4, 48, 48, 31, 14, 29, 6, 37, 11, 29, 3, 35, 5, 7, 2, 4, 43, 157, 19, 35, 5, 35, 5, 39, 9, 51, 13, 10, 2, 14, 2, 6, 2, 1, 2, 10, 2, 14, 2, 6, 2, 1, 4, 51, 13, 310, 10, 21, 11, 7, 25, 5, 2, 41, 2, 13, 65, 5, 3, 0, 2, 43, 2, 1, 4, 0, 3, 22, 11, 22, 10, 30, 66, 18, 2, 1, 11, 21, 11, 25, 7, 25, 39, 55, 7, 1, 65, 0, 16, 3, 2, 2, 2, 28, 43, 28, 4, 28, 36, 7, 2, 27, 28, 53, 11, 21, 11, 18, 14, 17, 111, 72, 56, 50, 14, 50, 14, 35, 39, 27, 10, 22, 251, 41, 7, 1, 17, 5, 18, 21, 18, 28, 11, 0, 9, 21, 43, 17, 47, 20, 28, 22, 13, 52, 58, 1, 3, 0, 14, 44, 33, 24, 27, 35, 30, 0, 3, 0, 9, 34, 4, 0, 13, 47, 15, 3, 22, 0, 2, 0, 36, 17, 2, 24, 20, 1, 64, 6, 2, 0, 2, 3, 2, 14, 2, 9, 8, 46, 39, 7, 3, 1, 3, 21, 2, 6, 2, 1, 2, 4, 4, 0, 19, 0, 13, 4, 31, 9, 2, 0, 3, 0, 2, 37, 2, 0, 26, 0, 2, 0, 45, 52, 19, 3, 21, 2, 31, 47, 21, 1, 2, 0, 185, 46, 42, 3, 37, 47, 21, 0, 60, 42, 14, 0, 72, 26, 38, 6, 186, 43, 117, 63, 32, 7, 3, 0, 3, 7, 2, 1, 2, 23, 16, 0, 2, 0, 95, 7, 3, 38, 17, 0, 2, 0, 29, 0, 11, 39, 8, 0, 22, 0, 12, 45, 20, 0, 19, 72, 18, 0, 182, 32, 32, 8, 2, 36, 18, 0, 50, 29, 113, 6, 2, 1, 2, 37, 22, 0, 26, 5, 2, 1, 2, 31, 15, 0, 24, 43, 22, 0, 239, 18, 16, 0, 2, 12, 2, 33, 125, 0, 80, 921, 103, 111, 6, 206, 13, 310, 2314, 96, 16, 1071, 18, 5, 26, 3994, 6, 582, 6842, 29, 1763, 568, 8, 30, 18, 78, 18, 29, 19, 47, 17, 3, 32, 20, 6, 18, 433, 44, 212, 63, 33, 24, 3, 24, 45, 74, 6, 0, 67, 12, 65, 1, 2, 0, 15, 4, 10, 7386, 37, 33, 96, 114, 14, 913, 15, 50, 7710, 3, 2, 6, 2, 1, 2, 296, 10, 0, 30, 2, 3, 0, 15, 4, 8, 395, 2309, 106, 6, 12, 4, 8, 8, 9, 5991, 84, 2, 70, 2, 1, 3, 0, 3, 1, 3, 3, 2, 11, 2, 0, 2, 6, 2, 64, 2, 3, 3, 7, 2, 6, 2, 27, 2, 3, 2, 4, 2, 0, 4, 6, 2, 340, 2, 24, 2, 24, 2, 30, 2, 24, 2, 30, 2, 24, 2, 30, 2, 24, 2, 30, 2, 24, 2, 7, 1845, 129, 15, 6, 55, 50, 49, 61, 147, 44, 11, 6, 17, 0, 322, 29, 19, 43, 485, 27, 229, 29, 3, 0, 208, 30, 2, 2, 2, 1, 2, 6, 3, 4, 10, 1, 225, 6, 2, 3, 2, 1, 2, 14, 2, 196, 60, 67, 8, 0, 1205, 3, 2, 26, 2, 1, 2, 0, 3, 0, 2, 9, 2, 3, 2, 0, 2, 0, 7, 0, 5, 0, 2, 0, 2, 0, 2, 2, 2, 1, 2, 0, 3, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 1, 2, 0, 3, 3, 2, 6, 2, 3, 2, 3, 2, 0, 2, 9, 2, 16, 6, 2, 2, 4, 2, 16, 4421, 42719, 33, 4382, 2, 5773, 3, 7472, 16, 621, 2467, 541, 1507, 4938, 6, 8489, 39815, 11327];
@@ -44339,8 +44347,8 @@ init_shared_remote();
 init_dist();
 var loadSettings = () => promise2(() => Promise.resolve().then(() => (init_settings3(), exports_settings)));
 
+init_errors4();
 init_dist();
-init_errors6();
 var marker = () => promise2(() => Promise.resolve().then(() => (init_marker(), exports_marker)));
 var writeTelemetrySetting = (env, integration, name, value) => gen2(function* () {
   const core = yield* loadSettings();

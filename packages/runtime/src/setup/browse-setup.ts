@@ -1,15 +1,6 @@
 import { dirname, join } from "node:path"
 
-import { Effect, Schema } from "effect"
-
-import { BROWSE_PACKAGE } from "../../../core/src/config/capabilities.ts"
-import {
-  readJsonObjectSnapshot,
-  writeJsonObject,
-  writeJsonObjectIfUnchanged,
-} from "../../../core/src/setup/json-file.ts"
-import { packageRunner, type PackageRunner } from "../../../core/src/setup/package-runner.ts"
-import { userConfigFile } from "../config/load.ts"
+import { userConfigFile } from "@holyagent/core/config/load.ts"
 import {
   type BrowsePairing,
   type BrowseProfile,
@@ -21,10 +12,19 @@ import {
   describeBrowseState,
   findBrowseProfiles,
   readBrowsePairing,
-} from "./browse.ts"
-import { type Env, homeDirectory } from "./environment.ts"
-import { SetupFailure } from "./errors.ts"
-import { added, hint, present, type Report, skipped } from "./report.ts"
+} from "@holyagent/core/setup/browse.ts"
+import { type Env, homeDirectory } from "@holyagent/core/setup/environment.ts"
+import { SetupFailure } from "@holyagent/core/setup/errors.ts"
+import { added, hint, present, type Report, skipped } from "@holyagent/core/setup/report.ts"
+import { Effect, Schema } from "effect"
+
+import { BROWSE_PACKAGE } from "../../../core/src/config/capabilities.ts"
+import {
+  readJsonObjectSnapshot,
+  writeJsonObject,
+  writeJsonObjectIfUnchanged,
+} from "../../../core/src/setup/json-file.ts"
+import { packageRunner, type PackageRunner } from "../../../core/src/setup/package-runner.ts"
 import { Shell } from "./shell.ts"
 import { plain } from "./tui/load.ts"
 

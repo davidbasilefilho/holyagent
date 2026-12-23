@@ -1,12 +1,12 @@
 import { get } from "node:http"
 import { posix, win32 } from "node:path"
 
+import { type Env, firstNonEmpty } from "@holyagent/core/setup/environment.ts"
+import { SetupFailure } from "@holyagent/core/setup/errors.ts"
 import { Effect, Option, Schema } from "effect"
 
 import { fileSystem } from "../../../core/src/ports/filesystem.ts"
 import { readJsonObjectSnapshot } from "../../../core/src/setup/json-file.ts"
-import { type Env, firstNonEmpty } from "./environment.ts"
-import { SetupFailure } from "./errors.ts"
 
 const DEFAULT_PORT = 19988
 const validPort = (value: unknown): value is number =>

@@ -7,9 +7,9 @@ import {
   RAMP_MS,
   writerBudget,
 } from "@holyagent/core/domain/budget.ts"
+import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
+import { dispatch } from "@holyagent/core/domain/lifecycle.ts"
 
-import { DEFAULT_CONFIG } from "../src/domain/directive.ts"
-import { dispatch } from "../src/domain/lifecycle.ts"
 import { assignment, NOW, ok, project, refused, running } from "./fixtures.ts"
 
 const GIB = 1024 ** 3

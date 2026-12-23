@@ -21,10 +21,10 @@ import {
   SessionManager,
 } from "@earendil-works/pi-coding-agent"
 import { assignment, intent, makeContext } from "@holyagent/core"
+import { Config } from "@holyagent/core/config/schema.ts"
 import { Effect, Schema } from "effect"
 import { Type } from "typebox"
 
-import { Config } from "../../../runtime/src/config/schema.ts"
 import { codexSettings } from "../src/codex.ts"
 import {
   refusePrematureWebFallback,

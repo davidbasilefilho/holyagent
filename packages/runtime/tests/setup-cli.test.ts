@@ -3,14 +3,14 @@ import { mkdir, realpath, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
 import { Effect } from "effect"
 
 import { PiProbeTransport } from "../../core/src/setup/pi-host.ts"
 import { normalizePiProfilePath } from "../../core/src/setup/pi-profile.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { piPackages } from "../src/config/packages.ts"
-import { defaultConfig } from "../src/config/schema.ts"
 import {
   fixturePiProbe,
   programName,

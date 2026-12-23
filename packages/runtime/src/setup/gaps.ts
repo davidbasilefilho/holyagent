@@ -1,14 +1,14 @@
+import { savedChannel } from "@holyagent/core/setup/channel.ts"
+import { type FoundGaps, setupLacks } from "@holyagent/core/setup/check.ts"
+import { userFiles } from "@holyagent/core/setup/environment.ts"
+import { integrationEnabled } from "@holyagent/core/setup/integration.ts"
+import { isJsonObject, readJsonObject } from "@holyagent/core/setup/json-file.ts"
+import { projectSettingsFiles } from "@holyagent/core/setup/scope.ts"
+import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect } from "effect"
 
 import { telemetryDecided } from "../telemetry/decided.ts"
 import { optedOut } from "../telemetry/record.ts"
-import { inCloudSession } from "../vcs/identity.ts"
-import { savedChannel } from "./channel.ts"
-import { type FoundGaps, setupLacks } from "./check.ts"
-import { userFiles } from "./environment.ts"
-import { integrationEnabled } from "./integration.ts"
-import { isJsonObject, readJsonObject } from "./json-file.ts"
-import { projectSettingsFiles } from "./scope.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 

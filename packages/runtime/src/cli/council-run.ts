@@ -11,7 +11,9 @@ import {
 } from "@holyagent/core/council/prompt.ts"
 import { addAssignmentCouncilStep, addIntentCouncilStep } from "@holyagent/core/domain/council.ts"
 import type { Intent } from "@holyagent/core/domain/intent.ts"
+import { findAssignment, findIntent, requireOpen } from "@holyagent/core/domain/project.ts"
 import type { IntendedLaunch } from "@holyagent/core/domain/route.ts"
+import { readState, type Snapshot } from "@holyagent/core/state/store.ts"
 import { Effect, Schema } from "effect"
 
 import {
@@ -23,9 +25,7 @@ import {
   runMember,
   withWorkTree,
 } from "../council/run.ts"
-import { findAssignment, findIntent, requireOpen } from "../domain/project.ts"
 import { shellLive } from "../setup/shell.ts"
-import { readState, type Snapshot } from "../state/store.ts"
 import { choiceFlag, type Parsed, requiredFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { type Call, WithTrailer } from "./types.ts"

@@ -1,12 +1,12 @@
 import { resolveIntent } from "@holyagent/core/api/context.ts"
 import { droppedBranches } from "@holyagent/core/state/drops.ts"
+import { WorkTree } from "@holyagent/core/state/local.ts"
+import { deadlineIn, HOOK_WAIT_MS } from "@holyagent/core/state/lock.ts"
+import { readOpenState } from "@holyagent/core/state/store.ts"
+import { resolveState } from "@holyagent/core/state/tree.ts"
 import { Effect } from "effect"
 
 import { hasStateFolder } from "../hooks/state-folder.ts"
-import { WorkTree } from "../state/local.ts"
-import { deadlineIn, HOOK_WAIT_MS } from "../state/lock.ts"
-import { readOpenState } from "../state/store.ts"
-import { resolveState } from "../state/tree.ts"
 import { type DestructiveGit, destructiveGit, type Shell } from "../vcs/destructive.ts"
 import type { Payload } from "./hook-payload.ts"
 

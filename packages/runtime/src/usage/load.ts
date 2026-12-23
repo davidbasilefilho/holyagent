@@ -1,11 +1,11 @@
 import { existsSync, statSync } from "node:fs"
 import { join } from "node:path"
 
+import { claudeConfigDirectory } from "@holyagent/core/setup/environment.ts"
+import { piAgentDirectory } from "@holyagent/core/setup/pi-check.ts"
 import { Effect } from "effect"
 
 import { fileStat, globPaths, readByteRange } from "../../../core/src/platform/index.ts"
-import { claudeConfigDirectory } from "../setup/environment.ts"
-import { piAgentDirectory } from "../setup/pi-check.ts"
 import { parseClaudeTranscript } from "./claude.ts"
 import type { ParsedSession } from "./event.ts"
 import { parsePiSession } from "./pi.ts"

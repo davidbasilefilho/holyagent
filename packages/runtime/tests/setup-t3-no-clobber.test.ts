@@ -3,9 +3,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { restoreSettings } from "@holyagent/core/setup/t3-settings.ts"
 import { Effect } from "effect"
-
-import { restoreSettings } from "../src/setup/t3-settings.ts"
 
 test.each([false, true])(
   "rolling back a newly-created settings file preserves a newer save (save: %s)",

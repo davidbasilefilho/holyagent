@@ -1,33 +1,38 @@
 import { requiresShip } from "@holyagent/core/api/intent.ts"
+import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
+import { CLAUDE_WORDS } from "@holyagent/core/domain/host.ts"
 import {
   NOTICE_SHAPES,
   openIntentsNotice,
   otherOpenIntents,
 } from "@holyagent/core/domain/reminder.ts"
+import { setupNotice } from "@holyagent/core/setup/check.ts"
+import { cloudRunNotice } from "@holyagent/core/setup/cloud-run.ts"
+import {
+  isSessionId,
+  markRulesDelivered,
+  recordStartedVersion,
+} from "@holyagent/core/state/delivery.ts"
+import { io } from "@holyagent/core/state/files.ts"
 import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
+import { stateDirectory } from "@holyagent/core/state/layout.ts"
+import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
+import { deadlineIn, HOOK_WAIT_MS } from "@holyagent/core/state/lock.ts"
 import { endChild, readTouched, recordChild } from "@holyagent/core/state/reminders.ts"
+import { readOpenState, readState, type Snapshot } from "@holyagent/core/state/store.ts"
+import { resolveState } from "@holyagent/core/state/tree.ts"
+import { MessageRefused } from "@holyagent/core/vcs/errors.ts"
+import { gitMaybe } from "@holyagent/core/vcs/git.ts"
+import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
+import { cleanMessage, forbiddenPhrases } from "@holyagent/core/vcs/message.ts"
+import { readSettings } from "@holyagent/core/vcs/settings.ts"
 import { Clock, Effect, Schema } from "effect"
 
 import { readText, writeFileAt } from "../../../core/src/platform/index.ts"
-import { CLAUDE_WORDS } from "../domain/host.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
 import { SESSION_STATE_MODE_NOTICE, stateModeUnset } from "../hooks/state-mode-notice.ts"
-import { setupNotice } from "../setup/check.ts"
-import { cloudRunNotice } from "../setup/cloud-run.ts"
 import { setupGaps } from "../setup/gaps.ts"
-import { isSessionId, markRulesDelivered, recordStartedVersion } from "../state/delivery.ts"
-import { io } from "../state/files.ts"
-import { stateDirectory } from "../state/layout.ts"
-import { legacyFoldersWithState } from "../state/legacy.ts"
-import { deadlineIn, HOOK_WAIT_MS } from "../state/lock.ts"
-import { readOpenState, readState, type Snapshot } from "../state/store.ts"
-import { resolveState } from "../state/tree.ts"
 import { scheduleNotice } from "../telemetry/notice.ts"
-import { MessageRefused } from "../vcs/errors.ts"
-import { gitMaybe } from "../vcs/git.ts"
-import { inCloudSession } from "../vcs/identity.ts"
-import { cleanMessage, forbiddenPhrases } from "../vcs/message.ts"
-import { readSettings } from "../vcs/settings.ts"
 import { recordedLaunch, safeAgentId } from "./agent-launch.ts"
 import { createdChild, endedChildren, isCreateSession, UNIDENTIFIED } from "./cloud-children.ts"
 import { destructiveGitReply } from "./destructive-git-hook.ts"
@@ -43,7 +48,6 @@ import {
   legacyContext,
   sessionContext,
 } from "./sessioncontext.ts"
-import { reconcileRows, statusFrom } from "./status-views.ts"
 import { cloudCheckoutNotice } from "./status.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
 import { BUNDLED_VERSION } from "./version.ts"

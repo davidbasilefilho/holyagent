@@ -1,8 +1,7 @@
 import { Usage } from "@holyagent/core/api/usage.ts"
+import { CLAUDE_WORDS, type HostWords } from "@holyagent/core/domain/host.ts"
+import { VCS_HINTS, VCS_REFUSED_ERRORS } from "@holyagent/core/vcs/errors.ts"
 import { Data } from "effect"
-
-import { CLAUDE_WORDS, type HostWords } from "../domain/host.ts"
-import { VCS_HINTS, VCS_REFUSED_ERRORS } from "../vcs/errors.ts"
 
 /** The command line does not match the command's usage. */
 export { Usage }

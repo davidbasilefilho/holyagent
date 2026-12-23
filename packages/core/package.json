@@ -15,7 +15,9 @@
     "./pi/*": "./src/pi/*",
     "./api/*": "./src/api/*",
     "./routing/*": "./src/routing/*",
-    "./pricing/*": "./src/pricing/*"
+    "./pricing/*": "./src/pricing/*",
+    "./setup/*": "./src/setup/*",
+    "./vcs/*": "./src/vcs/*"
   },
   "dependencies": {
     "@toon-format/toon": "^4.0.0",

@@ -1,9 +1,9 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
 import { makeContext } from "@holyagent/core"
+import { canonicalPiToolName } from "@holyagent/core/domain/host.ts"
 import { Cause, Effect, Schema } from "effect"
 import { type TSchema, Type } from "typebox"
 
-import { canonicalPiToolName } from "../../../runtime/src/domain/host.ts"
 import { CAPABILITIES, executeNative, inventory } from "../../../runtime/src/native/catalog.ts"
 import { firstPassPrompt } from "../../../runtime/src/prompts/index.ts"
 import { encodeRecord } from "../../../runtime/src/toon.ts"

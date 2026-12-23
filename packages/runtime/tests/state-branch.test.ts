@@ -4,20 +4,20 @@ import * as filesystem from "node:fs/promises"
 import { cp, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { delimiter, join } from "node:path"
 
-import { decode } from "@toon-format/toon"
-import { $ } from "bun"
-import { Effect, Exit } from "effect"
-
-import { fromGitPath, toPosix } from "../src/domain/paths.ts"
-import { deadlineIn, withFileLock } from "../src/state/lock.ts"
-import { loadProject } from "../src/state/store.ts"
+import { fromGitPath, toPosix } from "@holyagent/core/domain/paths.ts"
+import { deadlineIn, withFileLock } from "@holyagent/core/state/lock.ts"
+import { loadProject } from "@holyagent/core/state/store.ts"
 import {
   commitState,
   fetchEnvironment,
   fetchRemoteBranch,
   killGroup,
   releaseGroup,
-} from "../src/state/tree.ts"
+} from "@holyagent/core/state/tree.ts"
+import { decode } from "@toon-format/toon"
+import { $ } from "bun"
+import { Effect, Exit } from "effect"
+
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
 import {
   cleanup,

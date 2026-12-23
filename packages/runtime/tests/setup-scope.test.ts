@@ -3,14 +3,14 @@ import * as filesystem from "node:fs/promises"
 import { link, mkdir, readdir, realpath, stat, symlink, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 
+import { doctor } from "@holyagent/core/setup/doctor.ts"
+import { installedScope, type Scope, scopeNotices } from "@holyagent/core/setup/scope.ts"
+import { setup } from "@holyagent/core/setup/steps.ts"
 import { $ } from "bun"
 import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { doctor } from "../src/setup/doctor.ts"
-import { installedScope, type Scope, scopeNotices } from "../src/setup/scope.ts"
-import { setup } from "../src/setup/steps.ts"
 import { fakeShell, scratch } from "./setup-fixture.ts"
 import { GIT_ENV } from "./vcs-fixtures.ts"
 

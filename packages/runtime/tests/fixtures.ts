@@ -1,9 +1,8 @@
+import type { Assignment } from "@holyagent/core/domain/assignment.ts"
+import type { Intent } from "@holyagent/core/domain/intent.ts"
+import type { Project } from "@holyagent/core/domain/project.ts"
+import type { SpecialistEntry } from "@holyagent/core/domain/specialists.ts"
 import { Effect } from "effect"
-
-import type { Assignment } from "../src/domain/assignment.ts"
-import type { Intent } from "../src/domain/intent.ts"
-import type { Project } from "../src/domain/project.ts"
-import type { SpecialistEntry } from "../src/domain/specialists.ts"
 
 /**
  * The environment entry that keeps a spawned CLI or hook from recording telemetry into the

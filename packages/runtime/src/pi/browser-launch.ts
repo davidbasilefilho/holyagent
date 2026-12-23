@@ -2,11 +2,11 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { definedEnv, type Env } from "@holyagent/core/setup/environment.ts"
+import { killGroup } from "@holyagent/core/state/tree.ts"
 import { Data, Deferred, Effect, Option, type Scope } from "effect"
 
 import { readText, spawnProcess, type Subprocess } from "../../../core/src/platform/index.ts"
-import { definedEnv, type Env } from "../setup/environment.ts"
-import { killGroup } from "../state/tree.ts"
 
 /** The Chromium or the server of the headless browser could not be started or kept running. */
 export class BrowserLaunchFailed extends Data.TaggedError("BrowserLaunchFailed")<{

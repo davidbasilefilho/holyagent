@@ -7,16 +7,16 @@ import {
   CUA_DRIVER_NAMESPACE,
   LEGACY_COMPUTER_USE_TOOLS,
   T3_PREVIEW_TOOLS,
-} from "../../src/config/capabilities.ts"
-import { piPackages } from "../../src/config/packages.ts"
-import { piPackageSource } from "../../src/config/pi-packages.ts"
-import type { Config } from "../../src/config/schema.ts"
-import { RoleTask, routeFor } from "../../src/domain/route.ts"
+} from "@holyagent/core/config/capabilities.ts"
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
+import type { Config } from "@holyagent/core/config/schema.ts"
+import { RoleTask, routeFor } from "@holyagent/core/domain/route.ts"
 import {
   BILLION_CONTEXT_GUARDRAILS_FILE,
   BILLION_CONTEXT_GUARDRAILS_OFF,
-} from "../../src/pi/bash/guardrails.ts"
-import { type ProviderProfile, PROVIDERS, webChoice } from "../../src/pi/provider.ts"
+} from "@holyagent/core/pi/bash/guardrails.ts"
+import { type ProviderProfile, PROVIDERS, webChoice } from "@holyagent/core/pi/provider.ts"
 import {
   allToolArgs,
   BILLION_CONTEXT_FILE,
@@ -33,7 +33,8 @@ import {
   toolArgs,
   toolMatches,
   toolSettings,
-} from "../../src/pi/tools.ts"
+} from "@holyagent/core/pi/tools.ts"
+
 import { DEFAULT_CONFIG } from "../config/defaults.ts"
 
 const withFeatures = (features: Partial<Config["pi"]["features"]>): Config => ({

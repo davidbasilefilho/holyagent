@@ -97395,6 +97395,7 @@ var installStableWaitAsync = () => {
   atomics.waitAsync = stableWaitAsync(Atomics.waitAsync.bind(Atomics));
   atomics[STABLE] = true;
 };
+
 import { posix as posix4 } from "node:path";
 var NULL_DEVICE = "/dev/null";
 

@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
+import { doctor } from "@holyagent/core/setup/doctor.ts"
+import { applyDefaults } from "@holyagent/core/setup/json-file.ts"
+import { missingSettingKeys, userSettingsDefaults } from "@holyagent/core/setup/settings.ts"
+import { setup, type SetupOptions } from "@holyagent/core/setup/steps.ts"
 import { Effect } from "effect"
 
 import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
-import { doctor } from "../src/setup/doctor.ts"
-import { applyDefaults } from "../src/setup/json-file.ts"
-import { missingSettingKeys, userSettingsDefaults } from "../src/setup/settings.ts"
 import { EMPTY_BUNFIG, Shell } from "../src/setup/shell.ts"
-import { setup, type SetupOptions } from "../src/setup/steps.ts"
 import { fakeShell, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 /** The command line of a global install: no env file, the plugin's empty config, then the add. */

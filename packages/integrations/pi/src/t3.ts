@@ -4,9 +4,8 @@ import type {
   ToolCallEventResult,
   ToolResultEventResult,
 } from "@earendil-works/pi-coding-agent"
+import { isDeactivatedT3Tool } from "@holyagent/core/pi/tools.ts"
 import { Schema } from "effect"
-
-import { isDeactivatedT3Tool } from "../../../runtime/src/pi/tools.ts"
 
 /**
  * The environment variable in which T3 Code puts the thread's access mode (`approval-required`,

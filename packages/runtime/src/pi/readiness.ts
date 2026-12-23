@@ -1,8 +1,8 @@
+import type { Config, PiProvider } from "@holyagent/core/config/schema.ts"
+import { providerProfile, PROVIDERS } from "@holyagent/core/pi/provider.ts"
 import { Data, Effect } from "effect"
 
-import type { Config, PiProvider } from "../config/schema.ts"
 import type { ShellResult } from "../setup/shell.ts"
-import { providerProfile, PROVIDERS } from "./provider.ts"
 
 /**
  * Runs a command to completion and captures its output; a command that cannot start has exit code

@@ -2,6 +2,7 @@
 // layer, which uses the Bun Shell on Bun and Node's child processes on Node.
 export * from "../../../core/src/setup/shell.ts"
 
+import { type Env, homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { Effect, Layer } from "effect"
 
 import { runCommand, which } from "../../../core/src/platform/index.ts"
@@ -11,7 +12,6 @@ import {
   Shell,
   shellRunEnvironment,
 } from "../../../core/src/setup/shell.ts"
-import { type Env, homeDirectory } from "./environment.ts"
 
 /**
  * Supplies the runtime layer's command runner (the Bun Shell on Bun) for normal setup and a

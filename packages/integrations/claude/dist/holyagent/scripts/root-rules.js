@@ -8163,6 +8163,7 @@ var CLAUDE_WORDS = {
   journal: "Workflow run's journal",
   recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
 };
+
 class GitFailed extends TaggedError2("GitFailed") {
   get message() {
     return `git ${this.args.join(" ")} exited ${this.code}: ${this.output}`;
@@ -8237,6 +8238,7 @@ var VCS_HINTS = {
   RemoteMismatch: "Set origin to the GitHub repository (`git remote add origin <url>`) and retry.",
   DetachedHead: "Check out a branch: in a cloud session, work in a git worktree (`git worktree add -b <name> <path>`), not the primary checkout; otherwise `git switch -c <name>`."
 };
+
 class StdinMissing extends TaggedError2("StdinMissing") {
   get message() {
     return `This command needs input on stdin: ${this.reason}`;
@@ -8483,6 +8485,8 @@ var readStartedVersion = (sessionId) => {
   }));
 };
 
+var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
+
 import { readdir, readFile as readFile3 } from "fs/promises";
 import { basename as basename3, dirname as dirname8, join as join10 } from "path";
 var VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
@@ -8551,7 +8555,6 @@ Put every question for the user (clarification, confirmation, approval, choice, 
 
 The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement (the options and your recommendation), say no question tool was available, and do no work that depends on the answer.`;
 
-var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
 var SESSION_REMINDER = `Rules the core leaves out:
 
 - Keep Intent and Assignment records current at each transition, in its step's call, and push before the final message.

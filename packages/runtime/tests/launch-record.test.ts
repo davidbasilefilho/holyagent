@@ -4,15 +4,15 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { assignment, intent, makeContext } from "@holyagent/core"
+import { launchOfAssignment, Specialist } from "@holyagent/core/domain/assignment.ts"
 import { agentTypeName, launchProfile, passedEffort } from "@holyagent/core/domain/launch.ts"
+import { routeFor } from "@holyagent/core/domain/route.ts"
+import { LaunchNote } from "@holyagent/core/state/launches.ts"
 import { Effect, Schema } from "effect"
 
 import { recordedLaunch } from "../src/cli/agent-launch.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { launchOfAssignment, Specialist } from "../src/domain/assignment.ts"
-import { routeFor } from "../src/domain/route.ts"
-import { LaunchNote } from "../src/state/launches.ts"
 import { running, TELEMETRY_OFF } from "./fixtures.ts"
 
 describe("what a launch ran as", () => {

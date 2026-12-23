@@ -2,15 +2,15 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { chmod, mkdir, readdir, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
+import { BILLION_CONTEXT_GUARDRAILS_FILE } from "@holyagent/core/pi/bash/guardrails.ts"
+import { doctor } from "@holyagent/core/setup/doctor.ts"
+import { addRecorded, recordPath } from "@holyagent/core/setup/record.ts"
+import { setup } from "@holyagent/core/setup/steps.ts"
 import { Effect } from "effect"
 
 import { version } from "../../../package.json" with { type: "json" }
-import { piPackages } from "../src/config/packages.ts"
-import { defaultConfig } from "../src/config/schema.ts"
-import { BILLION_CONTEXT_GUARDRAILS_FILE } from "../src/pi/bash/guardrails.ts"
-import { doctor } from "../src/setup/doctor.ts"
-import { addRecorded, recordPath } from "../src/setup/record.ts"
-import { setup } from "../src/setup/steps.ts"
 import { fakeShell, PI_TEST_HOST_VERSION, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 let home: string

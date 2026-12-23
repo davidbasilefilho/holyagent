@@ -2,7 +2,8 @@ import { afterAll, afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 
-import { fromGitPath } from "../src/domain/paths.ts"
+import { fromGitPath } from "@holyagent/core/domain/paths.ts"
+
 import { cleanup, fakeGitHub, initRepo, put, scratch, seed, sh, vcs } from "./vcs-fixtures.ts"
 
 // Git-heavy tests run close to the 5 second default on the macOS runner too; slow is not hung.

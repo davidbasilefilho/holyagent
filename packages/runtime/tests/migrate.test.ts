@@ -11,6 +11,7 @@ import { mkdtemp, readdir, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { loadProject } from "@holyagent/core/state/store.ts"
 import { decode, encode } from "@toon-format/toon"
 import { $ } from "bun"
 import { Effect } from "effect"
@@ -18,7 +19,6 @@ import { Effect } from "effect"
 import { describeFailure, StdinMissing } from "../src/cli/errors.ts"
 import { MigrationUnverified } from "../src/cli/migrate.ts"
 import { run } from "../src/cli/program.ts"
-import { loadProject } from "../src/state/store.ts"
 import { completeSetup } from "./setup-fixture.ts"
 
 // Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass

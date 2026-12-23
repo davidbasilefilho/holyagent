@@ -1,9 +1,9 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
+import { toPosix } from "@holyagent/core/domain/paths.ts"
 import { Console, Effect } from "effect"
 
-import { toPosix } from "../domain/paths.ts"
 import {
   FAMILIES,
   FAMILY_BASES,

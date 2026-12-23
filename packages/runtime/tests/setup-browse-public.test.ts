@@ -2,10 +2,6 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { dirname, join, sep } from "node:path"
 
-import { Effect, Layer } from "effect"
-
-import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
-import { type BrowsePair, configureBrowse, planBrowse } from "../src/setup/browse-setup.ts"
 import {
   BROWSE_EXTENSION_IDS,
   BROWSE_RANGE,
@@ -13,8 +9,12 @@ import {
   browsePairingFile,
   browserDirectories,
   browseVersionAccepted,
-} from "../src/setup/browse.ts"
-import { chooseForm } from "../src/setup/form.ts"
+} from "@holyagent/core/setup/browse.ts"
+import { chooseForm } from "@holyagent/core/setup/form.ts"
+import { Effect, Layer } from "effect"
+
+import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
+import { type BrowsePair, configureBrowse, planBrowse } from "../src/setup/browse-setup.ts"
 import { capabilityOffers, runInteractive } from "../src/setup/tui/session.ts"
 import type { Choices, SetupTuiModule, TuiInput } from "../src/setup/tui/types.ts"
 import { fakeShell, scratch } from "./setup-fixture.ts"

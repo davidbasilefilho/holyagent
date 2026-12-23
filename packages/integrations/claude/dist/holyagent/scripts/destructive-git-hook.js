@@ -11336,6 +11336,7 @@ var droppedBranches = (directory, intent) => readJson(DropFile, dropFile(directo
 
 import { stat as stat5 } from "fs/promises";
 var hasStateFolder = (directory) => io(directory, () => stat5(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+
 var NESTING = 3;
 var SEPARATORS = new Set([";", "&", "|", "(", ")"]);
 var SPACES = new Set([" ", "\t", "\r"]);
@@ -12577,6 +12578,7 @@ var CLAUDE_WORDS = {
   journal: "Workflow run's journal",
   recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
 };
+
 class GitFailed extends TaggedError2("GitFailed") {
   get message() {
     return `git ${this.args.join(" ")} exited ${this.code}: ${this.output}`;
@@ -12651,6 +12653,7 @@ var VCS_HINTS = {
   RemoteMismatch: "Set origin to the GitHub repository (`git remote add origin <url>`) and retry.",
   DetachedHead: "Check out a branch: in a cloud session, work in a git worktree (`git worktree add -b <name> <path>`), not the primary checkout; otherwise `git switch -c <name>`."
 };
+
 class StdinMissing extends TaggedError2("StdinMissing") {
   get message() {
     return `This command needs input on stdin: ${this.reason}`;

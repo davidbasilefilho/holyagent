@@ -8299,6 +8299,7 @@ var Config = Struct({
 });
 var ConfigFile = toEncoded2(Config);
 var defaultConfig = decodeUnknownEffect2(Config, { onExcessProperty: "error" })({});
+
 var segmenter = new Intl.Segmenter;
 var cells = (text) => Bun.stringWidth(text);
 var graphemes = (text) => Array.from(segmenter.segment(text), (part) => part.segment);
@@ -8460,6 +8461,7 @@ var inCi = (env) => {
   const value = env["CI"]?.trim().toLowerCase();
   return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
 };
+
 var TERMINAL_THEME = {
   heading: "#7aa2f7",
   option: "#7dcfff",

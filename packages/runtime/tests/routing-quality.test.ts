@@ -1,26 +1,31 @@
 import { describe, expect, test } from "bun:test"
 
 import {
+  Config,
+  PROVIDER_ROUTES,
+  PiProvider,
+  type Thinking,
+} from "@holyagent/core/config/schema.ts"
+import { RoleTask, routeFor } from "@holyagent/core/domain/route.ts"
+import {
   DOMAIN_ORDER,
   orchestrationOrder,
   REVIEWS,
   ROLE_DOMAIN,
 } from "@holyagent/core/pi/domains.ts"
 import { FAST_PROFILES } from "@holyagent/core/pi/fast.ts"
-import { THINKING_RANK } from "@holyagent/core/pi/thinking.ts"
-import { classifyProviderFailure, type ProviderCooldown } from "@holyagent/core/state/cooldowns.ts"
-import { Effect, Schema } from "effect"
-
-import { ROOT_EFFORTS } from "../../core/src/setup/settings.ts"
-import { Config, PROVIDER_ROUTES, PiProvider, type Thinking } from "../src/config/schema.ts"
-import { RoleTask, routeFor } from "../src/domain/route.ts"
 import {
   enabledProviderRoute,
   PROVIDERS,
   rootModelSettings,
   routeModel,
-} from "../src/pi/provider.ts"
-import { selectConfiguredRoute } from "../src/routing/selection.ts"
+} from "@holyagent/core/pi/provider.ts"
+import { THINKING_RANK } from "@holyagent/core/pi/thinking.ts"
+import { selectConfiguredRoute } from "@holyagent/core/routing/selection.ts"
+import { classifyProviderFailure, type ProviderCooldown } from "@holyagent/core/state/cooldowns.ts"
+import { Effect, Schema } from "effect"
+
+import { ROOT_EFFORTS } from "../../core/src/setup/settings.ts"
 import { CODEX_ROOT_ONLY_EFFORT, codexRoleFiles } from "../src/setup/codex/assets.ts"
 
 // The routing-quality numbers of the mixed-provider hillclimb. Each BEFORE constant is what the

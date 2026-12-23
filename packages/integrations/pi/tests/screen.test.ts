@@ -1,18 +1,15 @@
 import { describe, expect, test } from "bun:test"
 
-import { Effect } from "effect"
-
 import {
   BROWSER_USE_MCP_SERVER,
   CUA_DRIVER_NAME,
   CUA_DRIVER_SERVER,
-} from "../../../runtime/src/config/capabilities.ts"
-import { piPackageSpecifier } from "../../../runtime/src/config/pi-packages.ts"
-import { defaultConfig } from "../../../runtime/src/config/schema.ts"
-import {
-  HEADLESS_SCREEN_AGENT_SUFFIX,
-  SCREEN_AGENT_SUFFIX,
-} from "../../../runtime/src/domain/route.ts"
+} from "@holyagent/core/config/capabilities.ts"
+import { piPackageSpecifier } from "@holyagent/core/config/pi-packages.ts"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
+import { HEADLESS_SCREEN_AGENT_SUFFIX, SCREEN_AGENT_SUFFIX } from "@holyagent/core/domain/route.ts"
+import { Effect } from "effect"
+
 import {
   HEADLESS_SCREEN_NOTE,
   isScreenAgent,

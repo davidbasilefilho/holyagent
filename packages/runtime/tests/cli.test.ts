@@ -11,6 +11,8 @@ import { mkdir, mkdtemp, readdir, realpath, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { dispatchedAssignment } from "@holyagent/core/api/report.ts"
+import { fromGitPath } from "@holyagent/core/domain/paths.ts"
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 import { Effect } from "effect"
@@ -18,9 +20,7 @@ import { Effect } from "effect"
 import { parseArgs, readFlags } from "../src/cli/args.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { dispatchedAssignment } from "../src/cli/report.ts"
 import { workflowRefusal } from "../src/cli/workflow-check.ts"
-import { fromGitPath } from "../src/domain/paths.ts"
 
 // A test that makes a repository and a state worktree runs a dozen git processes, and process
 // creation on Windows is slow enough on the CI runner (2.7 seconds for one such test, a stall of 5

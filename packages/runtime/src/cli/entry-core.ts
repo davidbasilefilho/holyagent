@@ -1,6 +1,6 @@
+import { hasCode } from "@holyagent/core/state/files.ts"
 import { Effect } from "effect"
 
-import { hasCode } from "../state/files.ts"
 import { harnessOf } from "../telemetry/folder.ts"
 import { commandName, recordRun } from "../telemetry/record.ts"
 import type { Result } from "./engine.ts"

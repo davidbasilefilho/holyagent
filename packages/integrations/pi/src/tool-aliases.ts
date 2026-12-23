@@ -1,10 +1,7 @@
 import type { ExtensionAPI, ToolInfo } from "@earendil-works/pi-coding-agent"
+import { type PiPackageName, piPackageSourceMatches } from "@holyagent/core/config/pi-packages.ts"
+import { PI_TOOL_ALIASES } from "@holyagent/core/domain/host.ts"
 
-import {
-  type PiPackageName,
-  piPackageSourceMatches,
-} from "../../../runtime/src/config/pi-packages.ts"
-import { PI_TOOL_ALIASES } from "../../../runtime/src/domain/host.ts"
 import { reportsToolExposure } from "./host-features.ts"
 
 const ALIAS_PACKAGES: Readonly<Record<string, PiPackageName>> = {

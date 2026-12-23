@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test"
 
-import { CAPABILITIES } from "../src/config/capabilities.ts"
-import { chooseForm } from "../src/setup/form.ts"
+import { CAPABILITIES } from "@holyagent/core/config/capabilities.ts"
+import { chooseForm } from "@holyagent/core/setup/form.ts"
+
 import { cells } from "../src/setup/tui/cells.ts"
 import {
   capabilityOffers,

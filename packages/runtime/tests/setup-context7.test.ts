@@ -2,12 +2,12 @@ import { expect, test } from "bun:test"
 import { mkdir, symlink, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
+import { doctor } from "@holyagent/core/setup/doctor.ts"
+import { installCtx7 } from "@holyagent/core/setup/steps.ts"
 import { Effect, Layer, Option } from "effect"
 
 import { lookupCtx7 } from "../../core/src/setup/context7.ts"
-import { doctor } from "../src/setup/doctor.ts"
 import { findCommand, Shell, type ShellResult, type WhichOptions } from "../src/setup/shell.ts"
-import { installCtx7 } from "../src/setup/steps.ts"
 import { scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 const windows = process.platform === "win32"
