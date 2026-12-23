@@ -4726,9 +4726,39 @@ var init_Clock = __esm(() => {
   currentTimeMillis2 = currentTimeMillis;
 });
 
-var Number3;
+function toScientificInteger(n) {
+  if (globalThis.Number.isInteger(n)) {
+    return [BigInt(n), 0];
+  }
+  const scientific = Math.abs(n).toExponential();
+  const eIndex = scientific.indexOf("e");
+  const digits = scientific.slice(0, eIndex).replace(".", "");
+  const coefficient = BigInt(digits) * (n < 0 ? -BigInt(1) : BigInt(1));
+  return [coefficient, globalThis.Number(scientific.slice(eIndex + 1)) - digits.length + 1];
+}
+var Number3, remainder;
 var init_Number = __esm(() => {
+  init_Function();
   Number3 = globalThis.Number;
+  remainder = /* @__PURE__ */ dual(2, (self, divisor) => {
+    if (!globalThis.Number.isFinite(self) || !globalThis.Number.isFinite(divisor) || divisor === 0) {
+      return NaN;
+    }
+    if (globalThis.Number.isInteger(self) && globalThis.Number.isInteger(divisor)) {
+      return self % divisor;
+    }
+    const [selfCoefficient, selfExponent] = toScientificInteger(self);
+    const [divisorCoefficient, divisorExponent] = toScientificInteger(divisor);
+    const exponent = Math.min(selfExponent, divisorExponent);
+    const selfInteger = selfCoefficient * BigInt(10) ** BigInt(selfExponent - exponent);
+    const divisorInteger = divisorCoefficient * BigInt(10) ** BigInt(divisorExponent - exponent);
+    const out = selfInteger % divisorInteger;
+    if (out === BigInt(0)) {
+      return self < 0 || Object.is(self, -0) ? -0 : 0;
+    }
+    const remainder = globalThis.Number(`${out}e${exponent}`);
+    return remainder === 0 ? Math.sign(self) * globalThis.Number.MIN_VALUE : remainder;
+  });
 });
 
 var String3, loneSurrogate, isWellFormed = (self) => self.isWellFormed?.() ?? !loneSurrogate.test(self);
@@ -9253,6 +9283,25 @@ function encodeNumberPayload(number) {
   }
   return number;
 }
+function isMultipleOf(divisor, annotations) {
+  if (!globalThis.Number.isFinite(divisor) || divisor === 0) {
+    throw new globalThis.RangeError(`Expected a finite non-zero number, got ${globalThis.String(divisor)}`);
+  }
+  divisor = globalThis.Math.abs(divisor);
+  return makeFilter2((input) => remainder(input, divisor) === 0, {
+    expected: `a value that is a multiple of ${divisor}`,
+    representation: {
+      id: "effect/schema/isMultipleOf",
+      payload: {
+        divisor
+      }
+    },
+    toJsonSchema: () => ({
+      multipleOf: divisor
+    }),
+    ...annotations
+  });
+}
 function isInt(annotations) {
   return makeFilter2((n) => globalThis.Number.isSafeInteger(n), {
     expected: "an integer",
@@ -9319,6 +9368,7 @@ var init_Schema = __esm(() => {
   init_make();
   init_schemaError();
   init_stackTraceLimit();
+  init_Number();
   init_Option();
   init_Order();
   init_Result();
@@ -36170,6 +36220,17 @@ var coreCommand = (name) => (call) => gen2(function* () {
 
 init_integrations();
 
+init_dist();
+var Line2 = String6.check(isPattern2(/\S/));
+var StepsOf50 = Int.check(isBetween2({ minimum: 0, maximum: 1000 }), isMultipleOf(50));
+var Scorecard = Struct({
+  criteria: ArraySchema(Struct({ criterion: Int, score: StepsOf50, evidence: Line2 })),
+  problems: ArraySchema(Struct({ serious: Boolean3, where: Line2, what: Line2 }))
+});
+var decode6 = decodeUnknownOption2(fromJsonString2(Scorecard), {
+  onExcessProperty: "error"
+});
+
 var PREFACE = "You are a member of a council of coding agents. Another agent, the root, asked you for one piece of work, and your answer goes back to it as text that it judges. You are not the root: do not plan or dispatch work, do not create or change Intents or Assignments, and do not run holyagent or holyagent-cli.";
 var READ_ONLY = "This run is read-only: read, search and list files, and change nothing. Say for each claim whether you read it or ran it.";
 var section3 = (heading, items) => items.length === 0 ? [] : [`${heading}:`, ...items.map((item) => `- ${item}`)];
@@ -36177,7 +36238,7 @@ var goalLines = (goal) => goal.map(({ id, text, kind, threshold }) => `${id} [${
 var opinePrompt = (intent, question) => [
   PREFACE,
   READ_ONLY,
-  "Task: help the root decide direction. Answer the question below with a recommendation and the reasons for it, and name what would change your mind.",
+  "Task: help the root decide direction. Answer the question below with a recommendation. Give each reason with what it rests on: the file and line you read, a measurement, or that it is your judgment. Name the measurement or fact that would change your mind, and how easy your choice is to undo.",
   `Objective of the work: ${intent.objective}`,
   ...section3("Requirements", intent.requirements),
   ...intent.status === undefined ? [] : [`Status: ${intent.status}`],
