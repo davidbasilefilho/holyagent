@@ -1224,7 +1224,8 @@ const QUALITY_AXES_COVERAGE = {
   },
   "R-DESIGN-ONE-COMPONENT": {
     section: "design-core/core.md",
-    phrase: "Tables, lists and controls of the same kind share one component and one style",
+    phrase:
+      "Tables, lists, form fields and controls of the same kind share one component and one style",
   },
   "R-DESIGN-STATES": {
     section: "design-core/core.md",

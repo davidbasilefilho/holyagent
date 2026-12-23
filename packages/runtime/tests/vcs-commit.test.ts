@@ -339,7 +339,7 @@ describe("vcs commit in a claude.ai cloud session", () => {
     expect(result.code).toBe(3)
     expect(result.stderr).toContain("error: CloudAuthor")
     expect(result.stderr).toContain("get_me")
-    expect(result.stderr).toContain("holyagent vcs identity --name")
+    expect(result.stderr).toContain("holyagent-cli vcs identity --name")
     expect((await sh(dir, ["git", "rev-parse", "HEAD"])).trim()).toBe(before)
   })
 
