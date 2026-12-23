@@ -271,6 +271,33 @@ function Joined({
   )
 }
 
+/** What a saved note is on, under the choice between the notes of its pin when there are several. */
+function SavedSubject({
+  note,
+  here,
+  onOpen,
+}: {
+  readonly note: NoteRow
+  readonly here: ReadonlyArray<NumberedNote>
+  readonly onOpen: (note: NoteRow) => void
+}) {
+  return (
+    <>
+      <Segmented
+        label="Notes here"
+        value={note.id}
+        choices={here.map(({ number, row }) => ({ value: row.id, label: String(number) }))}
+        onValueChange={(id) => {
+          const next = here.find(({ row }) => row.id === id)
+          if (next !== undefined) onOpen(next.row)
+        }}
+        className={cn(here.length < 2 && "hidden")}
+      />
+      <NoteSubject kind={kindOfNote(note)} element={note.element} quote={note.about?.quote} />
+    </>
+  )
+}
+
 /**
  * The saved notes of one pin, to edit or delete in place; someone who cannot write reads them. A
  * pin that stands for several notes has a choice of which one is shown. Words changed in one note
@@ -316,22 +343,6 @@ export function SavedNotePopover({
       if (words.trim() !== "") onSave(id, words.trim())
     close()
   }
-  const subject =
-    note === undefined ? undefined : (
-      <>
-        <Segmented
-          label="Notes here"
-          value={note.id}
-          choices={here.map(({ number, row }) => ({ value: row.id, label: String(number) }))}
-          onValueChange={(id) => {
-            const next = here.find(({ row }) => row.id === id)
-            if (next !== undefined) onOpen(next.row)
-          }}
-          className={cn(here.length < 2 && "hidden")}
-        />
-        <NoteSubject kind={kindOfNote(note)} element={note.element} quote={note.about?.quote} />
-      </>
-    )
   return (
     <Popover
       open={open && note !== undefined}
@@ -347,7 +358,7 @@ export function SavedNotePopover({
         <div className="flex flex-col gap-3">
           <NoteForm
             key={note.id}
-            subject={subject}
+            subject={<SavedSubject note={note} here={here} onOpen={onOpen} />}
             text={changed[note.id] ?? note.note}
             known={known}
             onText={(words) => setChanged((current) => ({ ...current, [note.id]: words }))}
@@ -388,7 +399,7 @@ export function SavedNotePopover({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {subject}
+          <SavedSubject note={note} here={here} onOpen={onOpen} />
           <p className="t-body whitespace-pre-wrap">{note.note}</p>
           <Joined note={note} notes={notes} onOpen={onOpen} />
         </div>
