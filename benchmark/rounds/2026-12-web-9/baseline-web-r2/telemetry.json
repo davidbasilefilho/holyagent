@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "runId": "baseline-web-r2",
+  "condition": "baseline",
+  "build": null,
+  "sessionStartedAt": "2026-12-23T05:35:33.143Z",
+  "stream": {
+    "costUsd": 10.465796199999996,
+    "tokens": {
+      "input": 108,
+      "output": 244102,
+      "cacheCreation": 395873,
+      "cacheRead": 12081701
+    },
+    "models": {
+      "claude-opus-5-6": {
+        "input": 108,
+        "output": 244102,
+        "cacheCreation": 395873,
+        "cacheRead": 12081701,
+        "costUsd": 10.465796199999996,
+        "cacheCreation5m": 0,
+        "cacheCreation1h": 395873,
+        "thinking": 56434,
+        "outputNotInStream": 0
+      }
+    },
+    "turns": 337,
+    "wakes": 0,
+    "wallMs": 2666328,
+    "rootActiveMs": 2665409,
+    "waitMs": 919,
+    "apiMs": 1756254,
+    "calls": {
+      "root": 52,
+      "subagent": 0
+    },
+    "subagents": {
+      "spawned": 0,
+      "completed": 0,
+      "failed": 0,
+      "stopped": 0,
+      "unfinished": 0,
+      "resumed": 0,
+      "resumeFailed": 0
+    },
+    "permissionDenials": 11,
+    "idle": {
+      "gaps": 0,
+      "totalMs": 0,
+      "longestMs": 0
+    }
+  },
+  "holyagent": {
+    "status": "none",
+    "reason": "the baseline condition loads no HolyAgent, so it has no HolyAgent telemetry, only the stream's"
+  },
+  "iterations": [
+    {
+      "vision": null,
+      "startMs": 0,
+      "endMs": 10005,
+      "stream": {
+        "tokens": {
+          "input": 6,
+          "output": 725,
+          "cacheCreation": 20203,
+          "cacheRead": 39651
+        },
+        "messages": 2,
+        "subagentsSpawned": 0,
+        "denials": 0,
+        "idleGaps": 0,
+        "idleMs": 0
+      },
+      "holyagent": null
+    },
+    {
+      "vision": 1,
+      "startMs": 10005,
+      "endMs": 650601,
+      "stream": {
+        "tokens": {
+          "input": 26,
+          "output": 95497,
+          "cacheCreation": 97373,
+          "cacheRead": 1116319
+        },
+        "messages": 13,
+        "subagentsSpawned": 0,
+        "denials": 10,
+        "idleGaps": 0,
+        "idleMs": 0
+      },
+      "holyagent": null
+    },
+    {
+      "vision": 2,
+      "startMs": 650601,
+      "endMs": 865791,
+      "stream": {
+        "tokens": {
+          "input": 10,
+          "output": 28895,
+          "cacheCreation": 38909,
+          "cacheRead": 763506
+        },
+        "messages": 5,
+        "subagentsSpawned": 0,
+        "denials": 1,
+        "idleGaps": 0,
+        "idleMs": 0
+      },
+      "holyagent": null
+    },
+    {
+      "vision": 3,
+      "startMs": 865791,
+      "endMs": 1055958,
+      "stream": {
+        "tokens": {
+          "input": 6,
+          "output": 29206,
+          "cacheCreation": 33316,
+          "cacheRead": 558044
+        },
+        "messages": 3,
+        "subagentsSpawned": 0,
+        "denials": 0,
+        "idleGaps": 0,
+        "idleMs": 0
+      },
+      "holyagent": null
+    },
+    {
+      "vision": 4,
+      "startMs": 1055958,
+      "endMs": 1281165,
+      "stream": {
+        "tokens": {
+          "input": 8,
+          "output": 29765,
+          "cacheCreation": 45381,
+          "cacheRead": 668443
+        },
+        "messages": 3,
+        "subagentsSpawned": 0,
+        "denials": 0,
+        "idleGaps": 0,
+        "idleMs": 0
+      },
+      "holyagent": null
+    },
+    {
+      "vision": 5,
+      "startMs": 1281165,
+      "endMs": 2666328,
+      "stream": {
+        "tokens": {
+          "input": 52,
+          "output": 60014,
+          "cacheCreation": 160691,
+          "cacheRead": 8935738
+        },
+        "messages": 26,
+        "subagentsSpawned": 0,
+        "denials": 0,
+        "idleGaps": 0,
+        "idleMs": 0
+      },
+      "holyagent": null
+    }
+  ]
+}
