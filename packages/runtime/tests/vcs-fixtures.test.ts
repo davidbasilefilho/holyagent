@@ -1,6 +1,7 @@
 import { afterAll, afterEach, expect, setDefaultTimeout, test } from "bun:test"
+import { basename, join } from "node:path"
 
-import { cleanup, initRepo, put, seed, seededRepos, sh } from "./vcs-fixtures.ts"
+import { cleanup, identify, initRepo, preparedRepos, put, seed, sh } from "./vcs-fixtures.ts"
 
 // Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass
 // Bun's 5 second default, and a slow test there is not a hung one. Linux and macOS keep the default.
@@ -26,12 +27,18 @@ test("the hermetic git environment refuses a fetch over the network, so no test 
 })
 
 const identity = { name: "Fixture", email: "fixture@example.com" }
-const fixtures = seededRepos(identity, { "a.txt": "a\n" })
+const fixtures = preparedRepos(async (template) => {
+  await sh(template, ["git", "init", "-q", "-b", "main", "."])
+  await identify(template, identity)
+  await seed(template, { "a.txt": "a\n" })
+  await sh(template, ["git", "worktree", "add", "-q", "-b", "state", ".git/state"])
+  return { template: basename(template) }
+})
 afterAll(fixtures.dispose)
 
-test("seeded fixtures have independent objects, index, configuration and working files", async () => {
-  const first = await fixtures.create()
-  const sibling = await fixtures.create()
+test("copied fixtures have independent objects, index, configuration, working files and inner worktree", async () => {
+  const { dir: first, template } = await fixtures.create()
+  const { dir: sibling } = await fixtures.create()
   const original = (await sh(sibling, ["git", "rev-parse", "HEAD"])).trim()
   expect(await sh(first, ["git", "status", "--porcelain"])).toBe("")
   expect(await sh(sibling, ["git", "status", "--porcelain"])).toBe("")
@@ -43,10 +50,17 @@ test("seeded fixtures have independent objects, index, configuration and working
   await put(first, { "b.txt": "staged only in the first fixture\n" })
   await sh(first, ["git", "add", "b.txt"])
 
-  const later = await fixtures.create()
+  // A copy whose worktree still named the template's would write there, for every later copy to get.
+  expect(await sh(first, ["git", "worktree", "list"])).not.toContain(template)
+  const inner = join(first, ".git", "state")
+  await sh(inner, ["git", "commit", "-q", "--allow-empty", "-m", "in the copy"])
+  expect(await sh(first, ["git", "log", "-1", "--format=%s", "state"])).toBe("in the copy\n")
+
+  const { dir: later } = await fixtures.create()
   for (const isolated of [sibling, later]) {
     expect(await sh(isolated, ["git", "status", "--porcelain"])).toBe("")
     expect(await sh(isolated, ["git", "rev-parse", "HEAD"])).toBe(original + "\n")
+    expect(await sh(isolated, ["git", "rev-parse", "state"])).toBe(original + "\n")
     expect(await sh(isolated, ["git", "config", "--local", "user.email"])).toBe(
       identity.email + "\n",
     )

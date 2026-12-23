@@ -395,6 +395,8 @@ describe("a bump followed by one build", () => {
   // installed dependencies are linked, not copied, and the built plugin, the published Codex plugins
   // and the Pi package are left out: the build makes them again. The eval runs' temporary folder
   // (`evals/run.sh`) is left out too: a run in progress keeps sockets there, which cannot be copied.
+  // So are the benchmark's rounds and app, which no build reads and which are four of every five
+  // files.
   const SKIPPED = ["node_modules", ".git", ".holyagent"]
   const BUILT = [
     ...["claude", "codex", "pi"].map((name) =>
@@ -402,7 +404,7 @@ describe("a bump followed by one build", () => {
     ),
     join(repository, "packages/integrations/pi/dist-standalone"),
   ]
-  const EVAL_TEMP = join(repository, ".e")
+  const UNREAD = [".e", "benchmark", "packages/designbench"].map((path) => join(repository, path))
 
   test("leaves every copy, the plugin and marketplace manifests included, at the new version", async () => {
     const copy = mkdtempSync(join(tmpdir(), "holyagent-build-bump-"))
@@ -410,7 +412,7 @@ describe("a bump followed by one build", () => {
       cpSync(repository, copy, {
         recursive: true,
         filter: (path) =>
-          !BUILT.includes(path) && path !== EVAL_TEMP && !SKIPPED.includes(basename(path)),
+          !BUILT.includes(path) && !UNREAD.includes(path) && !SKIPPED.includes(basename(path)),
       })
       symlinkSync(
         join(repository, "node_modules"),

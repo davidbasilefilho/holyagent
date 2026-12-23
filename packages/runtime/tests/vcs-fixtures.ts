@@ -1,7 +1,7 @@
 import { expect } from "bun:test"
-import { cp, mkdir, mkdtemp, writeFile } from "node:fs/promises"
+import { appendFile, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 
 import { GitHubFailed } from "@holyagent/core/vcs/errors.ts"
 import { gitLive } from "@holyagent/core/vcs/git.ts"
@@ -56,10 +56,15 @@ export const cleanup = async () => {
   await Promise.all(made.splice(0).map((dir) => removeTemporary(dir)))
 }
 
+/** Gives a repository its committer identity, with no git process. */
+export const identify = (
+  dir: string,
+  { name, email }: { readonly name: string; readonly email: string },
+) => appendFile(join(dir, ".git", "config"), `[user]\n\tname = ${name}\n\temail = ${email}\n`)
+
 const initIn = async (dir: string, identity: { name: string; email: string }) => {
   await sh(dir, ["git", "init", "-q", "-b", "main", "."])
-  await sh(dir, ["git", "config", "user.name", identity.name])
-  await sh(dir, ["git", "config", "user.email", identity.email])
+  await identify(dir, identity)
   return dir
 }
 
@@ -85,29 +90,48 @@ export const seed = async (dir: string, files: Record<string, string>) => {
 }
 
 /**
- * Reuses only the inert starting repository for tests that want the same seed. Git builds the
- * template once. Each test receives independent copies of the worktree and Git metadata (including
- * objects, refs and index), never a linked checkout or hardlinks. Dispose the template in the
- * calling suite's afterAll.
+ * Points the linked worktrees that a copied repository keeps below its own `.git` (the state
+ * worktree) at the copy: Git writes the absolute path of each side in the other. Only the name of
+ * the folder differs between the two, so replacing it keeps the form Git gave the path.
  */
-export const seededRepos = (
-  identity: { name: string; email: string },
-  files: Record<string, string>,
-) => {
-  let template: Promise<string> | undefined
+const repointWorktrees = async (dir: string, from: string) => {
+  const admin = join(dir, ".git", "worktrees")
+  const repoint = async (file: string) => {
+    const text = (await readFile(file, "utf8")).replace(basename(from), basename(dir))
+    await writeFile(file, text)
+    return text.trim()
+  }
+  for (const name of await readdir(admin).catch(() => []))
+    await repoint(await repoint(join(admin, name, "gitdir")))
+}
+
+/**
+ * Hands out copies of a repository that `prepare` builds once, for tests that want the same start:
+ * git runs for the first one only, and starting it is what a test pays for on Windows. `prepare`
+ * gets an empty folder and returns what each test should know about it, such as the id of a record.
+ * Each test receives independent copies of the worktree and Git metadata (including objects, refs,
+ * index and a state worktree), never a linked checkout or hardlinks. A worktree outside the folder
+ * is not copied. Dispose the template in the calling suite's afterAll.
+ */
+export const preparedRepos = <A>(prepare: (dir: string) => Promise<A>) => {
+  let template: Promise<{ readonly root: string; readonly made: A }> | undefined
   let root: string | undefined
-  const prepare = async () => {
+  const build = async () => {
     root = await mkdtemp(join(tmpdir(), "holyagent-vcs-template-"))
-    await initIn(root, identity)
-    await seed(root, files)
-    return root
+    const made = await prepare(root)
+    // Fourteen files Git never reads, which every copy would write again.
+    const hooks = join(root, ".git", "hooks")
+    for (const name of await readdir(hooks))
+      if (name.endsWith(".sample")) await rm(join(hooks, name))
+    return { root, made }
   }
   return {
     create: async () => {
-      const source = await (template ??= prepare())
+      const source = await (template ??= build())
       const dir = await scratch()
-      await cp(source, dir, { recursive: true, preserveTimestamps: true })
-      return dir
+      await cp(source.root, dir, { recursive: true, preserveTimestamps: true })
+      await repointWorktrees(dir, source.root)
+      return { dir, ...source.made }
     },
     dispose: async () => {
       await template?.catch(() => undefined)
@@ -116,6 +140,19 @@ export const seededRepos = (
       root = undefined
     },
   }
+}
+
+/** {@link preparedRepos} of the inert starting repository: one commit of `files` on `main`. */
+export const seededRepos = (
+  identity: { name: string; email: string },
+  files: Record<string, string>,
+) => {
+  const repos = preparedRepos(async (dir) => {
+    await initIn(dir, identity)
+    await seed(dir, files)
+    return {}
+  })
+  return { create: async () => (await repos.create()).dir, dispose: repos.dispose }
 }
 
 /** What a recorded call to the fake GitHub looked like. */

@@ -62,5 +62,12 @@ packages/integrations/claude/tests/hook-locks.test.ts
 packages/integrations/claude/tests/hooks.test.ts :: the hooks as the host runs them
 packages/integrations/claude/tests/hooks-session.test.ts :: marker folder
 packages/runtime/tests/state-branch.test.ts
+packages/runtime/tests/state-branch-base.test.ts
+packages/runtime/tests/state-branch-dispatch.test.ts
+packages/runtime/tests/state-branch-lock.test.ts
+packages/runtime/tests/state-branch-merge.test.ts
+packages/runtime/tests/state-branch-migrate.test.ts
+packages/runtime/tests/state-branch-remote.test.ts
 packages/runtime/tests/state-mode.test.ts
+packages/runtime/tests/state-mode-exclude.test.ts
 packages/runtime/tests/operational-ownership.test.ts
