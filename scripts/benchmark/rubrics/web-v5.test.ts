@@ -15,17 +15,11 @@ const rubric = renderWebV5GroupRubric(GROUPS)
 const section = (id: string) => rubric.slice(rubric.indexOf(`### ${id} (`)).split("\n### ")[0] ?? ""
 
 describe("the web-v5 rubric", () => {
-  test("is the web type's current rubric, scored by group, with web-v4 among the earlier ones and the same 15 ids and five groups", () => {
-    expect(web.rubric.version).toBe("web-v5")
-    expect(web.rubric.scoredBy).toBe("group")
-    expect(web.rubric.criteria).toBe(CRITERIA_V5)
-    expect(web.rubric.render(GROUPS)).toBe(rubric)
-    expect(web.earlierRubrics.map((earlier) => earlier.version)).toEqual([
-      "web-v4",
-      "web-v3",
-      "web-v2",
-      "web-v1",
-    ])
+  test("is an earlier web rubric, scored by group, on the same 15 ids and five groups", () => {
+    const earlier = web.earlierRubrics.find((candidate) => candidate.version === "web-v5")
+    expect(earlier?.scoredBy).toBe("group")
+    expect(earlier?.criteria).toBe(CRITERIA_V5)
+    expect(earlier?.render(GROUPS)).toBe(rubric)
     expect(CRITERIA_V5.map((criterion) => criterion.id)).toEqual([...CRITERION_IDS])
     expect(GROUPS.map((group) => group.id)).toEqual([
       "look",
@@ -128,8 +122,7 @@ describe.each(["judge-web-v6", "judge-web-v7"])("the %s prompt", (version) => {
 })
 
 describe("the judge-web-v7 prompt's report", () => {
-  test("is the web type's judge prompt and asks for notes written directly, with no score figure", async () => {
-    expect(web.judgePromptVersion).toBe("judge-web-v7")
+  test("asks for notes written directly, with no score figure", async () => {
     const { text } = await Effect.runPromise(loadPrompt("judge-web-v7"))
     expect(text).toContain("judge/notes.md")
     expect(text).toMatch(/directly with your file-writing tool/)
