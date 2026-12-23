@@ -76,7 +76,10 @@ test("effective root guidance keeps independent work moving while rejecting over
     expect(text).toContain("Serialize only for a real dependency")
   for (const text of [...prompts, CODEX_ROOT_TEXT]) {
     expect(text).toContain("stop that dispatch")
-    expect(text).toContain("Proceed with authorized direct or independent work")
+    // A family words it its own way: authorized work goes on while the missing role is reported.
+    expect(text).toMatch(
+      /Proceed with authorized direct or independent work|go on with other authorized work/,
+    )
     expect(text).not.toContain("no polling, steering")
     expect(text).toContain("Recheck head, approvals, checks and protections before merging")
   }
