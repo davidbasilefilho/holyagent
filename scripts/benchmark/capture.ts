@@ -1,4 +1,4 @@
-import { readFile, rename } from "node:fs/promises"
+import { rename } from "node:fs/promises"
 import { join, resolve } from "node:path"
 
 import { Effect } from "effect"
@@ -524,11 +524,4 @@ export const captureRun = (options: CaptureOptions) =>
       ...(browser === undefined ? {} : { accessibility: browser.seen.scans }),
     }
     return report
-  })
-
-/** Reads a text file; used by tests to compare a log. */
-export const readLog = (runDirectory: string, gate: string) =>
-  Effect.tryPromise({
-    try: () => readFile(join(runDirectory, LOG_DIRECTORY, `${gate}.log`), "utf8"),
-    catch: (cause) => new BenchmarkFile({ path: gate, cause }),
   })
