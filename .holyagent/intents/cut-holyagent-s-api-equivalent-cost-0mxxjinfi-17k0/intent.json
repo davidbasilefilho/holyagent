@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "PRs #442 and #443 merged into dev. Round web-8 judged blind: HolyAgent 890 against 788, at $12.12 a run against $9.85. PR #444 records it and merges when green. PR #445 (read only what is needed, open each capture once, focus after a control goes, free first slot, readable short items) waits for round web-9, which is running: merge only if the lead holds and the cost does not rise.",
+  "status": "web-9 judged blind: HolyAgent 858 at $10.71 a run, baseline 794 at $10.60; the lead was 102 in web-8 and is 64 now. #444 and #445 merged. Open: #446 records web-9 and merges when green; #447 (measure views while capturing, a place for toasts) waits for round web-10, now running with two repeats, and merges only if the score holds or recovers, the lead stays and the cost does not rise. Then: record web-10, finish the audit of real sessions, the second docs stage and the dev to main release PR, which needs approval.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
