@@ -1049,6 +1049,10 @@ const HILLCLIMB = "skills/hillclimb/SKILL.md"
 const HILLCLIMB_REFERENCE = (name: string) => `skills/hillclimb/references/${name}.md`
 
 const CONSOLIDATED = {
+  "R-S-CONTEXT": {
+    section: "specialist/working.md",
+    phrase: "Read the ranges you need, not whole large files.",
+  },
   "R-WAIT-PROGRESS": {
     section: "root/workflows.md",
     phrase: "is not its completion: an Assignment is done when its report arrives",
@@ -1206,6 +1210,10 @@ const QUALITY_AXES_COVERAGE = {
     section: "design-core/core.md",
     phrase: "lay the content out once at its final size, and reveal it as the element grows",
   },
+  "R-DESIGN-MOTION-SPRING": {
+    section: "design-core/core.md",
+    phrase: "arrives with a light spring",
+  },
   "R-DESIGN-WORK-OBJECT": {
     section: "design-core/core.md",
     phrase: "is the largest element at its real readable scale",
@@ -1313,6 +1321,10 @@ const webDesign = (family: Family): Record<string, Coverage> => {
       section,
       phrase:
         "fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content",
+    },
+    "R-WEB-VERTICAL-SPACE": {
+      section,
+      phrase: "Treat the height of an expressive page as material",
     },
     "R-WEB-DESKTOP-WIDTH": {
       section,
@@ -1728,7 +1740,7 @@ const REVISED: Readonly<
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
-      phrase: "state them as a proposal at the top of your plan",
+      phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -1844,7 +1856,7 @@ const REVISED: Readonly<
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
-      phrase: "states them as a proposal at the top of its plan",
+      phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -1950,7 +1962,7 @@ const REVISED: Readonly<
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
-      phrase: "states them as a proposal at the top of its plan",
+      phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -2060,7 +2072,7 @@ const REVISED: Readonly<
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
-      phrase: "states them as a proposal at the top of its plan",
+      phrase: "take the likeliest reading, state it at the top of your plan",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -2674,6 +2686,14 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-WRITING-STANDALONE": {
       carriedBy: "packages/runtime/src/instructions/claude-5.6/skills/instruction-writing/SKILL.md",
       phrase: "the host's effort setting",
+    },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "one specialist, several or none can each be right",
+    },
+    "R-S-CONTEXT": {
+      section: "specialist/working.md",
+      phrase: "a long run costs what you carry times the calls you make",
     },
     // The 5.6 models are already concise, so their text says what a report holds instead.
     "R-TERSE": { section: "specialist/report.md", phrase: "Leave out routine steps" },
