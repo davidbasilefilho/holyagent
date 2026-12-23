@@ -39,5 +39,5 @@ jobs:
           const files = ["packages/runtime/tests/setup-cli.test.ts", "packages/runtime/tests/state-branch-lock.test.ts", "packages/runtime/tests/state-mode.test.ts", "packages/core/tests/state-answers.test.ts", "packages/runtime/tests/store.test.ts", "packages/runtime/tests/vcs-commit.test.ts"]
           export default { run: { tasks: Object.fromEntries([...files.map((f, i) => [`t${i}`, { command: `bun test --timeout 30000 ./${f}` }]), ["all", { command: "echo done", dependsOn: files.map((_, i) => `t${i}`) }]]) } }
           CONFIG
-          for turn in first second; do echo "== $turn"; time bun "$RUNNER_TEMP/vp/node_modules/vite-plus/bin/vp" run --no-bail all 2>&1 | grep -aE 'cache (hit|miss|disabled)|not cached|vp run:|\(fail\)|rror' | tail -30; done
+          for turn in first second; do echo "== $turn"; time bun "$RUNNER_TEMP/vp/node_modules/vite-plus/bin/vp" run --no-bail all 2>&1 | grep -aE 'cache (hit|miss|disabled)|not cached|vp run:|\(fail\)|rror:|Expected:|Received:' | tail -30 || true; done
           bun "$RUNNER_TEMP/vp/node_modules/vite-plus/bin/vp" run --last-details 2>&1 | tail -60
