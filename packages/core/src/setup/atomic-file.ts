@@ -1,3 +1,4 @@
+// Node supplies atomic replacement and Windows long-path writes, which Bun.write does not support.
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 
@@ -7,6 +8,7 @@ import { Data, Effect } from "effect"
 export class AtomicWriteFailed extends Data.TaggedError("AtomicWriteFailed")<{
   readonly path: string
   readonly detail: string
+  readonly cause: unknown
 }> {
   /** The description shown to the user. */
   override get message() {
@@ -23,6 +25,8 @@ export interface AtomicWriteOptions {
   readonly mode?: number
   /** The mode of every folder this call makes; a folder that exists keeps its own. */
   readonly folderMode?: number
+  /** Ends the temporary file's name, for a folder whose readers skip such names; empty if left out. */
+  readonly suffix?: string
 }
 
 /**
@@ -39,7 +43,7 @@ export const writeFileAtomic = (
   text: string,
   options: AtomicWriteOptions = {},
 ): Effect.Effect<void, AtomicWriteFailed> => {
-  const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}`
+  const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}${options.suffix ?? ""}`
   const step = (run: () => void) =>
     Effect.try({
       try: run,
@@ -47,6 +51,7 @@ export const writeFileAtomic = (
         new AtomicWriteFailed({
           path: file,
           detail: cause instanceof Error ? cause.message : String(cause),
+          cause,
         }),
     })
   return step(() => {

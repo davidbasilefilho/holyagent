@@ -3,6 +3,8 @@ import { appendFile } from "node:fs/promises"
 import { $ } from "bun"
 import { Console, Data, Effect, Schema } from "effect"
 
+import { requestGitHub } from "./github-request.ts"
+
 /**
  * A validated tree cannot be recorded or looked up. During a lookup this means "validate in full",
  * never "publish".
@@ -104,22 +106,12 @@ export interface RunsOptions {
 
 /** The read-only GitHub client. The token goes only in the Authorization header. */
 export const makeValidationRuns = (options: RunsOptions): ValidationRuns => {
-  const base = `${options.baseUrl ?? "https://api.github.com"}/repos/${options.repository}`
-  const send = options.fetch ?? fetch
+  const { repository, ...reach } = options
 
   const get = <S extends Schema.Top>(schema: S, path: string) =>
     Effect.tryPromise({
       try: async () => {
-        const response = await send(`${base}${path}`, {
-          headers: {
-            Authorization: `Bearer ${options.token}`,
-            Accept: "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-          },
-          cache: "no-store",
-          redirect: "error",
-          signal: AbortSignal.timeout(20000),
-        })
+        const response = await requestGitHub(repository, path, { ...reach, timeout: 20000 })
         return { status: response.status, text: await response.text() }
       },
       catch: () => new LookupError({ detail: `GET ${path} could not reach GitHub` }),
