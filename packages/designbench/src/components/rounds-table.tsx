@@ -24,9 +24,9 @@ import { Provenance } from "./provenance.tsx"
 import { STRETCH, Table, TableHead, Td, Th, Tr } from "./ui/table.tsx"
 
 /**
- * The box that picks a round for a comparison. It fills its table cell, which is the target, so a
- * click anywhere near the box ticks it; a box of just its own 20 px let a near miss fall through to
- * the row's link, which opened the round, or onto bare cell, which did nothing.
+ * The box that picks a round for a comparison. Its target is the whole row, so a click on the row
+ * ticks it wherever it lands, except on the round's name and its evaluation, which are links above
+ * it.
  */
 export function RoundBox({
   round,
@@ -42,8 +42,9 @@ export function RoundBox({
       checked={picked}
       onCheckedChange={onChange}
       aria-label={`Pick ${round} to compare`}
-      className="group absolute inset-0 flex cursor-pointer items-center justify-center outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
-      <span className="press flex size-5 items-center justify-center rounded-[5px] border border-line-strong bg-surface group-hover:border-ink-3 group-data-[checked]:border-accent group-data-[checked]:bg-accent">
+      data-stretch=""
+      className={cn("group flex cursor-pointer items-center justify-center", STRETCH)}>
+      <span className="press flex size-5 max-sm:absolute max-sm:top-4 max-sm:right-4 items-center justify-center rounded-[5px] border border-line-strong bg-surface group-hover:border-ink-3 group-data-[checked]:border-accent group-data-[checked]:bg-accent">
         <Checkbox.Indicator
           keepMounted
           className="text-accent-ink transition-[opacity,transform] duration-[var(--dur-1)] data-[unchecked]:scale-50 data-[unchecked]:opacity-0">
@@ -55,10 +56,17 @@ export function RoundBox({
 }
 
 /**
+ * The round's name where the row picks it: a link of its own above the row's target, underlined so
+ * it reads as the way in, with room around the words for a pointer and more for a finger.
+ */
+const NAME_LINK =
+  "relative z-[1] -mx-1.5 -my-1 self-start rounded-md px-1.5 py-1 underline decoration-line-strong underline-offset-4 hover:decoration-accent active:bg-ink/10 max-sm:-my-2.5 max-sm:py-2.5"
+
+/**
  * The rounds as one table: each round's both conditions side by side, its verdict with the reason,
- * and its gates. A row opens the round, and its own control opens the round's evaluation.
- * Deprecated rounds are labelled and listed after the current ones. With `selectable`, each row
- * also has a box to pick it for a comparison.
+ * and its gates. A row opens the round, and its own control opens the round's evaluation. With
+ * `selectable`, a click on the row picks the round for a comparison and the round's name opens it.
+ * Deprecated rounds are labelled and listed after the current ones.
  */
 export function RoundsTable({
   rounds,
@@ -102,11 +110,7 @@ export function RoundsTable({
           const picked = selected.includes(round.id)
           return (
             <Tr key={round.id} interactive selected={picked}>
-              <Td
-                className={cn(
-                  "relative z-[1] w-12 max-sm:absolute max-sm:top-1 max-sm:right-1 max-sm:size-11",
-                  !selectable && "hidden",
-                )}>
+              <Td className={cn("w-12 max-sm:contents", !selectable && "hidden")}>
                 <RoundBox
                   round={round.id}
                   picked={picked}
@@ -118,8 +122,11 @@ export function RoundsTable({
                   <OriginLink
                     to="/rounds/$round"
                     params={{ round: round.id }}
-                    data-stretch=""
-                    className={cn("t-body font-semibold whitespace-nowrap", STRETCH)}>
+                    data-stretch={selectable ? undefined : ""}
+                    className={cn(
+                      "t-body font-semibold whitespace-nowrap",
+                      selectable ? NAME_LINK : STRETCH,
+                    )}>
                     {round.id}
                   </OriginLink>
                   <span className="t-label font-normal t-num">{formatWhen(round.startedAt)}</span>
