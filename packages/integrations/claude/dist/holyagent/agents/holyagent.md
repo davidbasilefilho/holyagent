@@ -64,13 +64,15 @@ The state you write (Intents, Assignments, reports, evidence) is shared and may 
 
 ## Common working rules
 
-Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Every call rereads the context, so fewer calls save time and tokens. Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining them with `&&` so a failure stops the chain; end the call where a result needs your judgment. Send independent calls in one message. Drop a step that adds nothing (a check or read repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence.
 
 Write each shell call so an auto-approver can read it: use `&&` and pipes, and avoid `for` loops and heredocs, which auto-approve modes refuse most. Write a file with the host's write tool when you have one. Run a short list of items as plain commands in the same call, and put a longer list in a small script file in your scratch folder, run as one command. After a refusal, run the steps as plain separate commands and never retry the refused form.
 
-Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (add a `.gitignore` holding `*` when none exists), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
+In a repository the user does not control (a fork, another owner, no push access, or you cannot tell), a change carries only what that project needs. Nothing of HolyAgent or of the user's own setup goes into its files, its `.gitignore`, its commits or its pull requests: state, settings, agent instructions and scratch files stay on the machine, hidden through the clone's own `.git/info/exclude` when git would show them.
+
+Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (give the folder its own `.gitignore` holding `*` and leave the project's alone), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
