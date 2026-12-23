@@ -121,14 +121,6 @@ export type StoredStatus = (typeof STORED_STATUSES)[number]
  */
 export type VisionStatus = "todo" | "in-progress" | StoredStatus
 
-/** Every status, in the order the evaluate list offers them as filters. */
-export const VISION_STATUSES: ReadonlyArray<VisionStatus> = [
-  "todo",
-  "in-progress",
-  "revisit",
-  "done",
-]
-
 /** A status row as the API serves it and the status collection stores it. */
 export interface StatusRow {
   readonly id: string

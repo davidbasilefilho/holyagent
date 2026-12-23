@@ -12,16 +12,10 @@ import {
 import type { ReactNode } from "react"
 
 import { cn } from "../lib/cn.ts"
-import { CONDITION_LABELS, CONDITIONS } from "../shared/benchmark.ts"
+import { CONDITION_LABELS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
 import type { RoundRow, Verdict } from "../shared/data.ts"
 import { MAX_SCORE } from "../shared/rubric.ts"
-
-/** The text color class of a condition's series. */
-export const CONDITION_TEXT: Readonly<Record<Condition, string>> = {
-  baseline: "text-baseline",
-  holyagent: "text-holyagent",
-}
 
 /** The fill class of a condition's series. */
 export const CONDITION_FILL: Readonly<Record<Condition, string>> = {
@@ -277,11 +271,3 @@ export function GapGauge({ round }: { readonly round: RoundRow }) {
     </div>
   )
 }
-
-/** The conditions of a round in the order they are shown, with their scores. */
-export const conditionScores = (
-  round: RoundRow,
-): ReadonlyArray<{ readonly condition: Condition; readonly score: number | null }> =>
-  CONDITIONS.toSorted((a, b) => SHOWN_CONDITIONS.indexOf(a) - SHOWN_CONDITIONS.indexOf(b)).map(
-    (condition) => ({ condition, score: round.scores[condition] }),
-  )

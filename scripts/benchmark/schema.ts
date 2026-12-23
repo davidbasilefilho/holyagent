@@ -97,6 +97,19 @@ export const RenderEnvironment = Schema.Struct({
 /** The render environment of a run. */
 export type RenderEnvironment = typeof RenderEnvironment.Type
 
+/**
+ * What a run could reach, as the session reported at start. Two runs that could not reach the same
+ * things are not a fair comparison, so the comparison names each difference.
+ */
+export const Access = Schema.Struct({
+  tools: Schema.Array(Schema.String),
+  mcpServers: Schema.Array(Schema.String),
+  permissionMode: Schema.optionalKey(Schema.String),
+  sandbox: Schema.optionalKey(Schema.Boolean),
+})
+/** What a run could reach. */
+export type Access = typeof Access.Type
+
 /** What a run loaded, as the session reported at start: used to prove each condition's isolation. */
 export const Loaded = Schema.Struct({
   skills: Schema.Array(Schema.String),
@@ -104,6 +117,8 @@ export const Loaded = Schema.Struct({
   agents: Schema.Array(Schema.String),
   /** Plugins that ship inside the harness itself, absent when it reported none. */
   builtin: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** What the run could reach, absent from the runs recorded before it was read. */
+  access: Schema.optionalKey(Access),
 })
 /** What a run loaded. */
 export type Loaded = typeof Loaded.Type

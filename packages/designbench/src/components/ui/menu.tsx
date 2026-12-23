@@ -5,13 +5,17 @@ import type { ReactElement, ReactNode } from "react"
 import { cn } from "../../lib/cn.ts"
 import type { Anchor } from "./popover.tsx"
 
-/** One action of a {@link Menu}. */
-export interface MenuAction {
+/** One action of a {@link Menu}: something it does, or a page it opens as a real link. */
+export type MenuAction = {
   readonly label: string
   readonly icon?: ReactNode
-  readonly onSelect: () => void
-  readonly disabled?: boolean
-}
+} & (
+  | { readonly onSelect: () => void; readonly disabled?: boolean }
+  | {
+      /** The link the item renders, without children, such as `<OriginLink to="/rounds" />`. */
+      readonly link: ReactElement
+    }
+)
 
 const ITEM =
   "press flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-[0.875rem] text-ink outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 data-[highlighted]:bg-ink/6 active:bg-ink/10"
@@ -63,18 +67,33 @@ export function Menu({
             className={cn(
               "popup min-w-48 rounded-xl border border-line bg-surface p-1 shadow-panel outline-none",
             )}>
-            {actions.map((action) => (
-              <BaseMenu.Item
-                key={action.label}
-                disabled={action.disabled ?? false}
-                onClick={action.onSelect}
-                className={ITEM}>
-                <span aria-hidden className="text-ink-2">
-                  {action.icon}
-                </span>
-                {action.label}
-              </BaseMenu.Item>
-            ))}
+            {actions.map((action) => {
+              const content = (
+                <>
+                  <span aria-hidden className="text-ink-2">
+                    {action.icon}
+                  </span>
+                  {action.label}
+                </>
+              )
+              return "link" in action ? (
+                <BaseMenu.LinkItem
+                  key={action.label}
+                  closeOnClick
+                  render={action.link}
+                  className={ITEM}>
+                  {content}
+                </BaseMenu.LinkItem>
+              ) : (
+                <BaseMenu.Item
+                  key={action.label}
+                  disabled={action.disabled ?? false}
+                  onClick={action.onSelect}
+                  className={ITEM}>
+                  {content}
+                </BaseMenu.Item>
+              )
+            })}
           </BaseMenu.Popup>
         </BaseMenu.Positioner>
       </BaseMenu.Portal>

@@ -7,7 +7,10 @@ import type { SessionInfo } from "../shared/evaluation.ts"
 import { markVisited } from "./client.ts"
 import { useDb } from "./provider.tsx"
 
-/** The rows of every collection the pages read, with whether each has its first rows. */
+/**
+ * The rows of every collection the pages read, whether each has its first rows, and whether one
+ * could not get them.
+ */
 export const useBenchmark = () => {
   const { collections } = useDb()
   const rounds = useLiveQuery(() => collections.rounds)
@@ -20,6 +23,11 @@ export const useBenchmark = () => {
   }, [ready])
   return {
     ready,
+    failed:
+      rounds.isLoadingError ||
+      runs.isLoadingError ||
+      judgeScores.isLoadingError ||
+      judgeNotes.isLoadingError,
     rounds: rounds.data ?? [],
     runs: runs.data ?? [],
     judgeScores: judgeScores.data ?? [],

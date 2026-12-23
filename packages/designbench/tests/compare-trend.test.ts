@@ -7,7 +7,7 @@ import { RoundBox } from "../src/components/rounds-table.tsx"
 import { Trend } from "../src/components/trend.tsx"
 import { contextAnchor } from "../src/components/ui/context.ts"
 import { comparisonOf, pickedWords } from "../src/lib/rounds.ts"
-import { axisOf, gateChanges, shareOf, shortRound } from "../src/lib/trend.ts"
+import { axisOf, gateChanges, shortRound } from "../src/lib/trend.ts"
 import type { RoundRow, RunRow } from "../src/shared/data.ts"
 
 const round = (id: string, startedAt: string, holyagent: number, baseline: number) =>
@@ -44,8 +44,8 @@ describe("the scale of a trend", () => {
   test("never spans less than 200 points, so a small move stays small", () => {
     const axis = axisOf([800, 801])
     expect(axis.max - axis.min).toBe(200)
-    expect(shareOf(800, axis)).toBeGreaterThan(0)
-    expect(shareOf(800, axis)).toBeLessThan(1)
+    expect(axis.min).toBeLessThan(800)
+    expect(axis.max).toBeGreaterThan(801)
   })
 
   test("stays within 0 and 1000 and falls back to the whole scale without scores", () => {
@@ -72,6 +72,24 @@ describe("the compare page's trend", () => {
   test("writes each condition's score at every round, and the rounds oldest first", () => {
     for (const value of ["775", "763", "766", "801"]) expect(html).toContain(value)
     expect(html.indexOf("web-3")).toBeLessThan(html.indexOf("web-4"))
+  })
+
+  test("draws one line per condition in the condition's own color", () => {
+    expect(html).toContain('stroke="var(--holyagent)"')
+    expect(html).toContain('stroke="var(--baseline)"')
+  })
+
+  test("writes the higher score above its point and the lower one below", () => {
+    const heightOf = (score: string) =>
+      Number(new RegExp(`<text[^>]* y="([\\d.]+)"[^>]*>${score}</text>`).exec(html)?.[1])
+    const pointOf = (index: number, condition: string) =>
+      Number(
+        [...html.matchAll(new RegExp(`<circle[^>]*fill="var\\(--${condition}\\)"[^>]*>`, "g"))][
+          index
+        ]?.[0].match(/cy="([\d.]+)"/)?.[1],
+      )
+    expect(heightOf("801")).toBeLessThan(pointOf(1, "baseline"))
+    expect(heightOf("763")).toBeGreaterThan(pointOf(1, "holyagent"))
   })
 
   test("gives a screen reader the same scores as a table", () => {
@@ -126,11 +144,12 @@ describe("the rounds list's compare bar", () => {
     expect(box(false)).not.toContain('aria-checked="true"')
   })
 
-  test("the box fills its cell, so a click near it never falls through to the row's link", () => {
+  test("the box's target is the whole row, so a click on the row ticks it", () => {
     const html = renderToStaticMarkup(
       createElement(RoundBox, { round: web4.id, picked: false, onChange: () => {} }),
     )
-    expect(html).toMatch(/role="checkbox"[^>]*class="[^"]*absolute inset-0/)
+    expect(html).toMatch(/role="checkbox"[^>]*data-stretch=""/)
+    expect(html).toMatch(/role="checkbox"[^>]*class="[^"]*after:absolute after:inset-0/)
   })
 })
 

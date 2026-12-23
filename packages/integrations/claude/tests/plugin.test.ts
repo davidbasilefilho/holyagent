@@ -899,7 +899,7 @@ describe("agents", () => {
   test("the root text states the rules that two sections once shared in one section only", () => {
     const content = rootWithSkills()
     for (const rule of [
-      "Delegate when the work splits into independent pieces",
+      "one specialist, several or none can each be right",
       "Keep the brief out of context",
       "Do not poll or send status nudges",
       "Never force-push",
@@ -1610,7 +1610,7 @@ describe("agents", () => {
     // The dispatch, launch and workflow steps moved to the root-internal orchestration skill.
     const text = rootWithSkills()
     for (const part of [
-      "Delegate when the work splits into independent pieces",
+      "one specialist, several or none can each be right",
       "Keep the brief out of context",
       "`assignment close <id> --outcome <o> --report-file <path>`",
       "Start a single specialist, or several that do not belong together, with Agent",

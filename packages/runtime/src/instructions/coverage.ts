@@ -59,7 +59,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "when further trials stop bringing a meaningful gain",
+      phrase: "until the objective is reached, whatever kind it is",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -391,7 +391,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "when further trials stop bringing a meaningful gain",
+      phrase: "until the objective is reached, whatever kind it is",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -729,7 +729,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "when further trials stop bringing a meaningful gain",
+      phrase: "until the objective is reached, whatever kind it is",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -1049,6 +1049,10 @@ const HILLCLIMB = "skills/hillclimb/SKILL.md"
 const HILLCLIMB_REFERENCE = (name: string) => `skills/hillclimb/references/${name}.md`
 
 const CONSOLIDATED = {
+  "R-S-CONTEXT": {
+    section: "specialist/working.md",
+    phrase: "Read the ranges you need, not whole large files.",
+  },
   "R-WAIT-PROGRESS": {
     section: "root/workflows.md",
     phrase: "is not its completion: an Assignment is done when its report arrives",
@@ -1596,7 +1600,7 @@ const ORCHESTRATION_COVERAGE = {
   },
   "R-REPORT-MISSING": {
     section: "root/assignments.md",
-    phrase: "tools, access or checks that were missing",
+    phrase: "what could make it wrong",
   },
   "R-S-FINDING-BASIS": {
     section: "skills/methods/references/reviewing.md",
@@ -2674,6 +2678,14 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-WRITING-STANDALONE": {
       carriedBy: "packages/runtime/src/instructions/claude-5.6/skills/instruction-writing/SKILL.md",
       phrase: "the host's effort setting",
+    },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "one specialist, several or none can each be right",
+    },
+    "R-S-CONTEXT": {
+      section: "specialist/working.md",
+      phrase: "a long run costs what you carry times the calls you make",
     },
     // The 5.6 models are already concise, so their text says what a report holds instead.
     "R-TERSE": { section: "specialist/report.md", phrase: "Leave out routine steps" },

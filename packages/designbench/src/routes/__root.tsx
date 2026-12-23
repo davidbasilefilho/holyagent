@@ -1,15 +1,18 @@
 /** @jsxImportSource react */
 import { IconArrowsLeftRight, IconListNumbers } from "@tabler/icons-react"
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
+import { createRootRoute, HeadContent, Outlet, Scripts, useRouter } from "@tanstack/react-router"
+import { useEffect } from "react"
 import type { ReactNode } from "react"
 
 import { BrandMark } from "../components/brand.tsx"
+import { LoadProblem } from "../components/load-problem.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import { SessionControl } from "../components/session-control.tsx"
 import { PageSkeleton } from "../components/skeleton.tsx"
 import { Toasts } from "../components/ui/toast.tsx"
 import { Hint, HintProvider } from "../components/ui/tooltip.tsx"
 import { DbProvider } from "../db/provider.tsx"
+import { keepCurrent } from "../lib/version.ts"
 
 import appCss from "../styles.css?url"
 
@@ -77,10 +80,10 @@ function Header() {
       <div className="mx-auto flex h-14 w-full max-w-[100rem] items-center gap-1 px-2 sm:gap-4 sm:px-5">
         <OriginLink
           to="/"
-          aria-label="Designbench, home"
+          aria-label="designbench, home"
           className="press mr-1 inline-flex h-10 items-center gap-2 rounded-lg px-2 text-[0.9375rem] font-semibold tracking-tight hover:bg-ink/6 active:bg-ink/10">
           <BrandMark className="size-6" />
-          <span className="hidden min-[420px]:inline">Designbench</span>
+          <span className="hidden min-[420px]:inline">designbench</span>
         </OriginLink>
         <nav aria-label="Main" className="flex flex-1 items-center gap-0.5">
           {links.map(({ to, label, icon: Icon }) => (
@@ -99,6 +102,8 @@ function Header() {
 }
 
 function App() {
+  const router = useRouter()
+  useEffect(() => keepCurrent(router), [router])
   return (
     <HintProvider delay={300}>
       <Toasts>
@@ -110,6 +115,7 @@ function App() {
         <DbProvider skeleton={<PageSkeleton />}>
           <Header />
           <main id="main">
+            <LoadProblem />
             <Outlet />
           </main>
         </DbProvider>
