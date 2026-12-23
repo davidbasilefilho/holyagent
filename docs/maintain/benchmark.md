@@ -86,6 +86,8 @@ Each session stands for a person who installed and set up their condition on the
 
 The session reports what it loaded at its start. The runner checks that report against the condition: the baseline must show the `frontend-design` skill and nothing named `holyagent`, and the HolyAgent run must show the HolyAgent plugin and no `frontend-design`. A session that breaks this, or reports nothing, is recorded with the exit status `isolation-violation`, is not captured, and stops the round.
 
+The manifest also keeps what the session could reach at its start: its tools, MCP servers, permission mode and sandbox (`loaded.access`). `compare` names each difference between the runs of a round beside the result, because a run that lacked a tool can lose points for that alone. HolyAgent's root starts without `NotebookEdit` by its own definition, so that line is expected. Runs recorded before this was read say nothing, and a round that mixes both says that equal access is unproven.
+
 ### The login, limits and permissions
 
 The session runs on the maintainer's own Claude Code login. `--bare` is never used, as it would stop reading the login, and the benchmark never reads or copies the token. `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are removed from the session's environment, so a key cannot replace the login and bill the API, and so are the cloud markers (see [What a session is given](#what-a-session-is-given)).

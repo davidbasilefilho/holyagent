@@ -111,6 +111,10 @@ const InitEvent = Schema.Struct({
     ),
   ),
   agents: Schema.optionalKey(Schema.Array(Schema.String)),
+  tools: Schema.optionalKey(Schema.Array(Schema.String)),
+  mcp_servers: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String }))),
+  permissionMode: Schema.optionalKey(Schema.String),
+  sandbox_enabled: Schema.optionalKey(Schema.Boolean),
 })
 
 type ReportedPlugin =
@@ -129,6 +133,19 @@ const isBuiltinPlugin = (
   plugin.path === "builtin" &&
   plugin.source !== undefined &&
   plugin.source.endsWith("@builtin")
+
+/** What a session's start says it can reach; nothing when it lists no tools. */
+const accessOf = (init: typeof InitEvent.Type): Pick<Loaded, "access"> =>
+  init.tools === undefined
+    ? {}
+    : {
+        access: {
+          tools: init.tools,
+          mcpServers: (init.mcp_servers ?? []).map((server) => server.name),
+          ...(init.permissionMode === undefined ? {} : { permissionMode: init.permissionMode }),
+          ...(init.sandbox_enabled === undefined ? {} : { sandbox: init.sandbox_enabled }),
+        },
+      }
 
 const ResultEvent = Schema.Struct({
   type: Schema.Literal("result"),
@@ -213,6 +230,7 @@ export const parseSession = (
           .map((plugin) => (typeof plugin === "string" ? plugin : plugin.name)),
         agents: init.value.agents ?? [],
         ...(builtin.length === 0 ? {} : { builtin }),
+        ...accessOf(init.value),
       }
       continue
     }
