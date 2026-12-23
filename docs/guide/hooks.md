@@ -4,15 +4,15 @@ Hooks are small programs that Claude Code runs at fixed moments, such as when a 
 
 You do not set them up. They come with the plugin and need only [Bun](../install/requirements.md) on the `PATH`.
 
-| Hook                                   | When it runs                                                              | What it does                                                  |
-| -------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| [`session-start`](#session-start)      | A session starts, resumes, is cleared or is compacted                     | Tells the agent what work is open                             |
-| [`destructive-git`](#destructive-git)  | Before a `Bash` or `PowerShell` command that mentions Git or a `gh` merge | Asks you before work is discarded or a branch is deleted      |
-| [`stop-reminder`](#stop-reminder)      | The agent stops                                                           | Points out work that is still marked as running               |
-| [`agent-launch`](#agent-launch)        | After the `Agent` tool                                                    | Records which agent took an Assignment                        |
-| [`workflow`](#workflow)                | Before the `Workflow` tool                                                | Skips the permission prompt for a script it has checked       |
-| [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools             | Gives the rules to a session that missed them at its start    |
-| [`cloud-child`](#child-cloud-sessions) | After four cloud-session tools                                            | Remembers child sessions, so the stop reminder waits for them |
+| Hook                                   | When it runs                                                              | What it does                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [`session-start`](#session-start)      | A session starts, resumes, is cleared or is compacted                     | Tells the agent what work is open                                                             |
+| [`destructive-git`](#destructive-git)  | Before a `Bash` or `PowerShell` command that mentions Git or a `gh` merge | Asks you before work is discarded or a branch is deleted ([less in auto mode](#in-auto-mode)) |
+| [`stop-reminder`](#stop-reminder)      | The agent stops                                                           | Points out work that is still marked as running                                               |
+| [`agent-launch`](#agent-launch)        | After the `Agent` tool                                                    | Records which agent took an Assignment                                                        |
+| [`workflow`](#workflow)                | Before the `Workflow` tool                                                | Skips the permission prompt for a script it has checked                                       |
+| [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools             | Gives the rules to a session that missed them at its start                                    |
+| [`cloud-child`](#child-cloud-sessions) | After four cloud-session tools                                            | Remembers child sessions, so the stop reminder waits for them                                 |
 
 Only `destructive-git` stands between a command and its run, and it only asks: your answer decides. The others add context, record something or allow a checked workflow. No hook denies, changes or comments on any other shell command.
 
@@ -114,6 +114,12 @@ Destructive Git: git reset --hard discards uncommitted changes in tracked files.
 ```
 
 The hook never allows or denies by itself. When nobody can answer, as with `claude -p`, Claude Code treats the question as a no. The agent is then told to stop that step rather than look for another way.
+
+### In auto mode
+
+In Claude Code's auto mode, a classifier reviews each command, and a question from a hook would go to you instead of to it. So there the hook asks only about a command that changes a remote: a push that forces or deletes a branch, or `gh pr merge` with `--delete-branch`. The classifier decides on everything that stays on your machine, such as `git reset --hard` or `git stash drop`.
+
+This means that in auto mode, changes you have not committed are protected by the classifier alone. To be asked there too, add a rule such as `Bash(git reset --hard *)` to `permissions.ask` in your settings: [Claude Code asks for those in auto mode as well](https://code.claude.com/docs/en/permissions). Pi asks in every mode.
 
 ### What it asks about
 

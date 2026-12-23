@@ -10,6 +10,8 @@ export const Payload = Schema.Struct({
   session_id: Schema.optionalKey(Schema.String),
   hook_event_name: Schema.optionalKey(Schema.String),
   source: Schema.optionalKey(Schema.String),
+  // Read as it comes, so a host that changes its shape gets the question instead of a failed hook.
+  permission_mode: Schema.optionalKey(Schema.Unknown),
   tool_response: Schema.optionalKey(Schema.Unknown),
   // The Stop fields that tell whether anything still runs. They are read as they come, so a host
   // that changes their shape leaves the stop hook silent instead of failing every other hook.

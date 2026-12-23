@@ -46,13 +46,19 @@ const nameable = (step: DestructiveGit): boolean => !step.elsewhere && step.bran
  * (one recorded after the mark included) or another repository (`git -C`, `GIT_DIR`, an earlier
  * `cd`) is asked about as usual. Branch names are matched whatever remote a push goes to.
  *
+ * With `auto`, a command whose steps only touch this machine is left to the classifier of Claude
+ * Code's auto mode, which a question from here would overrule. One that also changes a remote is
+ * asked about with every step named, since the answer covers the whole command.
+ *
  * @param shell The dialect `command` is written in, `"powershell"` for the PowerShell tool.
+ * @param auto Whether the host reviews each call itself, as Claude Code's auto mode does.
  */
 export const destructiveGitReason = (
   command: string,
   cwd: string,
   env: Readonly<Record<string, string | undefined>>,
   shell: Shell = "bash",
+  auto = false,
 ): Effect.Effect<string | undefined> =>
   Effect.gen(function* () {
     const steps = destructiveGit(command, shell)
@@ -62,6 +68,7 @@ export const destructiveGitReason = (
         handles === undefined || !nameable(step) || !step.branches.every((b) => handles.has(b)),
     )
     if (asked.length === 0) return undefined
+    if (auto && !asked.some(({ remote }) => remote)) return undefined
     const effects = [...new Set(asked.map(({ reason }) => reason))]
     return `Destructive Git: ${effects.join("; ")}. Allow it only if you asked for it.`
   })
@@ -79,7 +86,8 @@ export const destructiveGitReply = (payload: typeof Payload.Type): Effect.Effect
   if (!SHELL_TOOLS.has(payload.tool_name ?? "") || typeof command !== "string")
     return Effect.succeed("")
   const shell = payload.tool_name === "PowerShell" ? "powershell" : "bash"
-  return destructiveGitReason(command, payload.cwd ?? process.cwd(), process.env, shell).pipe(
+  const auto = payload.permission_mode === "auto"
+  return destructiveGitReason(command, payload.cwd ?? process.cwd(), process.env, shell, auto).pipe(
     Effect.map((reason) =>
       reason === undefined
         ? ""

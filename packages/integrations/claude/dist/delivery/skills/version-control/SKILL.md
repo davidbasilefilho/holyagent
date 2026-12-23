@@ -16,7 +16,7 @@ Stage exactly the paths of the change.
 
 - Identity: commits use the configured git identity, which must be the user's own, and the author is never an agent. Check the resolved author with `git var GIT_AUTHOR_IDENT` before committing.
 - Git config: leave it unchanged; if the configured author is missing or belongs to an agent, report the blocker, since a config edit made to pass would defeat the check.
-- Each commit on a branch is atomic (one logical change that builds and passes the gates on its own, generated files included) and a Conventional Commit, so review and bisect stay readable.
+- Each commit on a branch is atomic (one logical change that builds and passes the gates on its own, generated files included) and a Conventional Commit, so review and bisect stay readable. Commit each change when it is ready, before you start the next, since a diff split at the end mixes changes to the same file.
 - Before a commit, read `git status` and the `git diff` of its paths in one call. That one read checks both for unrelated changes, so the commit holds only the intended one, and for secrets (`.env`, keys, tokens), which stay out of history for good; if one is there, ask the user.
 - A failed hook means the commit did not happen: fix the cause, re-stage and run the commit again; `--amend` would rewrite the previous commit instead.
 

@@ -8385,6 +8385,7 @@ var Payload = Struct({
   session_id: optionalKey2(String5),
   hook_event_name: optionalKey2(String5),
   source: optionalKey2(String5),
+  permission_mode: optionalKey2(Unknown2),
   tool_response: optionalKey2(Unknown2),
   stop_hook_active: optionalKey2(Unknown2),
   background_tasks: optionalKey2(Unknown2),

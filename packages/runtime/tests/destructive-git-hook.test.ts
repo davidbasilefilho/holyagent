@@ -57,7 +57,7 @@ const data = (result: Awaited<ReturnType<typeof holy>>): Record<string, unknown>
 }
 
 /** The `destructive-git` hook of the host protocol, with a shell call of `tool` for `command`. */
-const hook = (command: string, tool = "Bash") =>
+const hook = (command: string, tool = "Bash", mode: unknown = "default") =>
   Effect.runPromise(
     run(
       ["hook", "destructive-git"],
@@ -67,6 +67,7 @@ const hook = (command: string, tool = "Bash") =>
           tool_name: tool,
           tool_input: { command },
           cwd: project,
+          permission_mode: mode,
         }),
       ),
       "host",
@@ -74,8 +75,8 @@ const hook = (command: string, tool = "Bash") =>
   )
 
 /** What the hook answered: the permission decision and its reason, or undefined for silence. */
-const asked = async (command: string, tool?: string) => {
-  const result = await hook(command, tool)
+const asked = async (command: string, tool?: string, mode?: unknown) => {
+  const result = await hook(command, tool, mode)
   expect(result.stderr).toBe("")
   expect(result.code).toBe(0)
   if (result.stdout === "") return undefined
@@ -315,6 +316,44 @@ describe("the destructive-git hook asks and never decides", () => {
     await create()
     expect((await asked("git branch -D feat/x"))?.decision).toBe("ask")
   })
+
+  test.each([
+    "git reset --hard",
+    "git clean -fd",
+    "git checkout -- src/a.ts",
+    "git restore src/a.ts",
+    "git switch --discard-changes main",
+    "git stash drop",
+    "git branch -D feat/x",
+    "cd ../app && git reset --hard",
+  ])("in auto mode, %s is left to the host's classifier", async (command) => {
+    expect(await asked(command, "Bash", "auto")).toBeUndefined()
+  })
+
+  test.each([
+    "git push --force origin feat/x",
+    "git push --force-with-lease origin feat/x",
+    "git push origin +feat/x",
+    "git push origin --delete feat/x",
+    "git push origin :feat/x",
+    "bash -c 'git push -f origin feat/x'",
+    "gh pr merge 12 --squash --delete-branch",
+  ])("in auto mode, %s still asks, since it changes the remote", async (command) => {
+    expect((await asked(command, "Bash", "auto"))?.decision).toBe("ask")
+  })
+
+  test("in auto mode, a command that also changes the remote asks about every step", async () => {
+    const answer = await asked("git reset --hard && git push -f origin feat/x", "Bash", "auto")
+    expect(answer?.reason).toContain("git reset --hard discards")
+    expect(answer?.reason).toContain("a forced git push overwrites")
+  })
+
+  test.each(["default", "acceptEdits", "plan", "dontAsk", "bypassPermissions", 1])(
+    "in mode %p, a local step still asks",
+    async (mode) => {
+      expect((await asked("git reset --hard", "Bash", mode))?.decision).toBe("ask")
+    },
+  )
 })
 
 describe("a catch-up drop of the Intent in use", () => {
