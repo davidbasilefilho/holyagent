@@ -647,11 +647,13 @@ const RUN_IDENTIFYING_FIELDS: ReadonlyArray<string> = ["runId", "startedAt", "en
  * A run's `capture.json` as the judge may read it: without the fields that name or date the run
  * (`runId`, `startedAt` and `endedAt`), and with each place the run id was written into a gate's
  * text (a path of the build, say) replaced by the run's label. The gates, pictures and axe scans
- * stay as the capture stored them.
+ * stay as the capture stored them, the video's path only when `video` says the judge gets one.
  */
-export const blindedCapture = (report: CaptureReport, label: string) => {
+export const blindedCapture = (report: CaptureReport, label: string, video = true) => {
   const kept = Object.fromEntries(
-    Object.entries(report).filter(([field]) => !RUN_IDENTIFYING_FIELDS.includes(field)),
+    Object.entries(report).filter(
+      ([field]) => !RUN_IDENTIFYING_FIELDS.includes(field) && (video || field !== "video"),
+    ),
   )
   return `${JSON.stringify(kept, null, 2).replaceAll(report.runId, label)}\n`
 }
@@ -670,8 +672,10 @@ export interface JudgeMaterials {
  * Writes what the judge may read to `<out>/<round>/judge-materials/`: `prompt.md`, the judge prompt
  * of the round's type (what `main.ts prompt --judge` prints), and `materials/<label>/` with each
  * run's `capture.json` as {@link blindedCapture} gives it and its `captures/` folder, so the root
- * copies nothing by hand and no run id or date reaches the judge. The folder is made afresh, so a
- * kit that is started again leaves no file of an older pass.
+ * copies nothing by hand and no run id or date reaches the judge. The videos are given only when
+ * every run has one: a baseline reused from a committed round has none, so a video on the others
+ * alone would tell the judge which sites are the baselines. The folder is made afresh, so a kit
+ * that is started again leaves no file of an older pass.
  */
 export const writeJudgeMaterials = (
   out: string,
@@ -692,21 +696,25 @@ export const writeJudgeMaterials = (
     yield* io(prompt, () => Bun.write(prompt, `${composed.text.trimEnd()}\n`))
     const materials: Array<{ label: string; dir: string }> = []
     const withoutCapture: Array<string> = []
-    for (const { label, run } of labelled) {
-      const dir = join(folder, "materials", label)
+    const stored = yield* Effect.forEach(labelled, ({ label, run }) => {
       const source = join(base, round, run.runId)
+      return readCapture(source).pipe(Effect.map((report) => ({ label, source, report })))
+    })
+    const filmed = stored.every(({ report }) => report?.video !== undefined)
+    for (const { label, source, report } of stored) {
+      const dir = join(folder, "materials", label)
       yield* ensureDirectory(dir)
-      const report = yield* readCapture(source)
       if (report === undefined) withoutCapture.push(label)
       else {
         const file = join(dir, CAPTURE_FILE)
-        yield* io(file, () => Bun.write(file, blindedCapture(report, label)))
+        yield* io(file, () => Bun.write(file, blindedCapture(report, label, filmed)))
       }
       const captures = join(source, "captures")
       if (yield* pathExists(captures))
         yield* io(dir, () =>
           cp(captures, join(dir, "captures"), { recursive: true, filter: copiesPlainly }),
         )
+      if (!filmed && report?.video !== undefined) yield* removePath(join(dir, report.video))
       materials.push({ label, dir })
     }
     return { prompt, materials, withoutCapture } satisfies JudgeMaterials

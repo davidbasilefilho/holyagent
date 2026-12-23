@@ -729,6 +729,23 @@ describe("running the kit", () => {
     expect(kit.lines.filter((line) => /holyagent-web|baseline-web/.test(line))).toEqual([])
   })
 
+  test("gives no site a video when one has none, as a reused baseline does", async () => {
+    const out = await round()
+    const { video: _video, ...reused } = aCapture("baseline-web-r1", "pass")
+    const filmed = aCapture("holyagent-web-r1", "pass")
+    for (const report of [reused, filmed])
+      await put(join(out, "r", report.runId, "capture.json"), JSON.stringify(report))
+    await put(join(out, "r", filmed.runId, filmed.video ?? "missing"), "video")
+    const kit = machine()
+    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
+    await ready(kit)
+    kit.stop()
+    await finished
+    const site = join(out, "r", JUDGE_MATERIALS_DIR, "materials", "B")
+    expect(await Bun.file(join(site, "capture.json")).json()).not.toHaveProperty("video")
+    expect(await Bun.file(join(site, filmed.video ?? "missing")).exists()).toBe(false)
+  })
+
   test("warns about a site with no capture.json and writes the rest of its materials", async () => {
     const out = await round()
     await rm(join(out, "r", "holyagent-web-r1", "capture.json"))

@@ -621,6 +621,9 @@ const writeAgent = (publicDir: string) =>
     catch: () => new ExportFailed({ path: "src/frame/agent.ts", detail: "could not be built" }),
   })
 
+/** How many captures or sites are copied at once: every recorded round is copied each time. */
+const COPIES = 8
+
 /**
  * Writes a bundle as static assets: the four JSON files under `<publicDir>/data` and the capture
  * files under `<publicDir>/captures`, replacing what an earlier export left there.
@@ -648,17 +651,22 @@ export const writeBundle = (bundle: Bundle, rounds: string, publicDir: string) =
         catch: () => new ExportFailed({ path: name, detail: "could not be written" }),
       }),
     )
-    yield* Effect.forEach(bundle.files, ([from, to]) =>
-      Effect.tryPromise({
-        try: async () => {
-          const target = join(publicDir, "captures", to)
-          await mkdir(join(target, ".."), { recursive: true })
-          await copyFile(join(rounds, from), target)
-        },
-        catch: () => new ExportFailed({ path: from, detail: "could not be copied" }),
-      }),
+    yield* Effect.forEach(
+      bundle.files,
+      ([from, to]) =>
+        Effect.tryPromise({
+          try: async () => {
+            const target = join(publicDir, "captures", to)
+            await mkdir(join(target, ".."), { recursive: true })
+            await copyFile(join(rounds, from), target)
+          },
+          catch: () => new ExportFailed({ path: from, detail: "could not be copied" }),
+        }),
+      { concurrency: COPIES },
     )
-    yield* Effect.forEach(bundle.sites, (site) => writeSite(rounds, publicDir, site))
+    yield* Effect.forEach(bundle.sites, (site) => writeSite(rounds, publicDir, site), {
+      concurrency: COPIES,
+    })
     yield* writeAgent(publicDir)
   })
 
