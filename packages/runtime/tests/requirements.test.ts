@@ -82,6 +82,7 @@ describe("requirements tree", () => {
       "R-WEB-CONTEXT-MENU",
       "R-WEB-CONTROL-STATES",
       "R-WEB-DESKTOP-FILL",
+      "R-WEB-DESKTOP-LAYOUT",
       "R-WEB-DESKTOP-WIDTH",
       "R-WEB-DIALOG-FIT",
       "R-WEB-DIRECT-TOGGLE",
