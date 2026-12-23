@@ -625,12 +625,13 @@ Anyone below that is forgotten at once, sessions included, and leaves no row in 
 
 The OAuth app's callback is `https://designbench.holyagent.workers.dev/api/auth/callback/github`. You set no secret for Better Auth: the Worker makes one on its first start and keeps it in D1.
 
-To try it on your machine, in `packages/designbench`:
+To try it on your machine:
 
 ```sh
-bun run build
-bun scripts/deploy.ts migrate-local
+mise run designbench-app:build
+mise run designbench-app:deploy migrate-local
+cd packages/designbench
 bunx wrangler dev --local --config .output/server/wrangler.deploy.json --var DESIGNBENCH_GITHUB_CLIENT_ID:<id> --var DESIGNBENCH_GITHUB_CLIENT_SECRET:<secret> --var DESIGNBENCH_BASE_URL:http://localhost:8787
 ```
 
-The site runs on TanStack Start, Elysia and Drizzle, on Cloudflare Workers and D1. Its data is also kept in your browser, so a later visit opens at once. After a change of the schema in `src/server/schema.ts`, `bunx drizzle-kit generate` writes the migration.
+The site runs on TanStack Start, Elysia and Drizzle, on Cloudflare Workers and D1. Its data is also kept in your browser, so a later visit opens at once. After a change of the schema in `src/server/schema.ts`, `mise run designbench-app:schema` writes the migration.

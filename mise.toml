@@ -163,6 +163,27 @@ run = "bun scripts/update-dependencies.ts --check"
 description = "Run a command of the frontend benchmark, such as `run`, `status`, `judge-kit`, `report`, `export` or `compare` (arguments go to scripts/benchmark/main.ts; docs/maintain/benchmark.md)"
 run = "bun scripts/benchmark/main.ts"
 
+# The results site (packages/designbench). The build first exports the committed rounds the site shows.
+[tasks."designbench-app:build"]
+description = "Build the results site from the committed rounds"
+dir = "packages/designbench"
+run = ["bun scripts/export-data.ts", "bunx --no-install vite build"]
+
+[tasks."designbench-app:dev"]
+description = "Run the results site on this machine and rebuild it as its files change"
+dir = "packages/designbench"
+run = ["bun scripts/export-data.ts", "bunx --no-install vite dev"]
+
+[tasks."designbench-app:deploy"]
+# `deploy` needs the Cloudflare credentials, so only .github/workflows/designbench.yml runs it.
+description = "Run a command of the site's deploy script: `migrate-local` or `deploy`"
+run = "bun packages/designbench/scripts/deploy.ts"
+
+[tasks."designbench-app:schema"]
+description = "Write the migration of a change to the site's schema (packages/designbench/src/server/schema.ts)"
+dir = "packages/designbench"
+run = "bunx --no-install drizzle-kit generate"
+
 [tasks."history:collect"]
 # Reads GitHub with `gh api` and the fetched origin/dev and origin/holyagent/state refs, so it needs network and a signed-in `gh`; not part of verify. The guide is docs/maintain/history-metrics.md.
 description = "Collect a history baseline of merged pull requests into benchmark/history (arguments go to scripts/history/main.ts collect: --since, --cut, --base; docs/maintain/history-metrics.md)"

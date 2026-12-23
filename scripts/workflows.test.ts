@@ -1298,10 +1298,12 @@ describe("designbench.yml", () => {
     expect(build?.environment).toBeUndefined()
     expect(build?.permissions).toEqual({ contents: "read" })
     const section = JSON.stringify(build)
-    expect(section).not.toMatch(/secrets\.|vars\.|CLOUDFLARE|deploy\.ts deploy|wrangler deploy/)
-    expect(build?.steps.some((step) => step.run?.includes("scripts/deploy.ts migrate-local"))).toBe(
-      true,
+    expect(section).not.toMatch(
+      /secrets\.|vars\.|CLOUDFLARE|deploy\.ts deploy|:deploy deploy|wrangler deploy/,
     )
+    expect(
+      build?.steps.some((step) => step.run === "mise run designbench-app:deploy migrate-local"),
+    ).toBe(true)
   })
 
   test("the deploy job uses the holyagent-designbench environment and reads only", () => {
@@ -1319,7 +1321,7 @@ describe("designbench.yml", () => {
     expect(deploy?.env).toBeUndefined()
     const holders = (deploy?.steps ?? []).filter((step) => step.env !== undefined)
     expect(holders).toHaveLength(1)
-    expect(holders[0]?.run).toBe("bun packages/designbench/scripts/deploy.ts deploy")
+    expect(holders[0]?.run).toBe("mise run designbench-app:deploy deploy")
     expect(holders[0]?.env).toEqual({
       CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}",
       CLOUDFLARE_ACCOUNT_ID: "c65d5b9670acafde5a297e144909ce82",

@@ -53,9 +53,9 @@ jobs:
       - name: Test the site
         run: bun test packages/designbench
       - name: Build the site from the committed rounds
-        run: bun run --cwd packages/designbench build
+        run: mise run designbench-app:build
       - name: Apply the migrations to a scratch database
-        run: bun packages/designbench/scripts/deploy.ts migrate-local
+        run: mise run designbench-app:deploy migrate-local
 
   deploy:
     name: Deploy
@@ -84,7 +84,7 @@ jobs:
       - name: Test the site
         run: bun test packages/designbench
       - name: Build the site from the committed rounds
-        run: bun run --cwd packages/designbench build
+        run: mise run designbench-app:build
       - name: Deploy
         # Only this step sees the credentials. The GitHub pair is optional: while either half is
         # missing the Worker deploys without it, sign-in stays off and every write is refused.
@@ -93,4 +93,4 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: c65d5b9670acafde5a297e144909ce82
           DESIGNBENCH_GITHUB_CLIENT_ID: ${{ vars.DESIGNBENCH_GITHUB_CLIENT_ID }}
           DESIGNBENCH_GITHUB_CLIENT_SECRET: ${{ secrets.DESIGNBENCH_GITHUB_CLIENT_SECRET }}
-        run: bun packages/designbench/scripts/deploy.ts deploy
+        run: mise run designbench-app:deploy deploy

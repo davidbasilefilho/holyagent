@@ -5,11 +5,8 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "build": "bun scripts/export-data.ts && vite build",
-    "db:generate": "drizzle-kit generate",
-    "dev": "bun scripts/export-data.ts && vite dev",
-    "export": "bun scripts/export-data.ts",
-    "preview": "wrangler dev"
+    "build": "mise run designbench-app:build",
+    "dev": "mise run designbench-app:dev"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",
