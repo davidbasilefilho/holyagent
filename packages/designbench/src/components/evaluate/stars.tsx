@@ -17,9 +17,6 @@ export const starWords = (stars: number): string => {
   return `${number} ${stars === 1 ? "star" : "stars"}`
 }
 
-/** A point of the rubric's scale in words, as a legend reads it: `5 stars`, `2½ stars`, `0 stars`. */
-export const scaleWords = (stars: number): string => (stars === 0 ? "0 stars" : starWords(stars))
-
 /** The icon of one star at a value: full, half or empty. */
 function Star({
   at,

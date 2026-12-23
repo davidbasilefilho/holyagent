@@ -349,3 +349,38 @@ from the video (named `v<n>_<mm>m<ss>_<topic>.png`). The frames are not publishe
 - [22:59] Takeaway: with agents happy to take long, hairy tasks, not using them for bold goals is a waste. Asks viewers whether they push models beyond routine tickets.
 
 ---
+
+## 7. Opus is back on top?
+
+- URL: https://www.youtube.com/watch?v=ezKv7ToxU60
+- Channel: Theo - t3.gg
+- Length: 41:46
+- Uploaded: 2026-12-21 (US Pacific)
+- Sponsor: CodeRabbit (2:08 to 3:35)
+- Transcript: automatic, read complete on 2026-12-23; the screen was read from 23 stills, not from the running video
+- He had early access to Opus 5.6. Everything below is his opinion or his own measurement, not checked here.
+
+### Notes
+
+- [0:00] Disliked Opus 5.6 at first, then found how to use it. Verdict: Anthropic caught up, and it is the best general model if you can pick only one.
+- [4:12] On Artificial Analysis data Opus 5.6 leads. At xhigh it costs about the same as GPT-6.3 Astra xhigh and scores higher, and it beats the best Fable run for less than the cheapest one. Sonnet 5.6 is a little expensive for what it is. Both use many tokens.
+- [7:08] CursorBench differs: Astra high beats every Opus effort except max, and max is too expensive.
+- [7:59] Feels very slow next to Astra: more tokens per result, slower between steps, and a poor sense of how long background commands take. Better than 5.5 at time estimates, above all with a deadline.
+- [8:49] Better vision. It cannot process audio, so it asks Astra about the timing of the videos it edits.
+- [10:27] Design: uses vertical space as an experience, with effects driven by scroll. With the design skill on, the output varies much more and has small interactions. More creative than other models; Astra is slightly more refined. He gets good results from the two iterating on each other.
+- [12:00] Checks its own work more, so it is a clearly better reviewer, still less thorough than Astra.
+- [12:47]–[15:06] Main complaint: how it reports. Replies lack context and do not say what it did, what it found, why it matters and what comes next. Astra and Gemini Neon did so by default on the same prompt.
+- [15:06] It fills pages, apps and code with needless copy.
+- [16:10] Performance work is now ahead of Neon. His TypeScript compiler in Rust got about 4.5x faster and about 4x smaller. It ported that compiler, then V8, to Rattle, a new Anthropic language.
+- [18:10] An audit of T3 Code for 10x wins, run as a swarm: 27 of 36 PRs merged.
+- [20:35] A loop with the exit bar "would do well on Steam" ran four days unattended, because the model never judged the bar met. It missed that the game ran at 3 FPS in the cloud environment.
+- [21:22] It patched a build without its source for a long time before saying it had no source.
+- [22:14] With many subagents it lost track of what to tell him: it said it would send a URL and never did.
+- [23:46] Turning point: he deleted most of his CLAUDE.md (tone rules, coding preferences, subagent use, interface preferences, computer use) and kept a short part on who he is and how he likes PRs. The work got much better. He does not know which lines caused the problem, and urges people with a long CLAUDE.md to do the same.
+- [25:16]–[34:17] The game Slopwater: about 20 short prompts after the unattended run, in browser and Unreal versions, sound included. One creature closely resembles the game Keeper, which he puts down to training data.
+- [34:17] Against Astra in 3D: better sound, slightly better animation and variety; more small mistakes (missing textures, invisible walls) and very poor human figures. Suggests Opus to orchestrate and Astra to implement.
+- [35:52] In a benchmark, Opus 5.6 ran with only read and search while the 5.5 runs had a shell, which cost it over 10% of the score. It said so late, in the middle of a paragraph.
+- [36:33] Avoid max. He mostly uses high, sometimes xhigh.
+- [37:22] Very poor at copy; do not let it write product text.
+- [38:15] Goes further than Astra on hard work, stays focused and solves performance problems the others cannot. Communication is a slight step back from 5.5.
+- [40:32] His default becomes Opus 5.6 high.
