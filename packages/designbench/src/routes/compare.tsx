@@ -110,7 +110,8 @@ function ComparePage() {
         lead="Pick one round to see it against the round before it, or several to follow them in order."
         actions={<HideInvalid />}
       />
-      <div className="sticky top-14 z-20 -mx-4 flex flex-col gap-2 bg-bg/90 px-4 py-3 backdrop-blur-md sm:-mx-8 sm:px-8">
+      {/* Fixed only where it stays a few lines tall: on a phone the rounds fill the screen. */}
+      <div className="top-14 z-20 -mx-4 flex flex-col gap-2 bg-bg/90 px-4 py-3 sm:-mx-8 sm:px-8 lg:sticky lg:backdrop-blur-md">
         {ready ? (
           <RoundPicker
             rounds={shown}
