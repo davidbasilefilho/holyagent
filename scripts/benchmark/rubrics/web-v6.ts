@@ -5,11 +5,11 @@ import type { RubricGroup, TypeCriterion } from "../types/contract.ts"
  * runs' means were the same, and the two that parted come from a phone view that stacks the whole
  * tool into one long page and from actions that read as plain links away from their item. `web-v6`
  * adds both, with the weight of a selected tab against the main action, a palette too small to tell
- * kinds apart, icons nobody can name and movement with no spring. The scale, the groups, the 15
- * criterion ids and the Layout note's sparseness stay as web-v5 has them. A new version and not an
- * edit, so the rounds judged on web-v5 keep their scores and their prompt hash. The judge prompt
- * (`prompts/judge-web-v8.md`) embeds {@link renderWebV6GroupRubric} verbatim and its hash is pinned
- * in `types/web/spec.ts`.
+ * kinds apart, icons nobody can name and movement with no spring. A short band under a screen that
+ * is otherwise full costs little, since a person rated such a page 800. The scale, the groups and
+ * the 15 criterion ids stay as web-v5 has them. A new version and not an edit, so the rounds judged
+ * on web-v5 keep their scores and their prompt hash. The judge prompt (`prompts/judge-web-v8.md`)
+ * embeds {@link renderWebV6GroupRubric} verbatim and its hash is pinned in `types/web/spec.ts`.
  */
 import { renderGroupRubric } from "./by-group.ts"
 import type { Criterion } from "./web-v1.ts"
@@ -26,6 +26,11 @@ const REWORDED: Readonly<Record<string, Criterion["anchors"]>> = {
     500: "controls are present, but some are under 24 px, clipped, or lost on short or overlapping items, or an item's actions sit away from it or read as plain text and not as buttons",
     1000: "every control is at least 24 px (44 px on touch), looks like what it is, sits next to what it acts on, and is never lost on small or overlapping items",
   },
+  density: {
+    0: "an unreadable crush, an empty page, or a page so sparse that one desktop screen holds a handful of items between tall gaps (Layout then scores 100 to 300)",
+    500: "readable, but titles are truncated, a region is dead, or rows and sections sit a little far apart for their size",
+    1000: "one desktop screen at 1280 px shows much of the task, the space between and around items is small against their size, nothing is truncated needlessly, and the content fills the screen but for a short band",
+  },
   responsiveness: {
     0: "unusable at a width",
     500: "usable at all three widths, but one has a real defect (30% of the viewport covered, an overflow, or a phone view that stacks every part into one long page, so the parts a person moves between are screens apart or what matters most is no longer first)",
@@ -39,10 +44,16 @@ export const CRITERIA_V6: ReadonlyArray<TypeCriterion> = CRITERIA_V5.map((criter
   return anchors === undefined ? criterion : { ...criterion, anchors }
 })
 
+/** The Layout note's words on an empty band, as web-v5 has them and as web-v6 does. */
+const BAND_V5 =
+  "and an empty band below the content when the page is shorter than the viewport are sparseness."
+const BAND =
+  "and an empty band of a quarter of the viewport or more below the content are sparseness. A shorter band under a screen that is otherwise full of the task is a minor point of about 50 and leads no comparison."
+
 /** What a group's judge checks beyond its criteria's anchors: web-v5's notes and one more each. */
 const GROUP_NOTES: Readonly<Record<string, string>> = {
   look: `${GROUP_NOTES_V5["look"]} The strongest contrast on a screen belongs to its main action or its focal point: a selected tab or another secondary control that outshines it is a defect. So is a palette with too few colours to tell the kinds of item apart, and an icon or a drawing whose meaning a person cannot name and nothing on the page says.`,
-  arrangement: `${GROUP_NOTES_V5["arrangement"]} Look at the actions of a selected item: beside bare icons and words that read as links, the run that draws them as buttons near their item is better.`,
+  arrangement: `${GROUP_NOTES_V5["arrangement"]?.replace(BAND_V5, BAND)} Look at the actions of a selected item: beside bare icons and words that read as links, the run that draws them as buttons near their item is better.`,
   adapts:
     "At 375 px, count the screens a person scrolls to go from one main part (the timeline, the waiting tasks, the timer, the selected task) to another. A phone view that keeps each part a tap away, with tabs or another control that suits the design, is better than one that stacks them all: one long page of three screens or more is a defect of about 150 to 250, and a live timer or a main action left at its end is another. Weigh this above target sizes a few pixels short.",
   feel: `${GROUP_NOTES_V5["feel"]} Watch how things settle: a sheet, a dropped task, a moving indicator. Movement with a natural, springy settle that suits the element is better than a flat fade or a linear slide, and motion with no life in it does not score 1000. A dialog that changes size as it starts to close is a defect.`,
