@@ -21,6 +21,7 @@ The tag after each rule names where it comes from: a MiniMax page (the Anthropic
 - Keep the system prompt to a role, a workflow and quality boundaries, and leave argument details to the tool description and schema: a long prompt that repeats tool behavior dilutes the rules that matter. (house)
 - Assign the role in the system message. (house)
 - Write the workflow as numbered steps, so each step can be followed and checked. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result. (house; UH)
+- When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case. Judge from what your context already holds, and read again only text that is no longer there.
 - Add a constraint when a format, compliance or audience need appears, not ahead of it. (house)
 - Put situation-specific rules in a skill that loads when the situation arises, and leave them out of the always-on prompt. (house)
 - Separate instructions, context and inputs with consistent headings, lists or tags, and put long inputs before the question. (house)

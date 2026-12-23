@@ -1,0 +1,355 @@
+/* The structure of the dialog. A vision sets its look with custom properties: --ink, --soft (quiet
+   text), --panel, --field, --line, --control-line, --accent, --on-accent, --alert, --radius and
+   --radius-field, and the motion with --enter and --enter-from. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  min-height: 0;
+  background: var(--scrim);
+  transition: opacity var(--enter, 180ms ease-out);
+}
+
+.popup {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 41;
+  width: min(460px, calc(100vw - 32px));
+  min-height: 0;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 28px;
+  border: var(--border, 1px solid var(--line));
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity var(--enter, 180ms ease-out),
+    transform var(--enter, 180ms ease-out);
+}
+
+.popup:focus-visible {
+  outline: none;
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -50%) var(--enter-from, scale(0.98));
+}
+
+.title {
+  margin: 0 0 24px;
+  font: var(--dialog-title);
+}
+
+.form,
+.field {
+  display: flex;
+  flex-direction: column;
+}
+
+.form {
+  gap: 20px;
+}
+
+.field {
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.label {
+  padding: 0;
+  font-size: 14px;
+  font-weight: var(--strong, 600);
+}
+
+.input,
+.number,
+.trigger {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  border: var(--field-border, 1px solid var(--control-line));
+  border-radius: var(--radius-field);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.input {
+  padding: 0 12px;
+}
+
+.input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+.input[data-invalid],
+.trigger[data-invalid] {
+  border-color: var(--alert);
+}
+
+.error {
+  padding: 8px 12px;
+  border-radius: var(--radius-field);
+  background: color-mix(in srgb, var(--alert) 12%, var(--panel));
+  color: var(--alert);
+  font-size: 14px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 12px;
+  border: var(--field-border, 1px solid var(--control-line));
+  border-radius: var(--radius-choice, var(--radius-field));
+  background: var(--field);
+  cursor: pointer;
+  user-select: none;
+}
+
+.choice:hover {
+  background: var(--hover);
+}
+
+.choice:has([data-checked]) {
+  background: var(--chosen);
+  box-shadow: inset 0 0 0 1px var(--control-line);
+}
+
+.radio {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-switch, 50%);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: inherit;
+  background: var(--ink);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  align-items: start;
+  gap: 16px;
+}
+
+.number {
+  display: flex;
+  overflow: hidden;
+}
+
+.step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.step:hover {
+  background: var(--hover);
+}
+
+.step:focus-visible {
+  outline-offset: -3px;
+}
+
+.step[data-disabled] {
+  opacity: 0.4;
+}
+
+.step svg,
+.trigger svg,
+.item svg {
+  width: 18px;
+  height: 18px;
+}
+
+.count {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.count:focus-visible {
+  outline-offset: -3px;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trigger:hover {
+  background: var(--hover);
+}
+
+.trigger > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trigger > :last-child {
+  display: flex;
+}
+
+.positioner {
+  z-index: 50;
+  min-height: 0;
+  background: none;
+}
+
+.menu {
+  overflow: hidden;
+  min-width: var(--anchor-width);
+  border: var(--border, 1px solid var(--line));
+  border-radius: var(--radius-field);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--enter, 120ms ease-out),
+    transform var(--enter, 120ms ease-out);
+}
+
+.menu:focus-visible {
+  outline: none;
+}
+
+.menu[data-starting-style],
+.menu[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.list {
+  overflow-y: auto;
+  max-height: min(280px, var(--available-height));
+  padding: 6px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: calc(var(--radius-field) - 4px);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.item[data-highlighted] {
+  outline: none;
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.item > :last-child {
+  display: flex;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.cancel,
+.save {
+  min-height: 44px;
+  padding: 0 20px;
+  border: var(--field-border, 1px solid var(--control-line));
+  border-radius: var(--radius-button, var(--radius-field));
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--strong, 600);
+  cursor: pointer;
+}
+
+.cancel:hover {
+  background: var(--hover);
+}
+
+.save {
+  border-color: var(--save-line, var(--accent));
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.save:hover {
+  background: var(--accent-hover);
+}
+
+.cancel:active,
+.save:active {
+  transform: translateY(1px);
+}
+
+@media (max-width: 440px) {
+  .popup {
+    padding: 20px;
+  }
+
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .popup,
+  .menu {
+    transition: none;
+  }
+}

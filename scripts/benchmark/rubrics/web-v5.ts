@@ -47,7 +47,7 @@ export const CRITERIA_V5: ReadonlyArray<TypeCriterion> = CRITERIA_V3.map((criter
 })
 
 /** What a group's judge checks beyond its criteria's anchors, printed under the group's heading. */
-const GROUP_NOTES: Readonly<Record<string, string>> = {
+export const GROUP_NOTES_V5: Readonly<Record<string, string>> = {
   look: "Score the quality and character of the design system, not its consistency alone. A system that is consistent but lifeless (a default palette, type with no point of view, nothing a person would remember) stays at 500 or below on design-system and pulls Look down. A colour used outside the vision's one set (a different red, blue or accent in one dialog, band or button) is a defect on the vision.",
   arrangement:
     "Judge Layout by content density, on the desktop screen at 1280 px wide (open each vision unscrolled at 1280 by 900): how much of the task one screen shows, and the space between and around items against their size. Tall gaps between rows or sections, oversized padding that leaves a screen holding a handful of items, and an empty band below the content when the page is shorter than the viewport are sparseness. Sparseness scores Layout 100 to 300, however well the parts are aligned, spaced and ranked, and neither the vision's brief nor its theme (a book column, a calm page, a poster) excuses it, since a person judges the UI and not the brief. An empty area beside a dense, well-filled panel is a minor point of about 50 to 100, not a cap, and so is space that is empty only at 1440 by 900, the second check. A Layout with no sparseness and no visible defect scores 900 to 1000.",
@@ -61,7 +61,7 @@ export const renderWebV5GroupRubric = (groups: ReadonlyArray<RubricGroup>) =>
       version: WEB_RUBRIC_V5,
       scaleAnchors: SCALE_ANCHORS_V4,
       criteria: CRITERIA_V5,
-      groupNotes: GROUP_NOTES,
+      groupNotes: GROUP_NOTES_V5,
       defectGuide: SCALE_GUIDE_V4,
     },
     groups,
