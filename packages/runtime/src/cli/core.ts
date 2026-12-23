@@ -317,14 +317,14 @@ export const coreCommand = (name: string) => (call: Call) =>
         if ((agent !== undefined) === failed)
           return yield* new Usage({
             message: "Give exactly one of --agent and --failed",
-            hint: "Usage: holyagent assignment record <id> (--agent <agentId> | --failed)",
+            hint: "Usage: holyagent-cli assignment record <id> (--agent <agentId> | --failed)",
           })
         const type = stringFlag(call.args, "type")
         const rawEffort = stringFlag(call.args, "effort")
         if (agent === undefined && (type !== undefined || rawEffort !== undefined))
           return yield* new Usage({
             message: "--type and --effort go with --agent",
-            hint: "Usage: holyagent assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)",
+            hint: "Usage: holyagent-cli assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)",
           })
         const effort =
           rawEffort === undefined
@@ -512,7 +512,7 @@ export const coreCommand = (name: string) => (call: Call) =>
             () =>
               new Usage({
                 message: `"${given}" is not a state mode`,
-                hint: "Usage: holyagent state mode [branch|work|local]",
+                hint: "Usage: holyagent-cli state mode [branch|work|local]",
               }),
           ),
         )
@@ -565,7 +565,7 @@ export const coreCommand = (name: string) => (call: Call) =>
           ...result.counts,
           reloaded: result.reloaded,
           mentions: result.mentions,
-          next: `Nothing was deleted; the records are written where the state mode keeps them (on the state branch in the branch mode, committed there; in the work tree otherwise, where the work mode commits them with the work and the local mode keeps them out of git). Check the result with \`holyagent intent list\`, point the files under mentions at .holyagent/, then delete ${folders.join(" and ")} (the root does it)`,
+          next: `Nothing was deleted; the records are written where the state mode keeps them (on the state branch in the branch mode, committed there; in the work tree otherwise, where the work mode commits them with the work and the local mode keeps them out of git). Check the result with \`holyagent-cli intent list\`, point the files under mentions at .holyagent/, then delete ${folders.join(" and ")} (the root does it)`,
         })
       }
       default:

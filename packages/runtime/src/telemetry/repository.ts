@@ -1509,7 +1509,7 @@ const pullRequest = (
       "-f",
       `base=${BRANCH}`,
       "-f",
-      "body=HolyAgent telemetry records from one machine, proposed by `holyagent telemetry sync` because the protected main branch refused a direct push. Different machines write different folders below events/, so their pull requests do not conflict. The harnesses of one machine (Claude Code, Pi, Codex) share its folder and each keeps its own branch, so after you merge one of those pull requests, the others may show a conflict on the same day file; leave them, because the next sync of each harness merges main and brings its branch up to date.",
+      "body=HolyAgent telemetry records from one machine, proposed by `holyagent-cli telemetry sync` because the protected main branch refused a direct push. Different machines write different folders below events/, so their pull requests do not conflict. The harnesses of one machine (Claude Code, Pi, Codex) share its folder and each keeps its own branch, so after you merge one of those pull requests, the others may show a conflict on the same day file; leave them, because the next sync of each harness merges main and brings its branch up to date.",
     ])
     const page = created.code === 0 ? Option.getOrUndefined(decodePull(created.stdout)) : undefined
     if (page !== undefined && PULL_PAGE.test(page.html_url)) return { pullRequest: page.html_url }

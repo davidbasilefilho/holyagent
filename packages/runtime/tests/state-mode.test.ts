@@ -83,7 +83,7 @@ describe("the state mode command", () => {
 
     const unknown = await holy(dir, ["state", "mode", "everywhere"])
     expect(unknown.code).toBe(2)
-    expect(unknown.stderr).toContain("holyagent state mode [branch|work|local]")
+    expect(unknown.stderr).toContain("holyagent-cli state mode [branch|work|local]")
     const outside = await holy(await scratch(), ["state", "mode"])
     expect(outside.code).toBe(4)
     expect(outside.stderr).toContain("not a git repository")

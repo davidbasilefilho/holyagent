@@ -91,7 +91,7 @@ var SYNC = {
   ask: "Sync the records with the remote in the background (a job on this machine, every 30 minutes by default)?",
   answers: [
     "Yes, sync in the background (recommended): --telemetry-autosync true",
-    "No, only when the user runs `holyagent telemetry sync`: --telemetry-autosync false"
+    "No, only when the user runs `holyagent-cli telemetry sync`: --telemetry-autosync false"
   ]
 };
 var telemetryItem = (found, cloud) => {

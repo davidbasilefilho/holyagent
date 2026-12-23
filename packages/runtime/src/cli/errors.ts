@@ -66,6 +66,7 @@ const USAGE_ERRORS = new Set([
   "Usage",
   "StdinMissing",
   "NoActiveIntent",
+  "NoReopenTarget",
   "InvalidDraft",
   "InvalidPath",
   "MissingOwnership",
@@ -107,51 +108,54 @@ const REFUSED_ERRORS = new Set([
 ])
 
 const insufficientAcceptanceHint = (words: HostWords, id: string) =>
-  `Nothing was recorded. Get the missing support for the report, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`
+  `Nothing was recorded. Get the missing support for the report, then run \`holyagent-cli assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent-cli assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`
 
 const HINTS: Readonly<Record<string, string>> = {
   StdinMissing:
     "Give the input as --input '<json>' or pipe it in, for example: echo '...' | holyagent <command>; see --help.",
   NoActiveIntent:
-    "Pick one with `holyagent intent use <id>`, or start one with `holyagent intent create`.",
+    "Pick one with `holyagent-cli intent use <id>`, or start one with `holyagent-cli intent create`.",
   InvalidDraft:
     "Send JSON in the shape `holyagent <command> --help` shows; unknown fields are refused.",
   InvalidPath: "Use relative portable paths such as packages/runtime/src.",
   MissingOwnership:
     "Give a writing role task an ownershipPaths entry or operationalResources entry.",
-  UnknownRecord: "List ids with `holyagent intent list` or `holyagent assignment list --all`.",
+  UnknownRecord:
+    "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`.",
   DuplicateRecord: "Retry the command; ids are generated.",
   StaleRevision:
-    "Reread with `holyagent intent show`, reassess the work at the live revision, then retry.",
-  IntentClosed: "Reopen it with `holyagent intent reopen <id>`, or use an open Intent.",
+    "Reread with `holyagent-cli intent show`, reassess the work at the live revision, then retry.",
+  NoReopenTarget:
+    "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
+  IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",
   IntentHasOpenWork:
     "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
   InvalidTransition:
-    "Check the state with `holyagent assignment show <id>` and use the command that fits it.",
+    "Check the state with `holyagent-cli assignment show <id>` and use the command that fits it.",
   DirectStartRefused:
-    "Dispatch it to a specialist with `holyagent assignment dispatch <id>`; direct work is for the root's own writing.",
+    "Dispatch it to a specialist with `holyagent-cli assignment dispatch <id>`; direct work is for the root's own writing.",
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
   OverBudget:
     "The Assignment is still Ready. Wait for what the message names, then dispatch it again; a session on any machine can resume it.",
   DependencyNotAccepted:
-    "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
+    "Close and accept the dependency first (`holyagent-cli assignment accept <id>`), then dispatch.",
   UnknownCriterion:
-    "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
+    "List the goal criterion ids with `holyagent-cli intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy:
     "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
   ShipRequired:
     "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
   CriterionLocked:
-    "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
+    "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
   CriteriaChangeNotMaterial:
-    "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
+    "Run the same `holyagent-cli intent update` again with --material; it moves the revision and clears the baseline.",
   BaselineAlreadyRecorded:
-    "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
+    "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one.",
   NoGoalCriteria:
-    "Give the Intent goal criteria first, with `holyagent intent update --criterion <text> --material`.",
+    "Give the Intent goal criteria first, with `holyagent-cli intent update --criterion <text> --material`.",
   SpecialistMismatch: "Record the agent that was actually launched, or dispatch again.",
   SpecialistNotRecorded:
-    "Run `holyagent assignment record <id> --agent <agentId>` first, or close with another outcome.",
+    "Run `holyagent-cli assignment record <id> --agent <agentId>` first, or close with another outcome.",
   MigrationRefused:
     "Run `holyagent-cli migrate --dry-run` to see everything that blocks it. Settle a Running legacy Assignment with the legacy tool first; the command never overwrites an existing .holyagent record.",
   NothingToMigrate:

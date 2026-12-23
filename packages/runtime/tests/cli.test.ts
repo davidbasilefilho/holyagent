@@ -469,10 +469,10 @@ describe("report and prompt", () => {
     expect(refused.code).toBe(3)
     expect(refused.stderr).toContain("error: InsufficientAcceptance:")
     expect(refused.stderr).toContain(
-      `holyagent assignment close ${id} --outcome success --accept <rationale>`,
+      `holyagent-cli assignment close ${id} --outcome success --accept <rationale>`,
     )
     expect(refused.stderr).toContain(
-      `holyagent assignment accept ${id} --rationale <text> --report`,
+      `holyagent-cli assignment accept ${id} --rationale <text> --report`,
     )
     expect(refused.stderr).toContain("report on stdin")
     expect(refused.stderr).toContain('evidence label "tests"')

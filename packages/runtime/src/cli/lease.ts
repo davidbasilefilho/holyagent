@@ -138,7 +138,7 @@ const leaseRun: Command = {
       if (argv.length === 0)
         return yield* new Usage({
           message: "lease run needs a command to run",
-          hint: "Usage: holyagent lease run -- <command> [arguments…]",
+          hint: "Usage: holyagent-cli lease run -- <command> [arguments…]",
         })
       const waited: Array<string> = []
       // Said at once on stderr on every surface, so a caller watching a long wait sees why it waits;

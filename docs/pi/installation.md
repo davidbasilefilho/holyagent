@@ -14,7 +14,7 @@ holyagent doctor --scope user
 
 `holyagent` is a public npm package. Setup registers the installed package with Pi, then has Pi install a package for each feature you turned on. After that you start Pi as usual, or T3 Code starts it for you through `pi --mode rpc` ([t3-code.md](t3-code.md)).
 
-- **The npm package is what you install.** The repository also tags its releases, but a tag is for reading the source. Installing one with `pi install git:...` fails today: Pi runs `npm install` in the checkout, and npm refuses the `workspace:` ranges in it.
+- **The npm package is what you install.** `pi install git:github.com/davidbasilefilho/holyagent@<tag>` works too, for a version that is not on npm. It is slower and takes much more disk, because Pi runs `npm install` in the checkout, which brings in the tools used to develop HolyAgent.
 - **It ships built JavaScript.** The build is `packages/integrations/pi/dist/` ([extensions.md](extensions.md#the-holyagent-package), [development.md](../maintain/development.md#the-generated-pi-package)).
 - **Its only dependencies draw the setup screen.** The feature packages are not among them. Setup installs those from your [configuration](configuration.md#holyagent-configjson).
 

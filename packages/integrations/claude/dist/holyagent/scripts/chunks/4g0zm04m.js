@@ -155,7 +155,10 @@ var DESCRIPTIONS = [
     "This integration's own value of telemetry.autosync; unset inherits the shared one"
   ],
   ["vcs.allowWords", "Phrases of the commit and PR text check that this project uses legitimately"],
-  ["vcs.stateMode", "Where the project keeps its state: branch, work or local"],
+  [
+    "vcs.stateMode",
+    "Where the project keeps its state: branch, work or local. Read from the default branch; `holyagent-cli state mode` shows and sets the mode in use"
+  ],
   ["vcs.stateBranch", "The state branch's name, used in branch mode"],
   [
     "intents.requireShip",
@@ -330,9 +333,18 @@ var requireSetting = (path) => {
     })()
   }));
 };
+var STATE_COMMANDS = {
+  "vcs.stateMode": "holyagent-cli state mode",
+  "vcs.stateBranch": "holyagent-cli state branch"
+};
 var refuseIgnored = (key, scope, value, user, userPath) => {
-  if (scope === "user")
-    return void_;
+  if (scope === "user") {
+    const command = STATE_COMMANDS[key.path];
+    return command === undefined || value === undefined ? void_ : fail3(new SettingRefused({
+      message: `${key.path} is not read from the user's config, so a value there would be ignored`,
+      hint: `Run \`${command} <value>\` for your own choice in this project, or add --project to set it for everyone who works on it.`
+    }));
+  }
   if (key.userOnly)
     return fail3(new SettingRefused({
       message: `${key.path} is read from the user's config alone, so a value in the project file would be ignored`,

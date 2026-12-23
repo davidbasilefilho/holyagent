@@ -201,7 +201,7 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
           ? shown
           : {
               ...shown,
-              hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (a job on this machine, every 30 minutes unless telemetry.syncInterval says otherwise), run \`${AUTOSYNC_COMMAND}\`: the next session start registers the job, or \`holyagent setup\` does now.`,
+              hint: `Records are shared only when you run \`holyagent-cli telemetry sync\`. To share them in the background (a job on this machine, every 30 minutes unless telemetry.syncInterval says otherwise), run \`${AUTOSYNC_COMMAND}\`: the next session start registers the job, or \`holyagent setup\` does now.`,
             }
       }),
   },

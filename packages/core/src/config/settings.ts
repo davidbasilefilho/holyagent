@@ -203,7 +203,10 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
     "This integration's own value of telemetry.autosync; unset inherits the shared one",
   ],
   ["vcs.allowWords", "Phrases of the commit and PR text check that this project uses legitimately"],
-  ["vcs.stateMode", "Where the project keeps its state: branch, work or local"],
+  [
+    "vcs.stateMode",
+    "Where the project keeps its state: branch, work or local. Read from the default branch; `holyagent-cli state mode` shows and sets the mode in use",
+  ],
   ["vcs.stateBranch", "The state branch's name, used in branch mode"],
   [
     "intents.requireShip",
@@ -531,10 +534,18 @@ export const requireSetting = (path: string) => {
 /** The scope a change is written to: the user's file, or the project's. */
 export type SettingScope = "user" | "project"
 
+/** The command that sets, for one user, a setting the user's config file cannot hold. */
+const STATE_COMMANDS: Readonly<Record<string, string>> = {
+  "vcs.stateMode": "holyagent-cli state mode",
+  "vcs.stateBranch": "holyagent-cli state branch",
+}
+
 /**
  * Refuses a change that the loader would ignore, naming what to do instead: a project file's value
  * for a setting only the user decides, and a project file's attempt to turn on a setting the user
- * file switched off for good. Nothing is checked at user scope.
+ * file switched off for good. At user scope only the two settings of where state goes are refused,
+ * since `state/settings.ts` reads them from the project's file and the git config alone; an unset
+ * (`value` undefined) still clears one written before.
  */
 export const refuseIgnored = (
   key: SettingKey,
@@ -543,7 +554,17 @@ export const refuseIgnored = (
   user: unknown,
   userPath: string,
 ) => {
-  if (scope === "user") return Effect.void
+  if (scope === "user") {
+    const command = STATE_COMMANDS[key.path]
+    return command === undefined || value === undefined
+      ? Effect.void
+      : Effect.fail(
+          new SettingRefused({
+            message: `${key.path} is not read from the user's config, so a value there would be ignored`,
+            hint: `Run \`${command} <value>\` for your own choice in this project, or add --project to set it for everyone who works on it.`,
+          }),
+        )
+  }
   if (key.userOnly)
     return Effect.fail(
       new SettingRefused({

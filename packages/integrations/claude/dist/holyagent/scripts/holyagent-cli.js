@@ -35,6 +35,7 @@ import {
 import {
   INTEGRATIONS2,
   compareShip,
+  UnknownRecord,
   InvalidDraft,
   decodeInput,
   Text,
@@ -167,7 +168,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/smd1n9qr.js";
+} from "./chunks/wv8zkm5b.js";
 import {
   pathProblem,
   toPosix
@@ -228,6 +229,7 @@ import {
   version
 } from "./chunks/rhb15p5y.js";
 import {
+  is,
   decodeUnknownEffect,
   decodeUnknownOption,
   encodeSync,
@@ -545,7 +547,7 @@ var VCS_COMMANDS = [
     usage: COMMIT_USAGE,
     summary: "Commit the named paths with the configured Git identity and record the commit on the active Intent",
     notes: [
-      "state mode (holyagent state mode; with none chosen it is local): in branch, Intent state is committed on the state branch as it changes and a path under .holyagent/ is refused; in local it is in no commit and such a path is refused; in work the changed state files (not config.json unless named) are staged with the named paths; .holyagent/config.json, the project's settings, may be named in every mode",
+      "state mode (holyagent-cli state mode; with none chosen it is local): in branch, Intent state is committed on the state branch as it changes and a path under .holyagent/ is refused; in local it is in no commit and such a path is refused; in work the changed state files (not config.json unless named) are staged with the named paths; .holyagent/config.json, the project's settings, may be named in every mode",
       "a notice field appears when the commit carries a change of stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide",
       "the message is cleaned of agent attribution and refused when it talks about the user or the agent; an identity that is exactly an agent's own (the email noreply@anthropic.com or noreply@openai.com, or the name Claude, Claude Code or Codex) is refused; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) it is the author that is checked, and the committer is left as the platform set it",
       "Git runs the repository's commit-msg hook when configured"
@@ -1670,14 +1672,14 @@ var coreCommand = (name) => (call) => gen(function* () {
       if (agent !== undefined === failed)
         return yield* new Usage({
           message: "Give exactly one of --agent and --failed",
-          hint: "Usage: holyagent assignment record <id> (--agent <agentId> | --failed)"
+          hint: "Usage: holyagent-cli assignment record <id> (--agent <agentId> | --failed)"
         });
       const type = stringFlag(call.args, "type");
       const rawEffort = stringFlag(call.args, "effort");
       if (agent === undefined && (type !== undefined || rawEffort !== undefined))
         return yield* new Usage({
           message: "--type and --effort go with --agent",
-          hint: "Usage: holyagent assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)"
+          hint: "Usage: holyagent-cli assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)"
         });
       const effort = rawEffort === undefined ? undefined : yield* choiceFlag(LaunchEffort, "effort", rawEffort, "assignment record <id> --agent <agentId> --effort low|medium|high|xhigh|max");
       if (agent !== undefined && type === undefined && effort === undefined) {
@@ -1796,7 +1798,7 @@ var coreCommand = (name) => (call) => gen(function* () {
         return present2({ ...yield* stateMode(context, {}) });
       const mode = yield* decodeUnknownEffect(StateMode)(given).pipe(mapError(() => new Usage({
         message: `"${given}" is not a state mode`,
-        hint: "Usage: holyagent state mode [branch|work|local]"
+        hint: "Usage: holyagent-cli state mode [branch|work|local]"
       })));
       const changed = yield* stateMode(context, { mode, scope });
       return present2({
@@ -1837,7 +1839,7 @@ var coreCommand = (name) => (call) => gen(function* () {
         ...result2.counts,
         reloaded: result2.reloaded,
         mentions: result2.mentions,
-        next: `Nothing was deleted; the records are written where the state mode keeps them (on the state branch in the branch mode, committed there; in the work tree otherwise, where the work mode commits them with the work and the local mode keeps them out of git). Check the result with \`holyagent intent list\`, point the files under mentions at .holyagent/, then delete ${folders.join(" and ")} (the root does it)`
+        next: `Nothing was deleted; the records are written where the state mode keeps them (on the state branch in the branch mode, committed there; in the work tree otherwise, where the work mode commits them with the work and the local mode keeps them out of git). Check the result with \`holyagent-cli intent list\`, point the files under mentions at .holyagent/, then delete ${folders.join(" and ")} (the root does it)`
       });
     }
     default:
@@ -2487,7 +2489,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/z7vaddm3.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/1tj3e8ra.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2510,7 +2512,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/gbtk9rbk.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/07r6b6zy.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3388,7 +3390,7 @@ var HILLCLIMB_COMMANDS = [
     flags: {},
     positionals: 0,
     core: true,
-    run: (call) => contextOf(call).pipe(flatMap((context) => list4(context, {})), map3((found) => present2(found)))
+    run: (call) => contextOf(call).pipe(flatMap((context) => list4(context, {})), map3((found) => ({ ...found })))
   },
   {
     path: ["hillclimb", "show"],
@@ -3849,7 +3851,7 @@ var leaseRun = {
     if (argv.length === 0)
       return yield* new Usage({
         message: "lease run needs a command to run",
-        hint: "Usage: holyagent lease run -- <command> [arguments\u2026]"
+        hint: "Usage: holyagent-cli lease run -- <command> [arguments\u2026]"
       });
     const waited = [];
     const onWait = (text) => sync3(() => {
@@ -3985,7 +3987,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/w20d250x.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/zkmhr09h.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat as stat2 } from "fs/promises";
@@ -4203,11 +4205,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/bt6q0phh.js"));
-var scheduler = () => promise(() => import("./chunks/q9tebyth.js"));
+var repository = () => promise(() => import("./chunks/h1jytfh7.js"));
+var scheduler = () => promise(() => import("./chunks/9jqza917.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/p928jq3x.js")),
+  promise(() => import("./chunks/pttb0kcp.js")),
   promise(() => import("./chunks/bg1b8598.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -4328,7 +4330,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const shown = yield* status2(call);
       return shown.autosync ? shown : {
         ...shown,
-        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (a job on this machine, every 30 minutes unless telemetry.syncInterval says otherwise), run \`${AUTOSYNC_COMMAND}\`: the next session start registers the job, or \`holyagent setup\` does now.`
+        hint: `Records are shared only when you run \`holyagent-cli telemetry sync\`. To share them in the background (a job on this machine, every 30 minutes unless telemetry.syncInterval says otherwise), run \`${AUTOSYNC_COMMAND}\`: the next session start registers the job, or \`holyagent setup\` does now.`
       };
     })
   },
@@ -4414,7 +4416,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/5arr1mpe.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/ja1f8pjg.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -4448,7 +4450,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/pr1p4xyj.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/rzpdykf4.js"));
+var meterModule = () => promise(() => import("./chunks/34adfcw2.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -4661,7 +4663,14 @@ var agentCommandHelp = (entry, words, detailed, inputHelp) => {
     ...detailed && notes !== undefined ? { notes: notes.map(agentCommandNames) } : {}
   };
 };
-var agentCommandNames = (text) => text.replaceAll(/(`|Usage: )holyagent (?=[a-z-])/g, (prefix) => prefix.replace("holyagent", "holyagent-cli"));
+var agentCommandNames = (text) => text.replaceAll(/(`|Usage: )holyagent (?=settings\b|--help|<command>)/g, "$1holyagent-cli ");
+var refuseBadId = ([group, action], id) => {
+  if (group !== "intent" && group !== "assignment" || action === "reports")
+    return void_;
+  if (id === undefined || is(group === "intent" ? IntentId : AssignmentId)(id))
+    return void_;
+  return fail3(new UnknownRecord({ kind: group, id }));
+};
 var showHelp = (commands, agent, surface, profile, path = []) => {
   const words = wordsFor(agent);
   if (surface === "agent" && profile.agent !== undefined) {
@@ -4881,6 +4890,7 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
       message: `Expected ${command.positionals} argument(s), got ${count}`,
       hint: `Usage: ${surface === "agent" ? "holyagent-cli" : "holyagent"} ${usage}`
     });
+  yield* refuseBadId(command.path, args.positionals[0]);
   const emitted = [];
   const capture = (text) => sync3(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;

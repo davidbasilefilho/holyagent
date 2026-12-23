@@ -426,7 +426,7 @@ Two settings hold it, `stateMode` and `stateBranch` (default `holyagent/state`, 
 
 1. This clone's git config: `holyagent.stateMode` and `holyagent.stateBranch`.
 2. Your global git config, under the project's address: `holyagent."github.com/owner/repo".stateMode`. The address is the origin URL in lower case, without credentials, port or `.git`.
-3. `vcs.stateMode` and `vcs.stateBranch` in `.holyagent/config.json`, as the default branch has them on `origin/HEAD`. Your checkout's copy is never read, so a branch cannot redirect the records by editing its own file.
+3. `vcs.stateMode` and `vcs.stateBranch` in `.holyagent/config.json`, as the default branch has them on `origin/HEAD`. Your checkout's copy is never read, so a branch cannot redirect the records by editing its own file. `~/.holyagent/config.json` is not read for these two, so `settings set` refuses to write them there and names `holyagent-cli state mode`.
 
 `holyagent-cli state mode [mode]` and `state branch [name]` print the value and its `source`. When they write, they write to your global git config for this project, or to the clone's with `--clone`. A global write in a clone without an origin is refused. Because the clone's own setting outranks yours, a global write may change nothing, and the output says so. To set the project file, change it on the default branch through a pull request.
 

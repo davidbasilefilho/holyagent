@@ -537,7 +537,7 @@ const questions = Effect.fn("telemetryQuestions")(function* (env: Env, harness: 
       "Share the records with the remote in the background (a job on this machine, every 30 minutes by default)?",
       [
         "Yes, sync in the background (recommended)",
-        "No, only when I run `holyagent telemetry sync`",
+        "No, only when I run `holyagent-cli telemetry sync`",
       ],
     )
     if (sync === undefined) unanswered("the background sync")

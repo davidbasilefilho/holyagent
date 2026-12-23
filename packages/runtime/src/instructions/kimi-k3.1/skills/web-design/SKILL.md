@@ -120,4 +120,4 @@ Also capture a keyboard-only focus traversal, each state of the key control, the
 - a control at rest, hovered (where a pointer exists), selected and selected while hovered, with its tooltip showing;
 - a few-state control before and after one press;
 - where an item has a dropdown menu, its context menu open at the pointer;
-- at phone width, the main task mid-gesture with the work object and its source both in view. <!-- K7: the list is counted by items, not "enough captures" -->
+- at phone and at tablet width, the main task mid-gesture with the work object and its source both in view. <!-- K7: the list is counted by items, not "enough captures" -->

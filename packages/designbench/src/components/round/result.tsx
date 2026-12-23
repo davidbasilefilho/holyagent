@@ -7,6 +7,7 @@ import { VISION_COUNT } from "../../shared/benchmark.ts"
 import type { RoundRow } from "../../shared/data.ts"
 import { humanLead } from "../../shared/human.ts"
 import type { HumanEvaluation, HumanLead } from "../../shared/human.ts"
+import { NOT_RECORDED } from "../../shared/provenance.ts"
 import { typeInfo } from "../../shared/types.ts"
 import {
   ConditionName,
@@ -88,7 +89,9 @@ export function RoundOutcome({
     </div>
   ))
   const holyagent =
-    round.holyagent === null ? "none" : atCommit(round.holyagent.version, round.holyagent.commit)
+    round.holyagent === null
+      ? NOT_RECORDED
+      : atCommit(round.holyagent.version, round.holyagent.commit)
   if (humans.length === 0)
     return (
       <Card className={GRID}>

@@ -30,6 +30,6 @@ export const scheduleNotice = (env: Env): Effect.Effect<string | undefined> =>
     const failure = yield* registrationFailure(folder)
     if (failure === undefined) return undefined
     return failure.startsWith(LAUNCHER_REFUSED)
-      ? `holyagent: the background telemetry sync job refused something it would run or read (${failure.slice(LAUNCHER_REFUSED.length)}); fix the owner or mode of what it names (for example \`chmod go-w\`); \`holyagent telemetry\` shows this.`
-      : `holyagent: the background telemetry sync job could not be registered (${failure}); \`holyagent telemetry\` shows it and \`holyagent setup\` tries again.`
+      ? `holyagent: the background telemetry sync job refused something it would run or read (${failure.slice(LAUNCHER_REFUSED.length)}); fix the owner or mode of what it names (for example \`chmod go-w\`); \`holyagent-cli telemetry\` shows this.`
+      : `holyagent: the background telemetry sync job could not be registered (${failure}); \`holyagent-cli telemetry\` shows it and \`holyagent setup\` tries again.`
   })

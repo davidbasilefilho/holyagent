@@ -1224,7 +1224,8 @@ const QUALITY_AXES_COVERAGE = {
   },
   "R-DESIGN-ONE-COMPONENT": {
     section: "design-core/core.md",
-    phrase: "Tables, lists and controls of the same kind share one component and one style",
+    phrase:
+      "Tables, lists, form fields and controls of the same kind share one component and one style",
   },
   "R-DESIGN-STATES": {
     section: "design-core/core.md",
@@ -2321,6 +2322,10 @@ const SKILL_MOVES_SHARED = {
   "R-READABLE-ALONE": { section: "shared/records.md", phrase: "only that text in front of them" },
   "R-PICTURE-CHOICE": { section: "shared/records.md", phrase: "a figure is text too" },
   "R-ONE-READING": { section: "shared/records.md", phrase: "what will really happen" },
+  "R-CONSISTENT": {
+    section: "shared/records.md",
+    phrase: "two ways of doing one thing is never the result",
+  },
   "R-RULE-SCOPE": {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "in every case it covered before",
@@ -2394,6 +2399,10 @@ const SKILL_MOVES_SHARED = {
   "R-TEST-CHECK": {
     section: "specialist/merge-ready.md",
     phrase: "A useful check runs in one step",
+  },
+  "R-TEST-PLACE": {
+    section: "specialist/merge-ready.md",
+    phrase: "Add a new one only for a failure no other test would catch",
   },
   "R-TEST-KIND": {
     section: "specialist/merge-ready.md",

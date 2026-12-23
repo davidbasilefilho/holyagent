@@ -120,7 +120,8 @@ Every commit and pull request title reads `<emoji> <type>(<scope>): <summary>`, 
 | `:broom:`     | `chore`, `refactor`, `test`, `ci`, `build`, `style`, `revert` |
 
 - The emoji is the text code, never the Unicode character, and each type has one fixed emoji.
-- The type is lowercase. The scope is optional and lowercase, and names a module or package. A `!` after it marks a breaking change.
+- The type is lowercase. A `!` after the scope marks a breaking change.
+- The scope is optional and comes from the list in `scripts/commit-title.ts`, which says what each one covers. For example, `designbench` is the rounds and the judge, and `designbench-app` is the site. Leave the scope out when a change spans several parts. For a new part, add its scope to the list first.
 - The summary is short, imperative and lowercase, with no final period. Details go in the pull request's description.
 
 The title matters because every pull request merges by squash, so its title becomes the commit on `dev` or `main`. The `branch-model` check refuses a pull request whose title does not match, and the `commit-msg` hook checks the first line of every commit. Subjects that Git writes itself (merge, revert, fixup, squash, amend) pass. The rule is in `scripts/commit-title.ts` and, because that check runs before any checkout, also in the workflow. `scripts/commit-title.test.ts` fails when the two disagree.
@@ -159,14 +160,14 @@ The updater reads and checks every download before it writes the first file. If 
 
 HolyAgent declares a **minimum** version, never an exact one. The lockfiles `bun.lock` and `mise.lock` record what those minimums resolved to.
 
-| Where                                     | Form                                                                                                                                                           |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| npm packages                              | A caret at its boundary: `^X.0.0`, `^0.X.0` or `^0.0.X`. `workspace:*` between workspaces, and `*` for the packages Pi itself supplies                         |
-| PyPI packages                             | The same boundaries as a pair: `>=1.0.0,<2.0.0`, `>=0.0.5,<0.0.6`                                                                                              |
-| mise tools                                | A major prefix (`"1"`), or a minor one for a `0.x` tool (`"0.5"`). `node = "lts"` is a channel and stays                                                       |
-| GitHub Actions                            | A full commit SHA with a `# vX.Y.Z` comment                                                                                                                    |
-| The schema URL in `hk.pkl`                | Exact, because a URL cannot hold a range                                                                                                                       |
-| The npm CLI in `.github/workflows/pr.yml` | Exact (`NPM_CLI_VERSION`), because the job compares it with one checksum (`NPM_CLI_SHA512`). After a new major, check that its `engines.node` accepts our Node |
+| Where                                     | Form                                                                                                                                                                        |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| npm packages                              | A caret at its boundary: `^X.0.0`, `^0.X.0` or `^0.0.X`. `*` between workspaces, which npm can read too (it refuses `workspace:*`), and for the packages Pi itself supplies |
+| PyPI packages                             | The same boundaries as a pair: `>=1.0.0,<2.0.0`, `>=0.0.5,<0.0.6`                                                                                                           |
+| mise tools                                | A major prefix (`"1"`), or a minor one for a `0.x` tool (`"0.5"`). `node = "lts"` is a channel and stays                                                                    |
+| GitHub Actions                            | A full commit SHA with a `# vX.Y.Z` comment                                                                                                                                 |
+| The schema URL in `hk.pkl`                | Exact, because a URL cannot hold a range                                                                                                                                    |
+| The npm CLI in `.github/workflows/pr.yml` | Exact (`NPM_CLI_VERSION`), because the job compares it with one checksum (`NPM_CLI_SHA512`). After a new major, check that its `engines.node` accepts our Node              |
 
 A peer dependency may use a tilde when an installed package really needs the narrower range. Commit links in `docs/pi/` are research references and stay as they are.
 
@@ -297,7 +298,7 @@ Codex gets three things, all from the GPT-6.2 instructions:
 
 The package depends only on the setup screen's renderer (`@opentui/core`, `@opentui/solid`, `solid-js`) and names Pi's own packages as peers. It lists no other Pi package, because Pi would install every one, whatever your configuration says, and load none. `holyagent setup` adds them to Pi's settings instead.
 
-The root `package.json` has a `pi` key that points into `dist/`, because `pi install git:<repo>@<ref>` installs the root of the repository. That install fails today: npm refuses the `workspace:` ranges in the packages it finds there.
+The root `package.json` has a `pi` key that points into `dist/`, because `pi install git:<repo>@<ref>` installs the root of the repository. Pi runs `npm install` there, so the packages name each other with `*`: npm refuses `workspace:` ranges. It brings in every dependency of the repository, so the npm package stays the one to recommend.
 
 `pi.test.ts` checks the package against its sources, and `extension.test.ts` the extension's handlers. Neither runs Pi or a model.
 

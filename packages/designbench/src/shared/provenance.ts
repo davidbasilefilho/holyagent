@@ -2,8 +2,8 @@ import { shortCommit } from "../lib/format.ts"
 import { RUN_CONDITION_LABELS } from "./benchmark.ts"
 import type { RoundRow, RunOrigin } from "./data.ts"
 
-/** What the line says of something the round did not record. */
-const NOT_RECORDED = "not recorded"
+/** What the site says of a fact the round did not record; a count of zero, or no score, is `none`. */
+export const NOT_RECORDED = "not recorded"
 
 /** One condition of the line: its label and version, then `@` and the short commit it came from. */
 const originText = ({ condition, version, ref }: RunOrigin): string => {

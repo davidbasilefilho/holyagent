@@ -125,12 +125,16 @@ describe("the error of a failed run", () => {
   test("a failed CLI run records its error tag and no message, argument or path", async () => {
     const failed = await cli(["assignment", "show", "/home/someone/secret-path"])
     expect(failed.code).toBe(2)
-    expect(failed.stderr).toContain("InvalidDraft")
+    expect(failed.stderr).toContain("UnknownRecord")
     const { text, records } = await written()
     expect(records).toHaveLength(1)
-    expect(records[0]).toMatchObject({ command: "assignment show", exit: 2, error: "InvalidDraft" })
+    expect(records[0]).toMatchObject({
+      command: "assignment show",
+      exit: 2,
+      error: "UnknownRecord",
+    })
     expect(text).not.toContain("secret-path")
-    expect(text).not.toContain("Expected a string")
+    expect(text).not.toContain("Unknown assignment")
   })
 
   test("a failed hook run records its error tag, and a successful one records none", async () => {

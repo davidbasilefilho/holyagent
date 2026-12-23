@@ -3,13 +3,12 @@ import { atCommit, formatCost, formatDuration, formatTokens } from "../../lib/fo
 import { ARM_CONDITION, RUN_CONDITION_LABELS } from "../../shared/benchmark.ts"
 import type { Condition, RunCondition } from "../../shared/benchmark.ts"
 import type { RunMetrics, RunRow } from "../../shared/data.ts"
+import { NOT_RECORDED } from "../../shared/provenance.ts"
 import { ConditionName, SHOWN_CONDITIONS } from "../outcome.tsx"
 import { Table, TableHead, Td, Th, Tr } from "../ui/table.tsx"
 
 /** One fact of a run, as the text the table shows. */
 type Fact = readonly [label: string, read: (run: RunRow) => string]
-
-const NOT_RECORDED = "not recorded"
 
 /** A fact read from the run's measurements, or `not recorded` for a run that has none. */
 const measured = (run: RunRow, read: (metrics: RunMetrics) => string): string =>

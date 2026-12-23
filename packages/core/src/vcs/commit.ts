@@ -191,7 +191,7 @@ export const commitScope = (
             : `"${path}" is Intent state, which is committed on the state branch by the holyagent commands`,
         hint:
           mode === "local"
-            ? "Commit only work files with `vcs commit`; `holyagent state mode work` would put the state in the work commits."
+            ? "Commit only work files with `vcs commit`; `holyagent-cli state mode work` would put the state in the work commits."
             : "Commit only work files with `vcs commit`; Intent state never goes on a work branch in the branch mode.",
       }),
     )
