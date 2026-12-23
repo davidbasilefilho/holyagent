@@ -16087,7 +16087,8 @@ var init_package = __esm(() => {
       effect: "^4.0.0",
       "eslint-plugin-jsdoc": "^65.0.0",
       playwright: "^1.0.0",
-      "solid-js": "^1.0.0"
+      "solid-js": "^1.0.0",
+      "vite-plus": "^1.0.0"
     },
     pi: {
       extensions: [

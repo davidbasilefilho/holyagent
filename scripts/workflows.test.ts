@@ -475,9 +475,9 @@ describe("release readiness", () => {
   test("the gates run once, in static and tests, and macOS and Windows run only the OS-sensitive list", () => {
     expect(runs("static")).toContain("mise run verify:static")
     // `test:impact` chooses and runs in one process, so no earlier step chooses.
-    expect(runs("tests").slice(1)).toEqual(['mise run test:impact -- --shard "$SHARD"'])
+    expect(runs("tests").slice(1)).toEqual(['mise run test:impact -- --shard "$SHARD" --reuse'])
     expect(runs("macos")).toContain("mise run test:os")
-    expect(runs("windows-tests")).toContain('mise run test:os -- --shard "$SHARD"')
+    expect(runs("windows-tests")).toContain('mise run test:os -- --shard "$SHARD" --reuse')
     for (const job of ["macos", "windows-tests"]) {
       // Nothing that repeats the Linux jobs: the full suite, a gate or a build.
       expect(
@@ -1066,12 +1066,29 @@ describe("validation.yml", () => {
     },
   )
 
+  test("saved test results are restored only for a pull request that is not into main, from its own pushes", () => {
+    for (const id of ["tests", "windows-tests"]) {
+      const steps = validation.jobs[id]?.steps ?? []
+      const [restore, ...others] = steps.filter((step) => step.uses?.includes("actions/cache"))
+      expect(restore?.if, id).toBe(
+        "github.event_name == 'pull_request' && github.base_ref != 'main'",
+      )
+      expect(restore?.with?.["restore-keys"], id).toBe(
+        `${id}-\${{ matrix.shard }}-\${{ github.event.pull_request.number }}-`,
+      )
+      expect(
+        others.map((step) => step.with?.["key"]),
+        id,
+      ).toEqual(["${{ steps.results.outputs.cache-primary-key }}"])
+    }
+  })
+
   test("the shards count from 1 without a gap, and check reads the mode of each", () => {
     for (const id of ["tests", "windows-tests"]) {
       const { matrix, "fail-fast": failFast } = validation.jobs[id]?.strategy ?? {}
       expect(matrix?.shard, id).toEqual((matrix?.shard ?? []).map((_, index) => index + 1))
       expect(failFast, id).toBe(false)
-      const run = validation.jobs[id]?.steps?.at(-1)
+      const run = validation.jobs[id]?.steps?.find((step) => step.run?.includes("--reuse"))
       expect(run?.env, id).toEqual({ SHARD: "${{ matrix.shard }}/${{ strategy.job-total }}" })
     }
     const shards = validation.jobs["tests"]?.strategy?.matrix.shard ?? []

@@ -265,7 +265,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./r4smmtzp.js";
+} from "./9r5dvgnr.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -281,7 +281,7 @@ import {
 } from "./ddzpkmw3.js";
 import {
   package_default
-} from "./rhb15p5y.js";
+} from "./3snq6g98.js";
 import {
   is,
   decodeUnknownEffect,
@@ -10498,7 +10498,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./h1zpjqxs.js"));
+var setupCommands = () => promise(() => import("./sfkc484e.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

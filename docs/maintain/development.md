@@ -427,13 +427,29 @@ bun scripts/test-impact.ts plan             # shows the choice and runs nothing
 
 - `impact`: it chose the tests.
 - `full`: the change needs everything. That is the case for a push, for a pull request into `main`, and when a changed file is not a module (Markdown, JSON, YAML, lockfiles, configuration), was deleted or renamed, or belongs to the test runner.
+- `reused`: the change needs everything, and saved results were at hand, so this was not a fresh run.
 - `fallback`: it could not choose. The base could not be read, the diff was empty, or the imports could not be followed.
 
 The generated packages (`dist`) are the exception. A change to them runs only the tests that read them, because `static` already builds them again and compares every file.
 
 A change in `packages/runtime` or `packages/core` reaches about half of the test files. You save the most on scripts, tests and `packages/designbench`.
 
-A name from a pull request reaches only the log, escaped. The workflow reads only `mode`, which the script sets to one of three fixed words, and only after the tests pass.
+A name from a pull request reaches only the log, escaped. The workflow reads only `mode`, which the script sets to one of four fixed words, and only after the tests pass.
+
+### Repeating a saved result
+
+A second push to a pull request usually changes little. With `--reuse`, a test whose files are all unchanged since it last passed is not run: its saved output is printed again. Vite+ (`vp run`) keeps the results and watches which files each test reads, so there is no list to maintain.
+
+```sh
+mise run test:impact -- --base origin/dev --reuse
+```
+
+- **Only pull requests into `dev` do this in CI**, and only with the results of their own earlier pushes. A push, and a pull request into `main`, always run their tests.
+- **A failure is never saved**, so a failed test runs again every time.
+- **A test sees only the common environment variables** (`PATH`, `HOME`, `CI`). It cannot pass because of a variable the saved result does not know about.
+- A run that could repeat results never counts as [a validated tree](#reusing-a-validated-tree).
+
+`scripts/test-cache.ts` starts Vite+, and `vite.config.ts` gives it one task per test file. The results live in `node_modules/.vite/task-cache`; delete that folder to start over.
 
 ### Reusing a validated tree
 

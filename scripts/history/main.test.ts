@@ -27,7 +27,9 @@ afterAll(async () => {
 
 const run = async (...args: string[]) => {
   const result = await $`bun ${MAIN} ${args}`.quiet().nothrow()
-  return { code: result.exitCode, out: result.stdout.toString(), err: result.stderr.toString() }
+  // The words are the test's concern, and a terminal or a task runner can turn colors on.
+  const err = Bun.stripANSI(result.stderr.toString())
+  return { code: result.exitCode, out: result.stdout.toString(), err }
 }
 
 describe("command line", () => {

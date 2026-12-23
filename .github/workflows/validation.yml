@@ -300,14 +300,35 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # What the last push of this pull request already tested. A test runs again only when a file it
+      # read has changed (scripts/test-cache.ts). A cache made by a pull request is out of reach of
+      # every other branch, and a push or a pull request into main never restores one.
+      - name: Restore the test results
+        id: results
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: tests-${{ matrix.shard }}-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: tests-${{ matrix.shard }}-${{ github.event.pull_request.number }}-
+
       # Chooses the tests and runs this shard of them. Once they pass it writes the step output
-      # `mode-<shard>`: `full` (the full suite, for a reason that needs no judgment), `fallback` (the
-      # full suite after a failure to choose) or `impact`.
+      # `mode-<shard>`: `full` (the full suite, for a reason that needs no judgment), `reused` (the
+      # same, with saved results at hand), `fallback` (the full suite after a failure to choose) or
+      # `impact`.
       - name: Test
         id: tests
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: mise run test:impact -- --shard "$SHARD"
+        run: mise run test:impact -- --shard "$SHARD" --reuse
+
+      # Also after a failure, so the push that fixes it repeats only what it has to.
+      - name: Save the test results
+        if: ${{ !cancelled() && steps.results.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: ${{ steps.results.outputs.cache-primary-key }}
 
   # The check the rulesets require. It passes only when `static` and every shard of `tests` did.
   check:
@@ -397,12 +418,30 @@ jobs:
           BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
         run: bun install --frozen-lockfile
 
+      # As in `tests`.
+      - name: Restore the test results
+        id: results
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: windows-tests-${{ matrix.shard }}-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: windows-tests-${{ matrix.shard }}-${{ github.event.pull_request.number }}-
+
       - name: Test the OS-sensitive files
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         # The runner's default shell here is PowerShell, which does not read $SHARD.
         shell: bash
-        run: mise run test:os -- --shard "$SHARD"
+        run: mise run test:os -- --shard "$SHARD" --reuse
+
+      # As in `tests`.
+      - name: Save the test results
+        if: ${{ !cancelled() && steps.results.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: ${{ steps.results.outputs.cache-primary-key }}
 
   # The check the rulesets require. It passes only when every shard of `windows-tests` did.
   windows:

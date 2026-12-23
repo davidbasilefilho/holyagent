@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import { appendFile } from "node:fs/promises"
 import { join, posix } from "node:path"
 
@@ -5,6 +6,7 @@ import { $ } from "bun"
 import { Console, Data, Effect, Schema } from "effect"
 
 import { git, GitError, gitOut, resolve, type GitRepo } from "./reconcile-git.ts"
+import { cachedTest, hasResults, partOf } from "./test-cache.ts"
 import { manifestFiles } from "./update-dependencies.ts"
 
 /** The module graph of the repository cannot be built, so no selection can be trusted. */
@@ -27,7 +29,7 @@ export class OutputError extends Data.TaggedError("OutputError")<{ readonly deta
 export class Usage extends Data.TaggedError("Usage")<{ readonly args: ReadonlyArray<string> }> {
   /** The description shown to the user. */
   override get message() {
-    return `Expected "plan" or "run", each with an optional "--base <ref>" and "--shard <i>/<n>"; got ${this.args.join(" ") || "nothing"}`
+    return `Expected "plan" or "run", each with an optional "--base <ref>", "--shard <i>/<n>" and "--reuse"; got ${this.args.join(" ") || "nothing"}`
   }
 }
 
@@ -662,7 +664,38 @@ export const plan = (
 export const testFiles = (selection: Selection): ReadonlyArray<string> | "all" | "none" =>
   selection.mode !== "impact" ? "all" : selection.tests.length === 0 ? "none" : selection.tests
 
+/**
+ * Whether a run may repeat the saved result of a test instead of running it: a pull request into
+ * any branch but main, or a run against a named base. A push and a pull request into main are the
+ * last gates before a publication, so they always run their tests.
+ */
+export const mayReuse = ({ event, into, base }: PlanOptions): boolean =>
+  base !== undefined || (event === "pull_request" && into !== RELEASE_BRANCH)
+
 const repoRoot = join(import.meta.dir, "..")
+
+/** Every test file Git tracks in `root`, as `bun test` with no arguments finds them. */
+const everyTest = async (root: string): Promise<ReadonlyArray<string>> =>
+  (await $`git ls-files -z`.cwd(root).quiet().text())
+    .split("\0")
+    .filter((path) => TEST_FILE.test(path) && existsSync(join(root, path)))
+
+/**
+ * Runs the files, or every test file for `"all"`, through the saved results
+ * (`scripts/test-cache.ts`), with the split of `shard` made from the recorded durations.
+ */
+export const reuseTests = async (
+  files: ReadonlyArray<string> | "all",
+  root: string = repoRoot,
+  shard?: Shard,
+): Promise<number> => {
+  const { files: durations } = (await Bun.file(join(root, timingsFor())).json()) as {
+    readonly files: Readonly<Record<string, number>>
+  }
+  const listed = files === "all" ? await everyTest(root) : files
+  const mine = shard === undefined ? listed : partOf(listed, shard, durations)
+  return mine.length === 0 ? 0 : cachedTest(mine, root)
+}
 
 /**
  * The per-file durations that let `--parallel` start the slowest files first and `--shard` keep the
@@ -741,17 +774,24 @@ export interface Shard {
   readonly count: number
 }
 
-/** The options `[--base <ref>] [--shard <i>/<n>]` of the test runners. */
+/** The options `[--base <ref>] [--shard <i>/<n>] [--reuse]` of the test runners. */
 export interface RunOptions {
   readonly base?: string
   readonly shard?: Shard
+  /** Repeat the saved result of a test whose files did not change, where {@link mayReuse} allows. */
+  readonly reuse?: true
 }
 
-/** Reads `[--base <ref>] [--shard <i>/<n>]`, or gives undefined when `args` holds anything else. */
+/**
+ * Reads `[--base <ref>] [--shard <i>/<n>] [--reuse]`, or gives undefined when `args` holds anything
+ * else.
+ */
 export const parseRunOptions = (args: ReadonlyArray<string>): RunOptions | undefined => {
-  let options: RunOptions = {}
-  for (let at = 0; at < args.length; at += 2) {
-    const [flag, value] = args.slice(at, at + 2)
+  const valued = args.filter((arg) => arg !== "--reuse")
+  if (args.length - valued.length > 1) return undefined
+  let options: RunOptions = args.length === valued.length ? {} : { reuse: true }
+  for (let at = 0; at < valued.length; at += 2) {
+    const [flag, value] = valued.slice(at, at + 2)
     if (value === undefined) return undefined
     if (flag === "--base" && options.base === undefined) options = { ...options, base: value }
     else if (flag === "--shard" && options.shard === undefined) {
@@ -777,33 +817,45 @@ const parseArguments = (args: ReadonlyArray<string>) => {
  * code). `GITHUB_EVENT_NAME` and `GITHUB_BASE_REF` say whether this is a pull request run and where
  * it goes, and `--base <ref>` compares with a named base instead (`--base dev` for the tests a
  * local change affects). `run` is the process that tests, so it alone writes the step output `mode`
- * (`full`, `fallback` or `impact`) to `GITHUB_OUTPUT`, and only after the tests passed: a later
- * step that reads it records a tree as fully validated only for a `full` run, and a run that failed
- * to choose or chose by impact records nothing. `--shard <i>/<n>` runs one part of the choice and
- * writes `mode-<i>` instead, so the jobs of a matrix do not overwrite each other. Prints a failure
- * and sets a failing exit code. `runTests` stands in for {@link bunTest}, which tests replace.
+ * (`full`, `reused`, `fallback` or `impact`) to `GITHUB_OUTPUT`, and only after the tests passed: a
+ * later step that reads it records a tree as fully validated only for a `full` run, and a run that
+ * failed to choose or chose by impact records nothing. `--shard <i>/<n>` runs one part of the
+ * choice and writes `mode-<i>` instead, so the jobs of a matrix do not overwrite each other.
+ * `--reuse` repeats saved results where {@link mayReuse} allows it, and a whole suite that could do
+ * so is `reused` rather than `full`, so it is never recorded as a fresh run. Prints a failure and
+ * sets a failing exit code. `runTests` stands in for {@link bunTest}, which tests replace.
  */
 export const main = (
   args: ReadonlyArray<string>,
   env: Record<string, string | undefined>,
   root: string = repoRoot,
   runTests: typeof bunTest = bunTest,
+  runSaved: typeof reuseTests = reuseTests,
 ) =>
   Effect.gen(function* () {
-    const { command, base, shard } = yield* parseArguments(args)
+    const { command, base, shard, reuse } = yield* parseArguments(args)
     const selection = yield* plan(root, planOptions(env, base))
     yield* report(selection)
     if (command === "plan") return
     const files = testFiles(selection)
     if (files === "none") yield* Console.log("No test file is affected.")
+    const reuses = reuse === true && mayReuse(planOptions(env, base))
+    const mode = reuses && selection.mode === "full" && hasResults(root) ? "reused" : selection.mode
     const code =
       files === "none"
         ? 0
         : yield* Effect.promise(() =>
-            runTests(files === "all" ? [] : files.map((file) => `./${file}`), true, root, shard),
+            reuses
+              ? runSaved(files, root, shard)
+              : runTests(
+                  files === "all" ? [] : files.map((file) => `./${file}`),
+                  true,
+                  root,
+                  shard,
+                ),
           )
     const output = shard === undefined ? "mode" : `mode-${shard.index}`
-    if (code === 0) yield* appendOutput(env["GITHUB_OUTPUT"], [`${output}=${selection.mode}`])
+    if (code === 0) yield* appendOutput(env["GITHUB_OUTPUT"], [`${output}=${mode}`])
     yield* Effect.sync(() => {
       process.exitCode = code
     })
