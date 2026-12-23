@@ -36,6 +36,7 @@ import { StarRating, starWords } from "../components/evaluate/stars.tsx"
 import { TerminalStages } from "../components/evaluate/terminal-stage.tsx"
 import type { FramePick } from "../components/evaluate/terminal-stage.tsx"
 import { StatusLabel, VisionPicker } from "../components/evaluate/visions.tsx"
+import { MissingRound } from "../components/missing-round.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import { SizePicker } from "../components/round/captures.tsx"
 import { Block } from "../components/skeleton.tsx"
@@ -93,7 +94,7 @@ export const Route = createFileRoute("/evaluate/$round")({
   }),
   // Defaults stay out of the address, so a plain link is already the canonical one.
   search: { middlewares: [stripSearchParams({ vision: 1 })] },
-  component: EvaluatePage,
+  component: EvaluateRoute,
 })
 
 /** The gap around the floating tools, and the room the toolbar takes above the design. */
@@ -117,6 +118,16 @@ const EVALUATED: Condition = "holyagent"
 
 const TOOL =
   "press inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.875rem] font-semibold text-ink max-sm:px-2 hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-ink/10 disabled:cursor-not-allowed disabled:opacity-45"
+
+function EvaluateRoute() {
+  const { round } = Route.useParams()
+  const data = useBenchmark()
+  return data.ready && !data.rounds.some((row) => row.id === round) ? (
+    <MissingRound id={round} />
+  ) : (
+    <EvaluatePage />
+  )
+}
 
 function EvaluatePage() {
   const { round: id } = Route.useParams()

@@ -11,6 +11,7 @@ import { createFileRoute, useNavigate, stripSearchParams } from "@tanstack/react
 import { ViewTransition } from "react"
 
 import { EvaluateLink } from "../components/evaluate/start.tsx"
+import { MissingRound } from "../components/missing-round.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import { DeprecatedBadge, VerdictBadge, verdictReason } from "../components/outcome.tsx"
 import { Page, PageHead, Section } from "../components/page.tsx"
@@ -82,16 +83,7 @@ function RoundPage() {
         <Block className="h-56" />
       </Page>
     )
-  if (round === undefined)
-    return (
-      <Page className="flex flex-col gap-6">
-        <PageHead title={`No round called ${id}`} lead="It is not among the recorded rounds." />
-        <OriginLink to="/rounds" className={cn(buttonClass("quiet"), "w-fit")}>
-          <IconArrowLeft aria-hidden size={18} />
-          All rounds
-        </OriginLink>
-      </Page>
-    )
+  if (round === undefined) return <MissingRound id={id} />
 
   const visionChoices = VISIONS.map((vision) => ({
     value: String(vision),
