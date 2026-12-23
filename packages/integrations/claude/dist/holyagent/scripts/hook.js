@@ -19177,6 +19177,26 @@ var BranchId = identifier2("branch");
 var PullId = identifier2("pull");
 var AgentId = String6.check(isPattern2(/\S/));
 
+init_dist();
+var GitAnswers = Reference("holyagent/state/GitAnswers", {
+  defaultValue: () => {
+    return;
+  }
+});
+var withAnswers = (effect) => suspend2(() => effect.pipe(provideService2(GitAnswers, { repositories: new Map, settings: new Map })));
+var remembered = (pick, key, ask) => gen2(function* () {
+  const answers = yield* GitAnswers;
+  const kept = answers === undefined ? undefined : pick(answers);
+  const known = kept?.get(key);
+  if (known !== undefined)
+    return known;
+  const found = yield* ask;
+  if (found !== undefined)
+    kept?.set(key, found);
+  return found;
+});
+var forgetSettings = map5(GitAnswers, (answers) => answers?.settings.clear());
+
 init_errors2();
 init_layout();
 
@@ -22311,11 +22331,11 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
           cause: "terminal migration authority is unavailable or revoked"
         });
     }
-    const repository = yield* locate(cwd, env);
+    const repository = yield* remembered((kept) => kept.repositories, cwd, locate(cwd, env));
     if (repository === undefined)
       return { root: cwd, directory: stateDirectory(cwd) };
     const { top, common } = repository;
-    const settings = yield* stateSettings(top, env);
+    const settings = yield* remembered((kept) => kept.settings, top, stateSettings(top, env));
     const mode = yield* stateModeOf(top, env, settings);
     if (mode !== "branch") {
       if (mode === "local" && ensure !== "peek") {
@@ -29384,7 +29404,7 @@ hint: ${hint}
     errorTag: tag
   };
 }));
-var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_2((error) => failed3(error, host.env, surface)), catchCause2((cause) => failed3({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
+var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(withAnswers, catch_2((error) => failed3(error, host.env, surface)), catchCause2((cause) => failed3({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
 
 init_files();
 init_dist();

@@ -5,6 +5,7 @@ import { resolve } from "node:path"
 import { UnknownRecord } from "@holyagent/core/domain/errors.ts"
 import { type AgentHost, type HostWords, wordsFor } from "@holyagent/core/domain/host.ts"
 import { AssignmentId, IntentId } from "@holyagent/core/domain/ids.ts"
+import { withAnswers } from "@holyagent/core/state/answers.ts"
 import { StateIo } from "@holyagent/core/state/errors.ts"
 import { stateDirectory } from "@holyagent/core/state/layout.ts"
 import { WorkTree } from "@holyagent/core/state/local.ts"
@@ -646,6 +647,7 @@ export const runWith = (
     surface,
     profile,
   ).pipe(
+    withAnswers,
     Effect.catch((error) => failed(error, host.env, surface)),
     Effect.catchCause((cause) =>
       failed({ _tag: "Defect", message: Cause.pretty(cause) }, host.env, surface),

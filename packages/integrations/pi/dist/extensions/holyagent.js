@@ -17856,6 +17856,25 @@ import {
 import { basename as basename3, dirname as dirname6, join as join10, relative, sep as sep2 } from "node:path";
 
 init_dist();
+var GitAnswers = Reference("holyagent/state/GitAnswers", {
+  defaultValue: () => {
+    return;
+  }
+});
+var remembered = (pick, key, ask) => gen2(function* () {
+  const answers = yield* GitAnswers;
+  const kept = answers === undefined ? undefined : pick(answers);
+  const known = kept?.get(key);
+  if (known !== undefined)
+    return known;
+  const found = yield* ask;
+  if (found !== undefined)
+    kept?.set(key, found);
+  return found;
+});
+var forgetSettings = map5(GitAnswers, (answers) => answers?.settings.clear());
+
+init_dist();
 import { link as link3, lstat as lstat4, mkdir as mkdir3, open as open2, rename as rename3, rm as rm2, stat as stat3 } from "node:fs/promises";
 import { dirname as dirname3 } from "node:path";
 
@@ -19923,11 +19942,11 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
           cause: "terminal migration authority is unavailable or revoked"
         });
     }
-    const repository = yield* locate(cwd, env);
+    const repository = yield* remembered((kept) => kept.repositories, cwd, locate(cwd, env));
     if (repository === undefined)
       return { root: cwd, directory: stateDirectory(cwd) };
     const { top, common } = repository;
-    const settings = yield* stateSettings(top, env);
+    const settings = yield* remembered((kept) => kept.settings, top, stateSettings(top, env));
     const mode = yield* stateModeOf(top, env, settings);
     if (mode !== "branch") {
       if (mode === "local" && ensure !== "peek") {
@@ -20159,7 +20178,7 @@ var setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
       notPersisted: undefined
     };
   }), WORKTREE_PATIENCE);
-});
+}).pipe(ensuring2(forgetSettings));
 var setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
   const { top, common } = yield* requireRepository(cwd, env);
   const branch = name.trim();
@@ -20188,7 +20207,7 @@ var setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
     const overridden = scope === "user" && settings.branchSource === "clone";
     return { previous, branch: overridden ? previous : branch, scope, overridden };
   }), WORKTREE_PATIENCE);
-});
+}).pipe(ensuring2(forgetSettings));
 
 var workTreeBranch = (root, env) => spawn("git", ["symbolic-ref", "--short", "-q", "HEAD"], {
   cwd: root,

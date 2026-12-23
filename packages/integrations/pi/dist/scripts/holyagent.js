@@ -16236,6 +16236,27 @@ var init_lease = __esm(() => {
   DRAFT = /^\.heavy-\d+\.lease(?:\.cleanup)?\.(\d+)\.\d+\.draft$/;
 });
 
+var GitAnswers, withAnswers = (effect) => suspend2(() => effect.pipe(provideService2(GitAnswers, { repositories: new Map, settings: new Map }))), remembered = (pick, key, ask) => gen2(function* () {
+  const answers = yield* GitAnswers;
+  const kept = answers === undefined ? undefined : pick(answers);
+  const known = kept?.get(key);
+  if (known !== undefined)
+    return known;
+  const found = yield* ask;
+  if (found !== undefined)
+    kept?.set(key, found);
+  return found;
+}), forgetSettings;
+var init_answers = __esm(() => {
+  init_dist2();
+  GitAnswers = Reference("holyagent/state/GitAnswers", {
+    defaultValue: () => {
+      return;
+    }
+  });
+  forgetSettings = map5(GitAnswers, (answers) => answers?.settings.clear());
+});
+
 import { createHash as createHash2 } from "crypto";
 import { lstat as lstat3 } from "fs/promises";
 var ActiveIntentFile, SpecialistsFile, WorkTreesFile, WorkTree, workTreeKey = (workTree) => createHash2("sha1").update(workTree).digest("hex").slice(0, 16), activeIntentFile = (directory, workTree) => localFile(directory, `active-intent/${workTreeKey(workTree)}.json`), LEGACY_ACTIVE_INTENT = "active-intent.json", requireRealDirectory = (folder, reason) => io(folder, () => lstat3(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({ path: folder, cause: reason }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3)), requireRealLocalDirectory = (directory) => requireRealDirectory(localFile(directory, ""), "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it"), ensureLocalDirectory = (directory, authorize = void_3) => {
@@ -17553,11 +17574,11 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
           cause: "terminal migration authority is unavailable or revoked"
         });
     }
-    const repository = yield* locate(cwd, env);
+    const repository = yield* remembered((kept) => kept.repositories, cwd, locate(cwd, env));
     if (repository === undefined)
       return { root: cwd, directory: stateDirectory(cwd) };
     const { top, common } = repository;
-    const settings = yield* stateSettings(top, env);
+    const settings = yield* remembered((kept) => kept.settings, top, stateSettings(top, env));
     const mode = yield* stateModeOf(top, env, settings);
     if (mode !== "branch") {
       if (mode === "local" && ensure !== "peek") {
@@ -18400,7 +18421,7 @@ ${ran.stdout}`.trim().split(`
       notPersisted: undefined
     };
   }), WORKTREE_PATIENCE);
-}), setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
+}).pipe(ensuring2(forgetSettings)), setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
   const { top, common } = yield* requireRepository(cwd, env);
   const branch = name.trim();
   if (branch === "" || branch.startsWith("-") || !(yield* gitSucceeds(top, env, ["check-ref-format", `refs/heads/${branch}`])))
@@ -18428,10 +18449,11 @@ ${ran.stdout}`.trim().split(`
     const overridden = scope === "user" && settings.branchSource === "clone";
     return { previous, branch: overridden ? previous : branch, scope, overridden };
   }), WORKTREE_PATIENCE);
-});
+}).pipe(ensuring2(forgetSettings));
 var init_tree = __esm(() => {
   init_dist2();
   init_paths();
+  init_answers();
   init_errors();
   init_files2();
   init_layout();
@@ -63614,11 +63636,12 @@ hint: ${hint}
     code,
     errorTag: tag
   };
-})), runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_2((error) => failed7(error, host.env, surface)), catchCause2((cause) => failed7({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
+})), runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(withAnswers, catch_2((error) => failed7(error, host.env, surface)), catchCause2((cause) => failed7({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
 var init_engine = __esm(() => {
   init_errors3();
   init_host();
   init_ids();
+  init_answers();
   init_errors();
   init_layout();
   init_local();

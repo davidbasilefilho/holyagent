@@ -83,6 +83,7 @@ import {
   releaseOwnLeasesSync,
   signalGroup,
   withLease,
+  withAnswers,
   WorkTree,
   requireRealDirectory,
   ensureLocalDirectory,
@@ -168,7 +169,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/5gxxs1th.js";
+} from "./chunks/a6b887zh.js";
 import {
   pathProblem,
   toPosix
@@ -2559,7 +2560,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/s61ev300.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/3grxsstk.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -5010,7 +5011,7 @@ hint: ${hint}
     errorTag: tag
   };
 }));
-var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_((error) => failed(error, host.env, surface)), catchCause((cause) => failed({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
+var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(withAnswers, catch_((error) => failed(error, host.env, surface)), catchCause((cause) => failed({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
 
 var brokenPipe = (cause) => hasCode(cause, "EPIPE");
 for (const stream of [process.stdout, process.stderr])

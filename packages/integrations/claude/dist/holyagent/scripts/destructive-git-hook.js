@@ -9209,6 +9209,24 @@ import {
 } from "fs/promises";
 import { basename as basename3, dirname as dirname8, join as join9, relative, sep as sep2 } from "path";
 
+var GitAnswers = Reference("holyagent/state/GitAnswers", {
+  defaultValue: () => {
+    return;
+  }
+});
+var remembered = (pick, key, ask) => gen2(function* () {
+  const answers = yield* GitAnswers;
+  const kept = answers === undefined ? undefined : pick(answers);
+  const known = kept?.get(key);
+  if (known !== undefined)
+    return known;
+  const found = yield* ask;
+  if (found !== undefined)
+    kept?.set(key, found);
+  return found;
+});
+var forgetSettings = map4(GitAnswers, (answers) => answers?.settings.clear());
+
 import { createHash as createHash3, randomUUID } from "crypto";
 import { constants as constants4 } from "fs";
 import { link as link4, lstat as lstat6, mkdir as mkdir6, open as open5, realpath as realpath3, rename as rename5, rm as rm6, unlink as unlink2 } from "fs/promises";
@@ -11027,11 +11045,11 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
           cause: "terminal migration authority is unavailable or revoked"
         });
     }
-    const repository = yield* locate(cwd, env);
+    const repository = yield* remembered((kept) => kept.repositories, cwd, locate(cwd, env));
     if (repository === undefined)
       return { root: cwd, directory: stateDirectory(cwd) };
     const { top, common } = repository;
-    const settings = yield* stateSettings(top, env);
+    const settings = yield* remembered((kept) => kept.settings, top, stateSettings(top, env));
     const mode = yield* stateModeOf(top, env, settings);
     if (mode !== "branch") {
       if (mode === "local" && ensure !== "peek") {

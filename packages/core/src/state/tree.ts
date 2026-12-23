@@ -16,6 +16,7 @@ import { basename, dirname, join, relative, sep } from "node:path"
 import { Effect, type Exit } from "effect"
 
 import { fromGitPath, toPosix } from "../domain/paths.ts"
+import { forgetSettings, remembered } from "./answers.ts"
 import { StateConfigReadOnly, StateIo, type StateLocked, StateModeRefused } from "./errors.ts"
 import { commitFile, hasCode, io, readText } from "./files.ts"
 import { CONFIG_FILE, STATE_DIRECTORY, stateDirectory, TRACKED_STATE_PATHSPEC } from "./layout.ts"
@@ -1584,11 +1585,11 @@ export function resolveState<E = never>(
           cause: "terminal migration authority is unavailable or revoked",
         })
     }
-    const repository = yield* locate(cwd, env)
+    const repository = yield* remembered((kept) => kept.repositories, cwd, locate(cwd, env))
     if (repository === undefined)
       return { root: cwd, directory: stateDirectory(cwd) } satisfies StateTree
     const { top, common } = repository
-    const settings = yield* stateSettings(top, env)
+    const settings = yield* remembered((kept) => kept.settings, top, stateSettings(top, env))
     const mode = yield* stateModeOf(top, env, settings)
     if (mode !== "branch") {
       if (mode === "local" && ensure !== "peek") {
@@ -2089,7 +2090,7 @@ export const setStateMode = (
       }),
       WORKTREE_PATIENCE,
     )
-  })
+  }).pipe(Effect.ensuring(forgetSettings))
 
 /**
  * Sets the name of the state branch in the user's entry for the project or in the clone's git
@@ -2146,4 +2147,4 @@ export const setStateBranch = (
       }),
       WORKTREE_PATIENCE,
     )
-  })
+  }).pipe(Effect.ensuring(forgetSettings))
