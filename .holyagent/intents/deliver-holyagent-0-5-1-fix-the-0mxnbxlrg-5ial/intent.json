@@ -128,7 +128,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "#428 merged into dev (96ff797: 5.6 root efforts, 5.6 prices, OpenAI and MiniMax reader fixes). Round 2026-12-web-5 done (all three arms on Opus 5.6); blind judge running. Both HolyAgent arms launched no specialist (web-4 launched 30): cause to separate (Opus 5.6, #426 cuts, tide-v3). Then: unblind, repeat rule, export, compare; browser-launcher follow-up PR; dev->main release PR waits for the maintainer.",
+  "status": "The 0.5.1 work is in dev except what the maintainer moved to the next session. Merged on 2026-12-23: #452 (adaptive delegation), #455 (hillclimb goal and report opening), #456 (equal access), #457 (unused code), #458 (direct core imports), #459 (one copy each), #460 (site reads), #461 (act first, report, readable text), #462 (design notes, vertical space, t3.codes), #463 (judge web-v6, web-11 on the results site); #465 (text written for all people, the edited-rule check only judges) merges when its checks pass. #452, #461, #462 and #465 are in dev without a benchmark run. Open on purpose for the next session: #464 (docs written for people; needs an independent read, benchmark.md and decisions.md first) and #447 (visual overflow; conflicts with dev in web-design, recommendation: merge). The hillclimb is paused, see its own Intent. Still in the 0.5.1 release: the dev to main release PR, which waits for the maintainer's yes.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [],
