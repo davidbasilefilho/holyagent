@@ -725,7 +725,12 @@ describe("the command", () => {
   test("run passes the options of the test:run task, then the files", () => {
     const task = (Bun.TOML.parse(readFileSync(join(repoRoot, "mise.toml"), "utf8")) as MiseFile)
       .tasks["test:run"]
-    expect(["bun", ...bunTestArguments([], true)].join(" ")).toEqual(task?.run ?? "")
+    expect(["bun", ...bunTestArguments([], true, undefined, "linux")].join(" ")).toEqual(
+      task?.run ?? "",
+    )
+    expect(bunTestArguments([], true, undefined, "win32")).toContain(
+      "--timings=scripts/test-timings-windows.json",
+    )
     expect(bunTestArguments(["./a.test.ts", "-t", "x y"], false)).toEqual([
       "test",
       "--timeout",

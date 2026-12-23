@@ -664,8 +664,13 @@ export const testFiles = (selection: Selection): ReadonlyArray<string> | "all" |
 
 const repoRoot = join(import.meta.dir, "..")
 
-/** Per-file durations that let `--parallel` start the slowest files first. */
-const TIMINGS = "scripts/test-timings.json"
+/**
+ * The per-file durations that let `--parallel` start the slowest files first and `--shard` keep the
+ * parts equal. Windows has its own: it starts programs so slowly that a test full of Git takes 16
+ * times as long there and most others 4, so the Linux times gave one part most of the work.
+ */
+export const timingsFor = (platform: string = process.platform): string =>
+  platform === "win32" ? "scripts/test-timings-windows.json" : "scripts/test-timings.json"
 
 /**
  * The arguments of `bun test` (after `bun`): the options `mise run test:run` uses, then `args`
@@ -678,11 +683,12 @@ export const bunTestArguments = (
   args: ReadonlyArray<string>,
   parallel: boolean,
   shard?: Shard,
+  platform: string = process.platform,
 ): string[] => [
   "test",
   "--timeout",
   "30000",
-  ...(parallel ? ["--parallel", `--timings=${TIMINGS}`] : []),
+  ...(parallel ? ["--parallel", `--timings=${timingsFor(platform)}`] : []),
   ...(shard === undefined ? [] : [`--shard=${shard.index}/${shard.count}`]),
   ...args,
 ]

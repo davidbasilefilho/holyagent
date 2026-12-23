@@ -535,19 +535,21 @@ describe("the OS-sensitive test list", () => {
     ).toEqual(["scripts/no-such-file.test.ts", "scripts/a.test.ts"])
   })
 
-  test("the test tasks share one committed timings file that names real test files", () => {
+  test("the test tasks share one committed timings file, and it and the one for Windows name real test files", () => {
     const mise = read("mise.toml")
     expect(mise).toContain(
       'run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json"',
     )
     expect(mise).toContain("--timings=scripts/test-timings.json --update-timings")
-    const timings = JSON.parse(read("scripts/test-timings.json")) as {
-      version: number
-      files: Record<string, number>
+    for (const name of ["scripts/test-timings.json", "scripts/test-timings-windows.json"]) {
+      const timings = JSON.parse(read(name)) as {
+        version: number
+        files: Record<string, number>
+      }
+      expect(timings.version).toBe(1)
+      for (const file of Object.keys(timings.files))
+        expect(existsSync(join(repoRoot, file))).toBe(true)
     }
-    expect(timings.version).toBe(1)
-    for (const file of Object.keys(timings.files))
-      expect(existsSync(join(repoRoot, file))).toBe(true)
   })
 
   test("the mise task runs the script that reads it", () => {
