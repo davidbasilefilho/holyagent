@@ -59,7 +59,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "when further trials stop bringing a meaningful gain",
+      phrase: "until the objective is reached, whatever kind it is",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -391,7 +391,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "when further trials stop bringing a meaningful gain",
+      phrase: "until the objective is reached, whatever kind it is",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -729,7 +729,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "when further trials stop bringing a meaningful gain",
+      phrase: "until the objective is reached, whatever kind it is",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -1596,7 +1596,7 @@ const ORCHESTRATION_COVERAGE = {
   },
   "R-REPORT-MISSING": {
     section: "root/assignments.md",
-    phrase: "tools, access or checks that were missing",
+    phrase: "what could make it wrong",
   },
   "R-S-FINDING-BASIS": {
     section: "skills/methods/references/reviewing.md",
