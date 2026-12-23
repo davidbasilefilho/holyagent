@@ -30,7 +30,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared and may 
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Every call rereads the context, so fewer calls save time and tokens. Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining them with `&&` so a failure stops the chain; end the call where a result needs your judgment. Send independent calls in one message. Drop a step that adds nothing (a check or read repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence.
 

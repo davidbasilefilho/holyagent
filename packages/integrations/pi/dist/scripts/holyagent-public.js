@@ -37612,7 +37612,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -37746,7 +37746,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -37880,7 +37880,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -38014,7 +38014,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -38148,7 +38148,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -38282,7 +38282,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -38451,7 +38451,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -38585,7 +38585,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -38753,7 +38753,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -38887,7 +38887,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -39055,7 +39055,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -39266,7 +39266,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -39473,7 +39473,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -39654,7 +39654,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -39836,7 +39836,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -40013,7 +40013,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -40189,7 +40189,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -40333,7 +40333,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -40468,7 +40468,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -48973,7 +48973,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -49190,7 +49190,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -49421,7 +49421,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -49635,7 +49635,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
@@ -49849,7 +49849,7 @@ The state you write (Intents, Assignments, reports, evidence) is shared with col
 
 ## Common working rules
 
-Whatever a person reads (a message, a question, a title, a commit, a comment, a doc, the text of a website or an app) makes sense to someone who has only that text in front of them. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
+Write every text for people, all people, except one that is there to help an agent. Anyone can follow it with only that text in front of them, and nothing in it leaves someone out. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
 
 Run steps in one shell call when the next needs only the previous step's result, passing values through variables and joining the steps with \`&&\` so a failure stops the chain; end the call where a result needs your judgment. Drop a step that adds nothing (a check repeated on an unchanged head) and keep each step that carries a decision, an approval gate or evidence. Every call rereads the context, so fewer calls save time and tokens.
 
