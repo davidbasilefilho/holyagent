@@ -1,0 +1,26 @@
+{
+  "id": "intent-0my073vy8-hse5",
+  "slug": "build-the-command-line-and-the-hooks",
+  "objective": "Build the command line and the hooks ahead of time with Bun, so each call starts in tens of milliseconds, in 0.5.2.",
+  "requirements": [
+    "The maintainer chose the command line and the hooks for 0.5.2, and not the results site; no other Cloudflare service is used",
+    "One build per system in CI, published as a release asset with a checksum; today's JavaScript stays as the fallback when the installed Bun is of another version",
+    "Measured on Linux with Bun 1.5: a PreToolUse hook 158 to 25 ms, help 152 to 23 ms, state mode 224 to 74 ms; about 8 MB compressed for the command line, run with bun --aot-program-file as the first argument"
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "0.5.2",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "The hooks and the command line start from the ahead-of-time build where the Bun version matches, and from JavaScript otherwise, with the same output",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 1,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-23T13:55:48.225Z"
+}
