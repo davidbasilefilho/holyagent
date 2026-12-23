@@ -36,29 +36,29 @@ A development install also sets up the [Git hooks](#git-hooks), through `bun scr
 
 `mise.toml` is the one source of commands. The `package.json` scripts and the Git hooks call it. Run a task with `bunx --no-install mise run <task>`, so it uses the Bun that `mise.lock` records.
 
-| Task                                | What it does                                                                                                     |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `verify`                            | `verify:static` and `test`. Changes nothing                                                                      |
-| `verify:static`                     | Everything but the suite: `check`, `lint`, `lint:workflows`, `fmt:check` and `test:node`                         |
-| `check`                             | `bun check`: type-checks the whole project                                                                       |
-| `lint`, `lint:fix`                  | `bun lint`, type-aware. `lint:fix` also fixes, and takes file names                                              |
-| `lint:workflows`                    | `arbitre`: checks the GitHub workflows                                                                           |
-| `fmt`, `fmt:check`                  | `bun fmt`: formats in place (takes file names), or only checks                                                   |
-| `test`                              | The whole suite, `bun test --parallel`                                                                           |
-| `test:impact`                       | Only the tests a change can affect ([how it chooses](#testing-what-a-change-affects))                            |
-| `test:node`                         | The `*.node.test.ts` files on Node ([why](#code-that-runs-on-node))                                              |
-| `test:os`                           | The tests whose result can depend on the operating system                                                        |
-| `test:timings`                      | Runs the suite and rewrites `scripts/test-timings.json`                                                          |
-| `build`                             | Generates the Claude Code, Codex and Pi packages from their sources                                              |
-| `instructions:scaffold`             | Adds missing instruction files to every model family, empty ([instruction text](#instruction-text))              |
-| `bump:patch`, `bump:minor`          | Raises the version, then builds ([versioning](#versioning))                                                      |
-| `deps:update`, `deps:check`         | Moves every dependency to its newest stable release, or fails when one is behind ([dependencies](#dependencies)) |
-| `routing:refresh`                   | Rebuilds the routing data ([guide](routing-data-refresh.md))                                                     |
-| `pricing:refresh`                   | Rebuilds the API price table ([guide](pricing-refresh.md))                                                       |
-| `benchmark`                         | Runs the frontend benchmark ([guide](benchmark.md))                                                              |
-| `history:collect`, `history:render` | Measures merged pull requests ([guide](history-metrics.md))                                                      |
-| `ablation:*`                        | Measures the instructions ([guide](ablation.md))                                                                 |
-| `prepare`                           | Installs the Git hooks, and does nothing outside a Git work tree                                                 |
+| Task                                                      | What it does                                                                                                     |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `verify`                                                  | `verify:static` and `test`. Changes nothing                                                                      |
+| `verify:static`                                           | Everything but the suite: `check`, `lint`, `lint:workflows`, `fmt:check` and `test:node`                         |
+| `check`                                                   | `bun check`: type-checks the whole project                                                                       |
+| `lint`, `lint:fix`                                        | `bun lint`, type-aware. `lint:fix` also fixes, and takes file names                                              |
+| `lint:workflows`                                          | `arbitre`: checks the GitHub workflows                                                                           |
+| `fmt`, `fmt:check`                                        | `bun fmt`: formats in place (takes file names), or only checks                                                   |
+| `test`                                                    | The whole suite, `bun test --parallel`                                                                           |
+| `test:impact`                                             | Only the tests a change can affect ([how it chooses](#testing-what-a-change-affects))                            |
+| `test:node`                                               | The `*.node.test.ts` files on Node ([why](#code-that-runs-on-node))                                              |
+| `test:os`                                                 | The tests whose result can depend on the operating system                                                        |
+| `test:timings`                                            | Runs the suite and rewrites `scripts/test-timings.json`                                                          |
+| `build`                                                   | Generates the Claude Code, Codex and Pi packages from their sources                                              |
+| `instructions:scaffold`                                   | Adds missing instruction files to every model family, empty ([instruction text](#instruction-text))              |
+| `bump:patch`, `bump:minor`                                | Raises the version, then builds ([versioning](#versioning))                                                      |
+| `deps:update`, `deps:check`                               | Moves every dependency to its newest stable release, or fails when one is behind ([dependencies](#dependencies)) |
+| `routing:refresh`                                         | Rebuilds the routing data ([guide](routing-data-refresh.md))                                                     |
+| `pricing:refresh`                                         | Rebuilds the API price table ([guide](pricing-refresh.md))                                                       |
+| `benchmark`                                               | Runs the frontend benchmark ([guide](benchmark.md))                                                              |
+| `history:collect`, `history:render`, `history:candidates` | Measures merged pull requests ([guide](history-metrics.md))                                                      |
+| `ablation:*`                                              | Measures the instructions ([guide](ablation.md))                                                                 |
+| `prepare`                                                 | Installs the Git hooks, and does nothing outside a Git work tree                                                 |
 
 `check`, `lint` and `test` wait for their turn when other heavy work runs on the machine ([the lease](#heavy-checks-take-turns)). `test:run` is the suite without that wait.
 

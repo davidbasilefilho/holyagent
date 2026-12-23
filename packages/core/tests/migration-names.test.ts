@@ -6,13 +6,13 @@ import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
-import { Assignment, type AssignmentDraft, createAssignment } from "../domain/assignment.ts"
-import { createIntent, Intent } from "../domain/intent.ts"
-import { BranchRecord, PullRecord } from "../domain/links.ts"
-import { encodeJson } from "./files.ts"
-import { renameLegacyNames } from "./migration-names.ts"
-import { readOpenState, readState, updateState } from "./store.ts"
-import { resolveState } from "./tree.ts"
+import { Assignment, type AssignmentDraft, createAssignment } from "../src/domain/assignment.ts"
+import { createIntent, Intent } from "../src/domain/intent.ts"
+import { BranchRecord, PullRecord } from "../src/domain/links.ts"
+import { encodeJson } from "../src/state/files.ts"
+import { renameLegacyNames } from "../src/state/migration-names.ts"
+import { readOpenState, readState, updateState } from "../src/state/store.ts"
+import { resolveState } from "../src/state/tree.ts"
 
 const NOW = "2026-01-02T12:00:00.000Z"
 

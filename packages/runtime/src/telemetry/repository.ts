@@ -12,10 +12,10 @@ import {
 } from "node:fs"
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
 
+import { which } from "@holyagent/core/platform/index.ts"
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Data, Effect, Option, Schema } from "effect"
 
-import { which } from "../../../core/src/platform/index.ts"
 import { type Harness, harnessOf } from "./folder.ts"
 import {
   MAX_FILE_BYTES,

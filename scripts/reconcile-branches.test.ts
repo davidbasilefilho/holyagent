@@ -1090,7 +1090,7 @@ describe("the entry point", () => {
 
   test.each([[[]], [["feature"]], [["main", "dev"]]])("rejects the arguments %j", async (args) => {
     const result = await run(args, { RECONCILE_TOKEN: "x".repeat(40), GITHUB_REPOSITORY: "o/r" })
-    expect(result.exitCode).toBe(1)
+    expect(result.exitCode).toBe(2)
     expect(result.errors.join("\n")).toContain("Expected")
   })
 

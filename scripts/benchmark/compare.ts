@@ -278,7 +278,7 @@ export const repeatAdvice = (round: RoundRecord): RepeatAdvice | undefined => {
   const command =
     !needed || built === undefined || holyagent === undefined || holyagent === "none"
       ? undefined
-      : `bun scripts/benchmark/main.ts run --round ${round.round} --holyagent ${holyagent.commit} --model ${built.cell.model} --effort ${built.cell.effort} --type ${built.cell.type} --repeats 2${
+      : `mise run benchmark -- run --round ${round.round} --holyagent ${holyagent.commit} --model ${built.cell.model} --effort ${built.cell.effort} --type ${built.cell.type} --repeats 2${
           round.runs.some((run) => run.manifest.condition === "holyagent-sonnet")
             ? " --sonnet-builders"
             : ""

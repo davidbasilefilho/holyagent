@@ -6744,7 +6744,6 @@ import {
   writeFileSync as writeFileSync2
 } from "fs";
 import { basename as basename2, dirname as dirname7, join as join8 } from "path";
-var version = "0.5.1";
 
 var bunRuntime = () => globalThis.Bun;
 var STRING_END = "(?:\\u001b\\\\|\\u009c)";
@@ -7265,6 +7264,8 @@ var cronScheduler = () => {
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
 };
+var version = "0.5.1";
+
 import { existsSync as existsSync5 } from "fs";
 import { dirname as dirname5, isAbsolute as isAbsolute3, join as join5 } from "path";
 

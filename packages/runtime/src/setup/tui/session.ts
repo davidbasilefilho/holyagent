@@ -5,7 +5,15 @@ import {
   unavailableIn,
 } from "@holyagent/core/config/capabilities.ts"
 import { type Config, PiProvider } from "@holyagent/core/config/schema.ts"
+import { enabledPiProviders } from "@holyagent/core/pi/provider.ts"
 import { BROWSE_EXTENSION_STORE, readBrowsePairing } from "@holyagent/core/setup/browse.ts"
+import {
+  checkBrowserExecutable,
+  discoverBrowsers,
+  isChromiumBrowser,
+  systemDefaultBrowser,
+} from "@holyagent/core/setup/browser-discovery.ts"
+import { deviceToolchainSupported } from "@holyagent/core/setup/device-toolchains.ts"
 import type { Env } from "@holyagent/core/setup/environment.ts"
 import { SetupFailure } from "@holyagent/core/setup/errors.ts"
 import {
@@ -19,6 +27,11 @@ import {
   loadPiConfigSource,
   piInUse,
 } from "@holyagent/core/setup/pi-check.ts"
+import {
+  type PiRegistrationConflict,
+  PiRegistrationReview,
+} from "@holyagent/core/setup/pi-install.ts"
+import { SetupProgress } from "@holyagent/core/setup/progress.ts"
 import {
   added,
   hint,
@@ -35,19 +48,6 @@ import {
 import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect, Schema } from "effect"
 
-import { enabledPiProviders } from "../../../../core/src/pi/provider.ts"
-import {
-  checkBrowserExecutable,
-  discoverBrowsers,
-  isChromiumBrowser,
-  systemDefaultBrowser,
-} from "../../../../core/src/setup/browser-discovery.ts"
-import { deviceToolchainSupported } from "../../../../core/src/setup/device-toolchains.ts"
-import {
-  type PiRegistrationConflict,
-  PiRegistrationReview,
-} from "../../../../core/src/setup/pi-install.ts"
-import { SetupProgress } from "../../../../core/src/setup/progress.ts"
 import { liveBrowseDesktop } from "../browse-handoff.ts"
 import { browseRelaySafe, checkLocalBrowseRelay } from "../browse-local-relay.ts"
 import {

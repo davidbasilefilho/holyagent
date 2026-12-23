@@ -11,6 +11,7 @@ import type {
   SettingSource,
   SettingType,
 } from "@holyagent/core/config/settings.ts"
+import { mainScript } from "@holyagent/core/platform/index.ts"
 import {
   INTEGRATION_LABELS,
   integrationEnabled,
@@ -20,7 +21,6 @@ import {
 import type { Report } from "@holyagent/core/setup/report.ts"
 import { Effect } from "effect"
 
-import { mainScript } from "../../../core/src/platform/index.ts"
 import type { Tone } from "../setup/tui/theme.ts"
 import type { TerminalOutputLine } from "../setup/tui/types.ts"
 import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"

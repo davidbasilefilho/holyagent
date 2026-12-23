@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { matchedVersionOrder } from "./index.ts"
+import { matchedVersionOrder } from "../src/platform/index.ts"
 
 const order = (left: string, right: string) => {
   const [a, b] = [left, right].map((text) => /^(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/.exec(text))

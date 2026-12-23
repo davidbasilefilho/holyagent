@@ -1,5 +1,6 @@
 import { isAbsolute, join, relative } from "node:path"
 
+import { semverOrder } from "@holyagent/core/platform/index.ts"
 import { type Env, homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { readJsonObject } from "@holyagent/core/setup/json-file.ts"
 import {
@@ -9,11 +10,10 @@ import {
   piSettingsFiles,
   piSettingsSources,
 } from "@holyagent/core/setup/pi-check.ts"
+import { localHolyagentPackageAt, piLocalSourcePath } from "@holyagent/core/setup/pi-install.ts"
 import { Effect, Option, Schema } from "effect"
 
 import { version as installedVersion } from "../../../../package.json" with { type: "json" }
-import { semverOrder } from "../../../core/src/platform/index.ts"
-import { localHolyagentPackageAt, piLocalSourcePath } from "../../../core/src/setup/pi-install.ts"
 import { Shell, shellLive, type ShellResult } from "../setup/shell.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { type Command, Verbatim } from "./types.ts"

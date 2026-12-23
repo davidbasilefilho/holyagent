@@ -185,10 +185,10 @@ const ONE_SHOT =
  */
 const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
   "packages/core/src/platform/process.ts": { count: 1, reason: WRAPPER },
-  "packages/core/src/state/migration-files.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/migration-files-publish.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/src/state/migration-journal.ts": { count: 1, reason: WINDOWS_EXEC },
-  "packages/core/src/state/migration-names.test.ts": { count: 1, reason: ONE_SHOT },
-  "packages/core/src/state/migration-worktrees.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/migration-names.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/core/tests/migration-worktrees.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/src/state/process.ts": { count: 1, reason: STREAMS },
   "packages/core/tests/application.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/tests/hillclimb.test.ts": { count: 1, reason: ONE_SHOT },
@@ -337,6 +337,19 @@ describe("the source tree", () => {
   test("the lint override frees those files from the ban and no others", () => {
     const { allowed } = directSpawnConfig(readFileSync(join(root, ".oxlintrc.json"), "utf8"))
     expect(allowed.toSorted()).toEqual(Object.keys(DIRECT_SPAWNS).toSorted())
+  })
+
+  test("a package imports the core by its name, and its tests sit in tests/", () => {
+    // The Codex integration has no package.json, so the name does not resolve there.
+    const source = ALL.filter(
+      (path) =>
+        /^packages\/.*\/src\//.test(path) && !path.startsWith("packages/integrations/codex/"),
+    )
+    const byPath = source.filter((path) =>
+      /"(?:\.\.\/)+core\/src\//.test(readFileSync(join(root, path), "utf8")),
+    )
+    expect(byPath).toEqual([])
+    expect(source.filter(isTest)).toEqual([])
   })
 
   test("the scans read the tree they are meant to", () => {

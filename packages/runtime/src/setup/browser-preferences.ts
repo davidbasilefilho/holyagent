@@ -3,12 +3,11 @@ import { dirname, join } from "node:path"
 import { userConfigFile } from "@holyagent/core/config/load.ts"
 import type { Env } from "@holyagent/core/setup/environment.ts"
 import { SetupFailure } from "@holyagent/core/setup/errors.ts"
-import { Effect, Schema } from "effect"
-
 import {
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged,
-} from "../../../core/src/setup/json-file.ts"
+} from "@holyagent/core/setup/json-file.ts"
+import { Effect, Schema } from "effect"
 
 const Selection = Schema.Struct({
   browsers: Schema.Array(Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,99}$/))),

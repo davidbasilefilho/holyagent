@@ -2,13 +2,13 @@ import { existsSync, readFileSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 import { syncCron } from "@holyagent/core/config/sync-interval.ts"
+import { isBun, mainScript, semverOrder, spawnProcess } from "@holyagent/core/platform/index.ts"
+import { writeFileAtomic } from "@holyagent/core/setup/atomic-file.ts"
 import { homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { errorDetail, errorMessage } from "@holyagent/core/setup/errors.ts"
 import { Context, Data, Effect, Option, Schema } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
-import { isBun, mainScript, semverOrder, spawnProcess } from "../../../core/src/platform/index.ts"
-import { writeFileAtomic } from "../../../core/src/setup/atomic-file.ts"
 import { CLOUD_FILE, inCloud, userTelemetryFolder } from "./cloud.ts"
 import {
   boundedLine,

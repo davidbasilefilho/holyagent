@@ -1,7 +1,8 @@
 import { join } from "node:path"
 
-import { toPosix } from "../../../core/src/domain/paths.ts"
-import type { AgentModel } from "../../../core/src/domain/route.ts"
+import { toPosix } from "@holyagent/core/domain/paths.ts"
+import type { AgentModel } from "@holyagent/core/domain/route.ts"
+
 import { type Family, FAMILY_BASES } from "../../../runtime/src/instructions/families.ts"
 import {
   type GeneratedFile as BaseFile,

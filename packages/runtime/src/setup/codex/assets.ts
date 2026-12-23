@@ -1,7 +1,8 @@
+import type { Thinking } from "@holyagent/core/config/schema.ts"
+import { type RoleTask, ROUTES } from "@holyagent/core/domain/route.ts"
+import { CODEX_ROUTES, SOL } from "@holyagent/core/pi/codex/routes.ts"
+
 import { license, version } from "../../../../../package.json" with { type: "json" }
-import type { Thinking } from "../../../../core/src/config/schema.ts"
-import { type RoleTask, ROUTES } from "../../../../core/src/domain/route.ts"
-import { CODEX_ROUTES, SOL } from "../../../../core/src/pi/codex/routes.ts"
 import { SKILL_CATEGORIES } from "../../instructions/skills.ts"
 import catalog from "./catalog.generated.json" with { type: "json" }
 import { codexSpecialistInstructions } from "./instructions.ts"

@@ -381,10 +381,10 @@ describe("the command line", () => {
   })
 
   test.each(["major", "hotfix"])(
-    "prints usage and exits 1 on the unknown bump %s",
+    "prints usage and exits 2 on the unknown bump %s",
     async (kind) => {
       const { code, err } = await run(kind, root)
-      expect(code).toBe(1)
+      expect(code).toBe(2)
       expect(err).toContain("error: Usage")
     },
   )
@@ -419,7 +419,12 @@ describe("a bump followed by one build", () => {
         join(copy, "node_modules"),
         process.platform === "win32" ? "junction" : "dir",
       )
-      for (const workspace of ["packages/core", "packages/runtime", "packages/integrations/pi"]) {
+      for (const workspace of [
+        "packages/core",
+        "packages/runtime",
+        "packages/integrations/claude",
+        "packages/integrations/pi",
+      ]) {
         const source = join(repository, workspace, "node_modules")
         const destination = join(copy, workspace, "node_modules")
         mkdirSync(destination, { recursive: true })
@@ -513,7 +518,11 @@ describe("a build whose version sync fails", () => {
         "packages/runtime/src/instructions",
       ])
         cpSync(join(repository, file), join(copy, file), { recursive: true })
-      for (const modules of ["node_modules", "packages/runtime/node_modules"])
+      for (const modules of [
+        "node_modules",
+        "packages/runtime/node_modules",
+        "packages/integrations/claude/node_modules",
+      ])
         symlinkSync(
           join(repository, modules),
           join(copy, modules),

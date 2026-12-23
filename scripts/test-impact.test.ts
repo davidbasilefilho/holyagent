@@ -576,7 +576,7 @@ describe("the command", () => {
     ]) {
       process.exitCode = 0
       await Effect.runPromise(main(args, { GITHUB_OUTPUT: output.file }, root))
-      expect(process.exitCode, args.join(" ")).toBe(1)
+      expect(process.exitCode, args.join(" ")).toBe(2)
     }
     expect(await output.text()).toBe("")
   })

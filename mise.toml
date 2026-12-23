@@ -160,7 +160,7 @@ run = "bun scripts/update-dependencies.ts --check"
 
 [tasks.benchmark]
 # Starts real Claude Code sessions on the maintainer's login, so it is not part of verify; the guide is docs/maintain/benchmark.md.
-description = "Run the frontend benchmark: `run`, `capture`, `view` or `agreement` (arguments go to scripts/benchmark/main.ts; docs/maintain/benchmark.md)"
+description = "Run a command of the frontend benchmark, such as `run`, `status`, `judge-kit`, `report`, `export` or `compare` (arguments go to scripts/benchmark/main.ts; docs/maintain/benchmark.md)"
 run = "bun scripts/benchmark/main.ts"
 
 [tasks."history:collect"]
@@ -171,6 +171,10 @@ run = "bun scripts/history/main.ts collect"
 [tasks."history:render"]
 description = "Write benchmark/history/README.md from the committed baselines (--check fails when it is out of date; docs/maintain/history-metrics.md)"
 run = "bun scripts/history/main.ts render"
+
+[tasks."history:candidates"]
+description = "List the reverts and the possibly missed bugs of a baseline (--file, --kind; docs/maintain/history-metrics.md)"
+run = "bun scripts/history/main.ts candidates"
 
 # The ablation (docs/maintain/ablation.md). `ablation:arms`, `ablation:register`, `ablation:verify` and
 # `ablation:report` run no model and are safe in CI; `ablation:run` starts real agent sessions on the

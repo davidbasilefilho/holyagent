@@ -122,10 +122,10 @@
     {
       "files": [
         "packages/core/src/platform/process.ts",
-        "packages/core/src/state/migration-files.test.ts",
+        "packages/core/tests/migration-files-publish.test.ts",
         "packages/core/src/state/migration-journal.ts",
-        "packages/core/src/state/migration-names.test.ts",
-        "packages/core/src/state/migration-worktrees.test.ts",
+        "packages/core/tests/migration-names.test.ts",
+        "packages/core/tests/migration-worktrees.test.ts",
         "packages/core/src/state/process.ts",
         "packages/core/tests/application.test.ts",
         "packages/core/tests/hillclimb.test.ts",

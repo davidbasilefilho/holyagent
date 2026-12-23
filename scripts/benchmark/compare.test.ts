@@ -563,7 +563,7 @@ describe("the repeat rule", () => {
     const advice = repeatAdvice(await judged("g-close", { holyagent: 780, baseline: 770 }))
     expect(advice).toMatchObject({ needed: true, repeats: 1, closest: { gap: 10 } })
     expect(advice?.command).toBe(
-      `bun scripts/benchmark/main.ts run --round g-close --holyagent ${"a".repeat(40)} --model opus --effort high --type web --repeats 2`,
+      `mise run benchmark -- run --round g-close --holyagent ${"a".repeat(40)} --model opus --effort high --type web --repeats 2`,
     )
     expect(describeRepeat(advice!)).toContain("under 50: run a second repeat of each condition")
     expect(describeRepeat(advice!)).toContain("--repeats 2")

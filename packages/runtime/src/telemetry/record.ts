@@ -10,10 +10,10 @@ import {
 } from "node:fs"
 import { basename, dirname, join } from "node:path"
 
+import { mainScript, readByteRange, spawnProcess } from "@holyagent/core/platform/index.ts"
 import { Effect, Schema } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
-import { mainScript, readByteRange, spawnProcess } from "../../../core/src/platform/index.ts"
 import { inCloud, userTelemetryFolder } from "./cloud.ts"
 import { errorName } from "./errors.ts"
 import {

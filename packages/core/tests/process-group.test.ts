@@ -2,8 +2,8 @@ import { describe, expect, spyOn, test } from "bun:test"
 
 import { Effect } from "effect"
 
-import { spawnProcess } from "../platform/index.ts"
-import { killGroup, taskkillCommand } from "./process.ts"
+import { spawnProcess } from "../src/platform/index.ts"
+import { killGroup, taskkillCommand } from "../src/state/process.ts"
 
 /** Runs `body` with `process.kill` recorded and answered by `answer` instead of sent. */
 const recording = async (body: () => Promise<void>, answer: () => true = () => true) => {

@@ -1,9 +1,8 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { dirname, isAbsolute, join, relative, sep } from "node:path"
 
+import { spawnProcessSync } from "@holyagent/core/platform/index.ts"
 import { Context, Effect, Option } from "effect"
-
-import { spawnProcessSync } from "../../../core/src/platform/index.ts"
 
 /**
  * Whether `path` is below `home` (never `home` itself), as two real paths. Windows compares without

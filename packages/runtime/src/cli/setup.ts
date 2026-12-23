@@ -6,6 +6,7 @@ import { CAPABILITIES } from "@holyagent/core/config/capabilities.ts"
 import { RELEASE_CHANNEL_RULE, ReleaseChannel } from "@holyagent/core/config/release-channel.ts"
 import type { PiProviderSelection } from "@holyagent/core/config/schema.ts"
 import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
+import { isSemver, readJson } from "@holyagent/core/platform/index.ts"
 import { savedChannel } from "@holyagent/core/setup/channel.ts"
 import { cloudPluginCheck, recordCloudRun } from "@holyagent/core/setup/cloud-run.ts"
 import type { Env } from "@holyagent/core/setup/environment.ts"
@@ -31,6 +32,7 @@ import {
   piSettingsSources,
   verifyPiAgentDirectory,
 } from "@holyagent/core/setup/pi-check.ts"
+import { resolveT3PiProfile, withT3PiProfile } from "@holyagent/core/setup/pi-host.ts"
 import { COMPACTION_ANSWERS, GIT_ANSWERS } from "@holyagent/core/setup/record.ts"
 import { fail, hint, pass, type Report } from "@holyagent/core/setup/report.ts"
 import {
@@ -52,8 +54,6 @@ import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect, Schema } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
-import { isSemver, readJson } from "../../../core/src/platform/index.ts"
-import { resolveT3PiProfile, withT3PiProfile } from "../../../core/src/setup/pi-host.ts"
 import { councilDoctorLines } from "../council/doctor.ts"
 import {
   planTerminalBrowse,

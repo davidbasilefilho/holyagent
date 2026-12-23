@@ -1,8 +1,8 @@
 import { isAbsolute } from "node:path"
 
+import { nativeEnvValue } from "@holyagent/core/setup/environment.ts"
 import { Data, Effect } from "effect"
 
-import { nativeEnvValue } from "../../../core/src/setup/environment.ts"
 import { booleanFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import type { Command } from "./types.ts"

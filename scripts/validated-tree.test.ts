@@ -497,7 +497,7 @@ describe("the steps", () => {
       stdout: "pipe",
       stderr: "pipe",
     })
-    expect(result.exitCode).toBe(1)
+    expect(result.exitCode).toBe(2)
     expect(result.stderr.toString()).toContain('Expected "reuse" or "record <file>"')
   })
 })

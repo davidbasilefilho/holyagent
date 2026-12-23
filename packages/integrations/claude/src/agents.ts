@@ -1,7 +1,5 @@
 import { basename } from "node:path"
 
-import { Effect } from "effect"
-
 import {
   type AgentKind,
   BASE_AGENTS,
@@ -10,7 +8,9 @@ import {
   type Route,
   ROUTES,
   type Tier,
-} from "../../../core/src/domain/route.ts"
+} from "@holyagent/core/domain/route.ts"
+import { Effect } from "effect"
+
 import {
   PRECEDENCE_FILE,
   RECORDS_FILE,

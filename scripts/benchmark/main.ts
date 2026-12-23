@@ -145,7 +145,7 @@ const detach = (argv: ReadonlyArray<string>, out: string, round: string) =>
     child.unref()
     yield* Effect.promise(() => writeFile(join(folder, RUNNER_PID_FILE), `${child.pid}\n`))
     yield* Console.log(
-      `round ${round} runs detached as process ${child.pid}; log ${join(folder, "round.log")}; check it with: bun scripts/benchmark/main.ts status --round ${round}${out === DEFAULT_OUT ? "" : ` --out ${out}`}`,
+      `round ${round} runs detached as process ${child.pid}; log ${join(folder, "round.log")}; check it with: mise run benchmark -- status --round ${round}${out === DEFAULT_OUT ? "" : ` --out ${out}`}`,
     )
     return 0
   })

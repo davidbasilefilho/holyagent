@@ -4,10 +4,6 @@ import {
   syncCron
 } from "./qyx90ddz.js";
 import {
-  errorMessage,
-  errorDetail
-} from "./twm9scxp.js";
-import {
   isBun,
   semverOrder,
   spawnProcess,
@@ -20,6 +16,10 @@ import {
 import {
   writeFileAtomic
 } from "./r4q6m9sr.js";
+import {
+  errorMessage,
+  errorDetail
+} from "./twm9scxp.js";
 import {
   userTelemetryFolder,
   CLOUD_FILE,

@@ -228,7 +228,7 @@ export const requirePublished = (briefs: LoadedBriefs) =>
   briefs.placeholder
     ? Effect.fail(
         failed(
-          `the brief set ${briefs.version} is a placeholder: write the real one first with "bun scripts/benchmark/main.ts briefs --version ${briefs.version} --model <model> --effort <level>"`,
+          `the brief set ${briefs.version} is a placeholder: write the real one first with "mise run benchmark -- briefs --version ${briefs.version} --model <model> --effort <level>"`,
         ),
       )
     : Effect.void

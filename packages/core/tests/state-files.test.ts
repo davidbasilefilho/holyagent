@@ -5,7 +5,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { commitFile, hasCode } from "./files.ts"
+import { commitFile, hasCode } from "../src/state/files.ts"
 
 let root: string
 

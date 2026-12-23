@@ -1,17 +1,16 @@
 // The shared service and lookup policy live in Core; the CLI runs commands through the runtime
 // layer, which uses the Bun Shell on Bun and Node's child processes on Node.
-export * from "../../../core/src/setup/shell.ts"
+export * from "@holyagent/core/setup/shell.ts"
 
+import { runCommand, which } from "@holyagent/core/platform/index.ts"
 import { type Env, homeDirectory } from "@holyagent/core/setup/environment.ts"
-import { Effect, Layer } from "effect"
-
-import { runCommand, which } from "../../../core/src/platform/index.ts"
 import {
   findCommand,
   pathWithBunBin,
   Shell,
   shellRunEnvironment,
-} from "../../../core/src/setup/shell.ts"
+} from "@holyagent/core/setup/shell.ts"
+import { Effect, Layer } from "effect"
 
 /**
  * Supplies the runtime layer's command runner (the Bun Shell on Bun) for normal setup and a

@@ -1,8 +1,8 @@
 import { dirname, join } from "node:path"
 
+import { fileExists, mainScript } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
-import { fileExists, mainScript } from "../../../core/src/platform/index.ts"
 import type { Call } from "./types.ts"
 
 /**

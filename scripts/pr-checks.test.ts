@@ -150,10 +150,10 @@ describe("the command line", () => {
   })
 
   test("the version command does not accept the retired publication-repair form", async () => {
-    expect(await run("version", "head", "head", "release/0.2.1/fix/publication-repair")).toBe(1)
+    expect(await run("version", "head", "head", "release/0.2.1/fix/publication-repair")).toBe(2)
   })
 
-  test("an unknown command exits 1", async () => {
-    expect(await run("nothing")).toBe(1)
+  test("an unknown command exits 2", async () => {
+    expect(await run("nothing")).toBe(2)
   })
 })

@@ -1,9 +1,9 @@
 import { dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { fileExists } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
-import { fileExists } from "../../../core/src/platform/index.ts"
 import { PI_ROOT_PLACEHOLDER } from "../pi/bun-flags.ts"
 import { booleanFlag } from "./args.ts"
 import { claudeRootOf } from "./plugin-root.ts"

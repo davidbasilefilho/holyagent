@@ -1,9 +1,8 @@
 import { readdir, readFile } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
 
+import { matchedVersionOrder } from "@holyagent/core/platform/index.ts"
 import { Effect, Schema } from "effect"
-
-import { matchedVersionOrder } from "../../../core/src/platform/index.ts"
 
 /**
  * A version the notice compares: three numbers and an optional prerelease, no build metadata. The

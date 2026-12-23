@@ -9,10 +9,10 @@ import { agentFor, RoleTask, routeFor } from "@holyagent/core/domain/route.ts"
 import { CODEX_PROVIDER_ID } from "@holyagent/core/pi/codex/routes.ts"
 import { enabledPiProviders, PROVIDERS, routeModel } from "@holyagent/core/pi/provider.ts"
 import { toolArgs } from "@holyagent/core/pi/tools.ts"
+import { readBytes, readText, removeFile, writeFileAt } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 import { Type } from "typebox"
 
-import { readBytes, readText, removeFile, writeFileAt } from "../../../core/src/platform/index.ts"
 import type { PiFamily } from "../../../runtime/src/instructions/families.ts"
 import {
   APPLY_PATCH_DESCRIPTION,

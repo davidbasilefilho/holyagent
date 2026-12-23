@@ -1,5 +1,6 @@
 import { dirname, join } from "node:path"
 
+import { BROWSE_PACKAGE } from "@holyagent/core/config/capabilities.ts"
 import { userConfigFile } from "@holyagent/core/config/load.ts"
 import {
   type BrowsePairing,
@@ -15,16 +16,15 @@ import {
 } from "@holyagent/core/setup/browse.ts"
 import { type Env, homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { SetupFailure } from "@holyagent/core/setup/errors.ts"
-import { added, hint, present, type Report, skipped } from "@holyagent/core/setup/report.ts"
-import { Effect, Schema } from "effect"
-
-import { BROWSE_PACKAGE } from "../../../core/src/config/capabilities.ts"
 import {
   readJsonObjectSnapshot,
   writeJsonObject,
   writeJsonObjectIfUnchanged,
-} from "../../../core/src/setup/json-file.ts"
-import { packageRunner, type PackageRunner } from "../../../core/src/setup/package-runner.ts"
+} from "@holyagent/core/setup/json-file.ts"
+import { packageRunner, type PackageRunner } from "@holyagent/core/setup/package-runner.ts"
+import { added, hint, present, type Report, skipped } from "@holyagent/core/setup/report.ts"
+import { Effect, Schema } from "effect"
+
 import { Shell } from "./shell.ts"
 import { plain } from "./tui/load.ts"
 

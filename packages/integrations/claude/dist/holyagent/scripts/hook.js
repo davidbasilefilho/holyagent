@@ -16538,9 +16538,9 @@ var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json"
 }));
 var init_job = __esm(() => {
   init_user_file();
+  init_platform();
   init_environment();
   init_dist();
-  init_platform();
   Cron = class Cron extends Service()("holyagent/Cron") {
   };
   OWNER_ONLY = { mode: 384, folderMode: 448 };
@@ -16670,8 +16670,8 @@ var SHARED_REMOTE_FILE = "remote.json", SharedRemoteFailed, SharedRemote, decode
   return writeFileAtomic(file, JSON.stringify({ url })).pipe(mapError2((error) => new SharedRemoteFailed({ detail: error.detail })));
 }, hasOrigin = (folder) => try_2(() => readFileSync5(join36(folder, ".git", "config"), "utf8")).pipe(map5((config) => /^\[remote "origin"\]/m.test(config)), orElseSucceed2(() => false)), hasRemote = (folder, env) => hasOrigin(folder).pipe(flatMap2((has) => has ? succeed6(true) : readSharedRemote(env).pipe(map5((url) => url !== undefined)))), adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap2((url) => url === undefined ? succeed6(undefined) : hasOrigin(folder).pipe(map5((has) => has ? undefined : url))));
 var init_shared_remote = __esm(() => {
-  init_dist();
   init_atomic_file();
+  init_dist();
   init_machine();
   init_remote();
   SharedRemoteFailed = class SharedRemoteFailed extends TaggedError2("SharedRemoteFailed") {
@@ -16822,9 +16822,9 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
   return false;
 }), endsTurn = ({ harness, command }) => harness === "claude" ? command === STOP_HOOK : harness === "codex" && command !== SYNC_COMMAND, cloudSync = (context, folder, script, directory, own) => endsTurn(context) && inCloud(context.env) ? hasRemote(folder, context.env).pipe(flatMap2((somewhere) => somewhere ? hasUnsent(folder, directory, own) : succeed6(false)), flatMap2((unsent) => unsent ? syncSoon(folder, context, script) : void_3)) : void_3;
 var init_record2 = __esm(() => {
+  init_platform();
   init_dist();
   init_package();
-  init_platform();
   init_cloud();
   init_errors5();
   init_folder();
@@ -17970,9 +17970,9 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   return { committed: changed, pushed: true, ...reported };
 });
 var init_repository = __esm(() => {
+  init_platform();
   init_process();
   init_dist();
-  init_platform();
   init_folder();
   init_limits();
   init_machine();
@@ -18575,8 +18575,8 @@ var below = (path, home) => {
   }).pipe(orElseSucceed2(() => MISSING3)));
 };
 var init_trust = __esm(() => {
-  init_dist();
   init_platform();
+  init_dist();
   PrivateGroup = class PrivateGroup extends Service()("holyagent/PrivateGroup") {
   };
   privateGroup = serviceOption2(PrivateGroup).pipe(map5((injected) => isSome2(injected) ? injected.value : privateGroupId()));
@@ -18750,12 +18750,12 @@ var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launche
 });
 var init_schedule2 = __esm(() => {
   init_sync_interval();
+  init_platform();
+  init_atomic_file();
   init_environment();
   init_errors4();
   init_dist();
   init_package();
-  init_platform();
-  init_atomic_file();
   init_cloud();
   init_job();
   init_launcher();
@@ -19080,8 +19080,8 @@ var decodeMeta, unreadable = (cause) => new TelemetryFailed({ step: "read", deta
 });
 var init_load2 = __esm(() => {
   init_machine_name();
-  init_dist();
   init_platform();
+  init_dist();
   init_limits();
   init_machine();
   init_record2();
@@ -28907,8 +28907,8 @@ var loadConfig2 = (env, root) => gen2(function* () {
 init_errors();
 init_dist();
 
-init_dist();
 init_platform();
+init_dist();
 var stdin = suspend2(() => process.stdin.isTTY ? fail5(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise2({
   try: () => readStdin(),
   catch: (cause) => new StdinMissing({ reason: String(cause) })
@@ -29027,9 +29027,9 @@ class Streamed {
   }
 }
 
+init_platform();
 init_dist();
 init_package();
-init_platform();
 var PackageIdentity = Struct({ name: Literal2("holyagent"), version: String6 });
 var BUNDLED_VERSION = version;
 var cliVersion = (manifest) => manifest === undefined ? succeed6(version) : tryPromise2(() => readJson2(manifest)).pipe(flatMap2(decodeUnknownEffect2(PackageIdentity)), map5(({ version: version2 }) => isSemver(version2) ? version2 : version), orElseSucceed2(() => version));
@@ -29545,6 +29545,8 @@ var reconcileRows = (rows, words) => {
   };
 };
 
+init_platform();
+
 init_dist();
 import { basename as basename7 } from "path";
 init_channel();
@@ -29693,7 +29695,6 @@ var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
 
 init_layout();
 init_dist();
-init_platform();
 
 init_files();
 init_dist();
@@ -29710,8 +29711,8 @@ init_json_file();
 init_scope();
 init_dist();
 
-init_dist();
 init_platform();
+init_dist();
 init_folder();
 init_setting();
 init_shared_remote();
@@ -30466,12 +30467,12 @@ var Payload = Struct({
   session_crons: optionalKey2(Unknown2)
 });
 
+init_platform();
 import { join as join40 } from "path";
 init_dist();
-init_platform();
 
-init_dist();
 init_platform();
+init_dist();
 import { readdir as readdir7, readFile as readFile7 } from "fs/promises";
 import { basename as basename8, dirname as dirname20, join as join39 } from "path";
 var VERSION3 = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
@@ -38172,8 +38173,8 @@ ${cleanedBelow}
   hook("destructive-git", "PreToolUse for Bash and PowerShell: ask for confirmation, with a one-line reason, before destructive Git (reset --hard, clean -f, checkout of files, restore of working tree files, stash drop or clear, branch -D, a forced push), except a step whose every target is a branch the Intent in use recorded while a catch-up drop of it is in progress (intent drop); never deny or allow, and say nothing for any other command", (payload) => destructiveGitReply(payload).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true)
 ];
 
-init_dist();
 init_platform();
+init_dist();
 init_folder();
 init_remote();
 init_shared_remote();
