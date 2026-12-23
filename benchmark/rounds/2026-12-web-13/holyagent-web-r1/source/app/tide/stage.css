@@ -1,0 +1,160 @@
+/* What every vision shares: behaviour that no design changes. The looks are each vision's own. */
+
+.stage {
+  min-height: 100dvh;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+
+  button,
+  input {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+  }
+
+  button {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    text-align: inherit;
+    touch-action: manipulation;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  h1,
+  h2,
+  h3,
+  p,
+  ul,
+  ol,
+  dl,
+  dd,
+  fieldset,
+  figure {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+
+  ul,
+  ol {
+    list-style: none;
+  }
+
+  svg {
+    flex: none;
+  }
+
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  [data-draggable] {
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* What is being dragged follows the pointer by a transform, and never catches it. */
+  .ghost {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 60;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  .layer {
+    z-index: 50;
+  }
+
+  /* The preview scrolls clear of what floats over the page while a task is placed. */
+  [data-preview] {
+    scroll-margin: 96px 40px 200px;
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+  }
+
+  .dialog {
+    position: fixed;
+    z-index: 41;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .toasts {
+    position: fixed;
+    z-index: 55;
+    outline: none;
+  }
+
+  .toast {
+    width: 100%;
+  }
+
+  /* One message at a time: an older one gives way to the new one. */
+  .toast[data-limited] {
+    display: none;
+  }
+
+  .toast-content {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .toast-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .toast-close,
+  .icon-button {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+  }
+
+  .kind {
+    cursor: pointer;
+    position: relative;
+  }
+
+  /* The radio fills its label, so the whole chip is the target and shows the focus. */
+  .kind-radio {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .stepper-group {
+    display: flex;
+  }
+
+  .stepper-button {
+    display: grid;
+    place-items: center;
+  }
+}
+
+body:has([data-dragging]) {
+  cursor: grabbing;
+}
