@@ -2,7 +2,7 @@ import { Effect } from "effect"
 
 import { ruleOf } from "./access.ts"
 import type { Access } from "./access.ts"
-import { allowedGithubId, githubConfigured, repositoryOf } from "./env.ts"
+import { githubConfigured, repositoryOf } from "./env.ts"
 import type { WorkerEnv } from "./env.ts"
 import { WriteRefused } from "./errors.ts"
 import type { ServerFailure } from "./errors.ts"
@@ -50,14 +50,6 @@ export const fromThisSite = (request: Request): boolean => {
   const site = request.headers.get("sec-fetch-site")
   return site === "same-origin" || site === "none"
 }
-
-/**
- * Whether a signed-in user is the maintainer: the GitHub account id the Worker names, which never
- * changes hands. The login is not compared, because a login can be renamed and taken by someone
- * else.
- */
-export const isMaintainer = (env: WorkerEnv, user: SessionUser | null): boolean =>
-  user !== null && user.githubId === allowedGithubId(env)
 
 /**
  * The one check every write goes through. It refuses, in this order: a request that did not come
