@@ -169,7 +169,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/fr7wq7yb.js";
+} from "./chunks/5n2zcbm6.js";
 import {
   pathProblem,
   toPosix
@@ -2560,7 +2560,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/5apfz6f5.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/3zqr9dy9.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4906,7 +4906,7 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
   }
   if (surface === "public" && first === "setup" && command.path.length === 1 && second !== undefined && !second.startsWith("-"))
     return yield* new Usage({
-      message: `Unknown setup harness ${second}`,
+      message: `setup does not know ${second}`,
       hint: "Choose pi, claude or codex. Run `holyagent setup --help` for options."
     });
   const provided = argv.slice(command.path.length);

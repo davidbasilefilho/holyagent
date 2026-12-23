@@ -10244,7 +10244,7 @@ class Streamed {
 
 import { join as join29 } from "path";
 
-var loadSettings = () => promise(() => import("./7rzbebdr.js"));
+var loadSettings = () => promise(() => import("./faq2t6jm.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10496,7 +10496,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./5apfz6f5.js"));
+var setupCommands = () => promise(() => import("./3zqr9dy9.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

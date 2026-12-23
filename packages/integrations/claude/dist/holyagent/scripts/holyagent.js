@@ -32784,7 +32784,7 @@ var integrationOf = (name) => INTEGRATIONS.find((integration) => integration ===
   if (segments[0] === "pi" && segments[1] === "features") {
     const capability = CAPABILITIES.find(({ feature }) => feature === segments[2]);
     if (capability !== undefined)
-      return `${capability.description} (capability switch)`;
+      return capability.description;
   }
   return DESCRIPTIONS.find(([pattern]) => matches(pattern, segments))?.[1] ?? "";
 }, derived, sharedPaths, SETTINGS, settingNamed = (path) => SETTINGS.find((key) => key.path === path), settingsUnder = (prefix) => SETTINGS.filter(({ path }) => path === prefix || path.startsWith(`${prefix}.`)), COLLAPSED_PREFIXES, projectDirectories = ({ root }) => root === undefined ? [] : [stateDirectory(root)], sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b), settingsView = (sources, integration) => gen2(function* () {
@@ -63725,7 +63725,7 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
   }
   if (surface === "public" && first === "setup" && command.path.length === 1 && second !== undefined && !second.startsWith("-"))
     return yield* new Usage({
-      message: `Unknown setup harness ${second}`,
+      message: `setup does not know ${second}`,
       hint: "Choose pi, claude or codex. Run `holyagent setup --help` for options."
     });
   const provided = argv.slice(command.path.length);
@@ -63834,22 +63834,23 @@ var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent
 
 init_settings4();
 var switches = {
-  force: "Resolve reviewed Codex integration conflicts in the selected profile.",
+  version: "The published version to install, such as 0.5.1. Without it, the latest stable version is installed.",
+  force: "Replace conflicting Codex settings you have reviewed, in the chosen profile.",
   scope: "Choose user, project or local settings.",
-  undo: "Remove only unchanged settings recorded by setup.",
-  "dry-run": "Preview changes without writing.",
+  undo: "Remove the settings that setup wrote and nobody changed since.",
+  "dry-run": "Show what would change and write nothing.",
   form: "Choose headless or normal setup.",
-  "non-interactive": "Run without prompts or browser handoff.",
-  "no-tui": "Use line-based setup.",
+  "non-interactive": "Ask nothing and open no browser.",
+  "no-tui": "Ask the questions line by line, with no full-screen interface.",
   worktrees: "Enable or disable new threads in worktrees (true|false).",
   "device-access": "Enable or disable device setup (true|false).",
-  "skip-ctx7": "Skip Context7 preparation.",
-  "codex-home": "Choose an explicit absolute Codex profile.",
-  "root-only-catalog": "Select the reviewed native root-only catalog.",
-  "browser-executable": "Add a portable browser executable to the graphical chooser.",
-  "browse-browser": "Choose the verified OpenCode Browse profile by id.",
-  "open-browse": "Open the Browse handoff after an eligible Pi setup.",
-  "no-open-browse": "Skip the Browse handoff.",
+  "skip-ctx7": "Do not set up Context7, which looks up library documentation.",
+  "codex-home": "The full path of the Codex profile to use.",
+  "root-only-catalog": "The full path of a downloaded Codex model catalog, so that only the root agent delegates.",
+  "browser-executable": "Add a browser that is not installed, by its path, to the ones you can choose.",
+  "browse-browser": "The id of the browser profile that OpenCode Browse uses.",
+  "open-browse": "Open the browser after setup to finish OpenCode Browse there.",
+  "no-open-browse": "Do not open the browser after setup.",
   "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
   "git-instructions": "Claude Code's built-in git instructions stay in force; apply drops them, keep records that they stay (apply|keep).",
   compaction: "Answer the compaction question: write HolyAgent's keys to the shared project settings, or keep a larger window you chose (apply|keep)."

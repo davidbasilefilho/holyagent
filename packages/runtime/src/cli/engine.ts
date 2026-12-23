@@ -495,7 +495,7 @@ const execute = (
       !second.startsWith("-")
     )
       return yield* new Usage({
-        message: `Unknown setup harness ${second}`,
+        message: `setup does not know ${second}`,
         hint: "Choose pi, claude or codex. Run `holyagent setup --help` for options.",
       })
     const provided = argv.slice(command.path.length)

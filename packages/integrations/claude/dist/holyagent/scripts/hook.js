@@ -16932,7 +16932,7 @@ var integrationOf = (name) => INTEGRATIONS.find((integration) => integration ===
   if (segments[0] === "pi" && segments[1] === "features") {
     const capability = CAPABILITIES.find(({ feature }) => feature === segments[2]);
     if (capability !== undefined)
-      return `${capability.description} (capability switch)`;
+      return capability.description;
   }
   return DESCRIPTIONS.find(([pattern]) => matches(pattern, segments))?.[1] ?? "";
 }, derived, sharedPaths, SETTINGS, settingNamed = (path) => SETTINGS.find((key) => key.path === path), settingsUnder = (prefix) => SETTINGS.filter(({ path }) => path === prefix || path.startsWith(`${prefix}.`)), COLLAPSED_PREFIXES, projectDirectories = ({ root }) => root === undefined ? [] : [stateDirectory(root)], sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b), settingsView = (sources, integration) => gen2(function* () {
@@ -29299,7 +29299,7 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
   }
   if (surface === "public" && first === "setup" && command.path.length === 1 && second !== undefined && !second.startsWith("-"))
     return yield* new Usage({
-      message: `Unknown setup harness ${second}`,
+      message: `setup does not know ${second}`,
       hint: "Choose pi, claude or codex. Run `holyagent setup --help` for options."
     });
   const provided = argv.slice(command.path.length);
