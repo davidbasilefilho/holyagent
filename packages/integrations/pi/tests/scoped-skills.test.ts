@@ -69,7 +69,7 @@ console.log(JSON.stringify({ bare: await load([]), selected: await load([${JSON.
 })
 
 test("Pi role prompts route only mapped family skills and keep bodies out", async () => {
-  const { ROUTES } = await import("../../../runtime/src/domain/route.ts")
+  const { ROUTES } = await import("@holyagent/core/domain/route.ts")
   const { piSkillAccess } = await import("../../../runtime/src/pi/skills.ts")
   const { PI_ROOT_PROMPTS } = await import("../../../runtime/src/pi/root-prompt.ts")
   const { agentFiles } = await import("../src/agents.ts")

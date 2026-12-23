@@ -1,9 +1,9 @@
 import { lstat, mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 
+import { userConfigFile } from "@holyagent/core/config/load.ts"
 import { Effect } from "effect"
 
-import { userConfigFile } from "../../config/load.ts"
 import { resultHeadline, type ResultSection, summarizeResult } from "./result.ts"
 import { plain } from "./text.ts"
 import type { Tone } from "./theme.ts"

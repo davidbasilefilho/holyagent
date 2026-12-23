@@ -1,9 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 
-import { Effect, Schema } from "effect"
-
-import pypiPins from "../../../core/src/config/pypi-packages.json" with { type: "json" }
 import {
   BROWSE_MCP_SERVER,
   BROWSE_TOOLS,
@@ -31,16 +28,19 @@ import {
   T3_VISUAL_TOOLS,
   unavailableIn,
   uvxServerArgs,
-} from "../../src/config/capabilities.ts"
-import { piPackages } from "../../src/config/packages.ts"
+} from "@holyagent/core/config/capabilities.ts"
+import { piPackages } from "@holyagent/core/config/packages.ts"
 import {
   PI_PACKAGE_VERSIONS,
   piPackageSource,
   piPackageSpecifier,
-} from "../../src/config/pi-packages.ts"
-import { PYPI_PACKAGE_VERSIONS } from "../../src/config/pypi-packages.ts"
-import { Config, ConfigFile } from "../../src/config/schema.ts"
-import { toolSettings } from "../../src/pi/tools.ts"
+} from "@holyagent/core/config/pi-packages.ts"
+import { PYPI_PACKAGE_VERSIONS } from "@holyagent/core/config/pypi-packages.ts"
+import { Config, ConfigFile } from "@holyagent/core/config/schema.ts"
+import { toolSettings } from "@holyagent/core/pi/tools.ts"
+import { Effect, Schema } from "effect"
+
+import pypiPins from "../../../core/src/config/pypi-packages.json" with { type: "json" }
 import { DEFAULT_CONFIG } from "./defaults.ts"
 
 const withFeatures = (features: Record<string, unknown>) => ({
@@ -115,7 +115,7 @@ describe("the capability registry", () => {
             /^\^(?:[1-9]\d*\.0\.0|0\.[1-9]\d*\.0|0\.0\.\d+)$/,
           )
     const source = await Bun.file(
-      join(import.meta.dir, "..", "..", "src", "config", "capabilities.ts"),
+      join(import.meta.dir, "..", "..", "..", "core", "src", "config", "capabilities.ts"),
     ).text()
     expect(source).not.toMatch(/\d+\.\d+\.\d+/)
   })

@@ -1,6 +1,4 @@
 import type { ToolCallEventResult } from "@earendil-works/pi-coding-agent"
-import { Effect } from "effect"
-
 import {
   BROWSER_USE_MCP_SERVER,
   type CapabilityForm,
@@ -13,11 +11,13 @@ import {
   LEGACY_COMPUTER_USE_TOOLS,
   type McpServer,
   T3_PREVIEW_TOOLS,
-} from "../../../runtime/src/config/capabilities.ts"
-import type { Config } from "../../../runtime/src/config/schema.ts"
-import { agentFor, isHeadlessScreenAgent, ROUTES } from "../../../runtime/src/domain/route.ts"
-import { enabledPiProviders } from "../../../runtime/src/pi/provider.ts"
-import { toolMatches } from "../../../runtime/src/pi/tools.ts"
+} from "@holyagent/core/config/capabilities.ts"
+import type { Config } from "@holyagent/core/config/schema.ts"
+import { agentFor, isHeadlessScreenAgent, ROUTES } from "@holyagent/core/domain/route.ts"
+import { enabledPiProviders } from "@holyagent/core/pi/provider.ts"
+import { toolMatches } from "@holyagent/core/pi/tools.ts"
+import { Effect } from "effect"
+
 import { SCREEN_SPECIALIST_NAMES } from "./specialists.ts"
 
 /**

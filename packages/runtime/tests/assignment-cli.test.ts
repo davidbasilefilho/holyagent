@@ -11,13 +11,13 @@ import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { IMMUTABLE_ASSIGNMENT_FIELDS } from "@holyagent/core/domain/assignment.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
 import { adaptAgentInput } from "../src/cli/agent-input.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { IMMUTABLE_ASSIGNMENT_FIELDS } from "../src/domain/assignment.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))

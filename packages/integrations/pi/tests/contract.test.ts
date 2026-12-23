@@ -5,13 +5,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import type { ExecResult, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
+import { assignmentStatusOf, type PiOutcome } from "@holyagent/core/pi/journal.ts"
+import { routedModels } from "@holyagent/core/pi/provider.ts"
 import { Effect, Schema } from "effect"
 
-import { defaultConfig } from "../../../runtime/src/config/schema.ts"
 import { parseOutput } from "../../../runtime/src/hooks/pi-context.ts"
 import { PI_PROJECT_FLAG } from "../../../runtime/src/hooks/pi-project.ts"
-import { assignmentStatusOf, type PiOutcome } from "../../../runtime/src/pi/journal.ts"
-import { routedModels } from "../../../runtime/src/pi/provider.ts"
 import {
   type BunSearch,
   CONTEXT_MESSAGE,

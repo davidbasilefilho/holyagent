@@ -1,18 +1,18 @@
 import { describe, expect, test } from "bun:test"
 
-import { Effect, Schema } from "effect"
-
-import { piPackages } from "../../src/config/packages.ts"
-import { piPackageSource } from "../../src/config/pi-packages.ts"
-import { Config, PiProvider } from "../../src/config/schema.ts"
-import { RoleTask } from "../../src/domain/route.ts"
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
+import { Config, PiProvider } from "@holyagent/core/config/schema.ts"
+import { RoleTask } from "@holyagent/core/domain/route.ts"
 import {
   providerEnv,
   PROVIDERS,
   providerSource,
   routedModels,
   routeModel,
-} from "../../src/pi/provider.ts"
+} from "@holyagent/core/pi/provider.ts"
+import { Effect, Schema } from "effect"
+
 import { DEFAULT_CONFIG } from "../config/defaults.ts"
 
 const decode = (value: unknown) =>

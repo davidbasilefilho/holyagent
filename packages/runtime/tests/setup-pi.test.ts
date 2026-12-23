@@ -3,29 +3,29 @@ import { writeFileSync } from "node:fs"
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
-import { Effect } from "effect"
-
-import { version } from "../../../package.json" with { type: "json" }
 import {
   CAPABILITIES,
   type CapabilityDefinition,
   FEATURE_PACKAGES,
   formNeeds,
-} from "../src/config/capabilities.ts"
-import { piPackages } from "../src/config/packages.ts"
-import { piPackageSource } from "../src/config/pi-packages.ts"
-import { defaultConfig } from "../src/config/schema.ts"
-import { doctor } from "../src/setup/doctor.ts"
-import { chooseForm } from "../src/setup/form.ts"
+} from "@holyagent/core/config/capabilities.ts"
+import { piPackages } from "@holyagent/core/config/packages.ts"
+import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
+import { defaultConfig } from "@holyagent/core/config/schema.ts"
+import { doctor } from "@holyagent/core/setup/doctor.ts"
+import { chooseForm } from "@holyagent/core/setup/form.ts"
 import {
   checkCapability,
   isHolyagentSource,
   PI_MINIMUM_NODE,
   piAgentDirectory,
-} from "../src/setup/pi-check.ts"
-import { staleManagedNames } from "../src/setup/pi-install.ts"
-import { addRecordedPackage, listRecordedPackages } from "../src/setup/record.ts"
-import { setup } from "../src/setup/steps.ts"
+} from "@holyagent/core/setup/pi-check.ts"
+import { staleManagedNames } from "@holyagent/core/setup/pi-install.ts"
+import { addRecordedPackage, listRecordedPackages } from "@holyagent/core/setup/record.ts"
+import { setup } from "@holyagent/core/setup/steps.ts"
+import { Effect } from "effect"
+
+import { version } from "../../../package.json" with { type: "json" }
 import {
   BROWSE_LAST_SEEN_TEXT,
   fakeShell,

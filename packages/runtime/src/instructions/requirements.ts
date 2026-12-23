@@ -2,9 +2,9 @@ import { existsSync } from "node:fs"
 import { readdir } from "node:fs/promises"
 import { join, relative } from "node:path"
 
+import { toPosix } from "@holyagent/core/domain/paths.ts"
 import { Data, Effect } from "effect"
 
-import { toPosix } from "../domain/paths.ts"
 import { type Family, FAMILY_BASES, folderOf, INSTRUCTIONS_ROOT } from "./families.ts"
 
 /** A folder of instruction files could not be read or written. */

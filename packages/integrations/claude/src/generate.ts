@@ -2,10 +2,10 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { BASE_AGENTS } from "../../../core/src/domain/route.ts"
 import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
 import { bundleModule } from "../../../runtime/src/bundle.ts"
 import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
-import { BASE_AGENTS } from "../../../runtime/src/domain/route.ts"
 import {
   DESIGN_CORE_PATH,
   instructionsFile,

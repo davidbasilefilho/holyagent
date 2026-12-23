@@ -1,8 +1,7 @@
+import type { Config } from "@holyagent/core/config/schema.ts"
+import { CODEX_PROVIDER_ID } from "@holyagent/core/pi/codex/routes.ts"
+import { enabledPiProviders } from "@holyagent/core/pi/provider.ts"
 import { Schema } from "effect"
-
-import type { Config } from "../../config/schema.ts"
-import { enabledPiProviders } from "../provider.ts"
-import { CODEX_PROVIDER_ID } from "./routes.ts"
 
 /**
  * The share of the context window at which the server compacts, as Codex does (it compacts at 90%

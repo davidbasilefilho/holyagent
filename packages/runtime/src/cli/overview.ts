@@ -1,11 +1,11 @@
+import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
+import { CLAUDE_WORDS, type HostWords } from "@holyagent/core/domain/host.ts"
+import type { Snapshot } from "@holyagent/core/state/store.ts"
+import { readOpenState } from "@holyagent/core/state/store.ts"
 import { Effect } from "effect"
 
-import { CLAUDE_WORDS, type HostWords } from "../domain/host.ts"
-import type { Snapshot } from "../state/store.ts"
-import { readOpenState } from "../state/store.ts"
 import { coreCommand } from "./core.ts"
 import { COUNCIL_OUTPUT_NOTE } from "./council-step.ts"
-import { reconcileRows, statusFrom } from "./status-views.ts"
 import type { Command } from "./types.ts"
 
 /**

@@ -1,10 +1,10 @@
 import { resolve } from "node:path"
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import { canonicalPiToolName } from "@holyagent/core/domain/host.ts"
 import { Effect } from "effect"
 
 import { recordedLaunch, safeAgentId } from "../../../runtime/src/cli/agent-launch.ts"
-import { canonicalPiToolName } from "../../../runtime/src/domain/host.ts"
 import { isResume } from "./specialists.ts"
 
 /**

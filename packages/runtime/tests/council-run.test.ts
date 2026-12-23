@@ -4,12 +4,12 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:f
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join, relative } from "node:path"
 
+import { readState } from "@holyagent/core/state/store.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
 import { spawnProcess } from "../../core/src/platform/index.ts"
 import { run } from "../src/cli/program.ts"
-import { readState } from "../src/state/store.ts"
 import { sh } from "./vcs-fixtures.ts"
 
 let base: string

@@ -11,14 +11,20 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import {
+  CLAUDE_WORDS,
+  CODEX_WORDS,
+  launchedAgent,
+  PI_WORDS,
+  wordsFor,
+} from "@holyagent/core/domain/host.ts"
+import { ROUTES } from "@holyagent/core/domain/route.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
 import { agentHostOf, workflowsAvailable } from "../src/cli/config.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { CLAUDE_WORDS, CODEX_WORDS, launchedAgent, PI_WORDS, wordsFor } from "../src/domain/host.ts"
-import { ROUTES } from "../src/domain/route.ts"
 import { codexRoleFiles } from "../src/setup/codex/assets.ts"
 
 // A test that makes a repository and a state worktree runs a dozen git processes; see cli.test.ts.

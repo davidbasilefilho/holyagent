@@ -3,10 +3,10 @@ import { existsSync } from "node:fs"
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
+import { councilDecided } from "@holyagent/core/setup/council.ts"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
-import { councilDecided } from "../src/setup/council.ts"
 import { completeSetup, scratch } from "./setup-fixture.ts"
 
 let home: string

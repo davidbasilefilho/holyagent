@@ -1,4 +1,5 @@
-import type { RoleTask } from "../domain/route.ts"
+import type { RoleTask } from "@holyagent/core/domain/route.ts"
+
 import codeReview from "./code-review.md" with { type: "text" }
 import securityReview from "./security-review.md" with { type: "text" }
 

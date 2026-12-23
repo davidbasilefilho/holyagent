@@ -4,28 +4,27 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import {
+  CAPABILITIES,
+  enabledCapabilities,
+  MINIMAX_MCP_SERVER,
+  ZAI_MCP_SERVERS,
+} from "@holyagent/core/config/capabilities.ts"
+import { Config, PROVIDER_ROUTES, PiProvider } from "@holyagent/core/config/schema.ts"
+import { RoleTask } from "@holyagent/core/domain/route.ts"
+import {
+  enabledPiProviders,
+  PROVIDERS,
+  rootModelSettings,
+  routeModel,
+} from "@holyagent/core/pi/provider.ts"
+import { toolArgs } from "@holyagent/core/pi/tools.ts"
+import {
   activeCooldowns,
   classifyProviderFailure,
   MAX_COOLDOWN_MINUTES,
   writeProviderCooldown,
 } from "@holyagent/core/state/cooldowns.ts"
 import { Effect, Schema } from "effect"
-
-import {
-  CAPABILITIES,
-  enabledCapabilities,
-  MINIMAX_MCP_SERVER,
-  ZAI_MCP_SERVERS,
-} from "../../src/config/capabilities.ts"
-import { Config, PROVIDER_ROUTES, PiProvider } from "../../src/config/schema.ts"
-import { RoleTask } from "../../src/domain/route.ts"
-import {
-  enabledPiProviders,
-  PROVIDERS,
-  rootModelSettings,
-  routeModel,
-} from "../../src/pi/provider.ts"
-import { toolArgs } from "../../src/pi/tools.ts"
 
 const decode = (value: unknown) =>
   Effect.runPromise(Schema.decodeUnknownEffect(Config, { onExcessProperty: "error" })(value))

@@ -2,17 +2,17 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdir, rm } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
+import { setupNotice } from "@holyagent/core/setup/check.ts"
+import {
+  CLOUD_SETUP_COMMAND,
+  CODEX_CLOUD_SETUP_COMMAND,
+  cloudSetupLine,
+} from "@holyagent/core/setup/settings.ts"
 import { Effect } from "effect"
 
 import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { setupNotice } from "../src/setup/check.ts"
-import {
-  CLOUD_SETUP_COMMAND,
-  CODEX_CLOUD_SETUP_COMMAND,
-  cloudSetupLine,
-} from "../src/setup/settings.ts"
 import { installPrograms, scratch } from "./setup-fixture.ts"
 
 let home: string

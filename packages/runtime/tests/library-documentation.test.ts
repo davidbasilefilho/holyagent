@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
 
+import { ROUTES } from "@holyagent/core/domain/route.ts"
+
 import { agentFiles, specialistFiles } from "../../integrations/claude/src/agents.ts"
-import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES, type Family, familyFile } from "../src/instructions/families.ts"
 import { instructionsDirectory } from "../src/instructions/skills.ts"
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"

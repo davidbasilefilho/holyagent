@@ -3,13 +3,13 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { fromGitPath, toPosix } from "@holyagent/core/domain/paths.ts"
+import { claudeConfigDirectory } from "@holyagent/core/setup/environment.ts"
+import { globBelow } from "@holyagent/core/state/store.ts"
+import { commitScope } from "@holyagent/core/vcs/commit.ts"
 import { Effect } from "effect"
 
 import { workflowsAvailable } from "../src/cli/config.ts"
-import { fromGitPath, toPosix } from "../src/domain/paths.ts"
-import { claudeConfigDirectory } from "../src/setup/environment.ts"
-import { globBelow } from "../src/state/store.ts"
-import { commitScope } from "../src/vcs/commit.ts"
 
 // There is no Windows machine behind these tests: the separator is a parameter, so a test can stand
 // in for it, and the glob test shows on any platform what a backslash pattern does.

@@ -1,6 +1,6 @@
+import { hint, pass } from "@holyagent/core/setup/report.ts"
 import { Effect } from "effect"
 
-import { hint, pass } from "../setup/report.ts"
 import type { Shell } from "../setup/shell.ts"
 import { councilConfig, memberStatuses, sessionRoot } from "./eligibility.ts"
 

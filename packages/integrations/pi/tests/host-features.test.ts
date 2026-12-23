@@ -3,9 +3,9 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
 
 import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
-import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
 import { reportsToolExposure, subagentEventsKnown } from "../src/host-features.ts"
 
 const hostWith = (getAllTools: () => unknown) => ({ getAllTools }) as unknown as ExtensionAPI

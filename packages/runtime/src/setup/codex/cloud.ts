@@ -1,18 +1,18 @@
 import { lstat, realpath, stat, writeFile } from "node:fs/promises"
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
 
-import { Effect } from "effect"
-
-import { crc32 } from "../../../../core/src/platform/index.ts"
-import { hasCode } from "../../../../core/src/state/files.ts"
 import {
   type Env,
   firstNonEmpty,
   homeDirectory,
   nativeEnvValue,
   nativeUserHome,
-} from "../environment.ts"
-import { SetupFailure } from "../errors.ts"
+} from "@holyagent/core/setup/environment.ts"
+import { SetupFailure } from "@holyagent/core/setup/errors.ts"
+import { Effect } from "effect"
+
+import { crc32 } from "../../../../core/src/platform/index.ts"
+import { hasCode } from "../../../../core/src/state/files.ts"
 import { type CodexAsset, CODEX_ASSET_VERSION, codexSkillFiles } from "./assets.ts"
 
 const failed = (message: string) => new SetupFailure({ message })

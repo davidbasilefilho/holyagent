@@ -1,7 +1,7 @@
+import { gitMaybe } from "@holyagent/core/vcs/git.ts"
+import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect } from "effect"
 
-import { gitMaybe } from "../vcs/git.ts"
-import { inCloudSession } from "../vcs/identity.ts"
 import type { Call } from "./types.ts"
 
 const REFLOG_MOVE = /^checkout: moving from (\S+) to (\S+)$/

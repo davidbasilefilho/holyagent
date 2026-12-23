@@ -1,5 +1,4 @@
 import { type ChildProcess, spawn } from "node:child_process"
-import { join } from "node:path"
 
 import {
   type BashOperations,
@@ -7,6 +6,7 @@ import {
   createLocalBashOperations,
   type ExtensionAPI,
 } from "@earendil-works/pi-coding-agent"
+import { killGroup } from "@holyagent/core/state/process.ts"
 import { Effect } from "effect"
 
 import { BASH_GUIDELINES } from "../../../runtime/src/pi/bash/guidelines.ts"
@@ -41,25 +41,6 @@ export interface BashHost {
   readonly local?: BashOperations
   /** The system the paths and the process tree are those of; the process's by default. */
   readonly platform?: NodeJS.Platform
-}
-
-// A shell process is killed with everything it started: the group on POSIX (it is started as a group
-// leader), the tree by `taskkill` on Windows, which Pi's own bash tool does the same way.
-const killTree = (pid: number, platform: NodeJS.Platform): void => {
-  if (platform === "win32") {
-    const taskkill = join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "taskkill.exe")
-    const killer = spawn(taskkill, ["/F", "/T", "/PID", String(pid)], {
-      stdio: "ignore",
-      windowsHide: true,
-    })
-    killer.once("error", () => undefined)
-    return
-  }
-  try {
-    process.kill(-pid, "SIGKILL")
-  } catch {
-    // The group is gone already.
-  }
 }
 
 // How long to wait for the output pipes to close after the process exited: a program the command
@@ -133,9 +114,8 @@ export const createJustBashOperations = (host: BashHost): BashOperations => {
       let ended: Extract<ShellFrame, { type: "end" }> | undefined
       let failure: string | undefined
       const diagnostics: Array<Buffer> = []
-      const kill = () => {
-        if (child.pid !== undefined) killTree(child.pid, platform)
-      }
+      // The shell process leads a group on POSIX, so everything it started ends with it.
+      const kill = () => void Effect.runPromise(killGroup(child, platform))
       const timer =
         timeout === undefined
           ? undefined

@@ -3,6 +3,8 @@ import { existsSync } from "node:fs"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join, win32 } from "node:path"
 
+import type { Env } from "@holyagent/core/setup/environment.ts"
+import { SetupFailure } from "@holyagent/core/setup/errors.ts"
 import { Effect, Layer } from "effect"
 
 import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
@@ -14,8 +16,6 @@ import {
   detectCodexBrowserHandoff,
   openCodexBrowserHandoff,
 } from "../src/setup/codex-browser-handoff.ts"
-import type { Env } from "../src/setup/environment.ts"
-import { SetupFailure } from "../src/setup/errors.ts"
 import type { Shell } from "../src/setup/shell.ts"
 import { renderSetupResult, saveSetupResult } from "../src/setup/tui/result-file.ts"
 import { fakeShell, scratch } from "./setup-fixture.ts"

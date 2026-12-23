@@ -12,7 +12,7 @@ import {
   ROUTES,
   TIER_EFFORTS,
   TIER_MODELS,
-} from "../src/domain/route.ts"
+} from "@holyagent/core/domain/route.ts"
 
 describe("route table", () => {
   test("has the 18 role tasks, each routed under its own id and kebab agent name", () => {

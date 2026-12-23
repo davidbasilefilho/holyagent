@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test"
 
-import { Effect } from "effect"
-
 import {
   agentRecordIn,
   assignmentStatusOf,
@@ -14,7 +12,8 @@ import {
   type PiJournalEntry,
   type PiOutcome,
   piRecordReport,
-} from "../../src/pi/journal.ts"
+} from "@holyagent/core/pi/journal.ts"
+import { Effect } from "effect"
 
 const lines = (...entries: ReadonlyArray<unknown>) =>
   entries.map((e) => JSON.stringify(e)).join("\n")

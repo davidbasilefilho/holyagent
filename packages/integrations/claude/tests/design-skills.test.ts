@@ -4,7 +4,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { toPosix } from "../../../runtime/src/domain/paths.ts"
+import { toPosix } from "../../../core/src/domain/paths.ts"
 import { REQUIREMENT_COVERAGE } from "../../../runtime/src/instructions/coverage.ts"
 import { FAMILIES } from "../../../runtime/src/instructions/families.ts"
 import {

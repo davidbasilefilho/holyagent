@@ -2,7 +2,8 @@ import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "
 import { mkdir, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
-import { MAX_BODY_BYTES } from "../src/vcs/pr.ts"
+import { MAX_BODY_BYTES } from "@holyagent/core/vcs/pr.ts"
+
 import { cleanup, fakeGitHub, initRepo, put, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
 
 // Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass

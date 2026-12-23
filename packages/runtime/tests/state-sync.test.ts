@@ -2,11 +2,11 @@ import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "
 import { chmod, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
+import { fromGitPath } from "@holyagent/core/domain/paths.ts"
 import { syncState } from "@holyagent/core/state/sync.ts"
 import { Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 
-import { fromGitPath } from "../src/domain/paths.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
 import { cleanup, fakeGitHub, GIT_ENV, put, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
 

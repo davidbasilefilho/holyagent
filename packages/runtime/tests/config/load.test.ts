@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 
+import { loadConfig, userConfigFile } from "@holyagent/core/config/load.ts"
 import { Effect } from "effect"
 
-import { loadConfig, userConfigFile } from "../../src/config/load.ts"
 import { cleanup, put, scratch } from "../vcs-fixtures.ts"
 import { DEFAULT_CONFIG } from "./defaults.ts"
 

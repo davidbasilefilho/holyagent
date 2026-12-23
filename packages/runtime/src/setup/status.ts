@@ -1,10 +1,12 @@
+import { councilDecided } from "@holyagent/core/setup/council.ts"
+import { INTEGRATION_LABELS, type Integration } from "@holyagent/core/setup/integration.ts"
+import { cloudSetupLine } from "@holyagent/core/setup/settings.ts"
+import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect } from "effect"
 
 import { candidates, councilConfig, memberStatuses, sessionRoot } from "../council/eligibility.ts"
 import { type Discovery, discoverTelemetryRepository } from "../telemetry/discover.ts"
 import { REPOSITORY_NAME } from "../telemetry/gh.ts"
-import { inCloudSession } from "../vcs/identity.ts"
-import { councilDecided } from "./council.ts"
 import {
   CHANNEL_QUESTION,
   COUNCIL_QUESTION,
@@ -12,8 +14,6 @@ import {
   setupGaps,
   TELEMETRY_QUESTION,
 } from "./gaps.ts"
-import { INTEGRATION_LABELS, type Integration } from "./integration.ts"
-import { cloudSetupLine } from "./settings.ts"
 import { shellLive } from "./shell.ts"
 
 type Env = Readonly<Record<string, string | undefined>>

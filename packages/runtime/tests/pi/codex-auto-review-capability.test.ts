@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
+import { CAPABILITIES, enabledCapabilities } from "@holyagent/core/config/capabilities.ts"
+import { Config, ConfigFile } from "@holyagent/core/config/schema.ts"
 import { Effect, Schema } from "effect"
 
-import { CAPABILITIES, enabledCapabilities } from "../../src/config/capabilities.ts"
-import { Config, ConfigFile } from "../../src/config/schema.ts"
 import { DEFAULT_CONFIG } from "../config/defaults.ts"
 
 describe("the auto-review capability entry", () => {

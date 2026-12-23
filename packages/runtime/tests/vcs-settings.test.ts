@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 
+import { readSettings } from "@holyagent/core/vcs/settings.ts"
 import { Effect } from "effect"
 
-import { readSettings } from "../src/vcs/settings.ts"
 import { cleanup, put, scratch } from "./vcs-fixtures.ts"
 
 afterEach(cleanup)
