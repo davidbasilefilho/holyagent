@@ -1,0 +1,25 @@
+{
+  "id": "intent-0my073x0p-4pes",
+  "slug": "wire-telemetry-v2-into-the-product-in-0",
+  "objective": "Wire telemetry v2 into the product in 0.5.2, following docs/maintain/telemetry-v2.md (build order V1 to V8).",
+  "requirements": [
+    "The maintainer: \"a telemetria v2 entra no 0.5.2\"",
+    "The code under packages/runtime/src/telemetry/v2 landed in #365 and only tests reach it; steps V4 on are not wired"
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "0.5.2",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "The product records and renders usage through telemetry v2 as the plan describes",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 1,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-23T13:55:49.610Z"
+}
