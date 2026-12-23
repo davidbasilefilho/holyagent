@@ -3,6 +3,8 @@ import { mkdtemp, mkdir, readdir, readlink, rm, symlink, writeFile } from "node:
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 
+import { $ } from "bun"
+
 const script = await Bun.file(new URL("./codex-cloud-install.mjs", import.meta.url)).arrayBuffer()
 const installerModule = new URL("./codex-cloud-install.mjs", import.meta.url).href
 const contextVersion = "0.13.1"
@@ -96,6 +98,12 @@ else if (args[0] === "install" || args[0] === "add") {
 } else process.exit(91)
 `
 
+/**
+ * Declares a test of the installer, which runs on Linux. The tests run at the same time: each has a
+ * folder of its own and spends its time waiting for the processes the installer starts.
+ */
+const installTest = test.concurrent.skipIf(process.platform !== "linux")
+
 const fixture = async (configuration: {
   readonly reply: unknown
   readonly wrongAgent?: boolean
@@ -142,7 +150,7 @@ const fixture = async (configuration: {
     ),
     { mode: 0o755 },
   )
-  const run = (
+  const run = async (
     selection?: string,
     withBun = true,
     invocation?: { readonly cwd: string; readonly prepend: ReadonlyArray<string> },
@@ -154,10 +162,16 @@ const fixture = async (configuration: {
       readonly path: string
     },
   ) => {
-    const args = [node, "--input-type=module"]
-    const result = Bun.spawnSync(args, {
-      cwd: invocation?.cwd ?? scratch,
-      env: {
+    const input =
+      candidate === undefined
+        ? script
+        : `import { prepareCloud } from ${JSON.stringify(installerModule)}
+try { prepareCloud(process.env, ${JSON.stringify(candidate)}) }
+catch (error) { console.error(error.message); process.exitCode = 1 }
+`
+    const result = await $`${node} --input-type=module < ${new Response(input)}`
+      .cwd(invocation?.cwd ?? scratch)
+      .env({
         PATH: withBun
           ? [
               ...(invocation?.prepend ?? []),
@@ -175,18 +189,9 @@ const fixture = async (configuration: {
         ...configuration.transport,
         ...profileEnv,
         ...(selection === undefined ? {} : { HOLYAGENT_CLOUD_VERSION: selection }),
-      },
-      stdin:
-        candidate === undefined
-          ? new Uint8Array(script)
-          : new TextEncoder()
-              .encode(`import { prepareCloud } from ${JSON.stringify(installerModule)}
-try { prepareCloud(process.env, ${JSON.stringify(candidate)}) }
-catch (error) { console.error(error.message); process.exitCode = 1 }
-`),
-      stdout: "pipe",
-      stderr: "pipe",
-    })
+      })
+      .nothrow()
+      .quiet()
     return {
       code: result.exitCode,
       stdout: result.stdout.toString(),
@@ -227,7 +232,7 @@ catch (error) { console.error(error.message); process.exitCode = 1 }
   }
 }
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "candidate prep uses a digest-pinned local tarball and records its revision without querying HolyAgent tags",
   async () => {
     const fixtureRoot = await fixture({ reply: "9.2.3", bunInstall: true })
@@ -242,10 +247,12 @@ test.skipIf(process.platform !== "linux")(
       const stage = (value = candidate, selection?: string) =>
         fixtureRoot.run(selection, true, undefined, undefined, value)
 
-      expect(stage({ ...candidate, sha256: "0".repeat(64) }).stderr).toContain("digest changed")
-      expect(stage(candidate, "dev").stderr).toContain("not a registry version override")
+      expect((await stage({ ...candidate, sha256: "0".repeat(64) })).stderr).toContain(
+        "digest changed",
+      )
+      expect((await stage(candidate, "dev")).stderr).toContain("not a registry version override")
       expect(await fixtureRoot.bun()).toEqual([])
-      const prepared = stage()
+      const prepared = await stage()
       expect(prepared.code, prepared.stderr).toBe(0)
       expect(prepared.stdout).toContain(`Candidate commit: ${revision}`)
       const receipt = join(
@@ -265,11 +272,13 @@ test.skipIf(process.platform !== "linux")(
       expect(calls.some(({ args }) => args.some((arg) => arg.endsWith("/candidate.tgz")))).toBe(
         true,
       )
-      expect(stage().stdout).toContain("reused and verified")
+      expect((await stage()).stdout).toContain("reused and verified")
       const changed = JSON.stringify({ version, fixture: "different" })
       await writeFile(path, changed)
       const revised = new Bun.CryptoHasher("sha256").update(changed).digest("hex")
-      expect(stage({ ...candidate, sha256: revised }).stderr).toContain("different ready receipt")
+      expect((await stage({ ...candidate, sha256: revised })).stderr).toContain(
+        "different ready receipt",
+      )
       expect(await Bun.file(receipt).json()).toMatchObject({ candidate: { revision, sha256 } })
     } finally {
       await fixtureRoot.cleanup()
@@ -277,7 +286,7 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "links a stable user bin only on explicit opt-in, then selects later releases without editing PATH",
   async () => {
     const f = await fixture({ reply: "1.2.3", bunInstall: true })
@@ -296,9 +305,9 @@ test.skipIf(process.platform !== "linux")(
             stderr: "ignore",
           },
         )
-      expect(f.run("latest", true, stage).code).toBe(0)
+      expect((await f.run("latest", true, stage)).code).toBe(0)
       expect(bare().exitCode).not.toBe(0)
-      const opted = f.run("latest", true, stage, options)
+      const opted = await f.run("latest", true, stage, options)
       expect(opted.code, opted.stderr).toBe(0)
       expect(await readlink(selection)).toBe(join(f.root, "1.2.3"))
       expect(bare().stdout.toString().trim().split("\n")).toEqual([
@@ -307,12 +316,12 @@ test.skipIf(process.platform !== "linux")(
       ])
       const original = await Bun.file(join(userBin, "holyagent-cli")).text()
       await f.set({ reply: "1.2.4" })
-      const next = f.run("latest", true, stage, options)
+      const next = await f.run("latest", true, stage, options)
       expect(next.code, next.stderr).toBe(0)
       expect(await readlink(selection)).toBe(join(f.root, "1.2.4"))
       expect(await Bun.file(join(userBin, "holyagent-cli")).text()).toBe(original)
       expect(bare().stdout.toString()).toContain("version: 1.2.4")
-      expect(f.run("latest", true, stage, options).code).toBe(0)
+      expect((await f.run("latest", true, stage, options)).code).toBe(0)
       expect((await readdir(userBin)).sort()).toEqual(["holyagent", "holyagent-cli"])
     } finally {
       await f.cleanup()
@@ -320,7 +329,7 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "does not rewrite a conflicting user launcher or execute a shadowed command",
   async () => {
     const f = await fixture({ reply: "1.2.3", bunInstall: true })
@@ -333,18 +342,25 @@ test.skipIf(process.platform !== "linux")(
       const shadowed = join(shadow, "holyagent")
       const touched = join(f.scratch, "ran")
       await writeFile(shadowed, `#!/bin/sh\ntouch '${touched}'\n`, { mode: 0o755 })
-      expect(f.run("latest", true, undefined, options).stderr).toContain("must already be on PATH")
-      const result = f.run("latest", true, { cwd: f.scratch, prepend: [shadow, userBin] }, options)
+      expect((await f.run("latest", true, undefined, options)).stderr).toContain(
+        "must already be on PATH",
+      )
+      const result = await f.run(
+        "latest",
+        true,
+        { cwd: f.scratch, prepend: [shadow, userBin] },
+        options,
+      )
       expect(result.stderr).toContain("PATH already resolves holyagent elsewhere")
       expect(await Bun.file(touched).exists()).toBe(false)
       const previous = join(userBin, "holyagent-cli")
       await writeFile(previous, "# leave my launcher alone\n")
-      const conflict = f.run("latest", true, { cwd: f.scratch, prepend: [userBin] }, options)
+      const conflict = await f.run("latest", true, { cwd: f.scratch, prepend: [userBin] }, options)
       expect(conflict.stderr).toContain("unmanaged holyagent-cli launcher")
       expect(await Bun.file(previous).text()).toBe("# leave my launcher alone\n")
       expect(await readdir(userBin)).toEqual(["holyagent-cli"])
       await rm(previous)
-      const lowerPriority = f.run(
+      const lowerPriority = await f.run(
         "latest",
         true,
         { cwd: f.scratch, prepend: [userBin, shadow] },
@@ -359,7 +375,7 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "skips temporary and checkout-controlled ctx7 launchers including aliases",
   async () => {
     const f = await fixture({ reply: "1.2.3", externalContext: true })
@@ -375,7 +391,10 @@ test.skipIf(process.platform !== "linux")(
       await writeFile(blocked, unexpected, { mode: 0o755 })
       await writeFile(join(temporary, "ctx7"), unexpected, { mode: 0o755 })
       await symlink(blocked, join(alias, "ctx7"))
-      const result = f.run("latest", true, { cwd: f.scratch, prepend: [temporary, alias, local] })
+      const result = await f.run("latest", true, {
+        cwd: f.scratch,
+        prepend: [temporary, alias, local],
+      })
       expect(result.code, result.stderr).toBe(0)
       const receipt = await Bun.file(join(f.root, "1.2.3", "install-receipt.json")).json()
       expect(receipt.context7).toMatchObject({ launcher: f.externalContext, origin: "on-path" })
@@ -390,12 +409,12 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "runs from Node stdin, pins a tag once, isolates npm and reuses without rewriting the receipt",
   async () => {
     const f = await fixture({ reply: "1.2.3" })
     try {
-      const result = f.run()
+      const result = await f.run()
       expect(result.code, result.stderr).toBe(0)
       const prefix = join(f.root, "1.2.3")
       const receipt = join(prefix, "install-receipt.json")
@@ -456,7 +475,7 @@ test.skipIf(process.platform !== "linux")(
         "library",
         "docs",
       ])
-      const reused = f.run("1.2.3")
+      const reused = await f.run("1.2.3")
       expect(reused.stdout).toContain("reused and verified at 1.2.3")
       expect(reused.code, reused.stderr).toBe(0)
       expect((await f.commands()).filter(({ args }) => args[0] === "install")).toHaveLength(1)
@@ -476,23 +495,20 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
-  "dev uses only the dev prerelease, without requiring an exporter",
-  async () => {
-    const f = await fixture({ reply: "1.2.3-dev.2026-01-01.gabc" })
-    try {
-      const result = f.run("dev")
-      expect(result.code, result.stderr).toBe(0)
-      const calls = await f.commands()
-      expect(calls[0]?.args[1]).toBe("holyagent@dev")
-      expect(calls[2]?.args[1]).toBe("holyagent@1.2.3-dev.2026-01-01.gabc")
-    } finally {
-      await f.cleanup()
-    }
-  },
-)
+installTest("dev uses only the dev prerelease, without requiring an exporter", async () => {
+  const f = await fixture({ reply: "1.2.3-dev.2026-01-01.gabc" })
+  try {
+    const result = await f.run("dev")
+    expect(result.code, result.stderr).toBe(0)
+    const calls = await f.commands()
+    expect(calls[0]?.args[1]).toBe("holyagent@dev")
+    expect(calls[2]?.args[1]).toBe("holyagent@1.2.3-dev.2026-01-01.gabc")
+  } finally {
+    await f.cleanup()
+  }
+})
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "refuses nonexact, ambiguous, wrong-channel and missing-prerequisite requests",
   async () => {
     const bad = [
@@ -506,9 +522,9 @@ test.skipIf(process.platform !== "linux")(
     for (const { selection, reply } of bad) {
       const f = await fixture({ reply })
       try {
-        expect(f.run(selection).code).not.toBe(0)
+        expect((await f.run(selection)).code).not.toBe(0)
         expect((await f.commands()).filter(({ args }) => args[0] === "install")).toHaveLength(0)
-        expect(f.run(undefined, false).stderr).toContain(
+        expect((await f.run(undefined, false)).stderr).toContain(
           "Bun is required to run HolyAgent even when npm is the package manager",
         )
       } finally {
@@ -518,13 +534,13 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "failed install and wrong binary version leave no ready receipt or release",
   async () => {
     for (const failure of [{ failedInstall: true }, { wrongAgent: true }]) {
       const f = await fixture({ reply: "1.2.3", ...failure })
       try {
-        const result = f.run()
+        const result = await f.run()
         expect(result.code).not.toBe(0)
         expect(result.stdout).not.toContain("installed and verified")
         expect(result.stderr).not.toContain("private synthetic failure details")
@@ -536,12 +552,12 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "reuses available ctx7 only after anonymous public library and docs checks",
   async () => {
     const f = await fixture({ reply: "1.2.3", externalContext: true })
     try {
-      const result = f.run()
+      const result = await f.run()
       expect(result.code, result.stderr).toBe(0)
       const receipt = Bun.file(join(f.root, "1.2.3", "install-receipt.json"))
       expect((await receipt.json()).context7).toEqual({
@@ -572,7 +588,7 @@ test.skipIf(process.platform !== "linux")(
       expect(result.stdout).not.toContain("useState")
       const originalReceipt = await receipt.text()
       await f.set({ docsFailure: true })
-      const reuse = f.run("1.2.3")
+      const reuse = await f.run("1.2.3")
       expect(reuse.code).not.toBe(0)
       expect(reuse.stdout).not.toContain("reused and verified")
       expect(reuse.stderr).toContain("anonymous documentation is blocked")
@@ -580,7 +596,7 @@ test.skipIf(process.platform !== "linux")(
       expect(await receipt.text()).toBe(originalReceipt)
       expect((await f.commands()).filter(({ args }) => args[0] === "install")).toHaveLength(1)
       await rm(f.externalContext)
-      expect(f.run("1.2.3").stderr).toContain(
+      expect((await f.run("1.2.3")).stderr).toContain(
         "previously verified Context7 launcher is not on PATH",
       )
     } finally {
@@ -589,7 +605,7 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "fails closed on anonymous errors, unrelated library IDs, or empty snippets",
   async () => {
     for (const sample of [
@@ -600,7 +616,7 @@ test.skipIf(process.platform !== "linux")(
     ]) {
       const f = await fixture({ reply: "1.2.3", ...sample })
       try {
-        const result = f.run()
+        const result = await f.run()
         expect(result.code).not.toBe(0)
         expect(result.stderr).toContain("anonymous documentation is blocked")
         expect(result.stderr).not.toContain("private fake upstream response")
@@ -617,7 +633,7 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "preserves anonymous routing without importing authenticated proxy or TLS settings",
   async () => {
     const f = await fixture({
@@ -632,7 +648,7 @@ test.skipIf(process.platform !== "linux")(
       },
     })
     try {
-      const result = f.run()
+      const result = await f.run()
       expect(result.code, result.stderr).toBe(0)
       for (const { env } of [...(await f.commands()), ...(await f.context())]) {
         expect(env.HTTPS_PROXY).toBe("http://approved.synthetic.invalid:8080")
@@ -651,7 +667,7 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "preserves existing directories and rejects an escaping launcher on reuse",
   async () => {
     const f = await fixture({ reply: "1.2.3" })
@@ -659,14 +675,14 @@ test.skipIf(process.platform !== "linux")(
       const prefix = join(f.root, "1.2.3")
       await mkdir(prefix, { recursive: true })
       await writeFile(join(prefix, "keep.txt"), "unowned")
-      expect(f.run().stderr).toContain("left unchanged")
+      expect((await f.run()).stderr).toContain("left unchanged")
       expect(await Bun.file(join(prefix, "keep.txt")).text()).toBe("unowned")
       await rm(prefix, { recursive: true })
-      expect(f.run().code).toBe(0)
+      expect((await f.run()).code).toBe(0)
       const launcher = join(prefix, "bin/holyagent")
       await rm(launcher)
       await symlink("/bin/false", launcher)
-      expect(f.run().stderr).toContain("did not resolve to the exact local package")
+      expect((await f.run()).stderr).toContain("did not resolve to the exact local package")
       expect((await f.commands()).filter(({ args }) => args[0] === "install")).toHaveLength(1)
     } finally {
       await f.cleanup()
@@ -674,37 +690,34 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
-  "prefers Bun global, verifies a new PATH process, and works with no npm",
-  async () => {
-    const f = await fixture({ reply: "1.2.3-dev.1", bunInstall: true, noNpm: true })
-    try {
-      const result = f.run("dev")
-      expect(result.code, result.stderr).toBe(0)
-      expect(result.stdout).toContain("Global manager: bun")
-      expect(await f.commands()).toEqual([])
-      const manager = await f.bun()
-      expect(manager.map(({ args }) => args[0])).toEqual(["--version", "info", "info", "add"])
-      const prefix = join(f.root, "1.2.3-dev.1")
-      expect(manager.at(-1)?.env.BUN_INSTALL).toBe(prefix)
-      expect(manager.at(-1)?.env.NPM_TOKEN).toBeUndefined()
-      expect(manager.at(-1)?.args).toContain("holyagent@1.2.3-dev.1")
-      expect(
-        await Bun.file(
-          join(prefix, "install", "global", "node_modules", "holyagent", "package.json"),
-        ).exists(),
-      ).toBe(true)
-      expect(f.runByName(join(prefix, "bin")).stdout.toString()).toContain("1.2.3-dev.1")
-      expect(f.runByName(join(prefix, "missing")).exitCode).toBe(127)
-      expect(f.run("dev").stdout).toContain("reused and verified")
-      expect((await f.bun()).filter(({ args }) => args[0] === "add")).toHaveLength(1)
-    } finally {
-      await f.cleanup()
-    }
-  },
-)
+installTest("prefers Bun global, verifies a new PATH process, and works with no npm", async () => {
+  const f = await fixture({ reply: "1.2.3-dev.1", bunInstall: true, noNpm: true })
+  try {
+    const result = await f.run("dev")
+    expect(result.code, result.stderr).toBe(0)
+    expect(result.stdout).toContain("Global manager: bun")
+    expect(await f.commands()).toEqual([])
+    const manager = await f.bun()
+    expect(manager.map(({ args }) => args[0])).toEqual(["--version", "info", "info", "add"])
+    const prefix = join(f.root, "1.2.3-dev.1")
+    expect(manager.at(-1)?.env.BUN_INSTALL).toBe(prefix)
+    expect(manager.at(-1)?.env.NPM_TOKEN).toBeUndefined()
+    expect(manager.at(-1)?.args).toContain("holyagent@1.2.3-dev.1")
+    expect(
+      await Bun.file(
+        join(prefix, "install", "global", "node_modules", "holyagent", "package.json"),
+      ).exists(),
+    ).toBe(true)
+    expect(f.runByName(join(prefix, "bin")).stdout.toString()).toContain("1.2.3-dev.1")
+    expect(f.runByName(join(prefix, "missing")).exitCode).toBe(127)
+    expect((await f.run("dev")).stdout).toContain("reused and verified")
+    expect((await f.bun()).filter(({ args }) => args[0] === "add")).toHaveLength(1)
+  } finally {
+    await f.cleanup()
+  }
+})
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "updates the explicit profile using the exact current global package, without applying by default",
   async () => {
     const f = await fixture({ reply: "1.2.3", bunInstall: true, supportsApply: true })
@@ -712,12 +725,12 @@ test.skipIf(process.platform !== "linux")(
       const profile = join(f.scratch, "managed-profile")
       const optIn = { HOLYAGENT_CLOUD_CONFIGURE_CODEX: "1", CODEX_HOME: profile, HOME: f.scratch }
       expect(
-        f.run("latest", true, undefined, { ...optIn, CODEX_HOME: "relative" }).stderr,
+        (await f.run("latest", true, undefined, { ...optIn, CODEX_HOME: "relative" })).stderr,
       ).toContain("requires absolute CODEX_HOME")
       expect(await f.bun()).toEqual([])
-      expect(f.run().code).toBe(0)
+      expect((await f.run()).code).toBe(0)
       expect(await f.profiles()).toEqual([])
-      const applied = f.run("latest", true, undefined, optIn)
+      const applied = await f.run("latest", true, undefined, optIn)
       expect(applied.code, applied.stderr).toBe(0)
       expect(applied.stdout).toContain("Managed activation is unverified")
       const events = evidence(applied.stdout)
@@ -736,7 +749,7 @@ test.skipIf(process.platform !== "linux")(
       expect(events.at(-1)).toMatchObject({ profileId, cloudActivation: "unverified" })
       expect(applied.stdout).not.toContain(profile)
       await f.set({ reply: "1.2.4" })
-      expect(f.run("latest", true, undefined, optIn).code).toBe(0)
+      expect((await f.run("latest", true, undefined, optIn)).code).toBe(0)
       const calls = await f.profiles()
       expect(calls).toHaveLength(2)
       for (const [index, call] of calls.entries()) {
@@ -753,12 +766,12 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "the profile gate is separate and an older CLI cannot claim apply from its package receipt",
   async () => {
     const f = await fixture({ reply: "1.2.3", bunInstall: true })
     try {
-      const result = f.run("latest", true, undefined, {
+      const result = await f.run("latest", true, undefined, {
         HOLYAGENT_CLOUD_CONFIGURE_CODEX: "1",
         CODEX_HOME: join(f.scratch, "managed-profile"),
         HOME: f.scratch,
@@ -777,7 +790,7 @@ test.skipIf(process.platform !== "linux")(
   },
 )
 
-test.skipIf(process.platform !== "linux")(
+installTest(
   "retains a comparable profile identity when anonymous Context7 stops the install before apply",
   async () => {
     const privateMarker = "do-not-log-this-synthetic-value"
@@ -793,7 +806,7 @@ test.skipIf(process.platform !== "linux")(
       await mkdir(real)
       await symlink(real, alias)
       const profile = join(alias, privateMarker)
-      const result = f.run("latest", true, undefined, {
+      const result = await f.run("latest", true, undefined, {
         HOLYAGENT_CLOUD_CONFIGURE_CODEX: "1",
         CODEX_HOME: profile,
         HOME: f.scratch,
@@ -844,7 +857,10 @@ test.skipIf(process.platform !== "linux")(
       expect(identify(join(real, "other"))?.profileId).not.toBe(profileId)
       expect(await readdir(real)).toEqual([])
 
-      const noOptIn = f.run("latest", true, undefined, { CODEX_HOME: profile, HOME: f.scratch })
+      const noOptIn = await f.run("latest", true, undefined, {
+        CODEX_HOME: profile,
+        HOME: f.scratch,
+      })
       expect(evidence(noOptIn.stdout)[0]).toMatchObject({
         phase: "profile-resolution",
         state: "not-requested",

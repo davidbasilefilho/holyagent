@@ -94,11 +94,11 @@ const main = async (args: ReadonlyArray<string>): Promise<number> => {
             shard,
           ),
         ]
-  // An entry with a pattern is a run of its own, which only the last shard makes.
-  if (shard === undefined || shard.index === shard.count)
-    for (const { file, pattern } of entries)
-      if (pattern !== undefined)
-        codes.push(await bunTest([`./${file}`, "-t", pattern], false, repoRoot))
+  // An entry with a pattern is a run of its own, so the shards take turns at them, from the last one.
+  const patterned = entries.filter((entry) => entry.pattern !== undefined)
+  for (const [at, { file, pattern = "" }] of patterned.entries())
+    if (shard === undefined || shard.count - (at % shard.count) === shard.index)
+      codes.push(await bunTest([`./${file}`, "-t", pattern], false, repoRoot))
   return codes.find((code) => code !== 0) ?? 0
 }
 

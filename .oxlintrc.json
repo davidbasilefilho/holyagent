@@ -170,7 +170,6 @@
         "packages/runtime/tests/setup-cli.test.ts",
         "packages/runtime/tests/setup-codex-tui-profile.test.ts",
         "packages/runtime/tests/setup-scope.test.ts",
-        "packages/runtime/tests/state-branch.test.ts",
         "packages/runtime/tests/state-long-path.test.ts",
         "packages/runtime/tests/store.test.ts",
         "packages/runtime/tests/telemetry-security.test.ts",
