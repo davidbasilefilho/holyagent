@@ -29707,7 +29707,7 @@ import { stat as stat7 } from "fs/promises";
 var hasStateFolder = (directory) => io(directory, () => stat7(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 init_dist();
-var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. Load the holyagent:state-mode skill before the first `intent create`.";
+var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. If the work needs an Intent, load the holyagent:state-mode skill right before the first `intent create`; otherwise leave it.";
 var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map5((view) => !view.configured), orElseSucceed2(() => false));
 
 init_channel();

@@ -11,7 +11,7 @@ type Env = Readonly<Record<string, string | undefined>>
  * Intent exists, the hook says nothing.
  */
 export const SESSION_STATE_MODE_NOTICE =
-  "holyagent: this project's state mode is unset. Load the holyagent:state-mode skill before the first `intent create`."
+  "holyagent: this project's state mode is unset. If the work needs an Intent, load the holyagent:state-mode skill right before the first `intent create`; otherwise leave it."
 
 /**
  * The one line the result of `intent create` carries while no layer has chosen the project's state
