@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Rounds 12 to 16 are live on designbench; round 17 is judged (HolyAgent 810 against 687, $11.40 against $10.60 a run) and waits in #497. #495 did not lower the cost: both runs left the behavior script and last captures for the end. #496 (each page checked whole as it is written) is merged and round 18 runs on that dev commit. Next: merge #497, judge round 18 blind, record it. Open for the maintainer: grades of rounds 12 to 17; CLI names; where to compare the old and the new council; the 0.5.1 release.",
+  "status": "Rounds 12 to 18 are live on designbench (web-18: HolyAgent 839 against 710, 11.93 against 10.60 dollars a run). Merged since: #498 (one script, two runs per page), #499 (round 18), #500 (the capture script interface in the skill). Round 19 on #498 ended at 10.97 and 10.40 dollars (mean 10.68 against 10.60) and a blind judge is scoring it. #501 (a timer end by moving the clock) is open. Next: merge #501, record round 19, run round 20 on dev with #500 and #501. Open for the maintainer: the CLI flag names, the designbench folder name, where to compare the councils, the 0.5.1 release.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [

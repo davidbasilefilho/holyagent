@@ -39,8 +39,11 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "a3c6e9446e898efb2",
     "model": "opus",
-    "effort": "low",
+    "effort": "high",
+    "tier": "heavy",
+    "kind": "visual",
     "dispatchedTier": "default",
     "raiseReason": "The scores decide the round, a miss is costly, and earlier judges ran at a higher effort than this tier starts at.",
     "startedAt": "2026-12-24T14:19:05.807Z"
