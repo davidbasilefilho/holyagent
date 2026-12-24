@@ -291,6 +291,8 @@ Codex gets three things, all from the GPT-6.2 instructions:
 
 `packages/integrations/agy/build.ts` writes the root and the 18 specialists of the `gemini-4` family to `packages/runtime/src/setup/agy/instructions/`, and the skills that differ from Codex's to `skills.generated.json`. `holyagent setup agy` makes the plugin from them on the user's machine, so nothing is published. The root has to fit one file read of `agy`, which `context-meter.test.ts` checks.
 
+The same script writes `packages/runtime/src/setup/instructions.generated.json`, which is what the CLI carries of the Codex and the `agy` text: each distinct paragraph once, because the specialists repeat most of theirs and the npm package holds three programs. Without it a pull request's preview package passes its size limit (`scripts/npm-preview-archive.ts`). The Markdown files are for reading and review.
+
 ## The T3 Code rules
 
 `packages/runtime/src/instructions/t3-code.md` is one text for Claude Code, Codex and `agy`, with the few words that differ in `t3-code.ts`. Change a rule there, then the table in [t3-code.md](../guide/t3-code.md). When T3 Code renames a tool, correct the list in `packages/runtime/tests/t3-code.test.ts`, which fails for a name it does not have.

@@ -21,6 +21,7 @@ import {
   setupAgy,
   undoAgy,
 } from "../../../runtime/src/setup/agy/setup.ts"
+import { hostInstructions } from "../../../runtime/src/setup/instructions.ts"
 
 const files = agyPluginFiles("1.2.3")
 const text = (path: string): string => {
@@ -42,6 +43,21 @@ const machine = async () => {
   const account = join(home, ".t3", "userdata", "providers", "antigravity", "ab".repeat(32))
   return { env, folder: agyUserTarget(env).folder, account }
 }
+
+describe("the packed instructions", () => {
+  test("give back every Codex and agy file byte for byte", async () => {
+    const folder = join(import.meta.dir, "../../../runtime/src/setup")
+    for (const host of ["agy", "codex"] as const)
+      for (const name of ["root", ...ROUTES.map(({ agent }) => agent)])
+        expect(hostInstructions(host, name), `${host} ${name}`).toBe(
+          await Bun.file(join(folder, host, "instructions", `${name}.md`)).text(),
+        )
+  })
+
+  test("have no text for a name no host has", () => {
+    expect(() => hostInstructions("agy", "worker-unknown")).toThrow("no agy instructions")
+  })
+})
 
 describe("the Antigravity plugin", () => {
   test("holds the root, one agent for each specialist under the name dispatch prints, and the hook", () => {

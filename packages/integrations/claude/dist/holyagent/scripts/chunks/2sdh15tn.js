@@ -8,15 +8,15 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./2fdg5bb7.js";
+} from "./x23tk4hy.js";
+import {
+  AGY_ROOT_TEXT,
+  AGY_READ_BYTES
+} from "./bhfm2rpw.js";
 import"./256sfbhc.js";
 import {
   fillPackageRoot
 } from "./gw2p27fz.js";
-import {
-  AGY_ROOT_TEXT,
-  AGY_READ_BYTES
-} from "./qfctw7gs.js";
 import {
   Unknown,
   String2,
