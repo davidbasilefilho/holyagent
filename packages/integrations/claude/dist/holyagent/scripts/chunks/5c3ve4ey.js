@@ -1814,7 +1814,7 @@ description: "Use before creating a branch or worktree, committing, pushing, ope
 
 # Version control
 
-This skill holds how to branch, commit, push, open a pull request and merge. Whether to do each still follows your root rules: merging, force-pushing and pushing to the base, default or a protected branch need the user's approval, branches stay unless the user asks to delete one, and the history rules hold at every commit. The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first (Precedence), because the PR must be mergeable there.
+This skill holds how to branch, commit, push, open a pull request and merge. Whether to do each still follows your root rules: merging, force-pushing and pushing to the base, default or a protected branch need the user's approval, branches stay unless the user asks to delete one, and the history rules hold at every commit. The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first (Precedence), because the PR must be mergeable there.
 
 ## Commit and PR text
 
@@ -1851,6 +1851,7 @@ The target repository's conventions come first: its language, headline format (f
 ### Pushing
 
 - In the same step as each push, open the pushed branch's PR ready for review with \`holyagent-cli vcs pr --base <b> --title <t> --body-file <f>\` (or update it with \`vcs pr --update <n>\`), so nothing stays only local. Each PR's head passes the gates, whether it targets the base or a lower PR in a stack. Pushing the reviewed branches and opening their PRs needs no question: it is the planned last step of the work.
+- On a forge other than GitHub, \`vcs pr\` does not apply: read the options of the forge's own tool before the first push, set the base and the target explicitly, and read the opened change back before sharing it, because a default base can be the wrong branch.
 - Name the work branch by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name. The convention also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it). A base the convention names but the remote lacks is cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking (Precedence). Pushing commits onto an existing base needs the user's approval.
 - Without a convention for work branches, use \`exp/<experiment>/<type>/<change>\` for work with no published version and \`release/<version>/<type>/<change>\` when the repository has tags or releases, keeping the project's real version string. Settle that from what you already know, without searching tags or remote refs. A name grants no merge, release or deploy authority.
 
@@ -2926,6 +2927,10 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
+
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
+
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
 | Dimension      | Asks                                                                  | Blocking                                                                                                                                               | Non-blocking                                            |
@@ -2935,13 +2940,14 @@ Judge each criterion in one of these six dimensions, and name it by its exact lo
 | tests          | Do tests protect the new behavior?                                    | A behavior change or fix has no test that fails without it; tests weakened, deleted or tailored; values hard-coded to satisfy a test                   | More tests than the change needs                        |
 | scope          | Is every changed line called for?                                     | Work beyond the Assignment: extra features, limits or behavior the Intent does not name, unjustified refactors, formatting churn, generated-file noise | Naming an idea for later                                |
 | style          | Does it pass the project's lint, format and type-check and read well? | The project's lint, format or type-check fails                                                                                                         | Naming and comment taste                                |
-| repo-standards | Does it follow the project's stated rules and conventions?            | A rule in CLAUDE.md, AGENTS.md or the contributing guide is broken                                                                                     | A convention the repository does not state              |
+| repo-standards | Does it follow the project's stated rules and conventions?            | A rule the repository states is broken, in its guidance files or beside the code                                                                       | A convention the repository does not state              |
 
 Tests in proportion:
 
 - A behavior change or bug fix gets a test that asserts the previously failing behavior: it fails on the base and passes after. A test that passes without the change proves nothing and is a blocker; the finding says what it must assert.
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Extend the test that already covers the case. Add a new one only for a failure no other test would catch, and test as deeply as the damage that failure would do: thoroughly where it loses data, leaks a secret or publishes something wrong, lightly where it would only look odd.
+- A run that executed zero tests is no evidence, even when it exits clean: read the count, and find the command that runs them.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
 - A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
@@ -3240,6 +3246,10 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
+
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
+
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
 | Dimension      | Asks                                                                  | Blocking                                                                                                                                               | Non-blocking                                            |
@@ -3249,13 +3259,14 @@ Judge each criterion in one of these six dimensions, and name it by its exact lo
 | tests          | Do tests protect the new behavior?                                    | A behavior change or fix has no test that fails without it; tests weakened, deleted or tailored; values hard-coded to satisfy a test                   | More tests than the change needs                        |
 | scope          | Is every changed line called for?                                     | Work beyond the Assignment: extra features, limits or behavior the Intent does not name, unjustified refactors, formatting churn, generated-file noise | Naming an idea for later                                |
 | style          | Does it pass the project's lint, format and type-check and read well? | The project's lint, format or type-check fails                                                                                                         | Naming and comment taste                                |
-| repo-standards | Does it follow the project's stated rules and conventions?            | A rule in CLAUDE.md, AGENTS.md or the contributing guide is broken                                                                                     | A convention the repository does not state              |
+| repo-standards | Does it follow the project's stated rules and conventions?            | A rule the repository states is broken, in its guidance files or beside the code                                                                       | A convention the repository does not state              |
 
 Tests in proportion:
 
 - A behavior change or bug fix gets a test that asserts the previously failing behavior: it fails on the base and passes after. A test that passes without the change proves nothing and is a blocker; the finding says what it must assert.
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Extend the test that already covers the case. Add a new one only for a failure no other test would catch, and test as deeply as the damage that failure would do: thoroughly where it loses data, leaks a secret or publishes something wrong, lightly where it would only look odd.
+- A run that executed zero tests is no evidence, even when it exits clean: read the count, and find the command that runs them.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
 - A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
@@ -3553,6 +3564,10 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
+
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
+
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
 | Dimension      | Asks                                                                  | Blocking                                                                                                                                               | Non-blocking                                            |
@@ -3562,13 +3577,14 @@ Judge each criterion in one of these six dimensions, and name it by its exact lo
 | tests          | Do tests protect the new behavior?                                    | A behavior change or fix has no test that fails without it; tests weakened, deleted or tailored; values hard-coded to satisfy a test                   | More tests than the change needs                        |
 | scope          | Is every changed line called for?                                     | Work beyond the Assignment: extra features, limits or behavior the Intent does not name, unjustified refactors, formatting churn, generated-file noise | Naming an idea for later                                |
 | style          | Does it pass the project's lint, format and type-check and read well? | The project's lint, format or type-check fails                                                                                                         | Naming and comment taste                                |
-| repo-standards | Does it follow the project's stated rules and conventions?            | A rule in CLAUDE.md, AGENTS.md or the contributing guide is broken                                                                                     | A convention the repository does not state              |
+| repo-standards | Does it follow the project's stated rules and conventions?            | A rule the repository states is broken, in its guidance files or beside the code                                                                       | A convention the repository does not state              |
 
 Tests in proportion:
 
 - A behavior change or bug fix gets a test that asserts the previously failing behavior: it fails on the base and passes after. A test that passes without the change proves nothing and is a blocker; the finding says what it must assert.
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Extend the test that already covers the case. Add a new one only for a failure no other test would catch, and test as deeply as the damage that failure would do: thoroughly where it loses data, leaks a secret or publishes something wrong, lightly where it would only look odd.
+- A run that executed zero tests is no evidence, even when it exits clean: read the count, and find the command that runs them.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
 - A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
@@ -3970,6 +3986,10 @@ Load the HolyAgent \`version-control\` skill before the first branch or worktree
 
 ### Follow delivery
 
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
+
+Before you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.
+
 Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready; merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, per babysit's takeover rules.
 
 After every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and merge outputs. A merge ends its PR's follow-up unless it should produce something (a release, package or deploy) or a later step waits on it.
@@ -4165,6 +4185,10 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
+
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
+
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
 | Dimension      | Asks                                                                  | Blocking                                                                                                                                               | Non-blocking                                            |
@@ -4174,13 +4198,14 @@ Judge each criterion in one of these six dimensions, and name it by its exact lo
 | tests          | Do tests protect the new behavior?                                    | A behavior change or fix has no test that fails without it; tests weakened, deleted or tailored; values hard-coded to satisfy a test                   | More tests than the change needs                        |
 | scope          | Is every changed line called for?                                     | Work beyond the Assignment: extra features, limits or behavior the Intent does not name, unjustified refactors, formatting churn, generated-file noise | Naming an idea for later                                |
 | style          | Does it pass the project's lint, format and type-check and read well? | The project's lint, format or type-check fails                                                                                                         | Naming and comment taste                                |
-| repo-standards | Does it follow the project's stated rules and conventions?            | A rule in CLAUDE.md, AGENTS.md or the contributing guide is broken                                                                                     | A convention the repository does not state              |
+| repo-standards | Does it follow the project's stated rules and conventions?            | A rule the repository states is broken, in its guidance files or beside the code                                                                       | A convention the repository does not state              |
 
 Tests in proportion:
 
 - A behavior change or bug fix gets a test that asserts the previously failing behavior: it fails on the base and passes after. A test that passes without the change proves nothing and is a blocker; the finding says what it must assert.
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Extend the test that already covers the case. Add a new one only for a failure no other test would catch, and test as deeply as the damage that failure would do: thoroughly where it loses data, leaks a secret or publishes something wrong, lightly where it would only look odd.
+- A run that executed zero tests is no evidence, even when it exits clean: read the count, and find the command that runs them.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
 - A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
@@ -4352,6 +4377,10 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
+
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
+
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
 | Dimension      | Asks                                                                  | Blocking                                                                                                                                               | Non-blocking                                            |
@@ -4361,13 +4390,14 @@ Judge each criterion in one of these six dimensions, and name it by its exact lo
 | tests          | Do tests protect the new behavior?                                    | A behavior change or fix has no test that fails without it; tests weakened, deleted or tailored; values hard-coded to satisfy a test                   | More tests than the change needs                        |
 | scope          | Is every changed line called for?                                     | Work beyond the Assignment: extra features, limits or behavior the Intent does not name, unjustified refactors, formatting churn, generated-file noise | Naming an idea for later                                |
 | style          | Does it pass the project's lint, format and type-check and read well? | The project's lint, format or type-check fails                                                                                                         | Naming and comment taste                                |
-| repo-standards | Does it follow the project's stated rules and conventions?            | A rule in CLAUDE.md, AGENTS.md or the contributing guide is broken                                                                                     | A convention the repository does not state              |
+| repo-standards | Does it follow the project's stated rules and conventions?            | A rule the repository states is broken, in its guidance files or beside the code                                                                       | A convention the repository does not state              |
 
 Tests in proportion:
 
 - A behavior change or bug fix gets a test that asserts the previously failing behavior: it fails on the base and passes after. A test that passes without the change proves nothing and is a blocker; the finding says what it must assert.
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Extend the test that already covers the case. Add a new one only for a failure no other test would catch, and test as deeply as the damage that failure would do: thoroughly where it loses data, leaks a secret or publishes something wrong, lightly where it would only look odd.
+- A run that executed zero tests is no evidence, even when it exits clean: read the count, and find the command that runs them.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
 - A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
@@ -4540,6 +4570,10 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
+
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
+
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
 | Dimension      | Asks                                                                  | Blocking                                                                                                                                               | Non-blocking                                            |
@@ -4549,13 +4583,14 @@ Judge each criterion in one of these six dimensions, and name it by its exact lo
 | tests          | Do tests protect the new behavior?                                    | A behavior change or fix has no test that fails without it; tests weakened, deleted or tailored; values hard-coded to satisfy a test                   | More tests than the change needs                        |
 | scope          | Is every changed line called for?                                     | Work beyond the Assignment: extra features, limits or behavior the Intent does not name, unjustified refactors, formatting churn, generated-file noise | Naming an idea for later                                |
 | style          | Does it pass the project's lint, format and type-check and read well? | The project's lint, format or type-check fails                                                                                                         | Naming and comment taste                                |
-| repo-standards | Does it follow the project's stated rules and conventions?            | A rule in CLAUDE.md, AGENTS.md or the contributing guide is broken                                                                                     | A convention the repository does not state              |
+| repo-standards | Does it follow the project's stated rules and conventions?            | A rule the repository states is broken, in its guidance files or beside the code                                                                       | A convention the repository does not state              |
 
 Tests in proportion:
 
 - A behavior change or bug fix gets a test that asserts the previously failing behavior: it fails on the base and passes after. A test that passes without the change proves nothing and is a blocker; the finding says what it must assert.
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Extend the test that already covers the case. Add a new one only for a failure no other test would catch, and test as deeply as the damage that failure would do: thoroughly where it loses data, leaks a secret or publishes something wrong, lightly where it would only look odd.
+- A run that executed zero tests is no evidence, even when it exits clean: read the count, and find the command that runs them.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
 - A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
@@ -4723,6 +4758,10 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
+
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
+
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
 | Dimension      | Asks                                                                  | Blocking                                                                                                                                               | Non-blocking                                            |
@@ -4732,13 +4771,14 @@ Judge each criterion in one of these six dimensions, and name it by its exact lo
 | tests          | Do tests protect the new behavior?                                    | A behavior change or fix has no test that fails without it; tests weakened, deleted or tailored; values hard-coded to satisfy a test                   | More tests than the change needs                        |
 | scope          | Is every changed line called for?                                     | Work beyond the Assignment: extra features, limits or behavior the Intent does not name, unjustified refactors, formatting churn, generated-file noise | Naming an idea for later                                |
 | style          | Does it pass the project's lint, format and type-check and read well? | The project's lint, format or type-check fails                                                                                                         | Naming and comment taste                                |
-| repo-standards | Does it follow the project's stated rules and conventions?            | A rule in CLAUDE.md, AGENTS.md or the contributing guide is broken                                                                                     | A convention the repository does not state              |
+| repo-standards | Does it follow the project's stated rules and conventions?            | A rule the repository states is broken, in its guidance files or beside the code                                                                       | A convention the repository does not state              |
 
 Tests in proportion:
 
 - A behavior change or bug fix gets a test that asserts the previously failing behavior: it fails on the base and passes after. A test that passes without the change proves nothing and is a blocker; the finding says what it must assert.
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Extend the test that already covers the case. Add a new one only for a failure no other test would catch, and test as deeply as the damage that failure would do: thoroughly where it loses data, leaks a secret or publishes something wrong, lightly where it would only look odd.
+- A run that executed zero tests is no evidence, even when it exits clean: read the count, and find the command that runs them.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
 - A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
@@ -5194,6 +5234,10 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
+
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
+
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
 | Dimension      | Asks                                                                  | Blocking                                                                                                                                               | Non-blocking                                            |
@@ -5203,13 +5247,14 @@ Judge each criterion in one of these six dimensions, and name it by its exact lo
 | tests          | Do tests protect the new behavior?                                    | A behavior change or fix has no test that fails without it; tests weakened, deleted or tailored; values hard-coded to satisfy a test                   | More tests than the change needs                        |
 | scope          | Is every changed line called for?                                     | Work beyond the Assignment: extra features, limits or behavior the Intent does not name, unjustified refactors, formatting churn, generated-file noise | Naming an idea for later                                |
 | style          | Does it pass the project's lint, format and type-check and read well? | The project's lint, format or type-check fails                                                                                                         | Naming and comment taste                                |
-| repo-standards | Does it follow the project's stated rules and conventions?            | A rule in CLAUDE.md, AGENTS.md or the contributing guide is broken                                                                                     | A convention the repository does not state              |
+| repo-standards | Does it follow the project's stated rules and conventions?            | A rule the repository states is broken, in its guidance files or beside the code                                                                       | A convention the repository does not state              |
 
 Tests in proportion:
 
 - A behavior change or bug fix gets a test that asserts the previously failing behavior: it fails on the base and passes after. A test that passes without the change proves nothing and is a blocker; the finding says what it must assert.
 - Run the checks the change needs, and broaden them only when a new change, a failure or an open concern asks for it. A low-impact change gets no test that only mirrors its implementation.
 - Extend the test that already covers the case. Add a new one only for a failure no other test would catch, and test as deeply as the damage that failure would do: thoroughly where it loses data, leaks a secret or publishes something wrong, lightly where it would only look odd.
+- A run that executed zero tests is no evidence, even when it exits clean: read the count, and find the command that runs them.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
 - A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
@@ -6302,7 +6347,7 @@ description: "Use before creating a branch or worktree, committing, pushing, ope
 
 # Version control
 
-This skill holds how to branch, commit, push, open a pull request and merge. It authorizes nothing: merging, force-pushing and pushing to the base, default or a protected branch need the user's own words, and branches stay unless the user asks to delete one. The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first, because the PR must be mergeable there.
+This skill holds how to branch, commit, push, open a pull request and merge. It authorizes nothing: merging, force-pushing and pushing to the base, default or a protected branch need the user's own words, and branches stay unless the user asks to delete one. The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first, because the PR must be mergeable there.
 
 ## Commit and PR text
 
@@ -6339,6 +6384,7 @@ The target repository's conventions come first: its language, headline format (f
 ### Pushing
 
 - In the same step as each push, open the pushed branch's PR ready for review, so nothing stays only local. Each PR's head passes the gates, whether it targets the base or a lower PR in a stack.
+- On a forge other than GitHub, read the options of the forge's own tool before the first push, set the base and the target explicitly, and read the opened change back before sharing it, because a default base can be the wrong branch.
 - Name the work branch by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name. The convention also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it). A base the convention names but the remote lacks is cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking. Pushing commits onto an existing base needs the user's approval.
 - Without a convention for work branches, use \`exp/<experiment>/<type>/<change>\` for work with no published version and \`release/<version>/<type>/<change>\` when the repository has tags or releases, keeping the project's real version string. Settle that from what you already know, without searching tags or remote refs. A name grants no merge, release or deploy authority.
 

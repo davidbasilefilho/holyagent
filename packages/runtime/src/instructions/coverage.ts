@@ -344,7 +344,7 @@ const EXISTING_COVERAGE = {
     "R-MERGE-DIMENSIONS": {
       section: "specialist/merge-ready.md",
       phrase:
-        "| repo-standards | A rule in CLAUDE.md, AGENTS.md or the contributing guide is broken",
+        "| repo-standards | A rule the repository states is broken, in its guidance files or beside the code",
     },
     "R-MERGE-BLOCKER": {
       section: "specialist/merge-ready.md",
@@ -2348,6 +2348,26 @@ const SKILL_MOVES_SHARED = {
   "R-S-REVIEW-FILE": {
     section: "skills/methods/references/reviewing.md",
     phrase: "Read the target repository's `REVIEW.md` when it has one",
+  },
+  "R-FILE-CONVENTIONS": {
+    section: "specialist/merge-ready.md",
+    phrase: "Learn the project's way from the code you are changing",
+  },
+  "R-VISIBLE-TEXT": {
+    section: "specialist/merge-ready.md",
+    phrase: "Text people see follows its neighbours",
+  },
+  "R-TEST-RAN": {
+    section: "specialist/merge-ready.md",
+    phrase: "A run that executed zero tests is no evidence",
+  },
+  "R-READY-CLAIM": {
+    section: "root/version-control.md",
+    phrase: "Before you call a change ready, a local commit included",
+  },
+  "R-OTHER-FORGE": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "On a forge other than GitHub",
   },
   "R-TEST-CHECK": {
     section: "specialist/merge-ready.md",

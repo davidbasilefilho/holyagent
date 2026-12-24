@@ -6,7 +6,7 @@ description: "Use before creating a branch or worktree, committing, pushing, ope
 
 # Version control
 
-This skill holds how to branch, commit, push, open a PR and merge. It authorizes nothing: merging, force pushes and pushes to the base, default or a protected branch need the user's own words, and branches stay unless the user asks to delete one. The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first, because the PR must be mergeable there.
+This skill holds how to branch, commit, push, open a PR and merge. It authorizes nothing: merging, force pushes and pushes to the base, default or a protected branch need the user's own words, and branches stay unless the user asks to delete one. The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first, because the PR must be mergeable there.
 
 ## Commits
 
@@ -38,6 +38,7 @@ Stage exactly the paths of the change.
 
 - Push with `git push -u origin <branch>…` when the change was asked to be delivered and the branch is ready for review (an answer, a plan or a draft is not committed or pushed, and a user instruction to the contrary outranks it). A rewrite of published history goes to the user.
 - In the same step as each push, open the pushed branch's PR ready for review, so nothing stays only local. Each PR's head passes the gates, whether it targets the base or a lower PR in a stack.
+- On a forge other than GitHub, read the options of the forge's own tool before the first push, set the base and the target explicitly, and read the opened change back before sharing it, because a default base can be the wrong branch.
 - PR text says what changed and why, how it was checked and what remains (only what is left for the account owner) and why any existing test changed, concisely. Write it from `git diff <target>...HEAD` (the PR's actual target: the base, or the lower PR in a stack) and the full commit list, not the last commit, since the PR carries every commit on the branch; that read of the diff also serves the merge-ready judgement while the head stays the same. Follow the repository's PR template when one exists (`.github/pull_request_template.md` or `PULL_REQUEST_TEMPLATE/`), because reviewers expect its sections. Leave out filler, redundant summaries and boilerplate.
 
 ## Merging

@@ -8,6 +8,10 @@ Load the HolyAgent `version-control` skill before the first branch or worktree, 
 
 ### Follow delivery
 
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
+
+Before you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.
+
 Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say.
 
 After every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.
