@@ -51006,7 +51006,7 @@ init_eligibility();
 init_src();
 init_tree();
 init_dist();
-var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. Load the holyagent:state-mode skill before the first `intent create`.";
+var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. If the work needs an Intent, load the holyagent:state-mode skill right before the first `intent create`; otherwise leave it.";
 var CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.";
 var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map5((view) => !view.configured), orElseSucceed2(() => false));
 var createStateModeNotice = (context) => gen2(function* () {

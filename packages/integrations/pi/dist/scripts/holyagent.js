@@ -31650,7 +31650,7 @@ var init_eligibility = __esm(() => {
   };
 });
 
-var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. Load the holyagent:state-mode skill before the first `intent create`.", CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.", stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map5((view) => !view.configured), orElseSucceed2(() => false)), createStateModeNotice = (context) => gen2(function* () {
+var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. If the work needs an Intent, load the holyagent:state-mode skill right before the first `intent create`; otherwise leave it.", CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.", stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map5((view) => !view.configured), orElseSucceed2(() => false)), createStateModeNotice = (context) => gen2(function* () {
   if (!(yield* stateModeUnset(context.cwd, context.env)))
     return;
   const only = yield* list2(context, {}).pipe(map5((found) => found.intents.length <= 1), orElseSucceed2(() => false));
