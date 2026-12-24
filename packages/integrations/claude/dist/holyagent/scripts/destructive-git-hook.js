@@ -10382,7 +10382,7 @@ var REPOSITORY_VARIABLES = new Set([
 var gitEnvironment = (env) => definedEnv2({ ...process.env, ...env }, REPOSITORY_VARIABLES);
 var git2 = (cwd, env, args, input) => spawn("git", process.platform === "win32" ? ["-c", "core.longpaths=true", ...args] : args, {
   cwd,
-  env: gitEnvironment(env),
+  env: { ...gitEnvironment(env), LC_ALL: "C", LANGUAGE: "C" },
   stdin: input
 }).pipe(catchDefect2((cause) => fail5(new StateIo({ path: cwd, cause }))), map4((output) => ({
   code: output.code,

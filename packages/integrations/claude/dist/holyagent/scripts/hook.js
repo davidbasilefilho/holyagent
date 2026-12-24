@@ -21721,7 +21721,7 @@ var REPOSITORY_VARIABLES = new Set([
 var gitEnvironment = (env) => definedEnv2({ ...process.env, ...env }, REPOSITORY_VARIABLES);
 var git2 = (cwd, env, args, input) => spawn("git", process.platform === "win32" ? ["-c", "core.longpaths=true", ...args] : args, {
   cwd,
-  env: gitEnvironment(env),
+  env: { ...gitEnvironment(env), LC_ALL: "C", LANGUAGE: "C" },
   stdin: input
 }).pipe(catchDefect2((cause) => fail5(new StateIo({ path: cwd, cause }))), map5((output) => ({
   code: output.code,
@@ -22534,6 +22534,25 @@ var readStateMode = (cwd, env) => gen2(function* () {
     source: settings.modeSource,
     directory
   };
+});
+var readStateBranch = (cwd, env) => gen2(function* () {
+  const { top } = yield* requireRepository(cwd, env);
+  const settings = yield* stateSettings(top, env);
+  return {
+    branch: yield* stateBranch(top, env, settings),
+    source: settings.branchSource,
+    mode: yield* stateModeOf(top, env, settings)
+  };
+});
+var fetchedStateBranch = (cwd, env) => gen2(function* () {
+  const { branch } = yield* readStateBranch(cwd, env);
+  const seen = yield* gitSucceeds(cwd, env, [
+    "show-ref",
+    "--verify",
+    "--quiet",
+    `refs/remotes/origin/${branch}`
+  ]);
+  return seen ? branch : undefined;
 });
 
 var globBelow = (folder, pattern, separator = sep3) => `${toPosix(folder, separator)}/${pattern}`;
@@ -29887,8 +29906,24 @@ import { stat as stat7 } from "fs/promises";
 var hasStateFolder = (directory) => io(directory, () => stat7(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 init_dist();
-var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. If the work needs an Intent, load the holyagent:state-mode skill right before the first `intent create`; otherwise leave it.";
-var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map5((view) => !view.configured), orElseSucceed2(() => false));
+var SESSION_STATE_MODE_NOTICE = "holyagent: this project's state mode is unset. Before the work's first commit, push, pull request or deploy, load the holyagent:state-mode skill and run `intent create`; a question or a read needs neither.";
+var remoteStateNotice = (branch) => `holyagent: origin already holds the state branch \`${branch}\`. In a repository the user controls, choose the mode \`branch\` and run \`state sync\` to bring in its Intents.`;
+var RESUMED_WITHOUT_INTENT_NOTICE = "holyagent: no Intent is in use, so only this conversation holds its work. If it made or will make a commit, push, pull request or deploy, create the Intent now, or run `intent use` for the open one that matches.";
+var sessionRecordNotice = (cwd, env, { empty, resumed }) => gen2(function* () {
+  const { configured } = yield* readStateMode(cwd, env);
+  const unset = empty && !configured;
+  const branch = unset ? yield* fetchedStateBranch(cwd, env) : undefined;
+  const lines = [
+    ...resumed ? [RESUMED_WITHOUT_INTENT_NOTICE] : [],
+    ...unset ? [SESSION_STATE_MODE_NOTICE] : [],
+    ...branch === undefined ? [] : [remoteStateNotice(branch)]
+  ];
+  return lines.length === 0 ? undefined : lines.join(`
+
+`);
+}).pipe(orElseSucceed2(() => {
+  return;
+}));
 
 init_channel();
 init_environment();
@@ -38212,7 +38247,7 @@ var REMINDER_GAP_MS = 30000;
 var isEmptyList = (value) => Array.isArray(value) && value.length === 0;
 var isIdleStop = (payload) => payload.hook_event_name === "Stop" && payload.stop_hook_active === false && isEmptyList(payload.background_tasks) && isEmptyList(payload.session_crons) && isMainThread(payload);
 var HOOK_COMMANDS = [
-  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which names the holyagent:state-mode skill to load before the first `intent create` and is absent once a mode is chosen or an Intent exists; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
+  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill and an Intent before the work's first commit, push, pull request or deploy and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which says how to bring its Intents in; after a resume or a compaction with no Intent in use, one line that asks for the Intent if the work has a commit, push, pull request or deploy; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
     const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
     const start = (core) => gen2(function* () {
       const incomplete = yield* setupNotice(call.env, call.cwd, yield* setupGaps(call.env, call.cwd));
@@ -38223,14 +38258,15 @@ var HOOK_COMMANDS = [
         yield* scheduleNotice(call.env),
         yield* cloudCheckoutNotice(call)
       ];
-      const modeUnset = stateModeUnset(call.cwd, call.env);
-      const joined = (extra) => [...notices, extra ? SESSION_STATE_MODE_NOTICE : undefined].filter((text) => text !== undefined).join(`
+      const resumed = RESUMED.has(payload.source);
+      const record = (empty) => sessionRecordNotice(call.cwd, call.env, { empty, resumed });
+      const joined = (extra) => [...notices, extra].filter((text) => text !== undefined).join(`
 
 `) || undefined;
       if (!(yield* hasStateFolder(call.directory))) {
         const found = yield* legacyFoldersWithState(call.root);
         if (found.length === 0) {
-          const notice = joined(yield* modeUnset);
+          const notice = joined(yield* record(true));
           if (core === undefined)
             return notice === undefined ? NOTHING : output2({ hookEventName: "SessionStart", additionalContext: notice });
           return output2({
@@ -38240,15 +38276,15 @@ var HOOK_COMMANDS = [
         }
         return output2({
           hookEventName: "SessionStart",
-          additionalContext: legacyContext(found, core, cloud, joined(false))
+          additionalContext: legacyContext(found, core, cloud, joined())
         });
       }
       const snapshot = yield* readOpenState(call.directory);
-      const noIntent = snapshot.project.intents.length === 0 && (yield* readState(call.directory).pipe(map5((all) => all.project.intents.length === 0), orElseSucceed2(() => false))) && (yield* modeUnset);
-      const notice = joined(noIntent);
-      const resumed = RESUMED.has(payload.source);
+      const empty = snapshot.project.intents.length === 0 && (yield* readState(call.directory).pipe(map5((all) => all.project.intents.length === 0), orElseSucceed2(() => false)));
+      const inUse = intentInUse(snapshot);
+      const notice = joined(inUse === undefined && (empty || resumed) ? yield* record(empty) : undefined);
       const touched = isSessionId(payload.session_id) ? yield* readTouched(call.directory, payload.session_id).pipe(orElseSucceed2(() => ({ intents: [] }))) : { intents: [] };
-      const used = new Set([intentInUse(snapshot)?.id, ...touched.intents].filter((id) => id !== undefined));
+      const used = new Set([inUse?.id, ...touched.intents].filter((id) => id !== undefined));
       const others = otherOpenIntents(snapshot.project, snapshot.links, used);
       const now = new Date(yield* currentTimeMillis2).toISOString();
       const reconcile = resumed ? reconcileRows(snapshot.project.assignments, CLAUDE_WORDS) : undefined;

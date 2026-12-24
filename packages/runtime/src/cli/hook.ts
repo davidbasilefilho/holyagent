@@ -34,7 +34,7 @@ import { readSettings } from "@holyagent/core/vcs/settings.ts"
 import { Clock, Effect, Schema } from "effect"
 
 import { hasStateFolder } from "../hooks/state-folder.ts"
-import { SESSION_STATE_MODE_NOTICE, stateModeUnset } from "../hooks/state-mode-notice.ts"
+import { sessionRecordNotice } from "../hooks/state-mode-notice.ts"
 import { setupGaps } from "../setup/gaps.ts"
 import { scheduleNotice } from "../telemetry/notice.ts"
 import { recordedLaunch, safeAgentId } from "./agent-launch.ts"
@@ -196,7 +196,7 @@ export const isIdleStop = (payload: typeof Payload.Type): boolean =>
 export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
     "session-start",
-    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which names the holyagent:state-mode skill to load before the first `intent create` and is absent once a mode is chosen or an Intent exists; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that",
+    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the whole root agent file in one call, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill and an Intent before the work's first commit, push, pull request or deploy and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which says how to bring its Intents in; after a resume or a compaction with no Intent in use, one line that asks for the Intent if the work has a commit, push, pull request or deploy; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that",
     (payload, call) => {
       // How the commit author is set matters only where git's committer is the platform's.
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
@@ -217,19 +217,19 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
             yield* scheduleNotice(call.env),
             yield* cloudCheckoutNotice(call),
           ]
-          // The state-mode line shows while no layer chose a mode and the project holds no Intent.
-          // Reading the mode spawns git, so each path below reads it only once the line can show.
-          const modeUnset = stateModeUnset(call.cwd, call.env)
-          const joined = (extra: boolean) =>
-            [...notices, extra ? SESSION_STATE_MODE_NOTICE : undefined]
-              .filter((text) => text !== undefined)
-              .join("\n\n") || undefined
+          const resumed = RESUMED.has(payload.source)
+          // The lines about the record show only with no Intent in use. Reading the state mode spawns
+          // git, so each path below asks for them only once one can show.
+          const record = (empty: boolean) =>
+            sessionRecordNotice(call.cwd, call.env, { empty, resumed })
+          const joined = (extra?: string) =>
+            [...notices, extra].filter((text) => text !== undefined).join("\n\n") || undefined
           if (!(yield* hasStateFolder(call.directory))) {
             const found = yield* legacyFoldersWithState(call.root)
             // Nothing to show or convert: a main thread that lacks the root rules gets them, and an
             // incomplete setup is the only other thing worth saying.
             if (found.length === 0) {
-              const notice = joined(yield* modeUnset)
+              const notice = joined(yield* record(true))
               if (core === undefined)
                 return notice === undefined
                   ? NOTHING
@@ -241,31 +241,30 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
             }
             return output({
               hookEventName: "SessionStart",
-              additionalContext: legacyContext(found, core, cloud, joined(false)),
+              additionalContext: legacyContext(found, core, cloud, joined()),
             })
           }
           // One read of the state serves the status, the reconcile result, the requirements and the
           // notice of other sessions' Intents.
           const snapshot = yield* readOpenState(call.directory)
-          // An unset project with only closed Intents has already begun; the line stays out of it.
-          // The full read and the mode, which spawns git, come only when no Intent is open.
-          const noIntent =
+          // A project with only closed Intents has already begun, so its missing state mode is not
+          // named. The full read comes only when no Intent is open.
+          const empty =
             snapshot.project.intents.length === 0 &&
             (yield* readState(call.directory).pipe(
               Effect.map((all) => all.project.intents.length === 0),
               Effect.orElseSucceed(() => false),
-            )) &&
-            (yield* modeUnset)
-          const notice = joined(noIntent)
-          const resumed = RESUMED.has(payload.source)
+            ))
+          const inUse = intentInUse(snapshot)
+          const notice = joined(
+            inUse === undefined && (empty || resumed) ? yield* record(empty) : undefined,
+          )
           const touched = isSessionId(payload.session_id)
             ? yield* readTouched(call.directory, payload.session_id).pipe(
                 Effect.orElseSucceed(() => ({ intents: [] as ReadonlyArray<string> })),
               )
             : { intents: [] as ReadonlyArray<string> }
-          const used = new Set(
-            [intentInUse(snapshot)?.id, ...touched.intents].filter((id) => id !== undefined),
-          )
+          const used = new Set([inUse?.id, ...touched.intents].filter((id) => id !== undefined))
           const others = otherOpenIntents(snapshot.project, snapshot.links, used)
           // The current time lets the notice mark an Intent idle for seven days or more as stale.
           const now = new Date(yield* Clock.currentTimeMillis).toISOString()

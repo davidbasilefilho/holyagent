@@ -19,6 +19,7 @@ In Claude Code the root always commits with `vcs commit`. Other tools use plain 
 3. **It keeps task records in their place.** In `branch` and `local` mode it refuses any path under `.holyagent/` except `config.json`, which you may commit in every mode. In `work` mode it adds the changed records to the commit, apart from `.holyagent/local/`. See [where the records live](usage.md#where-your-task-records-live).
 4. **It cleans and checks the message**, as [below](#what-is-removed-and-what-is-refused).
 5. **It runs `git commit`**, so your repository's own hooks run too.
+6. **It records the commit on the Intent in use.** With none in use the commit still goes through, and the result has an `unrecorded` line that says how to create one. `vcs pr` does the same.
 
 ## What `vcs pr` does
 
