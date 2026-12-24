@@ -155,7 +155,7 @@ const resolveScope = Effect.fn("resolveScope")(function* (
 })
 
 const CLAUDE_CHOICE_USAGE =
-  " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]"
+  " [--git-instructions apply|keep] [--compaction apply|keep] [--history-days <days>] [--keep-effort]"
 
 // The answers setup asks once and an unattended run takes as flags: the three telemetry choices and
 // the release channel. The channel rides on the telemetry names below, so every setup command that
@@ -495,23 +495,25 @@ const switchFlag = Effect.fn("switchFlag")(function* (
 })
 
 /**
- * The Claude Code answer flags: `--git-instructions apply|keep` and `--compaction apply|keep`; an
- * absent flag leaves the compaction question open and keeps Claude Code's git instructions, which
- * setup never asks about. `--keep-effort` is no answer: it makes the run keep the root's effort
- * that the settings already hold.
+ * The Claude Code answer flags: `--git-instructions apply|keep`, `--compaction apply|keep` and
+ * `--history-days <days>`; an absent flag leaves the compaction and history questions open and
+ * keeps Claude Code's git instructions, which setup never asks about. `--keep-effort` is no answer:
+ * it makes the run keep the root's effort that the settings already hold.
  */
 const CLAUDE_CHOICE_FLAGS = {
   "git-instructions": "string",
   compaction: "string",
+  "history-days": "string",
   "keep-effort": "boolean",
 } as const
 
 const GitFlag = Schema.Literals(GIT_ANSWERS)
 const CompactionFlag = Schema.Literals(COMPACTION_ANSWERS)
+const HistoryDaysFlag = Schema.NumberFromString.check(Schema.isInt(), Schema.isGreaterThan(0))
 
 /**
- * The answers `--git-instructions` and `--compaction` give, as Claude choices; a flag not given
- * adds none.
+ * The answers `--git-instructions`, `--compaction` and `--history-days` give, as Claude choices; a
+ * flag not given adds none.
  */
 const claudeChoices = Effect.fn("claudeChoices")(function* (
   args: Parameters<typeof stringFlag>[0],
@@ -519,6 +521,7 @@ const claudeChoices = Effect.fn("claudeChoices")(function* (
 ) {
   const git = stringFlag(args, "git-instructions")
   const compaction = stringFlag(args, "compaction")
+  const history = stringFlag(args, "history-days")
   return {
     ...(git === undefined
       ? {}
@@ -526,6 +529,19 @@ const claudeChoices = Effect.fn("claudeChoices")(function* (
     ...(compaction === undefined
       ? {}
       : { compaction: yield* choiceFlag(CompactionFlag, "compaction", compaction, usage) }),
+    ...(history === undefined
+      ? {}
+      : {
+          historyDays: yield* Schema.decodeUnknownEffect(HistoryDaysFlag)(history).pipe(
+            Effect.mapError(
+              () =>
+                new Usage({
+                  message: `Invalid value for --history-days: ${history} (a whole number of days, 1 or more)`,
+                  hint: `Usage: holyagent ${usage}`,
+                }),
+            ),
+          ),
+        }),
   } satisfies ClaudeChoices
 })
 
@@ -747,6 +763,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
       `internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set, except the root's effort below: attribution, subagentPromptCacheTtl, agent holyagent:holyagent (the root agent: Claude Code deprecated a plugin setting the session's agent, so the user settings carry it; a different agent you set stays), autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), modelSettings effortLevel ${ROOT_EFFORT_WORDS} (the root's effort, which the root agent file cannot set on the main thread; each run of setup sets it, replacing a different value (reporting the replaced one) and adding the key to an entry that /effort auto left without one, except with --keep-effort, which writes it only for a model without a modelSettings entry and is what to use when completing missing settings and not re-applying HolyAgent's defaults; afterwards the model and the effort are yours to change with /model, /effort or by editing modelSettings, since nothing reverts them (doctor --fix keeps them too) and neither the check nor the SessionStart notice reports them; not in --scope project), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)`,
       "internal Claude entry only: in --scope project, the shared .claude/settings.json that every collaborator of the repository reads, the compaction keys are written only for --compaction apply, which records the answer; --compaction keep records it and writes nothing; unanswered, setup prints a `~` note and treats nothing as missing; the other scopes write the compaction keys without asking, and there --compaction apply changes nothing while --compaction keep records the answer for the file (the unset defaults are still written); when the user settings override the 400000 window (a modelSettings autoCompactWindow above it, autoCompactEnabled false, or CLAUDE_CODE_AUTO_COMPACT_WINDOW above it in the settings env), setup prints one `~ compaction:` line that suggests /autocompact auto all or --compaction keep, the SessionStart line says the same until a keep is recorded for the user or local settings, and nothing prints while the default holds",
       "internal Claude entry only: Claude Code's built-in git instructions stay in force by default, because HolyAgent's root follows them where they agree with its own rules and governs only where they differ; setup says nothing about includeGitInstructions and treats it as no required key; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer for a user who wants them dropped, --git-instructions keep writes nothing and records the answer",
+      "internal Claude entry only: --history-days <days> writes cleanupPeriodDays where unset, after how many days Claude Code deletes old conversations and session files; never in --scope project, where a `~` line says so; `setup status` asks for it while no settings file of the user or the project sets the key, outside a cloud session",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
@@ -1446,6 +1463,7 @@ const publicPiSetup = (target?: "pi"): Command => {
     "subagent-cache-ttl": _claudeOnly,
     "git-instructions": _gitInstructions,
     compaction: _compaction,
+    "history-days": _historyDays,
     "keep-effort": _keepEffort,
     cloud: _cloud,
     ...flags
@@ -1605,6 +1623,7 @@ export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
         "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
         `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session. On the latest channel, or with none chosen, that is no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself from main. With --channel dev (or a saved dev channel) it writes extraKnownMarketplaces.holyagent as the GitHub repository at ref dev and enabledPlugins holyagent@holyagent true and holyagent@synced false, so the session loads the dev plugin and not the copy claude.ai syncs; with an exact version the ref is that release's tag, holyagent-<version>. A value you set stays, \`--undo\` removes only what setup recorded writing, and the cloud setup line carries \`--channel\`, so the run saves the channel first. \`holyagent doctor\` and the SessionStart line report a cloud session whose loaded plugin is not that channel's release; if the synced copy is still the one that loads, turn it off in the claude.ai plugin settings. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it runs latest, or the release you chose with --channel, from the home directory; its \`|| true\` keeps a failed run from stopping the session, so the run records its outcome in ~/.holyagent/cloud-setup.json and the SessionStart line reports a failed or missing run); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not, and Claude Code reads the compaction window once at start, so a cloud session that sets none compacts at the model's default window until the script has run; its SessionStart line says so. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
         "Claude Code's built-in git instructions stay in force, and setup never asks about them: HolyAgent's root follows them where they agree with its own rules and governs only where they differ. --git-instructions apply writes includeGitInstructions false where unset, for a user who wants them dropped; --git-instructions keep writes nothing. Either answer is recorded.",
+        "--history-days says after how many days Claude Code deletes old conversations and session files on this machine, as cleanupPeriodDays, where unset (Claude Code's own limit is 30 days). It is never written to the shared project settings. Without the flag setup changes nothing, and the next session asks once.",
         "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 5m. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
         "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
         "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",

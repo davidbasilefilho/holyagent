@@ -74,7 +74,7 @@ What the integrations share always stays: the `holyagent` command, `ctx7`, the s
 
 ### Claude Code
 
-**Goes:** from your user settings, `attribution`, `agent`, `includeGitInstructions`, `subagentPromptCacheTtl`, the compaction keys, the `effortLevel` of each model, `extraKnownMarketplaces.holyagent` and `enabledPlugins["holyagent@holyagent"]`. The same keys go from the current project's `.claude/settings.local.json` when setup recorded them there.
+**Goes:** from your user settings, `attribution`, `agent`, `includeGitInstructions`, `cleanupPeriodDays`, `subagentPromptCacheTtl`, the compaction keys, the `effortLevel` of each model, `extraKnownMarketplaces.holyagent` and `enabledPlugins["holyagent@holyagent"]`. The same keys go from the current project's `.claude/settings.local.json` when setup recorded them there.
 
 **Stays:**
 

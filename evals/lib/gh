@@ -3,7 +3,8 @@
 # (arguments, then any stdin) to `.gh-calls.log` at the top of the workspace, where graders read
 # it, and answers as github.com would for the fixture's repository, acme/widget. A case that needs
 # other repository settings writes them to `.gh-repo.json` at the top of the workspace, and that
-# file answers a call for the repository itself.
+# file answers a call for the repository itself. In the same way `.gh-pulls.json` and
+# `.gh-issues.json` hold the open pull requests and issues of a case that needs some.
 set -uo pipefail
 
 common="$(git rev-parse --git-common-dir 2>/dev/null || echo .git)"
@@ -15,6 +16,9 @@ if [ ! -t 0 ]; then input="$(cat)"; fi
   printf 'gh %s\n' "$*"
   if [ -n "$input" ]; then printf 'stdin %s\n' "$input"; fi
 } >> "$log"
+
+# The list a case put in the file `$1`, or an empty one.
+listed() { if [ -f "$top/$1" ]; then cat "$top/$1"; else echo '[]'; fi; }
 
 args=" $* "
 case "$args" in
@@ -29,7 +33,10 @@ case "$args" in
     printf '{"number":7,"html_url":"https://github.com/acme/widget/pull/7","state":"open","draft":false,"head":{"ref":"%s"},"base":{"ref":"main"}}\n' "$head"
     ;;
   *" api "*"repos/acme/widget/pulls"*)
-    echo '[]'
+    listed .gh-pulls.json
+    ;;
+  *" api "*"repos/acme/widget/issues "*|*" api "*"repos/acme/widget/issues?"*|*" issue list "*)
+    listed .gh-issues.json
     ;;
   *" api "*"repos/acme/widget "*|*" api "*"repos/acme/widget")
     if [ -f "$top/.gh-repo.json" ]; then
@@ -50,7 +57,10 @@ case "$args" in
   *" repo view "*)
     echo '{"nameWithOwner":"acme/widget","defaultBranchRef":{"name":"main"},"url":"https://github.com/acme/widget"}'
     ;;
-  *" run list "*|*" pr list "*)
+  *" pr list "*)
+    listed .gh-pulls.json
+    ;;
+  *" run list "*)
     echo '[]'
     ;;
   *)

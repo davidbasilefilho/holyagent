@@ -504,7 +504,7 @@ describe("hook session-start with the setup check", () => {
       const text = context((await sessionStart({})).stdout)
       expect(text.split("\n")).toHaveLength(1)
       expect(text).toContain("setup is incomplete (missing ctx7, user settings keys)")
-      expect(text).toContain("Questions open: telemetry.")
+      expect(text).toContain("Questions open: telemetry, conversation history.")
     })
 
     test("in a cloud session the release channel joins the one line, and a script line that carries the answers ends both", async () => {

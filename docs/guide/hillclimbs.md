@@ -15,6 +15,21 @@ This repository has two, and both stop when the maintainer approves a result:
 - **The frontend benchmark**, in [`benchmark/hillclimb.md`](../../benchmark/hillclimb.md). It runs a round, judges it blind, fixes HolyAgent's instructions where the judge found problems, and runs the next round ([benchmark](../maintain/benchmark.md), [more below](#the-benchmark-hillclimb)).
 - **The instructions loop**, in [`benchmark/instructions-hillclimb.md`](../../benchmark/instructions-hillclimb.md). It changes the instructions and measures the change against the base commit in a registered, blinded ablation, and prunes only by the registered rule ([ablation](../maintain/ablation.md)).
 
+## Clean up a code base
+
+You do not have to describe this one. Ask for it in your own words, such as "clean up this code" or "remove the redundant tests", and the `hillclimb` skill has the goal ready: less code to read and maintain, with the same behavior.
+
+- It looks for code nothing uses, work done in two places, needless layers and checks, comments that repeat the code, and tests that protect nothing.
+- It deletes a test only after it shows that another test catches the same failure.
+- It works in small pull requests, with one commit for each kind of cleanup.
+- At the end it reports the size before and after, and the doubtful cases it left for you.
+
+## Learn from past conversations
+
+A hillclimb on instructions can start from what went wrong in real use. It searches this project's past conversations on your machine for the places where an agent got stuck or slow, and turns them into tests. A test counts only after it fails the way the conversation did, in the real harness. Once it passes, rules can be cut one at a time, for as long as it keeps passing.
+
+The conversations stay on your machine, and nothing from them is copied into a test. Claude Code deletes them after 30 days, so setup asks once whether to [keep them longer](usage.md#how-long-conversations-are-kept).
+
 ## Write one
 
 Describe the loop in a Markdown file. You can commit it and review it like any other file.

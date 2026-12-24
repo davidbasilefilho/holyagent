@@ -86,8 +86,9 @@ export const installPrograms = async (home: string): Promise<string> => {
 /**
  * Writes the user settings of a Claude Code folder with every required key set, and no
  * `includeGitInstructions`, which setup leaves out unless the user chooses to drop Claude Code's
- * git instructions. With `cloud`, the keys of a claude.ai cloud session: no marketplace and plugin
- * entries, unless a `dev` or exact-version `channel` loads its own plugin.
+ * git instructions, and an answer on how long to keep the history. With `cloud`, the keys of a
+ * claude.ai cloud session: no marketplace and plugin entries, unless a `dev` or exact-version
+ * `channel` loads its own plugin.
  */
 export const writeCompleteSettings = async (
   claudeDirectory: string,
@@ -100,7 +101,13 @@ export const writeCompleteSettings = async (
     JSON.stringify(
       applyDefaults(
         {},
-        userSettingsDefaults("1h", {}, options.cloud === true, false, options.channel),
+        userSettingsDefaults(
+          "1h",
+          { historyDays: 30 },
+          options.cloud === true,
+          false,
+          options.channel,
+        ),
       ).merged,
     ),
   )

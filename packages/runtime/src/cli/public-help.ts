@@ -30,6 +30,8 @@ const switches: Readonly<Record<string, string>> = {
   "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
   "git-instructions":
     "Claude Code has Git instructions of its own: keep leaves them on, apply turns them off (apply|keep).",
+  "history-days":
+    "After how many days Claude Code deletes old conversations on this machine; it uses 30 when nothing is set.",
   compaction:
     "When Claude Code shortens a long conversation: apply uses HolyAgent's values, keep leaves a larger window you chose (apply|keep).",
 }

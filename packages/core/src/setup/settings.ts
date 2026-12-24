@@ -203,6 +203,12 @@ export interface ClaudeChoices {
    * records the answer and writes nothing. The user and local settings take the keys without it.
    */
   readonly compaction?: CompactionAnswer
+  /**
+   * How many days Claude Code keeps conversations and the rest of its history on this machine,
+   * written as {@link HISTORY_KEY} where unset. Never written to the project's shared settings,
+   * where it would decide for every collaborator.
+   */
+  readonly historyDays?: number
 }
 
 /**
@@ -270,6 +276,16 @@ const withoutChosenEffort = (
   })
 }
 
+/**
+ * The setting of Claude Code that says after how many days it deletes conversations and the other
+ * files of old sessions. It deletes them after 30 days while the key is unset, and takes 1 or
+ * more.
+ */
+export const HISTORY_KEY = "cleanupPeriodDays"
+
+/** The days setup recommends for {@link HISTORY_KEY}: 6 months of history to learn from. */
+export const HISTORY_DAYS = 180
+
 /** The compaction keys setup writes, {@link COMPACT_WINDOW} and {@link COMPACT_PERCENT}. */
 const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
   { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
@@ -283,13 +299,14 @@ const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
  * every session and never replace a value the user set), the root's per-model effort
  * ({@link ROOT_EFFORTS}, the one default setup applies again on each run over a different value;
  * not in the project's shared settings, where it would set every collaborator's level), plus
- * `includeGitInstructions: false` once the user chose to apply it. In a claude.ai cloud session
- * (`cloud`) the marketplace and plugin entries follow the release `channel` the person chose:
- * `latest`, or none, leaves them out, because claude.ai syncs the plugin itself from main; `dev` or
- * an exact version writes {@link cloudPluginDefaults}, which load that release's plugin instead.
- * For the project's shared settings (`shared`) the compaction defaults are written only once the
- * user answered `choices.compaction` with `apply`, since they change compaction for everyone who
- * works in the repository.
+ * `includeGitInstructions: false` once the user chose to apply it, and {@link HISTORY_KEY} once the
+ * user said how long to keep their history. In a claude.ai cloud session (`cloud`) the marketplace
+ * and plugin entries follow the release `channel` the person chose: `latest`, or none, leaves them
+ * out, because claude.ai syncs the plugin itself from main; `dev` or an exact version writes
+ * {@link cloudPluginDefaults}, which load that release's plugin instead. For the project's shared
+ * settings (`shared`) the compaction defaults are written only once the user answered
+ * `choices.compaction` with `apply`, since they change compaction for everyone who works in the
+ * repository.
  */
 export const userSettingsDefaults = (
   subagentCacheTtl: CacheTtl,
@@ -305,6 +322,9 @@ export const userSettingsDefaults = (
   ...(choices.gitInstructions === "apply"
     ? [{ path: ["includeGitInstructions"], value: false } satisfies Default]
     : []),
+  ...(choices.historyDays === undefined || shared
+    ? []
+    : [{ path: [HISTORY_KEY], value: choices.historyDays } satisfies Default]),
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
   ...(shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS),
   ...(shared ? [] : ROOT_EFFORT_DEFAULTS),
@@ -593,6 +613,14 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
           (yield* compactionQuestionOpen(env, file, read))
         ? [compactionNote("answer with --compaction apply|keep")]
         : []
+  const historyLines =
+    shared && options.choices?.historyDays !== undefined
+      ? [
+          hint(
+            `${HISTORY_KEY}: not written to the shared project settings, where it would decide for everyone who works on the project; run setup with --scope user`,
+          ),
+        ]
+      : []
   const changes = [
     ...(added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : []),
     ...(replaced > 0 ? [options.dryRun ? `replace ${replaced}` : `replaced ${replaced}`] : []),
@@ -610,6 +638,7 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
     ...(retirement.line === undefined ? [] : [retirement.line]),
     ...git,
     ...compactionLines,
+    ...historyLines,
     summary,
   ] as ReadonlyArray<string>
 })

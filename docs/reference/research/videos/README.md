@@ -1,6 +1,6 @@
 # Video research
 
-Seven videos on working with coding agents were reviewed in December 2026 for practices HolyAgent should adopt. This folder keeps what was taken from them and where it landed.
+Seven videos on working with coding agents were reviewed in December 2026, and an eighth was added later from a summary, for practices HolyAgent should adopt. This folder keeps what was taken from them and where it landed.
 
 - [transcripts.md](transcripts.md): per video, the title, channel, length, upload date, description links, chapters and timestamped notes that paraphrase the spoken text. The transcripts themselves are not reproduced.
 - [notes.md](notes.md): text descriptions of the 63 frames captured where the screen showed something the audio does not carry (prompts, skill files, tables, numbers). The frames themselves are not published.
@@ -16,6 +16,13 @@ Seven videos on working with coding agents were reviewed in December 2026 for pr
 | 5. If you have a Claude sub, watch this | Spend the account whose reset comes soonest first and keep a thread on one account so its prompt cache stays warm [18:12], [20:23]; many threads in parallel, each in its own worktree [47:52], [57:08]; treat open threads as an inbox to continue or settle [38:35].                                      | Parallel work bounded by the machine (writer budget, heavy-check lease, worktree-aware dispatch), PR #240; open Intents listed at session start, PR #241. Cache affinity and soonest-reset routing for Pi: pending.                                                                                                                                                                               |
 | 6. Your prompts should feel delusional  | Purge tests that give no signal [3:37]; build a way to measure the target before a bold attempt [15:47]; mine past history for evals [5:43]; extract the wins of an unmergeable exploratory change into small verified changes [16:24].                                                                     | Test purge, PR #239; the `hillclimb` history and exploration references (`R-HILLCLIMB-HISTORY`, `R-HILLCLIMB-EXPLORE`), PR #236.                                                                                                                                                                                                                                                                  |
 | 7. Opus is back on top?                 | A loop whose exit bar could not be judged ran four days [20:35]; a missing tool was mentioned late, in one sentence [35:52]; replies did not say what was done, found and next [12:47]; pages and apps fill with needless text [15:06]; removing most of a long instruction file improved the work [23:46]. | A `hillclimb` runs until its objective is reached and states the objective it understood first (`R-HILLCLIMB-OBJECTIVE`, `R-HILLCLIMB-STOP`); the final report opens with the outcome and what could make it wrong (`R-FINAL-REPORT`, `R-REPORT-MISSING`). Pending: only the text that helps use the screen in the design skills, and a benchmark round with the instructions cut to the minimum. |
+
+The eighth is [Use your tokens before it's too late](https://www.youtube.com/watch?v=vndWIXZtD1A), also by Theo. It could not be opened here, so what follows comes from a summary of it, with no transcript or timestamps:
+
+- Read past conversations to find where agents got stuck, and turn that into tests that fail the same way (`R-HILLCLIMB-CONVERSATIONS`). Then cut instructions for as long as those tests pass (`R-HILLCLIMB-CUT`).
+- Keep the history for 6 months. Setup asks before it changes the limit.
+- A ready goal to clean up code and redundant tests (`R-HILLCLIMB-CLEANUP`).
+- Go through old pull requests, issues and Intents at once, and close only what is approved (`R-CATCHUP-BATCH`).
 
 Timestamps point into [transcripts.md](transcripts.md).
 
