@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Decided by the maintainer (2026-12-24): rounds stop at web-21; the maintainer grades it, what the grades ask for is fixed, and 0.5.1 is released after that with no new round (final ok asked on the release PR). The old against new council comparison is not done: no accounts that can run it. PR #507 (packages/designbench-app) is merged and live; PR #508 (one name per CLI option) waits for CI. web-21 r1 cost 13.02 dollars; r2 is running, then the blind judge, then record it (web-20 deprecated).",
+  "status": "A judge is scoring the last round before 0.5.1. Next: record it, wait for the maintainer to grade it, fix what the grades ask for, then prepare the release (final ok asked on its PR).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
