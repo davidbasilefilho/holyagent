@@ -10,6 +10,8 @@ Every instruction HolyAgent ships has one source, `packages/runtime/src/instruct
 2. To change when a skill loads, edit its description in `packages/runtime/src/instructions/skill-catalog.ts`. The description says what the skill does and the situation that loads it. Its `when` in `OWNED_SKILLS` states the same situation in the list each agent gets.
 3. Run `mise run build` and read the generated copies.
 
+A skill can also carry `references/` (text read only in some cases) and `scripts/` (code the agent runs instead of writing its own). The build copies both. `web-design` ships `scripts/capture.mjs`, only in the Claude 5.6 family while the design benchmark measures whether it pays.
+
 The build fails when what a host gets differs from the sources: a skill file that is missing, sits in another place or was left over from an older layout. `packages/runtime/src/instructions/distribution.ts` does that check for Claude, Pi and Codex. Nothing else in a host's output may carry skill text.
 
 ## The skills

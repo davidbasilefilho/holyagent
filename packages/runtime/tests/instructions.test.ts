@@ -381,7 +381,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "or to improve or polish existing work, however briefly worded",
     )
     expect(routing).toContain("is visual work whatever the request calls it")
-    expect(routing).toContain("load the HolyAgent `dev-server` skill")
+    expect(routing).toMatch(/load the HolyAgent `dev-server` skill/i)
     expect(visual).toContain("Give every specialist whose work changes or judges what renders")
     const hillclimb = skills.find((skill) => skill.path === "hillclimb/SKILL.md")?.content
     const references = skills

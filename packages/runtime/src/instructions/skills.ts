@@ -271,9 +271,9 @@ export const BABYSIT_SKILL: SkillFile = {
  * root and becomes a frontmatter comment after {@link stripCitations} drops maintainer notes. The
  * `variant` picks the HolyAgent copy (the default) or the standalone copy (see {@link forVariant}).
  * Other Markdown files, such as a skill's `references/`, get the same variant and citation handling
- * without a catalog description or note; every other file is carried as it is, except dotfiles and
- * symbolic links. `root` is the folder of the family folders. A failed read or an invalid marker is
- * an `InstructionsError`.
+ * without a catalog description or note; a script gets the note as its first line; every other file
+ * is carried as it is, except dotfiles and symbolic links. `root` is the folder of the family
+ * folders. A failed read or an invalid marker is an `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
@@ -309,6 +309,7 @@ export const skillFiles = (
             path,
             content: `<!-- ${note(source)} -->\n${stripCitations(yield* forVariant(text, variant, source))}`,
           }
+        if (path.endsWith(".mjs")) return { path, content: `// ${note(source)}\n${text}` }
         if (!path.endsWith("SKILL.md")) return { path, content: text }
         const body = yield* skillBody(
           path,

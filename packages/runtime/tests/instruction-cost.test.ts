@@ -120,9 +120,11 @@ test("the root sends probes to a light worker, all but a single command off Clau
         : "Run no probe and build no tool yourself",
     )
     expect(text, surface).toContain("light Worker.operations or Worker.validation")
-    // The captures that dev-server has the root take for direct visual work are exempt.
+    // The captures the root takes for direct visual work are exempt.
     expect(text, surface).toContain(
-      "the captures the `dev-server` skill has you take for direct visual work",
+      surface === "Claude"
+        ? "the captures of visual work you do yourself"
+        : "the captures the `dev-server` skill has you take for direct visual work",
     )
   }
 })
