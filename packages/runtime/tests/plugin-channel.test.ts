@@ -94,11 +94,16 @@ const install = async (commit: string, ref?: string) => {
   return root
 }
 
-const command = (argv: ReadonlyArray<string>, root: string, input?: string) =>
+const command = (
+  argv: ReadonlyArray<string>,
+  root: string,
+  input?: string,
+  extra: Record<string, string> = {},
+) =>
   Effect.runPromise(
     run(argv, {
       cwd: home,
-      env: environment({ CLAUDE_PLUGIN_ROOT: root }),
+      env: environment({ CLAUDE_PLUGIN_ROOT: root, ...extra }),
       stdin:
         input === undefined
           ? Effect.fail(new StdinMissing({ reason: "no stdin in this test" }))
@@ -107,8 +112,8 @@ const command = (argv: ReadonlyArray<string>, root: string, input?: string) =>
   )
 
 /** The doctor's line about the channel, or undefined when it has none. */
-const doctor = async (root: string) =>
-  (await command(["doctor"], root)).stdout
+const doctor = async (root: string, extra: Record<string, string> = {}) =>
+  (await command(["doctor"], root, undefined, extra)).stdout
     .split("\n")
     .find((line) => line.includes("plugin update:"))
 
@@ -132,6 +137,16 @@ describe("the doctor's plugin update line", () => {
     )
     await refresh("dev")
     expect(await doctor(await install(next, "dev"))).toStartWith("ok   plugin update:")
+  })
+
+  test("names a new session, not commands, in the cloud, whose container installs the plugin as it starts", async () => {
+    const old = await push()
+    await refresh()
+    const next = await push()
+    const line = await doctor(await install(old), { CLAUDE_CODE_REMOTE: "true" })
+    expect(line).toEndWith(
+      `is at ${next.slice(0, 9)}; start a new cloud session, which installs it`,
+    )
   })
 
   test("follows the default branch with no ref, whatever other branches do", async () => {

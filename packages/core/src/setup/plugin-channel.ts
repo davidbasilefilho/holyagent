@@ -3,6 +3,7 @@ import { join, sep } from "node:path"
 
 import { Effect, Option, Schema } from "effect"
 
+import { inCloudSession } from "../vcs/identity.ts"
 import { claudeConfigDirectory, type Env, firstNonEmpty } from "./environment.ts"
 import { cachePlace } from "./plugin-copy.ts"
 import { hint, pass } from "./report.ts"
@@ -58,6 +59,8 @@ export interface ChannelState {
   readonly scope: string
   /** Whether the channel's repository answered; if not, `offered` is from the copy fetched last. */
   readonly live: boolean
+  /** Whether this is a claude.ai cloud session, whose container installs the plugin as it starts. */
+  readonly cloud: boolean
 }
 
 /** The install that is running, else the user's own, else one of this folder's project. */
@@ -159,6 +162,7 @@ export const pluginChannel = (
       plugin,
       scope: install.scope,
       live: remote !== undefined,
+      cloud: inCloudSession(env),
     }
   })
 
@@ -166,11 +170,14 @@ export const pluginChannel = (
 const short = (commit: string): string => commit.slice(0, 9)
 
 /**
- * What to run to bring an install to its channel. The marketplace comes first, because the update
- * of a plugin reads the copy of the marketplace that was fetched last and fetches nothing itself.
+ * How to bring an install to its channel. The marketplace comes first, because the update of a
+ * plugin reads the copy of the marketplace that was fetched last and fetches nothing itself. In the
+ * cloud a new container does it, and commands run in this one are lost with it.
  */
-const updateCommands = ({ plugin, marketplace, scope }: ChannelState): string =>
-  `run \`claude plugin marketplace update ${marketplace}\`, then \`claude plugin update ${plugin}@${marketplace} --scope ${scope}\`, and start a new session`
+const howToUpdate = ({ plugin, marketplace, scope, cloud }: ChannelState): string =>
+  cloud
+    ? "start a new cloud session, which installs it"
+    : `run \`claude plugin marketplace update ${marketplace}\`, then \`claude plugin update ${plugin}@${marketplace} --scope ${scope}\`, and start a new session`
 
 /** The doctor's line about the channel. Being behind is no failure: the installed copy still works. */
 export const channelLine = (state: ChannelState): string => {
@@ -180,7 +187,7 @@ export const channelLine = (state: ChannelState): string => {
     : "; the repository did not answer, so this is where it was last fetched"
   return behind
     ? hint(
-        `plugin update: commit ${short(installed)} is installed and ${channel} is at ${short(offered)}${unasked}; ${updateCommands(state)}`,
+        `plugin update: commit ${short(installed)} is installed and ${channel} is at ${short(offered)}${unasked}; ${howToUpdate(state)}`,
       )
     : pass("plugin update", `commit ${short(installed)} is where ${channel} is${unasked}`)
 }
@@ -188,5 +195,5 @@ export const channelLine = (state: ChannelState): string => {
 /** The line a session start adds when the install is behind its channel, or undefined. */
 export const channelNotice = (state: ChannelState | undefined): string | undefined =>
   state?.behind === true
-    ? `holyagent: the installed HolyAgent plugin (commit ${short(state.installed)}) is behind its channel ${state.channel} (commit ${short(state.offered)}). To update, ${updateCommands(state)}. Tell the user once.`
+    ? `holyagent: the installed HolyAgent plugin (commit ${short(state.installed)}) is behind its channel ${state.channel} (commit ${short(state.offered)}). To update, ${howToUpdate(state)}. Tell the user once.`
     : undefined

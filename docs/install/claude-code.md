@@ -89,7 +89,7 @@ A cloud session reads your claude.ai account, not your computer, so a local inst
 2. In the environment's settings, add [the setup script](#the-environments-setup-script) below.
 3. Start a new cloud session.
 
-If your account or organization does not allow the marketplace, do not work around it. A setup script or a project's settings file does not enable the account's plugin, or prove that a session loaded it. The environment's own Bun runs the hooks. Updates come through the same marketplace, so check the version in a new session. Anthropic explains [plugins in cloud sessions](https://code.claude.com/docs/en/plugins/install#cloud-session) and [cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web).
+If your account or organization does not allow the marketplace, do not work around it. A setup script or a project's settings file does not enable the account's plugin, or prove that a session loaded it. The environment's own Bun runs the hooks. Updates come through the same marketplace: each new session installs the newest, and the doctor's `plugin update:` line says when the one that is open is behind. Anthropic explains [plugins in cloud sessions](https://code.claude.com/docs/en/plugins/install#cloud-session) and [cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web).
 
 ### The environment's setup script
 
