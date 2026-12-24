@@ -115,9 +115,9 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          pattern='^(:tada: (feat|perf|release)|:wrench: fix|:blue_book: docs|:broom: (chore|refactor|test|ci|build|style|revert))(\((agents|ci|claude|cli|codex|core|council|deps|designbench|designbench-app|evals|history|hooks|instructions|pi|pricing|release|routing|runtime|setup|skills|state|telemetry|vcs)\))?!?: [^ ]'
+          pattern='^(:tada: (feat|perf|release)|:wrench: fix|:blue_book: docs|:broom: (chore|refactor|test|ci|build|style|revert))(\((agents|agy|ci|claude|cli|codex|core|council|deps|designbench|designbench-app|evals|history|hooks|instructions|pi|pricing|release|routing|runtime|setup|skills|state|telemetry|vcs)\))?!?: [^ ]'
           if [[ ! "$PR_TITLE" =~ $pattern ]]; then
-            echo '::error::Give the pull request a title "<emoji> <type>(<scope>): <summary>", for example ":wrench: fix(setup): keep the recorded answers". The emoji follows the type (:tada: feat, perf or release; :wrench: fix; :blue_book: docs; :broom: chore, refactor, test, ci, build, style or revert). The scope is optional and one of agents, ci, claude, cli, codex, core, council, deps, designbench, designbench-app, evals, history, hooks, instructions, pi, pricing, release, routing, runtime, setup, skills, state, telemetry or vcs. The title becomes the squash commit message.'
+            echo '::error::Give the pull request a title "<emoji> <type>(<scope>): <summary>", for example ":wrench: fix(setup): keep the recorded answers". The emoji follows the type (:tada: feat, perf or release; :wrench: fix; :blue_book: docs; :broom: chore, refactor, test, ci, build, style or revert). The scope is optional and one of agents, agy, ci, claude, cli, codex, core, council, deps, designbench, designbench-app, evals, history, hooks, instructions, pi, pricing, release, routing, runtime, setup, skills, state, telemetry or vcs. The title becomes the squash commit message.'
             exit 1
           fi
 
@@ -237,6 +237,9 @@ jobs:
           status="$(git status --porcelain --ignored -- \
             .claude-plugin/marketplace.json \
             .agents/plugins/marketplace.json \
+            packages/runtime/src/setup/agy/instructions \
+            packages/runtime/src/setup/agy/skills.generated.json \
+            packages/runtime/src/setup/codex/instructions \
             packages/runtime/src/setup/codex/catalog.generated.json \
             packages/runtime/src/setup/codex/standalone.generated.json \
             packages/integrations/claude/dist \

@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { AGENT_PROFILE } from "../src/cli/agent-commands.ts"
+import { AGY_SESSION_START } from "../src/cli/agy-session-hook.ts"
 import { CODEX_CLOUD_SETUP } from "../src/cli/codex-cloud.ts"
 import { COMMANDS } from "../src/cli/commands.ts"
 import { type Profile, runWith } from "../src/cli/engine.ts"
@@ -21,7 +22,7 @@ const host = (cwd: string): Host => ({
 })
 
 describe("the entries that load only the commands of their surface", () => {
-  test("the agent profile is the full command set without setup, doctor, hook and browser-server, and then the Codex cloud setup and setup status", () => {
+  test("the agent profile is the full command set without setup, doctor, hook and browser-server, and then the Codex cloud setup, setup status and the hook of agy", () => {
     const expected = [
       ...COMMANDS.filter(
         ({ path: [group] }) =>
@@ -29,6 +30,7 @@ describe("the entries that load only the commands of their surface", () => {
       ),
       CODEX_CLOUD_SETUP,
       SETUP_STATUS,
+      AGY_SESSION_START,
     ]
     expect(AGENT_PROFILE.commands.map(({ path }) => path.join(" "))).toEqual(
       expected.map(({ path }) => path.join(" ")),

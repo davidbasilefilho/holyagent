@@ -16,6 +16,7 @@ import {
   renderMeterText,
   STATUS_HEADROOM,
 } from "../src/instructions/meter.ts"
+import { AGY_READ_BYTES } from "../src/setup/agy/instructions.ts"
 import { CODEX_PROJECT_DOC_BYTES, CODEX_ROOT_TEXT } from "../src/setup/codex/assets.ts"
 
 const ROOT = "/opt/holyagent/pi"
@@ -39,11 +40,13 @@ describe("the context meter", () => {
     expect(meter.budget).toBe(CONTEXT_BUDGET)
     expect(meter.headroom).toBe(1000)
     for (const row of meter.rows) {
-      // Codex injects no status, so its row keeps no headroom, and its limit counts bytes.
-      const codex = row.harness === "codex"
-      expect(row.budget).toBe(codex ? CODEX_PROJECT_DOC_BYTES : CONTEXT_BUDGET)
-      expect(row.unit).toBe(codex ? "bytes" : "characters")
-      expect(row.staticLimit).toBe(row.budget - (codex ? 0 : STATUS_HEADROOM))
+      // Codex and agy inject no status, so their rows keep no headroom, and their limits count bytes.
+      const bytes = { codex: CODEX_PROJECT_DOC_BYTES, agy: AGY_READ_BYTES }
+      const limit =
+        row.harness === "codex" || row.harness === "agy" ? bytes[row.harness] : undefined
+      expect(row.budget).toBe(limit ?? CONTEXT_BUDGET)
+      expect(row.unit).toBe(limit === undefined ? "characters" : "bytes")
+      expect(row.staticLimit).toBe(row.budget - (limit === undefined ? STATUS_HEADROOM : 0))
     }
   })
 
@@ -93,6 +96,12 @@ describe("the context meter", () => {
     expect(renderMeterText(meter)).toContain(
       `static total: ${bytes.toLocaleString("en-US")} of 32,768 bytes`,
     )
+  })
+
+  test("the root text agy is sent to read fits one read", () => {
+    const row = rowOf("gemini-4")
+    expect(row.harness).toBe("agy")
+    expect(row.withinLimit).toBe(true)
   })
 
   test("the Claude parts without the cloud identity are the bare context of a main thread", () => {

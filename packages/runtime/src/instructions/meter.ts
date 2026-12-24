@@ -5,15 +5,16 @@ import {
   SESSION_REMINDER,
 } from "../cli/sessioncontext.ts"
 import { PI_REMINDERS, piRootCore } from "../hooks/pi-context.ts"
+import { AGY_READ_BYTES, AGY_ROOT_TEXT } from "../setup/agy/instructions.ts"
 import { CODEX_PROJECT_DOC_BYTES, CODEX_ROOT_TEXT } from "../setup/codex/assets.ts"
 import { ROOT_CORE } from "./claude-5.6/root-core.ts"
 import type { Family, PiFamily } from "./families.ts"
 
 /**
- * The harnesses that put text in front of a session: Claude Code's hook, Pi's extension and the
- * `AGENTS.md` of the Codex profile.
+ * The harnesses that put text in front of a session: Claude Code's hook, Pi's extension, the
+ * `AGENTS.md` of the Codex profile and the root agent's file that `agy` is sent to read.
  */
-export type MeterHarness = "claude" | "pi" | "codex"
+export type MeterHarness = "claude" | "pi" | "codex" | "agy"
 
 /**
  * The characters the budget tests keep free of static text so the session status has room: the
@@ -46,7 +47,8 @@ export interface MeterRow {
   readonly total: number
   /**
    * The cap on the whole context: {@link CONTEXT_BUDGET} for the hook and extension contexts, and
-   * Codex's `project_doc_max_bytes` ({@link CODEX_PROJECT_DOC_BYTES}) for its `AGENTS.md`.
+   * Codex's `project_doc_max_bytes` ({@link CODEX_PROJECT_DOC_BYTES}) for its `AGENTS.md`, and what
+   * one file read of `agy` returns ({@link AGY_READ_BYTES}).
    */
   readonly budget: number
   /**
@@ -126,11 +128,12 @@ const PI_FAMILIES = Object.keys(PI_REMINDERS) as ReadonlyArray<PiFamily>
  * its profile carries the root text (the `AGENTS.md` of the Codex home, which Pi and Claude Code
  * carry as the root prompt and agent file and this meter leaves out) and no status, so its row
  * keeps no headroom and counts bytes against Codex's own `project_doc_max_bytes`, the size above
- * which Codex warns at session start. On the other two the status and the open-Intents notice come
- * on top and are what the headroom is for. The hook fills `${CLAUDE_PLUGIN_ROOT}` in the root core
- * and the takeover line with the plugin folder, so the Claude row uses `claudeRoot` for it when
- * given and otherwise measures the placeholder, which `claudeRootFilled` records. Pure: reads the
- * same text the builders use.
+ * which Codex warns at session start. The hook of `agy` sends the session to the root agent's file,
+ * so its row counts that text against one read. On the other two the status and the open-Intents
+ * notice come on top and are what the headroom is for. The hook fills `${CLAUDE_PLUGIN_ROOT}` in
+ * the root core and the takeover line with the plugin folder, so the Claude row uses `claudeRoot`
+ * for it when given and otherwise measures the placeholder, which `claudeRootFilled` records. Pure:
+ * reads the same text the builders use.
  */
 export const contextMeter = (piRoot: string, claudeRoot?: string): ContextMeter => {
   const fill = (text: string): string =>
@@ -154,6 +157,10 @@ export const contextMeter = (piRoot: string, claudeRoot?: string): ContextMeter 
       ),
       row("gpt-6.2", "codex", [["root text", CODEX_ROOT_TEXT]], 0, {
         budget: CODEX_PROJECT_DOC_BYTES,
+        unit: "bytes",
+      }),
+      row("gemini-4", "agy", [["root text", AGY_ROOT_TEXT]], 0, {
+        budget: AGY_READ_BYTES,
         unit: "bytes",
       }),
     ],

@@ -313,8 +313,11 @@ describe("the materiality definition", () => {
   })
 })
 
+// Setup gives agy the design skills of Codex, so its family has no published copy to read.
+const PUBLISHED = FAMILIES.filter((family) => family !== "gemini-4")
+
 describe("the rendered-design audit in every published skill", () => {
-  for (const family of FAMILIES) {
+  for (const family of PUBLISHED) {
     test(`${family} ships the audit, signature, dependency order and source credit on all four platforms`, () => {
       const host = isClaude(family) ? "claude" : "pi"
       for (const name of DESIGN_SKILLS) {
@@ -335,7 +338,7 @@ describe("the rendered-design audit in every published skill", () => {
 })
 
 describe("the hover-diff and narrow-column checks in every published skill", () => {
-  for (const family of FAMILIES) {
+  for (const family of PUBLISHED) {
     test(`${family} asks every platform skill for distinct hover and pressed states and the web skill for a measured use of the desktop width`, () => {
       const host = isClaude(family) ? "claude" : "pi"
       const body = (name: string) =>

@@ -110,7 +110,7 @@ test.skipIf(!posix)(
 test("packed setup help, status and errors are human text when captured", async () => {
   const help = await piped([node, launcher, "setup", "-h"])
   expect(help).toMatchObject({ code: 0, stderr: "" })
-  expect(help.stdout).toContain("Usage:\n  holyagent setup [pi|claude|codex] [options]")
+  expect(help.stdout).toContain("Usage:\n  holyagent setup [pi|claude|codex|agy] [options]")
   expect(help.stdout).toContain("Options:")
   expect(help.stdout).toContain("Examples:")
   expect(help.stdout).not.toContain("note:")

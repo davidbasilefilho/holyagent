@@ -594,6 +594,16 @@ test("the HolyAgent plugin ships a setup skill that previews and applies the Cod
   ])
 })
 
+// Codex renews its copy of a plugin from a local marketplace only when the plugin's version differs.
+test("every plugin of the local marketplace carries the version of the installed package", () => {
+  const build = "9.9.9-dev.2026-12-24.19-20-46.gabcdef0"
+  const manifests = codexMarketplaceFiles(build).filter(({ path }) =>
+    path.endsWith("/.codex-plugin/plugin.json"),
+  )
+  expect(manifests).toHaveLength(1 + SKILL_CATEGORIES.length)
+  for (const { content } of manifests) expect(JSON.parse(content).version).toBe(build)
+})
+
 test("the local marketplace lists a standalone plugin for each category beside the HolyAgent plugin", async () => {
   const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
   const categories = await Effect.runPromise(skillCategories())

@@ -315,7 +315,7 @@ describe("a family that inherits", () => {
 })
 
 describe("commit workflow by harness", () => {
-  test("requires the commit wrapper only in Claude Code and scopes author setup to its web sessions", async () => {
+  test("requires the commit wrapper only in Claude Code and scopes author setup to its web sessions", () => {
     for (const claude of FAMILIES.filter(isClaude)) {
       expect(readFamily(claude, "root/identity.md")).toContain(
         "commit with `holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>`",
@@ -325,11 +325,10 @@ describe("commit workflow by harness", () => {
       )
     }
     for (const family of FAMILIES.filter((name) => !isClaude(name))) {
-      const folder = folderOf(family)
-      expect(await Bun.file(join(folder, "root/identity.md")).text()).toMatch(
+      expect(readFamily(family, "root/identity.md")).toMatch(
         /record accepted work according to the version control rules/i,
       )
-      expect(await Bun.file(join(folder, "root/version-control.md")).text()).toMatch(
+      expect(readFamily(family, "root/version-control.md")).toMatch(
         /Use (?:`git commit` for commits|plain Git for commits)/,
       )
       for (const path of [
@@ -339,7 +338,7 @@ describe("commit workflow by harness", () => {
         "session-cloud-identity.md",
         "skills/state-mode/SKILL.md",
       ]) {
-        expect(await Bun.file(join(folder, path)).text()).not.toMatch(/vcs (commit|identity)\b/)
+        expect(readFamily(family, path)).not.toMatch(/vcs (commit|identity)\b/)
       }
     }
   })

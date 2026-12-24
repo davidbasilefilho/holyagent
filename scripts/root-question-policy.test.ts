@@ -42,7 +42,7 @@ describe.each(sets)("root question policy: %s", (set) => {
   test("asks through the native question tool, ends the final message on the report and never infers approval", async () => {
     const text = await section("task-list")
     expect(text).toMatch(
-      /every question for the user \([^)]*\) through (?:the host[’']s )?(?:AskUserQuestion|native question tool|`ask_user_question`)/i,
+      /every question for the user \([^)]*\) through (?:the host[’']s )?(?:AskUserQuestion|native question tool|`ask_user_question`|`ask_question`)/i,
     )
     expect(text).toMatch(/never (?:write a question )?in prose/i)
     // With no question tool the decision is stated in the report, never asked in prose.

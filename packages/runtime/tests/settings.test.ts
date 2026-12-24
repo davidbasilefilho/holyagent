@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { RECORDED_INTEGRATIONS } from "@holyagent/core/config/integrations.ts"
 import { Config, ConfigFile } from "@holyagent/core/config/schema.ts"
 import {
   COLLAPSED_PREFIXES,
@@ -143,7 +144,7 @@ describe("the settings catalogue", () => {
   })
 
   test("marks each integration's override of a shared setting and the user-only keys", () => {
-    for (const integration of INTEGRATIONS) {
+    for (const integration of RECORDED_INTEGRATIONS) {
       expect(settingNamed(`${integration}.telemetry.enable`)?.overrides).toBe("telemetry.enable")
       expect(settingNamed(`${integration}.telemetry.autosync`)?.overrides).toBe(
         "telemetry.autosync",
@@ -969,6 +970,7 @@ describe("the agent CLI", () => {
       "claude",
       "pi",
       "codex",
+      "agy",
       "vcs",
       "intents",
       "council",

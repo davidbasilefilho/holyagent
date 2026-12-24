@@ -33,8 +33,8 @@ test("the generated catalog has one babysit and identical descriptions for each 
     const emitted = files.map(({ path }) => path.split("/")[0] ?? "").toSorted()
     expect(emitted).toEqual(routed)
     expect(files.some(({ path }) => retired.test(path))).toBe(false)
-    // The Claude plugin ships one set of skills, the newest family's.
-    if (family === "claude-5.5") continue
+    // The Claude plugin ships one set of skills, the newest family's, and setup writes agy's.
+    if (family === "claude-5.5" || family === "gemini-4") continue
     for (const { path, content } of files) {
       const name = path.split("/")[0]!
       const host = isClaude(family) ? "claude" : "pi"

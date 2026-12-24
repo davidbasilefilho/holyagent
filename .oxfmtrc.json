@@ -13,6 +13,7 @@
     "/packages/integrations/pi/dist/**",
     "/packages/integrations/pi/dist-standalone/**",
     "/packages/integrations/claude/src/wrapper.sh",
+    "/packages/runtime/src/setup/agy/instructions/**",
     "/packages/runtime/src/setup/codex/instructions/**",
     "/.holyagent/**",
     "/scripts/benchmark/starters/**",

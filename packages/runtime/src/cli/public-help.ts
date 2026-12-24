@@ -10,7 +10,7 @@ const switches: Readonly<Record<string, string>> = {
   scope: "Choose user, project or local settings.",
   fix: "Run the setup steps behind each failed check, then check again.",
   project: "Change this project's settings file in place of your own.",
-  integration: "Read the settings as this integration sees them (claude|pi|codex).",
+  integration: "Read the settings as this integration sees them (claude|pi|codex|agy).",
   undo: "Remove the settings that setup wrote and nobody changed since.",
   "dry-run": "Show what would change and write nothing.",
   form: "Choose headless or normal setup.",
@@ -27,6 +27,10 @@ const switches: Readonly<Record<string, string>> = {
   "browse-browser": "The id of the browser profile that OpenCode Browse uses.",
   "open-browse": "Open the browser after setup to finish OpenCode Browse there.",
   "no-open-browse": "Do not open the browser after setup.",
+  "t3-code":
+    "Also install the plugin in the Antigravity folders T3 Code keeps for its accounts (true|false).",
+  settings:
+    "The settings to write, by name with commas between them, or none. Without it, they are listed.",
   "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
   "git-instructions":
     "Claude Code has Git instructions of its own: keep leaves them on, apply turns them off (apply|keep).",
@@ -52,7 +56,10 @@ interface PersonHelp {
 }
 
 const personHelp: Readonly<Record<string, PersonHelp>> = {
-  setup: { summary: "Set up HolyAgent for T3 Code with Pi, Claude Code or Codex (alias: install)" },
+  setup: {
+    summary:
+      "Set up HolyAgent for T3 Code with Pi, Claude Code, Codex or the Antigravity CLI (alias: install)",
+  },
   doctor: {
     summary: "Check that everything HolyAgent needs is installed and set up",
     details: [
@@ -83,7 +90,7 @@ const personHelp: Readonly<Record<string, PersonHelp>> = {
       "The value is checked first, and nothing is written when it is refused.",
       "Give a list with commas (vcs.allowWords=a,b) or as a JSON array, and a structured setting as JSON.",
       "Some settings are yours alone, such as telemetry, so the project's file refuses them.",
-      "claude.enable, pi.enable and codex.enable turn an integration on or off. Off also takes back what its setup wrote, except what you changed since.",
+      "claude.enable, pi.enable, codex.enable and agy.enable turn an integration on or off. Off also takes back what its setup wrote, except what you changed since.",
       SETTINGS_PERMISSION,
     ],
   },
@@ -125,7 +132,7 @@ const switchText = (name: string, target: string | undefined): string | undefine
 const commandUsage = (command: Command) =>
   command.path[0] === "setup"
     ? command.path.length === 1
-      ? "setup [pi|claude|codex] [options]"
+      ? "setup [pi|claude|codex|agy] [options]"
       : `${command.path.join(" ")} [options]`
     : command.usage
 
@@ -138,8 +145,7 @@ export const publicCommandHelp = (command: Command): string => {
     group === "setup"
       ? Object.entries(command.flags).filter(([name]) => switchText(name, target) !== undefined)
       : Object.entries(command.flags).filter(([name]) => !unlisted(command).has(name))
-  const extraSetup =
-    group === "setup" && command.path[1] !== "codex" && command.path[1] !== "claude"
+  const extraSetup = group === "setup" && (command.path.length === 1 || command.path[1] === "pi")
   const rows: ReadonlyArray<readonly [string, string]> = [
     ["-h, --help", "Show this help."],
     ...flags.map(([name, kind]): readonly [string, string] => [
@@ -172,7 +178,7 @@ export const publicCommandHelp = (command: Command): string => {
         ? [
             "",
             "In a terminal, you choose T3 Code with Pi, Claude Code or Codex, and see every change before it is made.",
-            "With no terminal to ask in, holyagent setup sets up Pi.",
+            "With no terminal to ask in, holyagent setup sets up Pi. For the Antigravity CLI, run holyagent setup agy, and for T3 Code's own settings, holyagent setup t3-code.",
           ]
         : command.path[1] === "claude"
           ? [
@@ -180,15 +186,25 @@ export const publicCommandHelp = (command: Command): string => {
               "Install the HolyAgent plugin through Claude Code before configuring its scope.",
               "This command reviews or updates settings, not the plugin or a running session.",
             ]
-          : command.path[1] === "codex"
+          : command.path[1] === "agy"
             ? [
                 "",
-                "Codex Cloud: add this line to the environment's Install script. It uses CODEX_HOME, else ~/.codex.",
-                `  ${CODEX_CLOUD_SETUP_COMMAND}`,
-                "A failed step prints its ! line and a ~ cloud: note, and the run exits 0 so the environment still starts.",
-                "This route is experimental and untested in a real Codex Cloud environment; test and fix pull requests are welcome.",
+                "This installs the HolyAgent plugin only. It never installs agy or changes its account or permissions.",
               ]
-            : []
+            : command.path[1] === "t3-code"
+              ? [
+                  "",
+                  "This changes T3 Code's own settings, for every agent you run in it. A value you set yourself stays.",
+                ]
+              : command.path[1] === "codex"
+                ? [
+                    "",
+                    "Codex Cloud: add this line to the environment's Install script. It uses CODEX_HOME, else ~/.codex.",
+                    `  ${CODEX_CLOUD_SETUP_COMMAND}`,
+                    "A failed step prints its ! line and a ~ cloud: note, and the run exits 0 so the environment still starts.",
+                    "This route is experimental and untested in a real Codex Cloud environment; test and fix pull requests are welcome.",
+                  ]
+                : []
       : (command.notes?.length ?? 0) > 0
         ? ["", "Details:", ...(command.notes ?? [])]
         : []),

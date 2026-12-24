@@ -7596,7 +7596,16 @@ var isInstant = (text) => {
 var Timestamp = String5.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
 var TextList = ArraySchema(Text);
 
-var INTEGRATIONS = ["claude", "pi", "codex"];
+var COUNCIL_INTEGRATIONS = [
+  "claude",
+  "pi",
+  "codex"
+];
+var RECORDED_INTEGRATIONS = [
+  "claude",
+  "pi",
+  "codex"
+];
 
 var findAssignment = (project, id) => {
   const found = project.assignments.find((assignment) => assignment.id === id);
@@ -7691,7 +7700,7 @@ var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tie
 })));
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
-  host: Literals(INTEGRATIONS),
+  host: Literals(COUNCIL_INTEGRATIONS),
   provider: String5,
   model: String5,
   effort: String5,
@@ -7763,7 +7772,7 @@ var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, 
 var CouncilRole = Literals(["delegate", "review", "opine"]);
 var CouncilOutcome = Literals(["accepted", "rejected", "failed", "stopped"]);
 var CouncilStep = Struct({
-  member: Literals(INTEGRATIONS),
+  member: Literals(COUNCIL_INTEGRATIONS),
   role: CouncilRole,
   launch: IntendedLaunch,
   startedAt: Timestamp,
@@ -7840,7 +7849,20 @@ var BaselineInput = Struct({
   sha: optionalKey2(Text)
 });
 
-var ModelHost = Literals(["pi", "codex"]);
+var WORKFLOW_AGENT_PREFIX = "workflow:";
+
+var CLAUDE_WORDS = {
+  workflowTool: "Workflow",
+  workflowsUnavailable: "the Workflow tool is disabled or unavailable",
+  agentTool: "Agent",
+  readTool: "Read",
+  confirmGone: "SendMessage or transcript",
+  workflowAgentPrefix: WORKFLOW_AGENT_PREFIX,
+  journal: "Workflow run's journal",
+  recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
+};
+
+var ModelHost = Literals(["pi", "codex", "agy"]);
 var launchedFields = {
   host: optionalKey2(ModelHost),
   model: optionalKey2(Text),
@@ -8332,8 +8354,6 @@ var AcceptanceInput = Struct({
 var GIB = 1024 ** 3;
 var WRITER_MEMORY_BYTES = 1.5 * GIB;
 var HEAVY_MEMORY_BYTES = 2 * GIB;
-
-var WORKFLOW_AGENT_PREFIX = "workflow:";
 
 var Launch = Union2([
   Struct({
@@ -11959,7 +11979,7 @@ import { dirname as dirname10, join as join13 } from "path";
 import { existsSync as existsSync3, lstatSync as lstatSync2, readdirSync as readdirSync2 } from "fs";
 import { homedir as homedir3 } from "os";
 import { dirname as dirname9, isAbsolute as isAbsolute5, join as join12, resolve as resolve7 } from "path";
-var HARNESSES = INTEGRATIONS;
+var HARNESSES = RECORDED_INTEGRATIONS;
 var EVENTS_FOLDER = "events";
 var DEFAULT_CLAUDE_DATA = "holyagent";
 var LOCAL_TELEMETRY_FOLDER = ".holyagent-telemetry";
@@ -12605,17 +12625,6 @@ var cloudSync = (context, folder, script, directory, own) => endsTurn(context) &
 
 class Usage extends TaggedError2("Usage") {
 }
-
-var CLAUDE_WORDS = {
-  workflowTool: "Workflow",
-  workflowsUnavailable: "the Workflow tool is disabled or unavailable",
-  agentTool: "Agent",
-  readTool: "Read",
-  confirmGone: "SendMessage or transcript",
-  workflowAgentPrefix: WORKFLOW_AGENT_PREFIX,
-  journal: "Workflow run's journal",
-  recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
-};
 
 class GitFailed extends TaggedError2("GitFailed") {
   get message() {

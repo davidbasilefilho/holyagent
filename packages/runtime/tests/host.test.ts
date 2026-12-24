@@ -129,7 +129,7 @@ describe("the host and the workflow switch", () => {
   test("a value that is not a host or a switch is a usage error that names the variable", async () => {
     const badHost = await cli(["plan"], undefined, { HOLYAGENT_HOST: "gemini" })
     expect(badHost.code).toBe(2)
-    expect(badHost.stderr).toContain("HOLYAGENT_HOST must be claude, pi or codex")
+    expect(badHost.stderr).toContain("HOLYAGENT_HOST must be claude, pi, codex or agy")
     const badSwitch = await cli(["plan"], undefined, { HOLYAGENT_WORKFLOWS: "yes" })
     expect(badSwitch.code).toBe(2)
     expect(badSwitch.stderr).toContain('HOLYAGENT_WORKFLOWS must be 1 or 0, not "yes"')

@@ -341,10 +341,10 @@ describe("the source tree", () => {
   })
 
   test("a package imports the core by its name, and its tests sit in tests/", () => {
-    // The Codex integration has no package.json, so the name does not resolve there.
+    // The Codex and agy integrations have no package.json, so the name does not resolve there.
     const source = ALL.filter(
       (path) =>
-        /^packages\/.*\/src\//.test(path) && !path.startsWith("packages/integrations/codex/"),
+        /^packages\/.*\/src\//.test(path) && !/^packages\/integrations\/(?:codex|agy)\//.test(path),
     )
     const byPath = source.filter((path) =>
       /"(?:\.\.\/)+core\/src\//.test(readFileSync(join(root, path), "utf8")),

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 
-import { piRootCore } from "../src/hooks/pi-context.ts"
+import { PI_REMINDERS, piRootCore } from "../src/hooks/pi-context.ts"
 import { ROOT_CORE } from "../src/instructions/claude-5.6/root-core.ts"
 import {
   FAMILIES,
@@ -11,8 +11,8 @@ import {
   type PiFamily,
 } from "../src/instructions/families.ts"
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
+import { AGY_ROOT_TEXT } from "../src/setup/agy/instructions.ts"
 import { CODEX_ROOT_TEXT } from "../src/setup/codex/assets.ts"
-import { isClaude } from "./family-files.ts"
 
 /** The generated Claude root agent: the opening core plus the sections the root reads on demand. */
 const CLAUDE_AGENT = join(
@@ -37,6 +37,7 @@ const ASKING_TOOL: Readonly<Record<string, string>> = {
   "glm-5.4": "`ask_user_question`",
   "gpt-6": "the host's native question tool",
   "gpt-6.2": "the host's native question tool",
+  "gemini-4": "`ask_question`",
 }
 
 /** The question tool each set names in its task-list rule. */
@@ -182,10 +183,11 @@ describe.each(SETS)("approval gate: %s", (set) => {
 })
 
 describe("approval gate: the core a session gets without the rest of the root prompt", () => {
-  const piFamilies = FAMILIES.filter((family): family is PiFamily => !isClaude(family))
+  const piFamilies = Object.keys(PI_REMINDERS) as ReadonlyArray<PiFamily>
   const cores: ReadonlyArray<readonly [string, string]> = [
     ["claude", ROOT_CORE],
     ...piFamilies.map((family) => [`pi ${family}`, piRootCore("/pkg", family)] as const),
+    ["agy gemini-4", AGY_ROOT_TEXT],
   ]
 
   test.each(cores)(
