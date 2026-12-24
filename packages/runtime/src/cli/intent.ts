@@ -52,7 +52,7 @@ const COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]"
 const ASSIGNMENT_SNOOZE_USAGE =
   "assignment snooze <id> --stops <n> --user-answer <the user's words>"
 const PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>"
-const DROP_USAGE = "intent drop --user-request <the user's words>"
+const DROP_USAGE = "intent drop --user-answer <the user's words>"
 
 /**
  * The user's own words that approved a snooze or a park. The command refuses without them, so the
@@ -178,9 +178,10 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
   {
     path: ["intent", "close"],
     usage: USAGES.intentClose,
-    summary: "Close the Intent in use; --drop cancels its Ready and Running Assignments",
+    summary: "Close the Intent in use; --cancel cancels its Ready and Running Assignments",
     notes: ["pull before closing: another clone may hold work this one cannot see"],
-    flags: { reason: "string", drop: "string" },
+    flags: { reason: "string", cancel: "string" },
+    renamedFlags: { drop: "--cancel <reason>" },
     positionals: 0,
     core: true,
     run: coreCommand("intent close"),
@@ -294,19 +295,20 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     summary:
       "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent made for the next hour",
     notes: [
-      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-request; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
+      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-answer; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
       "the prompt is skipped only for a step whose every target is a listed branch, in this repository (git branch -D, a forced push of that branch); any other destructive Git still asks",
       "the mark ends after an hour, when the Intent closes, reopens or changes materially, and it is per clone",
       "deleting a branch still needs the user to have asked for it",
     ],
-    flags: { "user-request": "string" },
+    flags: { "user-answer": "string" },
+    renamedFlags: { "user-request": "--user-answer <the user's words>" },
     positionals: 0,
     run: (call) =>
       Effect.gen(function* () {
-        const request = (yield* requiredFlag(call.args, "user-request", DROP_USAGE)).trim()
+        const request = (yield* requiredFlag(call.args, "user-answer", DROP_USAGE)).trim()
         if (request === "")
           return yield* new Usage({
-            message: "Missing --user-request: the drop is marked only for what the user asked for",
+            message: "Missing --user-answer: the drop is marked only for what the user asked for",
             hint: `Quote the user's catch-up request. Usage: holyagent-cli ${DROP_USAGE}`,
           })
         const snapshot = yield* readOpenState(call.directory)

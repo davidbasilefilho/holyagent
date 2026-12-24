@@ -7,6 +7,7 @@ import {
   reconcile,
   stateBranch,
   stateMode,
+  StateScope,
   status,
 } from "@holyagent/core"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
@@ -49,7 +50,9 @@ import {
  * same line, so the two cannot differ.
  */
 export const USAGES = {
-  intentClose: "intent close --reason <text> [--drop <reason>]",
+  stateMode: "state mode [branch|work|local] [--scope user|clone]",
+  stateBranch: "state branch [name] [--scope user|clone]",
+  intentClose: "intent close --reason <text> [--cancel <reason>]",
   record:
     "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort low|medium|high|xhigh|max] | --failed)",
   close:
@@ -190,10 +193,10 @@ export const coreCommand = (name: string) => (call: Call) =>
       }
       case "intent close": {
         const reason = yield* requiredFlag(call.args, "reason", USAGES.intentClose)
-        const drop = stringFlag(call.args, "drop")
+        const cancel = stringFlag(call.args, "cancel")
         const closed = yield* intent.close(context, {
           reason,
-          ...(drop === undefined ? {} : { drop }),
+          ...(cancel === undefined ? {} : { cancel }),
         })
         return present({
           ...intentView(closed.intent),
@@ -211,10 +214,10 @@ export const coreCommand = (name: string) => (call: Call) =>
           ? new Bare(made.id)
           : { id: made.id, state: made.state }
       }
-      case "assignment edit": {
-        const { id: _id, ...fields } = assignment.schemas.edit.fields
+      case "assignment update": {
+        const { id: _id, ...fields } = assignment.schemas.update.fields
         const edit = yield* call.input(Schema.Struct(fields))
-        const edited = yield* assignment.edit(context, { ...edit, id })
+        const edited = yield* assignment.update(context, { ...edit, id })
         return full
           ? assignmentView(edited)
           : {
@@ -496,14 +499,19 @@ export const coreCommand = (name: string) => (call: Call) =>
         return reconcileRows(yield* reconcile(context, {}), wordsFor(host))
       case "state mode": {
         const given = call.args.positionals[0]
-        const scope = booleanFlag(call.args, "clone") ? "clone" : "user"
+        const scope = yield* choiceFlag(
+          StateScope,
+          "scope",
+          stringFlag(call.args, "scope") ?? "user",
+          USAGES.stateMode,
+        )
         if (given === undefined) return present({ ...(yield* stateMode(context, {})) })
         const mode = yield* Schema.decodeUnknownEffect(StateMode)(given).pipe(
           Effect.mapError(
             () =>
               new Usage({
                 message: `"${given}" is not a state mode`,
-                hint: "Usage: holyagent-cli state mode [branch|work|local]",
+                hint: `Usage: holyagent-cli ${USAGES.stateMode}`,
               }),
           ),
         )
@@ -523,7 +531,12 @@ export const coreCommand = (name: string) => (call: Call) =>
       }
       case "state branch": {
         const given = call.args.positionals[0]
-        const scope = booleanFlag(call.args, "clone") ? "clone" : "user"
+        const scope = yield* choiceFlag(
+          StateScope,
+          "scope",
+          stringFlag(call.args, "scope") ?? "user",
+          USAGES.stateBranch,
+        )
         if (given === undefined) return present({ ...(yield* stateBranch(context, {})) })
         const changed = yield* stateBranch(context, { branch: given, scope })
         return present({

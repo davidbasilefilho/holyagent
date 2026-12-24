@@ -216,7 +216,7 @@ describe("the Stop hook reminds only when nothing runs", () => {
   test("a closed Intent and its settled Assignments are not listed", async () => {
     await openIntent("session-a")
     await runningAssignment("session-a", undefined, undefined, false)
-    data(await holy("session-a", "intent", "close", "--reason=done", "--drop=not needed"))
+    data(await holy("session-a", "intent", "close", "--reason=done", "--cancel=not needed"))
     expect(await reminder(idle("session-a"))).toBeUndefined()
   })
 
@@ -427,7 +427,7 @@ describe("snooze", () => {
     await openIntent("session-a")
     const work = await openAssignment("session-a")
     expect((await holy("session-a", "assignment", "snooze", work, "--stops=1")).code).toBe(2)
-    data(await holy("session-a", "intent", "close", "--reason=done", "--drop=not needed"))
+    data(await holy("session-a", "intent", "close", "--reason=done", "--cancel=not needed"))
     const closed = await holy(
       "session-a",
       "assignment",

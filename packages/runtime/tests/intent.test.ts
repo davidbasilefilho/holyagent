@@ -51,7 +51,7 @@ describe("intent transitions", () => {
       project([running()]),
       [],
       "intent-a",
-      { reason: "r", drop: " " },
+      { reason: "r", cancel: " " },
       NOW,
     )
     expect(refused(blankDrop)._tag).toBe("InvalidDraft")
@@ -103,7 +103,7 @@ describe("intent transitions", () => {
         "intent-a",
         {
           reason: "obsolete",
-          drop: "user changed course",
+          cancel: "user changed course",
         },
         NOW,
       ),

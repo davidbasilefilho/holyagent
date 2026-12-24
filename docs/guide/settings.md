@@ -14,8 +14,8 @@ holyagent settings unset telemetry.enable          # remove it, so the default a
 | `settings`                                       | The groups of settings, with how many keys each has                   |
 | `settings list` or `settings ls [group\|prefix]` | Every key with its value, where the value comes from and what it does |
 | `settings get <key>`                             | One key in full, with any overrides                                   |
-| `settings set <key> <value> [--project]`         | Change a key in your file, or in the project's with `--project`       |
-| `settings unset <key> [--project]`               | Remove a key from that file, so the next layer or the default applies |
+| `settings set <key> <value> [--scope user        | project]`                                                             | Change a key in your file, or in the project's with `--scope project` |
+| `settings unset <key> [--scope user              | project]`                                                             | Remove a key from that file, so the next layer or the default applies |
 | `settings help`                                  | How to use the command, which file wins, and every group and key      |
 
 These commands do not touch the settings of Claude Code, Pi or T3 Code. Those files belong to the tools themselves and to [`holyagent setup`](usage.md#user-settings).
@@ -53,7 +53,7 @@ Some choices are only yours, so a project's value is ignored:
 - `releaseChannel`, everything under `telemetry` and each integration's telemetry values, the whole `council` group, `claude.enable`, `codex.enable`, and auto-review (`pi.features.autoReview`, `pi.autoReview.*`).
 - Anything you switched off for good in your own file: `pi.enable`, `pi.features.computerUse`, `pi.features.web` as `false`, and `pi.t3.deviceAccess`. A project cannot turn these back on. It can still set `pi.enable` to `false` for itself.
 
-`set --project` refuses both kinds with a hint, so you never write a value that would do nothing.
+`set --scope project` refuses both kinds with a hint, so you never write a value that would do nothing.
 
 **One integration can differ.** `claude.telemetry.enable` beats `telemetry.enable` when Claude Code is the one in use. `get` then shows the key it came from, for example `user, from claude.telemetry.enable`.
 

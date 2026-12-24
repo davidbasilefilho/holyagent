@@ -143,7 +143,7 @@ describe("the switch of each integration", () => {
 
   test("Claude Code and Codex are the user file's to decide; Pi's switch is a project's too", async () => {
     for (const key of ["claude.enable", "codex.enable"]) {
-      const refused = await cli(["settings", "set", key, "off", "--project"])
+      const refused = await cli(["settings", "set", key, "off", "--scope", "project"])
       expect(refused.code).not.toBe(0)
       expect(await exists(join(project, ".holyagent", "config.json"))).toBe(false)
     }
@@ -154,7 +154,7 @@ describe("the switch of each integration", () => {
     await put(join(project, ".holyagent", "config.json"), { pi: { enable: false } })
     expect(await enabled("pi", { scope: "project", cwd: project })).toBe(false)
     expect(await enabled("pi", { scope: "user", cwd: project })).toBe(true)
-    const projectOff = await cli(["settings", "set", "pi.enable", "off", "--project"])
+    const projectOff = await cli(["settings", "set", "pi.enable", "off", "--scope", "project"])
     expect(projectOff.code).toBe(0)
     expect(projectOff.output).toContain("a project switch only decides what this project checks")
   })
@@ -163,7 +163,7 @@ describe("the switch of each integration", () => {
     for (const argv of [
       ["settings", "set", "telemetry.autosync", "on", "--dry-run"],
       ["settings", "set", "claude.enable", "on", "--dry-run"],
-      ["settings", "set", "claude.enable", "off", "--dry-run", "--project"],
+      ["settings", "set", "claude.enable", "off", "--dry-run", "--scope", "project"],
     ]) {
       const result = await cli(argv)
       expect(result.code, argv.join(" ")).not.toBe(0)
@@ -1140,7 +1140,7 @@ describe("the Pi switch of a project", () => {
     const shown = await cli(["settings", "get", "pi.enable"])
     expect(shown.output).toContain("pi.enable = false")
     // A project file cannot set it on either, and may still say off.
-    const refused = await cli(["settings", "set", "pi.enable", "on", "--project"])
+    const refused = await cli(["settings", "set", "pi.enable", "on", "--scope", "project"])
     expect(refused.code).not.toBe(0)
     expect(refused.stderr).toContain("switched off for good")
   })

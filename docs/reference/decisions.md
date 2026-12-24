@@ -221,7 +221,7 @@ No text can bring back what `git reset --hard` or `git clean -f` removed. So one
 
 It runs only for commands that mention Git or a `gh` merge, and ordinary Git goes through untouched. We left out a prompt for each commit and push, because that is work you want delivered. In Claude Code's auto mode it asks only when a remote changes, and the mode's own classifier decides the rest, because that is the job you gave it by choosing the mode. Pi always asks. Codex has no hooks, so there only the text applies ([what it asks about](../guide/hooks.md#destructive-git)).
 
-**Cleaning up after itself.** When you ask to catch up on old work, the `catch-up` skill can drop what no longer matters: it closes the task's own pull request and removes its worktrees. `intent drop --user-request` marks that for one hour, and the hook then does not ask about branches that the Intent itself made. It still asks about a shared or default branch, the base of a pull request or someone else's branch.
+**Cleaning up after itself.** When you ask to catch up on old work, the `catch-up` skill can drop what no longer matters: it closes the task's own pull request and removes its worktrees. `intent drop --user-answer` marks that for one hour, and the hook then does not ask about branches that the Intent itself made. It still asks about a shared or default branch, the base of a pull request or someone else's branch.
 
 ### No hooks that only watch
 

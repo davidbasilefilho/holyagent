@@ -106,7 +106,7 @@ describe("role names and dimensions in any case", () => {
       criteria: [{ blocking: true, dimension: "behavior" }],
     })
 
-    data(await agent("assignment", "edit", id, "--add-criterion=advisory:STYLE:reads well"))
+    data(await agent("assignment", "update", id, "--add-criterion=advisory:STYLE:reads well"))
     expect(await stored(id)).toMatchObject({
       criteria: [{ dimension: "repo-standards" }, { blocking: false, dimension: "style" }],
     })
@@ -189,5 +189,33 @@ describe("suggestCommands", () => {
     expect(suggestCommands(["plan", "--help"], paths)).toEqual([])
     expect(suggestCommands(["zzz", "qqq"], paths)).toEqual([])
     expect(suggestCommands([], paths)).toEqual([])
+  })
+})
+
+describe("a name that changed", () => {
+  // Each old command line, and the name its error gives.
+  const CHANGED: ReadonlyArray<readonly [ReadonlyArray<string>, string]> = [
+    [["assignment", "edit", "assignment-a"], "`assignment edit` is now `assignment update`"],
+    [["settings", "set", "vcs.agentText", "true", "--project"], "--project is now --scope project"],
+    [["settings", "unset", "vcs.agentText", "--project"], "--project is now --scope project"],
+    [["state", "mode", "local", "--clone"], "--clone is now --scope clone"],
+    [["state", "branch", "team/state", "--clone"], "--clone is now --scope clone"],
+    [["intent", "drop", "--user-request", "catch up"], "--user-request is now --user-answer"],
+    [["intent", "close", "--reason", "done", "--drop", "moved"], "--drop is now --cancel <reason>"],
+  ]
+
+  test.each(CHANGED)("%p is refused with the new name", async (argv, now) => {
+    for (const surface of ["agent", "host"] as const) {
+      const result = await Effect.runPromise(run(argv, host(), surface))
+      expect(result.code).toBe(2)
+      expect(`${result.stdout}${result.stderr}`).toContain(now)
+    }
+  })
+
+  test("a scope that does not exist is refused with the ones that do", async () => {
+    const result = await cli(["state", "mode", "local", "--scope", "project"])
+    expect(result.code).toBe(2)
+    expect(result.stderr).toContain("Invalid value for --scope: project")
+    expect(result.stderr).toContain("[--scope user|clone]")
   })
 })

@@ -15,7 +15,7 @@ import { statusFrom } from "@holyagent/core/api/status-views.ts"
 import {
   Assignment,
   createAssignment,
-  editAssignment,
+  updateAssignment,
   launchOfAssignment,
   roleOfAssignment,
 } from "@holyagent/core/domain/assignment.ts"
@@ -143,7 +143,7 @@ describe("creating and editing the role", () => {
   test("restates the role of a Ready Assignment and keeps its kind", () => {
     const planned = plan()
     const edited = ok(
-      editAssignment(project([planned]), planned.id, { role: "parser builder for the lexer" }),
+      updateAssignment(project([planned]), planned.id, { role: "parser builder for the lexer" }),
     ).assignment
     expect(edited.role).toEqual({
       name: "parser builder",
@@ -156,7 +156,7 @@ describe("creating and editing the role", () => {
   test("gives a Ready Assignment made before roles one by an edit", () => {
     const old = assignment()
     expect(old.role).toBeUndefined()
-    const edited = ok(editAssignment(project([old]), old.id, { role: "reviewer" })).assignment
+    const edited = ok(updateAssignment(project([old]), old.id, { role: "reviewer" })).assignment
     expect(edited.role).toEqual({ name: "reviewer", kind: "writer" })
   })
 })
@@ -352,7 +352,7 @@ describe("the role through the CLI", () => {
     await agent("intent", "create", "--objective=Harden setup")
     const id = await create("--role-task=Reviewer.code")
     expect(
-      data(await agent("assignment", "edit", id, "--role=review lead for the lock", "--full"))[
+      data(await agent("assignment", "update", id, "--role=review lead for the lock", "--full"))[
         "role"
       ],
     ).toMatchObject({ says: "review lead for the lock", kind: "reader" })

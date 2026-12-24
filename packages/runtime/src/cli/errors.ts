@@ -115,7 +115,7 @@ const HINTS: Readonly<Record<string, string>> = {
     "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
   IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",
   IntentHasOpenWork:
-    "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
+    "Settle those Assignments, or close again with `--cancel <reason>` to cancel the Ready and Running ones.",
   InvalidTransition:
     "Check the state with `holyagent-cli assignment show <id>` and use the command that fits it.",
   DirectStartRefused:
@@ -151,7 +151,7 @@ const HINTS: Readonly<Record<string, string>> = {
   BrowserLaunchFailed:
     "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
   StateModeRefused:
-    "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
+    "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --scope clone.",
   StateConfigReadOnly:
     "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
   UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",

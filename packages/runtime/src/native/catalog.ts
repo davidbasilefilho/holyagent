@@ -46,7 +46,7 @@ const reminderApproval = {
 const dropApproval = {
   kind: "unsupported",
   reason:
-    "Marking a catch-up drop lifts the destructive-Git prompt for what the task recorded, so it needs the user's own words in --user-request, which the CLI takes; a native call has no equivalent approval contract.",
+    "Marking a catch-up drop lifts the destructive-Git prompt for what the task recorded, so it needs the user's own words in --user-answer, which the CLI takes; a native call has no equivalent approval contract.",
 } as const
 
 const hillclimbApproval = {
@@ -103,7 +103,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "hillclimb remove": supported(hillclimb.schemas.remove, hillclimb.remove),
   "hillclimb start": supported(hillclimb.schemas.start, hillclimb.start),
   "assignment create": supported(assignment.schemas.create, assignment.create),
-  "assignment edit": supported(assignment.schemas.edit, assignment.edit),
+  "assignment update": supported(assignment.schemas.update, assignment.update),
   "assignment dispatch": supported(assignment.schemas.dispatch, assignment.dispatch),
   "assignment start": supported(assignment.schemas.start, assignment.start),
   "assignment record": supported(assignment.schemas.record, assignment.record),

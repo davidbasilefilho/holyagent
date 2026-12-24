@@ -13471,7 +13471,7 @@ var Dimension, Criterion, CriterionInput2, Acceptance, Specialist, AssignmentSta
     createdAt: creation.now
   };
   return { assignment, assignments: [assignment] };
-}), IMMUTABLE_ASSIGNMENT_FIELDS, AssignmentEdit, dependsOn = (project, from, target) => {
+}), IMMUTABLE_ASSIGNMENT_FIELDS, AssignmentUpdate, dependsOn = (project, from, target) => {
   const seen = new Set;
   const pending = [...from.dependencies];
   for (let id = pending.pop();id !== undefined; id = pending.pop()) {
@@ -13487,8 +13487,8 @@ var Dimension, Criterion, CriterionInput2, Acceptance, Specialist, AssignmentSta
   id: assignment.id,
   state: `${assignment.state} (${why})`,
   action: "edit"
-}), editAssignment = (project, assignmentId, rawInput) => gen2(function* () {
-  const input = yield* decodeInput(AssignmentEdit, rawInput);
+}), updateAssignment = (project, assignmentId, rawInput) => gen2(function* () {
+  const input = yield* decodeInput(AssignmentUpdate, rawInput);
   yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS);
   const editable = [
     input.objective,
@@ -13711,7 +13711,7 @@ var init_assignment = __esm(() => {
     council: "council steps are added only through assignment council",
     createdAt: "the creation time is a record of history"
   };
-  AssignmentEdit = Struct({
+  AssignmentUpdate = Struct({
     objective: optionalKey2(Text),
     role: optionalKey2(Text),
     scope: optionalKey2(listEdit(Text)),
@@ -16597,7 +16597,7 @@ ${ran.stdout}`.trim().split(`
   const entry = yield* originEntry((args) => git2(top, env, args));
   if (entry === undefined)
     return yield* new StateModeRefused({
-      reason: "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only"
+      reason: "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --scope clone for this clone only"
     });
   return { flag: "--global", key: userKey(entry, setting), where: USER_CONFIG };
 }), valueRestore = (top, env, flag, key) => git2(top, env, ["config", flag, "--get", key]).pipe(map5((ran) => ran.code === 0 ? gitText(top, env, ["config", flag, key, ran.stdout.trim()]) : gitText(top, env, ["config", flag, "--unset", key]))), setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
@@ -18988,9 +18988,9 @@ var IntentState, Intent, IntentDraft, createIntent = (project, input) => gen2(fu
   const own = project.assignments.filter((row) => row.intentId === current.id);
   const running = own.filter((row) => row.state === "Running").map((row) => row.id);
   const unaccepted = own.filter((row) => row.state === "Succeeded" && row.acceptance === undefined).map((row) => row.id);
-  if (closing.drop === undefined && (running.length > 0 || unaccepted.length > 0))
+  if (closing.cancel === undefined && (running.length > 0 || unaccepted.length > 0))
     return yield* new IntentHasOpenWork({ intentId, running, unaccepted });
-  const dropped = closing.drop === undefined ? [] : own.filter((row) => row.state === "Ready" || row.state === "Running").map((row) => settle(row, "Cancelled", closing.drop ?? "", now));
+  const dropped = closing.cancel === undefined ? [] : own.filter((row) => row.state === "Ready" || row.state === "Running").map((row) => settle(row, "Cancelled", closing.cancel ?? "", now));
   const { snooze: _snooze, parked: _parked, status: _status, ...kept } = current;
   const intent = { ...kept, state: "Closed", closeReason: closing.reason };
   return {
@@ -19071,7 +19071,7 @@ var init_intent = __esm(() => {
   });
   IntentClosing = Struct({
     reason: Text,
-    drop: optionalKey2(Text)
+    cancel: optionalKey2(Text)
   });
 });
 
@@ -21898,10 +21898,10 @@ var Draft, Reference2, WorkTreeField, schemas, MissingAsset, now, servedGoal = (
     yield* validateResources(context, root, draft);
     return yield* createAssignment(snapshot.project, draft, { id, now: at });
   })).pipe(map5(({ assignment }) => assignment)));
-}), edit = (context, input) => gen2(function* () {
-  const { id, ...request } = yield* decode4(schemas.edit, input);
-  return yield* withState(context, "assignment.edit", "ifPresent", ({ root, update }) => update((snapshot) => gen2(function* () {
-    const change = yield* editAssignment(snapshot.project, id, request);
+}), update2 = (context, input) => gen2(function* () {
+  const { id, ...request } = yield* decode4(schemas.update, input);
+  return yield* withState(context, "assignment.update", "ifPresent", ({ root, update }) => update((snapshot) => gen2(function* () {
+    const change = yield* updateAssignment(snapshot.project, id, request);
     if (request.operationalResources !== undefined)
       yield* validateResources(context, root, change.assignment);
     return change;
@@ -22224,7 +22224,7 @@ var init_assignment2 = __esm(() => {
   WorkTreeField = { workTree: optionalKey2(String6) };
   schemas = {
     create: Draft,
-    edit: Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
+    update: Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
     dispatch: Union2([
       Struct({ ...Reference2.fields, ...WorkTreeField }),
       Struct({ ...Draft.fields, ...WorkTreeField })
@@ -22296,7 +22296,7 @@ var schemas2, now2, requiresShip = (env, root) => loadConfig({ projectDirectorie
   }))))));
 }), named = (snapshot, id) => gen2(function* () {
   return id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
-}), update2 = (context, input) => gen2(function* () {
+}), update3 = (context, input) => gen2(function* () {
   const { id, ...request } = yield* decode4(schemas2.update, input);
   return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) => gen2(function* () {
     if (request.ship === null && (yield* requiresShip(context.env, root)))
@@ -28195,7 +28195,7 @@ var init_plan = __esm(() => {
   ];
 });
 
-var SettingScope, schemas5, plan = (context, input) => gen2(function* () {
+var StateScope, schemas5, plan = (context, input) => gen2(function* () {
   yield* decode4(schemas5.plan, input);
   const found = yield* withState(context, "plan", "ifPresent", ({ root, directory }) => gen2(function* () {
     const snapshot = yield* readOpenState(directory);
@@ -28276,7 +28276,7 @@ var init_overview = __esm(() => {
   init_context();
   init_council2();
   init_intent2();
-  SettingScope = Literals(["user", "clone"]);
+  StateScope = Literals(["user", "clone"]);
   schemas5 = {
     plan: Struct({}),
     status: Struct({}),
@@ -28284,11 +28284,11 @@ var init_overview = __esm(() => {
     handoff: Struct({ intent: optionalKey2(IntentId) }),
     stateMode: Struct({
       mode: optionalKey2(StateMode),
-      scope: optionalKey2(SettingScope)
+      scope: optionalKey2(StateScope)
     }),
     stateBranch: Struct({
       branch: optionalKey2(String6),
-      scope: optionalKey2(SettingScope)
+      scope: optionalKey2(StateScope)
     })
   };
 });
@@ -30817,7 +30817,7 @@ var init_errors6 = __esm(() => {
     StaleRevision: "Reread with `holyagent-cli intent show`, reassess the work at the live revision, then retry.",
     NoReopenTarget: "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
     IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",
-    IntentHasOpenWork: "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
+    IntentHasOpenWork: "Settle those Assignments, or close again with `--cancel <reason>` to cancel the Ready and Running ones.",
     InvalidTransition: "Check the state with `holyagent-cli assignment show <id>` and use the command that fits it.",
     DirectStartRefused: "Dispatch it to a specialist with `holyagent-cli assignment dispatch <id>`; direct work is for the root's own writing.",
     OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
@@ -30836,7 +30836,7 @@ var init_errors6 = __esm(() => {
     NothingToMigrate: "Run it in a project that has a .holyclaude or .holycodex folder with state in it, or check that you are in the project root.",
     MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
     BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
-    StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
+    StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --scope clone.",
     StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
     UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
     HillclimbPending: "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
@@ -30854,7 +30854,7 @@ var init_errors6 = __esm(() => {
   };
 });
 
-var INPUT_FLAG = "input", readFlags = (args, spec, usage) => gen2(function* () {
+var INPUT_FLAG = "input", readFlags = (args, spec, usage, renamed = {}) => gen2(function* () {
   const hint = `Usage: holyagent ${usage}`;
   const positionals = [];
   const values = {};
@@ -30873,8 +30873,13 @@ var INPUT_FLAG = "input", readFlags = (args, spec, usage) => gen2(function* () {
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1;
     const flag = equals === -1 ? arg : arg.slice(0, equals);
     const found = lookup(flag);
-    if (found === undefined)
-      return yield* new Usage({ message: `Unknown flag ${flag}`, hint });
+    if (found === undefined) {
+      const now = renamed[flag.slice(2)];
+      return yield* new Usage({
+        message: now === undefined ? `Unknown flag ${flag}` : `${flag} is now ${now}`,
+        hint
+      });
+    }
     const [name, shape] = found;
     if (shape.kind === "switch") {
       if (equals !== -1)
@@ -30893,13 +30898,13 @@ var INPUT_FLAG = "input", readFlags = (args, spec, usage) => gen2(function* () {
     (values[name] ??= []).push(value);
   }
   return { positionals, values, switches };
-}), parseArgs = (args, spec, usage, shortFlags = {}) => readFlags(args, Object.fromEntries(Object.entries(spec).map(([name, kind]) => [
+}), parseArgs = (args, spec, usage, shortFlags = {}, renamed = {}) => readFlags(args, Object.fromEntries(Object.entries(spec).map(([name, kind]) => [
   name,
   {
     kind: kind === "boolean" ? "switch" : "one",
     ...shortFlags[name] === undefined ? {} : { short: shortFlags[name] }
   }
-])), usage).pipe(map5(({ positionals, values, switches }) => ({
+])), usage, renamed).pipe(map5(({ positionals, values, switches }) => ({
   positionals,
   flags: {
     ...Object.fromEntries(Object.entries(values).map(([name, list]) => [name, list[0] ?? ""])),
@@ -32848,6 +32853,7 @@ __export(exports_settings, {
   INTEGRATIONS: () => INTEGRATIONS,
   SETTINGS: () => SETTINGS,
   SETTING_GROUPS: () => SETTING_GROUPS,
+  SettingScope: () => SettingScope,
   integrationOf: () => integrationOf,
   parseSettingValue: () => parseSettingValue,
   refuseIgnored: () => refuseIgnored,
@@ -33015,24 +33021,24 @@ var integrationOf = (name) => INTEGRATIONS.find((integration) => integration ===
       return similar.length > 0 ? `Did you mean ${similar.join(", ")}? Run \`holyagent settings list\` for every setting.` : "Run `holyagent settings list` for every setting.";
     })()
   }));
-}, STATE_COMMANDS, refuseIgnored = (key, scope, value, user, userPath) => {
+}, SettingScope, STATE_COMMANDS, refuseIgnored = (key, scope, value, user, userPath) => {
   if (scope === "user") {
     const command = STATE_COMMANDS[key.path];
     return command === undefined || value === undefined ? void_3 : fail5(new SettingRefused({
       message: `${key.path} is not read from the user's config, so a value there would be ignored`,
-      hint: `Run \`${command} <value>\` for your own choice in this project, or add --project to set it for everyone who works on it.`
+      hint: `Run \`${command} <value>\` for your own choice in this project, or add --scope project to set it for everyone who works on it.`
     }));
   }
   if (key.userOnly)
     return fail5(new SettingRefused({
       message: `${key.path} is read from the user's config alone, so a value in the project file would be ignored`,
-      hint: "Leave out --project to change it in your own config file."
+      hint: "Leave out --scope project to change it in your own config file."
     }));
   const locked = lockedOffValue(key.segments);
   if (locked !== undefined && userLocksOff(user, key.segments) && !equals(value, locked.off))
     return fail5(new SettingRefused({
       message: `${key.path} is switched off for good in ${userPath}, so the project file cannot turn it on`,
-      hint: "Change it in your own config file (leave out --project), or set the off value here."
+      hint: "Change it in your own config file (leave out --scope project), or set the off value here."
     }));
   return void_3;
 }, setIn = (node, segments, leaf) => {
@@ -33064,7 +33070,7 @@ var integrationOf = (name) => INTEGRATIONS.find((integration) => integration ===
   if (scope === "project" && root === undefined)
     return yield* new Usage({
       message: "There is no project to write to",
-      hint: "Run the command inside the project, or leave out --project."
+      hint: "Run the command inside the project, or leave out --scope project."
     });
   const layers = yield* readConfigLayers({
     projectDirectories: projectDirectories(sources),
@@ -33217,6 +33223,7 @@ var init_settings6 = __esm(() => {
     };
   });
   COLLAPSED_PREFIXES = ["pi.routes"];
+  SettingScope = Literals(["user", "project"]);
   STATE_COMMANDS = {
     "vcs.stateMode": "holyagent-cli state mode",
     "vcs.stateBranch": "holyagent-cli state branch"
@@ -36052,11 +36059,11 @@ Report what the check found in a line or two, with its evidence (the pull reques
 
 The work no longer matters. The result is that what the task itself created is gone and the Intent is settled, with nothing else touched. The task's own handles are the branches and pull requests \`intent show\` lists and the worktrees checked out on those branches. A branch, pull request, stash or worktree the Intent did not record stays, and a destructive step on it still asks the user.
 
-1. Run \`holyagent-cli intent drop --user-request "<the user's catch-up request, in their words>"\` before the first destructive step. The request is the user's own words, quoted as they wrote them, never a paraphrase, a summary or words of yours, since the mark stands for their ask. It lists the branches the clean-up may touch, frozen at that call: run it again to take in a branch recorded later.
+1. Run \`holyagent-cli intent drop --user-answer "<the user's catch-up request, in their words>"\` before the first destructive step. The request is the user's own words, quoted as they wrote them, never a paraphrase, a summary or words of yours, since the mark stands for their ask. It lists the branches the clean-up may touch, frozen at that call: run it again to take in a branch recorded later.
 2. Close each listed pull request that is still open and that the task opened, with a comment saying why and without \`--delete-branch\` (\`gh pr close <number> --comment "<reason and evidence>"\`). A pull request the task only took over from someone else belongs to its author: leave it open.
 3. Remove each recorded worktree that holds no uncommitted change (\`git worktree list\`, then \`git worktree remove <path>\`); report one with changes and leave it.
 4. Delete a branch only when the user asked for it, local or remote, as your root rules keep every branch otherwise; the final report does not offer to delete them.
-5. Settle the Intent with \`holyagent-cli intent close --reason "<why it was dropped, with the evidence>"\`, adding \`--drop "<reason>"\` when Assignments are still open. The mark ends with the close, so delete any branch the user asked for before it.
+5. Settle the Intent with \`holyagent-cli intent close --reason "<why it was dropped, with the evidence>"\`, adding \`--cancel "<reason>"\` when Assignments are still open. The mark ends with the close, so delete any branch the user asked for before it.
 
 ## Continue
 
@@ -37203,7 +37210,7 @@ Read [council](references/council.md) only when \`plan\` or \`assignment dispatc
     },
     {
       path: "skills/state-mode/SKILL.md",
-      content: "---\n# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.\nname: state-mode\ndescription: \"Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.\"\n---\n\n# State mode\n\nThe mode resolves by layer, the first that names one winning: this clone's git config, your global git config for this project, then `vcs.stateMode` in `.holyagent/config.json` as the default branch holds it (`origin/HEAD`, never the checkout's copy). The state branch name (`vcs.stateBranch`, default `holyagent/state`, used only in `branch`) resolves the same way. Nothing is discovered: bare `holyagent-cli state mode` reads the mode and its `source`, and `unset` means no layer chose, so state stays local and nothing is created.\n\nBefore the first Intent of an unset project, choose by the first signal that applies, in this order, and record the choice as a default, with no question when a signal settles it:\n\n1. The user's words.\n2. `local` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through `.git/info/exclude`, in no commit, PR or remote branch. When git already tracks state there, `local` refuses: ask the user through the structured question tool, recommending a fork (where `local` applies), and record the answer.\n3. `work` when `git ls-files .holyagent ':!.holyagent/config.json'` lists files: stage changed Intent state with the work, excluding `.holyagent/local/`.\n4. `local`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.\n5. Otherwise ask the user once through the structured question tool, with no recommendation, because `branch` creates and pushes a branch and that is the user's choice (never `local` in a claude.ai cloud session: records vanish with the container). The options are a separate branch named `holyagent/state` (`branch`), a separate branch with another name (`holyagent-cli state branch <name>`, then `branch`), or no separate branch (`work` or `local`). State then lives on the branch in one shared worktree, committed by every command; work branches never carry it, so keep it out of work merges, and `holyagent-cli state sync` carries it to and from the remote.\n\nThen set the mode with `holyagent-cli state mode <mode>`: it writes your global git config for this project (`--clone` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none.\n\n## Keeping state current\n\nRead and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3. The state is shared and may be public: write each record as the \"State records\" rule says.\n\nChange one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all. The item flags, `--ship` and `state sync` are described in the command's help.\n\n## State durability\n\nIn branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. The Intent's status (`intent update --status`) carries merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume; your records rules say when to replace it and to chain the calls.\n"
+      content: "---\n# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.\nname: state-mode\ndescription: \"Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.\"\n---\n\n# State mode\n\nThe mode resolves by layer, the first that names one winning: this clone's git config, your global git config for this project, then `vcs.stateMode` in `.holyagent/config.json` as the default branch holds it (`origin/HEAD`, never the checkout's copy). The state branch name (`vcs.stateBranch`, default `holyagent/state`, used only in `branch`) resolves the same way. Nothing is discovered: bare `holyagent-cli state mode` reads the mode and its `source`, and `unset` means no layer chose, so state stays local and nothing is created.\n\nBefore the first Intent of an unset project, choose by the first signal that applies, in this order, and record the choice as a default, with no question when a signal settles it:\n\n1. The user's words.\n2. `local` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through `.git/info/exclude`, in no commit, PR or remote branch. When git already tracks state there, `local` refuses: ask the user through the structured question tool, recommending a fork (where `local` applies), and record the answer.\n3. `work` when `git ls-files .holyagent ':!.holyagent/config.json'` lists files: stage changed Intent state with the work, excluding `.holyagent/local/`.\n4. `local`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.\n5. Otherwise ask the user once through the structured question tool, with no recommendation, because `branch` creates and pushes a branch and that is the user's choice (never `local` in a claude.ai cloud session: records vanish with the container). The options are a separate branch named `holyagent/state` (`branch`), a separate branch with another name (`holyagent-cli state branch <name>`, then `branch`), or no separate branch (`work` or `local`). State then lives on the branch in one shared worktree, committed by every command; work branches never carry it, so keep it out of work merges, and `holyagent-cli state sync` carries it to and from the remote.\n\nThen set the mode with `holyagent-cli state mode <mode>`: it writes your global git config for this project (`--scope clone` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none.\n\n## Keeping state current\n\nRead and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3. The state is shared and may be public: write each record as the \"State records\" rule says.\n\nChange one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all. The item flags, `--ship` and `state sync` are described in the command's help.\n\n## State durability\n\nIn branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. The Intent's status (`intent update --status`) carries merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume; your records rules say when to replace it and to chain the calls.\n"
     },
     {
       path: "skills/tui-design/SKILL.md",
@@ -47682,7 +47689,7 @@ var init_setup3 = __esm(() => {
 });
 
 import { join as join73 } from "path";
-var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.", SETTINGS_ANSWER = "`set` and `unset` are refused without --user-answer <the user's words>: ask the user first, then pass their answer. The result shows it.", ANSWER_NOTE = "the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and neither does --dry-run, which writes nothing", SET_USAGE = "settings set <key> <value> [--project] [--dry-run] --user-answer <the user's words>", UNSET_USAGE = "settings unset <key> [--project] --user-answer <the user's words>", program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent", approval = (call, usage) => userApproval(call, usage, !booleanFlag(call.args, "dry-run")), INTEGRATION_HINT = "Choose claude, pi or codex.", integrationOf2 = (call) => gen2(function* () {
+var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.", SETTINGS_ANSWER = "`set` and `unset` are refused without --user-answer <the user's words>: ask the user first, then pass their answer. The result shows it.", ANSWER_NOTE = "the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and neither does --dry-run, which writes nothing", SET_USAGE = "settings set <key> <value> [--scope user|project] [--dry-run] --user-answer <the user's words>", UNSET_USAGE = "settings unset <key> [--scope user|project] --user-answer <the user's words>", program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent", approval = (call, usage) => userApproval(call, usage, !booleanFlag(call.args, "dry-run")), INTEGRATION_HINT = "Choose claude, pi or codex.", integrationOf2 = (call) => gen2(function* () {
   const { integrationOf: byName, INTEGRATIONS } = yield* loadSettings();
   const given = stringFlag(call.args, "integration");
   if (given === undefined)
@@ -47880,7 +47887,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
     ...key.userOnly ? { userOnly: true } : {},
     files: { user: result.userPath, project: result.projectPath ?? "none" }
   };
-}, scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user", setupCommands = () => promise2(() => Promise.resolve().then(() => (init_setup3(), exports_setup2))), clearSwitch = (call, integration) => gen2(function* () {
+}, scopeOf, setupCommands = () => promise2(() => Promise.resolve().then(() => (init_setup3(), exports_setup2))), clearSwitch = (call, integration) => gen2(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
   return yield* settings.unsetSetting({ env: call.env, root: call.root }, "user", key);
@@ -47898,7 +47905,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
 `)}
 `, "", report.ok ? 0 : 1), setSwitch = (call, key, integration, on, answer) => gen2(function* () {
   const settings = yield* loadSettings();
-  const scope = scopeOf(call);
+  const scope = yield* scopeOf(call, SET_USAGE);
   const dryRun = booleanFlag(call.args, "dry-run");
   const label = INTEGRATION_LABELS[integration];
   const { turnOffReport, turnOnReport } = yield* setupCommands();
@@ -47918,7 +47925,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
     return switchResult(call, head, {
       ok: true,
       lines: [
-        `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --project is the user's own`
+        `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --scope project is the user's own`
       ]
     }, answer);
   if (!on)
@@ -47927,7 +47934,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
 }), unsetSwitch = (call, key, integration, answer) => gen2(function* () {
   const settings = yield* loadSettings();
   const { turnOnReport } = yield* setupCommands();
-  const scope = scopeOf(call);
+  const scope = yield* scopeOf(call, UNSET_USAGE);
   const was = yield* integrationEnabled(call.env, integration, { scope: "user" });
   const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key);
   const head = `- ${key.path} removed from the ${scope} file (${change.file})`;
@@ -47984,19 +47991,23 @@ var init_settings7 = __esm(() => {
     ["settings", "show the groups of settings"],
     ["settings list|ls [group|prefix]", "list settings with their value and source"],
     ["settings get <key>", "show one setting's effective value and where it comes from"],
-    ["settings set <key> <value> [--project] [--dry-run]", "change a setting"],
+    ["settings set <key> <value> [--scope user|project] [--dry-run]", "change a setting"],
     [
-      "settings unset <key> [--project]",
+      "settings unset <key> [--scope user|project]",
       "remove a setting, so the next layer or the default applies"
     ],
     ["settings help", "explain the commands and list every key"]
   ];
+  scopeOf = fn2(function* (call, usage) {
+    const { SettingScope: scope } = yield* loadSettings();
+    return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
+  });
   PLAIN = { "no-tui": "boolean", "non-interactive": "boolean" };
   SETTINGS_COMMANDS = [
     {
       path: ["settings", "set"],
       usage: SET_USAGE,
-      summary: "Change a setting in the user's config file, or in the project's with --project",
+      summary: "Change a setting in the user's config file, or in the project's with --scope project",
       output: "the key, the value written, the file, the user's answer, and the value that now applies with its source (TOON on the agent CLI)",
       notes: [
         ANSWER_NOTE,
@@ -48006,7 +48017,8 @@ var init_settings7 = __esm(() => {
         "claude.enable, pi.enable and codex.enable switch an integration (true by default). false, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. true runs its setup again. --dry-run (false only, user file) says what would be taken back and writes nothing",
         SETTINGS_PERMISSION
       ],
-      flags: { project: "boolean", "dry-run": "boolean", "user-answer": "string", ...PLAIN },
+      renamedFlags: { project: "--scope project" },
+      flags: { scope: "string", "dry-run": "boolean", "user-answer": "string", ...PLAIN },
       state: "peek",
       positionals: 2,
       run: (call) => gen2(function* () {
@@ -48022,7 +48034,7 @@ var init_settings7 = __esm(() => {
             message: `--dry-run applies to turning an integration off, not to ${key.path}`,
             hint: `Usage: ${program(call)} settings set <claude|pi|codex>.enable false --dry-run`
           });
-        const scope = scopeOf(call);
+        const scope = yield* scopeOf(call, SET_USAGE);
         const change = yield* settings.setSetting({ env: call.env, root: call.root }, scope, key, value);
         if (key.segments.at(-2) === "telemetry" && key.segments.at(-1) === "enable" && value === true)
           yield* clearMarkers(call, key);
@@ -48032,7 +48044,7 @@ var init_settings7 = __esm(() => {
     {
       path: ["settings", "unset"],
       usage: UNSET_USAGE,
-      summary: "Remove a setting from the user's config file, or the project's with --project, so the next layer or the default applies",
+      summary: "Remove a setting from the user's config file, or the project's with --scope project, so the next layer or the default applies",
       output: "the key, the file, the user's answer, and the value that now applies with its source",
       notes: [
         ANSWER_NOTE,
@@ -48040,7 +48052,8 @@ var init_settings7 = __esm(() => {
         "an unknown key is refused; a key the file does not hold changes nothing",
         SETTINGS_PERMISSION
       ],
-      flags: { project: "boolean", "user-answer": "string", ...PLAIN },
+      renamedFlags: { project: "--scope project" },
+      flags: { scope: "string", "user-answer": "string", ...PLAIN },
       state: "peek",
       positionals: 1,
       run: (call) => gen2(function* () {
@@ -48050,7 +48063,7 @@ var init_settings7 = __esm(() => {
         const integration = switchOf(key.path);
         if (integration !== undefined)
           return yield* unsetSwitch(call, key, integration, answer);
-        const scope = scopeOf(call);
+        const scope = yield* scopeOf(call, UNSET_USAGE);
         const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key);
         return yield* changeResult(call, "unset", key, scope, change.file, undefined, change.changed, answer);
       })
@@ -51474,7 +51487,9 @@ var readRoleTask = (given) => {
   return reading !== undefined && "name" in reading ? { value: reading.name, hint: `--role-task ${given} was read as ${reading.name}` } : undefined;
 };
 var USAGES = {
-  intentClose: "intent close --reason <text> [--drop <reason>]",
+  stateMode: "state mode [branch|work|local] [--scope user|clone]",
+  stateBranch: "state branch [name] [--scope user|clone]",
+  intentClose: "intent close --reason <text> [--cancel <reason>]",
   record: "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort low|medium|high|xhigh|max] | --failed)",
   close: "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json | --from-agent]",
   accept: "assignment accept <id> --rationale <text> [--carry-forward] [--report]",
@@ -51545,13 +51560,13 @@ var coreCommand = (name) => (call) => gen2(function* () {
     }
     case "intent update": {
       const { id: _id, material: _material, ...fields } = schemas2.update.fields;
-      const edit2 = yield* call.input(Struct(fields));
-      const updated = yield* update2(context, {
-        ...edit2,
+      const edit = yield* call.input(Struct(fields));
+      const updated = yield* update3(context, {
+        ...edit,
         ...id === "" ? {} : { id },
         material: booleanFlag(call.args, "material")
       });
-      return full ? intentView(updated) : intentChange(updated, Object.keys(edit2));
+      return full ? intentView(updated) : intentChange(updated, Object.keys(edit));
     }
     case "intent baseline": {
       const { id: _id, ...fields } = schemas2.baseline.fields;
@@ -51560,10 +51575,10 @@ var coreCommand = (name) => (call) => gen2(function* () {
     }
     case "intent close": {
       const reason = yield* requiredFlag(call.args, "reason", USAGES.intentClose);
-      const drop = stringFlag(call.args, "drop");
+      const cancel = stringFlag(call.args, "cancel");
       const closed = yield* close3(context, {
         reason,
-        ...drop === undefined ? {} : { drop }
+        ...cancel === undefined ? {} : { cancel }
       });
       return present3({
         ...intentView(closed.intent),
@@ -51579,15 +51594,15 @@ var coreCommand = (name) => (call) => gen2(function* () {
       const made = yield* create3(context, yield* call.input(schemas.create));
       return booleanFlag(call.args, "id-only") ? new Bare(made.id) : { id: made.id, state: made.state };
     }
-    case "assignment edit": {
-      const { id: _id, ...fields } = schemas.edit.fields;
-      const edit2 = yield* call.input(Struct(fields));
-      const edited = yield* edit(context, { ...edit2, id });
+    case "assignment update": {
+      const { id: _id, ...fields } = schemas.update.fields;
+      const edit = yield* call.input(Struct(fields));
+      const edited = yield* update2(context, { ...edit, id });
       return full ? assignmentView(edited) : {
         id: edited.id,
         state: edited.state,
         revision: edited.intentRevision,
-        changed: Object.keys(edit2)
+        changed: Object.keys(edit)
       };
     }
     case "assignment dispatch": {
@@ -51780,12 +51795,12 @@ var coreCommand = (name) => (call) => gen2(function* () {
       return reconcileRows(yield* reconcile(context, {}), wordsFor(host));
     case "state mode": {
       const given = call.args.positionals[0];
-      const scope = booleanFlag(call.args, "clone") ? "clone" : "user";
+      const scope = yield* choiceFlag(StateScope, "scope", stringFlag(call.args, "scope") ?? "user", USAGES.stateMode);
       if (given === undefined)
         return present3({ ...yield* stateMode2(context, {}) });
       const mode = yield* decodeUnknownEffect2(StateMode)(given).pipe(mapError2(() => new Usage({
         message: `"${given}" is not a state mode`,
-        hint: "Usage: holyagent-cli state mode [branch|work|local]"
+        hint: `Usage: holyagent-cli ${USAGES.stateMode}`
       })));
       const changed = yield* stateMode2(context, { mode, scope });
       return present3({
@@ -51799,7 +51814,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
     }
     case "state branch": {
       const given = call.args.positionals[0];
-      const scope = booleanFlag(call.args, "clone") ? "clone" : "user";
+      const scope = yield* choiceFlag(StateScope, "scope", stringFlag(call.args, "scope") ?? "user", USAGES.stateBranch);
       if (given === undefined)
         return present3({ ...yield* stateBranch2(context, {}) });
       const changed = yield* stateBranch2(context, { branch: given, scope });
@@ -52334,8 +52349,9 @@ var ASSIGNMENT_COMMANDS = [
     run: coreCommand("assignment create")
   },
   {
-    path: ["assignment", "edit"],
-    usage: "assignment edit <id> [--input <json>] [--full]",
+    path: ["assignment", "update"],
+    formerly: "assignment edit",
+    usage: "assignment update <id> [--input <json>] [--full]",
     summary: "Edit a Ready Assignment field by field, single list items included, without resending the record",
     input: EDIT_SHAPE,
     notes: [
@@ -52345,7 +52361,7 @@ var ASSIGNMENT_COMMANDS = [
     flags: { input: "string", full: "boolean" },
     positionals: 1,
     core: true,
-    run: coreCommand("assignment edit")
+    run: coreCommand("assignment update")
   },
   {
     path: ["assignment", "dispatch"],
@@ -52428,7 +52444,7 @@ var ASSIGNMENT_COMMANDS = [
     input: COUNCIL_STEP_SHAPE,
     notes: [
       ...COUNCIL_STEP_NOTES,
-      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment edit refuses it"
+      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment update refuses it"
     ],
     flags: { input: "string" },
     positionals: 1,
@@ -61760,7 +61776,7 @@ var SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's wor
 var COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]";
 var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer <the user's words>";
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
-var DROP_USAGE = "intent drop --user-request <the user's words>";
+var DROP_USAGE = "intent drop --user-answer <the user's words>";
 var userAnswer2 = (args, usage) => {
   const answer = userAnswerFlag(args);
   return answer === undefined ? fail5(new Usage({
@@ -61854,9 +61870,10 @@ var INTENT_COMMANDS = [
   {
     path: ["intent", "close"],
     usage: USAGES.intentClose,
-    summary: "Close the Intent in use; --drop cancels its Ready and Running Assignments",
+    summary: "Close the Intent in use; --cancel cancels its Ready and Running Assignments",
     notes: ["pull before closing: another clone may hold work this one cannot see"],
-    flags: { reason: "string", drop: "string" },
+    flags: { reason: "string", cancel: "string" },
+    renamedFlags: { drop: "--cancel <reason>" },
     positionals: 0,
     core: true,
     run: coreCommand("intent close")
@@ -61938,18 +61955,19 @@ var INTENT_COMMANDS = [
     usage: DROP_USAGE,
     summary: "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent made for the next hour",
     notes: [
-      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-request; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
+      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-answer; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
       "the prompt is skipped only for a step whose every target is a listed branch, in this repository (git branch -D, a forced push of that branch); any other destructive Git still asks",
       "the mark ends after an hour, when the Intent closes, reopens or changes materially, and it is per clone",
       "deleting a branch still needs the user to have asked for it"
     ],
-    flags: { "user-request": "string" },
+    flags: { "user-answer": "string" },
+    renamedFlags: { "user-request": "--user-answer <the user's words>" },
     positionals: 0,
     run: (call) => gen2(function* () {
-      const request = (yield* requiredFlag(call.args, "user-request", DROP_USAGE)).trim();
+      const request = (yield* requiredFlag(call.args, "user-answer", DROP_USAGE)).trim();
       if (request === "")
         return yield* new Usage({
-          message: "Missing --user-request: the drop is marked only for what the user asked for",
+          message: "Missing --user-answer: the drop is marked only for what the user asked for",
           hint: `Quote the user's catch-up request. Usage: holyagent-cli ${DROP_USAGE}`
         });
       const snapshot = yield* readOpenState(call.directory);
@@ -62435,16 +62453,17 @@ init_dist();
 var STATE_COMMANDS2 = [
   {
     path: ["state", "mode"],
-    usage: "state mode [branch|work|local] [--clone]",
+    usage: USAGES.stateMode,
     summary: "Show where the project keeps Intent, Assignment and state records, or set it: branch (the holyagent/state branch, for projects whose PRs stack; created only by this choice), work (the work tree's .holyagent/, committed with the work) or local (the same folder, kept out of git)",
     notes: [
       "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; nothing is discovered, and when none names a mode the state stays local and nothing is created, so ask the user once which to use",
-      "a set writes your global git config for this project by default and this clone's with --clone; the output says how to set the project file, which is a change to the default branch through a PR",
+      "a set writes your global git config for this project by default and this clone's with --scope clone; the output says how to set the project file, which is a change to the default branch through a PR",
       "where git config cannot be written (a sandbox can make .git/config read-only), `local` still succeeds and the output carries one `notPersisted` line, since an unset project is local anyway; work and branch fail with StateConfigReadOnly (exit 3), because they need the record",
       "branch: every transition is committed on the state branch in one shared worktree, and `state sync` carries that branch to and from the remote; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
       "set the mode before the first Intent of a project. Records are never moved or deleted: changing away from branch is refused once the state branch exists, changing onto it is refused while the work tree's .holyagent/ holds records, and local is refused while git tracks .holyagent/ (use work). work and local switch freely"
     ],
-    flags: { clone: "boolean" },
+    flags: { scope: "string" },
+    renamedFlags: { clone: "--scope clone" },
     stateless: true,
     positionals: 1,
     optional: true,
@@ -62453,13 +62472,14 @@ var STATE_COMMANDS2 = [
   },
   {
     path: ["state", "branch"],
-    usage: "state branch [name] [--clone]",
+    usage: USAGES.stateBranch,
     summary: "Show the name of the state branch (default holyagent/state; used only in branch mode), or set it",
     notes: [
-      "the name is stored like the mode: by default in your global git config under this project's entry (the normalized origin URL), with --clone in this clone's git config, and for everyone in .holyagent/config.json (vcs.stateBranch) on the default branch; the layers resolve in that order of precedence, clone first",
+      "the name is stored like the mode: by default in your global git config under this project's entry (the normalized origin URL), with --scope clone in this clone's git config, and for everyone in .holyagent/config.json (vcs.stateBranch) on the default branch; the layers resolve in that order of precedence, clone first",
       "a change is refused while the project keeps its records on the current state branch: they are not moved"
     ],
-    flags: { clone: "boolean" },
+    flags: { scope: "string" },
+    renamedFlags: { clone: "--scope clone" },
     stateless: true,
     positionals: 1,
     optional: true,
@@ -62922,8 +62942,8 @@ var usages = {
       ...GOAL_NOTES2
     ]
   },
-  "assignment edit": {
-    usage: "assignment edit <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen] [--full]",
+  "assignment update": {
+    usage: "assignment update <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen] [--full]",
     notes: [
       "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
       "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
@@ -62935,7 +62955,7 @@ var usages = {
     usage: `assignment council <id> ${COUNCIL_STEP_FLAGS}`,
     notes: [
       ...COUNCIL_FLAG_NOTES,
-      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment edit refuses --council"
+      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment update refuses --council"
     ]
   },
   "intent council": {
@@ -63278,13 +63298,13 @@ var EDIT_LISTS = [
 ];
 var decodeCriterionFlag = (raw) => {
   const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw);
-  return parts === null ? fail5(invalid5("assignment edit", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed6({
+  return parts === null ? fail5(invalid5("assignment update", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed6({
     blocking: parts[1]?.toLowerCase() === "blocking",
     dimension: parts[2],
     text: parts[3]
   });
 };
-var assignmentEditInput = (argv, usage) => gen2(function* () {
+var assignmentUpdateInput = (argv, usage) => gen2(function* () {
   const args = yield* readAgentFlags(argv, {
     objective: one,
     role: one,
@@ -63325,7 +63345,7 @@ var assignmentEditInput = (argv, usage) => gen2(function* () {
   };
   if (Object.keys(fields).length === 0)
     return yield* invalid5(usage, "Supply at least one field to change: --objective, --role, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen");
-  yield* decode7(schemas.edit, { ...fields, id }, usage);
+  yield* decode7(schemas.update, { ...fields, id }, usage);
   return { argv: [id, ...args.switches.has("full") ? ["--full"] : []], input: fields };
 });
 var reportInput = (command, argv, usage) => gen2(function* () {
@@ -63436,8 +63456,8 @@ var adaptAgentInput = (path, argv) => {
     return councilInput(command, argv, help.usage);
   if (path[0] === "intent")
     return intentInput(command, argv, help.usage);
-  if (command === "assignment edit")
-    return assignmentEditInput(argv, help.usage);
+  if (command === "assignment update")
+    return assignmentUpdateInput(argv, help.usage);
   if (path[1] === "create" || path[1] === "dispatch")
     return assignmentInput(command, argv, help.usage);
   return reportInput(command, argv, help.usage);
@@ -63898,6 +63918,12 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
     }
     const program = surface === "agent" ? "holyagent-cli" : "holyagent";
     const agent = yield* hostForText(host.env);
+    const renamed = commands.find(({ formerly }) => formerly === argv.slice(0, 2).join(" "));
+    if (renamed !== undefined)
+      return yield* new Usage({
+        message: `\`${renamed.formerly}\` is now \`${renamed.path.join(" ")}\``,
+        hint: `Run \`${program} ${renamed.path.join(" ")} --help\` for its options.`
+      });
     const suggested = suggestCommands(argv, listed2(commands, agent).map(({ path }) => path));
     const closest = suggested.map((path) => `\`${program} ${path}\``);
     return yield* new Usage({
@@ -63921,7 +63947,7 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
   const adapted = agentPorts === undefined ? undefined : yield* agentPorts.adapt(command.path, provided);
   const rest = adapted?.argv ?? provided;
   const usage = agentPorts === undefined ? command.usage : agentPorts.help(command.path)?.usage ?? command.usage;
-  const args = command.raw === true ? { positionals: rest, flags: {} } : yield* parseArgs(rest, command.flags, usage, command.shortFlags);
+  const args = command.raw === true ? { positionals: rest, flags: {} } : yield* parseArgs(rest, command.flags, usage, command.shortFlags, command.renamedFlags);
   const count = args.positionals.length;
   if (command.raw !== true && count !== command.positionals && !(command.optional && count === command.positionals - 1))
     return yield* new Usage({
@@ -64068,16 +64094,16 @@ var personHelp = {
       "holyagent settings                                            show the groups of settings",
       "holyagent settings list [group|prefix]                        list settings with their value and source",
       "holyagent settings get <key>                                  show one setting and where its value comes from",
-      "holyagent settings set <key> <value> [--project] [--dry-run]  change a setting",
-      "holyagent settings unset <key> [--project]                    go back to the default",
+      "holyagent settings set <key> <value> [--scope user|project] [--dry-run]  change a setting",
+      "holyagent settings unset <key> [--scope user|project]                    go back to the default",
       "",
       "A key is a path with dots, such as telemetry.enable. holyagent settings help lists every one.",
       SETTINGS_PERMISSION
     ]
   },
   "settings set": {
-    summary: "Change a setting in your settings file, or in the project's with --project",
-    usage: "settings set <key> <value> [--project] [--dry-run]",
+    summary: "Change a setting in your settings file, or in the project's with --scope project",
+    usage: "settings set <key> <value> [--scope user|project] [--dry-run]",
     details: [
       "The value is checked first, and nothing is written when it is refused.",
       "Give a list with commas (vcs.allowWords=a,b) or as a JSON array, and a structured setting as JSON.",
@@ -64087,8 +64113,8 @@ var personHelp = {
     ]
   },
   "settings unset": {
-    summary: "Remove a setting from your settings file, or from the project's with --project",
-    usage: "settings unset <key> [--project]",
+    summary: "Remove a setting from your settings file, or from the project's with --scope project",
+    usage: "settings unset <key> [--scope user|project]",
     details: ["The default applies again, or the value of the other file.", SETTINGS_PERMISSION]
   },
   "settings get": {

@@ -20,7 +20,7 @@ A [hillclimb](hillclimbs.md) travels with the state, but your approval of it doe
 
 ## Editing records
 
-`intent update` and `assignment edit` change one field or one list item at a time. You can make several changes in one call, and they apply together or not at all. The record is checked as a whole before anything is written.
+`intent update` and `assignment update` change one field or one list item at a time. You can make several changes in one call, and they apply together or not at all. The record is checked as a whole before anything is written.
 
 | Record     | Lists you can edit                                                                                                                    | Flags                                                                                                                                                                                 |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -95,7 +95,7 @@ When the optional [council](settings.md#council-keys) takes part, an Assignment 
 - `outcome` is how the run was judged: `accepted`, `rejected`, `failed` or `stopped`.
 - `result` is what came back, or why it failed.
 
-Steps are added one at a time, by `assignment council <id>` in any state of the Assignment, and `intent council [id]` on an open Intent. An Intent takes only `opine` steps, because a delegate or a review belongs to the Assignment it served. `assignment edit` and `intent update` refuse the field, and a step with unknown fields is refused.
+Steps are added one at a time, by `assignment council <id>` in any state of the Assignment, and `intent council [id]` on an open Intent. An Intent takes only `opine` steps, because a delegate or a review belongs to the Assignment it served. `assignment update` and `intent update` refuse the field, and a step with unknown fields is refused.
 
 Over JSON, pass the step as `--input '<json>'` or on standard input. The agent CLI takes flags: `--member`, `--role`, `--provider`, `--model`, `--effort`, `--profile` (default `normal`), `--started-at`, `--finished-at`, `--outcome` and `--result`. The list is a record only; nothing reads it to choose or decide.
 

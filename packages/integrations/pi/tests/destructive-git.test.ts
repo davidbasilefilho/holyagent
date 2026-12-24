@@ -156,7 +156,7 @@ describe("destructive Git on Pi asks in the confirmation dialog", () => {
     await pi.call("git branch -D feat/report", { answer: false })
     expect(pi.dialogs).toHaveLength(1)
 
-    await holy("intent", "drop", "--user-request=catch up on the report and drop it")
+    await holy("intent", "drop", "--user-answer=catch up on the report and drop it")
     expect(await pi.call("git branch -D feat/report", { answer: false })).toBeUndefined()
     expect(pi.dialogs).toHaveLength(1)
     expect(await pi.call("git branch -D feat/other", { answer: false })).toMatchObject({

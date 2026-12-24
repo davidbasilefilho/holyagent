@@ -20,13 +20,15 @@ export const OWNER = { name: "Octo", email: "42+octo@users.noreply.github.com" }
 
 /**
  * Runs a holyagent command line in a directory. These tests are about what a mode does and which
- * changes are refused, so they set it in the clone's git config (`--clone`); the user-wide entry
- * and the other layers are in state-settings.test.ts.
+ * changes are refused, so they set it in the clone's git config (`--scope clone`); the user-wide
+ * entry and the other layers are in state-settings.test.ts.
  */
 export const holy = (dir: string, argv: ReadonlyArray<string>, stdin?: unknown) =>
   vcs(
     dir,
-    argv[0] === "state" && argv[1] === "mode" && argv.length === 3 ? [...argv, "--clone"] : argv,
+    argv[0] === "state" && argv[1] === "mode" && argv.length === 3
+      ? [...argv, "--scope", "clone"]
+      : argv,
     fakeGitHub().layer,
     stdin,
   )

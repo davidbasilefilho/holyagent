@@ -69,16 +69,16 @@ const personHelp: Readonly<Record<string, PersonHelp>> = {
       "holyagent settings                                            show the groups of settings",
       "holyagent settings list [group|prefix]                        list settings with their value and source",
       "holyagent settings get <key>                                  show one setting and where its value comes from",
-      "holyagent settings set <key> <value> [--project] [--dry-run]  change a setting",
-      "holyagent settings unset <key> [--project]                    go back to the default",
+      "holyagent settings set <key> <value> [--scope user|project] [--dry-run]  change a setting",
+      "holyagent settings unset <key> [--scope user|project]                    go back to the default",
       "",
       "A key is a path with dots, such as telemetry.enable. holyagent settings help lists every one.",
       SETTINGS_PERMISSION,
     ],
   },
   "settings set": {
-    summary: "Change a setting in your settings file, or in the project's with --project",
-    usage: "settings set <key> <value> [--project] [--dry-run]",
+    summary: "Change a setting in your settings file, or in the project's with --scope project",
+    usage: "settings set <key> <value> [--scope user|project] [--dry-run]",
     details: [
       "The value is checked first, and nothing is written when it is refused.",
       "Give a list with commas (vcs.allowWords=a,b) or as a JSON array, and a structured setting as JSON.",
@@ -88,8 +88,8 @@ const personHelp: Readonly<Record<string, PersonHelp>> = {
     ],
   },
   "settings unset": {
-    summary: "Remove a setting from your settings file, or from the project's with --project",
-    usage: "settings unset <key> [--project]",
+    summary: "Remove a setting from your settings file, or from the project's with --scope project",
+    usage: "settings unset <key> [--scope user|project]",
     details: ["The default applies again, or the value of the other file.", SETTINGS_PERMISSION],
   },
   "settings get": {

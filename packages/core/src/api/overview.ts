@@ -21,7 +21,7 @@ import { councilFor } from "./council.ts"
 import { requiresShip } from "./intent.ts"
 
 /** Where a state setting is written: the user's entry for the project (default) or this clone. */
-const SettingScope = Schema.Literals(["user", "clone"])
+export const StateScope = Schema.Literals(["user", "clone"])
 
 /** Strict operation inputs for the overview and state-mode API. */
 export const schemas = {
@@ -31,11 +31,11 @@ export const schemas = {
   handoff: Schema.Struct({ intent: Schema.optionalKey(IntentId) }),
   stateMode: Schema.Struct({
     mode: Schema.optionalKey(StateMode),
-    scope: Schema.optionalKey(SettingScope),
+    scope: Schema.optionalKey(StateScope),
   }),
   stateBranch: Schema.Struct({
     branch: Schema.optionalKey(Schema.String),
-    scope: Schema.optionalKey(SettingScope),
+    scope: Schema.optionalKey(StateScope),
   }),
 } as const
 

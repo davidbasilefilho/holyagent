@@ -239,7 +239,7 @@ describe("state store", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         updateState(directory, ({ project, specialists }) =>
-          closeIntent(project, specialists, "intent-aaa", { reason: "done", drop: " " }, NOW),
+          closeIntent(project, specialists, "intent-aaa", { reason: "done", cancel: " " }, NOW),
         ),
       ),
     )

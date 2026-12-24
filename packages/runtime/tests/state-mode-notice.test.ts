@@ -86,7 +86,7 @@ describe("the state-mode line while the project's mode is unset", () => {
   test("session start leaves the line out once a mode is chosen, in any layer", async () => {
     const dir = await project()
     expect(
-      toon(await vcs(dir, ["state", "mode", "local", "--clone"], fakeGitHub().layer)).mode,
+      toon(await vcs(dir, ["state", "mode", "local", "--scope", "clone"], fakeGitHub().layer)).mode,
     ).toBe("local")
     expect(await started(dir)).not.toContain(SESSION_STATE_MODE_NOTICE)
   })
@@ -126,7 +126,7 @@ describe("the state-mode line while the project's mode is unset", () => {
 
   test("intent create carries no line once a mode is chosen", async () => {
     const dir = await project()
-    await vcs(dir, ["state", "mode", "local", "--clone"], fakeGitHub().layer)
+    await vcs(dir, ["state", "mode", "local", "--scope", "clone"], fakeGitHub().layer)
     const first = await create(dir, "Ship it")
     expect(first).not.toHaveProperty("notice")
     expect(first.objective).toBe("Ship it")
@@ -142,7 +142,7 @@ describe("the state-mode line while the project's mode is unset", () => {
 
   test("the native intent create carries no line once a mode is chosen", async () => {
     const dir = await project()
-    await vcs(dir, ["state", "mode", "local", "--clone"], fakeGitHub().layer)
+    await vcs(dir, ["state", "mode", "local", "--scope", "clone"], fakeGitHub().layer)
     const first = await nativeCreate(dir, "Ship it")
     expect(first).not.toHaveProperty("notice")
     expect(first.objective).toBe("Ship it")

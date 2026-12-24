@@ -1123,7 +1123,7 @@ var IMMUTABLE_ASSIGNMENT_FIELDS = {
   council: "council steps are added only through assignment council",
   createdAt: "the creation time is a record of history"
 };
-var AssignmentEdit = Struct({
+var AssignmentUpdate = Struct({
   objective: optionalKey(Text),
   role: optionalKey(Text),
   scope: optionalKey(listEdit(Text)),
@@ -1157,8 +1157,8 @@ var frozen = (assignment, why) => new InvalidTransition({
   state: `${assignment.state} (${why})`,
   action: "edit"
 });
-var editAssignment = (project, assignmentId, rawInput) => gen(function* () {
-  const input = yield* decodeInput(AssignmentEdit, rawInput);
+var updateAssignment = (project, assignmentId, rawInput) => gen(function* () {
+  const input = yield* decodeInput(AssignmentUpdate, rawInput);
   yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS);
   const editable = [
     input.objective,
@@ -1466,8 +1466,8 @@ var SpecialistEntry = Struct({
 var union = (a, b) => [
   ...new Set([...a, ...b])
 ];
-var update2 = (registry, agentId, change) => registry.map((entry) => entry.agentId === agentId ? change(entry) : entry);
-var releaseSpecialist = (registry, agentId, options = {}) => update2(registry, agentId, (entry) => ({
+var update3 = (registry, agentId, change) => registry.map((entry) => entry.agentId === agentId ? change(entry) : entry);
+var releaseSpecialist = (registry, agentId, options = {}) => update3(registry, agentId, (entry) => ({
   ...entry,
   running: false,
   assignments: entry.assignments.filter((id) => id !== options.forget),
@@ -1510,7 +1510,7 @@ var bindSpecialist = (registry, assignment, launch) => gen(function* () {
       agentId: launch.agentId,
       detail: "it is still running another Assignment"
     });
-  return update2(registry, launch.agentId, ({ host, model, effort, ...entry }) => ({
+  return update3(registry, launch.agentId, ({ host, model, effort, ...entry }) => ({
     ...entry,
     ...launchedModel(older ? launch : { host, model, effort }),
     running: true,
@@ -4181,7 +4181,7 @@ var target = (top, env, scope, setting) => gen(function* () {
   const entry = yield* originEntry((args) => git(top, env, args));
   if (entry === undefined)
     return yield* new StateModeRefused({
-      reason: "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only"
+      reason: "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --scope clone for this clone only"
     });
   return { flag: "--global", key: userKey(entry, setting), where: USER_CONFIG };
 });
@@ -5104,7 +5104,7 @@ var recordBaseline = (project, intentId, input, now) => gen(function* () {
 });
 var IntentClosing = Struct({
   reason: Text,
-  drop: optionalKey(Text)
+  cancel: optionalKey(Text)
 });
 var closeIntent = (project, registry, intentId, input, now) => gen(function* () {
   const closing = yield* decodeInput(IntentClosing, input);
@@ -5114,9 +5114,9 @@ var closeIntent = (project, registry, intentId, input, now) => gen(function* () 
   const own = project.assignments.filter((row) => row.intentId === current.id);
   const running = own.filter((row) => row.state === "Running").map((row) => row.id);
   const unaccepted = own.filter((row) => row.state === "Succeeded" && row.acceptance === undefined).map((row) => row.id);
-  if (closing.drop === undefined && (running.length > 0 || unaccepted.length > 0))
+  if (closing.cancel === undefined && (running.length > 0 || unaccepted.length > 0))
     return yield* new IntentHasOpenWork({ intentId, running, unaccepted });
-  const dropped = closing.drop === undefined ? [] : own.filter((row) => row.state === "Ready" || row.state === "Running").map((row) => settle(row, "Cancelled", closing.drop ?? "", now));
+  const dropped = closing.cancel === undefined ? [] : own.filter((row) => row.state === "Ready" || row.state === "Running").map((row) => settle(row, "Cancelled", closing.cancel ?? "", now));
   const { snooze: _snooze, parked: _parked, status: _status, ...kept } = current;
   const intent = { ...kept, state: "Closed", closeReason: closing.reason };
   return {
@@ -6346,7 +6346,7 @@ var Reference2 = Struct({ id: AssignmentId });
 var WorkTreeField = { workTree: optionalKey(String2) };
 var schemas = {
   create: Draft,
-  edit: Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
+  update: Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
   dispatch: Union([
     Struct({ ...Reference2.fields, ...WorkTreeField }),
     Struct({ ...Draft.fields, ...WorkTreeField })
@@ -6427,10 +6427,10 @@ var create = (context, input) => gen(function* () {
     return yield* createAssignment(snapshot.project, draft, { id, now: at });
   })).pipe(map3(({ assignment }) => assignment)));
 });
-var edit = (context, input) => gen(function* () {
-  const { id, ...request } = yield* decode(schemas.edit, input);
-  return yield* withState(context, "assignment.edit", "ifPresent", ({ root, update }) => update((snapshot) => gen(function* () {
-    const change = yield* editAssignment(snapshot.project, id, request);
+var update = (context, input) => gen(function* () {
+  const { id, ...request } = yield* decode(schemas.update, input);
+  return yield* withState(context, "assignment.update", "ifPresent", ({ root, update }) => update((snapshot) => gen(function* () {
+    const change = yield* updateAssignment(snapshot.project, id, request);
     if (request.operationalResources !== undefined)
       yield* validateResources(context, root, change.assignment);
     return change;
@@ -6773,7 +6773,7 @@ var list2 = (context, input) => gen(function* () {
 var named = (snapshot, id) => gen(function* () {
   return id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
 });
-var update = (context, input) => gen(function* () {
+var update2 = (context, input) => gen(function* () {
   const { id, ...request } = yield* decode(schemas2.update, input);
   return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) => gen(function* () {
     if (request.ship === null && (yield* requiresShip(context.env, root)))
@@ -9226,7 +9226,7 @@ var recommend = (project, config, workTree) => {
   };
 };
 
-var SettingScope = Literals(["user", "clone"]);
+var StateScope = Literals(["user", "clone"]);
 var schemas5 = {
   plan: Struct({}),
   status: Struct({}),
@@ -9234,11 +9234,11 @@ var schemas5 = {
   handoff: Struct({ intent: optionalKey(IntentId) }),
   stateMode: Struct({
     mode: optionalKey(StateMode),
-    scope: optionalKey(SettingScope)
+    scope: optionalKey(StateScope)
   }),
   stateBranch: Struct({
     branch: optionalKey(String2),
-    scope: optionalKey(SettingScope)
+    scope: optionalKey(StateScope)
   })
 };
 var plan = (context, input) => gen(function* () {
@@ -10071,7 +10071,7 @@ var HINTS = {
   StaleRevision: "Reread with `holyagent-cli intent show`, reassess the work at the live revision, then retry.",
   NoReopenTarget: "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
   IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",
-  IntentHasOpenWork: "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
+  IntentHasOpenWork: "Settle those Assignments, or close again with `--cancel <reason>` to cancel the Ready and Running ones.",
   InvalidTransition: "Check the state with `holyagent-cli assignment show <id>` and use the command that fits it.",
   DirectStartRefused: "Dispatch it to a specialist with `holyagent-cli assignment dispatch <id>`; direct work is for the root's own writing.",
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
@@ -10090,7 +10090,7 @@ var HINTS = {
   NothingToMigrate: "Run it in a project that has a .holyclaude or .holycodex folder with state in it, or check that you are in the project root.",
   MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
-  StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
+  StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --scope clone.",
   StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
   UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
   HillclimbPending: "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
@@ -10127,7 +10127,7 @@ var describeFailure = (error, words = CLAUDE_WORDS) => {
 };
 
 var INPUT_FLAG = "input";
-var readFlags = (args, spec, usage) => gen(function* () {
+var readFlags = (args, spec, usage, renamed = {}) => gen(function* () {
   const hint = `Usage: holyagent ${usage}`;
   const positionals = [];
   const values = {};
@@ -10146,8 +10146,13 @@ var readFlags = (args, spec, usage) => gen(function* () {
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1;
     const flag = equals === -1 ? arg : arg.slice(0, equals);
     const found = lookup(flag);
-    if (found === undefined)
-      return yield* new Usage({ message: `Unknown flag ${flag}`, hint });
+    if (found === undefined) {
+      const now = renamed[flag.slice(2)];
+      return yield* new Usage({
+        message: now === undefined ? `Unknown flag ${flag}` : `${flag} is now ${now}`,
+        hint
+      });
+    }
     const [name, shape] = found;
     if (shape.kind === "switch") {
       if (equals !== -1)
@@ -10167,13 +10172,13 @@ var readFlags = (args, spec, usage) => gen(function* () {
   }
   return { positionals, values, switches };
 });
-var parseArgs = (args, spec, usage, shortFlags = {}) => readFlags(args, Object.fromEntries(Object.entries(spec).map(([name, kind]) => [
+var parseArgs = (args, spec, usage, shortFlags = {}, renamed = {}) => readFlags(args, Object.fromEntries(Object.entries(spec).map(([name, kind]) => [
   name,
   {
     kind: kind === "boolean" ? "switch" : "one",
     ...shortFlags[name] === undefined ? {} : { short: shortFlags[name] }
   }
-])), usage).pipe(map3(({ positionals, values, switches }) => ({
+])), usage, renamed).pipe(map3(({ positionals, values, switches }) => ({
   positionals,
   flags: {
     ...Object.fromEntries(Object.entries(values).map(([name, list]) => [name, list[0] ?? ""])),
@@ -10293,7 +10298,7 @@ var copyName = ({ folder, version }) => version === undefined || version === fol
 
 import { join as join31 } from "path";
 
-var loadSettings = () => promise(() => import("./s1rjzhqb.js"));
+var loadSettings = () => promise(() => import("./n69fpjws.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10307,8 +10312,8 @@ var userApproval = (call, usage, writes = true) => {
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var SETTINGS_ANSWER = "`set` and `unset` are refused without --user-answer <the user's words>: ask the user first, then pass their answer. The result shows it.";
 var ANSWER_NOTE = "the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and neither does --dry-run, which writes nothing";
-var SET_USAGE = "settings set <key> <value> [--project] [--dry-run] --user-answer <the user's words>";
-var UNSET_USAGE = "settings unset <key> [--project] --user-answer <the user's words>";
+var SET_USAGE = "settings set <key> <value> [--scope user|project] [--dry-run] --user-answer <the user's words>";
+var UNSET_USAGE = "settings unset <key> [--scope user|project] --user-answer <the user's words>";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var approval = (call, usage) => userApproval(call, usage, !booleanFlag(call.args, "dry-run"));
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -10449,9 +10454,9 @@ var USAGES = [
   ["settings", "show the groups of settings"],
   ["settings list|ls [group|prefix]", "list settings with their value and source"],
   ["settings get <key>", "show one setting's effective value and where it comes from"],
-  ["settings set <key> <value> [--project] [--dry-run]", "change a setting"],
+  ["settings set <key> <value> [--scope user|project] [--dry-run]", "change a setting"],
   [
-    "settings unset <key> [--project]",
+    "settings unset <key> [--scope user|project]",
     "remove a setting, so the next layer or the default applies"
   ],
   ["settings help", "explain the commands and list every key"]
@@ -10545,8 +10550,11 @@ var detailRecord = (row, result, integration) => {
     files: { user: result.userPath, project: result.projectPath ?? "none" }
   };
 };
-var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./m3hg2ccg.js"));
+var scopeOf = fn(function* (call, usage) {
+  const { SettingScope: scope } = yield* loadSettings();
+  return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
+});
+var setupCommands = () => promise(() => import("./j0bdkkeq.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10568,7 +10576,7 @@ var switchResult = (call, head, report, answer) => new Verbatim(`${[
 `, "", report.ok ? 0 : 1);
 var setSwitch = (call, key, integration, on, answer) => gen(function* () {
   const settings = yield* loadSettings();
-  const scope = scopeOf(call);
+  const scope = yield* scopeOf(call, SET_USAGE);
   const dryRun = booleanFlag(call.args, "dry-run");
   const label = INTEGRATION_LABELS[integration];
   const { turnOffReport, turnOnReport } = yield* setupCommands();
@@ -10588,7 +10596,7 @@ var setSwitch = (call, key, integration, on, answer) => gen(function* () {
     return switchResult(call, head, {
       ok: true,
       lines: [
-        `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --project is the user's own`
+        `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --scope project is the user's own`
       ]
     }, answer);
   if (!on)
@@ -10598,7 +10606,7 @@ var setSwitch = (call, key, integration, on, answer) => gen(function* () {
 var unsetSwitch = (call, key, integration, answer) => gen(function* () {
   const settings = yield* loadSettings();
   const { turnOnReport } = yield* setupCommands();
-  const scope = scopeOf(call);
+  const scope = yield* scopeOf(call, UNSET_USAGE);
   const was = yield* integrationEnabled(call.env, integration, { scope: "user" });
   const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key);
   const head = `- ${key.path} removed from the ${scope} file (${change.file})`;
@@ -10647,7 +10655,7 @@ var SETTINGS_COMMANDS = [
   {
     path: ["settings", "set"],
     usage: SET_USAGE,
-    summary: "Change a setting in the user's config file, or in the project's with --project",
+    summary: "Change a setting in the user's config file, or in the project's with --scope project",
     output: "the key, the value written, the file, the user's answer, and the value that now applies with its source (TOON on the agent CLI)",
     notes: [
       ANSWER_NOTE,
@@ -10657,7 +10665,8 @@ var SETTINGS_COMMANDS = [
       "claude.enable, pi.enable and codex.enable switch an integration (true by default). false, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. true runs its setup again. --dry-run (false only, user file) says what would be taken back and writes nothing",
       SETTINGS_PERMISSION
     ],
-    flags: { project: "boolean", "dry-run": "boolean", "user-answer": "string", ...PLAIN },
+    renamedFlags: { project: "--scope project" },
+    flags: { scope: "string", "dry-run": "boolean", "user-answer": "string", ...PLAIN },
     state: "peek",
     positionals: 2,
     run: (call) => gen(function* () {
@@ -10673,7 +10682,7 @@ var SETTINGS_COMMANDS = [
           message: `--dry-run applies to turning an integration off, not to ${key.path}`,
           hint: `Usage: ${program(call)} settings set <claude|pi|codex>.enable false --dry-run`
         });
-      const scope = scopeOf(call);
+      const scope = yield* scopeOf(call, SET_USAGE);
       const change = yield* settings.setSetting({ env: call.env, root: call.root }, scope, key, value);
       if (key.segments.at(-2) === "telemetry" && key.segments.at(-1) === "enable" && value === true)
         yield* clearMarkers(call, key);
@@ -10683,7 +10692,7 @@ var SETTINGS_COMMANDS = [
   {
     path: ["settings", "unset"],
     usage: UNSET_USAGE,
-    summary: "Remove a setting from the user's config file, or the project's with --project, so the next layer or the default applies",
+    summary: "Remove a setting from the user's config file, or the project's with --scope project, so the next layer or the default applies",
     output: "the key, the file, the user's answer, and the value that now applies with its source",
     notes: [
       ANSWER_NOTE,
@@ -10691,7 +10700,8 @@ var SETTINGS_COMMANDS = [
       "an unknown key is refused; a key the file does not hold changes nothing",
       SETTINGS_PERMISSION
     ],
-    flags: { project: "boolean", "user-answer": "string", ...PLAIN },
+    renamedFlags: { project: "--scope project" },
+    flags: { scope: "string", "user-answer": "string", ...PLAIN },
     state: "peek",
     positionals: 1,
     run: (call) => gen(function* () {
@@ -10701,7 +10711,7 @@ var SETTINGS_COMMANDS = [
       const integration = switchOf(key.path);
       if (integration !== undefined)
         return yield* unsetSwitch(call, key, integration, answer);
-      const scope = scopeOf(call);
+      const scope = yield* scopeOf(call, UNSET_USAGE);
       const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key);
       return yield* changeResult(call, "unset", key, scope, change.file, undefined, change.changed, answer);
     })
@@ -10813,4 +10823,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`
 }))));
 
-export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, withAnswers, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readState, readOpenState, updateState, decode, withState, resolveIntent, memberLaunch, renderPrompt, schemas, create, edit, dispatch, start, record, close, accept, show, launchPending, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, claudeRootOf, methodsFolder, WithTrailer, Bare, Verbatim, Presented, Streamed, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, withAnswers, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readState, readOpenState, updateState, decode, withState, resolveIntent, memberLaunch, renderPrompt, schemas, create, update, dispatch, start, record, close, accept, show, launchPending, list, reports, schemas2, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, claudeRootOf, methodsFolder, WithTrailer, Bare, Verbatim, Presented, Streamed, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

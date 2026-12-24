@@ -26,7 +26,7 @@ import type { TerminalOutputLine } from "../setup/tui/types.ts"
 import { HARNESSES, harnessOf, telemetryFolder } from "../telemetry/folder.ts"
 import { clearMarker, markerSet, OFF_FILE } from "../telemetry/marker.ts"
 import { printable, userApproval } from "./approval.ts"
-import { booleanFlag, stringFlag } from "./args.ts"
+import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { type Call, type Command, Presented, Verbatim } from "./types.ts"
 
@@ -48,8 +48,8 @@ const ANSWER_NOTE =
   "the agent CLI refuses it without --user-answer, the user's own words approving this change, asked for at the time and quoted as given; the public CLI a person runs needs none, and neither does --dry-run, which writes nothing"
 
 const SET_USAGE =
-  "settings set <key> <value> [--project] [--dry-run] --user-answer <the user's words>"
-const UNSET_USAGE = "settings unset <key> [--project] --user-answer <the user's words>"
+  "settings set <key> <value> [--scope user|project] [--dry-run] --user-answer <the user's words>"
+const UNSET_USAGE = "settings unset <key> [--scope user|project] --user-answer <the user's words>"
 
 const program = (call: Call) => (call.surface === "agent" ? "holyagent-cli" : "holyagent")
 
@@ -289,9 +289,9 @@ const USAGES: ReadonlyArray<readonly [string, string]> = [
   ["settings", "show the groups of settings"],
   ["settings list|ls [group|prefix]", "list settings with their value and source"],
   ["settings get <key>", "show one setting's effective value and where it comes from"],
-  ["settings set <key> <value> [--project] [--dry-run]", "change a setting"],
+  ["settings set <key> <value> [--scope user|project] [--dry-run]", "change a setting"],
   [
-    "settings unset <key> [--project]",
+    "settings unset <key> [--scope user|project]",
     "remove a setting, so the next layer or the default applies",
   ],
   ["settings help", "explain the commands and list every key"],
@@ -421,8 +421,10 @@ const detailRecord = (
   }
 }
 
-const scopeOf = (call: Call): SettingScope =>
-  booleanFlag(call.args, "project") ? "project" : "user"
+const scopeOf = Effect.fn(function* (call: Call, usage: string) {
+  const { SettingScope: scope } = yield* loadSettings()
+  return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage)
+})
 
 // Setup is loaded when an integration is switched, not before: the agent CLI avoids loading it.
 const setupCommands = () => Effect.promise(() => import("./setup.ts"))
@@ -484,7 +486,7 @@ const setSwitch = (
 ) =>
   Effect.gen(function* () {
     const settings = yield* loadSettings()
-    const scope = scopeOf(call)
+    const scope = yield* scopeOf(call, SET_USAGE)
     const dryRun = booleanFlag(call.args, "dry-run")
     const label = INTEGRATION_LABELS[integration]
     const { turnOffReport, turnOnReport } = yield* setupCommands()
@@ -512,7 +514,7 @@ const setSwitch = (
         {
           ok: true,
           lines: [
-            `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --project is the user's own`,
+            `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --scope project is the user's own`,
           ],
         },
         answer,
@@ -537,7 +539,7 @@ const unsetSwitch = (
   Effect.gen(function* () {
     const settings = yield* loadSettings()
     const { turnOnReport } = yield* setupCommands()
-    const scope = scopeOf(call)
+    const scope = yield* scopeOf(call, UNSET_USAGE)
     const was = yield* integrationEnabled(call.env, integration, { scope: "user" })
     const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key)
     const head = `- ${key.path} removed from the ${scope} file (${change.file})`
@@ -629,7 +631,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
   {
     path: ["settings", "set"],
     usage: SET_USAGE,
-    summary: "Change a setting in the user's config file, or in the project's with --project",
+    summary: "Change a setting in the user's config file, or in the project's with --scope project",
     output:
       "the key, the value written, the file, the user's answer, and the value that now applies with its source (TOON on the agent CLI)",
     notes: [
@@ -640,7 +642,8 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
       "claude.enable, pi.enable and codex.enable switch an integration (true by default). false, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. true runs its setup again. --dry-run (false only, user file) says what would be taken back and writes nothing",
       SETTINGS_PERMISSION,
     ],
-    flags: { project: "boolean", "dry-run": "boolean", "user-answer": "string", ...PLAIN },
+    renamedFlags: { project: "--scope project" },
+    flags: { scope: "string", "dry-run": "boolean", "user-answer": "string", ...PLAIN },
     state: "peek",
     positionals: 2,
     run: (call) =>
@@ -657,7 +660,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
             message: `--dry-run applies to turning an integration off, not to ${key.path}`,
             hint: `Usage: ${program(call)} settings set <claude|pi|codex>.enable false --dry-run`,
           })
-        const scope = scopeOf(call)
+        const scope = yield* scopeOf(call, SET_USAGE)
         const change = yield* settings.setSetting(
           { env: call.env, root: call.root },
           scope,
@@ -688,7 +691,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
     path: ["settings", "unset"],
     usage: UNSET_USAGE,
     summary:
-      "Remove a setting from the user's config file, or the project's with --project, so the next layer or the default applies",
+      "Remove a setting from the user's config file, or the project's with --scope project, so the next layer or the default applies",
     output: "the key, the file, the user's answer, and the value that now applies with its source",
     notes: [
       ANSWER_NOTE,
@@ -696,7 +699,8 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
       "an unknown key is refused; a key the file does not hold changes nothing",
       SETTINGS_PERMISSION,
     ],
-    flags: { project: "boolean", "user-answer": "string", ...PLAIN },
+    renamedFlags: { project: "--scope project" },
+    flags: { scope: "string", "user-answer": "string", ...PLAIN },
     state: "peek",
     positionals: 1,
     run: (call) =>
@@ -706,7 +710,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
         const key = yield* settings.requireSetting(call.args.positionals[0] ?? "")
         const integration = switchOf(key.path)
         if (integration !== undefined) return yield* unsetSwitch(call, key, integration, answer)
-        const scope = scopeOf(call)
+        const scope = yield* scopeOf(call, UNSET_USAGE)
         const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key)
         return yield* changeResult(
           call,

@@ -22,11 +22,11 @@ Say in a line or two what the check found, with its evidence (the pull request s
 
 The work no longer matters. Clean up what the task itself created, found only through what HolyAgent recorded on the Intent: the branches and pull requests `intent show` lists, and the worktrees checked out on those branches. Everything else (a branch, pull request, stash or worktree the Intent did not record) stays, and a destructive step on it still asks the user.
 
-1. Run `holyagent-cli intent drop --user-request "<the user's catch-up request, in their words>"` before the first destructive step, quoting their answer when you had to ask. The request is the user's own words, quoted as they wrote them, never a paraphrase, a summary or words of yours, since the mark stands for their ask. It lists the branches the clean-up may touch, frozen at that call: run it again to take in a branch recorded later.
+1. Run `holyagent-cli intent drop --user-answer "<the user's catch-up request, in their words>"` before the first destructive step, quoting their answer when you had to ask. The request is the user's own words, quoted as they wrote them, never a paraphrase, a summary or words of yours, since the mark stands for their ask. It lists the branches the clean-up may touch, frozen at that call: run it again to take in a branch recorded later.
 2. Close each listed pull request that is still open and that the task opened, with a comment saying why and without `--delete-branch` (`gh pr close <number> --comment "<reason and evidence>"`). A pull request the task only took over from someone else belongs to its author: leave it open.
 3. Remove each recorded worktree that holds no uncommitted change (`git worktree list`, then `git worktree remove <path>`); report one with changes and leave it.
 4. Delete a branch only when the user asked for it, local or remote, as your root rules keep every branch otherwise; the final report does not offer to delete them.
-5. Settle the Intent with `holyagent-cli intent close --reason "<why it was dropped, with the evidence>"`, adding `--drop "<reason>"` when Assignments are still open. The mark ends with the close, so delete any branch the user asked for before it.
+5. Settle the Intent with `holyagent-cli intent close --reason "<why it was dropped, with the evidence>"`, adding `--cancel "<reason>"` when Assignments are still open. The mark ends with the close, so delete any branch the user asked for before it.
 
 ## Continue
 

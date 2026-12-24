@@ -1955,7 +1955,7 @@ const target = (
     if (entry === undefined)
       return yield* new StateModeRefused({
         reason:
-          "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only",
+          "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --scope clone for this clone only",
       })
     return { flag: "--global", key: userKey(entry, setting), where: USER_CONFIG } as const
   })
