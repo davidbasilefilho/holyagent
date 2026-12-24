@@ -11,7 +11,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "PR #504 (fix/dev-channel-updates) holds the whole fix: no version in the manifests, the doctor and session-start lines, the sync job after a Bun upgrade, the plugin agent key removed, the guide. Proven end to end from the pushed branch. It waits for green checks and for the maintainer to approve the merge; do not merge before that.",
+  "status": "PR #504 (fix/dev-channel-updates, head 5dc6cd5c8) holds the whole fix, green and mergeable, proven end to end from the pushed branch. It waits only for the maintainer to approve the merge. After it: people on dev run `claude plugin update holyagent@holyagent --scope user` once. Unchecked: how the claude.ai sync treats a plugin with no version, and whether holyagent@synced false turns that copy off.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
