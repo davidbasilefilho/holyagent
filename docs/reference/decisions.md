@@ -142,6 +142,8 @@ Three sessions in one day made some thirty commits and five pull requests and re
 
 `vcs commit` and `vcs pr` say when no Intent is in use, and still run. Refusing a pull request was proposed too, but it would block a simple request over bookkeeping.
 
+**The state branch is pushed from the cloud too.** A cloud session may push one work branch and needs explicit permission for any other. One session left its record out for that reason, and a record that is not pushed is lost with the container. So choosing the mode `branch` in your own repository counts as that permission, for the state branch alone, and the question that sets the mode says so.
+
 ### An Intent has one status, and it is replaced
 
 One Intent had collected 50 dated "assumptions" that were really status lines, and the status at session start had grown to 25 KB. `intent update --status` now replaces one field: the next action, the open pull requests and the blockers. The session start shows counts of requirements and assumptions, and `intent show` has the lists.
@@ -288,7 +290,7 @@ Now the project chooses a **state mode**:
 | `work`   | In the work tree, committed with the work                                   | A repository that already tracks `.holyagent/`       |
 | `local`  | In the work tree, hidden from Git through `.git/info/exclude`               | A project that keeps them out, or one you do not own |
 
-**Nothing chosen means `local`, and nothing is created or pushed.** A new branch on your remote changes something you share, so it needs your yes. An earlier build adopted a `holyagent/state` branch it found, which let the remote decide. The commands still adopt none; only the root may take it up, in a repository you control (step 3 below).
+**Nothing chosen means `local`, and nothing is created or pushed.** A new branch on your remote changes something you share, so it needs your yes. Choosing `branch` is that yes, for every session after it. An earlier build adopted a `holyagent/state` branch it found, which let the remote decide. The commands still adopt none; only the root may take it up, in a repository you control (step 3 below).
 
 **How the root chooses.** Before the first Intent, it takes the first of these that applies:
 
