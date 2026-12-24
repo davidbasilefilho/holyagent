@@ -42,6 +42,7 @@
     "model": "opus",
     "effort": "low",
     "dispatchedTier": "default",
+    "raiseReason": "The scores decide the round, a miss is costly, and earlier judges ran at a higher effort than this tier starts at.",
     "startedAt": "2026-12-24T14:19:05.807Z"
   },
   "createdAt": "2026-12-24T14:19:05.807Z"
