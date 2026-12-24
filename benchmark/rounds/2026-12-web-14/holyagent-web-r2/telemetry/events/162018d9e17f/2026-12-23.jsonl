@@ -1,0 +1,17 @@
+{"at":"2026-12-23T22:48:42.121Z","command":"hook session-start","ms":173,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T22:48:42.264Z","command":"hook root-rules","ms":36.7,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T22:48:45.838Z","command":"hook destructive-git","ms":53,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T22:48:51.448Z","command":"hook destructive-git","ms":52.4,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T22:48:51.450Z","command":"hook destructive-git","ms":55.4,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T22:48:53.282Z","command":"hook destructive-git","ms":50.9,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T22:48:53.289Z","command":"hook destructive-git","ms":58.7,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T22:56:11.869Z","command":"hook destructive-git","ms":65,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T22:56:11.874Z","command":"hook destructive-git","ms":70.5,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T23:01:59.247Z","command":"hook destructive-git","ms":50.2,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T23:01:59.247Z","command":"hook destructive-git","ms":51.4,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T23:05:24.369Z","command":"hook destructive-git","ms":47.6,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T23:08:08.433Z","command":"hook destructive-git","ms":53.1,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T23:23:35.750Z","command":"hook session-start","ms":210.1,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T23:37:03.049Z","command":"hook destructive-git","ms":52.6,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
+{"at":"2026-12-23T23:38:07.053Z","command":"vcs commit","ms":148.2,"exit":3,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f","error":"AgentIdentity"}
+{"at":"2026-12-23T23:38:18.503Z","command":"hook stop-reminder","ms":132.1,"exit":0,"version":"0.5.1","harness":"claude","os":"linux","machine":"162018d9e17f"}
