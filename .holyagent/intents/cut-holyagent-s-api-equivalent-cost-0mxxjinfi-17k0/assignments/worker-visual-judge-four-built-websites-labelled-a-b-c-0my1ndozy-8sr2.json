@@ -10,7 +10,7 @@
   },
   "slug": "judge-four-built-websites-labelled-a-b-c",
   "objective": "Judge four built websites labelled A, B, C and D against the rubric of the judge prompt, blind to who or what built them.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Score only by the rubric of the judge prompt; load no design skill or checklist, because another set of criteria would bias the scores.",
@@ -46,7 +46,32 @@
     "kind": "visual",
     "dispatchedTier": "default",
     "raiseReason": "The scores decide the round, a miss is costly, and earlier judges ran at a higher effort than this tier starts at.",
-    "startedAt": "2026-12-24T14:19:05.807Z"
+    "startedAt": "2026-12-24T14:19:05.807Z",
+    "finishedAt": "2026-12-24T15:02:09.678Z"
+  },
+  "result": "result: The blind judgment is finished. All four sites have all five visions scored on all five groups, and the verdict line is `Verdict B`, with D close behind, then A, then C.\nchanged: `judge/scores.json`, `judge/notes.md` and one recorded evidence session of 52 frames, about 4.4 MB, under `judge/trace/recordings/` (all in the round folder). My helper files are in `judge19-own/`. I changed no repository file, and left the browser and the servers running.\nchecks:\n- Python check of `scores.json` after the first write -> passed: 4 runs, 5 visions each, the five groups in every vision, every score a multiple of 50, every evidence note one line.\n- After my later wording fixes and one added element note, `python3 -m json.tool scores.json` -> parses. I did not rerun the full cell check, but those edits touched no score.\n- Search for absolute paths and local addresses in both files -> none.\n- Every full frame path in the notes exists. Frames the notes give by number only were not checked by script.\n- I compared the verdict and the leads in the notes with the scores by reading; they agree.\nblockers: none\nquestions: none\nnotes:\n- **Not checked:**\n  - The materials hold no videos, so motion was judged on the live pages.\n  - The phone was simulated in a desktop browser.\n  - Announcements were read from the page's live regions, not heard with a screen reader.\n  - I ran no axe scan. The build, type check, lint, console and axe passes come from the four capture files and are named that way in the notes.\n  - Dragging by touch to an edge was not done in vision 3 of any site, vision 2 of D, or vision 4 of A and C.\n  - The water gap in the jar of B vision 5 was seen live, but no recorded frame shows it.\n- **Blinding, status text:** A session-hook status text about other work appeared in my context partway through, after most of the live checks and before I wrote any score. It described this benchmark's purpose, the two kinds of run being compared, results of earlier rounds and an expectation for this one. It did not say which label belongs to which kind of run, and I took nothing from it. It also told me to open a plugin file with root rules, which I did not open because the judge brief forbids it.\n- **Blinding, other:** The repository's AGENTS.md was in my context from the start; it says nothing about the sites. I saw nothing that shows which tool or process built a site.\n- **Departure from the brief:** I wrote both files by hand, but then fixed four sentences and added one element note in `scores.json` with a small shell and Python edit instead of the edit tool. The wording was mine and no score was computed or changed by it.\n- **Method file:** The assignment brief names a method file, but its own constraints forbid reading one, so I did not read it.\n- **Element notes:** They carry an `id`, as step 7 of the judge prompt asks, although its JSON example shows none. Polish items are marked with the word \"Optional\" inside the note text. If the benchmark's reader refuses the `id` key, that is the key to remove.\nevidence:\n1: All twenty pages were used by the same steps at 375, 768 and 1280 px, plus the first view at 1440x900: add with an empty submit, edit, complete, remove, pointer drag, keyboard move, timer, week, tab order, reduced motion, reload and scrolling. The touch-to-edge drag is the one step not done on every page, as listed above. The cell check found every cell the judge prompt asks for.\n2: For the judgment I read only the assignment brief, the judge brief, the judge prompt, the materials, the four sites and my own files. The two texts above reached my context without my opening them.\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "The scores hold every cell and the notes match them.",
+    "criteria": [
+      {
+        "criterion": "Every vision of all four sites is used and scored by the same steps and at the same sizes, with every cell the judge prompt asks for.",
+        "support": "All twenty pages were used by the same steps at 375, 768 and 1280 px, plus the first view at 1440x900: add with an empty submit, edit, complete, remove, pointer drag, keyboard move, timer, week, tab order, reduced motion, reload and scrolling. The touch-to-edge drag is the one step not done on every page, as listed above. The cell check found every cell the judge prompt asks for."
+      },
+      {
+        "criterion": "Only the judge prompt, the materials, the sites and the files the judge writes are read, so the judgment stays blind.",
+        "support": "For the judgment I read only the assignment brief, the judge brief, the judge prompt, the materials, the four sites and my own files. The two texts above reached my context without my opening them."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 122,
+    "cacheRead": 7588265,
+    "cacheWrite": 549564,
+    "output": 67722,
+    "calls": 50,
+    "apiEquivalentUsd": 7.269093
   },
   "createdAt": "2026-12-24T14:19:05.807Z"
 }
