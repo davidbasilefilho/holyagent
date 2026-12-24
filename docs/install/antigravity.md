@@ -27,7 +27,7 @@ Any conversation is told to read the root's rules first. `agy --agent holyagent`
 
 ## Models
 
-Pick **Gemini Neon** for the conversation: `agy --agent holyagent --model gemini-4-neon`, or `/model` inside it. The specialists choose for themselves, Gemini Helium for most work and Gemini Neon for the heavy kind ([how](../../packages/integrations/agy/README.md#models)). On a plan without Neon, everything runs on Helium.
+Pick **Gemini Neon** for the conversation: `agy --agent holyagent --model gemini-4-neon`, or `/model` inside it. The specialists choose for themselves, Gemini Helium for most work and Gemini Neon for the heavy kind ([how](../../packages/integrations/agy/README.md#models)). On a plan without Neon, everything runs on Helium. Google keeps Gemini Carbon for work of many hours and for a problem Neon is stuck on: pick it with `/model` when that happens, and the specialists stay as they are.
 
 **In T3 Code**, add `--t3-code true` to the setup command, because each account there has a folder of its own ([T3 Code](../guide/t3-code.md)).
 

@@ -140,6 +140,20 @@ describe("the Antigravity plugin", () => {
     expect(rest?.path).toBe("skills/x/references/continued.md")
     expect(rest?.content.startsWith("## Two\n")).toBe(true)
   })
+
+  test("fits every file in one read and the names and descriptions in half of what agy shares out", () => {
+    const pages = files.filter(({ path }) => path.endsWith(".md"))
+    const long = pages.filter(
+      ({ content }) => Buffer.byteLength(content) > 46_080 || content.split("\n").length > 800,
+    )
+    expect(long.map(({ path }) => path)).toEqual([])
+    const listed = pages.filter(({ path }) => /^agents\/|\/SKILL\.md$/.test(path))
+    const letters = listed.map(
+      ({ path, content }) => path.length + (/^description:.*$/m.exec(content)?.[0].length ?? 0),
+    )
+    // About four letters a token, of the 20,000 tokens the user's own skills and tools share.
+    expect(letters.reduce((sum, count) => sum + count, 0) / 4).toBeLessThan(10_000)
+  })
 })
 
 describe("the start of an agy conversation", () => {

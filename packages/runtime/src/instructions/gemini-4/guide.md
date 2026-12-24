@@ -4,13 +4,18 @@ Translate the shared `requirements/` into this family's instructions. This set a
 
 ## Google sources
 
-- G1: [Prompt design strategies](https://ai.google.dev/gemini-api/docs/prompting-strategies), "Gemini 3" (its thinking section names the Gemini 4 series too) and "Agentic workflows", whose system instruction template Google evaluated on agentic benchmarks. Google publishes no page on prompting for Gemini 4 alone.
+- G1: [Prompt design strategies](https://ai.google.dev/gemini-api/docs/prompting-strategies), "Gemini 3" (its thinking section names the Gemini 4 series too) and "Agentic workflows", whose system instruction template Google evaluated on agentic benchmarks. It is the page Google's other guides send a reader to; none covers prompting for Gemini 4 alone.
 - G2: [Gemini Carbon developer guide](https://aistudio.google.com/learn/gemini-4-carbon-developer-guide), "5 practical tips for building with Gemini Carbon".
 - G3: [What's new in Gemini Neon](https://aistudio.google.com/docs/whats-new-gemini-4-neon.md), thinking levels and the migration checklist.
 - G4: [Developer's guide to Gemini Neon](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-4-neon), "Thinking levels" and "Parameters, function calling, and chat validation".
 - G5: [Developer's guide to Gemini Helium](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-helium), "Use cases", "Thinking levels, thought summaries, and thought signatures" and "Function calling rules".
 - G6: [Engineer prompts for agents](https://docs.cloud.google.com/gemini/docs/discover/engineer-agentic-prompts), for Gemini in general: its examples run Gemini 2.5 and its thinking section stops at Gemini 3.
+- G7: [Choosing a model](https://aistudio.google.com/docs/choosing-a-model), "When to choose each model" and "Pair models in multi-step workflows".
+- G8: [What's new in Gemini Helium](https://aistudio.google.com/docs/whats-new-gemini-helium), the migration notes.
 - H1: [Antigravity CLI plugins, subagents and hooks](https://antigravity.google/docs/cli/plugins), read with `agy` 1.6.4, whose tool declarations give the tool names in this text.
+- H2: [Prompting and instructions](https://antigravity.google/docs/learn/prompting), Google's prompting page for coding agents, with the [CLI best practices](https://antigravity.google/docs/cli/best-practices).
+- H3: [Verification and guardrails](https://antigravity.google/docs/learn/verification-and-guardrails), "Failure modes unit tests miss" and "Catch hallucinations before they ship".
+- H4: [Skills](https://antigravity.google/docs/skills) and [Rules](https://antigravity.google/docs/rules), "Size limits and token budgets".
 
 ## Writing prompts
 
@@ -25,12 +30,18 @@ Translate the shared `requirements/` into this family's instructions. This set a
 9. **Give a check to iterate against** (G2, "Give the model a way to verify its work"). A specialist sets a pass or fail signal and its baseline before the first change.
 10. **Let it run to completion** (G2, "Align on intent before long runs"). The goal is agreed first, then the work continues to the target and pauses only for a step the approval rules reserve.
 11. **Put no loose text before a call** (G4 and G5, their function calling rules). Both pages ask for no commentary right before a tool call, so `root/delegating.md` and `specialist/working.md` say to make the call alone. Paragraphs are separated by a blank line, as they ask too.
-12. **Ask for plain report lines, never raw JSON** (G5, "Function calling rules"). Prompting for raw JSON can give an empty answer or a broken call; the specialist's report is lines of text.
+12. **Ask for plain report lines, never raw JSON** (G5, "Function calling rules", and G8). Prompting for raw JSON can give an empty answer or a broken call; the specialist's report is lines of text.
 13. **Give the brief all it needs** (G5, "Thinking levels, thought summaries, and thought signatures"). What one model reasoned does not reach another, so a brief from Neon to a Helium specialist states the facts and decisions it depends on.
+14. **Name four things in a brief** (H2, "Four parts of an effective prompt"): the goal, the files in scope, the limits and a check to run. H2 traces edits to unrelated files to a brief that never said what to leave alone, so `root/dispatch.md` asks for that line too.
+15. **Ground an API in the project** (H2, "Prompt failure modes", and H3). A guessed flag or signature is a failure Google names for these models, and a mocked test does not catch it. `specialist/working.md` sends the writer to the manifest, the installed source or the documentation. H3's other two habits, keeping tests honest and looking at what renders, are already rules of the inherited text.
 
 ## Models by role
 
-The maintainer decided it: Neon for the root and the heavy roles (`model: pro`), Helium for the light and default ones (`model: flash`). Google says the same: run Helium as a worker under Neon for long or complex work, and keep complex architecture, deep research and intricate debugging on Neon (G5, "Use cases"). Both think at high by default (G4, G5), which is what `agy` 1.6.4 asks for a specialist. HolyAgent's routing evidence holds no Gemini row yet, so this is a choice and not a measurement. The root stays on the model the user picked, and the guide recommends Neon.
+The maintainer decided it: Neon for the root and the heavy roles (`model: pro`), Helium for the light and default ones (`model: flash`). Google says the same: run Helium as a worker under Neon for long or complex work, and keep complex architecture, deep research and intricate debugging on Neon (G5, "Use cases"). G7 gives the same pairing. Both think at high by default (G4, G5), which is what `agy` 1.6.4 asks for a specialist. HolyAgent's routing evidence holds no Gemini row yet, so this is a choice and not a measurement. The root stays on the model the user picked, and the guide recommends Neon. G7 keeps Carbon for work of many hours and for a problem Neon is stuck on. An agent file cannot name it, so only the user can choose it, for the root.
+
+## Limits of the host
+
+`agy` returns at most 800 lines or 46,080 bytes of a file per read, and cuts a preloaded skill body at 24,000 bytes. The names and descriptions of skills, agents and connected tools share 20,000 tokens, and past that the largest lose their description (H4). The plugin uses about a quarter of it, and `packages/integrations/agy/tests/plugin.test.ts` holds both the file sizes and that share.
 
 ## Claude models in agy
 

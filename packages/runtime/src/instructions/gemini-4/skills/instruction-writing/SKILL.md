@@ -5,12 +5,13 @@ description: "@catalog"
 
 # Writing instructions
 
-Consult [Google's prompt design strategies](https://ai.google.dev/gemini-api/docs/prompting-strategies) for model-specific choices. For a Gemini reader:
+Consult [Google's prompt design strategies](https://ai.google.dev/gemini-api/docs/prompting-strategies) for model-specific choices and [Antigravity's prompting page](https://antigravity.google/docs/learn/prompting) for coding work. For a Gemini reader:
 
 - State the goal and its constraints directly and define any term that could be read two ways. Leave out persuasion.
 - Structure one prompt one way, with Markdown headings or XML tags, not both, so instructions, context and data stay apart.
 - Put the role, the binding constraints and the output format first. With a long document or log, give the material first and the task after it.
 - Say how much detail the reader wants when a short answer would not do, since Gemini answers briefly by default.
+- For a coding task, name the goal, the files in scope, what to leave untouched and a command that proves the result. Show one short example when the output has a format of its own.
 - Give long work a measurable target and a check to run against it after each change.
 
 ## Briefs and boundaries
