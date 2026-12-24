@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Merged since web-11: #467 to #480 (Annotate, the maintainer's web-11 notes as rules, rubric web-v7, one sheet of captures, shared design rules, notes that follow the design, rounds picked with Ctrl and Shift). Open: #481 (help and site texts). Round 2026-12-web-12 (HolyAgent a50fe0b24) ran: $11.19 a run against $10.60; it is being judged blind, then it is recorded with web-11 deprecated. Round 2026-12-web-13 (HolyAgent 0cbeac9c3, the first with the capture sheet) is running. Next: judge and record both; carry the capture sheet to the other families only if it lowers cost without lowering the score. Waiting on the maintainer: CLI renames (--project, --scope and --clone; intent update and assignment edit; --user-answer and --user-request; the two meanings of drop), the packages/designbench folder name, whether the user-busy skill goes, and where to compare the old and new council.",
+  "status": "Merged: #467 to #489. Rounds 12 to 14 are recorded and live; HolyAgent leads each (785 against 683, 794 against 723, 798 against 657) and costs more ($11.19, $11.24 and $12.43 against $10.60). Round 2026-12-web-15 (HolyAgent 03218fe5f, the first with the shipped capture script and without dev-server for direct web work) is running. Next: judge it blind, record it with web-14 deprecated, then carry the script to the other families if it lowers cost without lowering the score. Waiting on the maintainer: CLI renames (--project, --scope and --clone; intent update and assignment edit; --user-answer and --user-request; the two meanings of drop), the packages/designbench folder name, and where to compare the old and new council.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
