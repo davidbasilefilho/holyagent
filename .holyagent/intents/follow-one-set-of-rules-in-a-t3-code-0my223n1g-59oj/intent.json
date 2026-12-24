@@ -1,0 +1,34 @@
+{
+  "id": "intent-0my223n1g-59oj",
+  "slug": "follow-one-set-of-rules-in-a-t3-code",
+  "objective": "Follow one set of rules in a T3 Code thread in Claude Code, Codex and agy, and offer T3 Code's settings as a choice",
+  "requirements": [],
+  "revision": 1,
+  "state": "Open",
+  "ship": "future",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "One table in the docs shows each T3 rule and how Claude Code, Codex, agy and Pi apply it",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "Setup offers the T3 settings, writes only the ones chosen and can undo them",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "Nothing of this work reaches dev before 0.5.1 is on main",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 3,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-24T21:11:10.948Z"
+}
