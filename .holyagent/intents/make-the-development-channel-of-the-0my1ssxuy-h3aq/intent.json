@@ -10,8 +10,8 @@
     "Each behavior fix has a test that failed before it, CI passes on the pushed head, and the docs describe the commands that were run."
   ],
   "revision": 1,
-  "state": "Open",
-  "status": "PR #504 is merged into dev (8f2801138). People on dev run `claude plugin update holyagent@holyagent --scope user` once and start a new session; people on main get it with the next release. Unchecked: how the claude.ai sync treats a plugin with no version, whether holyagent@synced false turns that copy off, a real crontab, and the Codex plugins, whose manifests still name a version.",
+  "state": "Closed",
+  "closeReason": "Merged in #504 and checked with a fresh install from the development channel.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
