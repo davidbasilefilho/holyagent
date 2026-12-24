@@ -215,6 +215,8 @@ describe("the fresh workspace", () => {
       expect(log.trim()).toBe("Tide web starter")
       const status = await Bun.$`git status --porcelain`.cwd(workspace).quiet().text()
       expect(status.trim()).toBe("")
+      const identity = await Bun.$`git config --local user.name`.cwd(workspace).quiet().text()
+      expect(identity.trim()).toBe("benchmark")
     })
   })
 
