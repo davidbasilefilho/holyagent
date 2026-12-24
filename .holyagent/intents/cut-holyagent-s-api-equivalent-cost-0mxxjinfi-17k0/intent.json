@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "The maintainer decided (2026-12-24): rounds stop at web-21; the maintainer grades it, what the grades ask for is fixed, and 0.5.1 is released after that with no new round (ask for the final ok on the release PR). For 0.5.1 too: one name per thing in the CLI (--scope, update, --user-answer, one meaning of drop; the old name is refused with a hint) and packages/designbench becomes packages/designbench-app. The old against new council comparison is not done: no accounts that can run it. web-21 r1 cost 13.02 dollars; r2 is running, then the blind judge.",
+  "status": "Decided by the maintainer (2026-12-24): rounds stop at web-21; the maintainer grades it, what the grades ask for is fixed, and 0.5.1 is released after that with no new round (final ok asked on the release PR). The old against new council comparison is not done: no accounts that can run it. PR #507 (packages/designbench-app) is merged and live; PR #508 (one name per CLI option) waits for CI. web-21 r1 cost 13.02 dollars; r2 is running, then the blind judge, then record it (web-20 deprecated).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
