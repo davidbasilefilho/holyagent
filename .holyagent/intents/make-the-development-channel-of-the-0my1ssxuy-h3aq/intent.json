@@ -1,0 +1,40 @@
+{
+  "id": "intent-0my1ssxuy-h3aq",
+  "slug": "make-the-development-channel-of-the",
+  "objective": "Make the development channel of the Claude Code plugin deliver its updates: an update installs the new files, an install behind its channel is reported, the telemetry job survives a Bun upgrade, and the guide gives commands that work.",
+  "requirements": [
+    "Verify the reported problems, look for related ones, then fix what is confirmed; list suspected ones with what would settle each.",
+    "Branch from dev and take the work to pull requests against dev that are ready to merge. Do not merge them: David has not approved a merge.",
+    "Use a temporary CLAUDE_CONFIG_DIR for install and update experiments and keep the real crontab unchanged; test the job through the injected scheduler.",
+    "Leave the designbench rounds, the design skills content and the Pi integration alone unless a fix has to touch them.",
+    "Each behavior fix has a test that failed before it, CI passes on the pushed head, and the docs describe the commands that were run."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "0.5.1",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "In a temporary config, a plugin installed from a pushed work branch gets a changed file after the documented update commands.",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "An install behind its channel is reported by the doctor or at session start, and an up-to-date one is not.",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "A stable install on main still updates correctly.",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 3,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-24T16:50:55.211Z"
+}
