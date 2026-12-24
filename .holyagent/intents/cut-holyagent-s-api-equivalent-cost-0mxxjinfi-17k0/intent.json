@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "web-21, the last round before 0.5.1: HolyAgent 809 against 677, at 11.68 against 10.60 dollars a run, so the score goal is met and the cost goal is not. PR #509 records it and waits for CI. Next: the maintainer grades it on designbench, what the grades ask for is fixed with no new round, then the release PR (final ok asked there). The old against new council comparison is not done: no accounts that can run it.",
+  "status": "Round web-21 is merged (#509) and live: HolyAgent 809 against 677, at 11.68 against 10.60 dollars a run, so the score goal is met and the cost goal is not. #510 is merged: work is recorded before its first commit. Running: the behavior suite with the root at high and at medium effort; the maintainer then picks the effort, and nothing about it has changed yet. Next: the maintainer grades web-21 on designbench, what the grades ask for is fixed with no new round, then the release PR (final ok asked there). The old against new council comparison is not done: no accounts to run it.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
