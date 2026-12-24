@@ -249,7 +249,11 @@ export const undoAgy = Effect.fn("undoAgy")(function* (env: Env, dryRun: boolean
     if (!dryRun) {
       yield* Effect.forEach(plan.drop, (path) => remove(target, path))
       yield* io(target.folder, () => rm(join(target.folder, AGY_RECEIPT), { force: true }))
-      yield* Effect.tryPromise(() => rmdir(target.folder)).pipe(Effect.ignore)
+      // The folder of plugins goes too when no other plugin is in it.
+      yield* Effect.tryPromise(() => rmdir(target.folder)).pipe(
+        Effect.andThen(Effect.tryPromise(() => rmdir(dirname(target.folder)))),
+        Effect.ignore,
+      )
     }
     lines.push(
       skipped(

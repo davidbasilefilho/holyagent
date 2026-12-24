@@ -26,7 +26,7 @@ Antigravity runs commands in a sandbox that hides your home folder, where `holya
 { "permissions": { "allow": ["command(holyagent-cli)"] } }
 ```
 
-Setup prints this rule and never writes it, because what an agent may run without asking is your decision. Without a terminal to ask you in (`agy -p`), Antigravity refuses the command until the rule is there.
+Setup prints this rule and never writes it, because what an agent may run without asking is your decision. In `agy`'s automatic mode, the default, a model reviews each command instead of asking you: without the rule, one call of `holyagent-cli` failed in the sandbox and its second try outside was allowed. The rule avoids both steps. A specialist also gets its brief through this command.
 
 ### In T3 Code
 
@@ -34,8 +34,8 @@ T3 Code gives each Antigravity account a folder of its own, which `~/.gemini` do
 
 ## How a session gets the rules
 
-1. The plugin's `SessionStart` hook runs `holyagent-cli hook agy-session-start`. Its text sends the main conversation to `agents/holyagent.md`, which `agy` can read without asking. A specialist gets the same text, whose first words tell it to skip that part.
-2. In a T3 Code thread, the hook adds the T3 Code rules. It knows a thread by `T3_ACP_MCP_ENDPOINT` and `T3CODE_THREAD_ID` together, because a terminal opened in T3 Code has only the second.
+1. The plugin's `SessionStart` hook runs `holyagent-cli hook agy-session-start`. In a terminal, its text sends the main conversation to `agents/holyagent.md`, which `agy` can read without asking. A specialist gets nothing from the hook, because its own file holds its rules.
+2. In a T3 Code thread, the hook gives the root's rules themselves, with the T3 Code rules after them. T3 Code starts `agy` with no agent, and Gemini did not open the file when a thread began with a simple question. The hook knows a thread by `T3_ACP_MCP_ENDPOINT` and `T3CODE_THREAD_ID` together, because a terminal opened in T3 Code has only the second.
 3. `agy --agent holyagent` starts the root directly, with its text as the system prompt.
 
 The root file has to fit one read of `agy` (46,080 bytes), and a skill has to fit the 24,000 bytes it loads. `holyagent-cli telemetry context` shows the first. Setup moves the end of a longer skill to `references/continued.md`, and the skill says to read it.
@@ -45,10 +45,12 @@ The root file has to fit one read of `agy` (46,080 bytes), and a skill has to fi
 | Who                                                                  | Model         | How                                                   |
 | -------------------------------------------------------------------- | ------------- | ----------------------------------------------------- |
 | The root                                                             | Gemini Neon   | You pick it: `agy --model gemini-4-neon`, or `/model` |
-| The specialists                                                      | Gemini Helium | `model: flash` in the agent file                      |
-| The security reviewer, and the `-heavy` copy of any other specialist | Gemini Neon   | `model: pro` in the agent file                        |
+| The specialists                                                      | Gemini Helium | `model: pro` in the agent file                        |
+| The security reviewer, and the `-heavy` copy of any other specialist | The root's    | `model: inherit` in the agent file                    |
 
-The root picks the `-heavy` copy for open-ended work, such as a performance target with no known approach. An agent file takes only `inherit`, `flash` or `pro`, not the name of a model. In `agy` 1.6.4 they reached Helium and Neon, and `pro` ran on Helium where Neon was not on offer. `agy` gives no way to set the effort of a specialist.
+The root picks the `-heavy` copy for open-ended work, such as a performance target with no known approach. `agy` gives no way to set the effort of a specialist.
+
+An agent file takes only `inherit`, `flash` or `pro`, not the name of a model, and Google decides what the last two run. On a signed-in account in December 2026, `pro` ran Gemini Helium at extra high effort and `flash` ran Gemini Hydrogen at high. That is why the specialists use `pro`, and why heavy work takes the root's model: no name reached Neon. Google can change this without an update of `agy`. Without an account, against a stand-in for the model, `flash` ran Helium and `pro` Neon.
 
 ## What is missing compared with Claude Code
 
@@ -72,10 +74,17 @@ With `agy` 1.6.4 on Linux, in temporary folders, with a scripted stand-in for th
 - the plugin loads, with 15 skills, 36 agents and the hook, and `agy plugin validate --strict` passes;
 - the hook's text reaches the conversation, and the root file is read whole in one call;
 - one Assignment ran from `assignment dispatch`, through `invoke_subagent` and `assignment record`, to an accepted `assignment close`;
-- `flash` and `pro` reach the models above, whatever the root runs on, and the `Model` of a launch changes nothing;
-- the T3 Code rules reach a conversation started the way T3 Code starts one, and no other.
+- a specialist gets its brief with `holyagent-cli assignment brief` under `agy -p`, with the rule above;
+- `inherit` runs a specialist on the root's model, and the `Model` of a launch changes nothing;
+- in a conversation started the way T3 Code starts one, the root's rules and the T3 Code rules arrive whole, and a specialist gets neither.
 
-**Not checked:** how a real Gemini model follows the text, because that needs a signed-in account, which models an account gives `flash` and `pro`, and a thread in the T3 Code app with this plugin.
+With `agy` 1.6.4 on Linux, signed in to a Google account, before the last three points above changed:
+
+- in a terminal, Gemini Neon read the root file before it answered, 4 times of 4;
+- in a thread of the T3 Code app, a full Intent and Assignment ran on Neon, and the T3 Code rules arrived only there;
+- setup, a second run, doctor and undo worked.
+
+**Not checked:** those three points with a real model, the interactive screen of `agy`, the other permission modes of T3 Code, a pull request from a thread, the `-heavy` copies on real work, Claude models in `agy`, and macOS and Windows.
 
 ## Build
 

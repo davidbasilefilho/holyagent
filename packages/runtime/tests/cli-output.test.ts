@@ -132,6 +132,35 @@ test("the agent program emits one TOON document for help, version, errors and a 
   expect(dispatched.stdout).not.toContain("\nprompt:\n")
 }, 60_000)
 
+test("a specialist of agy gets its brief from the CLI, as text", async () => {
+  root = await fixture("holyagent-agy-brief-")
+  const cli = (...argv: string[]) =>
+    Effect.runPromise(
+      run(
+        argv,
+        {
+          cwd: root,
+          env: { HOLYAGENT_HOST: "agy", HOME: root },
+          stdin: Effect.die("agent command must not read stdin"),
+        },
+        "agent",
+      ),
+    )
+  await cli("intent", "create", "--objective", "One brief")
+  const draft = ["--role-task", "Reviewer.code", "--objective", "Read the brief"]
+  const criterion = ["--criterion", "blocking:behavior:Read the output"]
+  const { id, prompt } = decode(
+    (await cli("assignment", "dispatch", ...draft, ...criterion)).stdout,
+  ) as { id: string; prompt: string }
+  expect(prompt).toContain(`\`holyagent-cli assignment brief ${id}\``)
+  expect(prompt).not.toContain(".git")
+  const brief = await cli("assignment", "brief", id)
+  expect(brief.code).toBe(0)
+  expect(brief.stdout).toStartWith("Role: Reviewer.code")
+  expect(brief.stdout).toContain("\nObjective: Read the brief\n")
+  expect((await cli("assignment", "brief", "assignment-none")).code).not.toBe(0)
+}, 60_000)
+
 test("the installed Pi runtime keeps Claude authorship out even with inherited Claude variables", async () => {
   root = await fixture("holyagent-pi-agent-host-")
   const git = (args: string[]) => Bun.spawnSync(["git", ...args], { cwd: root }).exitCode

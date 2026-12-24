@@ -47,7 +47,7 @@ import {
 } from "../routing/selection.ts"
 import { readThreadAffinity, recordThreadRun } from "../state/affinity.ts"
 import { activeCooldowns } from "../state/cooldowns.ts"
-import { commitFile, io } from "../state/files.ts"
+import { commitFile, io, readText } from "../state/files.ts"
 import { pendingLaunches } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { workTreeKey } from "../state/local.ts"
@@ -757,6 +757,19 @@ export const show = (context: Context, input: typeof schemas.show.Encoded) =>
     const request = yield* decode(schemas.show, input)
     return yield* withState(context, "assignment.show", "ifPresent", ({ directory, read }) =>
       read(directory).pipe(Effect.flatMap(({ project }) => findAssignment(project, request.id))),
+    )
+  })
+
+/** Reads the brief a dispatch wrote for one Assignment; undefined when this clone holds none. */
+export const brief = (context: Context, input: typeof schemas.show.Encoded) =>
+  Effect.gen(function* () {
+    const request = yield* decode(schemas.show, input)
+    return yield* withState(context, "assignment.show", "ifPresent", ({ root, directory, read }) =>
+      Effect.gen(function* () {
+        const { project } = yield* read(directory)
+        const { id } = yield* findAssignment(project, request.id)
+        return yield* readText(yield* artifactFile(context, root, directory, "briefs", id))
+      }),
     )
   })
 

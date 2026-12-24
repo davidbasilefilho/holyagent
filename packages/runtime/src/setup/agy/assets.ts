@@ -35,15 +35,17 @@ const ROOT = [
 ]
 
 /**
- * The model of each tier, by the only names an agent file may hold: in `agy` 1.6.4 `flash` runs
- * Gemini Helium and `pro` Gemini Neon, or Helium where the account has no Neon. The maintainer
- * chose Neon for the root and heavy work and Helium for the rest. `agy` ignores the `Model` of a
- * launch when the file is a custom agent's, so the file is the one place to choose.
+ * The model of each tier. The maintainer chose Neon for the root and heavy work and Helium for the
+ * rest, but an agent file takes only `inherit`, `flash` or `pro`, and Google's server decides what
+ * the last two run. On a signed-in account in December 2026 (`agy` 1.6.4) `flash` was Hydrogen at
+ * high and `pro` Helium at xhigh, so `pro` is the name that reaches Helium, and `inherit` the one
+ * that keeps heavy work on the root's Neon. `agy` ignores the `Model` of a launch when the file is
+ * a custom agent's, so the file is the one place to choose.
  */
 const TIER_MODEL = {
-  light: "flash",
-  default: "flash",
-  heavy: "pro",
+  light: "pro",
+  default: "pro",
+  heavy: "inherit",
 } as const satisfies Readonly<Record<Tier, string>>
 
 const agent = (
@@ -73,7 +75,7 @@ const agent = (
 const specialist = (route: Route, tier: Tier, suffix = ""): AgyAsset =>
   agent(
     `${AGY_PLUGIN}-${route.agent}${suffix}`,
-    `HolyAgent ${route.agent} specialist${suffix === "" ? "" : " on the stronger model, for open-ended work"}. Launch it with the brief that holyagent-cli assignment dispatch prints.`,
+    `HolyAgent ${route.agent} specialist${suffix === "" ? "" : " on the root's model, for open-ended work"}. Launch it with the brief that holyagent-cli assignment dispatch prints.`,
     "specialist",
     TIER_MODEL[tier],
     route.mutability === "ScopedWrite" ? WRITER : READER,

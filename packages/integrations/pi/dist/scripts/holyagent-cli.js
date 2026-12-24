@@ -1435,7 +1435,7 @@ var init_Order = __esm(() => {
   mapInput = /* @__PURE__ */ dual(2, (self, f) => make2((b1, b2) => self(f(b1), f(b2))));
 });
 
-var none2 = () => none, some2, isNone2, isSome2, getOrElse, orElse, fromNullishOr = (a) => a == null ? none2() : some2(a), getOrUndefined, toArray = (self) => isNone2(self) ? [] : [self.value];
+var none2 = () => none, some2, isNone2, isSome2, getOrElse, orElse, fromNullishOr = (a) => a == null ? none2() : some2(a), getOrUndefined, toArray = (self) => isNone2(self) ? [] : [self.value], exists;
 var init_Option = __esm(() => {
   init_Function();
   init_option();
@@ -1445,6 +1445,7 @@ var init_Option = __esm(() => {
   getOrElse = /* @__PURE__ */ dual(2, (self, onNone) => isNone2(self) ? onNone() : self.value);
   orElse = /* @__PURE__ */ dual(2, (self, that) => isNone2(self) ? that() : self);
   getOrUndefined = /* @__PURE__ */ getOrElse(constUndefined);
+  exists = /* @__PURE__ */ dual(2, (self, refinement) => isNone2(self) ? false : refinement(self.value));
 });
 
 var ServiceTypeId = "~effect/Context/Service", Service = function() {
@@ -11043,7 +11044,7 @@ var init_errors = __esm(() => {
 
 import { lstat as lstat2, readFile as readFile2 } from "fs/promises";
 var io = (path, run) => tryPromise2({ try: run, catch: (cause) => new StateIo({ path, cause }) }), hasCode = (cause, code) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === code, readText = (path) => io(path, () => readFile2(path, "utf8")).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(undefined))), strict, readJson = (schema, path) => readText(path).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(schema), strict)(text).pipe(mapError2((error) => new CorruptRecord({ path, reason: error.message }))))), encodeJson = (schema, value) => encodeEffect(schema)(value).pipe(map5((encoded) => `${JSON.stringify(encoded, null, 2)}
-`)), commitFile = (path, content) => writeFileAtomic(path, content, { suffix: ".tmp" }).pipe(mapError2(({ cause }) => new StateIo({ path, cause }))), exists = (path) => io(path, () => lstat2(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+`)), commitFile = (path, content) => writeFileAtomic(path, content, { suffix: ".tmp" }).pipe(mapError2(({ cause }) => new StateIo({ path, cause }))), exists2 = (path) => io(path, () => lstat2(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 var init_files = __esm(() => {
   init_dist();
   init_atomic_file();
@@ -13069,10 +13070,11 @@ var init_host = __esm(() => {
     workflowsUnavailable: "agy's run_workflow takes no HolyAgent Assignment",
     agentTool: "invoke_subagent",
     readTool: "read_file",
+    briefStep: (id) => `Run \`holyagent-cli assignment brief ${id}\` with run_command and BypassSandbox true, and follow what it prints as your full task.`,
     confirmGone: "manage_subagents or transcript",
     recordNote: "agy records no agent by hook: the root records each agent, with the conversationId invoke_subagent returns",
     agentIdNote: "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
-    launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name for the stronger model"
+    launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name to run it on the root's own model"
   };
   WORDS = {
     claude: CLAUDE_WORDS,
@@ -19172,7 +19174,7 @@ var init_links = __esm(() => {
 import { mkdir as mkdir7, readdir as readdir9, readFile as readFile7, rename as rename7, rm as rm10, rmdir as rmdir2 } from "fs/promises";
 import { dirname as dirname8, join as join18 } from "path";
 var entriesOf = (path) => io(path, () => readdir9(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([]))), moveFile = (from, to) => gen2(function* () {
-  if (!(yield* exists(to))) {
+  if (!(yield* exists2(to))) {
     yield* io(to, () => mkdir7(dirname8(to), { recursive: true }));
     yield* io(from, () => rename7(from, to));
     return;
@@ -19185,7 +19187,7 @@ var entriesOf = (path) => io(path, () => readdir9(path, { withFileTypes: true })
     });
   yield* io(from, () => rm10(from));
 }), moveFolder = (from, to) => gen2(function* () {
-  if (!(yield* exists(to))) {
+  if (!(yield* exists2(to))) {
     yield* io(to, () => mkdir7(dirname8(to), { recursive: true }));
     yield* io(from, () => rename7(from, to));
     return;
@@ -21796,7 +21798,7 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
 ].join(`
 `), dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
-  `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`
+  words.briefStep?.(assignment.id) ?? `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`
 ].join(`
 `), briefText = (assignment, agent, host, firstPass, goal = [], workTree, methods) => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join(`
@@ -22152,6 +22154,13 @@ var Draft, Reference2, WorkTreeField, schemas, MissingAsset, now, servedGoal = (
 }), show = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.show, input);
   return yield* withState(context, "assignment.show", "ifPresent", ({ directory, read }) => read(directory).pipe(flatMap2(({ project }) => findAssignment(project, request.id))));
+}), brief = (context, input) => gen2(function* () {
+  const request = yield* decode4(schemas.show, input);
+  return yield* withState(context, "assignment.show", "ifPresent", ({ root, directory, read }) => gen2(function* () {
+    const { project } = yield* read(directory);
+    const { id } = yield* findAssignment(project, request.id);
+    return yield* readText(yield* artifactFile(context, root, directory, "briefs", id));
+  }));
 }), launchPending = (context, id) => withState(context, "assignment.show", "ifPresent", ({ directory }) => pendingLaunches(directory).pipe(map5((notes) => notes.some(({ note }) => note.assignmentId === id)))), list = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.list, input);
   return yield* withState(context, "assignment.list", "ifPresent", ({ directory, read }) => gen2(function* () {
@@ -30622,12 +30631,12 @@ var NothingToMigrate, MigrationRefused, MigrationUnverified, countsOf = (gathere
     else {
       if (first !== undefined)
         problems.push(`${record.kind} ${record.id} is in both ${first} and ${record.from}`);
-      if (yield* exists(record.file.path))
+      if (yield* exists2(record.file.path))
         problems.push(`${shown(record.file.path)} already exists`);
     }
   }
   for (const note of found.flatMap((gathered) => gathered.notes))
-    if (yield* exists(note.to))
+    if (yield* exists2(note.to))
       problems.push(`${shown(note.to)} already exists`);
   return problems;
 }), writeAll = (found) => gen2(function* () {
@@ -35484,7 +35493,7 @@ var init_instructions_generated = __esm(() => {
       "Run independent reads, searches and CLI calls together, dependent ones in order. Make a call with no commentary right before it; a status line the user needs is a paragraph of its own. Quote shell commands as code, without echo separators.",
       "## Dispatch",
       "Use `holyagent-cli <command>` for Intents and Assignments, with `run_command`. Read its TOON help for typed flags. The CLI runs without prompts. Where `run_command` takes `BypassSandbox`, set it to true for `holyagent-cli`, for Git and forge commands that reach a remote and for any other command that needs the network or a file outside the workspace: the sandbox hides both, so there they fail as missing.",
-      "Every Assignment goes through `assignment dispatch`; the `orchestration` skill holds its dispatch, record and close steps. In the draft, name the files the work covers, what near them must stay as it is, and a command that proves the result. Launch each specialist with one `invoke_subagent` call: the printed agent as `TypeName`, the printed prompt as `Prompt`, a short job title as `Role`, and `Workspace` left at `inherit`, so the work lands in this checkout. The agent file sets the model and `Model` changes nothing, so leave it out. The printed agent runs on the faster model. Add `-heavy` to its name for the stronger one when the work is open-ended: a bug whose cause is unknown, a design across components, deep research, a performance target with no known approach, or a retry after an attempt that fell short. `holyagent-reviewer-security` is on it already. `invoke_subagent` records nothing, so run `assignment record <id> --agent <conversationId>` with the id it returns.",
+      "Every Assignment goes through `assignment dispatch`; the `orchestration` skill holds its dispatch, record and close steps. In the draft, name the files the work covers, what near them must stay as it is, and a command that proves the result. Launch each specialist with one `invoke_subagent` call: the printed agent as `TypeName`, the printed prompt as `Prompt`, a short job title as `Role`, and `Workspace` left at `inherit`, so the work lands in this checkout. The agent file sets the model and `Model` changes nothing, so leave it out. The printed agent runs on the faster model. Add `-heavy` to its name to run it on your own model, the stronger one, when the work is open-ended: a bug whose cause is unknown, a design across components, deep research, a performance target with no known approach, or a retry after an attempt that fell short. `holyagent-reviewer-security` is on it already. `invoke_subagent` records nothing, so run `assignment record <id> --agent <conversationId>` with the id it returns.",
       "## Stopping and resuming",
       "Honor cancellation or loss of authorization promptly with `manage_subagents` (`kill`). When a new requirement conflicts, stop or redirect only the affected work, letting valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.",
       "After a resume or compaction, run `holyagent-cli reconcile` and continue from it: close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an id `manage_subagents` does not list, or no live agent in the report); never leave one Running with no live agent.",
@@ -39535,7 +39544,7 @@ var AGY_PLUGIN = "holyagent", json2 = (value) => `${JSON.stringify(value, null, 
 `
   ].join(`
 `)
-}), specialist = (route, tier, suffix = "") => agent(`${AGY_PLUGIN}-${route.agent}${suffix}`, `HolyAgent ${route.agent} specialist${suffix === "" ? "" : " on the stronger model, for open-ended work"}. Launch it with the brief that holyagent-cli assignment dispatch prints.`, "specialist", TIER_MODEL[tier], route.mutability === "ScopedWrite" ? WRITER : READER, agySpecialistInstructions(route.agent)), specialists = (route) => [
+}), specialist = (route, tier, suffix = "") => agent(`${AGY_PLUGIN}-${route.agent}${suffix}`, `HolyAgent ${route.agent} specialist${suffix === "" ? "" : " on the root's model, for open-ended work"}. Launch it with the brief that holyagent-cli assignment dispatch prints.`, "specialist", TIER_MODEL[tier], route.mutability === "ScopedWrite" ? WRITER : READER, agySpecialistInstructions(route.agent)), specialists = (route) => [
   specialist(route, route.tier),
   ...route.tier === "heavy" ? [] : [specialist(route, "heavy", AGY_HEAVY_SUFFIX)]
 ], AGY_SKILL_BYTES = 24000, REST = "references/continued.md", fitSkill = (file) => {
@@ -39600,9 +39609,9 @@ var init_assets2 = __esm(() => {
     "run_workflow"
   ];
   TIER_MODEL = {
-    light: "flash",
-    default: "flash",
-    heavy: "pro"
+    light: "pro",
+    default: "pro",
+    heavy: "inherit"
   };
 });
 
@@ -39730,7 +39739,7 @@ var init_setup2 = __esm(() => {
       if (!dryRun) {
         yield* forEach2(plan.drop, (path) => remove2(target, path));
         yield* io(target.folder, () => rm20(join63(target.folder, AGY_RECEIPT), { force: true }));
-        yield* tryPromise2(() => rmdir4(target.folder)).pipe(ignore2);
+        yield* tryPromise2(() => rmdir4(target.folder)).pipe(andThen2(tryPromise2(() => rmdir4(dirname29(target.folder)))), ignore2);
       }
       lines.push(skipped(`${target.label}: ${dryRun ? "would remove" : "removed"} ${plan.drop.length} files from ${target.folder}${dryRun ? " (dry run, nothing written)" : ""}`), ...keptLines(target, plan.kept));
     }
@@ -51633,6 +51642,15 @@ var coreCommand = (name) => (call) => gen2(function* () {
     }
     case "assignment reports":
       return yield* reports(context, { source: id }).pipe(mapError2((error) => error instanceof InvalidDraft ? new Usage({ message: error.message, hint: "Check the journal format." }) : error));
+    case "assignment brief": {
+      const text = yield* brief(context, { id });
+      if (text === undefined)
+        return yield* new Usage({
+          message: `Assignment ${id} has no brief in this clone`,
+          hint: "`assignment dispatch` writes it, and closing the Intent removes it."
+        });
+      return new Bare(text.trimEnd());
+    }
     case "assignment show": {
       const found = yield* show(context, { id });
       return full ? assignmentView(found) : {
@@ -52395,6 +52413,17 @@ var ASSIGNMENT_COMMANDS = [
     state: "peek",
     core: true,
     run: coreCommand("assignment reports")
+  },
+  {
+    path: ["assignment", "brief"],
+    hosts: ["agy"],
+    usage: "assignment brief <id>",
+    summary: "Print the brief of a dispatched Assignment, for the specialist that works on it",
+    output: "the text of the brief, as it is",
+    flags: {},
+    positionals: 1,
+    core: true,
+    run: coreCommand("assignment brief")
   },
   {
     path: ["assignment", "show"],
@@ -63380,31 +63409,47 @@ var adaptAgentInput = (path, argv) => {
 };
 
 init_dist();
+import { readFile as readFile12 } from "fs/promises";
 import { join as join77 } from "path";
-var takeover = (root) => `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, or another agent started you, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${join77(root, "agents", "holyagent.md")}\`, before any answer, search or edit. It holds your rules: read it whole, in one call, and follow it in place of this line.`;
-var agySessionContext = (env) => {
-  const root = env["PLUGIN_ROOT"];
-  const parts = [
-    ...root === undefined || root === "" ? [] : [takeover(root)],
-    ...inT3AgyThread(env) ? [t3Rules(AGY_T3_WORDS)] : []
-  ];
-  return parts.length === 0 ? undefined : parts.join(`
+var Conversation = Struct({
+  conversationId: optionalKey2(String6),
+  rootConversationId: optionalKey2(String6)
+});
+var decodeConversation = decodeUnknownOption2(fromJsonString2(Conversation));
+var isSubagent = (payload) => exists(decodeConversation(payload), ({ conversationId, rootConversationId }) => rootConversationId !== undefined && rootConversationId !== conversationId);
+var rootFile = (folder) => join77(folder, "agents", "holyagent.md");
+var takeover = (folder) => `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${rootFile(folder)}\`, before any answer, search or edit, a simple question included. It holds your rules: read it whole, in one call, and follow it in place of this line.`;
+var agySessionContext = (env, payload = "", rootText) => {
+  if (isSubagent(payload))
+    return;
+  const folder = env["PLUGIN_ROOT"] || undefined;
+  if (!inT3AgyThread(env))
+    return folder === undefined ? undefined : takeover(folder);
+  const root = rootText === undefined ? folder === undefined ? undefined : takeover(folder) : `You are the HolyAgent root in this conversation. These are your rules.
+
+${rootText}`;
+  return [root, t3Rules(AGY_T3_WORDS)].filter((part) => part !== undefined).join(`
 
 `);
 };
+var readRootText = (folder) => folder === undefined || folder === "" ? succeed6(undefined) : tryPromise2(() => readFile12(rootFile(folder), "utf8")).pipe(map5((text) => text.replace(/^---\n[\s\S]*?\n---\n+/, "").trim()), orElseSucceed2(() => {
+  return;
+}));
 var AGY_SESSION_START = {
   path: ["hook", "agy-session-start"],
   usage: "hook agy-session-start",
-  summary: "SessionStart of the Antigravity CLI: add the line that makes the main thread read the root agent's file, and the rules for working in T3 Code when it started the conversation",
+  summary: "SessionStart of the Antigravity CLI: give the main thread the root agent's rules, or the line that makes it read them, and add the rules for working in T3 Code when it started the conversation",
   hosts: ["agy"],
   output: "the JSON agy reads: the steps to add, or an empty object",
   flags: {},
   positionals: 0,
   stateless: true,
-  run: ({ env }) => {
-    const text = agySessionContext(env);
-    return succeed6(new Bare(JSON.stringify(text === undefined ? {} : { injectSteps: [{ systemMessage: { systemMessage: text } }] })));
-  }
+  run: ({ env }) => gen2(function* () {
+    const payload = yield* stdin.pipe(orElseSucceed2(() => ""));
+    const rootText = inT3AgyThread(env) ? yield* readRootText(env["PLUGIN_ROOT"]) : undefined;
+    const context = agySessionContext(env, payload, rootText);
+    return new Bare(JSON.stringify(context === undefined ? {} : { injectSteps: [{ systemMessage: { systemMessage: context } }] }));
+  })
 };
 
 init_environment2();

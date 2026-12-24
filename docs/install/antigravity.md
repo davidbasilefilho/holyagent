@@ -2,7 +2,7 @@
 
 Use this guide for `agy`, Google's Antigravity CLI. HolyAgent's support for it is new. It works from setup to a finished Assignment, and [the list of what is missing](../../packages/integrations/agy/README.md#what-is-missing-compared-with-claude-code) says what Claude Code has and `agy` does not.
 
-**Not verified:** a session with a real Gemini model. The plugin was checked with `agy` 1.6.4 and a stand-in for the model.
+It was tried with `agy` 1.6.4 on Linux, in a terminal and in T3 Code, with a signed-in account. [What was checked](../../packages/integrations/agy/README.md#what-was-checked) says what was not, macOS and Windows among it.
 
 ## Install
 
@@ -23,11 +23,11 @@ Use this guide for `agy`, Google's Antigravity CLI. HolyAgent's support for it i
 
 5. Start a new conversation. `agy plugin list` shows `holyagent`, and `holyagent doctor` has a line for it.
 
-Any conversation is told to read the root's rules first. `agy --agent holyagent` starts with them.
+In a terminal, any conversation is told to read the root's rules first; in T3 Code it gets them at the start. `agy --agent holyagent` starts with them.
 
 ## Models
 
-Pick **Gemini Neon** for the conversation: `agy --agent holyagent --model gemini-4-neon`, or `/model` inside it. The specialists choose for themselves, Gemini Helium for most work and Gemini Neon for the heavy kind ([how](../../packages/integrations/agy/README.md#models)). On a plan without Neon, everything runs on Helium. Google keeps Gemini Carbon for work of many hours and for a problem Neon is stuck on: pick it with `/model` when that happens, and the specialists stay as they are.
+Pick **Gemini Neon** for the conversation: `agy --agent holyagent --model gemini-4-neon`, or `/model` inside it. Specialists run on Gemini Helium, and on the model you picked for the heavy kind of work ([how](../../packages/integrations/agy/README.md#models)). Google keeps Gemini Carbon for work of many hours and for a problem Neon is stuck on: pick it with `/model` when that happens. The heavy specialists then run on it too.
 
 **In T3 Code**, add `--t3-code true` to the setup command, because each account there has a folder of its own ([T3 Code](../guide/t3-code.md)).
 

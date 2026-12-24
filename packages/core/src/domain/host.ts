@@ -48,6 +48,11 @@ export interface HostWords {
   readonly agentTool: string
   /** The tool a specialist reads its brief with. */
   readonly readTool: string
+  /**
+   * How a specialist gets its brief on a host that refuses its read tool the brief's folder, for
+   * the Assignment `id`; absent where it reads the file.
+   */
+  readonly briefStep?: (id: string) => string
   /** How the root confirms that an agent is gone, in the parentheses of the reconcile result. */
   readonly confirmGone: string
   /**
@@ -133,20 +138,24 @@ export const CODEX_WORDS: HostWords = {
  * The words of the Antigravity CLI: `invoke_subagent` launches an agent of the plugin setup
  * installed (`TypeName`), always in the background, and `manage_subagents` lists the ones alive.
  * Its `run_workflow` runs Python that starts agents with no Assignment, so `workflowTool`, the
- * workflow agent prefix and the journal are absent and no output describes them. Names from the
- * tool declarations of `agy` 1.6.4.
+ * workflow agent prefix and the journal are absent and no output describes them. It protects
+ * `.git`, where the briefs are, and with nobody to ask (`agy -p`) it refuses the read and stops the
+ * agent, so a specialist gets its brief from the CLI, which the one rule setup prints allows. Names
+ * from the tool declarations of `agy` 1.6.4.
  */
 export const AGY_WORDS: HostWords = {
   workflowsUnavailable: "agy's run_workflow takes no HolyAgent Assignment",
   agentTool: "invoke_subagent",
   readTool: "read_file",
+  briefStep: (id) =>
+    `Run \`holyagent-cli assignment brief ${id}\` with run_command and BypassSandbox true, and follow what it prints as your full task.`,
   confirmGone: "manage_subagents or transcript",
   recordNote:
     "agy records no agent by hook: the root records each agent, with the conversationId invoke_subagent returns",
   agentIdNote:
     "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
   launchNote:
-    "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name for the stronger model",
+    "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name to run it on the root's own model",
 }
 
 const WORDS: Readonly<Record<AgentHost, HostWords>> = {

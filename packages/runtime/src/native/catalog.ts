@@ -110,6 +110,10 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "assignment close": supported(assignment.schemas.close, assignment.close),
   "assignment accept": supported(assignment.schemas.accept, assignment.accept),
   "assignment reports": supported(assignment.schemas.reports, assignment.reports),
+  "assignment brief": {
+    kind: "unsupported",
+    reason: "Only an Antigravity specialist needs it; elsewhere it reads the brief's file.",
+  },
   "assignment show": supported(assignment.schemas.show, assignment.show),
   "assignment list": supported(assignment.schemas.list, assignment.list),
   "assignment snooze": reminderApproval,

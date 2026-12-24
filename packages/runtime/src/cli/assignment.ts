@@ -313,6 +313,18 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     run: coreCommand("assignment reports"),
   },
   {
+    path: ["assignment", "brief"],
+    // The other hosts let a specialist read the brief's file.
+    hosts: ["agy"],
+    usage: "assignment brief <id>",
+    summary: "Print the brief of a dispatched Assignment, for the specialist that works on it",
+    output: "the text of the brief, as it is",
+    flags: {},
+    positionals: 1,
+    core: true,
+    run: coreCommand("assignment brief"),
+  },
+  {
     path: ["assignment", "show"],
     usage: "assignment show <id> [--full]",
     summary:

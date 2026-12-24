@@ -94,16 +94,16 @@ describe("the Antigravity plugin", () => {
     expect(root).not.toContain("- swarm\n")
   })
 
-  test("runs the light and default roles on flash and the heavy ones on pro, and leaves the root's model to the user", () => {
+  test("runs the light and default roles on pro and the heavy ones on the root's model, which the user picks", () => {
     const model = (name: string) => /^model: (.+)$/m.exec(text(`agents/${name}.md`))?.[1]
     expect(model("holyagent")).toBe("inherit")
     for (const { agent, tier } of ROUTES)
-      expect(model(`holyagent-${agent}`), agent).toBe(tier === "heavy" ? "pro" : "flash")
+      expect(model(`holyagent-${agent}`), agent).toBe(tier === "heavy" ? "inherit" : "pro")
     for (const { agent } of ROUTES.filter(({ tier }) => tier !== "heavy"))
       expect(text(`agents/holyagent-${agent}-heavy.md`).split("---\n").slice(2)).toEqual(
         text(`agents/holyagent-${agent}.md`).split("---\n").slice(2),
       )
-    expect(model("holyagent-worker-debugging-heavy")).toBe("pro")
+    expect(model("holyagent-worker-debugging-heavy")).toBe("inherit")
     expect(files.some(({ path }) => path.includes("reviewer-security-heavy"))).toBe(false)
   })
 
@@ -159,11 +159,27 @@ describe("the Antigravity plugin", () => {
 describe("the start of an agy conversation", () => {
   const plugin = { PLUGIN_ROOT: "/home/me/.gemini/config/plugins/holyagent" }
 
-  test("sends the main thread to the root's file and tells a specialist to skip that", () => {
+  test("sends the main thread of a terminal to the root's file", () => {
     const context = agySessionContext(plugin) ?? ""
     expect(context).toContain(`\`${join(plugin.PLUGIN_ROOT, "agents", "holyagent.md")}\``)
-    expect(context).toContain("another agent started you, skip this paragraph")
     expect(context).not.toContain("T3 Code")
+  })
+
+  test("gives a specialist nothing, in a terminal or a thread", () => {
+    const payload = JSON.stringify({ conversationId: "a", rootConversationId: "b", cwd: "/" })
+    const thread = { ...plugin, T3CODE_THREAD_ID: "t", T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" }
+    expect(agySessionContext(plugin, payload)).toBeUndefined()
+    expect(agySessionContext(thread, payload, "# Root")).toBeUndefined()
+    const main = JSON.stringify({ conversationId: "a", rootConversationId: "a" })
+    expect(agySessionContext(plugin, main)).toContain("HolyAgent is installed")
+  })
+
+  test("gives a thread the root's rules themselves, or the line when the file is not there", () => {
+    const thread = { ...plugin, T3CODE_THREAD_ID: "t", T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1" }
+    const whole = agySessionContext(thread, "", "# Root") ?? ""
+    expect(whole).toContain("# Root")
+    expect(whole).not.toContain("read_file")
+    expect(agySessionContext(thread)).toContain("your first tool call")
   })
 
   test("adds the T3 Code rules in a thread, not in a terminal T3 Code opened", () => {
@@ -200,7 +216,8 @@ describe("setup agy", () => {
     expect(await doctor(env)).toEqual([`ok   Antigravity plugin: ${folder}`])
 
     await Effect.runPromise(undoAgy(env, false))
-    expect(existsSync(folder)).toBe(false)
+    // The folder of plugins too, which setup made.
+    expect(existsSync(dirname(folder))).toBe(false)
     expect(await doctor(env)).toEqual([])
   })
 

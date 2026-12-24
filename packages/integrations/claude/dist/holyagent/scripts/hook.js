@@ -19239,10 +19239,11 @@ var AGY_WORDS = {
   workflowsUnavailable: "agy's run_workflow takes no HolyAgent Assignment",
   agentTool: "invoke_subagent",
   readTool: "read_file",
+  briefStep: (id) => `Run \`holyagent-cli assignment brief ${id}\` with run_command and BypassSandbox true, and follow what it prints as your full task.`,
   confirmGone: "manage_subagents or transcript",
   recordNote: "agy records no agent by hook: the root records each agent, with the conversationId invoke_subagent returns",
   agentIdNote: "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
-  launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name for the stronger model"
+  launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name to run it on the root's own model"
 };
 var WORDS = {
   claude: CLAUDE_WORDS,

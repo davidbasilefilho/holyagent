@@ -16637,10 +16637,11 @@ var AGY_WORDS = {
   workflowsUnavailable: "agy's run_workflow takes no HolyAgent Assignment",
   agentTool: "invoke_subagent",
   readTool: "read_file",
+  briefStep: (id) => `Run \`holyagent-cli assignment brief ${id}\` with run_command and BypassSandbox true, and follow what it prints as your full task.`,
   confirmGone: "manage_subagents or transcript",
   recordNote: "agy records no agent by hook: the root records each agent, with the conversationId invoke_subagent returns",
   agentIdNote: "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
-  launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name for the stronger model"
+  launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name to run it on the root's own model"
 };
 var WORDS = {
   claude: CLAUDE_WORDS,
@@ -22831,7 +22832,7 @@ var renderPrompt = (assignment, agent, goal = [], workTree, methods) => [
 `);
 var dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
-  `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`
+  words.briefStep?.(assignment.id) ?? `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`
 ].join(`
 `);
 var briefText = (assignment, agent, host, firstPass, goal = [], workTree, methods) => {
@@ -43958,6 +43959,10 @@ var CAPABILITIES2 = {
   "assignment close": supported(schemas.close, close2),
   "assignment accept": supported(schemas.accept, accept2),
   "assignment reports": supported(schemas.reports, reports),
+  "assignment brief": {
+    kind: "unsupported",
+    reason: "Only an Antigravity specialist needs it; elsewhere it reads the brief's file."
+  },
   "assignment show": supported(schemas.show, show),
   "assignment list": supported(schemas.list, list),
   "assignment snooze": reminderApproval,

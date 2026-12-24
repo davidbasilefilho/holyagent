@@ -8,8 +8,8 @@ import {
   homeDirectory,
   findCommand,
   Shell
-} from "./chunks/p3bmpav3.js";
-import"./chunks/52sxdwtt.js";
+} from "./chunks/4w58y3a6.js";
+import"./chunks/9g52y7qd.js";
 import {
   StateIo,
   CorruptRecord,
@@ -19,20 +19,20 @@ import {
   readJson,
   encodeJson,
   commitFile
-} from "./chunks/cjy1nrpq.js";
+} from "./chunks/f718qj5b.js";
 import {
   COUNCIL_INTEGRATIONS,
   RoleTask,
   roleTaskReading,
   AgentKind,
   LaunchEffort
-} from "./chunks/b4ky0ckw.js";
+} from "./chunks/6ggaakpw.js";
 import {
   stateDirectory,
   hillclimbsFolder,
   hillclimbFile,
   localFile
-} from "./chunks/vzjf0c7k.js";
+} from "./chunks/spe77gqg.js";
 import {
   compareShip,
   UnknownRecord,
@@ -48,7 +48,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/famx84gn.js";
+} from "./chunks/hge4hs8s.js";
 import"./chunks/256sfbhc.js";
 import"./chunks/qyx90ddz.js";
 import {
@@ -122,6 +122,7 @@ import {
   close,
   accept,
   show,
+  brief,
   launchPending,
   list,
   reports,
@@ -174,15 +175,15 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/w8dx2hd5.js";
+} from "./chunks/txpvdeem.js";
 import {
   pathProblem,
   toPosix
-} from "./chunks/6ta6vb3h.js";
+} from "./chunks/00xs4vb9.js";
 import {
   inCloudSession,
   providerEnv
-} from "./chunks/fkkxyw4t.js";
+} from "./chunks/ykh87tw3.js";
 import {
   isSemver,
   readJson2,
@@ -190,10 +191,10 @@ import {
   readStdin,
   spawnProcess,
   mainScript
-} from "./chunks/n7115j8a.js";
+} from "./chunks/rdgxf0g8.js";
 import {
   Usage
-} from "./chunks/0q80xmhh.js";
+} from "./chunks/1zd6d78y.js";
 import {
   defaultRoles,
   launchProblem,
@@ -205,35 +206,35 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/p8ecaj5q.js";
-import"./chunks/nqjt9ze2.js";
-import"./chunks/58pcbdt5.js";
+} from "./chunks/q18ksv3q.js";
+import"./chunks/0za6kh8v.js";
+import"./chunks/cm9ee8wy.js";
 import {
   detectForm
-} from "./chunks/7yasvqs6.js";
-import"./chunks/k022433q.js";
+} from "./chunks/fsgr5wrd.js";
+import"./chunks/yt5tn8fr.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/x2a6tg4y.js";
-import"./chunks/gjebfkap.js";
-import"./chunks/8vfa6hjv.js";
+} from "./chunks/cp2rchfc.js";
+import"./chunks/whv46gs5.js";
+import"./chunks/2wxpndqt.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/gw2p27fz.js";
+} from "./chunks/9sd5s7ps.js";
 import {
   oneLine
 } from "./chunks/hfa5fzn9.js";
 import {
   shellLive
-} from "./chunks/gztnyzft.js";
+} from "./chunks/kmf7f6be.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./chunks/3x7ek06m.js";
+} from "./chunks/51yba3j6.js";
 import {
   version
 } from "./chunks/b22h60wr.js";
@@ -262,15 +263,16 @@ import {
   isMinLength,
   isMaxLength,
   fromJsonString
-} from "./chunks/bdmhmhwx.js";
+} from "./chunks/2wbnc6r4.js";
 import {
   TaggedError
-} from "./chunks/d4d3e878.js";
+} from "./chunks/thecj90c.js";
 import {
   some,
   isNone,
   isSome,
   getOrUndefined,
+  exists2,
   pretty,
   merge,
   all,
@@ -307,7 +309,7 @@ import {
   acquireUseRelease,
   uninterruptible,
   runPromise
-} from "./chunks/64wtexs0.js";
+} from "./chunks/0h3eyvfh.js";
 
 var HOST_VARIABLE = "HOLYAGENT_HOST";
 var hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`;
@@ -1249,6 +1251,7 @@ var adaptAgentInput = (path, argv) => {
   return reportInput(command, argv, help.usage);
 };
 
+import { readFile } from "fs/promises";
 import { join } from "path";
 
 var t3_code_default = "## In T3 Code\n\n{{scope}} T3 Code's own instructions apply too; where they and HolyAgent's differ, follow these rules. T3 Code may load a tool named here late, so try it once by name; when it is absent, do that step the way HolyAgent's other rules say.\n\n- **Visuals.** Show an answer that compares options, follows a trend or explains a structure as an inline visual: check it with `html_preview`, then show it with `html_render`. Keep a one-line answer or a short list as text.\n- **Before a question.** {{beforeQuestion}}\n- **Secrets.** Ask for a password, token or code with `request_secret`, never with a question or in chat.\n- **Pull requests.** Create and reword them with `holyagent-cli vcs pr`, which checks the identity and the text, not with T3 Code's tools or the forge's CLI. Make `link_pull_request` your next call after creating, taking over or pushing to one. Read reviews, checks and logs with T3 Code's pull request and CI tools when they are listed. A merge needs the same approval as anywhere else.\n- **Waiting on checks.** When only checks or a review remain, finish your other work, call `watch_pull_request`, say what is pending and end the turn: T3 Code wakes the thread. Start no other watcher, sleep or polling loop, and call `unwatch_pull_request` before you hand the work back. Specialists never watch.\n- **Specialists.** {{launch}} A `delegate_task` child gets neither the role's instructions and tools nor its Assignment record, so use it only when the user asks for it or for another provider's model.\n- **Rendered checks.** A visual change still needs its captures. Take them with a headless browser, as the `dev-server` skill says. `preview_*` drives the browser the user shares, so use it only when the request asks for browser work or names a page or tab, and say in the Assignment when a visual specialist may.\n- **Worktrees.** `git worktree add` leaves this thread on its old checkout. When the thread itself has to move, call `t3_worktree_handoff` last in the turn; when T3 Code already gave it a worktree, work there.\n";
@@ -1265,30 +1268,51 @@ var t3Rules = (words) => t3_code_default.trim().replace(/\{\{(\w+)\}\}/g, (_, na
   return words[name];
 });
 
-var takeover = (root) => `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, or another agent started you, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${join(root, "agents", "holyagent.md")}\`, before any answer, search or edit. It holds your rules: read it whole, in one call, and follow it in place of this line.`;
-var agySessionContext = (env) => {
-  const root = env["PLUGIN_ROOT"];
-  const parts = [
-    ...root === undefined || root === "" ? [] : [takeover(root)],
-    ...inT3AgyThread(env) ? [t3Rules(AGY_T3_WORDS)] : []
-  ];
-  return parts.length === 0 ? undefined : parts.join(`
+var stdin = suspend(() => process.stdin.isTTY ? fail3(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
+  try: () => readStdin(),
+  catch: (cause) => new StdinMissing({ reason: String(cause) })
+}));
+var nonBlank = (text) => filterOrFail(text, (read) => read.trim() !== "", () => new StdinMissing({ reason: "stdin was empty" }));
+
+var Conversation = Struct({
+  conversationId: optionalKey(String2),
+  rootConversationId: optionalKey(String2)
+});
+var decodeConversation = decodeUnknownOption(fromJsonString(Conversation));
+var isSubagent = (payload) => exists2(decodeConversation(payload), ({ conversationId, rootConversationId }) => rootConversationId !== undefined && rootConversationId !== conversationId);
+var rootFile = (folder) => join(folder, "agents", "holyagent.md");
+var takeover = (folder) => `HolyAgent is installed. If your instructions already hold the HolyAgent root rules, skip this paragraph. Otherwise you are its root: your first tool call in this conversation is \`read_file\` of \`${rootFile(folder)}\`, before any answer, search or edit, a simple question included. It holds your rules: read it whole, in one call, and follow it in place of this line.`;
+var agySessionContext = (env, payload = "", rootText) => {
+  if (isSubagent(payload))
+    return;
+  const folder = env["PLUGIN_ROOT"] || undefined;
+  if (!inT3AgyThread(env))
+    return folder === undefined ? undefined : takeover(folder);
+  const root = rootText === undefined ? folder === undefined ? undefined : takeover(folder) : `You are the HolyAgent root in this conversation. These are your rules.
+
+${rootText}`;
+  return [root, t3Rules(AGY_T3_WORDS)].filter((part) => part !== undefined).join(`
 
 `);
 };
+var readRootText = (folder) => folder === undefined || folder === "" ? succeed3(undefined) : tryPromise(() => readFile(rootFile(folder), "utf8")).pipe(map3((text) => text.replace(/^---\n[\s\S]*?\n---\n+/, "").trim()), orElseSucceed(() => {
+  return;
+}));
 var AGY_SESSION_START = {
   path: ["hook", "agy-session-start"],
   usage: "hook agy-session-start",
-  summary: "SessionStart of the Antigravity CLI: add the line that makes the main thread read the root agent's file, and the rules for working in T3 Code when it started the conversation",
+  summary: "SessionStart of the Antigravity CLI: give the main thread the root agent's rules, or the line that makes it read them, and add the rules for working in T3 Code when it started the conversation",
   hosts: ["agy"],
   output: "the JSON agy reads: the steps to add, or an empty object",
   flags: {},
   positionals: 0,
   stateless: true,
-  run: ({ env }) => {
-    const text = agySessionContext(env);
-    return succeed3(new Bare(JSON.stringify(text === undefined ? {} : { injectSteps: [{ systemMessage: { systemMessage: text } }] })));
-  }
+  run: ({ env }) => gen(function* () {
+    const payload = yield* stdin.pipe(orElseSucceed(() => ""));
+    const rootText = inT3AgyThread(env) ? yield* readRootText(env["PLUGIN_ROOT"]) : undefined;
+    const context = agySessionContext(env, payload, rootText);
+    return new Bare(JSON.stringify(context === undefined ? {} : { injectSteps: [{ systemMessage: { systemMessage: context } }] }));
+  })
 };
 
 var CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.";
@@ -1779,6 +1803,15 @@ var coreCommand = (name) => (call) => gen(function* () {
     }
     case "assignment reports":
       return yield* reports(context, { source: id }).pipe(mapError((error) => error instanceof InvalidDraft ? new Usage({ message: error.message, hint: "Check the journal format." }) : error));
+    case "assignment brief": {
+      const text = yield* brief(context, { id });
+      if (text === undefined)
+        return yield* new Usage({
+          message: `Assignment ${id} has no brief in this clone`,
+          hint: "`assignment dispatch` writes it, and closing the Intent removes it."
+        });
+      return new Bare(text.trimEnd());
+    }
     case "assignment show": {
       const found = yield* show(context, { id });
       return full ? assignmentView(found) : {
@@ -1890,7 +1923,7 @@ var coreCommand = (name) => (call) => gen(function* () {
   }
 });
 
-import { readFile, stat } from "fs/promises";
+import { readFile as readFile2, stat } from "fs/promises";
 import { resolve } from "path";
 
 var Line = String2.check(isPattern(/\S/));
@@ -2171,7 +2204,7 @@ var UNIFIED_DIFF_HEADER = /^\s*(?:diff --git |--- )/;
 var readDiff = (path) => {
   const refuse = (reason) => new CouncilRefused({ reason: `the diff file ${reason}` });
   return tryPromise({ try: () => stat(path), catch: () => refuse("cannot be read") }).pipe(flatMap((info) => !info.isFile() ? fail3(refuse("is not a file")) : info.size > MAX_DIFF_CHARS * 4 ? fail3(refuse(`is larger than the ${MAX_DIFF_CHARS} characters a review takes`)) : tryPromise({
-    try: () => readFile(path, "utf8"),
+    try: () => readFile2(path, "utf8"),
     catch: () => refuse("cannot be read")
   })), flatMap((text) => text.trim() === "" ? fail3(refuse("is empty")) : text.length > MAX_DIFF_CHARS ? fail3(refuse(`is ${text.length} characters, more than the ${MAX_DIFF_CHARS} a review takes; narrow the range`)) : !UNIFIED_DIFF_HEADER.test(text) ? fail3(refuse("is not a unified diff: it starts with neither `diff --git` nor `--- `")) : succeed3(text)));
 };
@@ -2512,6 +2545,17 @@ var ASSIGNMENT_COMMANDS = [
     run: coreCommand("assignment reports")
   },
   {
+    path: ["assignment", "brief"],
+    hosts: ["agy"],
+    usage: "assignment brief <id>",
+    summary: "Print the brief of a dispatched Assignment, for the specialist that works on it",
+    output: "the text of the brief, as it is",
+    flags: {},
+    positionals: 1,
+    core: true,
+    run: coreCommand("assignment brief")
+  },
+  {
     path: ["assignment", "show"],
     usage: "assignment show <id> [--full]",
     summary: "Show one Assignment as a line, with its role and launch (unknown for a record made before they were kept); --full shows everything",
@@ -2578,7 +2622,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/a2th39xg.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/29y0twvb.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2601,7 +2645,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/xjha7dsb.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/kfzxb3aa.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4025,7 +4069,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/s0fk3g1m.js"));
+var detectModule = () => promise(() => import("./chunks/njjgdp1k.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -4064,7 +4108,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/k7a3ezph.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/r6j5jf66.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat as stat2 } from "fs/promises";
@@ -4284,12 +4328,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/k5d1bkc2.js"));
-var scheduler = () => promise(() => import("./chunks/3j4jrzzq.js"));
+var repository = () => promise(() => import("./chunks/mpdwsqdv.js"));
+var scheduler = () => promise(() => import("./chunks/avt8kkby.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/4d4gd5rd.js")),
-  promise(() => import("./chunks/fyjwmctx.js"))
+  promise(() => import("./chunks/7824kpnc.js")),
+  promise(() => import("./chunks/j9ysz55x.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -4355,8 +4399,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/txhnh3eq.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/jp6e0x41.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/qq7e6dc2.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/30565j8s.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -4495,7 +4539,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/7cfgems0.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/74j50q4c.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -4526,10 +4570,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/0nkcg4yp.js")),
+  promise(() => import("./chunks/bdecw590.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/frhxt3wn.js"));
+var meterModule = () => promise(() => import("./chunks/ebzxy6be.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -4616,12 +4660,6 @@ var PI_PROJECT_FLAG = "--project";
 var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
 
 var vcsLive = (root, env) => merge(gitLive(root, env), githubLive(root, env));
-
-var stdin = suspend(() => process.stdin.isTTY ? fail3(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
-  try: () => readStdin(),
-  catch: (cause) => new StdinMissing({ reason: String(cause) })
-}));
-var nonBlank = (text) => filterOrFail(text, (read) => read.trim() !== "", () => new StdinMissing({ reason: "stdin was empty" }));
 
 var nowIso2 = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
 var readReport = (host) => host.stdin.pipe(nonBlank);
