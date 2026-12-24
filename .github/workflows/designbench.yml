@@ -1,6 +1,6 @@
 name: Designbench
 
-# The benchmark results site (packages/designbench), served at designbench.holyagent.workers.dev.
+# The benchmark results site (packages/designbench-app), served at designbench.holyagent.workers.dev.
 # A pull request that touches the site or the rounds it shows builds it and applies its migrations
 # to a scratch database; nothing is deployed. A push to protected dev builds it again, then deploys
 # it: the deploy creates or reuses the D1 database, applies the migrations and deploys the Worker.
@@ -10,14 +10,14 @@ on:
   push:
     branches: [dev]
     paths:
-      - packages/designbench/**
+      - packages/designbench-app/**
       - benchmark/rounds/**
       - scripts/benchmark/**
       - bun.lock
       - .github/workflows/designbench.yml
   pull_request:
     paths:
-      - packages/designbench/**
+      - packages/designbench-app/**
       - benchmark/rounds/**
       - scripts/benchmark/**
       - bun.lock
@@ -51,7 +51,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Test the site
-        run: bun test packages/designbench
+        run: bun test packages/designbench-app
       - name: Build the site from the committed rounds
         run: mise run designbench-app:build
       - name: Apply the migrations to a scratch database
@@ -82,7 +82,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Test the site
-        run: bun test packages/designbench
+        run: bun test packages/designbench-app
       - name: Build the site from the committed rounds
         run: mise run designbench-app:build
       - name: Deploy

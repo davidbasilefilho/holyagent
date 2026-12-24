@@ -1,5 +1,5 @@
 {
-  "name": "@holyagent/designbench",
+  "name": "@holyagent/designbench-app",
   "private": true,
   "description": "The benchmark results site: browse, compare and evaluate the recorded design benchmark rounds.",
   "license": "Apache-2.0",

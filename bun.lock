@@ -27,8 +27,8 @@
         "smol-toml": "^1.0.0",
       },
     },
-    "packages/designbench": {
-      "name": "@holyagent/designbench",
+    "packages/designbench-app": {
+      "name": "@holyagent/designbench-app",
       "dependencies": {
         "@base-ui/react": "^1.0.0",
         "@fontsource-variable/geist": "^5.0.0",
@@ -389,7 +389,7 @@
 
     "@holyagent/core": ["@holyagent/core@workspace:packages/core"],
 
-    "@holyagent/designbench": ["@holyagent/designbench@workspace:packages/designbench"],
+    "@holyagent/designbench-app": ["@holyagent/designbench-app@workspace:packages/designbench-app"],
 
     "@holyagent/pi": ["@holyagent/pi@workspace:packages/integrations/pi"],
 
