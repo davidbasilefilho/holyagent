@@ -145,6 +145,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "scripts/bump-version.ts": { count: 1, reason: LEAF },
   "scripts/commit-title.ts": { count: 1, reason: LEAF },
   "scripts/history/collect.ts": { count: 1, reason: CALLER },
+  "scripts/plugin-report.ts": { count: 1, reason: TOOL_OUTPUT },
   "scripts/routing-data/extract.ts": { count: 2, reason: LEAF },
 }
 

@@ -59,7 +59,7 @@ These come from Claude Code's [hooks](https://code.claude.com/docs/en/hooks.md),
 
 **Which models you get.** The root and the `default` and `heavy` agents use the `opus` alias, and the `light` agents use `sonnet`. Claude Code 2.1.354 turns those into Opus 5.6 and Sonnet 5.6 on the Anthropic API (observed on 2026-12-21). An earlier version runs Opus 5.5 and Sonnet 5.5.
 
-**What is tested.** CI uses the `@anthropic-ai/claude-code` version in `bun.lock`. On Linux it runs `claude plugin validate --strict` on the plugin and the marketplace, with a fresh home, no credentials and an isolated network. Unit tests do not start Claude Code. The hooks' `if` patterns and the way they start were also tried by hand on 2.1.310. Anthropic's hooks page gives no minimum version for either.
+**What is tested.** CI uses the `@anthropic-ai/claude-code` version in `bun.lock`. On Linux it runs `claude plugin validate` on the plugins and the marketplace and fails on any error or warning except the missing version, which is [on purpose](../reference/decisions.md#the-plugins-version-is-its-commit). It does so with a fresh home, no credentials and an isolated network. Unit tests do not start Claude Code. The hooks' `if` patterns and the way they start were also tried by hand on 2.1.310. Anthropic's hooks page gives no minimum version for either.
 
 **Workflows** depend on your plan and settings. `enableWorkflows: false`, `disableWorkflows: true` or `CLAUDE_CODE_DISABLE_WORKFLOWS=1` turns them off, and `plan` then recommends launching agents directly ([workflows](../reference/cache-and-workflows.md)). Only the `workflow` hook uses `onFailure: "block"`.
 
