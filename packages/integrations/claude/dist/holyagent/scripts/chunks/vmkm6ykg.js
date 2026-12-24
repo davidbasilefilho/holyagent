@@ -8,11 +8,11 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./wn5ej8fe.js";
+} from "./c3j1qn4s.js";
 import {
   AGY_ROOT_TEXT,
   AGY_READ_BYTES
-} from "./t64kzhtg.js";
+} from "./4f5svcme.js";
 import"./256sfbhc.js";
 import {
   fillPackageRoot

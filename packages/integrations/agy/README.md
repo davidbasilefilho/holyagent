@@ -78,13 +78,15 @@ With `agy` 1.6.4 on Linux, in temporary folders, with a scripted stand-in for th
 - `inherit` runs a specialist on the root's model, and the `Model` of a launch changes nothing;
 - in a conversation started the way T3 Code starts one, the root's rules and the T3 Code rules arrive whole, and a specialist gets neither.
 
-With `agy` 1.6.4 on Linux, signed in to a Google account, before the last three points above changed:
+With `agy` 1.6.4 on Linux, signed in to a Google account:
 
 - in a terminal, Gemini Neon read the root file before it answered, 4 times of 4;
-- in a thread of the T3 Code app, a full Intent and Assignment ran on Neon, and the T3 Code rules arrived only there;
+- in the T3 Code app, one thread that opened with a simple question got all the rules, and then took an Assignment to its close on Neon;
+- a specialist got its brief under `agy -p` with only the rule above, and nothing from the hook;
+- a reviewer ran on Gemini Helium and a `-heavy` copy on the root's Neon;
 - setup, a second run, doctor and undo worked.
 
-**Not checked:** those three points with a real model, the interactive screen of `agy`, the other permission modes of T3 Code, a pull request from a thread, the `-heavy` copies on real work, Claude models in `agy`, and macOS and Windows.
+**Not checked:** the interactive screen of `agy`, the other permission modes of T3 Code, a pull request from a thread, the security reviewer on the root's model, the `-heavy` copies on real work, Claude models in `agy`, and macOS and Windows.
 
 ## Build
 
