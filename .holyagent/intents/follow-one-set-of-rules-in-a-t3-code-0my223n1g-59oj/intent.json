@@ -5,7 +5,7 @@
   "requirements": [],
   "revision": 1,
   "state": "Open",
-  "status": "Built in PR #511 (open, not merged; it waits for 0.5.1 on main). Checked in real T3 Code threads for Claude Code. Not checked: Codex in T3 Code, and agy in the T3 Code app. Next: update the branch once 0.5.1 is out.",
+  "status": "PR #511 (0.5.2, open, not merged; it waits for 0.5.1 on main). The findings of the signed-in agy run are fixed and dev is merged in. Not checked: those fixes with a real Gemini model, Codex in T3 Code. Next: read the next agy run on the PR, and update the branch once 0.5.1 is out.",
   "ship": "0.5.2",
   "goal": {
     "criteria": [
