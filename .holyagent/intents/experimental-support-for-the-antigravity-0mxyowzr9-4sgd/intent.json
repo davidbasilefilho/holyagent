@@ -8,7 +8,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Built in PR #511 (first version, open, not merged; it waits for 0.5.1 on main). Specialists run on Helium (model: flash) and heavy ones on Neon (model: pro, plus a -heavy copy of each role); the root keeps the model the user picks. Checked with agy 1.6.4 and a stand-in for the model. Next: the maintainer tries it on their machine with a signed-in account. Open: the release number (the PR carries 0.6.0 as a proposal, this Intent says 0.5.2).",
+  "status": "Built in PR #511 for 0.5.2 (open, not merged; it waits for 0.5.1 on main). The root and heavy specialists use Neon (model: pro, plus a -heavy copy of each role) and the default and light ones Helium (model: flash); the root keeps the model the user picks and the guide recommends Neon. The gemini-4 text follows Google's Neon, Helium and agent prompting guides. Checked with agy 1.6.4 and a stand-in for the model. Next: the maintainer tries it on their machine with a signed-in account.",
   "ship": "0.5.2",
   "goal": {
     "criteria": [
