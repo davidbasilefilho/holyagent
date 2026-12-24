@@ -36,7 +36,7 @@ import {
   addRecorded,
   clearRecorded,
   take
-} from "./h82s9p7m.js";
+} from "./dq2vq1df.js";
 import {
   fileSystem,
   spawn,
@@ -67,7 +67,7 @@ import {
   rootModelSettings,
   enabledPiProviders,
   webChoice
-} from "./sdq80y30.js";
+} from "./3ar4mynv.js";
 import {
   SetupFailure
 } from "./nqjt9ze2.js";

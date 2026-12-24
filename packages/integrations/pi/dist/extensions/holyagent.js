@@ -24036,6 +24036,10 @@ var ROOT_EFFORTS = {
   "claude-sonnet-5-6": "xhigh",
   "claude-sonnet-5-5": "xhigh"
 };
+var ROOT_EFFORT_WORDS = [...new Set(Object.values(ROOT_EFFORTS))].map((level) => {
+  const models = Object.entries(ROOT_EFFORTS).flatMap(([model, effort]) => effort === level ? [model] : []);
+  return `${level} for ${models.join(" and ")}`;
+}).join(", ");
 var ROOT_EFFORT_DEFAULTS = Object.entries(ROOT_EFFORTS).map(([model, effort]) => ({
   path: ["modelSettings", model, "effortLevel"],
   value: effort,

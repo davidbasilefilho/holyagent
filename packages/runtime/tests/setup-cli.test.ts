@@ -418,6 +418,13 @@ describe("public setup harnesses", () => {
 })
 
 describe("holyagent setup and doctor as commands", () => {
+  test("the help states the root's effort that setup writes", async () => {
+    const help = await cli(["setup", "--help"])
+    expect(help.stdout.replace(/\s+/g, " ")).toContain(
+      "effortLevel medium for claude-opus-5-6, high for claude-opus-5-5 and claude-fable-5-2, xhigh for claude-sonnet-5-6 and claude-sonnet-5-5",
+    )
+  })
+
   test("setup --dry-run prints the report, exits 0 and writes nothing", async () => {
     const result = await cli(["setup", "--dry-run", "--skip-ctx7"])
     expect(result.code).toBe(0)

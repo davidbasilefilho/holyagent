@@ -222,6 +222,22 @@ export const ROOT_EFFORTS = {
 } as const
 
 /**
+ * {@link ROOT_EFFORTS} in words, for the help of `setup`: the levels in the order of the table,
+ * each with its models.
+ *
+ * @example
+ *   ROOT_EFFORT_WORDS // "medium for claude-opus-5-6, high for claude-opus-5-5 and claude-fable-5-2, ..."
+ */
+export const ROOT_EFFORT_WORDS = [...new Set(Object.values(ROOT_EFFORTS))]
+  .map((level) => {
+    const models = Object.entries(ROOT_EFFORTS).flatMap(([model, effort]) =>
+      effort === level ? [model] : [],
+    )
+    return `${level} for ${models.join(" and ")}`
+  })
+  .join(", ")
+
+/**
  * The per-model `effortLevel` keys setup writes for the root ({@link ROOT_EFFORTS}). They are the
  * only defaults that overwrite: an explicit setup run applies them again, replacing a developer's
  * value and adding the key to an entry that `/effort auto` left without one. A run that keeps the
