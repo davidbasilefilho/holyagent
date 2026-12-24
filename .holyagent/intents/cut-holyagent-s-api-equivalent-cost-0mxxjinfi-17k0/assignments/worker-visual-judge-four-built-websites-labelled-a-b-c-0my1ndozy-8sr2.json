@@ -1,0 +1,48 @@
+{
+  "id": "assignment-0my1ndozy-8sr2",
+  "intentId": "intent-0mxxjinfi-17k0",
+  "intentRevision": 2,
+  "roleTask": "Worker.visual",
+  "role": {
+    "name": "blind judge",
+    "kind": "visual",
+    "focus": "a web design benchmark"
+  },
+  "slug": "judge-four-built-websites-labelled-a-b-c",
+  "objective": "Judge four built websites labelled A, B, C and D against the rubric of the judge prompt, blind to who or what built them.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Score only by the rubric of the judge prompt; load no design skill or checklist, because another set of criteria would bias the scores.",
+    "Read no method file, although this brief names some: they hold other design criteria. The full instructions are in the judge brief file listed as an operational path; read it first and follow it."
+  ],
+  "criteria": [
+    {
+      "text": "Every vision of all four sites is used and scored by the same steps and at the same sizes, with every cell the judge prompt asks for.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Only the judge prompt, the materials, the sites and the files the judge writes are read, so the judgment stays blind.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/tmp/claude-0/s/730550498945/scratchpad/j19/judge-brief.md"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-24T14:19:05.807Z"
+  },
+  "createdAt": "2026-12-24T14:19:05.807Z"
+}
