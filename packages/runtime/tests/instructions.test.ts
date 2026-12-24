@@ -446,6 +446,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "security-operational",
       "factual-written",
       "building",
+      "cleanup",
     ]) {
       expect(hillclimb).toContain(`(references/${name}.md)`)
       expect(skills.some((skill) => skill.path === `hillclimb/references/${name}.md`)).toBe(true)

@@ -124,6 +124,7 @@ export const refused = <A, E>(effect: Effect.Effect<A, E>): E => Effect.runSync(
 /** The reference files of `hillclimb`, which its body loads only when their domain applies. */
 export const HILLCLIMB_REFERENCES = [
   "building",
+  "cleanup",
   "evidence",
   "exploration",
   "factual-written",

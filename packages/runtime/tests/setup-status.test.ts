@@ -55,6 +55,23 @@ describe("setup status", () => {
     expect(text).not.toContain("apply")
   })
 
+  test("asks how long to keep past conversations until a settings file says it, never in a cloud session", async () => {
+    await completeSetup(home)
+    const file = join(home, ".claude", "settings.json")
+    const { cleanupPeriodDays: _days, ...rest } = (await Bun.file(file).json()) as Record<
+      string,
+      unknown
+    >
+    await Bun.write(file, JSON.stringify(rest))
+    const text = await status()
+    expect(text).toContain("open[1]: conversation history")
+    expect(text).toContain("6 months (recommended): --history-days 180")
+    expect(text).toContain("30 days, as now: --history-days 30")
+    expect(await status({ CLAUDE_CODE_REMOTE: "true" })).not.toContain("--history-days")
+    await Bun.write(file, JSON.stringify({ ...rest, cleanupPeriodDays: 365 }))
+    expect(await status()).toContain("open: []")
+  })
+
   test("lists an effort override as open, for the person to unset", async () => {
     await completeSetup(home)
     const text = await status({ CLAUDE_CODE_EFFORT_LEVEL: "max" })
