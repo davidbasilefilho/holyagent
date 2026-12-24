@@ -20,7 +20,7 @@
     },
     "packages/core": {
       "name": "@holyagent/core",
-      "version": "0.6.0",
+      "version": "0.5.2",
       "dependencies": {
         "@toon-format/toon": "^4.0.0",
         "effect": "^4.0.0",
@@ -69,14 +69,14 @@
     },
     "packages/integrations/claude": {
       "name": "@holyagent/claude",
-      "version": "0.6.0",
+      "version": "0.5.2",
       "dependencies": {
         "@holyagent/core": "*",
       },
     },
     "packages/integrations/pi": {
       "name": "@holyagent/pi",
-      "version": "0.6.0",
+      "version": "0.5.2",
       "dependencies": {
         "@holyagent/core": "*",
       },
@@ -93,7 +93,7 @@
     },
     "packages/runtime": {
       "name": "@holyagent/runtime",
-      "version": "0.6.0",
+      "version": "0.5.2",
       "dependencies": {
         "@holyagent/core": "*",
         "@toon-format/toon": "^4.0.0",

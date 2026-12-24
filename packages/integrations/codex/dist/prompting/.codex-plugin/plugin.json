@@ -1,6 +1,6 @@
 {
   "name": "prompting",
-  "version": "0.6.0",
+  "version": "0.5.2",
   "description": "Write, change and review text a model reads: prompts, skills, agent instructions, AGENTS.md files and briefs for other agents, with the prompting guidance of the host's own model family.",
   "skills": "./skills/",
   "interface": {

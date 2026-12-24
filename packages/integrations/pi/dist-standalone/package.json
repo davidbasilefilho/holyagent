@@ -1,6 +1,6 @@
 {
   "name": "pi-holyagent-skills",
-  "version": "0.6.0",
+  "version": "0.5.2",
   "description": "Skills for any Pi session, with no HolyAgent extension, in these themes: design, iteration, delivery, and prompting.",
   "license": "Apache-2.0",
   "author": "davidbasilefilho",

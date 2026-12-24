@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "iteration",
-  "version": "0.6.0",
+  "version": "0.5.2",
   "description": "Iterate on work judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate): a light check, try, keep-or-revert loop by default, with the full baseline and evidence procedure for material, risky or noisy work. Not for ordinary building, fixing or writing.",
   "author": {
     "name": "davidbasilefilho"

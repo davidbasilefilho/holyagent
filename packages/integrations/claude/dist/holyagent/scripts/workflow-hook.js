@@ -7264,7 +7264,7 @@ var cronScheduler = () => {
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
 };
-var version = "0.6.0";
+var version = "0.5.2";
 
 import { existsSync as existsSync5 } from "fs";
 import { dirname as dirname5, isAbsolute as isAbsolute3, join as join5 } from "path";

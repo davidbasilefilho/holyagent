@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "delivery",
-  "version": "0.6.0",
+  "version": "0.5.2",
   "description": "Deliver a change: branch, commit, push and write the pull request (version-control), and take a finished change through its pull request, CI and review to a verified merge (babysit).",
   "author": {
     "name": "davidbasilefilho"
