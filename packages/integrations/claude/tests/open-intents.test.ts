@@ -37,7 +37,7 @@ beforeAll(async () => {
   home = await mkdtemp(join(tmpdir(), "holyagent-open-home-"))
   data = await mkdtemp(join(tmpdir(), "holyagent-open-data-"))
   await completeSetup(home)
-  plugin = await freshPlugin
+  plugin = await freshPlugin()
 })
 afterAll(() =>
   Promise.all([

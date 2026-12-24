@@ -31,7 +31,7 @@ import {
 } from "./hooks-fixture.ts"
 import { BUN_FOLDER, hostMatches, pathEnv, posixShell, searchPath, systemEnv } from "./host.ts"
 
-const bundle = join(await freshPlugin, "scripts", "holyagent.js")
+const bundle = join(await freshPlugin(), "scripts", "holyagent.js")
 useHooks(bundle)
 
 describe("the removed hooks", () => {
@@ -229,7 +229,7 @@ describe("hook commit-msg", () => {
       await writeFile(
         hook,
         // Git runs the hook with its own sh, which takes the wrapper's path as `$0`: with `/` only.
-        `#!/bin/sh\nexec "${toPosix(join(await freshPlugin, "scripts", "holyagent"))}" hook commit-msg "$1"\n`,
+        `#!/bin/sh\nexec "${toPosix(join(await freshPlugin(), "scripts", "holyagent"))}" hook commit-msg "$1"\n`,
         { mode: 0o755 },
       )
       await writeFile(join(repo, "a.txt"), "a\n")
@@ -884,7 +884,7 @@ describe("hooks that need no state", () => {
   })
 })
 
-const wrapper = join(await freshPlugin, "scripts", "holyagent")
+const wrapper = join(await freshPlugin(), "scripts", "holyagent")
 
 describe("the built wrapper", () => {
   // The wrapper is a POSIX shell script: Windows runs no extensionless script as a program, and the
@@ -993,7 +993,7 @@ describe("the hooks as the host runs them", () => {
   /** Every hook of the built hooks.json, in exec form. */
   const entries = async (): Promise<ReadonlyArray<Entry & { name: string }>> => {
     const file = JSON.parse(
-      await readFile(join(await freshPlugin, "hooks", "hooks.json"), "utf8"),
+      await readFile(join(await freshPlugin(), "hooks", "hooks.json"), "utf8"),
     ) as {
       hooks: Record<string, Array<{ hooks: Array<Entry> }>>
     }
@@ -1034,7 +1034,7 @@ describe("the hooks as the host runs them", () => {
 
   /** The outcome of an entry for each payload; the runs share nothing, so they go at once. */
   const spawnAll = async (entry: Entry, payloads: ReadonlyArray<unknown>) => {
-    const plugin = await freshPlugin
+    const plugin = await freshPlugin()
     return Promise.all(payloads.map((payload) => spawnLikeHost(entry, plugin, payload)))
   }
 
@@ -1051,7 +1051,7 @@ describe("the hooks as the host runs them", () => {
       ])
         await Bun.write(
           join(root, "scripts", name),
-          Bun.file(join(await freshPlugin, "scripts", name)),
+          Bun.file(join(await freshPlugin(), "scripts", name)),
         )
       const listed = await entries()
       expect(listed.length).toBeGreaterThan(0)
@@ -1219,7 +1219,7 @@ describe("the hooks as the host runs them", () => {
     test(`the ${name} hook entry answers exactly as the full CLI does, for every payload`, async () => {
       const entry = (await smallEntries()).find((candidate) => candidate.name === name)
       if (entry === undefined) throw new Error(`no ${name} entry of its own`)
-      const plugin = await freshPlugin
+      const plugin = await freshPlugin()
       const markers = await mkdtemp(join(tmpdir(), "holyagent-hook-same-markers-"))
       const envIn = async (folder: string) => {
         const own = join(markers, folder)
@@ -1278,7 +1278,7 @@ describe("the hooks as the host runs them", () => {
       tool_input: {},
     }
     try {
-      const scripts = join(await freshPlugin, "scripts")
+      const scripts = join(await freshPlugin(), "scripts")
       await Bun.write(
         join(root, "scripts", "cloud-gate.js"),
         Bun.file(join(scripts, "cloud-gate.js")),
@@ -1320,7 +1320,7 @@ describe("the hooks as the host runs them", () => {
   })
 
   test("in a cloud session the rules reach the main thread at the first tool that acts, and a read-only tool starts no hook", async () => {
-    const plugin = await freshPlugin
+    const plugin = await freshPlugin()
     const file = JSON.parse(await readFile(join(plugin, "hooks", "hooks.json"), "utf8")) as {
       hooks: Record<string, Array<{ matcher?: string; hooks: Array<Entry> }>>
     }

@@ -19,7 +19,7 @@ const text = (path: string): string => {
 }
 
 beforeAll(async () => {
-  plugin = await freshPlugin
+  plugin = await freshPlugin()
   for (const folder of ["agents", "skills"])
     for (const name of await readdir(join(plugin, folder), { recursive: true }))
       if (name.endsWith(".md"))
