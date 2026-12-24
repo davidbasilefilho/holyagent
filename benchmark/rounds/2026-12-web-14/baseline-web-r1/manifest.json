@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "runId": "baseline-web-r1",
+  "round": "2026-12-web-14",
+  "condition": "baseline",
+  "cell": {
+    "holyagent": "none",
+    "harness": {
+      "name": "claude-code",
+      "version": "2.1.356"
+    },
+    "model": "opus",
+    "effort": "high",
+    "type": "web",
+    "promptVersion": "tide-v3",
+    "briefsVersion": "visions-v3",
+    "starterVersion": "web-v3",
+    "repeat": 1
+  },
+  "hashes": {
+    "prompt": "986d2dfff1b5c6f69e99840b573d040d1d0e96f370c053819c52d6f92e370982",
+    "starter": "e40c6d899ec55e68d676189725eb0d303fcb54af9de9cc5c48a0c0bb2f111c61",
+    "frontendDesign": "d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3",
+    "briefs": "1ec4a6c07d091cbbf9b08b6de5a57fa18107b966d7da4be195b10a2a2e916a43"
+  },
+  "startedAt": "2026-12-23T03:56:07Z",
+  "endedAt": "2026-12-23T04:39:44Z",
+  "exit": {
+    "status": "completed",
+    "code": 0
+  },
+  "timeoutMs": 5400000,
+  "turns": 308,
+  "tokens": {
+    "input": 126,
+    "output": 242479,
+    "cacheCreation": 399786,
+    "cacheRead": 13420152
+  },
+  "costUsd": 10.7324024,
+  "loaded": {
+    "skills": [
+      "deep-research",
+      "frontend-design:frontend-design",
+      "design-sync",
+      "dataviz",
+      "update-config",
+      "verify",
+      "debug",
+      "code-review",
+      "simplify",
+      "batch",
+      "fewer-permission-prompts",
+      "doctor",
+      "claude-approvals",
+      "loop",
+      "schedule",
+      "claude-api",
+      "workflow-authoring",
+      "run",
+      "run-skill-generator",
+      "plugin-authoring"
+    ],
+    "plugins": [
+      "frontend-design"
+    ],
+    "agents": [
+      "claude",
+      "claude-code-guide",
+      "Explore",
+      "general-purpose",
+      "Plan",
+      "statusline-setup",
+      "web-fetch"
+    ],
+    "builtin": [
+      "cc-plugin-agents-md",
+      "cc-plugin-telemetry",
+      "cc-plugin-privacy",
+      "cc-plugin-plugin-authoring",
+      "cc-plugin-flag-gate",
+      "cc-plugin-flag",
+      "cc-plugin-verbs"
+    ]
+  },
+  "render": {
+    "source": "BENCHMARK_BROWSER",
+    "executable": "/opt/pw-browsers/chromium_headless_shell",
+    "version": "158.0.8127.88",
+    "headless": "launched"
+  },
+  "attempts": [
+    {
+      "startedAt": "2026-12-23T03:56:07Z",
+      "endedAt": "2026-12-23T04:39:44Z",
+      "outcome": "finished"
+    }
+  ],
+  "reusedFrom": {
+    "round": "2026-12-web-11",
+    "runId": "baseline-web-r1"
+  }
+}
