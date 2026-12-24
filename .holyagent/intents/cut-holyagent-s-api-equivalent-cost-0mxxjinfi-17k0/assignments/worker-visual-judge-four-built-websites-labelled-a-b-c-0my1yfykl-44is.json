@@ -42,6 +42,7 @@
     "model": "opus",
     "effort": "low",
     "dispatchedTier": "default",
+    "raiseReason": "The score decides the round, and the earlier rounds were judged at this tier, so a lower one would not compare.",
     "startedAt": "2026-12-24T19:28:47.302Z"
   },
   "createdAt": "2026-12-24T19:28:47.302Z"
