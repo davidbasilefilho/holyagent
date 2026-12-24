@@ -1,0 +1,1249 @@
+/* Vision 5, Pebbles and jar: sugary lilac, deep plum, candy pebbles, a rounded grotesque, springs. */
+body:has(.root) {
+  --ink: #431a50;
+  --soft: #6f4a7c;
+  --paper: #fdf9ff;
+  --ground: #e6d3fa;
+  --panel: #f3e8fd;
+  --line: #c3a3dc;
+  --accent: #431a50;
+  --on-accent: #ffffff;
+  --danger: #a3164b;
+  --focus: #431a50;
+  --radius: 20px;
+  --hour: 86px;
+  --spring: linear(
+    0,
+    0.21 6%,
+    0.62 14%,
+    0.9 21%,
+    1.04 28%,
+    1.09 34%,
+    1.08 41%,
+    1.03 52%,
+    0.99 64%,
+    0.995 78%,
+    1
+  );
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-fredoka), "Arial Rounded MT Bold", sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 22px;
+  scrollbar-color: var(--line) transparent;
+}
+
+.root {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  height: 100dvh;
+  min-height: 640px;
+  padding: 0 20px 20px;
+  overflow: hidden;
+}
+
+/* Candy fills, each with a darker outline of its own */
+.pebble,
+.mark,
+.stacks span,
+.settled,
+.choice {
+  --fill: #a6d8ff;
+  --rim: #2468a0;
+}
+
+:is(.pebble, .mark, .stacks span, .settled, .choice)[data-kind="admin"] {
+  --fill: #fff1b3;
+  --rim: #8a6a0c;
+}
+
+:is(.pebble, .mark, .stacks span, .settled, .choice)[data-kind="people"] {
+  --fill: #ffb0ca;
+  --rim: #ab2f62;
+}
+
+:is(.pebble, .mark, .stacks span, .settled, .choice)[data-kind="home"] {
+  --fill: #ffc794;
+  --rim: #a4510d;
+}
+
+:is(.pebble, .mark, .stacks span, .settled, .choice)[data-kind="health"] {
+  --fill: #a5eccb;
+  --rim: #1b7350;
+}
+
+.pebble {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--d);
+  height: var(--d);
+  border: 3px solid var(--rim);
+  background: radial-gradient(circle at 34% 26%, rgb(255 255 255 / 75%) 0 9%, transparent 24%)
+    var(--fill);
+  color: var(--rim);
+  transition: scale 420ms var(--spring);
+}
+
+.item:hover .pebble {
+  scale: 1.07;
+}
+
+.item:active .pebble {
+  scale: 0.94;
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  border: 2px solid var(--rim);
+  border-radius: 56% 44% 52% 48% / 50% 58% 42% 50%;
+  background: var(--fill);
+  color: var(--rim);
+}
+
+.badge {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 4px;
+}
+
+.header h1 {
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 44px;
+  white-space: nowrap;
+}
+
+.header h1 span {
+  color: var(--soft);
+  font-weight: 500;
+}
+
+/* Controls */
+.button {
+  border: 2.5px solid var(--ink);
+  background: var(--paper);
+  font-weight: 600;
+  transition:
+    scale 420ms var(--spring),
+    background 160ms ease;
+}
+
+.button:hover:not(:disabled) {
+  background: #e2ccf7;
+  scale: 1.03;
+}
+
+.button:active:not(:disabled) {
+  background: #cfaeee;
+  scale: 0.96;
+}
+
+.button:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--soft);
+}
+
+.button.button[data-pressed] {
+  background: #bfe3ff;
+}
+
+.primary.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.primary.primary:hover {
+  background: #5f2a70;
+}
+
+.primary.primary:active {
+  background: #2f0f39;
+}
+
+.jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.jump:hover {
+  background: #e2ccf7;
+}
+
+.jump:active {
+  background: #cfaeee;
+}
+
+/* Four panels side by side */
+.main {
+  min-height: 0;
+}
+
+.views {
+  display: grid;
+  grid-template-columns:
+    minmax(250px, 1fr) minmax(0, 1.7fr) minmax(250px, 1.05fr)
+    minmax(296px, 1.2fr);
+  gap: 16px;
+  height: 100%;
+}
+
+.panel {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  border-radius: 32px;
+  background: var(--panel);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 20px 4px;
+  color: var(--soft);
+}
+
+.head h2 {
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 32px;
+}
+
+.scroll {
+  position: relative;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.empty {
+  padding: 8px 20px;
+}
+
+/* A pebble with its name on a card */
+.item.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  border-radius: 24px;
+  text-align: left;
+  cursor: grab;
+}
+
+.card {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.item:hover .card,
+.item[data-popup-open] .card {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.name {
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 19px;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.root [data-done] .name {
+  font-weight: 400;
+}
+
+.root [data-lifted] {
+  opacity: 0.35;
+}
+
+/* The tray */
+.tray {
+  display: grid;
+  gap: 8px;
+  align-content: space-evenly;
+  min-height: 100%;
+  padding: 4px 12px 20px 16px;
+}
+
+.tray li {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.tray li:nth-child(even) {
+  padding-left: 18px;
+}
+
+.tray li:nth-child(3n) {
+  padding-left: 6px;
+}
+
+/* The stream */
+.stream {
+  position: relative;
+  height: calc(18 * var(--hour) + 24px);
+  padding-top: 12px;
+}
+
+.stream > * {
+  margin-top: 12px;
+}
+
+.river {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(18 * var(--hour));
+  overflow: visible;
+}
+
+.river path {
+  fill: none;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.bank {
+  stroke: #9cc4ee;
+  stroke-width: 158px;
+}
+
+.bed {
+  stroke: #c5e1fb;
+  stroke-width: 150px;
+}
+
+.wet {
+  stroke: #96caf5;
+  stroke-width: 150px;
+}
+
+.ripple {
+  stroke: #ffffff;
+  stroke-dasharray: 34 90;
+  stroke-linecap: round;
+  stroke-width: 3px;
+  opacity: 0.8;
+}
+
+.hour,
+.now,
+.resting,
+.landing {
+  position: absolute;
+  top: calc(var(--at) * var(--hour));
+}
+
+.hour {
+  left: 12px;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 500;
+  translate: 0 -50%;
+}
+
+.resting,
+.landing {
+  right: 10px;
+  left: calc(var(--x) - var(--d) / 2);
+  height: var(--d);
+  margin-top: calc(12px - var(--d) / 2);
+}
+
+.resting {
+  pointer-events: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  animation: drop 760ms var(--spring) backwards;
+}
+
+.resting .item {
+  height: 100%;
+}
+
+.resting :is(.pebble, .card) {
+  pointer-events: auto;
+}
+
+.resting .card {
+  translate: 0 calc(var(--shift) * var(--hour));
+}
+
+.resting:not([data-long]) .name {
+  white-space: nowrap;
+}
+
+/* While it runs, the pebble is in the jar, and an outline keeps its place. */
+.resting[data-live] .pebble {
+  border-style: dashed;
+  background: rgb(255 255 255 / 45%);
+}
+
+.drops {
+  height: 5px;
+  margin: 3px 0 4px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #cfe6fb;
+}
+
+.drops span {
+  display: block;
+  height: 100%;
+  background: #2f86cf;
+  transform-origin: left;
+  transition: scale 200ms linear;
+}
+
+.landing {
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  scroll-margin-block: 60px 240px;
+}
+
+.hollow {
+  flex: none;
+  width: var(--d);
+  height: var(--d);
+  border: 3px dashed var(--ink);
+  background: rgb(253 249 255 / 60%);
+}
+
+.landing .card {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.landing .meta {
+  color: var(--paper);
+}
+
+.landing[data-clash] .hollow {
+  border-color: var(--danger);
+}
+
+.landing[data-clash] .card {
+  background: var(--danger);
+}
+
+.now {
+  right: 0;
+  left: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.now > span {
+  position: absolute;
+  left: 6px;
+  z-index: 1;
+  padding: 1px 8px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  translate: 0 -50%;
+}
+
+.now::before {
+  position: absolute;
+  left: 40px;
+  width: calc(var(--x) - 40px + 74px);
+  border-top: 2.5px dashed var(--ink);
+  content: "";
+}
+
+.now svg {
+  position: absolute;
+  left: calc(var(--x) + 46px);
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--paper);
+  translate: 0 -50%;
+}
+
+.placing {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 14px 16px;
+  border: 2.5px solid var(--ink);
+  border-radius: 26px;
+  background: var(--paper);
+  animation: pop 520ms var(--spring);
+}
+
+.placingValue {
+  grid-column: 1 / -1;
+  grid-template-columns: auto 1fr;
+  gap: 10px 12px;
+}
+
+.placingValue strong {
+  font-weight: 600;
+}
+
+.placingValue input {
+  grid-column: 1 / -1;
+}
+
+.placingValue[data-clash] span {
+  color: var(--danger);
+}
+
+.placing .button {
+  padding: 0 10px;
+}
+
+/* The jar */
+.jarBody {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+  padding: 0 16px 16px;
+}
+
+.jar {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 440px;
+  align-self: center;
+}
+
+.glass {
+  fill: #edf5ff;
+}
+
+.wall,
+.rim {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: round;
+  stroke-width: 4;
+}
+
+.rim {
+  fill: #d9bdf2;
+}
+
+.shine {
+  fill: none;
+  stroke: #ffffff;
+  stroke-linecap: round;
+  stroke-width: 9;
+}
+
+.settled ellipse {
+  fill: var(--fill);
+  stroke: var(--rim);
+  stroke-width: 3;
+}
+
+.settled g {
+  animation: tumble 900ms var(--spring) calc(var(--order) * 80ms) backwards;
+}
+
+.settled[data-resting] ellipse {
+  fill: transparent;
+  stroke-dasharray: 6 5;
+}
+
+.settled[data-resting] g {
+  animation: none;
+}
+
+.water {
+  transition: transform 200ms linear;
+}
+
+.slosh path:first-child {
+  fill: rgb(74 163 233 / 38%);
+}
+
+.slosh path:last-child {
+  fill: none;
+  stroke: #2f86cf;
+  stroke-width: 3;
+}
+
+.slosh {
+  animation: slosh 5s ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+
+.slosh[data-running] {
+  animation-play-state: running;
+}
+
+.jarWords {
+  display: grid;
+  justify-items: center;
+  padding: 8px 10px 12px;
+  border-radius: 24px;
+  background: var(--paper);
+  container-type: inline-size;
+  text-align: center;
+}
+
+.numerals {
+  font-size: min(23cqw, 72px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.jarName {
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 3.4fr) minmax(0, 2fr) minmax(0, 3.2fr);
+}
+
+.controls > :nth-child(1) {
+  grid-column: 1 / 3;
+}
+
+.controls > :nth-child(4) {
+  grid-column: 2 / 4;
+}
+
+.controls .button {
+  padding: 0 4px;
+  gap: 5px;
+  font-size: 15px;
+}
+
+/* The week */
+.weekArea {
+  position: relative;
+  min-height: 0;
+}
+
+.weekView {
+  height: 100%;
+  overscroll-behavior: contain;
+}
+
+.weekView:focus-visible {
+  outline-offset: -4px;
+  border-radius: 28px;
+}
+
+.scrollbar {
+  width: 8px;
+  margin: 8px 3px 24px 0;
+}
+
+.thumb {
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.weekSum {
+  margin: 0 16px;
+  padding: 10px 16px;
+  border-radius: 20px;
+  background: var(--paper);
+}
+
+.weekSum strong {
+  display: block;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 32px;
+}
+
+.stacks {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding: 16px 14px 0;
+}
+
+/* The first pebble is the lowest, as in a pile. */
+.stacks li {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  container-type: inline-size;
+}
+
+.stacks span {
+  flex: none;
+  width: calc(34cqw + 64cqw * var(--size));
+  aspect-ratio: 1.12;
+  margin-bottom: 2px;
+  border: 2px dashed var(--soft);
+}
+
+.stacks span[data-done] {
+  border: 2px solid var(--rim);
+  background: var(--fill);
+  animation: drop 760ms var(--spring) var(--wait) backwards;
+}
+
+.stacks b {
+  order: -1;
+  padding-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.legend {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  padding: 6px 0 10px;
+  color: var(--soft);
+}
+
+.legend span::before {
+  display: inline-block;
+  width: 16px;
+  height: 14px;
+  margin-right: 8px;
+  border: 2px dashed var(--soft);
+  border-radius: 50%;
+  vertical-align: -2px;
+  content: "";
+}
+
+.legend span[data-done]::before {
+  border: 2px solid var(--ink);
+  background: #d9bdf2;
+}
+
+.table {
+  width: calc(100% - 24px);
+  margin: 0 12px;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 20px;
+  background: var(--paper);
+}
+
+.table :is(th, td) {
+  height: 32px;
+  padding: 0 0 0 10px;
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table tr > :last-child {
+  padding-right: 12px;
+  text-align: right;
+}
+
+.table :is(td span, thead th) {
+  color: var(--soft);
+}
+
+.table tbody th {
+  font-weight: 600;
+}
+
+.table tbody :is(th, td) {
+  border-top: 1.5px solid #e9dcf6;
+}
+
+.kinds {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+}
+
+.kinds li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.kinds li > span:last-child {
+  font-weight: 600;
+}
+
+.nav {
+  display: none;
+}
+
+/* The actions of a pebble */
+.actions {
+  display: grid;
+  min-width: 190px;
+  padding: 8px;
+  border: 2.5px solid var(--ink);
+  border-radius: 26px;
+  background: var(--paper);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 160ms ease,
+    scale 480ms var(--spring);
+}
+
+.actions[data-starting-style],
+.actions[data-ending-style] {
+  opacity: 0;
+  scale: 0.7;
+}
+
+.actions[data-ending-style] {
+  transition-duration: 160ms;
+}
+
+.actions button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 18px;
+  font-weight: 500;
+}
+
+.actions button:hover {
+  background: var(--panel);
+}
+
+.actions button:active {
+  background: #cfaeee;
+}
+
+/* Parts above the page */
+.backdrop {
+  background: rgb(67 26 80 / 38%);
+}
+
+.dialog {
+  border: 3px solid var(--ink);
+  border-radius: 36px;
+  transition:
+    opacity 180ms ease,
+    transform 620ms var(--spring);
+}
+
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.88);
+}
+
+.dialog[data-ending-style] {
+  transition-duration: 180ms;
+}
+
+.dialogTitle {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 36px;
+}
+
+.fieldLabel {
+  font-weight: 600;
+}
+
+.input,
+.select,
+.stepper,
+.choice {
+  border: 2px solid #8b6a9b;
+}
+
+.input:focus,
+.stepper:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.stepper input:focus-visible {
+  outline: none;
+}
+
+.stepper button:hover,
+.select:hover,
+.choice:hover {
+  background: var(--panel);
+}
+
+.stepper button:active,
+.choice:active {
+  background: #cfaeee;
+}
+
+.choice {
+  padding-left: 8px;
+}
+
+.choice[data-checked] {
+  border-color: var(--ink);
+  background: var(--fill);
+  font-weight: 600;
+}
+
+.popup {
+  padding: 6px;
+  border: 2.5px solid var(--ink);
+  border-radius: 22px;
+}
+
+.option {
+  border-radius: 14px;
+}
+
+.option[data-disabled] {
+  color: var(--soft);
+}
+
+.option[data-disabled][data-highlighted] {
+  background: var(--panel);
+}
+
+.toasts {
+  top: 12px;
+  bottom: auto;
+  left: 50%;
+  translate: -50% 0;
+}
+
+.toast {
+  border-radius: 24px;
+  transition:
+    opacity 160ms ease,
+    translate 620ms var(--spring);
+}
+
+.toast[data-starting-style],
+.toast[data-ending-style] {
+  translate: 0 -32px;
+}
+
+.tooltip {
+  border-radius: 12px;
+}
+
+.ghost .pebble {
+  scale: 1.08;
+  box-shadow: 0 14px 24px rgb(67 26 80 / 32%);
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    translate: 0 -46px;
+  }
+}
+
+@keyframes tumble {
+  from {
+    transform: translateY(-260px) rotate(24deg);
+  }
+}
+
+@keyframes slosh {
+  from {
+    transform: translateX(-34px) rotate(-1.4deg);
+  }
+
+  to {
+    transform: translateX(34px) rotate(1.4deg);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
+/* The tray, the stream and the jar side by side, with the week beneath. */
+@media (max-width: 1239px) {
+  .root {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .views {
+    grid-template-rows: max(620px, 100dvh - 92px) auto;
+    grid-template-columns: 250px minmax(0, 1fr) 250px;
+    height: auto;
+  }
+
+  .panel[data-part="week"] {
+    grid-column: 1 / -1;
+  }
+
+  .weekView {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    height: auto;
+  }
+
+  .table {
+    grid-row: 1 / 4;
+    grid-column: 2;
+  }
+
+  .table :is(th, td) {
+    height: 40px;
+    font-size: 15px;
+  }
+
+  .stacks {
+    align-items: end;
+  }
+
+  .kinds {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 8px 28px;
+    padding: 20px;
+  }
+}
+
+/* The stream beside the jar and the tray, with the week beneath. */
+@media (max-width: 959px) {
+  .views {
+    grid-template-rows: auto minmax(200px, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+
+  .panel[data-part="stream"] {
+    grid-row: 1 / 3;
+    grid-column: 1;
+    height: max(620px, 100dvh - 92px);
+  }
+
+  .panel[data-part="jar"] {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .panel[data-part="pebbles"] {
+    grid-row: 2;
+    grid-column: 2;
+    height: 0;
+    min-height: max(100%, 200px);
+  }
+
+  .jar {
+    height: 230px;
+  }
+}
+
+/* One view at a time, sliding sideways, with the choices along the bottom. */
+@media (max-width: 680px) {
+  .root {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 100dvh;
+    min-height: 520px;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .header {
+    padding: 10px 16px;
+  }
+
+  .header h1 {
+    font-size: 25px;
+    line-height: 32px;
+  }
+
+  .main {
+    overflow: clip;
+  }
+
+  .views {
+    display: flex;
+    gap: 0;
+    height: 100%;
+    translate: calc(var(--view) * -100%) 0;
+    transition: translate 620ms var(--spring);
+  }
+
+  .panel,
+  .panel[data-part="stream"] {
+    flex: 0 0 calc(100% - 16px);
+    height: 100%;
+    min-height: 0;
+    margin: 0 8px;
+    visibility: hidden;
+    transition: visibility 0s 620ms;
+  }
+
+  .root[data-view="pebbles"] .panel[data-part="pebbles"],
+  .root[data-view="stream"] .panel[data-part="stream"],
+  .root[data-view="jar"] .panel[data-part="jar"],
+  .root[data-view="week"] .panel[data-part="week"] {
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  .nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    padding: 8px;
+  }
+
+  .nav button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-height: 56px;
+    border-radius: 22px;
+    color: var(--soft);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    transition: background 200ms ease;
+  }
+
+  .nav button:hover {
+    background: var(--panel);
+  }
+
+  .nav button:active {
+    background: #cfaeee;
+  }
+
+  .nav button[aria-current] {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .bank {
+    stroke-width: 118px;
+  }
+
+  .bed,
+  .wet {
+    stroke-width: 110px;
+  }
+
+  .hour {
+    left: 8px;
+  }
+
+  .now svg {
+    left: calc(var(--x) + 28px);
+  }
+
+  .now::before {
+    width: calc(var(--x) - 40px + 54px);
+  }
+
+  .item.item {
+    min-height: 44px;
+  }
+
+  .toasts {
+    top: 66px;
+  }
+
+  .panel[data-part="pebbles"] {
+    height: 100%;
+  }
+
+  .tray {
+    align-content: start;
+  }
+
+  .jump {
+    min-height: 44px;
+  }
+
+  .jar {
+    height: 100%;
+  }
+
+  .actions button {
+    min-height: 44px;
+  }
+
+  .tray {
+    gap: 14px;
+  }
+
+  .weekView {
+    display: block;
+    height: 100%;
+  }
+
+  .stacks {
+    padding-inline: 20px;
+  }
+
+  .table :is(th, td) {
+    height: 38px;
+  }
+}
