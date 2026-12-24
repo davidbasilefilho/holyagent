@@ -69,6 +69,8 @@ describe("vcs pr", () => {
       number: 7,
       url: "https://github.com/octo/project/pull/7",
       created: true,
+      // It runs without an Intent, and says that nothing recorded the work.
+      unrecorded: expect.stringMatching(/^no Intent is in use.*`intent create`$/),
     })
     const post = gh.calls.find((call) => call.route === "POST repos/octo/project/pulls")
     expect(post?.body).toEqual({

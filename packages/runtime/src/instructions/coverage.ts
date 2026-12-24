@@ -1761,6 +1761,10 @@ const REVISED: Readonly<
       phrase:
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
+    "R-INTENT-FIRST": {
+      section: "root/version-control.md",
+      phrase: "before the first commit, push, PR or deploy of a piece of work",
+    },
     "R-RECORDS": {
       section: "root/version-control.md",
       phrase: "Keep Intent and Assignment records current at the transitions another session needs",
@@ -1853,6 +1857,10 @@ const REVISED: Readonly<
       phrase:
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
+    "R-INTENT-FIRST": {
+      section: "root/version-control.md",
+      phrase: "before the first commit, push, PR or deploy of a piece of work",
+    },
     "R-RECORDS": {
       section: "root/version-control.md",
       phrase: "Keep Intent and Assignment records current at the transitions another session needs",
@@ -1934,6 +1942,10 @@ const REVISED: Readonly<
       section: "root/skills.md",
       phrase:
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+    },
+    "R-INTENT-FIRST": {
+      section: "root/version-control.md",
+      phrase: "before the first commit, push, PR or deploy of a piece of work",
     },
     "R-RECORDS": {
       section: "root/version-control.md",
@@ -2020,6 +2032,10 @@ const REVISED: Readonly<
       section: "root/skills.md",
       phrase:
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+    },
+    "R-INTENT-FIRST": {
+      section: "root/version-control.md",
+      phrase: "before the first commit, push, PR or deploy of a piece of work",
     },
     "R-RECORDS": {
       section: "root/version-control.md",

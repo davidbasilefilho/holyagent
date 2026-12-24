@@ -138,7 +138,9 @@ export interface Ran {
 export const git = (cwd: string, env: Environment, args: ReadonlyArray<string>, input?: string) =>
   spawn("git", process.platform === "win32" ? ["-c", "core.longpaths=true", ...args] : args, {
     cwd,
-    env: gitEnvironment(env),
+    // The messages the state commands match (a branch the remote does not have) are English
+    // whatever the person's language is.
+    env: { ...gitEnvironment(env), LC_ALL: "C", LANGUAGE: "C" },
     stdin: input,
   }).pipe(
     Effect.catchDefect((cause) => Effect.fail(new StateIo({ path: cwd, cause }))),
@@ -1931,6 +1933,23 @@ export const readStateBranch = (cwd: string, env: Environment) =>
       source: settings.branchSource,
       mode: yield* stateModeOf(top, env, settings),
     } satisfies StateBranchView
+  })
+
+/**
+ * The state branch of the project `cwd` is in, when this clone last saw it on `origin`; undefined
+ * when it did not. An earlier session of the project keeps its Intents there. Reads the clone only
+ * and asks the remote nothing.
+ */
+export const fetchedStateBranch = (cwd: string, env: Environment) =>
+  Effect.gen(function* () {
+    const { branch } = yield* readStateBranch(cwd, env)
+    const seen = yield* gitSucceeds(cwd, env, [
+      "show-ref",
+      "--verify",
+      "--quiet",
+      `refs/remotes/origin/${branch}`,
+    ])
+    return seen ? branch : undefined
   })
 
 /**

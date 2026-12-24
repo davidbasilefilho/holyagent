@@ -163,7 +163,12 @@ describe("recording branches and pull requests on the Intent", () => {
 
     const done = toon(await holy(dir, ["vcs", "commit", "-m", "Change a", "--", "a.txt"]))
 
-    expect(done).toEqual({ branch: "feature", commit: expect.any(String), files: 1 })
+    expect(done).toEqual({
+      branch: "feature",
+      commit: expect.any(String),
+      files: 1,
+      unrecorded: expect.stringContaining("no Intent is in use"),
+    })
     expect(await sh(dir, ["git", "branch", "--list", STATE])).toBe("")
   })
 })

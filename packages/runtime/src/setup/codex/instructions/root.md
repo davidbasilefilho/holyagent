@@ -217,6 +217,8 @@ Delete a branch, local or remote, merged or not, only when the user asks, as del
 
 ### Keep records current
 
+Create the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.
+
 Keep Intent and Assignment records current at the transitions another session needs: an objective, requirement, decision or gate change, a merge, a blocker, the end of the turn, each written in its step's call when it needs only its result, skipping a record update no other session needs yet and a status reread that answers nothing new. Replace the Intent's one status (`intent update --status`: next action, open PRs, blockers) at each transition; assumptions are for real ones. Push changed shared state with the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve history and name what stays unrecorded when state controls are unavailable.
 
 At every commit, with or without the skill:
