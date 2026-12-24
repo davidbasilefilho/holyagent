@@ -1,0 +1,364 @@
+/*
+ * The bones of the shared parts: where things sit, at no specificity, so each vision's own module
+ * always wins. How they look comes from the vision's variables (--ink, --panel, --line, --accent,
+ * --on-accent, --danger, --radius) and its classes.
+ */
+
+:where(.opening) {
+  min-height: 100dvh;
+  padding: 32px;
+}
+
+:where(.toasts) {
+  position: fixed;
+  z-index: 60;
+  right: 16px;
+  bottom: 16px;
+  width: min(360px, calc(100vw - 32px));
+}
+
+:where(.toast) {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  transform: translateY(
+    calc(var(--toast-index) * -100% - var(--toast-index) * 8px + var(--toast-swipe-movement-y, 0px))
+  );
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 200ms;
+}
+
+:where(.toast)[data-starting-style],
+:where(.toast)[data-ending-style] {
+  opacity: 0;
+  transform: translateY(24px);
+}
+
+:where(.toastContent) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 16px;
+}
+
+:where(.toastContent) > div {
+  flex: 1;
+  min-width: 0;
+}
+
+:where(.toastTitle, .toastText) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.iconButton) {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+}
+
+:where(.button, .primary, .toastAction) {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 12px;
+  font: inherit;
+  font-weight: var(--strong);
+  color: var(--ink);
+  white-space: nowrap;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+:where(.primary) {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+:where(.button, .primary)[data-disabled] {
+  opacity: 0.5;
+}
+
+:where(.backdrop) {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 30%);
+  transition: opacity 180ms;
+}
+
+:where(.backdrop)[data-starting-style],
+:where(.backdrop)[data-ending-style] {
+  opacity: 0;
+}
+
+:where(.dialog) {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 41;
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 24px;
+  overflow-y: auto;
+  color: var(--ink);
+  background: var(--panel);
+  border-radius: var(--radius);
+  translate: -50% -50%;
+  transition:
+    opacity 180ms,
+    scale 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:where(.dialog)[data-starting-style],
+:where(.dialog)[data-ending-style] {
+  opacity: 0;
+  scale: 0.97;
+}
+
+:where(.dialogHead) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+:where(.dialogTitle) {
+  margin: 0;
+}
+
+:where(.form) {
+  display: grid;
+  gap: 20px;
+}
+
+:where(.field) {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+:where(.label) {
+  padding: 0;
+}
+
+:where(.input, .select, .number) {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+:where(.select) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+}
+
+:where(.error) {
+  margin: 0;
+  color: var(--danger);
+}
+
+:where(.choices) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:where(.choice) {
+  position: relative;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+/* The radio covers its label, so the whole choice is the target and shows the focus. */
+:where(.radio) {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  border-radius: inherit;
+}
+
+:where(.fieldRow) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+:where(.stepper) {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+}
+
+:where(.number) {
+  text-align: center;
+  border-radius: 0;
+  border-inline: 0;
+}
+
+:where(.step) {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--line-strong);
+}
+
+:where(.step):first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+:where(.step):last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+:where(.step)[data-disabled] svg {
+  opacity: 0.35;
+}
+
+:where(.layer) {
+  z-index: 50;
+}
+
+:where(.options) {
+  min-width: var(--anchor-width);
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 120ms,
+    scale 120ms;
+}
+
+:where(.options)[data-starting-style],
+:where(.options)[data-ending-style] {
+  opacity: 0;
+  scale: 0.97;
+}
+
+:where(.optionList) {
+  max-height: min(280px, var(--available-height));
+  padding: 4px;
+  overflow-y: auto;
+}
+
+:where(.option) {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+}
+
+:where(.option)[data-disabled] {
+  opacity: 0.7;
+}
+
+:where(.option)[data-highlighted] {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+:where(.formActions) {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+:where(.formActions) > * {
+  min-height: 44px;
+  padding-inline: 20px;
+}
+
+:where(.placeBar) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-inline-size: 0;
+  padding: 8px 8px 8px 16px;
+  margin: 0;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+:where(.placeText) {
+  display: grid;
+  margin: 0;
+}
+
+:where(.placeText) strong {
+  font-weight: var(--strong);
+}
+
+:where(.placeActions) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (width < 640px) {
+  :where(.button, .primary, .toastAction, .iconButton) {
+    min-height: 44px;
+  }
+
+  :where(.iconButton) {
+    width: 44px;
+  }
+
+  :where(.placeActions) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.toast, .backdrop, .dialog, .options) {
+    transition: none;
+  }
+}

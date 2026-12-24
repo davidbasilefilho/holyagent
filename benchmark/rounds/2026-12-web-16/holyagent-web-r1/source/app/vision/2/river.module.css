@@ -1,0 +1,1274 @@
+.theme {
+  --ink: #0b4740;
+  --soft: #3a6a62;
+  --ground: #e6f4ee;
+  --panel: #ffffff;
+  --field: #f5fbf8;
+  --line: #c3dfd5;
+  --line-strong: #6fa297;
+  --water: #bfe7d8;
+  --water-deep: #8fd0bd;
+  --accent: #0b5a50;
+  --on-accent: #ffffff;
+  --danger: #9d2f22;
+  --focus: #0b5a50;
+  --radius: 22px;
+  --strong: 600;
+  --hour: 172px;
+
+  font-family: var(--font-river-sans), "Source Sans 3", sans-serif;
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--ink);
+}
+
+body:has(.page) {
+  background: #e6f4ee;
+}
+
+.theme ::selection {
+  background: var(--water-deep);
+}
+
+.theme :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.opening {
+  background: var(--ground);
+}
+
+.date,
+.sheetTitle,
+.dialogTitle,
+.focus h2,
+.timer,
+.river h2,
+.shelf h2,
+.opening h1 {
+  font-family: var(--font-river-serif), Georgia, serif;
+  font-weight: 340;
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 0;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 100dvh;
+  padding: 16px 0 24px;
+  overflow-x: clip;
+  background: var(--ground);
+}
+
+/* The date and the day's line */
+
+.header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 24px;
+  align-items: end;
+  padding-inline: 40px;
+  animation: surface 500ms ease-out backwards;
+}
+
+@keyframes surface {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 46px;
+  line-height: 50px;
+  letter-spacing: -0.02em;
+}
+
+.date span {
+  font-size: 24px;
+  line-height: 32px;
+  color: var(--soft);
+  letter-spacing: 0;
+}
+
+.tools {
+  display: flex;
+  gap: 8px;
+}
+
+.plan {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 20px;
+  align-items: center;
+}
+
+.plan p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--soft);
+}
+
+.planLine {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 4px;
+}
+
+.planLine span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 4px;
+  transform-origin: left;
+  transition: transform 900ms ease-in-out;
+}
+
+/* Buttons */
+
+.button,
+.primary,
+.toastAction {
+  min-height: 40px;
+  padding: 0 16px;
+  border-color: transparent;
+  transition:
+    background 200ms,
+    transform 200ms;
+}
+
+.button {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.button:hover,
+.step:hover,
+.select:hover,
+.iconButton:hover {
+  background: #d3eee4;
+}
+
+.button:active,
+.primary:active,
+.iconButton:active {
+  background: var(--water-deep);
+  transform: scale(0.98);
+}
+
+.primary:hover {
+  background: #0f7468;
+}
+
+.primary:active {
+  color: var(--ink);
+}
+
+.button[data-disabled] {
+  pointer-events: none;
+}
+
+.iconButton {
+  border-radius: 50%;
+}
+
+/* The river */
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.riverHead {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding-inline: 40px;
+}
+
+.river h2,
+.shelf h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.riverHead p {
+  margin: 0;
+  color: var(--soft);
+}
+
+.flow {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.band {
+  position: relative;
+  padding-top: 22px;
+  margin-top: 4px;
+}
+
+/* Two rows of waves drift along the surface; each is one wave longer than the page. */
+.waves {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 23px;
+  overflow: hidden;
+}
+
+.waves span {
+  position: absolute;
+  inset: 0 -240px 0 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='23' preserveAspectRatio='none' viewBox='0 0 240 23'%3E%3Cpath d='M0 12C40 12 40 3 80 3S120 14 160 14 200 12 240 12V23H0Z' fill='%23bfe7d8'/%3E%3C/svg%3E")
+    repeat-x 0 0 / 240px 23px;
+  animation: drift 14s linear infinite;
+}
+
+.waves span:first-child {
+  background-position-x: 90px;
+  opacity: 0.5;
+  animation-duration: 23s;
+  animation-direction: reverse;
+  translate: 0 -5px;
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(-240px);
+  }
+}
+
+.scroller {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  background: var(--water);
+}
+
+.water {
+  position: relative;
+  height: 196px;
+}
+
+.hour {
+  position: absolute;
+  top: 8px;
+  bottom: 0;
+  padding: 164px 0 0 8px;
+  font-size: 14px;
+  color: var(--ink);
+  border-left: 1px solid rgb(11 71 64 / 16%);
+}
+
+/* The water is deeper where the day has been focused. */
+.deep {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+
+.deep::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(transparent, var(--water-deep) 60%);
+  transform: scaleX(var(--share));
+  transform-origin: left;
+  transition: transform 900ms linear;
+}
+
+.now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink);
+}
+
+.now span {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 3;
+  padding: 1px 10px 3px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #ffffff;
+  background: var(--ink);
+  border-radius: 0 0 12px 12px;
+  transform: translateX(-50%);
+}
+
+.blocks {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.place {
+  position: absolute;
+  top: 50px;
+  height: 88px;
+  padding: 0 2px;
+}
+
+.block {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  align-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 8px 12px;
+  font: inherit;
+  line-height: 19px;
+  color: var(--ink);
+  text-align: left;
+  touch-action: pan-x pan-y;
+  cursor: grab;
+  user-select: none;
+  background: var(--tint);
+  border: 0;
+  border-radius: 24px;
+  box-shadow: 0 6px 14px rgb(11 71 64 / 14%);
+  transition:
+    transform 300ms ease-out,
+    box-shadow 300ms,
+    opacity 200ms;
+}
+
+.mark,
+.block,
+.ghost {
+  --tint: #cfe6f6;
+}
+
+.mark[data-category="people"],
+.block[data-category="people"] {
+  --tint: #dcebc0;
+}
+
+.mark[data-category="admin"],
+.block[data-category="admin"] {
+  --tint: #dadff2;
+}
+
+.mark[data-category="home"],
+.block[data-category="home"] {
+  --tint: #f0eec6;
+}
+
+.mark[data-category="health"],
+.block[data-category="health"] {
+  --tint: #d2f5ea;
+}
+
+.block:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--line-strong),
+    0 10px 20px rgb(11 71 64 / 20%);
+  transform: translateY(-3px);
+}
+
+.block:active {
+  transform: translateY(1px);
+}
+
+.block[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    0 6px 14px rgb(11 71 64 / 14%);
+}
+
+.block[data-lifted] {
+  opacity: 0.35;
+}
+
+.block[data-running] {
+  animation: bob 5s ease-in-out infinite;
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  background: var(--tint);
+  border-radius: 50%;
+}
+
+.block .mark {
+  background: rgb(255 255 255 / 70%);
+}
+
+.blockTitle {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.block[data-done] .blockTitle,
+.chip[data-done] span:nth-child(2) {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.blockTime {
+  grid-column: 2;
+  font-size: 14px;
+  color: #23564e;
+}
+
+/* Three quarters of an hour hold the name on two lines, over the icon and the start. */
+.block[data-narrow] {
+  gap: 4px 6px;
+  padding: 8px 14px;
+}
+
+.block[data-narrow] .blockTitle {
+  grid-row: 1;
+  grid-column: 1 / -1;
+}
+
+.block[data-narrow] .mark {
+  width: 22px;
+  height: 22px;
+}
+
+.block[data-narrow] .blockTime span {
+  display: none;
+}
+
+/* A short block is too narrow for its name, so the name floats beside it on a tag. */
+.block[data-tag] {
+  display: flex;
+  justify-content: center;
+  padding: 0;
+}
+
+.block[data-tag] .mark {
+  background: none;
+}
+
+.block[data-tag] .blockTitle {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 2px;
+  padding: 2px 10px 3px;
+  font-size: 15px;
+  line-height: 19px;
+  white-space: nowrap;
+  background: #ffffff;
+  border-radius: 12px;
+}
+
+.block[data-tag="below"] .blockTitle {
+  top: calc(100% + 5px);
+  bottom: auto;
+}
+
+.block[data-tag] .blockTime {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.slot {
+  position: absolute;
+  top: 46px;
+  left: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  height: 96px;
+  font-weight: 600;
+  background: rgb(255 255 255 / 72%);
+  border: 2px dashed var(--accent);
+  border-radius: 26px;
+  transition: transform 220ms ease-out;
+}
+
+.slot[data-clash] {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  pointer-events: none;
+  box-shadow: 0 14px 28px rgb(11 71 64 / 24%);
+}
+
+/* The row under the river keeps its height, whatever is chosen. */
+
+.row {
+  display: grid;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 40px 0;
+}
+
+.rowHint {
+  margin: 0;
+  color: var(--soft);
+}
+
+.actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.actions p {
+  display: grid;
+  margin: 0;
+}
+
+.actions p strong {
+  font-weight: 600;
+}
+
+.actions p span,
+.placeText span {
+  font-size: 15px;
+  color: var(--soft);
+}
+
+.actions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.placeBar {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.placeBar[data-clash] .placeText span {
+  color: var(--danger);
+}
+
+/* The shelf and the focus card */
+
+.shore {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
+  gap: 24px;
+  padding-inline: 40px;
+}
+
+.shelf {
+  padding: 16px 20px;
+  border: 2px dashed var(--line-strong);
+  border-radius: 32px;
+  transition: background 300ms;
+}
+
+.shelf[data-over] {
+  background: #ffffff;
+}
+
+.shelf p {
+  color: var(--soft);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+
+.chip,
+.ghost {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 16px 6px 9px;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  background: #ffffff;
+  border: 0;
+  border-radius: 24px;
+}
+
+.chip {
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition:
+    box-shadow 200ms,
+    transform 200ms;
+}
+
+.chip:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--line-strong),
+    0 6px 14px rgb(11 71 64 / 14%);
+  transform: translateY(-2px);
+}
+
+.chip:active {
+  transform: translateY(1px);
+}
+
+.chip[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.chip[data-lifted] {
+  opacity: 0.35;
+}
+
+.chipLength {
+  font-size: 14px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.focus {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 6px 24px;
+  align-items: center;
+  padding: 16px 24px 14px;
+  background: #ffffff;
+  border-radius: 32px;
+}
+
+.focus h2 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 30px;
+}
+
+.focusHead {
+  grid-column: 1 / -1;
+}
+
+.focus p {
+  margin: 0;
+  color: var(--soft);
+}
+
+.focus .timer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  align-items: baseline;
+  font-size: 84px;
+  font-weight: 260;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 92px;
+  color: var(--ink);
+  letter-spacing: -0.04em;
+}
+
+.timer span {
+  width: 100%;
+  font-family: var(--font-river-sans), sans-serif;
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 24px;
+  color: var(--soft);
+  letter-spacing: 0;
+}
+
+.focusControls {
+  display: flex;
+  gap: 8px;
+}
+
+.focusControls .primary {
+  min-height: 52px;
+  padding: 0 24px;
+  font-size: 17px;
+  border-radius: 26px;
+}
+
+.focusControls .button {
+  min-height: 52px;
+  border-radius: 26px;
+}
+
+.trough {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 48px;
+  overflow: hidden;
+  background: var(--ground);
+  border-radius: 24px;
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--water-deep), var(--water) 90%);
+  transition: transform 900ms linear;
+}
+
+/* The front of the water laps up and down as it advances. */
+.fillEdge {
+  position: absolute;
+  top: -48px;
+  left: calc(100% - 1px);
+  width: 12px;
+  height: 144px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='48' viewBox='0 0 12 48'%3E%3Cpath d='M0 0H4C4 12 11 12 11 24S4 36 4 48H0Z' fill='%23bfe7d8'/%3E%3C/svg%3E")
+    repeat-y;
+}
+
+.focus[data-running] .fillEdge {
+  animation: lap 5s linear infinite;
+}
+
+@keyframes lap {
+  to {
+    transform: translateY(48px);
+  }
+}
+
+.troughText {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  font-size: 15px;
+}
+
+/* On a phone the running timer stays in view while the page scrolls. */
+.running {
+  display: none;
+}
+
+/* The week's sheet */
+
+.sheet {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 41;
+  width: min(620px, 100vw);
+  padding: 32px 36px;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 40px 0 0 40px;
+  transition:
+    transform 520ms cubic-bezier(0.22, 0.7, 0.25, 1),
+    opacity 300ms;
+}
+
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  opacity: 0.4;
+  transform: translateX(100%);
+}
+
+.backdrop {
+  background: rgb(11 71 64 / 34%);
+  transition-duration: 400ms;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheetTitle {
+  margin: 0;
+  font-size: 40px;
+  line-height: 48px;
+  letter-spacing: -0.02em;
+}
+
+.sheetText {
+  max-width: 48ch;
+  margin: 8px 0 24px;
+  font-size: 17px;
+  line-height: 25px;
+}
+
+.chart {
+  margin: 0 0 20px;
+}
+
+.chartArea {
+  position: relative;
+  height: 200px;
+  overflow: hidden;
+  background: var(--field);
+  border-radius: 24px;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.area {
+  fill: var(--water);
+}
+
+.crest,
+.planned {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
+
+.planned {
+  stroke: var(--soft);
+  stroke-dasharray: 3 6;
+  stroke-width: 2px;
+}
+
+.sheet[data-open] .area,
+.sheet[data-open] .crest {
+  transform-origin: bottom;
+  animation: swell 900ms cubic-bezier(0.22, 0.7, 0.25, 1) backwards;
+}
+
+@keyframes swell {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.point {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  background: #ffffff;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  translate: -50% 50%;
+}
+
+.chart figcaption {
+  display: flex;
+  gap: 24px;
+  margin-top: 10px;
+  font-size: 15px;
+  color: var(--soft);
+}
+
+.chart figcaption span {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.chart figcaption span::before {
+  width: 22px;
+  content: "";
+  border-top: 3px solid var(--accent);
+}
+
+.chart figcaption [data-kind="planned"]::before {
+  border-top: 2px dashed var(--soft);
+}
+
+.days {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+
+.days th,
+.days td {
+  height: 44px;
+  padding: 0;
+  font-weight: 400;
+  text-align: right;
+  border-top: 1px solid var(--line);
+}
+
+.days thead th {
+  height: 32px;
+  font-size: 14px;
+  color: var(--soft);
+  border: 0;
+}
+
+.days th:first-child {
+  text-align: left;
+}
+
+.days tbody th span:first-child {
+  display: inline-block;
+  width: 44px;
+  font-weight: 600;
+}
+
+.days tbody th span:last-child {
+  color: var(--soft);
+}
+
+/* The form and the messages */
+
+.dialog {
+  padding: 28px;
+  border-radius: 32px;
+}
+
+.dialogTitle {
+  font-size: 30px;
+}
+
+.label {
+  font-size: 15px;
+  color: var(--soft);
+}
+
+.input,
+.select {
+  padding-inline: 16px;
+}
+
+.choice {
+  padding: 0 14px 0 8px;
+  border-color: var(--line);
+}
+
+.choice:hover {
+  border-color: var(--line-strong);
+}
+
+.choice:has([data-checked]) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.option {
+  border-radius: 16px;
+}
+
+.option[data-highlighted] {
+  background: #d3eee4;
+}
+
+.toast {
+  border-color: var(--line-strong);
+}
+
+.toastTitle {
+  font-weight: 600;
+}
+
+.toastText {
+  color: var(--soft);
+}
+
+@media (width >= 1500px) and (height >= 900px) {
+  .theme {
+    --hour: 216px;
+  }
+
+  .focus .timer {
+    font-size: 148px;
+    line-height: 156px;
+  }
+
+  .trough {
+    height: 88px;
+    border-radius: 44px;
+  }
+
+  .chips {
+    gap: 14px;
+  }
+
+  .chip {
+    min-height: 56px;
+    padding-inline: 14px 22px;
+    font-size: 18px;
+    border-radius: 28px;
+  }
+}
+
+@media (width < 1200px) {
+  .focus {
+    grid-template-rows: auto 1fr auto auto auto;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .row {
+    align-items: start;
+    min-height: 108px;
+  }
+
+  .actions {
+    display: grid;
+    gap: 10px;
+    justify-content: stretch;
+  }
+}
+
+@media (width < 900px) {
+  .header,
+  .riverHead,
+  .row,
+  .shore {
+    padding-inline: 24px;
+  }
+
+  .shore {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .focus .timer {
+    font-size: 76px;
+    line-height: 84px;
+  }
+}
+
+@media (width < 640px) {
+  .theme {
+    --hour: 156px;
+  }
+
+  .button,
+  .primary,
+  .toastAction {
+    min-height: 44px;
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  .page {
+    gap: 16px;
+  }
+
+  .header,
+  .riverHead,
+  .row,
+  .shore {
+    padding-inline: 16px;
+  }
+
+  .header {
+    grid-template-columns: 1fr;
+  }
+
+  .date {
+    font-size: 40px;
+    line-height: 44px;
+  }
+
+  .date span {
+    font-size: 20px;
+  }
+
+  .tools .button,
+  .flow .button {
+    min-height: 44px;
+  }
+
+  .plan {
+    flex-direction: column;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .planLine {
+    flex: none;
+  }
+
+  .riverHead {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+
+  .riverHead p {
+    order: 3;
+    width: 100%;
+  }
+
+  .river h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .flow {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .row {
+    align-items: start;
+    min-height: 190px;
+  }
+
+  .actions > div {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .actions .button {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 58px;
+    padding: 0 4px;
+    font-size: 15px;
+    line-height: 18px;
+  }
+
+  .page:has(.running) {
+    padding-bottom: 96px;
+  }
+
+  .running {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    z-index: 20;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 8px 8px 20px;
+    color: #ffffff;
+    background: var(--accent);
+    border-radius: 32px;
+  }
+
+  .running p {
+    display: grid;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .running p span {
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .running strong {
+    font-family: var(--font-river-serif), Georgia, serif;
+    font-size: 22px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .toasts {
+    bottom: 88px;
+  }
+
+  .shore {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .focus {
+    order: 0;
+    padding: 20px;
+    gap: 8px;
+  }
+
+  .focus .timer {
+    font-size: 80px;
+    line-height: 88px;
+  }
+
+  .sheet {
+    padding: 20px 20px 32px;
+    border-radius: 0;
+  }
+
+  .sheetTitle {
+    font-size: 32px;
+  }
+
+  .days tbody th span:last-child {
+    display: none;
+  }
+}
+
+/* Where the shelf lies below the fold, the river stays in view, so any chip can be dragged to it. */
+@media (width < 900px) and (height >= 640px) {
+  html:has(.band) {
+    scroll-padding-top: 230px;
+  }
+
+  .river {
+    display: contents;
+  }
+
+  .main {
+    gap: 8px;
+  }
+
+  .band {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: 0;
+    background: var(--ground);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme *,
+  .theme,
+  .header {
+    transition-duration: 0ms !important;
+    animation: none !important;
+  }
+}

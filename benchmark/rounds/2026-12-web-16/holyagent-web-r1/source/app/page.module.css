@@ -1,0 +1,45 @@
+.home {
+  max-width: 640px;
+  padding: 48px 24px;
+  margin: 0 auto;
+  color: #14181d;
+}
+
+.home h1 {
+  margin: 0 0 24px;
+  font-size: 48px;
+  line-height: 56px;
+  letter-spacing: -0.03em;
+}
+
+.home ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.home li {
+  padding: 16px 0;
+  border-top: 1px solid #d3d8de;
+}
+
+.home a {
+  font-size: 20px;
+  line-height: 28px;
+  color: inherit;
+  text-underline-offset: 4px;
+}
+
+.home a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.home a:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 4px;
+}
+
+.home p {
+  margin: 4px 0 0;
+  color: #59616c;
+}
