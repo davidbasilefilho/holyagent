@@ -84,12 +84,14 @@ packages/
       claude-5.5/               a model family: root/, specialist/, shared/, design-core/, skills/, root-core.ts, guide.md
       claude-5.6/               only the files that differ from claude-5.5/, and its own guide.md
       kimi-k3.1/ gpt-6/ gpt-6.2/ minimax-m4/ glm-5.4/   the same layout, written to each vendor's guidance
+      gemini-4/                 only the files that differ from gpt-6.2/, and its own guide.md; serves agy
       gpt-6.3/                  a guide only; the gpt-6.2 text serves GPT-6.3
       families.ts, coverage.ts  the families and their bases, and where each requirement is carried
       skills.ts                 builds a family's skills for a host
   integrations/claude/          turns the runtime into the Claude Code plugins
     dist/                       generated: holyagent/ (the root plugin) and one plugin per skill category
   integrations/codex/           the Codex plugins published from this repository
+  integrations/agy/             the text of the Antigravity CLI plugin, which setup writes
   integrations/pi/              turns the runtime into the Pi packages
     dist/, dist-standalone/     generated: holyagent and pi-holyagent-skills
   designbench-app/              the site that shows the benchmark's results
@@ -284,6 +286,14 @@ Codex gets three things, all from the GPT-6.2 instructions:
 - **The plugins that setup installs locally.** `packages/runtime/scripts/codex-repository-skills.ts` writes `catalog.generated.json` (the skills of the `holyagent` plugin) and `standalone.generated.json` (the skills of each category). `codexMarketplaceFiles` in `packages/runtime/src/setup/codex/assets.ts` makes the local marketplace, `holyagent-local`, from them. Setup installs only `holyagent`. The others are there if you want one, for example `codex plugin add design@holyagent-local`.
 - **The plugins published from this repository.** `packages/integrations/codex/build.ts` writes `.agents/plugins/marketplace.json` and one plugin per category in `packages/integrations/codex/dist/`, without the `holyagent` plugin. The build never touches `.agents/skills`, the link through which Codex finds this repository's own skills.
 - **The instruction text.** The same script writes `root.md` and a file for each specialist to `packages/runtime/src/setup/codex/instructions/`. It takes the same sections as Pi and the Claude build, and replaces the passages about controls Codex lacks. Each replacement must match exactly one passage, so the build fails when the source changes under it. Codex cannot restrict a role's tools, so every read-only role is also told "Inspect and report without editing project files." The sections on visual work are left out, because the native `dev-server` skill has them.
+
+## The generated Antigravity text
+
+`packages/integrations/agy/build.ts` writes the root and the 18 specialists of the `gemini-4` family to `packages/runtime/src/setup/agy/instructions/`, and the skills that differ from Codex's to `skills.generated.json`. `holyagent setup agy` makes the plugin from them on the user's machine, so nothing is published. The root has to fit one file read of `agy`, which `context-meter.test.ts` checks.
+
+## The T3 Code rules
+
+`packages/runtime/src/instructions/t3-code.md` is one text for Claude Code, Codex and `agy`, with the few words that differ in `t3-code.ts`. Change a rule there, then the table in [t3-code.md](../guide/t3-code.md). When T3 Code renames a tool, correct the list in `packages/runtime/tests/t3-code.test.ts`, which fails for a name it does not have.
 
 ## The generated Pi package
 

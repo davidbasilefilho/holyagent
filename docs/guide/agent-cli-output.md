@@ -276,9 +276,9 @@ The result is `launch`, with `executablePath` and `source`. If Playwright's libr
 
 ## Host
 
-The CLI words its help and its instructions for the agent that runs it. `HOLYAGENT_HOST` names that agent: `claude` (the default), `pi` or `codex`. Any other value is an error.
+The CLI words its help and its instructions for the agent that runs it. `HOLYAGENT_HOST` names that agent: `claude` (the default), `pi`, `codex` or `agy`. Any other value is an error.
 
-You do not normally set it. Claude's copy always answers as `claude`. The copy that Pi and Codex share answers as `codex` when the variable is exactly `codex`, and as `pi` otherwise. `setup codex` sets it for the commands Codex runs ([the host variable](../../packages/integrations/codex/README.md#the-host-variable)).
+You do not normally set it. Claude's copy always answers as `claude`. The copy that Pi and Codex share answers as `codex` when the variable is exactly `codex`, and as `pi` otherwise. `setup codex` sets it for the commands Codex runs ([the host variable](../../packages/integrations/codex/README.md#the-host-variable)). It also answers as `agy` when Antigravity runs it, which it knows by `ANTIGRAVITY_CONVERSATION_ID`.
 
 Codex differs in these ways:
 

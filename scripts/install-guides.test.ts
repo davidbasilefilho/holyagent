@@ -7,6 +7,7 @@ const guides = {
   cloud: "docs/install/codex-cloud.md",
   pi: "docs/install/t3-pi.md",
   codex: "docs/install/codex-native.md",
+  agy: "docs/install/antigravity.md",
   claude: "docs/install/claude-code.md",
 } as const
 const section = (markdown: string, heading: string) =>
@@ -33,12 +34,13 @@ test("the installation router resolves the environment before questions and has 
     { path: guides.cloud, questions: "None" },
     { path: guides.pi, questions: "The options above" },
     { path: guides.codex, questions: "The options above" },
+    { path: guides.agy, questions: "The options above" },
     { path: guides.claude, questions: "The options above, scope too" },
   ])
   expect(choices).toContain("never bare `holyagent setup`")
   expect(options).toContain("Outside managed Codex Cloud")
   expect(options).toContain("one decision at a time, with a recommended option first")
-  expect(options).toContain("Claude Code, T3 Code with Pi, native Codex")
+  expect(options).toContain("Claude Code, T3 Code with Pi, native Codex, Antigravity CLI")
   expect(options).toContain("telemetry")
   expect(options).toContain("holyagent-cli setup status")
   expect(options).toContain("Keep existing settings unless the person authorizes a change")
