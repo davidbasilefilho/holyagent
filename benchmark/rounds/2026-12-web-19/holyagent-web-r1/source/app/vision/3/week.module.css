@@ -1,0 +1,313 @@
+.week {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px 32px;
+  min-height: 0;
+  padding: 12px 32px 32px;
+}
+
+.week h2,
+.week h3,
+.week p,
+.week ul,
+.week ol,
+.week dl,
+.week dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week > header {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+}
+
+.week h2 {
+  font-size: 40px;
+  font-weight: 300;
+  line-height: 48px;
+}
+
+.week > header p {
+  color: var(--quiet);
+}
+
+.rings {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rings button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 4px 10px;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  container-type: inline-size;
+  transition: background-color 300ms;
+}
+
+.rings button:hover {
+  background: #1a1d4a;
+}
+
+.rings button:active,
+.rings [aria-pressed="true"] {
+  background: var(--panel);
+}
+
+.rings svg {
+  width: min(100%, 132px);
+  rotate: -90deg;
+}
+
+.rings circle {
+  fill: none;
+  stroke: #3a3f82;
+  stroke-width: 9;
+}
+
+.rings [data-filled] {
+  stroke: #b3bdf5;
+  animation: fill 1100ms calc(var(--index) * 90ms) cubic-bezier(0.65, 0, 0.35, 1) backwards;
+}
+
+.rings [aria-pressed="true"] [data-filled] {
+  stroke: var(--mint);
+}
+
+@keyframes fill {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+.rings b {
+  position: absolute;
+  top: 12px;
+  display: grid;
+  place-items: center;
+  grid-auto-flow: column;
+  height: min(100cqw, 132px);
+  font-size: 34px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.rings small {
+  font-size: 16px;
+}
+
+.day,
+.kinds {
+  min-height: 0;
+  padding: 20px 24px;
+  overflow-y: auto;
+  border-radius: 24px;
+  background: var(--panel);
+  scrollbar-width: thin;
+  scrollbar-color: #5d62a4 transparent;
+}
+
+.day {
+  animation: appear 500ms ease both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.day header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-bottom: 12px;
+}
+
+.week h3 {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 28px;
+}
+
+.week h3 span {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.day dl {
+  display: flex;
+  gap: 24px;
+}
+
+.day dl div {
+  display: flex;
+  gap: 8px;
+}
+
+.day dt {
+  color: var(--quiet);
+}
+
+.day dd {
+  font-weight: 500;
+}
+
+.day ol li,
+.kinds li {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  column-gap: 12px;
+  border-top: 1px solid #383c7c;
+}
+
+.day ol li {
+  grid-template-columns: 20px minmax(0, 1fr) minmax(80px, 200px) 108px 20px;
+}
+
+.day li > span:not(.line, .done) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.day li small {
+  color: var(--quiet);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.week li > svg {
+  color: var(--tone);
+}
+
+.line {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #3d4288;
+}
+
+.line span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--tone);
+}
+
+.day li b,
+.kinds b {
+  font-weight: 400;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.done {
+  display: grid;
+  color: var(--mint);
+}
+
+.kinds h3 {
+  padding-bottom: 12px;
+}
+
+.kinds li {
+  grid-template-columns: 20px 1fr auto;
+}
+
+@media (max-width: 1119px) {
+  .week {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 24px 24px;
+  }
+
+  .day,
+  .kinds {
+    min-height: auto;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 719px) {
+  .week {
+    gap: 16px;
+    padding: 8px 16px 24px;
+  }
+
+  .week h2 {
+    font-size: 30px;
+    line-height: 38px;
+  }
+
+  .rings {
+    gap: 2px;
+    margin: 0 -8px;
+  }
+
+  .rings button {
+    padding: 8px 3px 8px;
+    border-radius: 14px;
+    font-size: 15px;
+  }
+
+  .rings b {
+    top: 8px;
+    font-size: 16px;
+    font-weight: 400;
+  }
+
+  .rings small {
+    display: none;
+  }
+
+  .rings circle {
+    stroke-width: 10;
+  }
+
+  .day,
+  .kinds {
+    padding: 16px;
+    border-radius: 20px;
+  }
+
+  .day dl {
+    flex-wrap: wrap;
+    gap: 0 16px;
+  }
+
+  .day ol li {
+    grid-template-columns: 20px minmax(0, 1fr) auto 20px;
+    padding: 8px 0;
+  }
+
+  .line {
+    grid-row: 2;
+    grid-column: 2 / 4;
+    margin-top: 6px;
+  }
+}
+
+.hidden {
+  position: absolute;
+  clip-path: inset(50%);
+}
