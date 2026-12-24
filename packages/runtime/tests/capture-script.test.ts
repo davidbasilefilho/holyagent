@@ -37,7 +37,10 @@ const PAGE = `<!doctype html><html lang="en"><title>Day</title><style>
   <section aria-label="Side"><p>Alone at the top</p></section>
   <div class="over">Message</div>
   <div class="menu"><div role="menu"><button role="menuitem">Edit</button></div></div>
-</main><script>addEventListener("mouseup", () => console.error("dropped"))</script>`
+</main><script>
+  addEventListener("mouseup", () => console.error("dropped"))
+  addEventListener("touchend", () => console.error("finger lifted"))
+</script>`
 
 describe.skipIf(!browserAvailable)("the capture script of the web design skill", () => {
   let folder = ""
@@ -61,7 +64,8 @@ describe.skipIf(!browserAvailable)("the capture script of the web design skill",
       const page = await look.open("/week/", width, 800)
       await look.measure(page, `week ${width}`)
       await look.shot(page, `week-${width}`)
-      await look.drag(page, page.getByText("Alone"), page.getByText("Covered"))
+      const drop = await look.drag(page, page.getByText("Alone"), page.getByText("Covered"))
+      if (width === 375) await drop()
     }
     await look.step("a missing button", () => Promise.reject(new Error("not there")))
     await look.sheet(["week-375", "week-1280"], "week")
@@ -83,11 +87,50 @@ describe.skipIf(!browserAvailable)("the capture script of the web design skill",
     // The message's cover counts; the open menu covers a button on purpose.
     expect(only("covered by")).toEndWith('covered by div.over "Message": h1 "Covered title"')
     expect(only("not there")).toStartWith("a missing button: ")
-    // A drag stops before the drop, so the caller captures the page mid-gesture.
+    // A phone drags by finger; a drag stops before the drop, so it can be captured mid-gesture.
+    expect(only("finger lifted")).toStartWith("/week/ at 375: ")
     expect(lines.join("\n")).not.toContain("dropped")
 
     // A PNG's header holds its width and height.
     const header = new DataView(await Bun.file(join(folder, "png/week.png")).arrayBuffer())
     expect([header.getUint32(16), header.getUint32(20)]).toEqual([375 + 8 + 640, 800])
   }, 30_000)
+
+  test("covers a page at every size and condition that changes it", async () => {
+    await Bun.write(
+      join(folder, "site/plain/index.html"),
+      `<!doctype html><html lang="en"><title>Plain</title><style>
+        body { font: 16px sans-serif }
+        @media (prefers-color-scheme: dark) { body { background: #000; color: #fff } }
+      </style><h1>Plain</h1><p></p><script>
+        document.querySelector("p").textContent = new Date().getHours() < 6 ? "Night" : "Day"
+      </script>`,
+    )
+    const { capture } = await import(SCRIPT)
+    const look = await capture({
+      browser: await launch(),
+      site: join(folder, "site"),
+      folder: join(folder, "png"),
+    })
+    await look.cover("/plain/", "plain")
+    await look.cover("/week/", "covered")
+    const log = spyOn(console, "log").mockImplementation(() => {})
+    await look.done()
+    const lines = String(log.mock.calls[0]?.[0]).split("\n")
+    log.mockRestore()
+
+    const shown = (name: string) =>
+      lines.find((line) => line.includes(`${name}.png shows `))?.split(" shows ")[1]
+    expect(shown("plain")).toBe("375, 768, 1280")
+    // Its text keeps its size and it reads the same late in the day, so neither is shown again.
+    const night = new Date().getHours() < 6 ? "late" : "night"
+    expect(shown("plain-more")).toBe(
+      ["560, 1024, 1440, 1920, entry, dark, reduced motion", night].join(", "),
+    )
+    expect(shown("covered-more")).toBe("560, 1024, 1440, 1920, entry, reduced motion")
+    expect(lines.filter((line) => line.includes("less motion is asked for"))).toEqual([
+      "/week/ at 1280: animations that run although less motion is asked for: 1",
+    ])
+    expect(await Bun.file(join(folder, "png/covered-more.png")).exists()).toBe(true)
+  }, 60_000)
 })
