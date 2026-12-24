@@ -11,7 +11,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "PR #504 (fix/dev-channel-updates, head 5dc6cd5c8) holds the whole fix, green and mergeable, proven end to end from the pushed branch. It waits only for the maintainer to approve the merge. After it: people on dev run `claude plugin update holyagent@holyagent --scope user` once. Unchecked: how the claude.ai sync treats a plugin with no version, and whether holyagent@synced false turns that copy off.",
+  "status": "PR #504 is merged into dev (8f2801138). People on dev run `claude plugin update holyagent@holyagent --scope user` once and start a new session; people on main get it with the next release. Unchecked: how the claude.ai sync treats a plugin with no version, whether holyagent@synced false turns that copy off, a real crontab, and the Codex plugins, whose manifests still name a version.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
