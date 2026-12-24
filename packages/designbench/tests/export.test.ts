@@ -23,6 +23,8 @@ describe("the recorded rounds", () => {
   test("become a rounds list with each round's verdict, judge scores and gate summary", async () => {
     const bundle = await Effect.runPromise(buildBundle(rounds))
     expect(bundle.rounds.map((round) => round.id)).toEqual([
+      "2026-12-web-17-r2",
+      "2026-12-web-17-r1",
       "2026-12-web-16-r2",
       "2026-12-web-16-r1",
       "2026-12-web-15-r2",
@@ -177,6 +179,8 @@ describe("the recorded rounds", () => {
         id: string
       }>
       expect(list.map((round) => round.id)).toEqual([
+        "2026-12-web-17-r2",
+        "2026-12-web-17-r1",
         "2026-12-web-16-r2",
         "2026-12-web-16-r1",
         "2026-12-web-15-r2",
