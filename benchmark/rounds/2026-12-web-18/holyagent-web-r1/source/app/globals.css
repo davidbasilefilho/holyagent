@@ -1,0 +1,104 @@
+:root {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+}
+
+button,
+input {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* While a task is held, nothing else reacts to the pointer's way across the page. */
+[data-dragging],
+[data-dragging] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* A change of view never holds up the next press. */
+::view-transition {
+  pointer-events: none;
+}
+
+.home {
+  display: grid;
+  align-content: center;
+  gap: 32px;
+  max-width: 640px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+.home h1 {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+.home p {
+  margin: 8px 0 0;
+  color: #4a5160;
+}
+
+.home ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home li {
+  border-top: 1px solid #c9ced8;
+}
+
+.home li:last-child {
+  border-bottom: 1px solid #c9ced8;
+}
+
+.home a {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  padding: 16px 0;
+  color: #0b0d12;
+  text-decoration: none;
+}
+
+.home a span:last-child {
+  grid-column: 2;
+  color: #4a5160;
+}
+
+.home a:hover {
+  background: #eef1f7;
+}
+
+.home a:active {
+  background: #dfe5f0;
+}
+
+.home a:focus-visible {
+  outline: 2px solid #0b0d12;
+  outline-offset: 2px;
+}

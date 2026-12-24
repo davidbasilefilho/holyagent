@@ -1,0 +1,15 @@
+{
+  "browserUse": "1.0.12",
+  "browserHarness": "0.1.16",
+  "python": "3.11.18",
+  "commit": "a6a8f9642371529386d546f5fffb8ac98e28b8ab",
+  "range": ">=1.0.0,<2.0.0",
+  "frame": {
+    "maxDimension": 480,
+    "maxBytes": 24000,
+    "qualities": [
+      55,
+      35
+    ]
+  }
+}

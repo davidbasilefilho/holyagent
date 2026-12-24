@@ -1,0 +1,1018 @@
+/* A river at high tide: seafoam ground, white panels, deep teal ink and soft mint water. */
+
+.root {
+  --paper: #fff;
+  --ink: #0c4341;
+  --quiet: #3f6a66;
+  --line: #9cc4bb;
+  --wash: #e6f4ee;
+  --accent: #0e5f59;
+  --accent-strong: #0a4c47;
+  --on-accent: #fff;
+  --alert: #8c2f24;
+  --alert-wash: #fbe9e4;
+  --round: 1.375rem;
+  --round-large: 1.75rem;
+  --focus: #0e5f59;
+  --quick: 320ms cubic-bezier(0.25, 0.6, 0.3, 1);
+  --popup-shadow: 0 1.25rem 3rem rgb(12 67 65 / 0.18);
+  --backdrop: rgb(12 67 65 / 0.28);
+  --title-font: 400 1.75rem / 1.2 var(--font-literata);
+  --water: #bfe6d9;
+  --water-deep: #8fd0c0;
+  --foam: #e3f3ed;
+
+  min-height: 100dvh;
+  background: var(--foam);
+  color: var(--ink);
+  font-family: var(--font-cabin), system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.root ::selection {
+  background: var(--water-deep);
+}
+
+.root :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+:where(.root) :where(h1, h2, h3, p, ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Kinds of task: a tint and an icon each. */
+.root [data-category="deep"] {
+  --tint: #cfe2f3;
+  --tint-deep: #a9cbe8;
+}
+
+.root [data-category="admin"] {
+  --tint: #e0e9cb;
+  --tint-deep: #c5d5a0;
+}
+
+.root [data-category="people"] {
+  --tint: #d7dcf4;
+  --tint-deep: #b7c0ea;
+}
+
+.root [data-category="health"] {
+  --tint: #c5ecd5;
+  --tint-deep: #96d9b2;
+}
+
+.root [data-category="home"] {
+  --tint: #c6eaec;
+  --tint-deep: #96d4d8;
+}
+
+.screen {
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  min-height: 100dvh;
+  animation: rise 700ms cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+.top,
+.strip,
+.shore {
+  width: 100%;
+  max-width: 96rem;
+  margin: 0 auto;
+  padding: 0 2.5rem;
+}
+
+.top {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0.75rem 1.5rem;
+  padding-top: 1.5rem;
+}
+
+.top h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1.25rem;
+  font-family: var(--font-literata), serif;
+  font-size: clamp(3rem, 6vw, 4.75rem);
+  font-weight: 300;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.top h1 span {
+  color: var(--quiet);
+  font-size: 0.42em;
+  letter-spacing: -0.01em;
+}
+
+.buttons {
+  display: flex;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.root :global(.te-button) {
+  padding: 0 1.25rem;
+  background: var(--paper);
+}
+
+.root :global(.tide-toast .te-button) {
+  background: transparent;
+}
+
+.root :global(.te-button:hover) {
+  background: var(--wash);
+}
+
+.root :global(.te-primary) {
+  background: var(--accent);
+}
+
+.root :global(.te-primary:hover) {
+  background: var(--accent-strong);
+}
+
+.root :global(.te-button[data-disabled]) {
+  border-color: #c5dcd6;
+  background: transparent;
+  color: #55736f;
+  cursor: default;
+}
+
+.progress {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 1.25rem;
+  height: 3.25rem;
+}
+
+.progress p {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.thread {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #b5d8cd;
+}
+
+.thread span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 250ms linear;
+}
+
+.progress nav {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.375rem;
+  background: var(--paper);
+}
+
+.progress nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.progress nav button:hover {
+  background: var(--wash);
+}
+
+.progress nav button:active {
+  background: var(--water);
+}
+
+.progress nav button:focus-visible {
+  outline-offset: -4px;
+  border-radius: 1.25rem;
+}
+
+/* The band of the day */
+
+.band {
+  position: relative;
+  height: 16.5rem;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.water {
+  position: absolute;
+  inset: 6.25rem 0 0;
+  background: var(--water);
+}
+
+.waveBack,
+.waveFront {
+  position: absolute;
+  right: -12rem;
+  left: 0;
+  background-repeat: repeat-x;
+  animation: drift 16s linear infinite;
+  pointer-events: none;
+}
+
+.waveBack {
+  top: -1.125rem;
+  height: 1.1875rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='19'%3E%3Cpath d='M0 10C32 -2 64 -2 96 10S160 22 192 10V19H0Z' fill='%23bfe6d9'/%3E%3C/svg%3E");
+}
+
+.waveFront {
+  bottom: 0;
+  height: 5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='80'%3E%3Cpath d='M0 9C32 19 64 19 96 9S160 -1 192 9V80H0Z' fill='%23a6dccc' fill-opacity='.55'/%3E%3C/svg%3E");
+  animation-duration: 11s;
+  animation-direction: reverse;
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(-12rem);
+  }
+}
+
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.river {
+  --hour: 13rem;
+
+  position: relative;
+  width: calc(var(--hour) * 18);
+  height: 100%;
+}
+
+.hour {
+  position: absolute;
+  top: 0.875rem;
+  padding-left: 0.625rem;
+  border-left: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 0.875rem;
+  line-height: 1rem;
+}
+
+.deep {
+  position: absolute;
+  top: 6.25rem;
+  bottom: 0;
+  background: linear-gradient(var(--water-deep), #a8dccd);
+}
+
+.block {
+  position: absolute;
+  top: 3.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: 8rem;
+  padding: 0.625rem 0.75rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 1.375rem;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: grab;
+  transition: translate 400ms cubic-bezier(0.25, 0.6, 0.3, 1);
+}
+
+.block:hover {
+  translate: 0 -4px;
+}
+
+.block:active {
+  translate: 0 1px;
+}
+
+.hull {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: var(--tint);
+}
+
+.hull span {
+  position: absolute;
+  inset: 0;
+  background: var(--tint-deep);
+  transition: transform 250ms linear;
+}
+
+/* Each block is its own layer, so its hull stays behind its words and before the water. */
+.block,
+.chip {
+  isolation: isolate;
+}
+
+.block[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+.badge {
+  display: inline-flex;
+  flex: none;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.block .name {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 0.25rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 0.9375rem;
+  line-height: 1.1875rem;
+}
+
+.when {
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.root [data-done] .name {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* The words of a long block stay in view while its start has already drifted past the edge. */
+.block:not([data-lane]) > :is(.badge, .name, .when) {
+  position: sticky;
+  left: 0.75rem;
+}
+
+/* A quarter of an hour is narrower than its name, which hangs in the water below. */
+.block[data-lane] {
+  align-items: center;
+  padding: 0.625rem 0;
+}
+
+.block[data-lane] .name {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  left: 0;
+  display: block;
+  margin: 0;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+.block[data-lane="1"] .name {
+  top: calc(100% + 1.75rem);
+}
+
+.root [data-lifted] {
+  opacity: 0.35;
+}
+
+.ghost {
+  position: absolute;
+  top: 3.25rem;
+  height: 8rem;
+  padding: 0.5rem 0.625rem;
+  border: 2px dashed var(--accent);
+  border-radius: 1.375rem;
+  background: rgb(255 255 255 / 0.72);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.now {
+  position: absolute;
+  top: 2.25rem;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.now > span {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0;
+  padding: 0.125rem 0.625rem;
+  border-radius: 1rem;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  translate: -50% 0;
+}
+
+/* The row of actions */
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 4.25rem;
+  color: var(--ink);
+}
+
+.strip > p {
+  overflow: hidden;
+  margin-right: 0.75rem;
+  font-family: var(--font-literata), serif;
+  font-size: 1.0625rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 1.375rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.action:hover {
+  border-color: var(--accent);
+  background: var(--wash);
+}
+
+.action:active {
+  background: var(--water);
+}
+
+/* The shelf and the focus card */
+
+.shore {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  padding-bottom: 1.75rem;
+}
+
+.shelf {
+  height: 100%;
+  padding: 1.25rem 1.5rem 1.5rem;
+  border: 2px dashed #6fa79d;
+  border-radius: 1.75rem;
+}
+
+.shelf h2,
+.focus h2 {
+  font-family: var(--font-literata), serif;
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.shelf ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.chip,
+.layer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3rem;
+  padding: 0 1.125rem 0 0.375rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 1.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1rem;
+  text-align: left;
+  cursor: grab;
+  transition: background 200ms;
+}
+
+.chip:hover {
+  background: var(--tint);
+}
+
+.chip:active {
+  background: var(--tint-deep);
+}
+
+.chip[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+.chip .badge,
+.layer .badge {
+  align-items: center;
+  justify-content: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 50%;
+  background: var(--tint);
+}
+
+.layer {
+  position: fixed;
+  z-index: 80;
+  top: 0;
+  left: 0;
+  box-shadow: 0 0.75rem 1.75rem rgb(12 67 65 / 0.22);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.focus {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.875rem;
+  padding: 1.25rem 1.5rem 1rem;
+  border-radius: 1.75rem;
+  background: var(--paper);
+}
+
+.focus header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.focus header p {
+  color: var(--quiet);
+}
+
+.basin {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 8rem;
+  overflow: hidden;
+  padding: 0 1.5rem;
+  border-radius: 1.375rem;
+  background: var(--foam);
+  isolation: isolate;
+}
+
+.fill {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--water-deep);
+  transition: transform 250ms linear;
+}
+
+/* The edge of the water is a wave too, seen from above. */
+.fill::after {
+  position: absolute;
+  top: -8rem;
+  bottom: 0;
+  left: 100%;
+  width: 0.75rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='64'%3E%3Cpath d='M0 0H5C13 16 13 24 5 32S-1 52 5 64H0Z' fill='%238fd0c0'/%3E%3C/svg%3E")
+    repeat-y;
+  content: "";
+}
+
+.basin[data-live] .fill::after {
+  animation: lap 5s linear infinite;
+}
+
+@keyframes lap {
+  to {
+    transform: translateY(8rem);
+  }
+}
+
+.numerals {
+  font-family: var(--font-literata), serif;
+  font-size: clamp(3.75rem, 7vw, 6rem);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.left {
+  max-width: 7rem;
+  font-size: 0.9375rem;
+  text-align: right;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.controls > :last-child {
+  margin-left: auto;
+}
+
+/* Last week */
+
+.sheet {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(44rem, 100vw);
+  overflow-y: auto;
+  padding: 2rem 2.5rem;
+  border-radius: 2.5rem 0 0 2.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  outline: none;
+  transition: transform 520ms cubic-bezier(0.25, 0.7, 0.25, 1);
+}
+
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  transform: translateX(100%);
+}
+
+.sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheet h2 {
+  font-family: var(--font-literata), serif;
+  font-size: 2.75rem;
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.sheet h3 {
+  margin: 1.5rem 0 0.75rem;
+  font-family: var(--font-literata), serif;
+  font-size: 1.375rem;
+  font-weight: 400;
+}
+
+.sheet > p:first-of-type {
+  margin-top: 0.5rem;
+  color: var(--quiet);
+  font-size: 1.0625rem;
+}
+
+.chart {
+  margin: 1.25rem -2.5rem 0;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: clamp(9rem, 24vh, 14rem);
+}
+
+.area {
+  fill: var(--water);
+  animation: swell 900ms cubic-bezier(0.25, 0.7, 0.25, 1) both;
+  transform-origin: bottom;
+}
+
+.crest,
+.plan {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.crest {
+  animation: swell 900ms cubic-bezier(0.25, 0.7, 0.25, 1) both;
+  transform-origin: bottom;
+}
+
+@keyframes swell {
+  from {
+    transform: scaleY(0.2);
+  }
+}
+
+.plan {
+  stroke-dasharray: 5 6;
+  stroke-width: 1.5;
+}
+
+.chart ol {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  padding: 0.5rem 0;
+  background: var(--water);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.key {
+  display: flex;
+  gap: 1.5rem;
+  margin: 0.75rem 0;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.key span::before {
+  display: inline-block;
+  width: 1.5rem;
+  margin-right: 0.5rem;
+  border-top: 2.5px solid var(--accent);
+  vertical-align: middle;
+  content: "";
+}
+
+.key span + span::before {
+  border-top: 1.5px dashed var(--accent);
+}
+
+.days li {
+  display: grid;
+  grid-template-columns: 1.1fr 1.6fr auto;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid #d3e8e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.days strong,
+.kinds strong {
+  font-weight: 600;
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.kinds li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0 1rem 0 0.75rem;
+  border-radius: 1.25rem;
+  background: var(--tint);
+}
+
+@media (max-width: 1023px) {
+  .strip {
+    gap: 0.5rem;
+  }
+
+  .strip > p {
+    flex: 1;
+    margin: 0;
+  }
+
+  .action {
+    padding: 0;
+  }
+
+  .action span {
+    display: none;
+  }
+
+  .top,
+  .strip,
+  .shore {
+    padding-right: 1.5rem;
+    padding-left: 1.5rem;
+  }
+
+  .controls > :last-child {
+    margin-left: 0;
+  }
+
+  .focus {
+    align-self: start;
+  }
+
+  .left {
+    display: none;
+  }
+}
+
+@media (max-width: 719px) {
+  .root {
+    --toast-right: 0.75rem;
+    --toast-bottom: 0.75rem;
+  }
+
+  .top,
+  .strip,
+  .shore {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+
+  .top {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+    padding-top: 1rem;
+  }
+
+  .top h1 {
+    column-gap: 0.75rem;
+    font-size: 2.75rem;
+  }
+
+  .buttons {
+    padding: 0;
+  }
+
+  .progress {
+    grid-template-columns: 1fr auto;
+    gap: 0 0.75rem;
+    height: auto;
+    padding: 0.25rem 0 0.75rem;
+  }
+
+  .thread {
+    grid-column: 1 / -1;
+    margin-bottom: 0.5rem;
+  }
+
+  .progress p {
+    font-size: 0.875rem;
+  }
+
+  .river {
+    --hour: 11rem;
+  }
+
+  .band {
+    height: 13.25rem;
+  }
+
+  /* No room for the hours of a short block, which its place on the river tells as well. */
+  .block[data-brief] .when {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+  }
+
+  .block,
+  .ghost {
+    top: 2.75rem;
+    height: 7rem;
+  }
+
+  .water,
+  .deep {
+    top: 5.5rem;
+  }
+
+  .strip {
+    justify-content: space-between;
+    height: 3.75rem;
+  }
+
+  /* The task is outlined in the river, and the card below names it. */
+  .strip[role="toolbar"] > p {
+    display: none;
+  }
+
+  .shore {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    padding-bottom: 1rem;
+  }
+
+  /* One row of chips right under the river, so a chip is a short drag from the water. */
+  .shelf {
+    padding: 0.625rem 0 0.75rem;
+  }
+
+  .shelf h2 {
+    padding: 0 1rem;
+    font-size: 1.125rem;
+  }
+
+  .shelf p {
+    padding: 0 1rem;
+  }
+
+  .shelf ul {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    overflow-x: auto;
+    margin-top: 0.375rem;
+    padding: 0.25rem 1rem;
+    scrollbar-width: none;
+  }
+
+  .shelf li {
+    flex: none;
+  }
+
+  .focus {
+    gap: 0.75rem;
+    padding: 0.875rem 1rem 0.375rem;
+  }
+
+  .basin {
+    min-height: 5.25rem;
+    padding: 0 1rem;
+  }
+
+  .controls {
+    row-gap: 0;
+  }
+
+  .sheet {
+    padding: 1.25rem 1rem;
+    border-radius: 0;
+  }
+
+  .chart {
+    margin: 1rem -1rem 0;
+  }
+
+  .days li {
+    grid-template-columns: 1fr auto;
+    gap: 0 0.75rem;
+  }
+
+  .days li :nth-child(3) {
+    grid-column: 1 / -1;
+    color: var(--quiet);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen,
+  .waveBack,
+  .waveFront,
+  .fill::after,
+  .area,
+  .crest {
+    animation: none !important;
+  }
+
+  .block,
+  .chip,
+  .hull span,
+  .fill,
+  .thread span,
+  .sheet {
+    transition: none;
+  }
+}
