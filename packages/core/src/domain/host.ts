@@ -146,7 +146,7 @@ export const AGY_WORDS: HostWords = {
   agentIdNote:
     "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
   launchNote:
-    "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent",
+    "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name for the stronger model",
 }
 
 const WORDS: Readonly<Record<AgentHost, HostWords>> = {

@@ -25,15 +25,25 @@ const NAMESPACE_PREFIX = "holyagent:"
 const FILE_PREFIX = "holyagent-"
 
 /**
+ * The end of the agent name of a specialist's heavy copy on `agy`, whose agent file alone sets the
+ * model: `holyagent-worker-debugging-heavy`.
+ */
+export const AGY_HEAVY_SUFFIX = "-heavy"
+
+/**
  * An agent type as it was launched, without the prefix its host puts on it: Claude Code's plugin
  * namespace (`holyagent:`), and on Codex and `agy` the name of an agent file (`holyagent-`). That
- * prefix is stripped there only, so another host does not accept a name it never launches.
+ * prefix is stripped there only, so another host does not accept a name it never launches, and on
+ * `agy` so is the end of a heavy copy's name, which runs the same role.
  */
 export const agentTypeName = (type: string, host?: AgentHost): string => {
   const prefixes =
     host !== undefined && pinsAgents(host) ? [NAMESPACE_PREFIX, FILE_PREFIX] : [NAMESPACE_PREFIX]
   const prefix = prefixes.find((value) => type.startsWith(value))
-  return prefix === undefined ? type : type.slice(prefix.length)
+  const name = prefix === undefined ? type : type.slice(prefix.length)
+  return host === "agy" && name.endsWith(AGY_HEAVY_SUFFIX)
+    ? name.slice(0, -AGY_HEAVY_SUFFIX.length)
+    : name
 }
 
 /** The hosts whose launches run on models of their own, which a record names as the host does. */

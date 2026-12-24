@@ -19242,7 +19242,7 @@ var AGY_WORDS = {
   confirmGone: "manage_subagents or transcript",
   recordNote: "agy records no agent by hook: the root records each agent, with the conversationId invoke_subagent returns",
   agentIdNote: "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
-  launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent"
+  launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name for the stronger model"
 };
 var WORDS = {
   claude: CLAUDE_WORDS,
@@ -19372,10 +19372,12 @@ init_primitives();
 init_route();
 var NAMESPACE_PREFIX = "holyagent:";
 var FILE_PREFIX = "holyagent-";
+var AGY_HEAVY_SUFFIX = "-heavy";
 var agentTypeName = (type, host) => {
   const prefixes = host !== undefined && pinsAgents(host) ? [NAMESPACE_PREFIX, FILE_PREFIX] : [NAMESPACE_PREFIX];
   const prefix = prefixes.find((value) => type.startsWith(value));
-  return prefix === undefined ? type : type.slice(prefix.length);
+  const name = prefix === undefined ? type : type.slice(prefix.length);
+  return host === "agy" && name.endsWith(AGY_HEAVY_SUFFIX) ? name.slice(0, -AGY_HEAVY_SUFFIX.length) : name;
 };
 var ModelHost = Literals(["pi", "codex", "agy"]);
 var launchedFields = {

@@ -6,7 +6,7 @@ Use this guide for `agy`, Google's Antigravity CLI. HolyAgent's support for it i
 
 ## Install
 
-1. Install `agy` and sign in, with [Google's instructions](https://antigravity.google/docs/). HolyAgent does neither.
+1. Install `agy` and sign in with your Google account, with [Google's instructions](https://antigravity.google/docs/). HolyAgent does neither. It runs on your own plan and needs no API key.
 2. Install HolyAgent and look at what setup would write:
 
    ```sh
@@ -24,6 +24,10 @@ Use this guide for `agy`, Google's Antigravity CLI. HolyAgent's support for it i
 5. Start a new conversation. `agy plugin list` shows `holyagent`, and `holyagent doctor` has a line for it.
 
 Any conversation is told to read the root's rules first. `agy --agent holyagent` starts with them.
+
+## Models
+
+Pick **Gemini Neon** for the conversation: `agy --agent holyagent --model gemini-4-neon`, or `/model` inside it. The specialists choose for themselves, Gemini Helium for most work and Gemini Neon for the heavy kind ([how](../../packages/integrations/agy/README.md#models)). On a plan without Neon, everything runs on Helium.
 
 **In T3 Code**, add `--t3-code true` to the setup command, because each account there has a folder of its own ([T3 Code](../guide/t3-code.md)).
 

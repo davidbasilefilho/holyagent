@@ -22,8 +22,8 @@ Translate the shared `requirements/` into this family's instructions. This set a
 9. **Give a check to iterate against** (G2, "Give the model a way to verify its work"). A specialist sets a pass or fail signal and its baseline before the first change.
 10. **Let it run to completion** (G2, "Align on intent before long runs"). The goal is agreed first, then the work continues to the target and pauses only for a step the approval rules reserve.
 
-G2 also suggests an orchestrator that hands parallel slices to a Flash model. The plugin's agent files leave the model at `inherit`: HolyAgent's routing evidence holds no Gemini row yet, so no tier is chosen for the user.
+G2 also suggests an orchestrator that hands parallel slices to a Flash model. The plugin does the same by role, as the maintainer decided: the light and default roles run on Gemini Helium (`model: flash`), and the heavy ones on Gemini Neon (`model: pro`). HolyAgent's routing evidence holds no Gemini row yet, so this is a choice and not a measurement. The root stays on the model the user picked, and the guide recommends Neon.
 
 ## Claude models in agy
 
-`agy` also offers Claude Opus 5.5 and Sonnet 5.5. The Claude family of this repository names Claude Code's own tools (`AskUserQuestion`, `Agent`, `Workflow`) and its hooks, so its text does not fit `agy`, and a plugin holds one text per agent, whatever model runs it. Those models get this family's text, which names `agy`'s tools and states its rules by outcome. A Claude text for `agy` waits for a run that shows it does better.
+`agy` also offers Claude Opus 5.5 and Sonnet 5.5. The Claude family of this repository names Claude Code's own tools (`AskUserQuestion`, `Agent`, `Workflow`) and its hooks, so its text does not fit `agy`, and a plugin holds one text per agent, whatever model runs it. As the root, those models get this family's text, which names `agy`'s tools and states its rules by outcome. A Claude text for `agy` waits for a run that shows it does better.

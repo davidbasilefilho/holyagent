@@ -40,11 +40,21 @@ T3 Code gives each Antigravity account a folder of its own, which `~/.gemini` do
 
 The root file has to fit one read of `agy` (46,080 bytes), and a skill has to fit the 24,000 bytes it loads. `holyagent-cli telemetry context` shows the first. Setup moves the end of a longer skill to `references/continued.md`, and the skill says to read it.
 
+## Models
+
+| Who                                                                  | Model         | How                                                   |
+| -------------------------------------------------------------------- | ------------- | ----------------------------------------------------- |
+| The root                                                             | Gemini Neon   | You pick it: `agy --model gemini-4-neon`, or `/model` |
+| The specialists                                                      | Gemini Helium | `model: flash` in the agent file                      |
+| The security reviewer, and the `-heavy` copy of any other specialist | Gemini Neon   | `model: pro` in the agent file                        |
+
+The root picks the `-heavy` copy for open-ended work, such as a performance target with no known approach. An agent file takes only `inherit`, `flash` or `pro`, not the name of a model. In `agy` 1.6.4 they reached Helium and Neon, and `pro` ran on Helium where Neon was not on offer. `agy` gives no way to set the effort of a specialist.
+
 ## What is missing compared with Claude Code
 
 | Claude Code has                                                     | Here                                                                                                                   |
 | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| A model and effort for each specialist, from the routing evidence   | Every specialist runs on the conversation's model                                                                      |
+| A model and an effort for each launch, from the routing evidence    | Two models, chosen by role ([Models](#models)), at the effort `agy` gives them                                         |
 | Dynamic workflows                                                   | Specialists start in one message. `run_workflow` starts agents without a role, so the root uses it only when you ask   |
 | Launch records written by a hook                                    | The root records each launch with `assignment record`                                                                  |
 | A stop reminder, open Intents and an update notice at the start     | The root runs `holyagent-cli status` itself. `holyagent doctor` tells you when the plugin is behind                    |
@@ -59,12 +69,13 @@ The root file has to fit one read of `agy` (46,080 bytes), and a skill has to fi
 
 With `agy` 1.6.4 on Linux, in temporary folders, with a scripted stand-in for the model:
 
-- the plugin loads, with 15 skills, 19 agents and the hook, and `agy plugin validate --strict` passes;
+- the plugin loads, with 15 skills, 36 agents and the hook, and `agy plugin validate --strict` passes;
 - the hook's text reaches the conversation, and the root file is read whole in one call;
 - one Assignment ran from `assignment dispatch`, through `invoke_subagent` and `assignment record`, to an accepted `assignment close`;
+- `flash` and `pro` reach the models above, whatever the root runs on, and the `Model` of a launch changes nothing;
 - the T3 Code rules reach a conversation started the way T3 Code starts one, and no other.
 
-**Not checked:** how a real Gemini model follows the text, because that needs a Google account or an API key, and a thread in the T3 Code app with this plugin.
+**Not checked:** how a real Gemini model follows the text, because that needs a signed-in account, which models an account gives `flash` and `pro`, and a thread in the T3 Code app with this plugin.
 
 ## Build
 

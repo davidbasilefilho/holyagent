@@ -7,6 +7,7 @@ import { dirname, join } from "node:path"
 import { Effect } from "effect"
 
 import { launchedAgent } from "../../../core/src/domain/host.ts"
+import { agentTypeName } from "../../../core/src/domain/launch.ts"
 import { ROUTES } from "../../../core/src/domain/route.ts"
 import { Shell } from "../../../core/src/setup/shell.ts"
 import { AGENT_COMMANDS } from "../../../runtime/src/cli/agent-commands.ts"
@@ -60,12 +61,15 @@ describe("the packed instructions", () => {
 })
 
 describe("the Antigravity plugin", () => {
-  test("holds the root, one agent for each specialist under the name dispatch prints, and the hook", () => {
+  test("holds the root, each specialist under the name dispatch prints with its heavy copy, and the hook", () => {
     const agents = files.filter(({ path }) => path.startsWith("agents/")).map(({ path }) => path)
     expect(agents.toSorted()).toEqual(
       [
         "agents/holyagent.md",
         ...ROUTES.map(({ agent }) => `agents/${launchedAgent("agy", agent)}.md`),
+        ...ROUTES.filter(({ tier }) => tier !== "heavy").map(
+          ({ agent }) => `agents/${launchedAgent("agy", agent)}-heavy.md`,
+        ),
       ].toSorted(),
     )
     expect(JSON.parse(text("plugin.json"))).toMatchObject({ name: "holyagent", version: "1.2.3" })
@@ -88,6 +92,26 @@ describe("the Antigravity plugin", () => {
     expect(root).toContain("mainAgent: true\nsubagent: false\n")
     // agy 1.6.4 refuses to start an agent that lists it.
     expect(root).not.toContain("- swarm\n")
+  })
+
+  test("runs the light and default roles on flash and the heavy ones on pro, and leaves the root's model to the user", () => {
+    const model = (name: string) => /^model: (.+)$/m.exec(text(`agents/${name}.md`))?.[1]
+    expect(model("holyagent")).toBe("inherit")
+    for (const { agent, tier } of ROUTES)
+      expect(model(`holyagent-${agent}`), agent).toBe(tier === "heavy" ? "pro" : "flash")
+    for (const { agent } of ROUTES.filter(({ tier }) => tier !== "heavy"))
+      expect(text(`agents/holyagent-${agent}-heavy.md`).split("---\n").slice(2)).toEqual(
+        text(`agents/holyagent-${agent}.md`).split("---\n").slice(2),
+      )
+    expect(model("holyagent-worker-debugging-heavy")).toBe("pro")
+    expect(files.some(({ path }) => path.includes("reviewer-security-heavy"))).toBe(false)
+  })
+
+  test("a record takes a heavy copy as the agent of its role, on agy alone", () => {
+    expect(agentTypeName("holyagent-worker-debugging-heavy", "agy")).toBe("worker-debugging")
+    expect(agentTypeName("holyagent-worker-debugging-heavy", "codex")).toBe(
+      "worker-debugging-heavy",
+    )
   })
 
   test("names no tool of another host in the text of an agent", () => {

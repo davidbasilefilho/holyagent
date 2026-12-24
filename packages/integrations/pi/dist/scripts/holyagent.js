@@ -14461,7 +14461,7 @@ var init_host = __esm(() => {
     confirmGone: "manage_subagents or transcript",
     recordNote: "agy records no agent by hook: the root records each agent, with the conversationId invoke_subagent returns",
     agentIdNote: "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
-    launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent"
+    launchNote: "under the agy host agent is the plugin agent to pass as invoke_subagent's TypeName; its file sets the model, so no model or effort is given to invoke_subagent; add -heavy to the name for the stronger model"
   };
   WORDS = {
     claude: CLAUDE_WORDS,
@@ -14935,10 +14935,11 @@ var init_ids = __esm(() => {
   AgentId = String6.check(isPattern2(/\S/));
 });
 
-var NAMESPACE_PREFIX = "holyagent:", FILE_PREFIX = "holyagent-", agentTypeName = (type, host) => {
+var NAMESPACE_PREFIX = "holyagent:", FILE_PREFIX = "holyagent-", AGY_HEAVY_SUFFIX = "-heavy", agentTypeName = (type, host) => {
   const prefixes = host !== undefined && pinsAgents(host) ? [NAMESPACE_PREFIX, FILE_PREFIX] : [NAMESPACE_PREFIX];
   const prefix = prefixes.find((value) => type.startsWith(value));
-  return prefix === undefined ? type : type.slice(prefix.length);
+  const name = prefix === undefined ? type : type.slice(prefix.length);
+  return host === "agy" && name.endsWith(AGY_HEAVY_SUFFIX) ? name.slice(0, -AGY_HEAVY_SUFFIX.length) : name;
 }, ModelHost, launchedFields, launchedModel = ({
   host,
   model,
@@ -46911,7 +46912,7 @@ var init_instructions_generated = __esm(() => {
       "Run independent reads, searches and CLI calls together, dependent ones in order. Quote shell commands as code, without echo separators.",
       "## Dispatch",
       "Use `holyagent-cli <command>` for Intents and Assignments, with `run_command`. Read its TOON help for typed flags. The CLI runs without prompts. Where `run_command` takes `BypassSandbox`, set it to true for `holyagent-cli`, for Git and forge commands that reach a remote and for any other command that needs the network or a file outside the workspace: the sandbox hides both, so there they fail as missing.",
-      "Every Assignment goes through `assignment dispatch`; the `orchestration` skill holds its dispatch, record and close steps. Launch each specialist with one `invoke_subagent` call: the printed agent as `TypeName`, the printed prompt as `Prompt`, a short job title as `Role`, and `Workspace` left at `inherit`, so the work lands in this checkout. The agent file sets the model, so leave `Model` out. `invoke_subagent` records nothing, so run `assignment record <id> --agent <conversationId>` with the id it returns.",
+      "Every Assignment goes through `assignment dispatch`; the `orchestration` skill holds its dispatch, record and close steps. Launch each specialist with one `invoke_subagent` call: the printed agent as `TypeName`, the printed prompt as `Prompt`, a short job title as `Role`, and `Workspace` left at `inherit`, so the work lands in this checkout. The agent file sets the model and `Model` changes nothing, so leave it out. The printed agent runs on the faster model. Add `-heavy` to its name for the stronger one when the work is open-ended: an unknown cause, a trade-off across components, a performance target with no known approach, or a retry after an attempt that fell short. `holyagent-reviewer-security` is on it already. `invoke_subagent` records nothing, so run `assignment record <id> --agent <conversationId>` with the id it returns.",
       "## Stopping and resuming",
       "Honor cancellation or loss of authorization promptly with `manage_subagents` (`kill`). When a new requirement conflicts, stop or redirect only the affected work, letting valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.",
       "After a resume or compaction, run `holyagent-cli reconcile` and continue from it: close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an id `manage_subagents` does not list, or no live agent in the report); never leave one Running with no live agent.",
@@ -50942,7 +50943,7 @@ Audit text a model reads, from any harness or project (a root or agent prompt, a
 });
 
 var AGY_PLUGIN = "holyagent", json2 = (value) => `${JSON.stringify(value, null, 2)}
-`, READER, WRITER, ROOT, agent = (name, description, kind, tools, body) => ({
+`, READER, WRITER, ROOT, TIER_MODEL, agent = (name, description, kind, model, tools, body) => ({
   path: `agents/${name}.md`,
   content: [
     "---",
@@ -50950,7 +50951,7 @@ var AGY_PLUGIN = "holyagent", json2 = (value) => `${JSON.stringify(value, null, 
     `description: ${JSON.stringify(description)}`,
     `mainAgent: ${kind === "root"}`,
     `subagent: ${kind === "specialist"}`,
-    "model: inherit",
+    `model: ${model}`,
     "tools:",
     ...tools.map((tool) => `  - ${tool}`),
     "---",
@@ -50959,7 +50960,10 @@ var AGY_PLUGIN = "holyagent", json2 = (value) => `${JSON.stringify(value, null, 
 `
   ].join(`
 `)
-}), specialist = (route) => agent(`${AGY_PLUGIN}-${route.agent}`, `HolyAgent ${route.agent} specialist. Launch it with the brief that holyagent-cli assignment dispatch prints.`, "specialist", route.mutability === "ScopedWrite" ? WRITER : READER, agySpecialistInstructions(route.agent)), AGY_SKILL_BYTES = 24000, REST = "references/continued.md", fitSkill = (file) => {
+}), specialist = (route, tier, suffix = "") => agent(`${AGY_PLUGIN}-${route.agent}${suffix}`, `HolyAgent ${route.agent} specialist${suffix === "" ? "" : " on the stronger model, for open-ended work"}. Launch it with the brief that holyagent-cli assignment dispatch prints.`, "specialist", TIER_MODEL[tier], route.mutability === "ScopedWrite" ? WRITER : READER, agySpecialistInstructions(route.agent)), specialists = (route) => [
+  specialist(route, route.tier),
+  ...route.tier === "heavy" ? [] : [specialist(route, "heavy", AGY_HEAVY_SUFFIX)]
+], AGY_SKILL_BYTES = 24000, REST = "references/continued.md", fitSkill = (file) => {
   if (!file.path.endsWith("/SKILL.md") || Buffer.byteLength(file.content) <= AGY_SKILL_BYTES)
     return [file];
   const next = `
@@ -50995,12 +50999,13 @@ This file is cut to what a skill may load. Read \`${REST}\`, beside this file, b
       }
     })
   },
-  agent(AGY_PLUGIN, "HolyAgent root: owns the request, dispatches the specialists and verifies their work.", "root", ROOT, AGY_ROOT_TEXT),
-  ...ROUTES.map(specialist),
+  agent(AGY_PLUGIN, "HolyAgent root: owns the request, dispatches the specialists and verifies their work.", "root", "inherit", ROOT, AGY_ROOT_TEXT),
+  ...ROUTES.flatMap(specialists),
   ...skills(),
   { path: "skills/setup/SKILL.md", content: setup_skill_default2 }
 ];
 var init_assets2 = __esm(() => {
+  init_launch();
   init_route();
   init_package();
   init_assets();
@@ -51019,6 +51024,11 @@ var init_assets2 = __esm(() => {
     "schedule",
     "run_workflow"
   ];
+  TIER_MODEL = {
+    light: "flash",
+    default: "flash",
+    heavy: "pro"
+  };
 });
 
 import { lstat as lstat12, readdir as readdir13, rm as rm20, rmdir as rmdir4 } from "fs/promises";

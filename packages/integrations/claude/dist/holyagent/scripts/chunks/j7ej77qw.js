@@ -64,6 +64,7 @@ import"./256sfbhc.js";
 import"./qyx90ddz.js";
 import {
   DEFAULT_CONFIG,
+  AGY_HEAVY_SUFFIX,
   bunxReleaseChannel,
   packageRunner,
   PiRegistrationReview,
@@ -85,7 +86,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./jnehgr8a.js";
+} from "./fdwqghwv.js";
 import"./6ta6vb3h.js";
 import {
   inCloudSession,
@@ -181,11 +182,11 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./x23tk4hy.js";
+} from "./79ssmdg6.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
-} from "./bhfm2rpw.js";
+} from "./42x1qf0g.js";
 import"./8vfa6hjv.js";
 import"./gjebfkap.js";
 import {
@@ -520,7 +521,12 @@ var ROOT = [
   "schedule",
   "run_workflow"
 ];
-var agent = (name, description, kind, tools, body) => ({
+var TIER_MODEL = {
+  light: "flash",
+  default: "flash",
+  heavy: "pro"
+};
+var agent = (name, description, kind, model, tools, body) => ({
   path: `agents/${name}.md`,
   content: [
     "---",
@@ -528,7 +534,7 @@ var agent = (name, description, kind, tools, body) => ({
     `description: ${JSON.stringify(description)}`,
     `mainAgent: ${kind === "root"}`,
     `subagent: ${kind === "specialist"}`,
-    "model: inherit",
+    `model: ${model}`,
     "tools:",
     ...tools.map((tool) => `  - ${tool}`),
     "---",
@@ -538,7 +544,11 @@ var agent = (name, description, kind, tools, body) => ({
   ].join(`
 `)
 });
-var specialist = (route) => agent(`${AGY_PLUGIN}-${route.agent}`, `HolyAgent ${route.agent} specialist. Launch it with the brief that holyagent-cli assignment dispatch prints.`, "specialist", route.mutability === "ScopedWrite" ? WRITER : READER, agySpecialistInstructions(route.agent));
+var specialist = (route, tier, suffix = "") => agent(`${AGY_PLUGIN}-${route.agent}${suffix}`, `HolyAgent ${route.agent} specialist${suffix === "" ? "" : " on the stronger model, for open-ended work"}. Launch it with the brief that holyagent-cli assignment dispatch prints.`, "specialist", TIER_MODEL[tier], route.mutability === "ScopedWrite" ? WRITER : READER, agySpecialistInstructions(route.agent));
+var specialists = (route) => [
+  specialist(route, route.tier),
+  ...route.tier === "heavy" ? [] : [specialist(route, "heavy", AGY_HEAVY_SUFFIX)]
+];
 var AGY_SKILL_BYTES = 24000;
 var REST = "references/continued.md";
 var fitSkill = (file) => {
@@ -579,8 +589,8 @@ var agyPluginFiles = (assetVersion = version) => [
       }
     })
   },
-  agent(AGY_PLUGIN, "HolyAgent root: owns the request, dispatches the specialists and verifies their work.", "root", ROOT, AGY_ROOT_TEXT),
-  ...ROUTES.map(specialist),
+  agent(AGY_PLUGIN, "HolyAgent root: owns the request, dispatches the specialists and verifies their work.", "root", "inherit", ROOT, AGY_ROOT_TEXT),
+  ...ROUTES.flatMap(specialists),
   ...skills(),
   { path: "skills/setup/SKILL.md", content: setup_skill_default }
 ];
