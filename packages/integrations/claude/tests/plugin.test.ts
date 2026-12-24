@@ -23,7 +23,7 @@ import {
   TIER_MODELS,
 } from "../../../core/src/domain/route.ts"
 import { PLUGIN_VERSION_FILE } from "../../../core/src/setup/plugin-copy.ts"
-import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
+import { CLOUD_SETUP_COMMAND, ROOT_EFFORTS } from "../../../core/src/setup/settings.ts"
 import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import {
   PRECEDENCE_FILE,
@@ -1584,8 +1584,8 @@ describe("agents", () => {
     expect(research).toContain("`WebFetch`")
   })
 
-  test("the root declares high effort, and a base agent declares its tier's for a launch that passes none", () => {
-    expect(field(agent("holyagent")?.content ?? "", "effort")).toBe("high")
+  test("the root declares the effort setup writes for Opus, and a base agent declares its tier's for a launch that passes none", () => {
+    expect(field(agent("holyagent")?.content ?? "", "effort")).toBe(ROOT_EFFORTS["claude-opus-5-6"])
     for (const name of SPECIALISTS)
       expect({ name, effort: field(agent(name)?.content ?? "", "effort") }).toEqual({
         name,

@@ -150,15 +150,15 @@ describe("holyagent setup --scope", () => {
     expect(await exists(localFile())).toBe(false)
   })
 
-  test("user writes the root's effort: high for Opus 5.6, Opus 5.5 and Fable 5.2, xhigh for Sonnet 5.6 and Sonnet 5.5", async () => {
+  test("user writes the root's effort: medium for Opus 5.6, high for Opus 5.5 and Fable 5.2, xhigh for Sonnet 5.6 and Sonnet 5.5", async () => {
     const report = await runSetup("user")
-    expect(report.lines).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "high"')
+    expect(report.lines).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "medium"')
     expect(report.lines).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"')
     expect(report.lines).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"')
     expect(report.lines).toContain('+ modelSettings.claude-sonnet-5-6.effortLevel: added "xhigh"')
     expect(report.lines).toContain('+ modelSettings.claude-sonnet-5-5.effortLevel: added "xhigh"')
     expect((await readJson(userFile()))["modelSettings"]).toEqual({
-      "claude-opus-5-6": { effortLevel: "high" },
+      "claude-opus-5-6": { effortLevel: "medium" },
       "claude-opus-5-5": { effortLevel: "high" },
       "claude-fable-5-2": { effortLevel: "high" },
       "claude-sonnet-5-6": { effortLevel: "xhigh" },
@@ -174,7 +174,7 @@ describe("holyagent setup --scope", () => {
     )
     expect(report.lines.at(-1)).toBe("added 14, replaced 1")
     expect((await readJson(userFile()))["modelSettings"]).toEqual({
-      "claude-opus-5-6": { effortLevel: "high" },
+      "claude-opus-5-6": { effortLevel: "medium" },
       "claude-opus-5-5": { effortLevel: "high" },
       "claude-fable-5-2": { effortLevel: "high" },
       "claude-sonnet-5-6": { effortLevel: "xhigh" },
@@ -512,7 +512,7 @@ describe("holyagent setup --undo", () => {
   test("undoing the user scope removes the same set that setup added", async () => {
     await runSetup("user")
     const report = await runSetup("user", { undo: true })
-    expect(report.lines).toContain('- modelSettings.claude-opus-5-6.effortLevel: removed "high"')
+    expect(report.lines).toContain('- modelSettings.claude-opus-5-6.effortLevel: removed "medium"')
     expect(report.lines).toContain('- modelSettings.claude-opus-5-5.effortLevel: removed "high"')
     expect(report.lines).toContain('- modelSettings.claude-fable-5-2.effortLevel: removed "high"')
     expect(report.lines).toContain('- modelSettings.claude-sonnet-5-6.effortLevel: removed "xhigh"')
@@ -521,7 +521,7 @@ describe("holyagent setup --undo", () => {
     expect(await readJson(userFile())).toEqual({})
   })
 
-  test("the root's effort is removed only while it still equals high; a changed value stays with ~", async () => {
+  test("the root's effort is removed only while it still equals what setup wrote; a changed value stays with ~", async () => {
     await runSetup("user")
     const written = await readJson(userFile())
     await write(userFile(), {

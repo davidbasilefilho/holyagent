@@ -185,18 +185,19 @@ To do it yourself, use either of these. They take the same flags:
 
 Setup adds what is missing and keeps every value you already set, with one exception: [the root's effort](#the-roots-effort-and-window). Each line of the report starts with a mark: `+` added, `=` already right, `~` kept or needs you, `-` removed, `!` failed.
 
-| Key                                                                                                                                    | Value                                                                                    |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `attribution.commit`, `attribution.pr`                                                                                                 | `""`                                                                                     |
-| `attribution.sessionUrl`                                                                                                               | `false`                                                                                  |
-| `agent`                                                                                                                                | `holyagent:holyagent`; an agent you chose stays ([the root agent](#the-root-agent))      |
-| `subagentPromptCacheTtl`                                                                                                               | `5m`; `--subagent-cache-ttl 1h` only when the key is missing                             |
-| `autoCompactWindow`                                                                                                                    | `400000` ([the compaction window](#the-compaction-window))                               |
-| `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                                                                  | `"97"`                                                                                   |
-| `modelSettings.claude-opus-5-6.effortLevel`, `modelSettings.claude-opus-5-5.effortLevel`, `modelSettings.claude-fable-5-2.effortLevel` | `high`; a plain run replaces another value ([the effort](#the-roots-effort-and-window))  |
-| `modelSettings.claude-sonnet-5-6.effortLevel`, `modelSettings.claude-sonnet-5-5.effortLevel`                                           | `xhigh`; a plain run replaces another value                                              |
-| `extraKnownMarketplaces.holyagent`                                                                                                     | GitHub `davidbasilefilho/holyagent` (in a cloud session, only on `dev` or exact version) |
-| `enabledPlugins["holyagent@holyagent"]`                                                                                                | `true` (in a cloud session, only on `dev` or exact version)                              |
+| Key                                                                                          | Value                                                                                     |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `attribution.commit`, `attribution.pr`                                                       | `""`                                                                                      |
+| `attribution.sessionUrl`                                                                     | `false`                                                                                   |
+| `agent`                                                                                      | `holyagent:holyagent`; an agent you chose stays ([the root agent](#the-root-agent))       |
+| `subagentPromptCacheTtl`                                                                     | `5m`; `--subagent-cache-ttl 1h` only when the key is missing                              |
+| `autoCompactWindow`                                                                          | `400000` ([the compaction window](#the-compaction-window))                                |
+| `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                        | `"97"`                                                                                    |
+| `modelSettings.claude-opus-5-6.effortLevel`                                                  | `medium`; a plain run replaces another value ([the effort](#the-roots-effort-and-window)) |
+| `modelSettings.claude-opus-5-5.effortLevel`, `modelSettings.claude-fable-5-2.effortLevel`    | `high`; a plain run replaces another value                                                |
+| `modelSettings.claude-sonnet-5-6.effortLevel`, `modelSettings.claude-sonnet-5-5.effortLevel` | `xhigh`; a plain run replaces another value                                               |
+| `extraKnownMarketplaces.holyagent`                                                           | GitHub `davidbasilefilho/holyagent` (in a cloud session, only on `dev` or exact version)  |
+| `enabledPlugins["holyagent@holyagent"]`                                                      | `true` (in a cloud session, only on `dev` or exact version)                               |
 
 The keys go to your user settings, `~/.claude/settings.json` or the file in `CLAUDE_CONFIG_DIR`, unless you choose another [scope](#scope-and-undo). Setup also keeps a private record of what it added, `holyagent/setup-records.json` in the same folder (mode 600), so it can undo exactly that.
 
@@ -210,7 +211,7 @@ The plugin does not set the agent by itself, because Claude Code is retiring tha
 
 ### The root's effort and window
 
-The root's effort has to come from your settings, because Claude Code ignores the `effort` of an agent file when that agent is the main thread (anthropics/claude-code#81677, #97829). A top-level `effortLevel` does not apply to Opus 5.5 and later either, so setup writes one per model, in the user and local scopes: `high` for Opus 5.6, Opus 5.5 and Fable 5.2, and `xhigh` for Sonnet 5.6 and Sonnet 5.5. It never writes effort to a project's shared settings, where it would change everyone's.
+The root's effort has to come from your settings, because Claude Code ignores the `effort` of an agent file when that agent is the main thread (anthropics/claude-code#81677, #97829). A top-level `effortLevel` does not apply to Opus 5.5 and later either, so setup writes one per model, in the user and local scopes: `medium` for Opus 5.6, `high` for Opus 5.5 and Fable 5.2, and `xhigh` for Sonnet 5.6 and Sonnet 5.5. It never writes effort to a project's shared settings, where it would change everyone's.
 
 This is the one key a plain run sets again over a different value, and it says so on its own line. Between runs the choice is yours:
 
@@ -476,11 +477,11 @@ Only the reader agents have `WebSearch` and `WebFetch`. Everyone else delegates 
 
 Setup never denies these tools, because a deny would reach the readers and every other agent, and turn each web question into a blocker. If you route web work through an MCP server of your own, add the deny to `permissions.deny` yourself. If an earlier setup left one, remove `WebSearch` and `WebFetch` from the list by hand and keep the key, even as `[]`. Pi has [its own web tools](../pi/extensions.md#web-tools).
 
-### The root thinks hard, the specialists less
+### The root thinks more than most specialists
 
-The root plans, judges and accepts, so its mistakes cost the most. It runs Opus or Fable at `high`, and Sonnet at `xhigh`. The specialists do the volume at a lower effort: Sonnet at low for bounded work, Opus at low for ordinary work, and Opus at high only where more thought pays off ([the evidence](../reference/routing-evidence.md#claude-code)).
+The root plans, judges and accepts, so its mistakes cost the most. It runs Opus 5.6 at `medium`, which did as well as `high` on our behavior tests for less money and time, Opus 5.5 and Fable at `high`, and Sonnet at `xhigh`. The specialists do the volume at a lower effort: Sonnet at low for bounded work, Opus at low for ordinary work, and Opus at high only where more thought pays off ([the evidence](../reference/routing-evidence.md#claude-code)).
 
-The trade-off is that a high-effort root costs more, answers more slowly, and uses up a Pro plan's limits faster. Lower it with `/effort`, or [run the root on Sonnet](#run-the-root-on-sonnet).
+The trade-off is that more effort costs more, answers more slowly, and uses up a Pro plan's limits faster. Change it with `/effort`, or [run the root on Sonnet](#run-the-root-on-sonnet).
 
 ### The root compacts at 400K tokens
 
