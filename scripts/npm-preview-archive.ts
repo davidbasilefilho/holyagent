@@ -4,7 +4,8 @@ import { Effect, Schema } from "effect"
 import { type PreviewPackage, PreviewBlocked, previewVersion } from "./npm-preview.ts"
 
 const piRoot = "packages/integrations/pi"
-const bytesLimit = 24 * 1024 * 1024
+// Room above the 25 MB the Pi package holds, so a package that suddenly doubles is still refused.
+const bytesLimit = 32 * 1024 * 1024
 const fileLimit = 512
 const pattern = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/
 const windowsDevice = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i
