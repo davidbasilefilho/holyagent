@@ -39,8 +39,11 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "a47e5ee80d7aed390",
     "model": "opus",
-    "effort": "low",
+    "effort": "high",
+    "tier": "heavy",
+    "kind": "visual",
     "dispatchedTier": "default",
     "raiseReason": "The judge weighs many screens and states of four sites, as in the earlier rounds",
     "startedAt": "2026-12-24T16:53:47.708Z"

@@ -11,6 +11,7 @@
   ],
   "revision": 1,
   "state": "Open",
+  "status": "PR #504 (fix/dev-channel-updates) holds the whole fix: no version in the manifests, the doctor and session-start lines, the sync job after a Bun upgrade, the plugin agent key removed, the guide. Proven end to end from the pushed branch. It waits for green checks and for the maintainer to approve the merge; do not merge before that.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
