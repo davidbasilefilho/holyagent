@@ -64,6 +64,7 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 - Truncation, long words, an empty state and very long content render without overflow, overlap or a broken layout.
 - On a phone, fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it. Symptom: a title or control under a bar or tray mid-scroll.
 - State that should survive a reload or a share lives in the URL: reload and open the copied URL fresh, and the same view returns. (behavior check)
+- A page generated ahead of its visit reads the clock in the browser, after it loads. A date or time worked out while the page is generated is wrong the next day, and a framework that compares the two texts reports an error on every visit. Open the built page with the browser's clock a day ahead: the page shows that day and the console stays clean. (behavior check)
 
 ### Motion
 

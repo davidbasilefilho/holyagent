@@ -23,14 +23,18 @@ const PAGE = `<!doctype html><html lang="en"><title>Day</title><style>
   body { margin: 0; font: 16px sans-serif }
   .cut { width: 60px; overflow: hidden; white-space: nowrap }
   section { height: 400px }
+  .menu { position: fixed; left: 40px; top: 90px; width: 200px; height: 120px; background: #fff }
   .over { position: fixed; left: 0; top: 0; width: 120px; height: 40px; background: #fff }
 </style><main>
   <h1>Covered title</h1>
   <p class="cut">A title too long for its box</p>
-  <button style="width: 20px; height: 20px" aria-label="Tiny"></button>
+  <button class="tick" style="width: 20px; height: 20px" aria-label="Tiny"></button>
+  <button class="tick" style="width: 20px; height: 20px" aria-label="Small"></button>
+  <button style="width: 200px; height: 48px">Under a menu</button>
   <input style="width: 200px; height: 48px">
   <section aria-label="Side"><p>Alone at the top</p></section>
   <div class="over">Message</div>
+  <div class="menu"><div role="menu"><button role="menuitem">Edit</button></div></div>
 </main><script>addEventListener("mouseup", () => console.error("dropped"))</script>`
 
 describe.skipIf(!browserAvailable)("the capture script of the web design skill", () => {
@@ -71,10 +75,11 @@ describe.skipIf(!browserAvailable)("the capture script of the web design skill",
       return found[0]
     }
     expect(only("wider than its box")).toStartWith("week 375, week 1280: ")
-    expect(only("target 20x20")).toContain('"Tiny"')
+    expect(only("target 20x20")).toEndWith('button.tick "Tiny" and 1 more')
     expect(only("axe critical label")).toStartWith("week 375, week 1280: ")
     expect(only("% is empty")).toContain("section")
-    expect(only("is covered by")).toContain('h1 "Covered title"')
+    // The message's cover counts; the open menu covers a button on purpose.
+    expect(only("covered by")).toEndWith('covered by div.over "Message": h1 "Covered title"')
     expect(only("not there")).toStartWith("a missing button: ")
     // A drag stops before the drop, so the caller captures the page mid-gesture.
     expect(lines.join("\n")).not.toContain("dropped")

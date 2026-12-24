@@ -22,7 +22,8 @@
 //   })
 //   await look.done() // prints the findings and closes the browser
 //
-// `open` waits a second for the entry transition; `{ settle: 120 }` catches it halfway.
+// `open` waits a second for the entry transition; `{ settle: 120 }` catches it halfway. That is the
+// whole interface, so the code below needs no reading.
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { extname, join, resolve } from "node:path"
@@ -52,38 +53,54 @@ const axeSource = async () => {
   return undefined
 }
 
-/** Runs in the page: what a still image hides, one line per finding. */
+/**
+ * Runs in the page and returns what a still image hides, one line per finding. Items of one kind
+ * (the same tag and class) share a line, so a list of ten small checkboxes reads as one finding.
+ */
 const inspect = (phone) => {
-  const lines = []
   const root = document.documentElement
+  const lines = []
   if (root.scrollWidth > root.clientWidth)
     lines.push(`the page scrolls sideways: ${root.scrollWidth} in ${root.clientWidth}`)
-  if (root.scrollHeight > root.clientHeight)
+  // A phone page scrolls; a desktop view is meant to fit.
+  const scrolls = root.scrollHeight > root.clientHeight
+  if (scrolls && innerWidth >= 1024)
     lines.push(`the page is ${root.scrollHeight} high in a view of ${root.clientHeight}`)
-  const name = (element) => {
-    const words = (element.getAttribute("aria-label") ?? element.textContent ?? "").trim()
-    const kind = String(element.className?.baseVal ?? element.className).split(" ")[0]
-    return `${element.tagName.toLowerCase()}${kind === "" ? "" : `.${kind}`} "${words.replace(/\s+/g, " ").slice(0, 40)}"`
+
+  const kindOf = (element) => {
+    const first = String(element.className?.baseVal ?? element.className).split(" ")[0]
+    return `${element.tagName.toLowerCase()}${first === "" ? "" : `.${first}`}`
+  }
+  const wordsOf = (element) =>
+    (element.getAttribute("aria-label") ?? element.textContent ?? "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .slice(0, 40)
+  const kinds = new Map()
+  const add = (problem, element) => {
+    const key = `${problem}: ${kindOf(element)}`
+    kinds.set(key, [...(kinds.get(key) ?? []), wordsOf(element)])
   }
   const seen = (element) =>
     element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
     element.closest("[inert], [aria-hidden=true]") === null
   const least = phone ? 44 : 24
   const wide = new Map()
+  const under = new Map()
   for (const element of document.body.querySelectorAll("*")) {
     const box = element.getBoundingClientRect()
     // A box of one pixel holds text for screen readers only.
     if (box.width <= 1 || box.height <= 1 || !seen(element)) continue
     const style = getComputedStyle(element)
     const over = element.scrollWidth - element.clientWidth
-    if (over > 1 && element.clientWidth > 0 && style.display !== "inline") {
-      if (!["auto", "scroll"].includes(style.overflowX))
-        wide.set(element, `wider than its box by ${over}: ${name(element)}`)
-      else if (over < 40) lines.push(`stray sideways scroll of ${over}: ${name(element)}`)
+    // Up to three pixels are a border or a rounded size, which nobody sees.
+    if (over > 3 && element.clientWidth > 0 && style.display !== "inline") {
+      if (!["auto", "scroll"].includes(style.overflowX)) wide.set(element, over)
+      else if (over < 40) add(`stray sideways scroll of ${over}`, element)
     }
     if (element.matches("button, a, input, select, [role=button]")) {
       if ((box.width < least || box.height < least) && style.display !== "inline")
-        lines.push(`target ${Math.round(box.width)}x${Math.round(box.height)}: ${name(element)}`)
+        add(`target ${Math.round(box.width)}x${Math.round(box.height)}`, element)
     }
     if (element.matches("button, a, input, h1, h2, h3, li, [role=row]")) {
       // A wide heading's words sit at its start, so the middle alone would miss a cover there.
@@ -94,9 +111,13 @@ const inspect = (phone) => {
           cover = cover.parentElement
         if (!cover || cover.contains(element) || element.contains(top)) continue
         const area = cover.getBoundingClientRect()
-        // A backdrop covers the page on purpose, so only a smaller cover is a finding.
+        // Some covers are meant: a backdrop, an open menu, and a bar the page scrolls under.
         if (area.width * area.height >= innerWidth * innerHeight * 0.5) continue
-        lines.push(`${name(element)} is covered by ${name(cover)}`)
+        const menu = "[role=menu], [role=listbox], [role=dialog], [role=alertdialog]"
+        if (cover.closest(menu) !== null || cover.querySelector(menu) !== null) continue
+        const docked = area.top <= 0 || area.bottom >= innerHeight
+        if (scrolls && docked && area.width >= innerWidth * 0.9) continue
+        under.set(element, cover)
         break
       }
     }
@@ -105,14 +126,27 @@ const inspect = (phone) => {
         .filter((child) => seen(child) && (child.childElementCount === 0 || child.matches("svg")))
         .map((child) => child.getBoundingClientRect().bottom)
       const empty = (box.bottom - Math.min(box.bottom, Math.max(box.top, ...ends))) / box.height
-      if (empty > 0.4)
-        lines.push(`the lower ${Math.round(empty * 100)}% is empty: ${name(element)}`)
+      if (empty > 0.4) add(`the lower ${Math.round(empty * 100)}% is empty`, element)
     }
   }
-  // An overflow widens every box around it, so only the innermost one is the finding.
-  for (const [element, line] of wide)
-    if (![...wide.keys()].some((other) => other !== element && element.contains(other)))
-      lines.push(line)
+  // An overflow or a cover shows on every box around the one that has it, so only that one counts.
+  const innermost = (found) =>
+    [...found].filter(
+      ([element]) =>
+        ![...found.keys()].some((other) => other !== element && element.contains(other)),
+    )
+  const widest = innermost(wide).toSorted(([, a], [, b]) => b - a)
+  for (const [element, over] of widest) {
+    // Items of one kind overflow by different amounts, so the line names the worst of them.
+    const worst = widest.find(([other]) => kindOf(other) === kindOf(element))?.[1] ?? over
+    add(`wider than its box by ${worst}`, element)
+  }
+  for (const [element, cover] of innermost(under))
+    add(`covered by ${kindOf(cover)} "${wordsOf(cover)}"`, element)
+  for (const [problem, words] of kinds)
+    lines.push(
+      `${problem} "${words[0]}"${words.length === 1 ? "" : ` and ${words.length - 1} more`}`,
+    )
   return lines
 }
 
