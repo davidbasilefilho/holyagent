@@ -197,7 +197,7 @@ const withholds = (path: string, tool: string): boolean =>
 
 describe("the build of the plugin", () => {
   test("the agent CLI keeps the Codex cloud setup out of its start and loads it from its chunks when a mode needs it", async () => {
-    const scripts = join(await freshPlugin, "scripts")
+    const scripts = join(await freshPlugin(), "scripts")
     const entry = await Bun.file(join(scripts, "holyagent-cli.js")).text()
     const imports = [...entry.matchAll(/from "\.\/chunks\/([\w-]+\.js)"/g)].map((m) => m[1])
     const lazy = [...entry.matchAll(/import\("\.\/chunks\/([\w-]+\.js)"\)/g)].map((m) => m[1])
@@ -284,7 +284,7 @@ describe("the build of the plugin", () => {
   })
 
   test("the bundled agent CLI keeps the Claude host when a parent supplied the Pi host", async () => {
-    const plugin = await freshPlugin
+    const plugin = await freshPlugin()
     const executable = join(plugin, "scripts/holyagent-cli.js")
     const bunfig = join(plugin, "scripts/empty-bunfig.toml")
     const result = await $`bun --no-env-file --config=${bunfig} ${executable} vcs identity --help`

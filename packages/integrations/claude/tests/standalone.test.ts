@@ -293,7 +293,7 @@ describe("the plugin layout", () => {
   test("the build check fails when a plugin.json appears nested inside a plugin folder", async () => {
     const root = await mkdtemp(join(tmpdir(), "holyagent-nested-"))
     try {
-      await cp(join(await fresh, DIST_DIRECTORY), join(root, DIST_DIRECTORY), { recursive: true })
+      await cp(join(await fresh(), DIST_DIRECTORY), join(root, DIST_DIRECTORY), { recursive: true })
       await Effect.runPromise(verifyClaudeDistribution(root))
       await Bun.write(
         join(root, ROOT_PLUGIN_DIRECTORY, "standalone/design/.claude-plugin/plugin.json"),

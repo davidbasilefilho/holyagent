@@ -25,7 +25,7 @@ afterAll(async () => {
   await cleanup()
 })
 
-const bundle = join(await freshPlugin, "scripts", "holyagent.js")
+const bundle = join(await freshPlugin(), "scripts", "holyagent.js")
 const env = () => ({
   ...TELEMETRY_OFF,
   ...GIT_ENV,
@@ -57,7 +57,7 @@ const cli = async (args: ReadonlyArray<string>, stdin: string, cwd: string) => {
  * directly.
  */
 const hostRun = async (stdin: string, cwd: string) => {
-  const plugin = await freshPlugin
+  const plugin = await freshPlugin()
   const file = (await Bun.file(join(plugin, "hooks", "hooks.json")).json()) as {
     hooks: Record<
       string,
