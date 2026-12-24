@@ -1,0 +1,1019 @@
+/* Swiss page: twelve columns, an 8 px baseline, hairlines, two weights and one blue. */
+
+.root {
+  --paper: #fff;
+  --ink: #0b0c0e;
+  --quiet: #5a626d;
+  --line: #c9ced6;
+  --hair: #dde1e6;
+  --wash: #f1f3f6;
+  --accent: #0a47ff;
+  --accent-strong: #0036d6;
+  --on-accent: #fff;
+  --alert: #b3140f;
+  --alert-wash: #fdeceb;
+  --round: 0;
+  --round-large: 0;
+  --switch-round: 0;
+  --focus: #0a47ff;
+  --quick: 140ms cubic-bezier(0.2, 0, 0, 1);
+  --popup-border: 1px solid var(--ink);
+  --popup-shadow: none;
+  --popup-from: translateY(4px);
+  --backdrop: rgb(255 255 255 / 0.78);
+  --title-font: 600 1.5rem / 2rem var(--font-geist-sans);
+
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.root ::selection {
+  background: var(--accent);
+  color: #fff;
+}
+
+.root :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+:where(.root) :where(h1, h2, h3, p, dl, dd, ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 1.5rem;
+  height: 100dvh;
+  min-height: 36rem;
+  padding: 1.5rem 2rem 0;
+}
+
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.top h1 {
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.top h1 span {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--quiet);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 2rem;
+  letter-spacing: -0.02em;
+}
+
+.modes {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.modes button,
+.link {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.modes button[aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--ink);
+}
+
+.modes button:hover,
+.link:hover {
+  color: var(--ink);
+  box-shadow: inset 0 -1px 0 var(--ink);
+}
+
+.modes button:active,
+.link:active {
+  color: var(--accent);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) minmax(0, 3fr);
+  gap: 2rem;
+  min-height: 0;
+  animation: enter 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.columns > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 2.75rem;
+  border-top: 1px solid var(--ink);
+}
+
+.head h2 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.head p {
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+.link {
+  color: var(--ink);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.25rem;
+}
+
+.link:hover {
+  box-shadow: none;
+  text-decoration-color: currentcolor;
+}
+
+/* Inbox */
+
+.list {
+  overflow-y: auto;
+  padding-bottom: 1.5rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--hair);
+  cursor: grab;
+  transition: background 100ms;
+}
+
+.row:hover {
+  background: var(--wash);
+}
+
+.rowText h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+}
+
+.rowText p {
+  display: flex;
+  align-items: center;
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+.rowActions {
+  display: flex;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.icon + .icon {
+  margin-left: -1px;
+}
+
+.icon:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.icon:active {
+  background: var(--accent);
+}
+
+.mark {
+  flex: none;
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: 0.5rem;
+}
+
+.mark[data-category="deep"],
+.share [data-category="deep"] {
+  background: #61799c;
+}
+
+.mark[data-category="admin"],
+.share [data-category="admin"] {
+  background: #b98a4e;
+}
+
+.mark[data-category="people"],
+.share [data-category="people"] {
+  background: #a5656a;
+}
+
+.mark[data-category="health"],
+.share [data-category="health"] {
+  background: #5d8f79;
+}
+
+.mark[data-category="home"],
+.share [data-category="home"] {
+  background: #85709c;
+}
+
+.root :global(.te-category[data-checked]) .mark {
+  outline: 1px solid #fff;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 1.75rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.box {
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+}
+
+.check:hover .box {
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.check[data-checked] .box {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.tick {
+  display: flex;
+}
+
+.root [data-done] .title,
+.root [data-done] h3 {
+  color: var(--quiet);
+  text-decoration: line-through;
+  font-weight: 400;
+}
+
+.root [data-lifted] {
+  opacity: 0.35;
+}
+
+.empty {
+  padding: 1rem 0;
+  border-top: 1px solid var(--hair);
+  color: var(--quiet);
+}
+
+/* Day */
+
+.scroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.track {
+  --hour: 5rem;
+
+  position: relative;
+  height: calc(var(--hour) * 18);
+  margin: 0.75rem 0 1.5rem;
+}
+
+.hour {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--hair);
+}
+
+.hour span,
+.now span {
+  position: absolute;
+  top: -0.5rem;
+  left: 0;
+  padding-right: 0.5rem;
+  background: var(--paper);
+  color: var(--quiet);
+  font-family: var(--font-geist-mono);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.session {
+  position: absolute;
+  left: 3.25rem;
+  width: 3px;
+  background: var(--ink);
+}
+
+.session[data-live] {
+  background: var(--accent);
+}
+
+.block {
+  position: absolute;
+  right: 0;
+  left: 4rem;
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  padding-left: 0.875rem;
+  border-top: 1px solid var(--paper);
+  background: var(--wash);
+  cursor: grab;
+  transition: background 100ms;
+}
+
+.block:hover {
+  background: #e6e9ee;
+}
+
+.block[data-selected] {
+  background: #dfe3e9;
+}
+
+.progress {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: var(--line);
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform-origin: top;
+  transition: transform 250ms linear;
+}
+
+.block[data-live] .progress span {
+  background: var(--accent);
+}
+
+.block .check {
+  height: 2.375rem;
+}
+
+.block[data-short] .check {
+  height: 1.5rem;
+  margin-top: -3px;
+}
+
+.open {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  padding: 0.375rem 0.75rem 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: inherit;
+}
+
+.title {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+/* The title on the left, the rest on the right. */
+.open {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 1rem;
+}
+
+/* The line of now passes behind the words of a task, which are cut out of it. */
+.block .open {
+  background: inherit;
+}
+
+.block :is(.title, .time, .category) {
+  position: relative;
+  z-index: 2;
+  background: inherit;
+}
+
+.block .title {
+  justify-self: start;
+  max-width: 100%;
+}
+
+.block .meta {
+  background: inherit;
+}
+
+.block .check {
+  position: relative;
+  z-index: 2;
+}
+
+.block[data-short] .open {
+  position: relative;
+  padding-top: 0;
+}
+
+/* A quarter of an hour is a thin row; it can be pressed a little beyond its edges. */
+.block[data-short] .open::after {
+  position: absolute;
+  inset: -3px 0;
+  content: "";
+}
+
+.block[data-short] .title,
+.block[data-short] .meta {
+  font-size: 0.8125rem;
+  line-height: 1.1875rem;
+}
+
+.meta {
+  line-height: 1.5rem;
+}
+
+.time {
+  font-family: var(--font-geist-mono);
+  font-size: 0.75rem;
+}
+
+.category {
+  display: inline-flex;
+  align-items: center;
+}
+
+.meta .category {
+  width: 5.5rem;
+}
+
+.ghost {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  left: 4rem;
+  padding: 0 0.875rem;
+  border: 1px dashed var(--accent);
+  background: rgb(255 255 255 / 0.86);
+  color: var(--accent);
+  line-height: 1.125rem;
+  pointer-events: none;
+}
+
+.now {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  left: 0;
+  height: 0;
+  border-top: 1px solid var(--ink);
+  pointer-events: none;
+}
+
+.now span {
+  padding: 0 0.25rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.now span span {
+  position: absolute;
+}
+
+.layer {
+  position: fixed;
+  z-index: 80;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.layer .time {
+  margin-left: auto;
+  padding-left: 1rem;
+  font-weight: 400;
+}
+
+/* Focus */
+
+.focus {
+  overflow-y: auto;
+  padding-bottom: 1.5rem;
+}
+
+.panel {
+  container-type: inline-size;
+  padding: 0.75rem 0 1rem;
+  border-top: 1px solid var(--hair);
+}
+
+.subject {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+  letter-spacing: -0.02em;
+}
+
+.plan {
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+.numerals {
+  margin: 1.5rem 0 1rem;
+  font-family: var(--font-geist-mono);
+  font-size: min(30cqi, 8rem);
+  line-height: 1;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.numerals[data-long] {
+  font-size: min(25cqi, 8rem);
+}
+
+.numerals[data-live] {
+  color: var(--accent);
+}
+
+.bar {
+  height: 0.5rem;
+  margin-bottom: 0.5rem;
+  background: var(--hair);
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform-origin: left;
+  transition: transform 250ms linear;
+}
+
+.bar[data-live] span {
+  background: var(--accent);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.5rem 0 0.5rem;
+}
+
+.controls [data-disabled] {
+  border-color: var(--hair);
+  background: none;
+  color: #6c747f;
+  cursor: default;
+}
+
+.totals > div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--hair);
+}
+
+.totals dt {
+  color: var(--quiet);
+}
+
+/* Week. It is read from top to bottom, so here the page itself scrolls. */
+
+.screen[data-show="week"] {
+  height: auto;
+  min-height: 100dvh;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: minmax(0, 9fr) minmax(0, 3fr);
+  gap: 2rem;
+  align-content: start;
+  padding-bottom: 2rem;
+  animation: enter 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.week table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.week th,
+.week td {
+  height: clamp(3rem, 8vh, 5.5rem);
+  padding: 0 1.5rem 0 0;
+  border-top: 1px solid var(--hair);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.week th:last-child,
+.week td:last-child {
+  padding-right: 0;
+}
+
+.week thead th {
+  height: 2.5rem;
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+.week tbody th,
+.week tfoot :is(th, td) {
+  font-weight: 600;
+}
+
+.week tbody th {
+  font-size: 1.125rem;
+}
+
+.week tfoot :is(th, td) {
+  border-top-color: var(--ink);
+}
+
+.week tbody tr:hover {
+  background: var(--wash);
+}
+
+.short {
+  display: none;
+}
+
+.barCell {
+  width: 50%;
+}
+
+.weekPlan {
+  position: relative;
+  display: block;
+  height: 1rem;
+  border-bottom: 1px solid var(--ink);
+}
+
+.weekPlan span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform-origin: left;
+  animation: grow 260ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.where li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 0.5rem;
+  padding: 0.75rem 0 1rem;
+  border-top: 1px solid var(--hair);
+  font-variant-numeric: tabular-nums;
+}
+
+.share {
+  grid-column: 1 / -1;
+  height: 4px;
+}
+
+.share span {
+  display: block;
+  height: 100%;
+}
+
+/* Tabs, for a narrow screen only */
+
+.tabs {
+  display: none;
+}
+
+@media (max-width: 1179px) {
+  .columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: 1rem;
+  }
+
+  .day {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+
+  .focus {
+    grid-row: 1;
+    grid-column: 1;
+    padding-bottom: 0;
+  }
+
+  .focus .totals {
+    display: none;
+  }
+
+  .inbox {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  /* A narrow column gives the title its own line, and the shortest tasks nothing but the title. */
+  .open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .title,
+  .meta {
+    line-height: 1.125rem;
+  }
+
+  .meta .category {
+    display: none;
+  }
+
+  .block[data-short] .meta {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+  }
+
+  .block .check {
+    height: 1.875rem;
+  }
+
+  .week {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 719px) {
+  .root {
+    --placer-bottom: 5rem;
+    --toast-right: 0.75rem;
+    --toast-bottom: 5rem;
+  }
+
+  .screen {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    padding: 1rem 1rem 0;
+  }
+
+  .modes {
+    display: none;
+  }
+
+  .top {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .top h1 {
+    font-size: clamp(1.75rem, 9.5vw, 2.5rem);
+  }
+
+  .top h1 span {
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+  }
+
+  .columns {
+    display: block;
+  }
+
+  .columns > section {
+    height: 100%;
+  }
+
+  .screen[data-show="inbox"] .columns > :not(.inbox),
+  .screen[data-show="day"] .columns > :not(.day),
+  .screen[data-show="focus"] .columns > :not(.focus) {
+    display: none;
+  }
+
+  .focus .totals {
+    display: block;
+  }
+
+  .track {
+    --hour: 6.5rem;
+  }
+
+  .icon {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .list .check {
+    height: 2.75rem;
+    margin: -0.625rem 0;
+  }
+
+  .tabs {
+    position: sticky;
+    z-index: 5;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0 -1rem;
+    border-top: 1px solid var(--ink);
+    background: var(--paper);
+  }
+
+  .tabs button {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    height: 3.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--quiet);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    cursor: pointer;
+  }
+
+  .tabs button[aria-current] {
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: inset 0 3px 0 var(--ink);
+  }
+
+  .tabs button:active {
+    background: var(--wash);
+  }
+
+  .tabTime {
+    position: absolute;
+    top: -1.5rem;
+    left: 50%;
+    padding: 0 0.5rem;
+    background: var(--accent);
+    color: #fff;
+    font-family: var(--font-geist-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+    translate: -50% 0;
+  }
+
+  .week {
+    align-content: start;
+    gap: 1rem;
+  }
+
+  .week th,
+  .week td {
+    height: 3rem;
+    padding-right: 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  .week tbody th {
+    font-size: 0.9375rem;
+  }
+
+  .week .head p,
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+
+  /* Each day takes two lines: its figures, and its bar beneath them. */
+  .week tr {
+    display: grid;
+    grid-template-columns: 3.75rem 1fr 1fr auto;
+    border-top: 1px solid var(--hair);
+  }
+
+  .week thead tr {
+    border: 0;
+  }
+
+  .week tfoot tr {
+    border-top-color: var(--ink);
+  }
+
+  .week :is(th, td) {
+    height: auto;
+    padding: 0.5rem 0.5rem 0.5rem 0;
+    border: 0;
+  }
+
+  .week td:last-child {
+    min-width: 3rem;
+  }
+
+  .week .barCell {
+    grid-column: 1 / -1;
+    order: 1;
+    width: auto;
+    padding: 0 0 0.75rem;
+  }
+
+  .week thead .barCell {
+    display: none;
+  }
+
+  .weekPlan {
+    height: 0.625rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .columns,
+  .week,
+  .weekPlan span {
+    animation: none;
+  }
+
+  .progress span,
+  .bar span {
+    transition: none;
+  }
+}

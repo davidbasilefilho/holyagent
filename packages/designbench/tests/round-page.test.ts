@@ -174,14 +174,14 @@ describe("the human table of a round", () => {
 })
 
 describe("the deprecated rounds", () => {
-  const CURRENT = "2026-12-web-17-r1"
+  const CURRENT = "2026-12-web-18-r1"
 
-  test("are every recorded round but the current one, 2026-12-web-17", async () => {
+  test("are every recorded round but the current one, 2026-12-web-18", async () => {
     const bundle = await Effect.runPromise(
       buildBundle(resolve(import.meta.dir, "../../../benchmark/rounds")),
     )
     const ids = bundle.rounds.map((round) => round.id)
-    const current = [CURRENT, "2026-12-web-17-r2"]
+    const current = [CURRENT, "2026-12-web-18-r2"]
     expect(ids.filter((id) => !isDeprecated(id)).toSorted()).toEqual(current)
     expect(isDeprecated("2026-12-web-5-r2")).toBe(true)
     expect(new Set(DEPRECATED_ROUNDS).size).toBe(DEPRECATED_ROUNDS.length)
