@@ -92,7 +92,7 @@ packages/
   integrations/codex/           the Codex plugins published from this repository
   integrations/pi/              turns the runtime into the Pi packages
     dist/, dist-standalone/     generated: holyagent and pi-holyagent-skills
-  designbench/                  the site that shows the benchmark's results
+  designbench-app/              the site that shows the benchmark's results
 .claude-plugin/marketplace.json generated: the marketplace of the Claude Code plugins
 .agents/plugins/marketplace.json generated: the marketplace of the Codex plugins
 .github/                        the CI, publish and reconcile workflows
@@ -432,7 +432,7 @@ bun scripts/test-impact.ts plan             # shows the choice and runs nothing
 
 The generated packages (`dist`) are the exception. A change to them runs only the tests that read them, because `static` already builds them again and compares every file.
 
-A change in `packages/runtime` or `packages/core` reaches about half of the test files. You save the most on scripts, tests and `packages/designbench`.
+A change in `packages/runtime` or `packages/core` reaches about half of the test files. You save the most on scripts, tests and `packages/designbench-app`.
 
 A name from a pull request reaches only the log, escaped. The workflow reads only `mode`, which the script sets to one of four fixed words, and only after the tests pass.
 

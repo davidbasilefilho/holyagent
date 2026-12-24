@@ -400,7 +400,9 @@ describe("a bump followed by one build", () => {
     ),
     join(repository, "packages/integrations/pi/dist-standalone"),
   ]
-  const UNREAD = [".e", "benchmark", "packages/designbench"].map((path) => join(repository, path))
+  const UNREAD = [".e", "benchmark", "packages/designbench-app"].map((path) =>
+    join(repository, path),
+  )
 
   test("leaves every copy, those in the built plugins included, at the new version", async () => {
     const copy = mkdtempSync(join(tmpdir(), "holyagent-build-bump-"))

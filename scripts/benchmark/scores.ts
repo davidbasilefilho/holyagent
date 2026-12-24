@@ -37,7 +37,7 @@ export type CriterionId = typeof CriterionId.Type
  * scores the four that need no brief ({@link HUMAN_GROUPS}), since the site does not show them it.
  * A judge's `*-v1` rubric scored the criteria themselves. The ids differ from the labels where a
  * criterion shares the name (`arrangement` is the Layout group, `layout` the criterion), so a
- * stored score names one or the other. `packages/designbench/src/ shared/groups.ts` words each
+ * stored score names one or the other. `packages/designbench-app/src/ shared/groups.ts` words each
  * group's description, and a test keeps the two lists equal.
  */
 export const GROUPS = [

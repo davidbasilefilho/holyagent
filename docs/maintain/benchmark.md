@@ -604,7 +604,7 @@ A type is one folder and one line. Nothing else in the runner names it.
 
 ## The results site
 
-[designbench.holyagent.workers.dev](https://designbench.holyagent.workers.dev) shows every round committed to `dev`. Its code is in `packages/designbench`.
+[designbench.holyagent.workers.dev](https://designbench.holyagent.workers.dev) shows every round committed to `dev`. Its code is in `packages/designbench-app`.
 
 **Anyone can read it.** Each round has its verdict, the judge's report, the checks, the pictures, the recording and how each run went. The compare page puts rounds of one type side by side, with a chart, the groups that moved, the checks that changed and a slider over the same picture. Terminal rounds are replayed as text. A round with repeats shows as one for each (`2026-12-web-7-r1`, `2026-12-web-7-r2`). Invalid rounds are hidden until you turn off "Hide invalid rounds".
 
@@ -644,7 +644,7 @@ To try it on your machine:
 ```sh
 mise run designbench-app:build
 mise run designbench-app:deploy migrate-local
-cd packages/designbench
+cd packages/designbench-app
 bunx wrangler dev --local --config .output/server/wrangler.deploy.json --var DESIGNBENCH_GITHUB_CLIENT_ID:<id> --var DESIGNBENCH_GITHUB_CLIENT_SECRET:<secret> --var DESIGNBENCH_BASE_URL:http://localhost:8787
 ```
 
