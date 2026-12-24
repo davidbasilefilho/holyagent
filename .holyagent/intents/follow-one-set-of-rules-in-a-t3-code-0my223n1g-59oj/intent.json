@@ -1,0 +1,35 @@
+{
+  "id": "intent-0my223n1g-59oj",
+  "slug": "follow-one-set-of-rules-in-a-t3-code",
+  "objective": "Follow one set of rules in a T3 Code thread in Claude Code, Codex and agy, and offer T3 Code's settings as a choice",
+  "requirements": [],
+  "revision": 1,
+  "state": "Open",
+  "status": "PR #511 (0.5.2, open, not merged; it waits for 0.5.1 on main) is green at 734f1a6. Three runs of agy on a signed-in account passed after the fixes. Not checked: Codex in T3 Code, a pull request from a thread, the interactive screen of agy, macOS and Windows. Next: update the branch once 0.5.1 is out.",
+  "ship": "0.5.2",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "One table in the docs shows each T3 rule and how Claude Code, Codex, agy and Pi apply it",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "Setup offers the T3 settings, writes only the ones chosen and can undo them",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "Nothing of this work reaches dev before 0.5.1 is on main",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 3,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-24T21:11:10.948Z"
+}

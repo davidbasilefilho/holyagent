@@ -8,7 +8,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Recorded for 0.5.2 only; a later session does the work (maintainer: \"essa sessão não vai fazer o 0.5.2 / é só pra anotar no estado\"). Lead to verify at the source: Antigravity custom subagents take model: inherit, flash or pro only (antigravity.google/docs/subagents.md), and forum users report fallbacks to older models, so the Helium tiers (default and light) may need headless agy -p --model calls. First step: verify the agy CLI, plugin format and the Neon and Helium ids, then design packages/integrations/agy.",
+  "status": "Built in PR #511 for 0.5.2 (open, not merged; it waits for 0.5.1 on main). The root and heavy specialists use Neon (model: pro, plus a -heavy copy of each role) and the default and light ones Helium (model: flash); the root keeps the model the user picks and the guide recommends Neon. The gemini-4 text follows Google's Neon, Helium and agent prompting guides. Checked with agy 1.6.4 and a stand-in for the model. Next: the maintainer tries it on their machine with a signed-in account.",
   "ship": "0.5.2",
   "goal": {
     "criteria": [
