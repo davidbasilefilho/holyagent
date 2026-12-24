@@ -72,6 +72,24 @@ describe("vcs commit", () => {
     expect(await sh(dir, ["git", "ls-files", ".holyagent"])).toBe("")
   })
 
+  test("a commit with no Intent in use goes through, says so, and leaves the repository without state", async () => {
+    const dir = await initRepo(OWNER)
+    await seed(dir, { "a.txt": "a\n" })
+    const commit = async (text: string) => {
+      await put(dir, { "a.txt": text })
+      return toon(
+        await vcs(dir, ["vcs", "commit", "-m", "Change a", "--", "a.txt"], github().layer),
+      )
+    }
+
+    const none = await commit("a2\n")
+    expect(none["unrecorded"]).toMatch(/^no Intent is in use.*state-mode skill.*`intent create`$/)
+    expect(await sh(dir, ["git", "status", "--porcelain", "--ignored"])).toBe("")
+
+    await vcs(dir, ["intent", "create"], github().layer, { objective: "Ship the parser" })
+    expect(await commit("a3\n")).toHaveProperty("intent")
+  })
+
   test("a path under .holyagent is refused, so a work branch never carries Intent state", async () => {
     const dir = await initRepo(OWNER)
     await seed(dir, { "a.txt": "a\n" })

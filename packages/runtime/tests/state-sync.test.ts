@@ -86,6 +86,39 @@ const head = async (dir: string, ref = STATE) => (await sh(dir, ["git", "rev-par
 const said = (result: { stdout: string; stderr: string }) => `${result.stderr}${result.stdout}`
 
 describe("state sync in branch mode", () => {
+  // Git finds its translations only where they are installed, so this git speaks Portuguese itself
+  // unless it is told to speak English.
+  test.skipIf(process.platform === "win32")(
+    "makes the state branch on the remote when git speaks another language",
+    async () => {
+      const remote = await bareRemote()
+      const dir = await firstClone(remote)
+      await createIntent(dir, "Ship the parser")
+      const bin = await scratch("holyagent-git-pt-")
+      const git = (await sh(dir, ["which", "git"])).trim()
+      await writeFile(
+        join(bin, "git"),
+        `#!/bin/sh
+if [ "$LC_ALL" = C ]; then exec "${git}" "$@"; fi
+"${git}" "$@" 2>"${bin}/said"
+code=$?
+sed "s/couldn't find remote ref/não foi possível encontrar a ref remota/" "${bin}/said" >&2
+exit $code
+`,
+      )
+      await chmod(join(bin, "git"), 0o755)
+
+      const synced = await vcs(dir, ["state", "sync"], fakeGitHub().layer, undefined, {
+        PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+        LC_ALL: "pt_BR.UTF-8",
+        LANGUAGE: "pt_BR",
+      })
+
+      expect(synced.code).toBe(0)
+      expect(await head(remote)).toBe(await head(dir))
+    },
+  )
+
   test("pushes the state branch to a remote that has none, then finds nothing left to move", async () => {
     const remote = await bareRemote()
     const dir = await firstClone(remote)

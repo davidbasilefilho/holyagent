@@ -136,6 +136,12 @@ One long session made 812 calls from the root, 239 of them only to keep records,
 
 Records change when someone else would need it to pick up the work: the goal or a decision changes, a merge lands, a blocker appears or the turn ends. Two details make that easier. `assignment create --id-only` prints only the id, and the evidence lines of a report can start with the number of the criterion (`1:`).
 
+### An Intent comes before the first commit
+
+Three sessions in one day made some thirty commits and five pull requests and recorded none of it. No rule said when to create an Intent, and the session start told them to "otherwise leave it". The root now creates one before the first commit, push, pull request or deploy. A question, a read or one small fix with nothing left after it needs none.
+
+`vcs commit` and `vcs pr` say when no Intent is in use, and still run. Refusing a pull request was proposed too, but it would block a simple request over bookkeeping.
+
 ### An Intent has one status, and it is replaced
 
 One Intent had collected 50 dated "assumptions" that were really status lines, and the status at session start had grown to 25 KB. `intent update --status` now replaces one field: the next action, the open pull requests and the blockers. The session start shows counts of requirements and assumptions, and `intent show` has the lists.
@@ -282,15 +288,16 @@ Now the project chooses a **state mode**:
 | `work`   | In the work tree, committed with the work                                   | A repository that already tracks `.holyagent/`       |
 | `local`  | In the work tree, hidden from Git through `.git/info/exclude`               | A project that keeps them out, or one you do not own |
 
-**Nothing chosen means `local`, and nothing is created or pushed.** A new branch on your remote changes something you share, so it needs your yes. An earlier build adopted a `holyagent/state` branch it found, which let the remote decide.
+**Nothing chosen means `local`, and nothing is created or pushed.** A new branch on your remote changes something you share, so it needs your yes. An earlier build adopted a `holyagent/state` branch it found, which let the remote decide. The commands still adopt none; only the root may take it up, in a repository you control (step 3 below).
 
 **How the root chooses.** Before the first Intent, it takes the first of these that applies:
 
 1. what you said;
 2. a repository you do not control: `local`. If that repository already tracks records, the command refuses and the root asks you;
-3. records already tracked, other than `config.json`: `work`;
-4. a convention of independent pull requests: `local`;
-5. otherwise it recommends nothing and asks you once.
+3. a state branch already on the remote: `branch`, because the project chose it before. The root then syncs and reads the open Intents before it makes one;
+4. records already tracked, other than `config.json`: `work`;
+5. a convention of independent pull requests: `local`;
+6. otherwise it recommends nothing and asks you once.
 
 **Where the choice is kept.** The clone's Git config comes first, then your global Git config under this project's entry, then `.holyagent/config.json` on the remote's default branch. A plain global `holyagent.stateMode` is ignored, because one value would move all your projects. The checkout's own copy is ignored too, so a work branch cannot move the records for everyone. When a branch changes this setting, `vcs commit` and `vcs pr` point it out.
 
