@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Rounds 12 to 18 are live on designbench (web-18: HolyAgent 839 against 710, 11.93 against 10.60 dollars a run). Merged since: #498 (one script, two runs per page), #499 (round 18), #500 (the capture script interface in the skill). Round 19 on #498 ended at 10.97 and 10.40 dollars (mean 10.68 against 10.60) and a blind judge is scoring it. #501 (a timer end by moving the clock) is open. Next: merge #501, record round 19, run round 20 on dev with #500 and #501. Open for the maintainer: the CLI flag names, the designbench folder name, where to compare the councils, the 0.5.1 release.",
+  "status": "Rounds 12 to 19 are live on designbench. Round 20 (74f354fe1) ended at 11.21 and 11.33 dollars, mean 11.27 against 10.60; a blind judge is scoring it. Next: record it (web-19 deprecated), then round 21 on dea61617f, which cuts the closing pass.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
