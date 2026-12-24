@@ -1,0 +1,20 @@
+:root {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+}
+
+/* While a task is in the hand, the hand is the pointer everywhere and nothing gets selected. */
+[data-dragging],
+[data-dragging] * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
