@@ -1,0 +1,1586 @@
+/* Punch: black frames, one yellow, hard steps. The gaps of the grid are the frames. */
+
+.theme {
+  --yellow: #ffd60a;
+  --grey: #4a4a4a;
+  --frame: 3px;
+  --wide: var(--font-archivo), "Arial Black", sans-serif;
+  --mono: var(--font-courier), "Courier New", monospace;
+  min-height: 100dvh;
+  color: #000;
+  background: #fff;
+  font: 400 16px / 20px var(--mono);
+}
+
+body:has(.theme) {
+  background: #fff;
+}
+
+.theme ::selection {
+  background: #000;
+  color: var(--yellow);
+}
+
+.theme :is(button, input, [role="radio"]):focus-visible {
+  outline: 3px solid #000;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.theme :is(h1, h2, h3, p, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme button {
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
+.theme :is(h1, h2, h3),
+.clock,
+.totals dd {
+  font-family: var(--wide);
+  font-stretch: 125%;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.app {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--frame);
+  border: var(--frame) solid #000;
+  background: #000;
+  animation: feed 240ms steps(4, end);
+}
+
+@keyframes feed {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+
+.mast {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--frame);
+}
+
+/* The command line */
+
+.bar {
+  display: flex;
+  gap: var(--frame);
+  height: 48px;
+}
+
+.command {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  background: #fff;
+}
+
+.command label {
+  padding: 0 12px;
+  font-weight: 700;
+}
+
+.command label::after {
+  content: " >";
+}
+
+.line {
+  flex: 1;
+  min-width: 90px;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  font-weight: 700;
+  background: none;
+  caret-color: #000;
+}
+
+.theme .line:focus-visible {
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+.line::placeholder {
+  color: #5e5e5e;
+  font-weight: 400;
+  opacity: 1;
+}
+
+.theme .go {
+  height: 100%;
+  padding: 0 16px;
+  font-weight: 700;
+  border-inline: var(--frame) solid #000;
+}
+
+.theme .go:hover,
+.bar nav button:hover {
+  background: #d9d9d9;
+}
+
+.theme .go:active,
+.bar nav button:active {
+  background: #000;
+  color: #fff;
+}
+
+.reply {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+  color: var(--grey);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reply[data-problem] {
+  color: #000;
+  font-weight: 700;
+}
+
+.bar nav {
+  display: flex;
+  gap: var(--frame);
+}
+
+.bar nav button,
+.theme .add {
+  background: #fff;
+  padding: 0 18px;
+  font: 800 15px / 20px var(--wide);
+  font-stretch: 110%;
+}
+
+.bar nav button[aria-current] {
+  background: #000;
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
+
+.theme .add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.theme .add:hover {
+  background: #d9d9d9;
+}
+
+.theme .add:active {
+  background: #000;
+  color: #fff;
+}
+
+.suggestions {
+  min-width: 300px;
+  background: #fff;
+  border: var(--frame) solid #000;
+}
+
+.suggestions:has([role="listbox"]:empty) {
+  display: none;
+}
+
+.suggestion {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  white-space: pre;
+  cursor: pointer;
+}
+
+.suggestion[data-highlighted] {
+  background: #000;
+  color: #fff;
+}
+
+/* The date and the day's totals */
+
+.head {
+  display: flex;
+  gap: var(--frame);
+}
+
+.head h1 {
+  flex: 1;
+  padding: 10px 16px 6px;
+  background: #fff;
+  font-size: clamp(40px, 8.4vw, 124px);
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+.totals {
+  display: flex;
+  gap: var(--frame);
+}
+
+.totals div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 124px;
+  padding: 10px 14px 8px;
+  background: #fff;
+}
+
+.totals dt {
+  font-weight: 700;
+}
+
+.totals dd {
+  font-size: 34px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The board */
+
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.board {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr) 312px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--frame);
+}
+
+.board section,
+.week section {
+  background: #fff;
+}
+
+.board h2,
+.week h2 {
+  font-size: 17px;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.queue {
+  grid-area: 1 / 1;
+  padding: 12px 0 0;
+}
+
+.queue h2,
+.queue .note {
+  padding: 0 14px 10px;
+}
+
+.note {
+  color: var(--grey);
+}
+
+.ticket {
+  display: flex;
+  border-top: 2px solid #000;
+  background: #fff;
+  cursor: grab;
+}
+
+.ticket:last-child {
+  border-bottom: 2px solid #000;
+}
+
+.ticket:hover {
+  background: #e6e6e6;
+}
+
+.ticket[data-chosen] {
+  background: #000;
+  color: #fff;
+}
+
+.ticket[data-lifted],
+.run[data-lifted] {
+  opacity: 0.35;
+}
+
+.ticketMain {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  padding: 7px 4px 6px 14px !important;
+  text-align: left;
+  cursor: inherit;
+}
+
+.theme .ticketMain:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -5px;
+  box-shadow: none;
+}
+
+.ticketTitle,
+.timerTitle,
+.selectedTitle,
+.runTitle {
+  font-family: var(--wide);
+  font-stretch: 62%;
+  font-weight: 700;
+  letter-spacing: 0.005em;
+}
+
+.ticketTitle {
+  font-size: 19px;
+  line-height: 20px;
+}
+
+.ticketMain .mono {
+  grid-column: 2;
+}
+
+.mono {
+  font: 400 15px / 18px var(--mono);
+}
+
+.ticket[data-done] .ticketTitle {
+  text-decoration: line-through;
+}
+
+.shape {
+  flex: none;
+  vertical-align: -1px;
+}
+
+.ticketActions {
+  display: flex;
+  flex: none;
+}
+
+.ticketActions button {
+  width: 36px;
+  display: grid;
+  place-items: center;
+}
+
+.ticketActions button:hover {
+  background: #000;
+  color: #fff;
+}
+
+.ticket[data-chosen] .ticketActions button:hover {
+  background: #fff;
+  color: #000;
+}
+
+.ticketActions button:active {
+  background: var(--grey) !important;
+}
+
+.theme .ticketActions button:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -4px;
+  box-shadow: none;
+}
+
+.commands {
+  grid-area: 2 / 1;
+  padding: 12px 0 8px;
+}
+
+.commands h2 {
+  padding: 0 14px 6px;
+}
+
+.commands button {
+  width: 100%;
+  min-height: 26px;
+  padding: 0 14px !important;
+  text-align: left;
+  font-size: 15px;
+}
+
+.commands button:hover {
+  background: #000;
+  color: #fff;
+}
+
+.commands button:active {
+  background: var(--grey);
+}
+
+/* The card */
+
+.card {
+  grid-area: 1 / 2 / 3 / 3;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.quarters,
+.layerGrid {
+  display: grid;
+  grid-template-columns: 52px repeat(4, minmax(0, 1fr));
+}
+
+.quarters {
+  border-bottom: var(--frame) solid #000;
+}
+
+.quarters span {
+  padding: 2px 8px 0;
+  font-weight: 700;
+}
+
+.cardScroll {
+  position: relative;
+  display: grid;
+  min-height: 0;
+}
+
+.matrix {
+  position: relative;
+  min-height: calc(var(--rows) * 30px);
+}
+
+.layerGrid {
+  position: absolute;
+  inset: 0;
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+}
+
+.layerGrid[data-over] {
+  pointer-events: none;
+}
+
+.layerGrid > li {
+  display: contents;
+}
+
+.hour {
+  grid-column: 1;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 700;
+  border-right: var(--frame) solid #000;
+  border-bottom: 1px solid #000;
+}
+
+.hour[data-now] {
+  background: #000;
+  color: #fff;
+}
+
+/* An empty slot is printed on the card as a small outline waiting for the punch. */
+.cell {
+  border-bottom: 1px solid #000;
+  border-right: 1px solid #b5b5b5;
+  background:
+    linear-gradient(#a6a6a6, #a6a6a6) 50% 50% / 26px 8px no-repeat,
+    #fff;
+  display: grid;
+  place-items: center;
+}
+
+.cell::after {
+  content: "";
+  width: 22px;
+  height: 4px;
+  background: #fff;
+}
+
+.run {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: var(--yellow);
+  border: 2px solid #000;
+  margin: -1px 0 0 -1px;
+  cursor: grab;
+  animation: snap 160ms steps(3, end) backwards;
+  animation-delay: calc(var(--before) * 40ms);
+}
+
+@keyframes snap {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+
+.run:hover {
+  background: #ffe45c;
+}
+
+.run:active {
+  background: #e0b800;
+}
+
+.run[data-chosen] {
+  box-shadow: inset 0 0 0 3px #000;
+}
+
+.run button {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px !important;
+  text-align: left;
+  cursor: inherit;
+}
+
+/* The whole of a punched run can be pressed, its holes included. */
+.run button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.theme .run button:focus-visible {
+  outline-offset: -5px;
+  box-shadow: none;
+}
+
+.runTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  line-height: 18px;
+}
+
+.run[data-done] .runTitle {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.holes {
+  display: flex;
+  flex: none;
+  padding-bottom: 4px;
+}
+
+.holes > span,
+.tallySlots > span {
+  flex: 1;
+  height: 6px;
+  margin: 0 8px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #000;
+}
+
+.holes > span > span,
+.tallySlots > span > span {
+  display: block;
+  height: 100%;
+  background: #000;
+  transform-origin: left;
+}
+
+.run[data-live] .holes {
+  animation: blink 1s steps(2, jump-none) infinite;
+}
+
+@keyframes blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+
+.now {
+  position: relative;
+  z-index: 3;
+  align-self: start;
+  width: 0;
+  height: 0;
+  margin: -1px 0 0 -7px;
+  border: 7px solid transparent;
+  border-top: 10px solid #000;
+  border-bottom: 0;
+}
+
+.ghost {
+  z-index: 4;
+  border: 3px dashed #000;
+  background: repeating-linear-gradient(90deg, var(--yellow) 0 8px, #fff 8px 16px);
+}
+
+.ghost[data-blocked] {
+  background: repeating-linear-gradient(135deg, #fff 0 6px, #8a8a8a 6px 8px);
+}
+
+.placer {
+  z-index: 5;
+  position: relative;
+  scroll-margin: 80px 0 180px;
+}
+
+.placer:has(input:focus-visible) {
+  outline: 3px solid #000;
+  outline-offset: 3px;
+}
+
+.placingBar {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  border: 0;
+  border-top: var(--frame) solid #000;
+  background: #fff;
+}
+
+.placingText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.placingText strong {
+  font-size: 18px;
+}
+
+.placingActions {
+  display: flex;
+  gap: 6px;
+}
+
+/* Timer and selected task */
+
+.side {
+  grid-area: 1 / 3 / 3 / 4;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--frame);
+}
+
+.timer,
+.selected {
+  padding: 12px 14px 16px;
+}
+
+.timer {
+  container-type: inline-size;
+}
+
+.timer[data-live] {
+  background: var(--yellow) !important;
+}
+
+.timerTitle {
+  margin-top: 8px !important;
+  font-size: 22px;
+  line-height: 24px;
+}
+
+.clock {
+  font-size: 25.5cqw;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  margin: 8px 0 8px -0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tally {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.tallySlots {
+  display: flex;
+  gap: 5px;
+}
+
+.tallySlots > span {
+  height: 14px;
+  margin: 0;
+  box-shadow: 0 0 0 2px #000;
+}
+
+.theme .button,
+.theme .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border: var(--frame) solid #000;
+  background: #fff;
+  font: 800 15px / 20px var(--wide);
+  font-stretch: 105%;
+  white-space: nowrap;
+}
+
+.theme .button:hover {
+  background: #d9d9d9;
+}
+
+.theme .button:active {
+  background: #8a8a8a;
+}
+
+.theme .primary {
+  background: #000;
+  color: #fff;
+}
+
+.theme .primary:hover {
+  background: #3d3d3d;
+}
+
+.theme .primary:active {
+  background: #6b6b6b;
+}
+
+.theme .primary:is(:disabled, [aria-disabled="true"]) {
+  background: #d9d9d9;
+  color: #4a4a4a;
+  cursor: not-allowed;
+}
+
+.focusButtons {
+  display: flex;
+  gap: 6px;
+}
+
+.focusButtons .primary {
+  flex: 1;
+}
+
+.selectedTitle {
+  margin: 8px 0 4px !important;
+  font-size: 30px;
+  line-height: 30px;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 12px !important;
+}
+
+.actions button {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px !important;
+  border: 2px solid #000 !important;
+  font: 700 14px / 18px var(--mono);
+  white-space: nowrap;
+}
+
+.actions button:hover {
+  background: #000;
+  color: #fff;
+}
+
+.actions button:active {
+  background: var(--grey);
+}
+
+.actions button:disabled {
+  background: #e6e6e6;
+  color: #4a4a4a;
+  cursor: not-allowed;
+}
+
+/* The week */
+
+.week {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: var(--frame);
+}
+
+.week section {
+  padding: 14px 16px;
+}
+
+.pile {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 12px !important;
+}
+
+.smallCard {
+  border: var(--frame) solid #000;
+  padding: 8px 10px;
+  animation: snap 160ms steps(3, end) backwards;
+}
+
+.smallCard:nth-child(even) {
+  animation-delay: 80ms;
+}
+
+.smallCard h3 {
+  font-size: 19px;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+}
+
+.smallCard svg {
+  display: block;
+  width: 100%;
+  max-height: max(170px, calc((100dvh - 390px) / 2));
+  margin: 6px 0;
+}
+
+.smallCell {
+  fill: #b5b5b5;
+}
+
+.smallSlot {
+  fill: var(--yellow);
+  stroke: #000;
+  stroke-width: 0.8;
+}
+
+.smallHole {
+  fill: #000;
+}
+
+.figures {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-size: 17px;
+}
+
+.figures :is(th, td) {
+  height: 42px;
+  padding: 0 8px;
+  text-align: right;
+  border: 2px solid #000;
+}
+
+.figures :is(th, td):first-child {
+  text-align: left;
+}
+
+.figures tfoot :is(th, td) {
+  background: #000;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* What lies on top */
+
+.layer {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--yellow);
+  border: var(--frame) solid #000;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.layer .ticketTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.layer .mono {
+  margin-left: auto;
+}
+
+.tip {
+  padding: 5px 10px 3px;
+  background: #000;
+  color: #fff;
+  font-size: 15px;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: repeating-linear-gradient(0deg, rgb(0 0 0 / 72%) 0 3px, rgb(0 0 0 / 60%) 3px 6px);
+  transition: opacity 120ms steps(3, end);
+}
+
+.dialog {
+  position: fixed;
+  z-index: 41;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(540px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  background: #fff;
+  border: 6px solid #000;
+  padding: 20px;
+  transition:
+    opacity 120ms steps(3, end),
+    translate 120ms steps(3, end);
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+:is(.dialog, .backdrop):is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+
+.dialog:is([data-starting-style], [data-ending-style]) {
+  translate: -50% calc(-50% - 18px);
+}
+
+.dialog .dialogTitle {
+  font-size: 34px;
+  line-height: 36px;
+  letter-spacing: -0.04em;
+  margin-bottom: 16px;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+.label {
+  font-weight: 700;
+}
+
+.input,
+.theme .select {
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border: 2px solid #000;
+  border-radius: 0;
+  background: #fff;
+  font-size: 17px;
+}
+
+.theme .select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.input:hover,
+.theme .select:hover {
+  background: #ececec;
+}
+
+.input[data-invalid] {
+  border-width: 5px;
+}
+
+.error {
+  padding: 8px 12px 6px;
+  background: #000;
+  color: #fff;
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border: 2px solid #000;
+  cursor: pointer;
+}
+
+.kind:hover {
+  background: #d9d9d9;
+}
+
+.kind:is([data-checked], :active) {
+  background: #000;
+  color: #fff;
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: 46px 88px 46px;
+}
+
+.stepper .input {
+  text-align: center;
+  border-inline: 0;
+}
+
+.step {
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #000 !important;
+}
+
+.step:hover {
+  background: #d9d9d9 !important;
+}
+
+.step:active {
+  background: #000 !important;
+  color: #fff !important;
+}
+
+.step:disabled {
+  color: #5e5e5e;
+  cursor: not-allowed;
+}
+
+.options {
+  min-width: var(--anchor-width);
+  max-height: min(300px, var(--available-height));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #000 #fff;
+  background: #fff;
+  border: var(--frame) solid #000;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.option[data-highlighted] {
+  background: #000;
+  color: #fff;
+  outline: none;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.toasts {
+  position: fixed;
+  z-index: 45;
+  left: 0;
+  bottom: 0;
+  width: 276px;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 6px 6px 6px 16px;
+  background: #000;
+  color: #fff;
+  font-weight: 700;
+  transition: translate 120ms steps(4, end);
+}
+
+.toast:is([data-starting-style], [data-ending-style]) {
+  translate: 0 100%;
+}
+
+.toastText {
+  flex: 1;
+}
+
+.toastAction,
+.toastClose {
+  height: 44px;
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff !important;
+}
+
+.toastAction {
+  padding: 0 14px !important;
+}
+
+:is(.toastAction, .toastClose):hover {
+  background: #fff !important;
+  color: #000 !important;
+}
+
+.theme .toast button:focus-visible {
+  outline-color: #fff;
+  box-shadow: none;
+}
+
+@media (max-width: 1199px) {
+  .run button {
+    padding: 0 5px !important;
+    gap: 4px;
+  }
+
+  .runTitle {
+    font-size: 16px;
+  }
+
+  .toasts {
+    width: min(456px, 100vw);
+  }
+
+  .board {
+    grid-template-columns: 230px minmax(0, 1fr) 270px;
+  }
+
+  .ticketTitle {
+    font-size: 18px;
+  }
+
+  .totals div {
+    min-width: 104px;
+    padding: 8px 10px 6px;
+  }
+
+  .totals dd {
+    font-size: 26px;
+  }
+
+  .reply {
+    display: none;
+  }
+
+  .reply[data-problem] {
+    display: block;
+    flex: 2;
+  }
+
+  .week {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    background: #000;
+  }
+
+  .main {
+    background: #fff;
+  }
+}
+
+/* A tablet: card and side panel, with the queue and the commands beneath the panel */
+
+@media (max-width: 1023px) {
+  .head h1 {
+    font-size: 7.6vw;
+    padding-inline: 12px;
+  }
+
+  .totals div {
+    min-width: 82px;
+  }
+
+  .totals dt {
+    font-size: 15px;
+  }
+
+  .totals dd {
+    font-size: 21px;
+  }
+
+  .board {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .card {
+    grid-area: 1 / 1 / 4 / 2;
+  }
+
+  .side {
+    grid-area: 1 / 2;
+    grid-template-rows: auto auto;
+  }
+
+  .queue {
+    grid-area: 2 / 2;
+  }
+
+  .commands {
+    grid-area: 3 / 2;
+  }
+
+  .placingBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .placingActions .button,
+  .placingActions .primary {
+    flex: 1;
+    padding: 0 8px;
+  }
+}
+
+/* A phone: the queue as a strip over the card, the timer held at the foot */
+
+@media (max-width: 719px) {
+  .app {
+    height: 100dvh;
+    min-height: 620px;
+  }
+
+  .main:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .main {
+    position: relative;
+    grid-template-rows: minmax(0, 1fr);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .bar {
+    height: auto;
+    flex-wrap: wrap;
+  }
+
+  .command {
+    flex: 1 0 100%;
+    height: 46px;
+    position: relative;
+  }
+
+  .reply[data-problem] {
+    position: absolute;
+    z-index: 9;
+    top: calc(100% + 3px);
+    inset-inline: 0;
+    padding: 10px 12px 8px;
+    white-space: normal;
+    background: #000;
+    color: #fff;
+  }
+
+  .bar nav {
+    flex: 1;
+  }
+
+  .bar nav button {
+    flex: 1;
+    height: 44px;
+  }
+
+  .theme .go {
+    border-right: 0;
+  }
+
+  .head {
+    flex-direction: column;
+  }
+
+  .head h1 {
+    font-size: 12.6vw;
+    padding: 8px 10px 4px;
+  }
+
+  .totals div {
+    flex: 1;
+    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px 4px;
+  }
+
+  .totals dt {
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .totals dd {
+    font-size: 16px;
+  }
+
+  .board {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .card {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .cardScroll {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .commands {
+    display: none;
+  }
+
+  .queue {
+    padding-top: 8px;
+  }
+
+  .queue h2,
+  .queue .note {
+    padding: 0 10px 6px;
+  }
+
+  .queue ul {
+    position: relative;
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-top: 2px solid #000;
+    scroll-snap-type: x proximity;
+  }
+
+  .ticket {
+    flex: 0 0 auto;
+    max-width: 86%;
+    border-top: 0;
+    border-right: 2px solid #000;
+    scroll-snap-align: start;
+  }
+
+  .ticket:last-child {
+    border-bottom: 0;
+  }
+
+  .ticketMain {
+    padding-left: 10px !important;
+  }
+
+  .ticketActions button {
+    width: 44px;
+  }
+
+  .ticketActions button:first-child:not(:last-child) {
+    display: none;
+  }
+
+  .quarters,
+  .layerGrid {
+    grid-template-columns: 38px repeat(4, minmax(0, 1fr));
+  }
+
+  .quarters span {
+    padding-inline: 5px;
+    font-size: 14px;
+  }
+
+  .hour {
+    font-size: 16px;
+  }
+
+  .matrix {
+    height: calc(var(--rows) * 42px);
+  }
+
+  .placer {
+    scroll-margin: 20px 0 80px;
+  }
+
+  .run button {
+    padding: 0 4px !important;
+    gap: 3px;
+  }
+
+  .runTitle {
+    font-size: 15px;
+    line-height: 14px;
+    letter-spacing: -0.01em;
+  }
+
+  /* A slot on its own is too narrow for one line, and its row is tall enough for two. */
+  .run[data-single] .runTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+
+  .run[data-single] button > svg {
+    display: none;
+  }
+
+  .holes > span {
+    margin: 0 5px;
+  }
+
+  .side {
+    flex: none;
+    gap: 2px;
+  }
+
+  .timer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+    padding: 6px 8px 6px 10px;
+    container-type: normal;
+  }
+
+  .timer h2,
+  .tally,
+  .selected h2,
+  .selectedTitle,
+  .selected > .mono {
+    display: none;
+  }
+
+  .timerTitle {
+    margin: 0 !important;
+    font-size: 17px;
+    line-height: 18px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .clock {
+    font-size: 30px;
+    margin: 0;
+    grid-column: 1;
+  }
+
+  .focusButtons {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
+  .focusButtons .button,
+  .focusButtons .primary {
+    padding: 0 12px;
+  }
+
+  .selected {
+    padding: 0;
+  }
+
+  .selected .note {
+    padding: 12px 10px;
+  }
+
+  .actions {
+    display: flex;
+    gap: 0;
+    margin: 0 !important;
+  }
+
+  .actions li {
+    flex: 1;
+  }
+
+  .actions button {
+    height: 48px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    font-size: 13px;
+    line-height: 15px;
+    white-space: nowrap;
+  }
+
+  .app[data-busy] .side {
+    visibility: hidden;
+  }
+
+  .placingBar {
+    position: fixed;
+    min-height: 116px;
+    border: var(--frame) solid #000;
+  }
+
+  .week section {
+    padding: 12px 10px;
+  }
+
+  .pile {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .smallCard {
+    padding: 5px 4px;
+  }
+
+  .smallCard h3 {
+    font-size: 13px;
+    line-height: 16px;
+    font-stretch: 100%;
+  }
+
+  .wide {
+    display: none;
+  }
+
+  .figures {
+    font-size: 15px;
+  }
+
+  .figures :is(th, td) {
+    padding: 0 5px;
+  }
+
+  .toasts {
+    bottom: 118px;
+  }
+}

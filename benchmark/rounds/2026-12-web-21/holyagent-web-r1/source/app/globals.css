@@ -1,0 +1,45 @@
+:root {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+}
+
+/* While a task is carried, the whole page shows it: nothing is selected and the hand is closed. */
+html[data-carrying],
+html[data-carrying] * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+/* Changing the view of a vision. Each vision names its part and sets the time and the curve. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--view-in, 200ms);
+  animation-timing-function: var(--view-ease, ease);
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}
