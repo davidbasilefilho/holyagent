@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Merged into dev: #512 (records pushed from sessions limited to one branch) and #513 (root on Opus 5.6 at medium: 36 of 39 cases passed at both levels, 9% cheaper, 15% faster). Open: #514, which holds lean prompts for other sessions, hillclimbs that learn from past conversations, a ready cleanup goal, catch-up over many items, and the setup question on how long to keep conversations; merge it when its checks are green. Next: the maintainer grades round web-21, the last one; fix what the grades ask with no new round; then the 0.5.1 release pull request, which needs their final yes.",
+  "status": "Merged into dev: #512, #513 (root on Opus 5.6 at medium) and #514 (lean prompts for other sessions, hillclimbs that learn from past conversations, a ready cleanup goal, catch-up over many items, the setup question on how long to keep conversations). No pull request is open for this work. Next: the maintainer grades round web-21, the last one; fix what the grades ask with no new round; then the 0.5.1 release pull request from dev to main, which needs their final yes.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
