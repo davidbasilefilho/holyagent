@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Merged: #467 to #489. Rounds 12 to 14 are recorded and live; HolyAgent leads each (785 against 683, 794 against 723, 798 against 657) and costs more ($11.19, $11.24 and $12.43 against $10.60). Round 2026-12-web-15 (HolyAgent 03218fe5f, the first with the shipped capture script and without dev-server for direct web work) is running. Next: judge it blind, record it with web-14 deprecated, then carry the script to the other families if it lowers cost without lowering the score. Waiting on the maintainer: CLI renames (--project, --scope and --clone; intent update and assignment edit; --user-answer and --user-request; the two meanings of drop), the packages/designbench folder name, and where to compare the old and new council.",
+  "status": "Rounds 12 to 15 are recorded and live on designbench. Round 15: HolyAgent 846 against 718, $11.24 against $10.60 a run. #490 to #492 are merged; #493 (smaller capture sheets) waits for CI. Next: merge #493, run round 16 on that dev commit, judge it blind, record it. Cost left above the baseline: pictures, check scripts and thinking; the finished sites have the same code size. Open for the maintainer: grades of rounds 12 to 15, the CLI renames, the packages/designbench folder name, where to compare the old and new council.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
