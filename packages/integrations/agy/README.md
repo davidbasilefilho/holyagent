@@ -26,7 +26,7 @@ Antigravity runs commands in a sandbox that hides your home folder, where `holya
 { "permissions": { "allow": ["command(holyagent-cli)"] } }
 ```
 
-Setup prints this rule and never writes it, because what an agent may run without asking is your decision. In `agy`'s automatic mode, the default, a model reviews each command instead of asking you: without the rule, one call of `holyagent-cli` failed in the sandbox and its second try outside was allowed. The rule avoids both steps. A specialist also gets its brief through this command.
+Setup prints this rule and never writes it, because what an agent may run without asking is your decision. In `agy`'s automatic mode, the default, a model reviews each command instead of asking you: without the rule, one call of `holyagent-cli` failed in the sandbox and its second try outside was allowed. The rule avoids the review. The model can still start the command inside the sandbox by mistake; it then fails, and the model runs it again outside. A specialist also gets its brief through this command.
 
 ### In T3 Code
 
@@ -83,10 +83,10 @@ With `agy` 1.6.4 on Linux, signed in to a Google account:
 - in a terminal, Gemini Neon read the root file before it answered, 4 times of 4;
 - in the T3 Code app, one thread that opened with a simple question got all the rules, and then took an Assignment to its close on Neon;
 - a specialist got its brief under `agy -p` with only the rule above, and nothing from the hook;
-- a reviewer ran on Gemini Helium and a `-heavy` copy on the root's Neon;
+- a reviewer ran on Gemini Helium, and the security reviewer and a `-heavy` copy on the root's Neon;
 - setup, a second run, doctor and undo worked.
 
-**Not checked:** the interactive screen of `agy`, the other permission modes of T3 Code, a pull request from a thread, the security reviewer on the root's model, the `-heavy` copies on real work, Claude models in `agy`, and macOS and Windows.
+**Not checked:** the interactive screen of `agy`, the other permission modes of T3 Code, a pull request from a thread, the security reviewer and the `-heavy` copies on real work, Claude models in `agy`, and macOS and Windows.
 
 ## Build
 
