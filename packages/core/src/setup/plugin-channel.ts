@@ -170,14 +170,13 @@ export const pluginChannel = (
 const short = (commit: string): string => commit.slice(0, 9)
 
 /**
- * How to bring an install to its channel. The marketplace comes first, because the update of a
- * plugin reads the copy of the marketplace that was fetched last and fetches nothing itself. In the
- * cloud a new container does it, and commands run in this one are lost with it.
+ * How to bring an install to its channel. The update fetches the marketplace itself. In the cloud a
+ * new container does it, and a command run in this one is lost with it.
  */
 const howToUpdate = ({ plugin, marketplace, scope, cloud }: ChannelState): string =>
   cloud
     ? "start a new cloud session, which installs it"
-    : `run \`claude plugin marketplace update ${marketplace}\`, then \`claude plugin update ${plugin}@${marketplace} --scope ${scope}\`, and start a new session`
+    : `run \`claude plugin update ${plugin}@${marketplace} --scope ${scope}\` and start a new session`
 
 /** The doctor's line about the channel. Being behind is no failure: the installed copy still works. */
 export const channelLine = (state: ChannelState): string => {

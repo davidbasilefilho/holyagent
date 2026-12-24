@@ -29838,7 +29838,7 @@ var pluginChannel = (env, options) => gen2(function* () {
   };
 });
 var short = (commit) => commit.slice(0, 9);
-var howToUpdate = ({ plugin, marketplace, scope, cloud }) => cloud ? "start a new cloud session, which installs it" : `run \`claude plugin marketplace update ${marketplace}\`, then \`claude plugin update ${plugin}@${marketplace} --scope ${scope}\`, and start a new session`;
+var howToUpdate = ({ plugin, marketplace, scope, cloud }) => cloud ? "start a new cloud session, which installs it" : `run \`claude plugin update ${plugin}@${marketplace} --scope ${scope}\` and start a new session`;
 var channelNotice = (state) => state?.behind === true ? `holyagent: the installed HolyAgent plugin (commit ${short(state.installed)}) is behind its channel ${state.channel} (commit ${short(state.offered)}). To update, ${howToUpdate(state)}. Tell the user once.` : undefined;
 
 init_shell();

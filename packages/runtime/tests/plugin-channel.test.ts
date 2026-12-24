@@ -117,8 +117,7 @@ const doctor = async (root: string, extra: Record<string, string> = {}) =>
     .split("\n")
     .find((line) => line.includes("plugin update:"))
 
-const UPDATE =
-  "run `claude plugin marketplace update holyagent`, then `claude plugin update holyagent@holyagent --scope user`, and start a new session"
+const UPDATE = "run `claude plugin update holyagent@holyagent --scope user` and start a new session"
 
 describe("the doctor's plugin update line", () => {
   test("says when the channel has moved on since the install, and says ok once it is updated", async () => {

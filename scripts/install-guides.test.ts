@@ -171,10 +171,7 @@ test("Claude Code is a maintained route with separate local and cloud plugin dis
   expect(guide).toContain("HolyAgent maintains official support")
   expect(local).toContain("claude plugin marketplace add davidbasilefilho/holyagent")
   expect(local).toContain("claude plugin install holyagent@holyagent --scope user")
-  // The update alone never fetches, so the guide has to give the refresh first.
-  expect(local).toContain(
-    "claude plugin marketplace update holyagent\nclaude plugin update holyagent@holyagent --scope user",
-  )
+  expect(local).toContain("claude plugin update holyagent@holyagent --scope user")
   expect(local).toContain("claude --agent holyagent:holyagent")
   expect(local).toContain("does not install the Claude Code plugin or prove that it loaded")
   expect(hosted).toContain("claude.ai/customize/plugins")

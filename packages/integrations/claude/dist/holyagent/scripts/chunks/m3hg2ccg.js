@@ -81,7 +81,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./zfq4z81n.js";
+} from "./h7jj9wb0.js";
 import"./4f4q464j.js";
 import {
   inCloudSession,
@@ -409,7 +409,7 @@ var pluginChannel = (env, options) => gen(function* () {
   };
 });
 var short = (commit) => commit.slice(0, 9);
-var howToUpdate = ({ plugin, marketplace, scope, cloud }) => cloud ? "start a new cloud session, which installs it" : `run \`claude plugin marketplace update ${marketplace}\`, then \`claude plugin update ${plugin}@${marketplace} --scope ${scope}\`, and start a new session`;
+var howToUpdate = ({ plugin, marketplace, scope, cloud }) => cloud ? "start a new cloud session, which installs it" : `run \`claude plugin update ${plugin}@${marketplace} --scope ${scope}\` and start a new session`;
 var channelLine = (state) => {
   const { behind, installed, offered, channel, live } = state;
   const unasked = live ? "" : "; the repository did not answer, so this is where it was last fetched";
@@ -6392,7 +6392,7 @@ var SETUP_COMMANDS = [
       "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is true; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
       "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
       "a `FAIL effort:` line names where CLAUDE_CODE_EFFORT_LEVEL is set (the environment, or the env of the user, project or local settings of the folder), because it overrides the effort of every specialist, which the routes set; --fix leaves it for you to unset",
-      "a `plugin update:` line compares the commit of the installed Claude Code plugin with the branch or tag its marketplace follows, asked of its repository with git (when it does not answer within 10 seconds, with the copy fetched last): `ok` when they match, or a `~` line with how to update it (the two commands, or a new session in the cloud), which fails nothing; it is absent for a plugin that Claude Code did not install from a Git marketplace",
+      "a `plugin update:` line compares the commit of the installed Claude Code plugin with the branch or tag its marketplace follows, asked of its repository with git (when it does not answer within 10 seconds, with the copy fetched last): `ok` when they match, or a `~` line with how to update it (the command, or a new session in the cloud), which fails nothing; it is absent for a plugin that Claude Code did not install from a Git marketplace",
       "with the council on (council.enable in your own config) there is one `council <integration>` line for each configured member: `ok` with the roles it may take, or a `~` line with why it is skipped (it is the root's integration, switched off or not logged in), which fails nothing",
       "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation"
     ],

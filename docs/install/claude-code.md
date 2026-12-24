@@ -30,20 +30,19 @@ Leave out `--dry-run` to apply it. This command does not install the Claude Code
 
 ### Update
 
-Run both lines, with the scope you installed at, and start a new session:
+Run this with the scope you installed at, or use the Installed tab in Claude Code's `/plugin`, and start a new session:
 
 ```sh
-claude plugin marketplace update holyagent
 claude plugin update holyagent@holyagent --scope user
 ```
 
-The first line fetches what is new and the second installs it. The second alone looks only at what was fetched last, so it can say "already at the latest version" when it is not. You can also turn on auto-update for the marketplace in Claude Code's `/plugin` ([Anthropic's guide](https://code.claude.com/docs/en/plugins/install)). Updating the npm package does not update the plugin.
+You can also turn on auto-update for the marketplace in `/plugin` ([Anthropic's guide](https://code.claude.com/docs/en/plugins/install)). Updating the npm package does not update the plugin.
 
 Claude Code names the installed version after a commit, such as `dcac796d8430`, so every push to the branch you follow is an update. In a session, `holyagent --version` prints it with the release it belongs to: `0.5.1 (dcac796d8430)`.
 
-To know whether you are behind, ask for `holyagent doctor` in a session. Its `plugin update:` line asks the repository, and names the two commands when there is something new. The start of a session tells you too, when the marketplace was refreshed and the plugin was not updated after it.
+To know whether you are behind, ask for `holyagent doctor` in a session. Its `plugin update:` line asks the repository, and names the command when there is something new. The start of a session tells you too, when Claude Code refreshed the marketplace and the plugin was not updated after it.
 
-**If you installed 0.5.0 or an early 0.5.1**, run the two lines once. Until then your copy cannot tell you that it is behind.
+**If you installed 0.5.0 or an early 0.5.1**, run that command once. Until then your copy cannot tell you that it is behind.
 
 ### Try the development version
 
@@ -54,7 +53,7 @@ claude plugin marketplace add davidbasilefilho/holyagent#dev
 claude plugin install holyagent@holyagent --scope user
 ```
 
-The [two update lines](#update) are the same on `dev`.
+The [update command](#update) is the same on `dev`.
 
 **To change a branch you already follow**, first edit the `ref` of the marketplace in `~/.claude/settings.json`, because Claude Code refuses an address that differs from that entry. To go back to releases, take `ref` out:
 
@@ -89,7 +88,7 @@ A cloud session reads your claude.ai account, not your computer, so a local inst
 2. In the environment's settings, add [the setup script](#the-environments-setup-script) below.
 3. Start a new cloud session.
 
-If your account or organization does not allow the marketplace, do not work around it. A setup script or a project's settings file does not enable the account's plugin, or prove that a session loaded it. The environment's own Bun runs the hooks. Updates come through the same marketplace: each new session installs the newest, and the doctor's `plugin update:` line says when the one that is open is behind. Anthropic explains [plugins in cloud sessions](https://code.claude.com/docs/en/plugins/install#cloud-session) and [cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web).
+If your account or organization does not allow the marketplace, do not work around it. A setup script or a project's settings file does not enable the account's plugin, or prove that a session loaded it. The environment's own Bun runs the hooks. Updates come through the same marketplace, so check the version in a new session. Anthropic explains [plugins in cloud sessions](https://code.claude.com/docs/en/plugins/install#cloud-session) and [cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web).
 
 ### The environment's setup script
 
@@ -153,7 +152,7 @@ For an exact version, `ref` is its tag, such as `holyagent-0.5.0`. `holyagent@sy
 
 **Not verified:** that `holyagent@synced: false` really switches the synced copy off in a cloud session. Installing the dev plugin through these entries did work, with Claude Code 2.1.348. The entries also work with no synced copy, so you can turn it off in your account. What would settle it is a cloud session of an account that syncs HolyAgent, with these entries written.
 
-If the wrong release loads, the session-start line and the plugin's doctor (`FAIL plugin:`) tell you. They name the line to use or, if you already use it, the synced plugin to turn off. That check compares `major.minor.patch` only: a dev build is published as `0.5.1-dev.<date>.<commit>` and its plugin says `0.5.1`. The doctor's `plugin update:` line compares commits, so it is the one that tells an old `dev` from the newest.
+If the wrong release loads, the session-start line and the plugin's doctor (`FAIL plugin:`) tell you. They name the line to use or, if you already use it, the synced plugin to turn off. That check compares `major.minor.patch` only: a dev build is published as `0.5.1-dev.<date>.<commit>` and its plugin says `0.5.1`. The doctor's `plugin update:` line compares commits, so it is the one that tells an old `dev` from the newest. A new session installs the newest by itself.
 
 ### When the script fails
 
