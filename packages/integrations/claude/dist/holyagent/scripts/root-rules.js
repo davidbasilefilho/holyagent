@@ -6743,7 +6743,7 @@ var arbitraryMinimumTimeZoneOffset = -12 * 60 * 60 * 1000;
 var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
 import {
   appendFileSync as appendFileSync2,
-  existsSync as existsSync6,
+  existsSync as existsSync7,
   mkdirSync as mkdirSync3,
   readdirSync as readdirSync5,
   renameSync as renameSync2,
@@ -6761,36 +6761,6 @@ var ANSI = new RegExp([
   "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
   "\\u001b[ -/]*[0-~]?"
 ].join("|"), "g");
-var NUMERIC = /^\d+$/;
-var compareIdentifiers = (left, right) => {
-  const leftNumber = NUMERIC.test(left);
-  const rightNumber = NUMERIC.test(right);
-  if (leftNumber && rightNumber)
-    return Math.sign(Number(left) - Number(right));
-  if (leftNumber)
-    return -1;
-  if (rightNumber)
-    return 1;
-  return left < right ? -1 : left > right ? 1 : 0;
-};
-var matchedVersionOrder = (a, b) => {
-  const sign = (value) => value < 0 ? -1 : value > 0 ? 1 : 0;
-  for (const at of [1, 2, 3]) {
-    const order = sign(Number(a[at]) - Number(b[at]));
-    if (order !== 0)
-      return order;
-  }
-  const first = a[4]?.split(".");
-  const second = b[4]?.split(".");
-  if (first === undefined || second === undefined)
-    return first === second ? 0 : first === undefined ? 1 : -1;
-  for (let at = 0;at < Math.min(first.length, second.length); at += 1) {
-    const order = sign(compareIdentifiers(first[at] ?? "", second[at] ?? ""));
-    if (order !== 0)
-      return order;
-  }
-  return sign(first.length - second.length);
-};
 import { statSync } from "fs";
 import { mkdir, open, readFile, stat, unlink, writeFile as writeNodeFile } from "fs/promises";
 import { text } from "stream/consumers";
@@ -7796,6 +7766,7 @@ var errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
 import {
   closeSync,
   constants as constants3,
+  existsSync as existsSync6,
   fchmodSync,
   fstatSync,
   lstatSync as lstatSync3,
@@ -7878,9 +7849,11 @@ var cronFor = (env) => gen2(function* () {
     return { refused: FOREIGN_HOME };
   return { cron: liveCron };
 });
+var bunRuns = (bun) => typeof bun === "string" && existsSync6(bun);
 var registeredMinutes = (folder) => try_2(() => JSON.parse(readFileSync2(join6(folder, SCHEDULE_FILE), "utf8"))).pipe(map4((saved) => {
   const minutes = typeof saved === "object" && saved !== null && "minutes" in saved ? saved.minutes : undefined;
-  return typeof minutes === "number" ? minutes : undefined;
+  const bun = typeof saved === "object" && saved !== null && "bun" in saved && saved.bun;
+  return typeof minutes === "number" && bunRuns(bun) ? minutes : undefined;
 }), orElseSucceed2(() => {
   return;
 }));
@@ -8020,13 +7993,13 @@ var REGISTERING_FILE = "registering";
 var startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename2(dirname7(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND;
 var day = (at) => at.slice(0, 10);
 var claimStart = (marker, intervalMs) => try_2(() => {
-  if (existsSync6(marker)) {
+  if (existsSync7(marker)) {
     if (Date.now() - statSync4(marker).mtimeMs < intervalMs)
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync2(marker, stale);
     const fresh = Date.now() - statSync4(stale).mtimeMs < intervalMs;
-    if (fresh && !existsSync6(marker))
+    if (fresh && !existsSync7(marker))
       renameSync2(stale, marker);
     else
       rmSync3(stale, { force: true });
@@ -8052,7 +8025,7 @@ var recordRun = (context) => {
     return ensureMachineId(local).pipe(flatMap2((machine) => write(context, local, machine)), ignore2);
   const script = context.script ?? mainScript();
   const folder = telemetryFolder(context.harness, context.env, script);
-  if (existsSync6(join8(folder, OFF_FILE)))
+  if (existsSync7(join8(folder, OFF_FILE)))
     return void_3;
   return telemetryFlags(context.env, context.harness).pipe(flatMap2(({ enable, autosync }) => enable ? append(context, folder, script, autosync) : void_3));
 };
@@ -8425,9 +8398,61 @@ var runHookEntry = (name, reply) => runPromise2(stdin.pipe(nonBlank, flatMap2(de
   env: process.env
 }))));
 
+import { dirname as dirname9, join as join11 } from "path";
+
+import { existsSync as existsSync8, readdirSync as readdirSync6, readFileSync as readFileSync5, statSync as statSync5 } from "fs";
+import { basename as basename3, dirname as dirname8, join as join9 } from "path";
+
+var EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+var isReleaseChannel = (value) => value === "latest" || value === "dev" || EXACT_VERSION.test(value);
+var RELEASE_CHANNEL_RULE = "a release channel is latest, dev or an exact version such as 0.5.0";
+var ReleaseChannel = String5.check(makeFilter2((value) => isReleaseChannel(value) ? undefined : RELEASE_CHANNEL_RULE));
+
+var decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String5) })));
+var releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
+
+var PLUGIN_VERSION_FILE = "scripts/version.txt";
+var REPLACED_FILE = ".orphaned_at";
+var FOLDER = /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/;
+var isCopyFolder = (text) => FOLDER.test(text);
+var cachePlace = (root) => {
+  if (root === undefined || root === "")
+    return;
+  const folder = basename3(root);
+  const plugin = dirname8(root);
+  const marketplace = dirname8(plugin);
+  const cache = dirname8(marketplace);
+  return basename3(cache) === "cache" && isCopyFolder(folder) ? {
+    plugins: dirname8(cache),
+    marketplace: basename3(marketplace),
+    plugin: basename3(plugin),
+    folder
+  } : undefined;
+};
+var versionIn = (text) => releaseCore(text) === undefined ? undefined : text;
+var pluginVersion = (root) => try_2(() => readFileSync5(join9(root, PLUGIN_VERSION_FILE), "utf8").trim()).pipe(map4(versionIn), orElseSucceed2(() => {
+  return;
+}));
+var pluginCopy = (parent, folder) => pluginVersion(join9(parent, folder)).pipe(map4((said) => said ?? versionIn(folder)), map4((version) => version === undefined ? { folder } : { folder, version }));
+var copyName = ({ folder, version }) => version === undefined || version === folder ? folder : `${version} (${folder})`;
+var installedCopy = (root) => {
+  const place = cachePlace(root);
+  if (root === undefined || place === undefined)
+    return succeed6(undefined);
+  const parent = dirname8(root);
+  const replaced = (folder) => existsSync8(join9(parent, folder, REPLACED_FILE));
+  return try_2(() => {
+    if (!replaced(place.folder))
+      return place.folder;
+    return readdirSync6(parent, { withFileTypes: true }).filter((entry) => entry.isDirectory() && isCopyFolder(entry.name) && !replaced(entry.name)).map(({ name }) => ({ name, at: statSync5(join9(parent, name)).mtimeMs })).toSorted((a, b) => b.at - a.at)[0]?.name;
+  }).pipe(flatMap2((folder) => folder === undefined ? succeed6(undefined) : pluginCopy(parent, folder)), orElseSucceed2(() => {
+    return;
+  }));
+};
+
 import { lstat as lstat2, mkdir as mkdir3, open as open3, rm as rm2, writeFile as writeFile2 } from "fs/promises";
 import { tmpdir, userInfo as userInfo2 } from "os";
-import { join as join9 } from "path";
+import { join as join10 } from "path";
 
 class StateIo extends TaggedError2("StateIo") {
   get message() {
@@ -8464,8 +8489,8 @@ var hasCode = (cause, code) => typeof cause === "object" && cause !== null && "c
 
 var SAFE_SESSION = /^[\w.-]{1,80}$/;
 var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
-var markers = () => join9(tmpdir(), `holyagent-sessions-${(process.getuid?.() ?? userInfo2().username).toString().replace(/[^\w.-]/g, "_")}`);
-var markerOf = (sessionId) => join9(markers(), sessionId);
+var markers = () => join10(tmpdir(), `holyagent-sessions-${(process.getuid?.() ?? userInfo2().username).toString().replace(/[^\w.-]/g, "_")}`);
+var markerOf = (sessionId) => join10(markers(), sessionId);
 var ensureMarkers = () => {
   const folder = markers();
   const uid = process.getuid?.();
@@ -8487,20 +8512,6 @@ var readStartedVersion = (sessionId) => {
 
 var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
 
-import { readdir, readFile as readFile3 } from "fs/promises";
-import { basename as basename3, dirname as dirname8, join as join10 } from "path";
-var VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
-var LONGEST_VERSION = 64;
-var isVersion = (text) => text !== undefined && text.length <= LONGEST_VERSION && VERSION.test(text);
-var compareVersions = (left, right) => {
-  const a = VERSION.exec(left);
-  const b = VERSION.exec(right);
-  return a === null || b === null ? 0 : matchedVersionOrder(a, b);
-};
-var newestVersion = (names) => names.filter(isVersion).reduce((newest, name) => newest === undefined || compareVersions(name, newest) > 0 ? name : newest, undefined);
-var newestInstalledVersion = (root) => root === undefined || root === "" || !isVersion(basename3(root)) ? succeed6(undefined) : tryPromise2(() => readdir(dirname8(root), { withFileTypes: true })).pipe(map4((entries) => newestVersion(entries.filter((entry) => !entry.isFile()).map((entry) => entry.name))), orElseSucceed2(() => {
-  return;
-}));
 var PackageIdentity = Struct({ name: Literal2("holyagent"), version: String5 });
 var versionChangeNotice = (running, installed) => `this session runs HolyAgent ${running}, but ${installed} is installed. The session still follows the ${running} instructions; restart it to load ${installed}.`;
 
@@ -8571,9 +8582,6 @@ var bareContext = (core, cloud, notice) => [
 
 `);
 
-var PackageIdentity2 = Struct({ name: Literal2("holyagent"), version: String5 });
-var BUNDLED_VERSION = version;
-
 var ROOT_AGENTS = new Set([
   "holyagent",
   "holyagent:holyagent"
@@ -8586,15 +8594,20 @@ var rootCore = (payload, env, withCore = true) => ROOT_AGENTS.has(payload.agent_
 var reply = (event, additionalContext) => `${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext } })}
 `;
 var versionNoticeFor = (sessionId, env) => gen2(function* () {
-  const installed = yield* newestInstalledVersion(env.CLAUDE_PLUGIN_ROOT);
-  if (installed === undefined)
+  const root = env.CLAUDE_PLUGIN_ROOT;
+  const running = cachePlace(root);
+  const installed = yield* installedCopy(root);
+  if (root === undefined || running === undefined || installed === undefined)
     return;
   const recorded = yield* readStartedVersion(sessionId);
-  const started = isVersion(recorded) ? recorded : BUNDLED_VERSION;
-  if (compareVersions(installed, started) <= 0)
+  const started = recorded !== undefined && isCopyFolder(recorded) ? recorded : running.folder;
+  if (installed.folder === started)
     return;
-  const first = yield* claimRulesDelivery(`${sessionId}.update-${installed}`);
-  return first ? `holyagent: ${versionChangeNotice(started, installed)} Tell the user this in one sentence.` : undefined;
+  const first = yield* claimRulesDelivery(`${sessionId}.update-${installed.folder}`);
+  if (!first)
+    return;
+  const old = yield* pluginCopy(dirname9(root), started);
+  return `holyagent: ${versionChangeNotice(copyName(old), copyName(installed))} Tell the user this in one sentence.`;
 }).pipe(orElseSucceed2(() => {
   return;
 }));

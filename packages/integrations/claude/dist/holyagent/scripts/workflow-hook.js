@@ -6735,7 +6735,7 @@ var arbitraryMinimumTimeZoneOffset = -12 * 60 * 60 * 1000;
 var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
 import {
   appendFileSync as appendFileSync2,
-  existsSync as existsSync6,
+  existsSync as existsSync7,
   mkdirSync as mkdirSync3,
   readdirSync as readdirSync5,
   renameSync as renameSync2,
@@ -7757,6 +7757,7 @@ var errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
 import {
   closeSync,
   constants as constants3,
+  existsSync as existsSync6,
   fchmodSync,
   fstatSync,
   lstatSync as lstatSync3,
@@ -7839,9 +7840,11 @@ var cronFor = (env) => gen2(function* () {
     return { refused: FOREIGN_HOME };
   return { cron: liveCron };
 });
+var bunRuns = (bun) => typeof bun === "string" && existsSync6(bun);
 var registeredMinutes = (folder) => try_2(() => JSON.parse(readFileSync2(join6(folder, SCHEDULE_FILE), "utf8"))).pipe(map4((saved) => {
   const minutes = typeof saved === "object" && saved !== null && "minutes" in saved ? saved.minutes : undefined;
-  return typeof minutes === "number" ? minutes : undefined;
+  const bun = typeof saved === "object" && saved !== null && "bun" in saved && saved.bun;
+  return typeof minutes === "number" && bunRuns(bun) ? minutes : undefined;
 }), orElseSucceed2(() => {
   return;
 }));
@@ -7981,13 +7984,13 @@ var REGISTERING_FILE = "registering";
 var startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename2(dirname7(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND;
 var day = (at) => at.slice(0, 10);
 var claimStart = (marker, intervalMs) => try_2(() => {
-  if (existsSync6(marker)) {
+  if (existsSync7(marker)) {
     if (Date.now() - statSync4(marker).mtimeMs < intervalMs)
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync2(marker, stale);
     const fresh = Date.now() - statSync4(stale).mtimeMs < intervalMs;
-    if (fresh && !existsSync6(marker))
+    if (fresh && !existsSync7(marker))
       renameSync2(stale, marker);
     else
       rmSync3(stale, { force: true });
@@ -8013,7 +8016,7 @@ var recordRun = (context) => {
     return ensureMachineId(local).pipe(flatMap2((machine) => write(context, local, machine)), ignore2);
   const script = context.script ?? mainScript();
   const folder = telemetryFolder(context.harness, context.env, script);
-  if (existsSync6(join8(folder, OFF_FILE)))
+  if (existsSync7(join8(folder, OFF_FILE)))
     return void_3;
   return telemetryFlags(context.env, context.harness).pipe(flatMap2(({ enable, autosync }) => enable ? append(context, folder, script, autosync) : void_3));
 };

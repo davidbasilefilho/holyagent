@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -10,8 +10,6 @@ import {
   compareVersions,
   installedPackageVersion,
   isVersion,
-  newestInstalledVersion,
-  newestVersion,
   versionChangeNotice,
 } from "../src/hooks/version-notice.ts"
 
@@ -80,44 +78,6 @@ describe("compareVersions", () => {
   test("reads a text that is not a version as equal, so it never makes a notice", () => {
     expect(compareVersions("latest", "1.0.0")).toBe(0)
     expect(compareVersions("1.0.0", "1.x")).toBe(0)
-  })
-})
-
-describe("newestVersion", () => {
-  test("picks the newest by value and ignores names that are not versions", () => {
-    expect(newestVersion(["0.9.0", "0.10.0", "0.8.1"])).toBe("0.10.0")
-    expect(newestVersion(["0.5.0", "latest", ".orphaned_at", "0.5.1-dev.1"])).toBe("0.5.1-dev.1")
-    expect(newestVersion(["latest", "checkout"])).toBeUndefined()
-    expect(newestVersion([])).toBeUndefined()
-  })
-})
-
-describe("newestInstalledVersion", () => {
-  let cache = ""
-  beforeEach(async () => {
-    cache = await mkdtemp(join(tmpdir(), "holyagent-version-cache-"))
-  })
-  afterEach(() => rm(cache, { recursive: true, force: true }))
-
-  test("is the newest folder named for a version beside the running plugin folder", async () => {
-    for (const name of ["0.5.0", "0.9.0", "0.10.0", "scratch"]) await mkdir(join(cache, name))
-    await writeFile(join(cache, "99.0.0"), "a file is not an installed version either")
-    expect(await run(newestInstalledVersion(join(cache, "0.5.0")))).toBe("0.10.0")
-    expect(await run(newestInstalledVersion(`${join(cache, "0.5.0")}/`))).toBe("0.10.0")
-  })
-
-  test("is the running version itself when nothing newer is installed", async () => {
-    for (const name of ["0.4.0", "0.5.0"]) await mkdir(join(cache, name))
-    expect(await run(newestInstalledVersion(join(cache, "0.5.0")))).toBe("0.5.0")
-  })
-
-  test("is undefined for a plugin folder that is not named for a version, an unset folder and a missing one", async () => {
-    await mkdir(join(cache, "checkout"))
-    await mkdir(join(cache, "9.9.9"))
-    expect(await run(newestInstalledVersion(join(cache, "checkout")))).toBeUndefined()
-    expect(await run(newestInstalledVersion(undefined))).toBeUndefined()
-    expect(await run(newestInstalledVersion(""))).toBeUndefined()
-    expect(await run(newestInstalledVersion(join(cache, "missing", "0.5.0")))).toBeUndefined()
   })
 })
 

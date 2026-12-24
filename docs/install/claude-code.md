@@ -30,13 +30,51 @@ Leave out `--dry-run` to apply it. This command does not install the Claude Code
 
 ### Update
 
-Use the Installed tab in Claude Code, or run this with the scope you installed at:
+Run this with the scope you installed at, or use the Installed tab in Claude Code's `/plugin`, and start a new session:
 
 ```sh
 claude plugin update holyagent@holyagent --scope user
 ```
 
-You can also refresh the marketplace or turn on auto-update there ([Anthropic's guide](https://code.claude.com/docs/en/plugins/install)). Start a fresh session to check the new version. Updating the npm package does not update the plugin.
+You can also turn on auto-update for the marketplace in `/plugin` ([Anthropic's guide](https://code.claude.com/docs/en/plugins/install)). Updating the npm package does not update the plugin.
+
+Claude Code names the installed version after a commit, such as `dcac796d8430`, so every push to the branch you follow is an update. In a session, `holyagent --version` prints it with the release it belongs to: `0.5.1 (dcac796d8430)`.
+
+To know whether you are behind, ask for `holyagent doctor` in a session. Its `plugin update:` line asks the repository, and names the command when there is something new. The start of a session tells you too, when Claude Code refreshed the marketplace and the plugin was not updated after it.
+
+**If you installed 0.5.0 or an early 0.5.1**, run that command once. Until then your copy cannot tell you that it is behind.
+
+### Try the development version
+
+The `dev` branch has what the next release will bring, before it is released. To install from it instead of the default branch:
+
+```sh
+claude plugin marketplace add davidbasilefilho/holyagent#dev
+claude plugin install holyagent@holyagent --scope user
+```
+
+The [update command](#update) is the same on `dev`.
+
+**To change a branch you already follow**, first edit the `ref` of the marketplace in `~/.claude/settings.json`, because Claude Code refuses an address that differs from that entry. To go back to releases, take `ref` out:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "holyagent": {
+      "source": { "source": "github", "repo": "davidbasilefilho/holyagent", "ref": "dev" }
+    }
+  }
+}
+```
+
+Then add the same address again and update:
+
+```sh
+claude plugin marketplace add davidbasilefilho/holyagent#dev     # without #dev for releases
+claude plugin update holyagent@holyagent --scope user
+```
+
+Do not use `claude plugin marketplace remove` to change it: that uninstalls the plugin and deletes its data, your unsynced [telemetry](../guide/telemetry.md) included.
 
 ### Start the root by name
 
@@ -112,9 +150,9 @@ claude.ai's plugin settings accept only `owner/repo` or a Git URL, and refuse a 
 
 For an exact version, `ref` is its tag, such as `holyagent-0.5.0`. `holyagent@synced: false` is there to switch off the copy that claude.ai syncs, so the two do not load together. A value you set stays, and the report says so. When you change the channel, setup replaces its own entry if nobody edited it, and `holyagent setup claude --undo` removes only what setup wrote. The change reaches the next new session.
 
-**Not verified:** that `holyagent@synced: false` really switches the synced copy off in a cloud session. Installing the dev plugin through these entries did work, with Claude Code 2.1.348. The entries also work with no synced copy, so you can turn it off in your account.
+**Not verified:** that `holyagent@synced: false` really switches the synced copy off in a cloud session. Installing the dev plugin through these entries did work, with Claude Code 2.1.348. The entries also work with no synced copy, so you can turn it off in your account. What would settle it is a cloud session of an account that syncs HolyAgent, with these entries written.
 
-If the wrong release loads, the session-start line and the plugin's doctor (`FAIL plugin:`) tell you. They name the line to use or, if you already use it, the synced plugin to turn off. The check compares `major.minor.patch` only: a dev build is published as `0.5.1-dev.<date>.<commit>` and its plugin says `0.5.1`. So it cannot tell a dev branch from main when both carry the same number.
+If the wrong release loads, the session-start line and the plugin's doctor (`FAIL plugin:`) tell you. They name the line to use or, if you already use it, the synced plugin to turn off. That check compares `major.minor.patch` only: a dev build is published as `0.5.1-dev.<date>.<commit>` and its plugin says `0.5.1`. The doctor's `plugin update:` line compares commits, so it is the one that tells an old `dev` from the newest. A new session installs the newest by itself.
 
 ### When the script fails
 

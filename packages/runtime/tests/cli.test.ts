@@ -20,6 +20,7 @@ import { Effect } from "effect"
 import { parseArgs, readFlags } from "../src/cli/args.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
+import { shownVersion } from "../src/cli/version.ts"
 import { workflowRefusal } from "../src/cli/workflow-check.ts"
 import { cliBundle } from "./run-cli.ts"
 
@@ -1630,6 +1631,13 @@ describe("process", () => {
     expect(unknown.stderr.toString()).toStartWith("error: Usage:")
     expect((await $`bun ${BUNDLE} --version`.quiet()).text()).toMatch(/^\d+\.\d+\.\d+(?:-\d+)?\n$/)
   })
+})
+
+test("--version names the commit of a copy that Claude Code installed at one", () => {
+  const at = (folder: string) => join("plugins/cache/holyagent/holyagent", folder, "scripts/x.js")
+  expect(shownVersion("0.5.1", at("dea61617f012"))).toBe("0.5.1 (dea61617f012)")
+  expect(shownVersion("0.5.0", at("0.5.0"))).toBe("0.5.0")
+  expect(shownVersion("0.5.1", "node_modules/holyagent/scripts/x.js")).toBe("0.5.1")
 })
 
 describe("the workflow check refuses scripts that could hang or exhaust memory", () => {

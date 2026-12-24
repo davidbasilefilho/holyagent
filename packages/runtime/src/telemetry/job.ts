@@ -1,6 +1,7 @@
 import {
   closeSync,
   constants,
+  existsSync,
   fchmodSync,
   fstatSync,
   lstatSync,
@@ -241,8 +242,16 @@ export const cronFor = (env: Env) =>
   })
 
 /**
+ * Whether the Bun a job was registered with is still there. The scheduler starts the job by that
+ * path, so a job whose Bun an upgrade removed fails at every period with nobody told. A record with
+ * no Bun is from before it was kept, and counts as gone so that the job is registered once more.
+ */
+export const bunRuns = (bun: unknown): boolean => typeof bun === "string" && existsSync(bun)
+
+/**
  * The period of the job saved in `folder` (see {@link SCHEDULE_FILE}), or undefined when none is
- * registered. A small read with no schema: the session that checks it runs in every hook.
+ * registered or its Bun is gone (see {@link bunRuns}). A small read with no schema: the session
+ * that checks it runs in every hook.
  */
 export const registeredMinutes = (folder: string): Effect.Effect<number | undefined> =>
   Effect.try(() => JSON.parse(readFileSync(join(folder, SCHEDULE_FILE), "utf8")) as unknown).pipe(
@@ -251,7 +260,8 @@ export const registeredMinutes = (folder: string): Effect.Effect<number | undefi
         typeof saved === "object" && saved !== null && "minutes" in saved
           ? saved.minutes
           : undefined
-      return typeof minutes === "number" ? minutes : undefined
+      const bun = typeof saved === "object" && saved !== null && "bun" in saved && saved.bun
+      return typeof minutes === "number" && bunRuns(bun) ? minutes : undefined
     }),
     Effect.orElseSucceed((): number | undefined => undefined),
   )

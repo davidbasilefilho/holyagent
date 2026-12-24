@@ -137,6 +137,7 @@ import {
   loadConfigWithSource,
   loadConfig,
   savedChannel,
+  releaseCore,
   added,
   present,
   skipped,
@@ -202,6 +203,7 @@ import {
 import {
   isBun,
   parseToml,
+  fileExists2,
   spawnProcess,
   mainScript
 } from "./a2zdcx61.js";
@@ -3580,7 +3582,7 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
   const ready = readyMarker(path);
   const again = yield* checkedOut(yield* listWorktrees(top, env), branch);
   if (again !== undefined) {
-    if (!options.peek && (yield* samePath(again, path)) && !(yield* fileExists2(ready))) {
+    if (!options.peek && (yield* samePath(again, path)) && !(yield* fileExists3(ready))) {
       yield* authorize;
       yield* io(ready, () => mkdir5(dirname5(ready), { recursive: true }).then(() => writeFile3(ready, "")));
     }
@@ -3615,7 +3617,7 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
   return { kind: "ready", path, created: true };
 }), patience, authorize);
 var LOCAL_FILES = new Set(["local/specialists.json"]);
-var fileExists2 = (path) => io(path, () => stat3(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
+var fileExists3 = (path) => io(path, () => stat3(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
 var kindAt = (path) => io(path, () => lstat5(path)).pipe(map3((info) => info.isSymbolicLink() ? "link" : info.isFile() ? "file" : info.isDirectory() ? "directory" : "other"), catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed3(undefined)));
 var realStateFolder = (root) => canonical(dirname5(root)).pipe(map3((parent) => join6(parent, basename3(root))));
 var requireStateFolder = (root) => kindAt(root).pipe(flatMap((kind) => kind === undefined || kind === "directory" ? void_ : fail3(new StateIo({
@@ -3685,7 +3687,7 @@ var migrateWorkTree = (top, common, worktree, env, branch, patience = STATE_PATI
   const source = stateDirectory(top);
   const target = stateDirectory(worktree);
   const marker = yield* migrationMarker(common, top);
-  if (!(yield* pendingMigration(common)) && (yield* fileExists2(marker)))
+  if (!(yield* pendingMigration(common)) && (yield* fileExists3(marker)))
     return;
   yield* requireStateFolder(target);
   const sourceKind = yield* kindAt(source);
@@ -3698,7 +3700,7 @@ var migrateWorkTree = (top, common, worktree, env, branch, patience = STATE_PATI
     return;
   }
   yield* withStateLock(target, gen(function* () {
-    if (!(yield* pendingMigration(common)) && (yield* fileExists2(marker)))
+    if (!(yield* pendingMigration(common)) && (yield* fileExists3(marker)))
       return;
     if (!(yield* pendingMigration(common)) && (yield* workTreeEntries(top, env)).length === 0) {
       yield* authorize;
@@ -4032,7 +4034,7 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
     const listed = yield* listWorktrees(top, env);
     const found = yield* checkedOut(listed, branch);
     const standard = join6(common, "holyagent", worktreeFolder(branch));
-    const settled = found !== undefined && (!(yield* samePath(found, standard)) || (yield* fileExists2(readyMarker(standard))));
+    const settled = found !== undefined && (!(yield* samePath(found, standard)) || (yield* fileExists3(readyMarker(standard))));
     if (ensure === "peek" && found !== undefined && !settled)
       return yield* new StateIo({
         path: found,
@@ -10196,6 +10198,24 @@ var choiceFlag = (schema, name, value, usage) => decodeUnknownEffect(schema)(val
   hint: `Usage: holyagent ${usage}`
 })));
 
+import { dirname as dirname11, join as join29 } from "path";
+var claudeRootOf = (call) => gen(function* () {
+  const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
+  if (given !== undefined && given !== "")
+    return given;
+  const root = dirname11(dirname11(mainScript()));
+  const present = yield* promise(() => fileExists2(join29(root, "agents", "holyagent.md")));
+  return present ? root : undefined;
+});
+var methodsFolder = (call) => gen(function* () {
+  const root = yield* claudeRootOf(call);
+  if (root === undefined)
+    return;
+  const folder = join29(root, "skills", "methods", "references");
+  const present = yield* promise(() => fileExists2(join29(folder, "reviewing.md")));
+  return present ? folder : undefined;
+});
+
 class WithTrailer {
   fields;
   label;
@@ -10246,7 +10266,32 @@ class Streamed {
   }
 }
 
-import { join as join29 } from "path";
+import { existsSync, readdirSync as readdirSync2, readFileSync as readFileSync2, statSync } from "fs";
+import { basename as basename8, dirname as dirname12, join as join30 } from "path";
+var PLUGIN_VERSION_FILE = "scripts/version.txt";
+var FOLDER = /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/;
+var isCopyFolder = (text) => FOLDER.test(text);
+var cachePlace = (root) => {
+  if (root === undefined || root === "")
+    return;
+  const folder = basename8(root);
+  const plugin = dirname12(root);
+  const marketplace = dirname12(plugin);
+  const cache = dirname12(marketplace);
+  return basename8(cache) === "cache" && isCopyFolder(folder) ? {
+    plugins: dirname12(cache),
+    marketplace: basename8(marketplace),
+    plugin: basename8(plugin),
+    folder
+  } : undefined;
+};
+var versionIn = (text) => releaseCore(text) === undefined ? undefined : text;
+var pluginVersion = (root) => try_(() => readFileSync2(join30(root, PLUGIN_VERSION_FILE), "utf8").trim()).pipe(map3(versionIn), orElseSucceed(() => {
+  return;
+}));
+var copyName = ({ folder, version }) => version === undefined || version === folder ? folder : `${version} (${folder})`;
+
+import { join as join31 } from "path";
 
 var loadSettings = () => promise(() => import("./s1rjzhqb.js"));
 
@@ -10287,7 +10332,7 @@ var withMarker = (call, result, integration) => {
     return result;
   return {
     ...result,
-    rows: result.rows.map((row) => row.key.path === "telemetry.enable" ? { ...row, value: false, source: { layer: "user", via: join29(folder, OFF_FILE2) } } : row)
+    rows: result.rows.map((row) => row.key.path === "telemetry.enable" ? { ...row, value: false, source: { layer: "user", via: join31(folder, OFF_FILE2) } } : row)
   };
 };
 var clearMarkers = (call, key) => {
@@ -10501,7 +10546,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./zfj8h9py.js"));
+var setupCommands = () => promise(() => import("./m3hg2ccg.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10768,4 +10813,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`
 }))));
 
-export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, withAnswers, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readState, readOpenState, updateState, decode, withState, resolveIntent, memberLaunch, renderPrompt, schemas, create, edit, dispatch, start, record, close, accept, show, launchPending, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, withAnswers, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, droppableBranches, readState, readOpenState, updateState, decode, withState, resolveIntent, memberLaunch, renderPrompt, schemas, create, edit, dispatch, start, record, close, accept, show, launchPending, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, claudeRootOf, methodsFolder, WithTrailer, Bare, Verbatim, Presented, Streamed, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

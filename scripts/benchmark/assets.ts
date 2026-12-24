@@ -4,6 +4,7 @@ import { dirname, join, relative } from "node:path"
 import { $ } from "bun"
 import { Effect, Schema } from "effect"
 
+import { pluginVersion } from "../../packages/core/src/setup/plugin-copy.ts"
 import { AssetFailed } from "./errors.ts"
 import type { BuildIdentity } from "./schema.ts"
 import { typeSpecs } from "./types/registry.ts"
@@ -223,7 +224,8 @@ export const buildIdentity = (build: HolyAgentBuild): BuildIdentity => ({
   pluginHash: build.pluginHash,
 })
 
-const PluginManifest = Schema.Struct({ version: Schema.String })
+// Up to 0.5.1's first builds the manifest named the version, which rounds of those commits still read.
+const PluginManifest = Schema.Struct({ version: Schema.optionalKey(Schema.String) })
 
 /**
  * The full commit the repository at `repository` has checked out, which the judge kit records so
@@ -276,9 +278,12 @@ export const ensureHolyAgent = (repository: string, ref: string, assets: string)
       })
     }
     const text = yield* read
-    const { version } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(PluginManifest))(
+    const manifest = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(PluginManifest))(
       text,
     ).pipe(Effect.mapError((error) => new AssetFailed({ detail: error.message })))
+    const version = (yield* pluginVersion(pluginDir)) ?? manifest.version
+    if (version === undefined)
+      return yield* new AssetFailed({ detail: `the plugin of ${resolved} names no version` })
     const pluginHash = yield* hashDirectory(pluginDir)
     const tagged = yield* Effect.promise(() =>
       $`git -C ${repository} rev-parse --verify --quiet ${`refs/tags/holyagent-${version}^{commit}`}`

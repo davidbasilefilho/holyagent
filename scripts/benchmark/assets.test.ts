@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import {
+  HOLYAGENT_PLUGIN_PATH,
   BENCHMARK_DIRECTORY,
   buildIdentity,
   ensureFrontendDesign,
@@ -188,6 +189,21 @@ describe("HolyAgent at a named commit", () => {
       "development",
     )
     expect(buildIdentity({ ...build, released: false }).channel).toBe("development")
+  })
+
+  test("a commit whose manifest names the version itself, as they did before 0.5.1, is read too", async () => {
+    await scratch(async (repository) => {
+      const plugin = join(repository, HOLYAGENT_PLUGIN_PATH, ".claude-plugin")
+      await mkdir(plugin, { recursive: true })
+      await writeFile(join(plugin, "plugin.json"), '{"name":"holyagent","version":"0.5.0"}')
+      await Bun.$`git init -q && git add -A && git -c user.name=T -c user.email=t@example.com commit -q -m old`
+        .cwd(repository)
+        .quiet()
+      const old = await Effect.runPromise(
+        ensureHolyAgent(repository, "HEAD", join(repository, "assets")),
+      )
+      expect(old.version).toBe("0.5.0")
+    })
   })
 
   test("a ref that is not a commit is refused", async () => {

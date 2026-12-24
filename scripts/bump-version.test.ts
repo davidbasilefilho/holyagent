@@ -16,6 +16,7 @@ import { basename, dirname, join } from "node:path"
 import { $ } from "bun"
 import { Effect } from "effect"
 
+import { PLUGIN_VERSION_FILE } from "../packages/core/src/setup/plugin-copy.ts"
 import { SKILL_CATEGORIES } from "../packages/runtime/src/instructions/skills.ts"
 import {
   type BumpKind,
@@ -33,13 +34,8 @@ import {
 } from "./bump-version.ts"
 
 const repository = join(import.meta.dir, "..")
-/**
- * The category plugins' manifests, which the build writes as siblings of the root plugin below
- * `dist`.
- */
-const CATEGORY_MANIFESTS = SKILL_CATEGORIES.map(
-  ({ name }) => `packages/integrations/claude/dist/${name}/.claude-plugin/plugin.json`,
-)
+/** The version file of the built Claude Code plugin, whose manifest names none. */
+const CLAUDE_VERSION = `packages/integrations/claude/dist/holyagent/${PLUGIN_VERSION_FILE}`
 /**
  * The Pi package that holds the standalone skills, which the Pi build writes as a sibling of the
  * main package's `dist`.
@@ -406,7 +402,7 @@ describe("a bump followed by one build", () => {
   ]
   const UNREAD = [".e", "benchmark", "packages/designbench"].map((path) => join(repository, path))
 
-  test("leaves every copy, the plugin and marketplace manifests included, at the new version", async () => {
+  test("leaves every copy, those in the built plugins included, at the new version", async () => {
     const copy = mkdtempSync(join(tmpdir(), "holyagent-build-bump-"))
     try {
       cpSync(repository, copy, {
@@ -464,11 +460,6 @@ describe("a bump followed by one build", () => {
       }
       const versionOf = async (file: string) =>
         ((await Bun.file(join(copy, file)).json()) as { version?: string }).version
-      const marketplace = (await Bun.file(
-        join(copy, ".claude-plugin/marketplace.json"),
-      ).json()) as {
-        plugins: Versioned[]
-      }
       const lock = Bun.JSONC.parse(await Bun.file(join(copy, LOCKFILE)).text()) as {
         workspaces: Record<string, { version?: string }>
       }
@@ -477,24 +468,19 @@ describe("a bump followed by one build", () => {
           [
             VERSION_SOURCE,
             ...VERSION_COPIES,
-            "packages/integrations/claude/dist/holyagent/.claude-plugin/plugin.json",
-            ...CATEGORY_MANIFESTS,
             "packages/integrations/pi/dist/package.json",
             PI_STANDALONE_MANIFEST,
           ].map(versionOf),
         ),
         codex: await codexManifestVersions(copy),
         publishedCodex: await publishedCodexVersions(copy),
-        marketplace: marketplace.plugins.map(({ version }) => version),
+        claude: await Bun.file(join(copy, CLAUDE_VERSION)).text(),
         lockfile: Object.values(lock.workspaces).flatMap(({ version }) => version ?? []),
       }).toEqual({
-        files: Array.from(
-          { length: VERSION_COPIES.length + 4 + CATEGORY_MANIFESTS.length },
-          () => to,
-        ),
+        files: Array.from({ length: VERSION_COPIES.length + 3 }, () => to),
         codex: Array.from({ length: 1 + SKILL_CATEGORIES.length }, () => to),
         publishedCodex: Array.from({ length: 2 * SKILL_CATEGORIES.length }, () => to),
-        marketplace: Array.from({ length: 1 + CATEGORY_MANIFESTS.length }, () => to),
+        claude: `${to}\n`,
         lockfile: Array.from({ length: VERSION_COPIES.length }, () => to),
       })
     } finally {
@@ -550,10 +536,6 @@ describe("the repository's versions", () => {
     const lock = Bun.JSONC.parse(await Bun.file(join(repository, LOCKFILE)).text()) as {
       workspaces: Record<string, { version?: string }>
     }
-    const marketplace = await readJson<{ plugins: Versioned[] }>(".claude-plugin/marketplace.json")
-    const plugin = await readJson<Versioned>(
-      "packages/integrations/claude/dist/holyagent/.claude-plugin/plugin.json",
-    )
     const copyVersions = await Promise.all(
       VERSION_COPIES.map(
         async (file) => [file, (await readJson<Versioned>(file)).version] as const,
@@ -566,11 +548,7 @@ describe("the repository's versions", () => {
           Object.values(lock.workspaces).flatMap(({ version }) => (version ? [version] : [])),
         ),
       ],
-      "plugin.json": plugin.version,
-      "category plugin.json": await Promise.all(
-        CATEGORY_MANIFESTS.map(async (file) => (await readJson<Versioned>(file)).version),
-      ),
-      "marketplace.json": marketplace.plugins.map(({ version }) => version),
+      "Claude Code version.txt": await Bun.file(join(repository, CLAUDE_VERSION)).text(),
       "Pi package.json": (await readJson<Versioned>("packages/integrations/pi/dist/package.json"))
         .version,
       "Pi standalone package.json": (await readJson<Versioned>(PI_STANDALONE_MANIFEST)).version,
@@ -580,9 +558,7 @@ describe("the repository's versions", () => {
     const expected: typeof copies = {
       ...Object.fromEntries(VERSION_COPIES.map((file) => [file, source])),
       "bun.lock workspaces": [source],
-      "plugin.json": source,
-      "category plugin.json": CATEGORY_MANIFESTS.map(() => source),
-      "marketplace.json": [source, ...CATEGORY_MANIFESTS.map(() => source)],
+      "Claude Code version.txt": `${source}\n`,
       "Pi package.json": source,
       "Pi standalone package.json": source,
       "Codex plugin.json": [source, ...SKILL_CATEGORIES.map(() => source)],

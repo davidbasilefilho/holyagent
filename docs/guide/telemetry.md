@@ -203,7 +203,9 @@ This applies to claude.ai sessions (`CLAUDE_CODE_REMOTE=true`) and to Codex Clou
 
 #### After an upgrade
 
-You do not have to run anything. If `telemetry.autosync` is on and the job is missing or has another period, the first session start in Claude Code, or the first command in Pi or Codex, adds it in the background. This is tried at most once per period.
+You do not have to run anything. If `telemetry.autosync` is on and the job is missing, has another period or was registered with a Bun that is gone, the first session start in Claude Code, or the first command in Pi or Codex, adds it in the background. This is tried at most once per period.
+
+The job starts Bun by its full path, which names one version when a tool such as mise installed it (`…/installs/bun/1.5.0/bin/bun`). When an upgrade of Bun removes that folder, the job stops until this repair, and the `schedule` line says so.
 
 ## Machines
 

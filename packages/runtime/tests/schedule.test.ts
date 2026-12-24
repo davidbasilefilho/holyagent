@@ -136,6 +136,7 @@ describe("the machine's background sync job", () => {
       minutes: 30,
       cron: "*/30 * * * *",
       cli: cli(),
+      bun: process.execPath,
     })
     expect(userTelemetryFolder(environment())).toBe(folder())
   })
@@ -199,6 +200,23 @@ describe("the machine's background sync job", () => {
     expect(await reconcile({ bootstrap: false }, { cron })).toMatchObject({ kind: "registered" })
     expect(await readFile(join(folder(), LAUNCHER_FILE), "utf8")).toBe(LAUNCHER_TEXT)
     expect(calls).toHaveLength(2)
+  })
+
+  test("is registered again when the Bun it was registered with is gone, as after an upgrade", async () => {
+    await configure({ autosync: true })
+    const { cron, calls } = fakeCron()
+    await reconcile({ bootstrap: true }, { cron })
+    const file = join(folder(), SCHEDULE_FILE)
+    const { bun: _bun, ...older } = JSON.parse(await readFile(file, "utf8"))
+    // The folder of the old version, and a record from before the path was kept.
+    for (const record of [{ ...older, bun: join(home, "bun", "1.4.0", "bin", "bun") }, older]) {
+      await writeFile(file, JSON.stringify(record))
+      expect(await Effect.runPromise(describeSchedule(environment()))).toContain("is gone")
+      expect(await reconcile({ bootstrap: false }, { cron })).toMatchObject({ kind: "registered" })
+      expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({ bun: process.execPath })
+    }
+    expect(calls).toHaveLength(3)
+    expect(await Effect.runPromise(describeSchedule(environment()))).not.toContain("is gone")
   })
 
   test("is not registered by a scheduled run or a sync, which only keep an existing job: setup does", async () => {

@@ -186,8 +186,13 @@ describe("what a registration saves", () => {
           }),
         },
       )
-      // Only the period, the pattern and the CLI that registered the job are in the record.
-      expect(await record()).toEqual({ minutes: 30, cron: "*/30 * * * *", cli: cli() })
+      // Only the period, the pattern, and the CLI and Bun that registered the job are in the record.
+      expect(await record()).toEqual({
+        minutes: 30,
+        cron: "*/30 * * * *",
+        cli: cli(),
+        bun: process.execPath,
+      })
       expect(calls.filter((call) => call.startsWith("register"))).toHaveLength(2)
     } finally {
       await outside.remove()
@@ -235,7 +240,12 @@ describe("what a registration saves", () => {
       { bootstrap: false },
       { cron, env: environment({ CLAUDE_CONFIG_DIR: planted }) },
     )
-    expect(await record()).toEqual({ minutes: 60, cron: "0 * * * *", cli: cli() })
+    expect(await record()).toEqual({
+      minutes: 60,
+      cron: "0 * * * *",
+      cli: cli(),
+      bun: process.execPath,
+    })
   })
 
   test("for the CLI is that of the script that runs, and only when everything it is made of is the account's alone", async () => {

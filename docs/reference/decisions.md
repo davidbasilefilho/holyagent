@@ -306,6 +306,14 @@ Keeping records outside the project was proposed too (`mechanisms-8`). Reading o
 
 HolyAgent once needed a checkout, `bun install` and a second program. Now you run two `claude plugin` commands, and `holyagent setup` and `holyagent doctor` come with the plugin. The scripts that installed the prerequisites are gone too: the [requirements](../install/requirements.md) name each platform's own installer.
 
+### The plugin's version is its commit
+
+Claude Code installs an update only when the version it computes changes, and a `version` in the manifest wins over the commit. HolyAgent raises its version once per release, so with a `version` there everybody on `dev` stayed on the first copy they had, and `claude plugin update` said it was the latest. Now neither the plugin nor the marketplace names one, which is [how a plugin follows commits](https://code.claude.com/docs/en/plugins/loading).
+
+- **HolyAgent's own version** is in `scripts/version.txt` of the built plugin, copied from the root `package.json` by the build.
+- **Every push is an update**, one that changes only the docs included, because Claude Code takes the commit of the repository. A hash of the plugin's files as the version would skip those, but it would change in every pull request that touches the plugin, and two of them would always conflict.
+- **`main` works the same way.** It moves only with a release, so there an update is still a release.
+
 ### Setup repairs itself
 
 Installing the plugin already means you want it to work, so a missing key does not need a preview or a yes. When the session start finds one missing, the root runs the setup skill, tells you in a line or two what changed, and goes back to your task.
@@ -322,7 +330,9 @@ A tool with this many opinions has to let you test it where little can go wrong.
 
 ### Setup writes the root agent into your settings
 
-The plugin also names it, but Claude Code warns that this "will stop working in a future release" (2.1.345, on 2026-12-11). Setup writes `agent: "holyagent:holyagent"` where `agent` is unset, and never changes one you set. The plugin keeps its own key for installs that never ran setup.
+A plugin can name the session's agent too, and HolyAgent's did. Claude Code warns that this "will stop working in a future release", in each run without a key of your own and in `claude plugin list` even with one, so the plugin no longer does. Setup writes `agent: "holyagent:holyagent"` where `agent` is unset, and never changes one you set.
+
+A first session starts before setup wrote anything. It opens with Claude Code's own agent, and its first instruction from HolyAgent is to read the root's file whole, before any answer. Then it runs setup, and the next session opens with the root (measured on 2026-12-24 with Claude Code 2.1.358, by reading what the session sends to the model).
 
 ### A cloud session is set up by the environment's script
 
@@ -342,7 +352,7 @@ The line ends in `|| true`, because a failing script would stop the session from
 
 claude.ai always brings the plugin from `main`, and its settings page takes no other branch. So an environment on `dev` ran the new CLI with the old plugin. On `dev` or an exact version, setup now writes the marketplace with that `ref`, turns on `holyagent@holyagent` and turns off `holyagent@synced`. On `latest` it writes none of this, because the synced plugin is already that, and a second copy would be installed.
 
-**Not verified:** that turning off `holyagent@synced` works in a cloud session. When two versions load, their hooks and skills run together. The session start and `doctor` therefore compare the versions and tell you which plugin to turn off. They cannot see a `dev` whose version has not changed since the last release ([more](../install/claude-code.md#the-plugin-a-cloud-session-loads)).
+**Not verified:** that turning off `holyagent@synced` works in a cloud session. When two versions load, their hooks and skills run together. The session start and `doctor` therefore compare the versions and tell you which plugin to turn off. They compare release numbers, so only the doctor's `plugin update:` line, which compares commits, sees an old `dev` with the number of the newest ([more](../install/claude-code.md#the-plugin-a-cloud-session-loads)).
 
 ### Codex Cloud has two routes, both untested
 

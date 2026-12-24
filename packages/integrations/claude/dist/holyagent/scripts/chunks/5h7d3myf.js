@@ -35,9 +35,10 @@ import {
   secureFolder,
   boundedLine,
   cronFor,
+  bunRuns,
   registrationFailure,
   optedOut
-} from "./1m8e7kvs.js";
+} from "./7schjfxe.js";
 import {
   telemetryAutosyncAny2,
   telemetrySyncInterval2
@@ -278,21 +279,48 @@ const saved = (who: Account, refused: string[]): unknown => {
   }
 }
 
-// Every installed copy of the HolyAgent CLI with its version: one for each version of the holyagent
-// plugin of the holyagent marketplace in Claude Code's plugin cache, and the npm package as Pi and
-// \`bun add -g\` install it, each in the account's standard folder and nowhere else (no environment
-// variable and no saved path names a place to look). A copy that is not the account's alone (see
-// \`cliFlaw\`) is passed over.
+// The version of a copy in Claude Code's plugin cache: what its scripts/version.txt says, else its
+// folder's name, which is the version for a copy from before 0.5.1 and a commit for a later one.
+const pluginVersion = (folder: string) => {
+  try {
+    return readFileSync(join(folder, "scripts", "version.txt"), "utf8").trim()
+  } catch {
+    return basename(folder)
+  }
+}
+
+// When a folder was last changed, which orders two copies of one version.
+const changed = (folder: string) => {
+  try {
+    return statSync(folder).mtimeMs
+  } catch {
+    return 0
+  }
+}
+
+// Every installed copy of the HolyAgent CLI: the copies of the holyagent plugin of the holyagent
+// marketplace in Claude Code's plugin cache, and the npm package as Pi and \`bun add -g\` install it,
+// each in the account's standard folder and nowhere else (no environment variable and no saved path
+// names a place to look). A copy that is not the account's alone (see \`cliFlaw\`) is passed over.
+// \`replaced\` is a plugin copy that Claude Code marked after an update or an uninstall: it runs only
+// when nothing else is installed.
 const installed = (who: Account, refused: string[]) => {
   const { home } = who
-  const found: Array<{ version: string; script: string }> = []
+  const found: Array<{ version: string; script: string; at: number; replaced: boolean }> = []
   try {
     const cache = join(home, ".claude", "plugins", "cache")
     for (const script of new Bun.Glob("holyagent/holyagent/*/scripts/holyagent-cli.js").scanSync({
       cwd: cache,
       absolute: true,
-    }))
-      found.push({ version: basename(dirname(dirname(script))), script })
+    })) {
+      const folder = dirname(dirname(script))
+      found.push({
+        version: pluginVersion(folder),
+        script,
+        at: changed(folder),
+        replaced: existsSync(join(folder, ".orphaned_at")),
+      })
+    }
   } catch {}
   for (const folder of [
     join(home, ".pi", "agent", "npm", "node_modules", "holyagent"),
@@ -301,15 +329,27 @@ const installed = (who: Account, refused: string[]) => {
     try {
       const { name, version } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"))
       if (name === "holyagent")
-        found.push({ version, script: join(folder, "scripts", "holyagent-cli.js") })
+        found.push({
+          version,
+          script: join(folder, "scripts", "holyagent-cli.js"),
+          at: changed(folder),
+          replaced: false,
+        })
     } catch {}
   }
-  return found.filter(
-    ({ version, script }) =>
-      VERSION.test(version) &&
-      existsSync(script) &&
-      allow(refused, \`the installed CLI \${version}\`, cliFlaw(script, who)),
-  )
+  return found
+    .filter(
+      ({ version, script }) =>
+        VERSION.test(version) &&
+        existsSync(script) &&
+        allow(refused, \`the installed CLI \${version}\`, cliFlaw(script, who)),
+    )
+    .toSorted(
+      (a, b) =>
+        Number(a.replaced) - Number(b.replaced) ||
+        Bun.semver.order(b.version, a.version) ||
+        b.at - a.at,
+    )
 }
 
 // Writes a file whole under a new temporary name and puts it in place in one step, so a link at the
@@ -390,10 +430,7 @@ export const sync = async (who: Account | undefined, fallback?: string) => {
   if (!allow(refused, "the launcher", flaw(import.meta.path, who.privateGid)))
     return report(refused)
   const cli = saved(who, refused)
-  const newest = installed(who, refused).toSorted((a, b) =>
-    Bun.semver.order(b.version, a.version),
-  )[0]
-  let script = newest?.script
+  let script = installed(who, refused)[0]?.script
   if (script === undefined)
     for (const [subject, path] of [
       ["the CLI of the loop", fallback],
@@ -626,7 +663,8 @@ var liveLoop = {
 var Registered = Struct({
   minutes: Number2,
   cron: String2,
-  cli: optionalKey(String2)
+  cli: optionalKey(String2),
+  bun: optionalKey(String2)
 });
 var decodeRegistered = decodeUnknownOption(fromJsonString(Registered), {
   onExcessProperty: "error"
@@ -637,7 +675,7 @@ var readRegistered = (folder) => try_(() => readFileSync2(join2(folder, SCHEDULE
 }), orElseSucceed(() => {
   return;
 }));
-var sameRegistration = (left, right) => left.minutes === right.minutes && left.cron === right.cron;
+var sameRegistration = (left, right) => left.minutes === right.minutes && left.cron === right.cron && bunRuns(left.bun);
 var launcherText = (folder) => try_(() => readFileSync2(join2(folder, LAUNCHER_FILE2), "utf8")).pipe(orElseSucceed(() => {
   return;
 }));
@@ -723,12 +761,16 @@ var reconcile = (env, options) => gen(function* () {
   const next = {
     minutes,
     cron: pattern,
-    ...cli === undefined ? {} : { cli }
+    ...cli === undefined ? {} : { cli },
+    bun: process.execPath
   };
   if (registered !== undefined && sameRegistration(registered, next) && (yield* launcherState(folder)) !== "stale") {
     if (options.dryRun !== true) {
       if (registered.cli !== next.cli)
-        yield* saveRegistered(folder, next);
+        yield* saveRegistered(folder, {
+          ...next,
+          ...registered.bun === undefined ? {} : { bun: registered.bun }
+        });
       else
         yield* secureFolder(folder);
     }
@@ -782,7 +824,8 @@ var describeSchedule2 = (env) => gen(function* () {
   }
   const stale = registered.minutes === minutes ? "" : `; the setting says every ${minutes}, applied at the next setup or scheduled sync`;
   const refused = failure === undefined ? "" : failure.startsWith(LAUNCHER_REFUSED) ? `; ${failure}` : `; the last registration failed: ${failure}`;
-  return `job ${SCHEDULE_TITLE2} every ${registered.minutes} minutes (${registered.cron})${stale}${refused}`;
+  const gone = bunRuns(registered.bun) ? "" : "; the Bun it was registered with is gone, so it does not run until the next session start registers it again";
+  return `job ${SCHEDULE_TITLE2} every ${registered.minutes} minutes (${registered.cron})${stale}${gone}${refused}`;
 });
 
 export { PrivateGroup2, LAUNCHER_FILE2, ScheduleFailed2, CloudLoop2, loopCommand2, LAUNCHER_TEXT2, loopRefusal2, reconcileSchedule2, describeSchedule2 };

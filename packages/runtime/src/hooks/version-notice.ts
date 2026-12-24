@@ -1,5 +1,5 @@
-import { readdir, readFile } from "node:fs/promises"
-import { basename, dirname, join } from "node:path"
+import { readFile } from "node:fs/promises"
+import { join } from "node:path"
 
 import { matchedVersionOrder } from "@holyagent/core/platform/index.ts"
 import { Effect, Schema } from "effect"
@@ -30,36 +30,6 @@ export const compareVersions = (left: string, right: string): number => {
   const b = VERSION.exec(right)
   return a === null || b === null ? 0 : matchedVersionOrder(a, b)
 }
-
-/** The newest of the names that are versions; undefined when none is. */
-export const newestVersion = (names: ReadonlyArray<string>): string | undefined =>
-  names
-    .filter(isVersion)
-    .reduce<string | undefined>(
-      (newest, name) => (newest === undefined || compareVersions(name, newest) > 0 ? name : newest),
-      undefined,
-    )
-
-/**
- * The newest version installed beside the running one in Claude Code's plugin cache, or undefined.
- * `root` is the plugin folder of the running hook (`CLAUDE_PLUGIN_ROOT`), which in the cache is
- * `<claude>/plugins/cache/<marketplace>/<plugin>/<version>`: the versions installed are the folders
- * beside it that are named for one. A plugin folder that is not named for a version (a checkout,
- * `--plugin-dir`, a folder the host synced) has no versions beside it to compare, so it gives
- * undefined, as does a folder that cannot be read. One directory read, no network, no git.
- */
-export const newestInstalledVersion = (
-  root: string | undefined,
-): Effect.Effect<string | undefined> =>
-  root === undefined || root === "" || !isVersion(basename(root))
-    ? Effect.succeed(undefined)
-    : Effect.tryPromise(() => readdir(dirname(root), { withFileTypes: true })).pipe(
-        // A file named like a version is not an installed one.
-        Effect.map((entries) =>
-          newestVersion(entries.filter((entry) => !entry.isFile()).map((entry) => entry.name)),
-        ),
-        Effect.orElseSucceed(() => undefined),
-      )
 
 const PackageIdentity = Schema.Struct({ name: Schema.Literal("holyagent"), version: Schema.String })
 

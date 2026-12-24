@@ -103,7 +103,7 @@ Requirements stay whole for as long as the status can still shrink. After that, 
 
 ### What it writes
 
-For each session, the hook writes two small marker files outside your project. One says the rules were delivered. The other holds the version the session started with, and takes about 0.3 ms to write. [`root-rules`](#root-rules) uses both. If they cannot be written, the session goes on, and at worst the rules arrive twice or the update notice does not come.
+For each session, the hook writes two small marker files outside your project. One says the rules were delivered. The other holds the copy of the plugin the session started with, and takes about 0.3 ms to write. [`root-rules`](#root-rules) uses both. If they cannot be written, the session goes on, and at worst the rules arrive twice or the update notice does not come.
 
 ## `destructive-git`
 
@@ -367,15 +367,15 @@ The text is the line about being the root, the core of the rules, the cloud iden
 
 ### When the plugin is updated
 
-A session keeps the version it started with, even after an update. When you send a prompt and a newer version is installed, the hook adds one line and asks the agent to tell you:
+A session keeps the plugin it started with, even after an update. When you send a prompt and another copy is installed, the hook adds one line and asks the agent to tell you:
 
 ```text
 holyagent: this session runs HolyAgent <old>, but <new> is installed. The session still follows the <old> instructions; restart it to load <new>.
 ```
 
-You hear it once for each newer version. The root gets this line too.
+Two builds of one version, as on the `dev` branch, are told apart by their commits: `0.5.1 (69377b4935c9)` and `0.5.1 (dea61617f012)`. You hear it once for each update. The root gets this line too.
 
-Claude Code installs each version in its own folder, `<claude>/plugins/cache/<marketplace>/<plugin>/<version>`, and removes an old one after 14 days ([cleanup of previous versions](https://code.claude.com/docs/en/plugins/loading)). The hook compares the newest folder there with the version recorded at the start, or with its own version if none was recorded. Versions compare by value, so `0.10.0` is newer than `0.9.0`. A plugin that runs from a checkout, `--plugin-dir` or a synced folder has no other versions beside it, so it gets no notice.
+Claude Code installs each copy in its own folder, `<claude>/plugins/cache/<marketplace>/<plugin>/<commit>`, marks the one it replaces with an `.orphaned_at` file and removes it after 14 days ([cleanup of previous versions](https://code.claude.com/docs/en/plugins/loading)). The hook looks at the copy the session started with: when it is marked, the unmarked one is what is installed. So a move back to an older release is told too. The version of a copy is in its `scripts/version.txt`. A plugin that runs from a checkout, `--plugin-dir` or a synced folder has no other copies beside it, so it gets no notice.
 
 The check takes about 0.2 ms, next to about 50 ms to start Bun. It uses no network and no Git.
 

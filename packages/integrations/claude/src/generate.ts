@@ -1,6 +1,7 @@
 import { join } from "node:path"
 
 import { BASE_AGENTS } from "@holyagent/core/domain/route.ts"
+import { PLUGIN_VERSION_FILE } from "@holyagent/core/setup/plugin-copy.ts"
 import { CLOUD_SETUP_COMMAND } from "@holyagent/core/setup/settings.ts"
 import { Effect } from "effect"
 
@@ -105,12 +106,18 @@ interface Plugin {
   readonly description: string
 }
 
-/** A plugin's manifest, `.claude-plugin/plugin.json` at its folder's root. */
+/**
+ * A plugin's manifest, `.claude-plugin/plugin.json` at its folder's root. Neither it nor the
+ * marketplace entry names a version: Claude Code installs an update only when the version it
+ * computes changes, and with none named that is the commit, so every push to a channel reaches the
+ * people on it. With one named, two builds of the same version are one to it and the update of a
+ * development install does nothing
+ * (https://code.claude.com/docs/en/plugins/loading#versions-and-updates).
+ */
 const pluginManifest = ({ name, description }: Plugin): GeneratedFile => ({
   path: `${pluginDirectory(name)}/.claude-plugin/plugin.json`,
   content: jsonText({
     name,
-    version: packageJson.version,
     description,
     author: { name: "davidbasilefilho" },
     license: "Apache-2.0",
@@ -118,14 +125,14 @@ const pluginManifest = ({ name, description }: Plugin): GeneratedFile => ({
 })
 
 /**
- * The root plugin's manifest and settings, and the marketplace, which lists the root plugin and
+ * The root plugin's manifest and version file, and the marketplace, which lists the root plugin and
  * then each category plugin, every one a sibling folder below {@link DIST_DIRECTORY}.
  */
 const manifests = (categories: ReadonlyArray<Plugin>): ReadonlyArray<GeneratedFile> => {
   const plugins = [{ name: PLUGIN_NAME, description: DESCRIPTION }, ...categories]
   return [
     pluginManifest({ name: PLUGIN_NAME, description: DESCRIPTION }),
-    { path: inPlugin("settings.json"), content: jsonText({ agent: PLUGIN_NAME }) },
+    { path: inPlugin(PLUGIN_VERSION_FILE), content: `${packageJson.version}\n` },
     {
       path: MARKETPLACE_PATH,
       content: jsonText({
@@ -136,7 +143,6 @@ const manifests = (categories: ReadonlyArray<Plugin>): ReadonlyArray<GeneratedFi
           name,
           source: `./${pluginDirectory(name)}`,
           description,
-          version: packageJson.version,
         })),
       }),
     },

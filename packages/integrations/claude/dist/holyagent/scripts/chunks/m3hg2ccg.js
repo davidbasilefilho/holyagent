@@ -8,6 +8,7 @@ import {
   definedEnv,
   homeDirectory,
   nativeUserHome,
+  claudeConfigDirectory,
   cmdExeArguments,
   isBatchFile,
   pathWithBunBin,
@@ -70,14 +71,17 @@ import {
   stringFlag,
   booleanFlag,
   choiceFlag,
+  claudeRootOf,
   Verbatim,
   Presented,
+  cachePlace,
+  pluginVersion,
   loadSettings,
   writeTelemetrySetting,
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./k40te8vv.js";
+} from "./h7jj9wb0.js";
 import"./4f4q464j.js";
 import {
   inCloudSession,
@@ -175,10 +179,10 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./1m8e7kvs.js";
+} from "./7schjfxe.js";
 import {
   reconcileSchedule2
-} from "./nyt3rxpp.js";
+} from "./5h7d3myf.js";
 import"./dq4pv8s0.js";
 import {
   telemetryDecided,
@@ -187,7 +191,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./2gv6fsbt.js";
+} from "./rm0hkbvd.js";
 import {
   shellLive
 } from "./m38v0adv.js";
@@ -278,7 +282,7 @@ import {
   fn
 } from "./ve77fh3h.js";
 
-import { join as join9 } from "path";
+import { join as join10 } from "path";
 
 import { readFileSync } from "fs";
 import { dirname, join } from "path";
@@ -310,12 +314,9 @@ var recordCloudRun = (env, version, lines) => savedChannel(env).pipe(flatMap((ch
 var readCloudRun = (env) => try_(() => readFileSync(cloudRunFile(env), "utf8")).pipe(map3((text) => getOrUndefined(decodeRun(text))), orElseSucceed(() => {
   return;
 }));
-var decodeManifest = decodeUnknownOption(fromJsonString(Struct({ version: String2 })));
 var loadedPluginVersion = (env) => {
   const root = env.CLAUDE_PLUGIN_ROOT;
-  return root === undefined || root === "" ? succeed3(undefined) : try_(() => readFileSync(join(root, ".claude-plugin", "plugin.json"), "utf8")).pipe(map3((text) => getOrUndefined(decodeManifest(text))?.version), orElseSucceed(() => {
-    return;
-  }));
+  return root === undefined || root === "" ? succeed3(undefined) : pluginVersion(root);
 };
 var cloudPluginCheck = (env, running) => inCloudSession(env) ? gen(function* () {
   const loaded = (yield* loadedPluginVersion(env)) ?? running;
@@ -338,6 +339,81 @@ var comparePlugin = (run, loaded) => {
     ok: false,
     text: `this session loaded the HolyAgent plugin ${loaded}, but channel ${channel} runs ${run.version}; ${cloudFix(channel)}, which writes the settings that load that plugin; if that line is already the setup script, turn off the HolyAgent plugin that claude.ai syncs from the account (it follows main) and start a new session`
   };
+};
+
+import { existsSync, readFileSync as readFileSync2 } from "fs";
+import { join as join2, sep } from "path";
+var HOLYAGENT = "holyagent";
+var REMOTE_WAIT = "10 seconds";
+var Install = Struct({
+  scope: String2,
+  installPath: String2,
+  projectPath: optionalKey(String2),
+  gitCommitSha: optionalKey(String2)
+});
+var Installed = fromJsonString(Struct({ plugins: Record(String2, Unknown) }));
+var Marketplaces = fromJsonString(Record(String2, Unknown));
+var Marketplace = Struct({
+  installLocation: String2,
+  source: Struct({
+    repo: optionalKey(String2),
+    url: optionalKey(String2),
+    ref: optionalKey(String2)
+  })
+});
+var read = (file, schema) => try_(() => readFileSync2(file, "utf8")).pipe(map3((text) => getOrUndefined(decodeUnknownOption(schema)(text))), orElseSucceed(() => {
+  return;
+}));
+var installOf = (installs, root, cwd) => installs.find(({ installPath }) => installPath === root) ?? installs.find(({ scope }) => scope === "user") ?? installs.find(({ projectPath }) => projectPath !== undefined && (cwd === projectPath || cwd.startsWith(`${projectPath}${sep}`)));
+var listed = (stdout) => {
+  const lines = stdout.split(`
+`).map((line) => line.split("\t"));
+  const at = (test) => lines.find(([, name]) => name !== undefined && test(name))?.[0];
+  return at((name) => name.startsWith("refs/heads/")) ?? at((name) => name.endsWith("^{}")) ?? at((name) => name.startsWith("refs/tags/") || name === "HEAD");
+};
+var pluginChannel = (env, options) => gen(function* () {
+  const place = cachePlace(options.root);
+  const plugins = place?.plugins ?? firstNonEmpty2(env.CLAUDE_CODE_PLUGIN_CACHE_DIR) ?? join2(claudeConfigDirectory(env), "plugins");
+  const marketplace = place?.marketplace ?? HOLYAGENT;
+  const plugin = place?.plugin ?? HOLYAGENT;
+  const records = yield* read(join2(plugins, "installed_plugins.json"), Installed);
+  const installs = getOrUndefined(decodeUnknownOption(ArraySchema(Install))(records?.plugins[`${plugin}@${marketplace}`]));
+  const install = installOf(installs ?? [], options.root, options.cwd);
+  const known = yield* read(join2(plugins, "known_marketplaces.json"), Marketplaces);
+  const entry = getOrUndefined(decodeUnknownOption(Marketplace)(known?.[marketplace]));
+  const name = entry?.source.repo ?? entry?.source.url;
+  if (install?.gitCommitSha === undefined || entry === undefined || name === undefined || !existsSync(join2(entry.installLocation, ".git")))
+    return;
+  const { ref } = entry.source;
+  const shell = yield* Shell;
+  const git = (...args) => shell.run("git", ["-C", entry.installLocation, ...args], {
+    cwd: entry.installLocation,
+    env: { GIT_TERMINAL_PROMPT: "0" },
+    stdin: "closed"
+  }).pipe(map3(({ exitCode, stdout }) => exitCode === 0 ? stdout : ""));
+  const refs = ref === undefined ? ["HEAD"] : [`refs/heads/${ref}`, `refs/tags/${ref}`, `refs/tags/${ref}^{}`];
+  const remote = options.ask ? yield* git("ls-remote", "origin", ...refs).pipe(timeoutOption(REMOTE_WAIT), map3((answer) => listed(getOrElse(answer, () => "")))) : undefined;
+  const offered = remote ?? (yield* git("rev-parse", "HEAD")).trim();
+  if (offered === "")
+    return;
+  return {
+    behind: offered !== install.gitCommitSha,
+    installed: install.gitCommitSha,
+    offered,
+    channel: ref === undefined ? name : `${name}#${ref}`,
+    marketplace,
+    plugin,
+    scope: install.scope,
+    live: remote !== undefined,
+    cloud: inCloudSession(env)
+  };
+});
+var short = (commit) => commit.slice(0, 9);
+var howToUpdate = ({ plugin, marketplace, scope, cloud }) => cloud ? "start a new cloud session, which installs it" : `run \`claude plugin update ${plugin}@${marketplace} --scope ${scope}\` and start a new session`;
+var channelLine = (state) => {
+  const { behind, installed, offered, channel, live } = state;
+  const unasked = live ? "" : "; the repository did not answer, so this is where it was last fetched";
+  return behind ? hint(`plugin update: commit ${short(installed)} is installed and ${channel} is at ${short(offered)}${unasked}; ${howToUpdate(state)}`) : pass("plugin update", `commit ${short(installed)} is where ${channel} is${unasked}`);
 };
 
 var councilDoctorLines = (env, cwd) => gen(function* () {
@@ -1015,7 +1091,7 @@ var checkBrowserExecutable = fn("checkBrowserExecutable")(function* (env, absolu
 
 import { mkdir, mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
-import { join as join2 } from "path";
+import { join as join3 } from "path";
 class BrowserLaunchFailed extends TaggedError("BrowserLaunchFailed") {
   get message() {
     return this.reason;
@@ -1107,12 +1183,12 @@ var liveHost = {
     },
     catch: (cause) => failed2(`cannot start ${spec.command}: ${reason(cause)}`)
   }),
-  devToolsPort: (profile) => tryPromise(() => readText2(join2(profile, "DevToolsActivePort"))).pipe(map3(parseDevToolsActivePort), orElseSucceed(() => {
+  devToolsPort: (profile) => tryPromise(() => readText2(join3(profile, "DevToolsActivePort"))).pipe(map3(parseDevToolsActivePort), orElseSucceed(() => {
     return;
   })),
   answers: (url) => tryPromise(() => fetch(url, { signal: AbortSignal.timeout(1000) })).pipe(map3((response) => response.ok), orElseSucceed(() => false)),
   temporaryDirectory: (prefix) => tryPromise({
-    try: () => mkdtemp(join2(tmpdir(), prefix)),
+    try: () => mkdtemp(join3(tmpdir(), prefix)),
     catch: (cause) => failed2(`cannot create a temporary directory: ${reason(cause)}`)
   }),
   makeDirectory: (path) => tryPromise({
@@ -1226,11 +1302,11 @@ var checkLocalBrowseRelay = fn("checkBrowseDesktopRelay")(function* (env, probe,
   }
 });
 
-import { dirname as dirname3, join as join4 } from "path";
+import { dirname as dirname3, join as join5 } from "path";
 
 import { lstat, mkdir as mkdir2, mkdtemp as mkdtemp2, readdir, rename, rm as rm2, stat, writeFile } from "fs/promises";
 import { userInfo } from "os";
-import { basename, dirname as dirname2, join as join3, posix as posix3, win32 as win324 } from "path";
+import { basename, dirname as dirname2, join as join4, posix as posix3, win32 as win324 } from "path";
 import { pathToFileURL } from "url";
 
 var TUI_BUNDLE = "setup-tui.js";
@@ -2225,8 +2301,8 @@ var bunInstall = (directory, packages, lock = TUI_LOCK) => gen(function* () {
     ["bun.lock", lock]
   ])
     yield* tryPromise({
-      try: () => writeFileAt(join3(directory, file), text),
-      catch: (cause) => unavailable(`cannot write ${join3(directory, file)}`, cause)
+      try: () => writeFileAt(join4(directory, file), text),
+      catch: (cause) => unavailable(`cannot write ${join4(directory, file)}`, cause)
     });
   const shell = yield* Shell;
   const result = yield* shell.run("bun", [
@@ -2245,11 +2321,11 @@ var importFile = (path) => tryPromise({
   try: () => import(pathToFileURL(path).href),
   catch: (cause) => unavailable(`cannot import ${path}`, cause)
 });
-var installedVersion = (directory, name) => tryPromise(() => readJson2(join3(directory, "node_modules", name, "package.json"))).pipe(map3((manifest) => typeof manifest === "object" && manifest !== null && "version" in manifest ? manifest.version : undefined), orElseSucceed(() => {
+var installedVersion = (directory, name) => tryPromise(() => readJson2(join4(directory, "node_modules", name, "package.json"))).pipe(map3((manifest) => typeof manifest === "object" && manifest !== null && "version" in manifest ? manifest.version : undefined), orElseSucceed(() => {
   return;
 }));
 var hasPackages = (directory, packages) => forEach(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map3((found) => found === version))).pipe(map3((all) => all.every(Boolean)));
-var installed = (directory, packages, lock) => tryPromise(() => readText2(join3(directory, INSTALLED_MARKER))).pipe(orElseSucceed(() => {
+var installed = (directory, packages, lock) => tryPromise(() => readText2(join4(directory, INSTALLED_MARKER))).pipe(orElseSucceed(() => {
   return;
 }), flatMap((marker) => marker === markerText(packages, lock) ? hasPackages(directory, packages) : succeed3(false)));
 var isSetupTuiModule = (value) => typeof value === "object" && value !== null && "runSetupTui" in value && typeof value.runSetupTui === "function";
@@ -2263,7 +2339,7 @@ var importPackagedTui = (bundle) => gen(function* () {
   yield* importFile(preload);
   return yield* importFile(bundle);
 });
-var loadPackagedSetupTui = (bundle = join3(import.meta.dirname, TUI_BUNDLE)) => gen(function* () {
+var loadPackagedSetupTui = (bundle = join4(import.meta.dirname, TUI_BUNDLE)) => gen(function* () {
   const loaded = yield* importPackagedTui(bundle);
   if (!isSetupTuiModule(loaded))
     return yield* new TuiUnavailable({ reason: `${bundle} does not export runSetupTui` });
@@ -2321,8 +2397,8 @@ var promote = (temporary, directory, packages, lock) => gen(function* () {
 var STALE_AFTER_MS = 60 * 60 * 1000;
 var newestChange = (path) => gen(function* () {
   const modified = (entry) => tryPromise(() => lstat(entry)).pipe(map3((found) => found.mtimeMs), orElseSucceed(() => 0));
-  const children = (folder) => tryPromise(() => readdir(folder)).pipe(map3((names) => names.map((name) => join3(folder, name))), orElseSucceed(() => []));
-  const inside = [...yield* children(path), ...yield* children(join3(path, "node_modules"))];
+  const children = (folder) => tryPromise(() => readdir(folder)).pipe(map3((names) => names.map((name) => join4(folder, name))), orElseSucceed(() => []));
+  const inside = [...yield* children(path), ...yield* children(join4(path, "node_modules"))];
   const times = yield* forEach([path, ...inside], modified, { concurrency: 16 });
   return Math.max(...times);
 });
@@ -2332,19 +2408,19 @@ var sweepStale = (directory, uid) => gen(function* () {
   const cutoff = Date.now() - STALE_AFTER_MS;
   const names = yield* tryPromise(() => readdir(parent));
   yield* forEach(names.filter((name) => name.startsWith(prefix)), (name) => gen(function* () {
-    const path = join3(parent, name);
+    const path = join4(parent, name);
     const found = yield* tryPromise(() => lstat(path));
     if (found.isDirectory() && (uid === undefined || found.uid === uid) && (yield* newestChange(path)) < cutoff)
       yield* remove(path);
   }).pipe(ignore));
 }).pipe(ignore);
-var installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease(sweepStale(directory, uid).pipe(andThen(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp2(join3(dirname2(directory), `.${basename(directory)}-`))))), (temporary) => gen(function* () {
+var installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease(sweepStale(directory, uid).pipe(andThen(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp2(join4(dirname2(directory), `.${basename(directory)}-`))))), (temporary) => gen(function* () {
   yield* install(temporary, packages, lock);
   if (!(yield* hasPackages(temporary, packages)))
     return yield* new TuiUnavailable({
       reason: `the install finished but ${directory} does not hold the expected package versions`
     });
-  yield* writeFresh(join3(temporary, INSTALLED_MARKER), markerText(packages, lock));
+  yield* writeFresh(join4(temporary, INSTALLED_MARKER), markerText(packages, lock));
   yield* promote(temporary, directory, packages, lock);
 }), remove);
 var loadSetupTui = (env, options = {}) => gen(function* () {
@@ -2353,7 +2429,7 @@ var loadSetupTui = (env, options = {}) => gen(function* () {
   const packages = options.packages ?? TUI_PACKAGES;
   const lock = options.lock ?? TUI_LOCK;
   const directory = options.directory ?? tuiDirectory(env, packages, process.platform, lock);
-  const source = options.bundle ?? join3(import.meta.dirname, TUI_BUNDLE);
+  const source = options.bundle ?? join4(import.meta.dirname, TUI_BUNDLE);
   const install = options.install ?? bunInstall;
   const importModule = options.importModule ?? importFile;
   const uid = options.uid ?? process.getuid?.();
@@ -2372,9 +2448,9 @@ var loadSetupTui = (env, options = {}) => gen(function* () {
 `);
     yield* installAtomically(directory, packages, lock, install, uid);
   }
-  const target = join3(directory, TUI_BUNDLE);
+  const target = join4(directory, TUI_BUNDLE);
   yield* writeFresh(target, text);
-  yield* importModule(join3(directory, "node_modules", "@opentui", "solid", "scripts", "preload.js"));
+  yield* importModule(join4(directory, "node_modules", "@opentui", "solid", "scripts", "preload.js"));
   const loaded = yield* importModule(target);
   if (!isSetupTuiModule(loaded))
     return yield* new TuiUnavailable({ reason: `${target} does not export runSetupTui` });
@@ -2384,7 +2460,7 @@ var loadSetupTui = (env, options = {}) => gen(function* () {
 var NAME = "OpenCode Browse";
 var PACKAGE = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
 var Receipt = Struct({ version: String2.check(isPattern(/^\d+\.\d+\.\d+$/)) });
-var receiptFile = (env) => join4(dirname3(userConfigFile(env)), "browse-setup.json");
+var receiptFile = (env) => join5(dirname3(userConfigFile(env)), "browse-setup.json");
 var browseEnv = { OPENCODE_BROWSER_AUTO_UPDATE: "off" };
 var planBrowse = fn("planBrowse")(function* (env, packageRoot, platform = process.platform) {
   const runner = packageRoot === undefined ? "unknown" : packageRunner(packageRoot, env);
@@ -2589,12 +2665,12 @@ var configureBrowse = fn("configureBrowse")(function* (env, plan, pair, notify =
   lines: [`! ${NAME}: ${message}`]
 })));
 
-import { dirname as dirname4, join as join5 } from "path";
+import { dirname as dirname4, join as join6 } from "path";
 var Selection = Struct({
   browsers: ArraySchema(String2.check(isPattern(/^[a-z][a-z0-9-]{0,99}$/)))
 });
 var readBrowserPreference = fn("readBrowserPreference")(function* (env) {
-  const file = join5(dirname4(userConfigFile(env)), "browse-selection.json");
+  const file = join6(dirname4(userConfigFile(env)), "browse-selection.json");
   const { value, text } = yield* readJsonObjectSnapshot(file);
   if (text === undefined)
     return { file, text, browsers: undefined };
@@ -2868,16 +2944,16 @@ import {
   basename as basename2,
   dirname as dirname5,
   isAbsolute as isAbsolute3,
-  join as join7,
+  join as join8,
   posix as posix4,
   relative,
   resolve,
-  sep,
+  sep as sep2,
   win32 as win326
 } from "path";
 
 import { mkdtemp as mkdtemp3 } from "fs/promises";
-import { isAbsolute as isAbsolute2, join as join6 } from "path";
+import { isAbsolute as isAbsolute2, join as join7 } from "path";
 var CODEX_STARTUP_MARKETPLACE = "holyagent/marketplace";
 var catalogName = "root-only-models.json";
 var verifiedCatalog = "d50b6749506d97e5f334dbabcb666eb1689f423cf3e88cfabdcf3c536b873068";
@@ -2947,13 +3023,13 @@ var codexStartupFiles = fn("codexStartupFiles")(function* (target, catalogFile, 
   return [
     {
       path: "config.toml",
-      content: codexStartupConfig(catalog === undefined ? undefined : join6(target, catalogName))
+      content: codexStartupConfig(catalog === undefined ? undefined : join7(target, catalogName))
     },
     ...catalog === undefined ? [] : [{ path: catalogName, content: catalog }],
     { path: "AGENTS.md", content: CODEX_ROOT_TEXT },
     ...codexRoleFiles(),
     ...codexMarketplaceFiles(version).map(({ path, content }) => ({
-      path: join6(CODEX_STARTUP_MARKETPLACE, path),
+      path: join7(CODEX_STARTUP_MARKETPLACE, path),
       content
     }))
   ];
@@ -2964,12 +3040,12 @@ var stageCodexStartup = fn("stageCodexStartup")(function* (parent, catalogFile) 
   if (catalogFile !== undefined)
     yield* readRootOnlyCatalog(catalogFile);
   const target = yield* tryPromise({
-    try: () => mkdtemp3(join6(parent, "holyagent-codex-")),
+    try: () => mkdtemp3(join7(parent, "holyagent-codex-")),
     catch: (cause) => new StartupStageError({ detail: String(cause) })
   });
   const files = yield* codexStartupFiles(target, catalogFile);
   yield* forEach(files, ({ path, content }) => tryPromise({
-    try: () => writeFileAt(join6(target, path), content),
+    try: () => writeFileAt(join7(target, path), content),
     catch: (cause) => new StartupStageError({ detail: `${path}: ${String(cause)}` })
   }));
   return target;
@@ -2992,14 +3068,14 @@ var PluginList = Struct({
     enabled: Boolean2
   }))
 });
-var receiptFile2 = join7("holyagent", "setup-v1.json");
-var delegationLock = join7("holyagent", ".delegation-migration.lock");
+var receiptFile2 = join8("holyagent", "setup-v1.json");
+var delegationLock = join8("holyagent", ".delegation-migration.lock");
 var digest = (content) => sha256Hex(content);
 var legacySkillDigests = new Map(Object.entries({
   "skills/holyagent-workflow/SKILL.md": "4b28cbd8e983e775912863308c7bad5312b1e8a7020515256ace6e3f21dd84a7",
   "skills/hillclimb-iteration/SKILL.md": "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d",
   "skills/instruction-writing/SKILL.md": "b57da710c2750a24b3ee3d458722b2aea4b6e3878b46d31d48355050d9688304"
-}).map(([path, hash]) => [join7(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]));
+}).map(([path, hash]) => [join8(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]));
 var retiredSkillDigests = {
   "ci-watch": ["3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473"],
   "hillclimb-iteration": ["a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d"],
@@ -3031,7 +3107,7 @@ var nativeQueries = [
   { path: ["plugin", "add"], flags: ["json"] },
   { path: ["plugin", "list"], flags: ["json", "marketplace"] }
 ];
-var defaultCodexHome = (env, cwd) => resolve(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join7(nativeUserHome(env), ".codex"));
+var defaultCodexHome = (env, cwd) => resolve(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join8(nativeUserHome(env), ".codex"));
 var io = (path, perform) => tryPromise({ try: perform, catch: (cause) => fail2(`${path}: ${String(cause)}`) });
 var statOptional = (path) => tryPromise({ try: () => lstat2(path), catch: (cause) => cause }).pipe(catch_((cause) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT" ? succeed3(undefined) : fail3(fail2(`${path}: ${String(cause)}`))));
 var canonicalProfile = fn("canonicalCodexSetupProfile")(function* (candidate) {
@@ -3045,7 +3121,7 @@ var canonicalProfile = fn("canonicalCodexSetupProfile")(function* (candidate) {
     suffix.unshift(basename2(ancestor));
     ancestor = dirname5(ancestor);
   }
-  return join7(yield* io(ancestor, () => realpath2(ancestor)), ...suffix);
+  return join8(yield* io(ancestor, () => realpath2(ancestor)), ...suffix);
 });
 var inside = fn("codexSetupPath")(function* (home, relativePath) {
   let path = home;
@@ -3056,14 +3132,14 @@ var inside = fn("codexSetupPath")(function* (home, relativePath) {
   if (pieces.some((piece) => piece === "" || piece === "." || piece === ".."))
     return yield* fail2(`Invalid relative profile path: ${relativePath}`);
   for (const [i, piece] of pieces.entries()) {
-    path = join7(path, piece);
+    path = join8(path, piece);
     const entry = yield* statOptional(path);
     if (entry !== undefined && (entry.isSymbolicLink() || i < pieces.length - 1 && !entry.isDirectory()))
       return yield* fail2(`Not a real profile path: ${path}`);
   }
   return path;
 });
-var read = fn("codexSetupRead")(function* (home, entry) {
+var read2 = fn("codexSetupRead")(function* (home, entry) {
   const file = yield* inside(home, entry);
   const stat = yield* statOptional(file);
   if (stat === undefined)
@@ -3087,15 +3163,15 @@ var checkPluginTree = fn("checkCodexPluginTree")(function* (home, root, expected
       return yield* fail2(`Missing or invalid Codex plugin directory: ${absolute}`);
     const names = yield* io(absolute, () => readdir2(absolute));
     for (const name of names) {
-      const file = join7(directory, name);
+      const file = join8(directory, name);
       if (!allowed.has(file) && !directories.has(file))
-        return yield* fail2(`Kept unowned entry in Codex plugin: ${join7(home, file)}`);
+        return yield* fail2(`Kept unowned entry in Codex plugin: ${join8(home, file)}`);
     }
   }
   if (complete) {
     for (const { path, content } of expected)
-      if ((yield* read(home, path)) !== content)
-        return yield* fail2(`Kept modified Codex plugin cache: ${join7(home, path)}`);
+      if ((yield* read2(home, path)) !== content)
+        return yield* fail2(`Kept modified Codex plugin cache: ${join8(home, path)}`);
   }
 });
 var record = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {};
@@ -3143,26 +3219,26 @@ var sameResolvedMarketplace = fn("sameResolvedCodexMarketplace")(function* (left
 var receiptFor = (content) => decodeUnknownEffect(Receipt2, { onExcessProperty: "error" })(content).pipe(mapError(() => fail2("Invalid HolyAgent Codex setup receipt; no files changed")));
 var priorMarketplaceProof = fn("priorCodexMarketplaceProof")(function* (market) {
   const oldHome = dirname5(dirname5(market));
-  const expected = join7(oldHome, CODEX_STARTUP_MARKETPLACE);
+  const expected = join8(oldHome, CODEX_STARTUP_MARKETPLACE);
   if (!sameCodexMarketplacePath(expected, market))
     return;
   const prior = yield* resolvedLocalPath(yield* inside(oldHome, CODEX_STARTUP_MARKETPLACE));
   if (prior === undefined || !(yield* sameResolvedMarketplace(market, prior)))
     return;
-  const snapshot = yield* read(oldHome, receiptFile2);
+  const snapshot = yield* read2(oldHome, receiptFile2);
   if (snapshot === undefined)
     return;
   const receipt = yield* receiptFor(snapshot);
-  const pluginRoot = join7(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
-  const priorHillclimb = join7(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md");
+  const pluginRoot = join8(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
+  const priorHillclimb = join8(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md");
   const legacySkill = { path: priorHillclimb, content: "" };
   const retiredWorkflow = {
-    path: join7(pluginRoot, "skills", "holyagent-workflow", "SKILL.md"),
+    path: join8(pluginRoot, "skills", "holyagent-workflow", "SKILL.md"),
     content: ""
   };
   const layoutsOf = (files) => {
     const current = files.map(({ path, content }) => ({
-      path: join7(CODEX_STARTUP_MARKETPLACE, path),
+      path: join8(CODEX_STARTUP_MARKETPLACE, path),
       content
     }));
     const core = current.slice(0, 2);
@@ -3172,7 +3248,7 @@ var priorMarketplaceProof = fn("priorCodexMarketplaceProof")(function* (market) 
       retiredWorkflow,
       legacySkill
     ];
-    const previousWayPaths = new Set(["babysit", "hillclimb", "instruction-writing"].map((name) => join7(pluginRoot, "skills", name, "SKILL.md")));
+    const previousWayPaths = new Set(["babysit", "hillclimb", "instruction-writing"].map((name) => join8(pluginRoot, "skills", name, "SKILL.md")));
     const previousWay = [
       ...core,
       ...current.slice(2).filter(({ path }) => previousWayPaths.has(path)),
@@ -3189,20 +3265,20 @@ var priorMarketplaceProof = fn("priorCodexMarketplaceProof")(function* (market) 
   let installed;
   for (const layout of named) {
     const catalog = layout[0];
-    if (catalog !== undefined && (yield* read(oldHome, catalog.path)) === catalog.content) {
+    if (catalog !== undefined && (yield* read2(oldHome, catalog.path)) === catalog.content) {
       installed = layout;
       break;
     }
   }
   if (installed === undefined)
     return;
-  yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1).filter(({ path }) => path.startsWith(`${pluginRoot}${sep}`)), false);
+  yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1).filter(({ path }) => path.startsWith(`${pluginRoot}${sep2}`)), false);
   const retiredAt = new Map([
     [priorHillclimb, "hillclimb-iteration"],
     [retiredWorkflow.path, "holyagent-workflow"]
   ]);
   for (const { path } of installed) {
-    const file = yield* read(oldHome, path);
+    const file = yield* read2(oldHome, path);
     const retired = retiredAt.get(path);
     if (file === undefined || !Object.hasOwn(receipt.files, path) || digest(file) !== receipt.files[path] || retired !== undefined && !retiredSkillDigests[retired].some((shipped) => receipt.files[path] === shipped))
       return;
@@ -3555,7 +3631,7 @@ var replaceProfileText = fn("replaceExistingCodexProfileText")(function* (home, 
     const next = `${path}.${randomUUID()}.tmp`;
     let created = false;
     const sameFile = () => gen(function* () {
-      if ((yield* read(home, name)) !== before)
+      if ((yield* read2(home, name)) !== before)
         return false;
       const now = yield* statOptional(yield* inside(home, name));
       return now?.isFile() === true && now.nlink === 1 && now.dev === original.dev && now.ino === original.ino && now.mode === original.mode && now.uid === original.uid && now.gid === original.gid && now.mtimeMs === original.mtimeMs;
@@ -3595,7 +3671,7 @@ var replaceProfileText = fn("replaceExistingCodexProfileText")(function* (home, 
       if (retained?.isFile() === true && !retained.isSymbolicLink()) {
         if ((yield* statOptional(path)) === undefined && (yield* io(backup, () => readFile(backup, "utf8"))) === before)
           yield* io(path, () => linkFile(backup, path)).pipe(ignore);
-        if ((yield* read(home, name)) === before)
+        if ((yield* read2(home, name)) === before)
           yield* io(backup, () => rm3(backup, { force: true }));
         else
           return yield* fail2(`Windows could not preserve config.toml automatically. The previous file is retained at ${backup}.`);
@@ -3612,7 +3688,7 @@ var store = fn("writeOwnedCodexSetupFile")(function* (home, relativePath, expect
     return;
   const path = yield* inside(home, relativePath);
   yield* io(path, () => mkdir3(dirname5(path), { recursive: true }));
-  if ((yield* read(home, relativePath)) !== expected)
+  if ((yield* read2(home, relativePath)) !== expected)
     return yield* fail2(`Profile changed ${during}: ${path}`);
   if (expected === undefined) {
     yield* io(path, () => writeFile2(path, content, { flag: "wx", mode: 384 }));
@@ -3621,13 +3697,13 @@ var store = fn("writeOwnedCodexSetupFile")(function* (home, relativePath, expect
   const next = `${path}.${randomUUID()}.tmp`;
   yield* io(path, () => writeFile2(next, content, { flag: "wx", mode: 384 }));
   yield* gen(function* () {
-    if ((yield* read(home, relativePath)) !== expected)
+    if ((yield* read2(home, relativePath)) !== expected)
       return yield* fail2(`Profile changed ${during}: ${path}`);
     yield* io(path, () => rename2(next, path));
   }).pipe(ensuring(io(next, () => rm3(next, { force: true })).pipe(ignore)));
 });
 var checkNativeCodex = fn("validateNativeCodexCapabilities")(function* (run, managedCloud = false) {
-  return yield* acquireUseRelease(io(tmpdir2(), () => mkdtemp4(join7(tmpdir2(), "holyagent-codex-probe-"))), (probe) => gen(function* () {
+  return yield* acquireUseRelease(io(tmpdir2(), () => mkdtemp4(join8(tmpdir2(), "holyagent-codex-probe-"))), (probe) => gen(function* () {
     const release = codexVersion.exec(yield* run(["--version"], probe))?.[1];
     if (release === undefined)
       return yield* fail2("`codex --version` did not identify the native CLI.");
@@ -3665,14 +3741,14 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
   }).pipe(flatMap((result2) => result2.exitCode === 0 ? succeed3(result2.stdout) : fail3(fail2(`codex ${args.join(" ")} failed (exit ${result2.exitCode}): ${result2.stderr.trim().slice(0, 600)}`))));
   const desired = yield* codexStartupFiles(home, options.catalog, version);
   const legacy = codexMarketplaceFiles().map(({ path, content }) => ({
-    path: join7(CODEX_STARTUP_MARKETPLACE, path),
+    path: join8(CODEX_STARTUP_MARKETPLACE, path),
     content
   }));
   const config = desired.find(({ path }) => path === "config.toml")?.content;
   if (config === undefined)
     return yield* fail2("Missing bundled Codex startup configuration");
-  const beforeConfig = yield* read(home, "config.toml");
-  const beforeOverride = yield* read(home, "AGENTS.override.md");
+  const beforeConfig = yield* read2(home, "config.toml");
+  const beforeOverride = yield* read2(home, "AGENTS.override.md");
   if (beforeOverride?.trim())
     return yield* fail2("This profile has an AGENTS.override.md that would hide HolyAgent startup guidance. Kept it unchanged. Use another --codex-home.");
   const settings = beforeConfig === undefined ? {} : yield* parseToml2(beforeConfig);
@@ -3693,7 +3769,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
         ],
         managedConflicts: [
           {
-            file: join7(home, "config.toml"),
+            file: join8(home, "config.toml"),
             detail: `The requested root-only policy differs at: ${rootOnlyDifferences(settings, rootOnlyPolicy).join(", ")}. No settings can be replaced here.`,
             delegation: "preserve-required"
           }
@@ -3701,7 +3777,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
       };
     }
   }
-  const market = join7(home, CODEX_STARTUP_MARKETPLACE);
+  const market = join8(home, CODEX_STARTUP_MARKETPLACE);
   const registration = record(settings.marketplaces)[CODEX_MARKETPLACE];
   const registered = record(registration);
   if (registration !== undefined && Object.keys(registered).length === 0)
@@ -3711,12 +3787,12 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
   const plugin = record(record(settings.plugins)[CODEX_PLUGIN]);
   if (plugin.enabled === false)
     return yield* fail2("The HolyAgent Codex plugin is disabled in this profile; left that choice unchanged");
-  const beforeReceipt = yield* read(home, receiptFile2);
+  const beforeReceipt = yield* read2(home, receiptFile2);
   const receipt = beforeReceipt === undefined ? { files: {} } : yield* receiptFor(beforeReceipt);
   const legacyEdit = beforeConfig === undefined || rootOnlyPolicy !== undefined ? undefined : yield* managedDelegationEdit(beforeConfig, settings);
   let repairable;
   if (beforeConfig !== undefined && legacyEdit !== undefined && beforeReceipt !== undefined && !("preserveDelegation" in receipt) && link.kind === "keep" && plugin.enabled === true) {
-    const existingGuidance = yield* read(home, "AGENTS.md");
+    const existingGuidance = yield* read2(home, "AGENTS.md");
     if (existingGuidance !== undefined && Object.hasOwn(receipt.files, "AGENTS.md") && digest(existingGuidance) === receipt.files["AGENTS.md"] && (yield* priorMarketplaceProof(market)) === digest(beforeReceipt))
       repairable = { before: beforeConfig, after: legacyEdit };
   }
@@ -3732,7 +3808,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
     ...record(features.multi_agent_v2).disable_native_tools === true ? ["features.multi_agent_v2.disable_native_tools = true"] : []
   ];
   const assets = yield* forEach(desired.filter(({ path }) => path !== "config.toml"), (asset) => gen(function* () {
-    const before = yield* read(home, asset.path);
+    const before = yield* read2(home, asset.path);
     const previousDigest = receipt.files[asset.path];
     const beforeDigest = before === undefined ? undefined : digest(before);
     if (asset.path === "AGENTS.md" && before !== undefined && before.includes(rootBlockStart)) {
@@ -3768,7 +3844,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
     }
     const conflict = edited && previousDigest !== undefined && /^[a-f0-9]{64}$/.test(previousDigest) && ownedInstruction(asset, before);
     if (edited && !(conflict && (options.dryRun ? options.managedInstructions === "review" : options.managedInstructions === "replace" && options.expectedPlan !== undefined)))
-      return yield* fail2(`Kept modified or unowned Codex setup file: ${join7(home, asset.path)}`);
+      return yield* fail2(`Kept modified or unowned Codex setup file: ${join8(home, asset.path)}`);
     return {
       ...asset,
       before,
@@ -3778,12 +3854,12 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
       rootAction: undefined
     };
   }));
-  const sourceRoot = join7(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
+  const sourceRoot = join8(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
   const pluginAssets = assets.filter(({ path }) => path.startsWith(sourceRoot));
   const retired = [];
   for (const [name, shippedDigests] of Object.entries(retiredSkillDigests)) {
-    const path = join7(sourceRoot, "skills", name, "SKILL.md");
-    const content = yield* read(home, path);
+    const path = join8(sourceRoot, "skills", name, "SKILL.md");
+    const content = yield* read2(home, path);
     if (content === undefined)
       continue;
     const shipped = shippedDigests;
@@ -3803,9 +3879,9 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
   }, null, 2)}
 `;
   const nextReceipt = receiptText(repairable === undefined);
-  const cache = join7("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version);
+  const cache = join8("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version);
   const expectedCache = pluginAssets.map(({ path, content }) => ({
-    path: join7(cache, path.slice(sourceRoot.length + 1)),
+    path: join8(cache, path.slice(sourceRoot.length + 1)),
     content
   }));
   const cached = yield* statOptional(yield* inside(home, cache));
@@ -3865,19 +3941,19 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
   ];
   const managedConflicts = [
     ...assets.filter(({ conflict, rootConflict }) => conflict && rootConflict !== true).map(({ path }) => ({
-      file: join7(home, path),
+      file: join8(home, path),
       detail: "Edited since setup. Replace with the bundled instructions and save a copy of the current file."
     })),
     ...options.managedInstructions === "review" && options.force !== true && assets.some(({ rootConflict }) => rootConflict === true) ? [
       {
-        file: join7(home, "AGENTS.md"),
+        file: join8(home, "AGENTS.md"),
         detail: "Existing root instructions. Keep the user text by default, or review an explicit replacement with a recovery backup.",
         rootInstructions: true
       }
     ] : [],
     ...options.managedInstructions === "review" && options.force !== true && rootOnlyPolicy === undefined && restrictions.length > 0 ? [
       {
-        file: join7(home, "config.toml"),
+        file: join8(home, "config.toml"),
         detail: repairable === undefined ? `Current policy: ${restrictions.join(", ")}. Setup keeps these settings. No verified managed repair is available.` : `Legacy HolyAgent policy: ${restrictions.join(", ")}. Keep it or explicitly review removing only the two managed keys.`,
         delegation: repairable === undefined ? "preserved" : "repairable"
       }
@@ -3896,9 +3972,9 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
   let rootWrite;
   let relinked = false;
   let nativeRelease;
-  const backupRoot = join7("holyagent", "setup-backups", randomUUID());
+  const backupRoot = join8("holyagent", "setup-backups", randomUUID());
   const verifyActiveMarketplace = fn("verifyActiveCodexMarketplace")(function* () {
-    const liveConfig = yield* read(home, "config.toml");
+    const liveConfig = yield* read2(home, "config.toml");
     if (liveConfig === undefined)
       return yield* fail2("Codex config.toml disappeared during setup.");
     const liveSettings = yield* parseToml2(liveConfig);
@@ -3926,26 +4002,26 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
     {
       label: "Codex profile files",
       run: gen(function* () {
-        if ((yield* canonicalProfile(options.home)) !== home || freshProfile && (yield* statOptional(home)) !== undefined || (yield* read(home, "config.toml")) !== beforeConfig || (yield* read(home, "AGENTS.override.md")) !== beforeOverride || (yield* read(home, receiptFile2)) !== beforeReceipt || !same(yield* marketplaceLink(registered, market), link))
-          return yield* fail2(`Profile changed during setup: ${join7(home, "config.toml")}`);
+        if ((yield* canonicalProfile(options.home)) !== home || freshProfile && (yield* statOptional(home)) !== undefined || (yield* read2(home, "config.toml")) !== beforeConfig || (yield* read2(home, "AGENTS.override.md")) !== beforeOverride || (yield* read2(home, receiptFile2)) !== beforeReceipt || !same(yield* marketplaceLink(registered, market), link))
+          return yield* fail2(`Profile changed during setup: ${join8(home, "config.toml")}`);
         if (options.expectedPlan !== undefined) {
           for (const asset of assets)
-            if ((yield* read(home, asset.path)) !== asset.before)
-              return yield* fail2(`Profile changed during setup: ${join7(home, asset.path)}. Review it again.`);
+            if ((yield* read2(home, asset.path)) !== asset.before)
+              return yield* fail2(`Profile changed during setup: ${join8(home, asset.path)}. Review it again.`);
         }
         if (retired.length > 0)
           yield* checkPluginTree(home, sourceRoot, beforePlugin, false);
         for (const asset of retired) {
           const legacyPath = yield* inside(home, asset.path);
-          const backupRelative = join7(backupRoot, asset.path);
+          const backupRelative = join8(backupRoot, asset.path);
           const backup = yield* inside(home, backupRelative);
           yield* io(backup, () => mkdir3(dirname5(backup), { recursive: true, mode: 448 }));
-          if ((yield* read(home, asset.path)) !== asset.content)
+          if ((yield* read2(home, asset.path)) !== asset.content)
             return yield* fail2("The legacy skill changed. Review it before migrating.");
           yield* gen(function* () {
             yield* io(legacyPath, () => rename2(legacyPath, backup));
             const removed = yield* gen(function* () {
-              if ((yield* read(home, backupRelative)) !== asset.content)
+              if ((yield* read2(home, backupRelative)) !== asset.content)
                 return yield* fail2("The legacy skill was edited during migration.");
               yield* io(legacyPath, () => rmdir(dirname5(legacyPath)));
             }).pipe(result);
@@ -3968,7 +4044,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
         }
         for (const asset of assets) {
           if (asset.path === "AGENTS.md" && asset.before !== undefined && asset.before !== asset.content) {
-            const backup = asset.conflict ? yield* inside(home, join7(backupRoot, asset.path)) : undefined;
+            const backup = asset.conflict ? yield* inside(home, join8(backupRoot, asset.path)) : undefined;
             if (backup !== undefined)
               yield* io(backup, () => mkdir3(dirname5(backup), { recursive: true, mode: 448 }));
             yield* replaceProfileText(home, asset.before, asset.content, "AGENTS.md", backup);
@@ -3984,12 +4060,12 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
             yield* replace;
             continue;
           }
-          const backup = join7(backupRoot, asset.path);
+          const backup = join8(backupRoot, asset.path);
           yield* store(home, backup, undefined, asset.before);
-          const backupFile = join7(home, backup);
+          const backupFile = join8(home, backup);
           backups.push(backupFile);
           yield* replace.pipe(uninterruptible, onError(() => gen(function* () {
-            if ((yield* read(home, asset.path)) !== asset.before)
+            if ((yield* read2(home, asset.path)) !== asset.before)
               return;
             yield* io(backupFile, () => rm3(backupFile, { force: true }));
             backups.pop();
@@ -4055,7 +4131,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
       {
         label: "Codex host",
         run: gen(function* () {
-          const live = yield* read(home, "config.toml");
+          const live = yield* read2(home, "config.toml");
           if (live === undefined)
             return yield* fail2("Codex config.toml disappeared during setup.");
           const applied = yield* planCodexHost(live);
@@ -4076,7 +4152,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
     if (rootWrite !== undefined) {
       const restored = yield* result(replaceProfileText(home, rootWrite.after, rootWrite.before, "AGENTS.md"));
       if (restored._tag === "Success") {
-        if ((yield* read(home, receiptFile2)) === nextReceipt) {
+        if ((yield* read2(home, receiptFile2)) === nextReceipt) {
           if (beforeReceipt !== undefined)
             yield* store(home, receiptFile2, nextReceipt, beforeReceipt).pipe(ignore);
         }
@@ -4115,14 +4191,14 @@ var withoutRootBlock = (before) => {
 var WHILE_OFF = "while turning Codex off";
 var withinFolder = (folder, path) => {
   const from = relative(folder, path);
-  return from === "" || from !== ".." && !from.startsWith(`..${sep}`) && !isAbsolute3(from);
+  return from === "" || from !== ".." && !from.startsWith(`..${sep2}`) && !isAbsolute3(from);
 };
 var dropOwnedFile = fn("dropOwnedCodexSetupFile")(function* (home, relativePath, expected) {
   const path = yield* inside(home, relativePath);
-  if ((yield* read(home, relativePath)) !== expected)
+  if ((yield* read2(home, relativePath)) !== expected)
     return yield* fail2(`Profile changed ${WHILE_OFF}: ${path}`);
   yield* io(path, () => rm3(path));
-  const own = join7(home, "holyagent");
+  const own = join8(home, "holyagent");
   for (let parent = dirname5(path);withinFolder(own, parent); parent = dirname5(parent)) {
     const emptied = yield* tryPromise(() => rmdir(parent)).pipe(as(true), orElseSucceed(() => false));
     if (!emptied)
@@ -4136,7 +4212,7 @@ var undoCodex = fn("undoCodex")(function* (options) {
   const lines = [];
   const label = (path) => `Codex ${path}`;
   const outcome = (done, would) => options.dryRun ? would : done;
-  const config = (yield* read(home, "config.toml")) ?? "";
+  const config = (yield* read2(home, "config.toml")) ?? "";
   const leftInConfig = [
     ...config.includes(hostVariable) ? ["the HOLYAGENT_HOST entry"] : [],
     ...config.includes(CODEX_MARKETPLACE) ? ["the holyagent-local marketplace and plugin"] : []
@@ -4146,9 +4222,9 @@ var undoCodex = fn("undoCodex")(function* (options) {
       return;
     lines.push(`~ Codex config.toml: setup does not record what it writes there, so these stay: ${leftInConfig.join(", ")}; remove them by hand (the Codex CLI's plugin commands list and remove the plugin and marketplace), then turn Codex off again to take the marketplace files`);
   };
-  const text = yield* read(home, receiptFile2);
+  const text = yield* read2(home, receiptFile2);
   if (text === undefined) {
-    lines.push(`~ Codex: no setup receipt in ${join7(home, receiptFile2)}, so nothing is recorded as written by setup and nothing was removed`);
+    lines.push(`~ Codex: no setup receipt in ${join8(home, receiptFile2)}, so nothing is recorded as written by setup and nothing was removed`);
     notes();
     return { ok: true, lines };
   }
@@ -4164,7 +4240,7 @@ var undoCodex = fn("undoCodex")(function* (options) {
       lines.push(`~ ${label(path)}: kept (not a path setup writes; remove it by hand)`);
       continue;
     }
-    const current = yield* read(home, path);
+    const current = yield* read2(home, path);
     if (current === undefined) {
       lines.push(`= ${label(path)}: already gone`);
       continue;
@@ -4219,7 +4295,7 @@ var undoCodex = fn("undoCodex")(function* (options) {
 });
 
 import { lstat as lstat3, mkdir as mkdir4, mkdtemp as mkdtemp5, writeFile as writeFile3 } from "fs/promises";
-import { dirname as dirname6, join as join8, resolve as resolve2 } from "path";
+import { dirname as dirname6, join as join9, resolve as resolve2 } from "path";
 
 var browserSubject = (detail, mark) => {
   if (mark !== "~ " && mark !== "! " || !/^(?:OpenCode Browse|ChatGPT browser extension): /i.test(detail))
@@ -4313,9 +4389,9 @@ var saveSetupResult = fn("saveSetupResult")(function* (report, dryRun, env) {
     try: () => mkdir4(directory, { mode: 448, recursive: true }).then(() => lstat3(directory)).then((metadata) => {
       if (!metadata.isDirectory())
         throw new Error("report folder is not a directory");
-      return mkdtemp5(join8(directory, "run-"));
+      return mkdtemp5(join9(directory, "run-"));
     }).then((run) => {
-      const file = join8(run, "report.txt");
+      const file = join9(run, "report.txt");
       const contents = [title, "", ...report.lines.map(plain), ""].join(`
 `);
       return writeFile3(file, contents, { flag: "wx", mode: 384 }).then(() => file);
@@ -5254,7 +5330,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./v1qn12mf.js"));
+var repository = () => promise(() => import("./dxb8x6bs.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {
@@ -5388,7 +5464,7 @@ var scheduleLines = (outcome, dryRun) => {
       return [present(`telemetry: background sync job already runs ${every(outcome.minutes)}`)];
     case "registered":
       return [
-        added(outcome.previous === undefined ? `telemetry: ${did("registered", "register")} the background sync job with Bun.cron, ${every(outcome.minutes)} (cron ${outcome.pattern})` : `telemetry: ${did("registered", "register")} the background sync job again with Bun.cron, ${every(outcome.minutes)} instead of ${every(outcome.previous)} (cron ${outcome.pattern})`)
+        added(outcome.previous === undefined ? `telemetry: ${did("registered", "register")} the background sync job with Bun.cron, ${every(outcome.minutes)} (cron ${outcome.pattern})` : `telemetry: ${did("registered", "register")} the background sync job again with Bun.cron, ${every(outcome.minutes)}${outcome.previous === outcome.minutes ? "" : ` instead of ${every(outcome.previous)}`} (cron ${outcome.pattern})`)
       ];
     case "removed":
       return [
@@ -5689,7 +5765,7 @@ var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-ru
 var PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
 var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]" + TELEMETRY_USAGE;
 var PublicManifest = Struct({ name: Literal("holyagent"), version: String2 });
-var installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed3(undefined) : tryPromise(() => readJson2(join9(installedPackageRoot, "package.json"))).pipe(flatMap(decodeUnknownEffect(PublicManifest)), map3(({ version }) => isSemver(version) ? version : undefined), orElseSucceed(() => {
+var installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed3(undefined) : tryPromise(() => readJson2(join10(installedPackageRoot, "package.json"))).pipe(flatMap(decodeUnknownEffect(PublicManifest)), map3(({ version }) => isSemver(version) ? version : undefined), orElseSucceed(() => {
   return;
 }));
 var codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen(function* () {
@@ -6316,6 +6392,7 @@ var SETUP_COMMANDS = [
       "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is true; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
       "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
       "a `FAIL effort:` line names where CLAUDE_CODE_EFFORT_LEVEL is set (the environment, or the env of the user, project or local settings of the folder), because it overrides the effort of every specialist, which the routes set; --fix leaves it for you to unset",
+      "a `plugin update:` line compares the commit of the installed Claude Code plugin with the branch or tag its marketplace follows, asked of its repository with git (when it does not answer within 10 seconds, with the copy fetched last): `ok` when they match, or a `~` line with how to update it (the command, or a new session in the cloud), which fails nothing; it is absent for a plugin that Claude Code did not install from a Git marketplace",
       "with the council on (council.enable in your own config) there is one `council <integration>` line for each configured member: `ok` with the roles it may take, or a `~` line with why it is skipped (it is the root's integration, switched off or not logged in), which fails nothing",
       "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation"
     ],
@@ -6336,6 +6413,7 @@ var SETUP_COMMANDS = [
       });
       const plugin = !t3Workflow && (yield* integrationEnabled(env, "claude")) ? yield* cloudPluginCheck(env, surface === "public" ? undefined : version) : undefined;
       const pluginLine = plugin === undefined ? [] : [(plugin.ok ? pass : fail)("plugin", plugin.text)];
+      const channel = t3Workflow ? undefined : yield* pluginChannel(env, { cwd, root: yield* claudeRootOf({ env }), ask: true });
       const effort = t3Workflow ? undefined : yield* effortOverride(env, cwd);
       const effortLine = effort === undefined ? [] : [fail("effort", effort)];
       const councilLines = yield* councilDoctorLines(env, cwd);
@@ -6347,6 +6425,7 @@ var SETUP_COMMANDS = [
           ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
           ...report.lines,
           ...pluginLine,
+          ...channel === undefined ? [] : [channelLine(channel)],
           ...effortLine,
           ...councilLines
         ]

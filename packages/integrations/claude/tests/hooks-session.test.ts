@@ -14,6 +14,8 @@ import {
 import { tmpdir, userInfo } from "node:os"
 import { dirname, join } from "node:path"
 
+import { PLUGIN_VERSION_FILE, REPLACED_FILE } from "@holyagent/core/setup/plugin-copy.ts"
+
 import {
   CLOUD_IDENTITY,
   CONTEXT_BUDGET,
@@ -1081,7 +1083,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
   })
 
   describe("a plugin update while the session is open", () => {
-    // The next major version and above, so the folders below are newer than the build under test.
+    // The next major version and above, for the copies the updates below install.
     const MAJOR = Number(BUNDLED_VERSION.split(".")[0]) + 1
     const NEWER = `${MAJOR}.0.0`
     const NEWEST = `${MAJOR}.1.0`
@@ -1089,16 +1091,18 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
     const markerOf = (markers: string, name: string) => join(folderIn(markers), name)
 
     /**
-     * A plugin cache as the host lays it out, `plugins/cache/<marketplace>/<plugin>/<version>`,
+     * A plugin cache as the host lays it out, `plugins/cache/<marketplace>/<plugin>/<copy>`,
      * holding the folder of the build under test, and a temporary folder of its own for the session
-     * markers. `install` adds a version folder, as a plugin update does.
+     * markers. `install` updates the plugin as the host does: it adds the new copy's folder and
+     * marks every other one as replaced. `says` is the version in the copy's own file, for a folder
+     * named for a commit.
      */
     const withCache = async (
       body: (cache: {
         readonly env: Record<string, string>
         readonly plugin: string
         readonly markers: string
-        readonly install: (version: string) => Promise<void>
+        readonly install: (folder: string, says?: string) => Promise<void>
       }) => Promise<void>,
     ) => {
       const folder = await mkdtemp(join(tmpdir(), "holyagent-hook-cache-"))
@@ -1111,7 +1115,14 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
           env: { CLAUDE_PLUGIN_ROOT: join(plugin, BUNDLED_VERSION), ...temporaryIn(markers) },
           plugin,
           markers,
-          install: (version) => mkdir(join(plugin, version)),
+          install: async (copy, says) => {
+            await mkdir(join(plugin, copy, "scripts"), { recursive: true })
+            if (says !== undefined)
+              await writeFile(join(plugin, copy, PLUGIN_VERSION_FILE), `${says}\n`)
+            await rm(join(plugin, copy, REPLACED_FILE), { force: true })
+            for (const name of await readdir(plugin))
+              if (name !== copy) await writeFile(join(plugin, name, REPLACED_FILE), "1")
+          },
         })
       } finally {
         await rm(folder, { recursive: true, force: true })
@@ -1158,15 +1169,29 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
       })
     })
 
-    test("compares versions by value: 0.10.0 is newer than 0.9.0", async () => {
-      await withCache(async ({ env, install }) => {
-        await install(`${MAJOR}.9.0`)
-        await install(`${MAJOR}.10.0`)
-        expect(said(await promptRoot("u3", env))).toContain(`${MAJOR}.10.0 is installed`)
+    test("tells two builds of one version apart by their commits, as on the development channel", async () => {
+      await withCache(async ({ env, plugin, install }) => {
+        await install("69377b4935c9", "0.5.1")
+        const dev = { ...env, CLAUDE_PLUGIN_ROOT: join(plugin, "69377b4935c9") }
+        expect(await startRoot("u3", dev)).toEqual(nothing)
+        expect(await promptRoot("u3", dev)).toEqual(nothing)
+        await install("dea61617f012", "0.5.1")
+        expect(said(await promptRoot("u3", dev))).toContain(
+          "this session runs HolyAgent 0.5.1 (69377b4935c9), but 0.5.1 (dea61617f012) is installed",
+        )
+        expect(await promptRoot("u3", dev)).toEqual(nothing)
       })
     })
 
-    test("compares with the version session-start recorded, and a later session-start records the version it runs", async () => {
+    test("tells of a move back to an older version, which a change of channel installs", async () => {
+      await withCache(async ({ env, install }) => {
+        await startRoot("u3b", env)
+        await install("0.0.1")
+        expect(said(await promptRoot("u3b", env))).toContain("0.0.1 is installed")
+      })
+    })
+
+    test("compares with the copy session-start recorded, and a later session-start records the one it runs", async () => {
       await withCache(async ({ env, markers }) => {
         await startRoot("u4", env)
         const file = markerOf(markers, "u4.started")
@@ -1182,7 +1207,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
       })
     })
 
-    test("a session that never ran session-start compares with the version of the hook that runs", async () => {
+    test("a session that never ran session-start compares with the copy whose hook runs", async () => {
       await withCache(async ({ env, install }) => {
         await install(NEWER)
         expect(said(await promptRoot("u5", env))).toContain(

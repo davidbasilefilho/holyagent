@@ -206,7 +206,7 @@ Setup writes `attribution` as an object because older Claude Code versions read 
 
 HolyAgent's root becomes the main agent of the session through `agent: "holyagent:holyagent"` in your settings. Setup writes it in every scope and in the cloud, only where `agent` is unset. If you chose another agent, it stays and the report says so.
 
-The plugin also sets the agent on its own, so an install that never ran setup still gets the root. Claude Code has deprecated that and prints a warning on every run (`Plugin "holyagent" set this session's agent. That will stop working in a future release`), which goes away once the key is in your settings (measured on 2026-12-11 with Claude Code 2.1.345; [decisions](../reference/decisions.md)).
+The plugin does not set the agent by itself, because Claude Code is retiring that ([decisions](../reference/decisions.md#setup-writes-the-root-agent-into-your-settings)). In your first session, before setup wrote the key, the session-start hook sends the main agent to read the root's rules first.
 
 ### The root's effort and window
 

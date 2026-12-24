@@ -18,7 +18,7 @@ The first command records the goal. The second creates an Assignment and prints 
 
 ## What it prints
 
-Every run prints one [TOON](https://toonformat.dev) document to standard output, help and errors included. `-v` and `--version` return a `version` field, and the word `version` works too.
+Every run prints one [TOON](https://toonformat.dev) document to standard output, help and errors included. `-v` and `--version` return a `version` field, which names the commit too in a plugin that Claude Code installed at one (`0.5.1 (dea61617f012)`), and the word `version` works too.
 
 A failure carries an `error` record with a tag, a message, a hint and an exit code:
 

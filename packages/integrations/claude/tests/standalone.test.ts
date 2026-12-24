@@ -18,7 +18,6 @@ import {
   standaloneSkillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
 import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
-import packageJson from "../package.json" with { type: "json" }
 import { layoutProblems, verifyClaudeDistribution } from "../src/distribution.ts"
 import { DIST_DIRECTORY, generatedNote, PLUGIN_NAME, ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
 import { generate, MARKETPLACE_PATH, pluginDirectory } from "../src/generate.ts"
@@ -87,7 +86,7 @@ describe("standalone skills", () => {
       })
   })
 
-  test("each category manifest and marketplace entry carries the category's name, description and the package version", () => {
+  test("each category manifest and marketplace entry carries the category's name and description", () => {
     const marketplace = JSON.parse(read(MARKETPLACE_PATH)) as {
       plugins: Array<Record<string, unknown>>
     }
@@ -97,13 +96,12 @@ describe("standalone skills", () => {
         string,
         unknown
       >
-      expect(manifest).toMatchObject({ name, version: packageJson.version, description })
+      expect(manifest).toMatchObject({ name, description })
       expect(manifest).not.toHaveProperty("dependencies")
       expect(marketplace.plugins.find((plugin) => plugin["name"] === name)).toEqual({
         name,
         source: `./${folder}`,
         description,
-        version: packageJson.version,
       })
     }
   })

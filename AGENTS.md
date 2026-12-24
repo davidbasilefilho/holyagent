@@ -67,7 +67,7 @@ This repository's release convention includes CI checks; HolyAgent's instruction
 
 ## The version
 
-- The version lives in the root `package.json` only and changes only through `mise run bump:patch` or `bump:minor`, which edit that file and then run the build that copies it everywhere else, so commit the whole result. A hand-edited copy is overwritten by the next build, and a second place to bump is how copies drift apart.
+- The version lives in the root `package.json` only and changes only through `mise run bump:patch` or `bump:minor`, which edit that file and then run the build that copies it everywhere else, so commit the whole result. A hand-edited copy is overwritten by the next build, and a second place to bump is how copies drift apart. The Claude Code manifests name no version, because one there keeps everybody on `dev` at the copy they have: Claude Code uses the commit, and the plugin's own version is in its `scripts/version.txt`.
 
 ## Commits and pull requests
 

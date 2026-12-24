@@ -46,12 +46,12 @@ const configure = async (telemetry: Record<string, unknown>) => {
   await writeFile(join(home, ".holyagent", "config.json"), JSON.stringify({ telemetry }))
 }
 
-/** What setup saved for a job that is registered, with the period it was registered for. */
-const registered = async (minutes: number) => {
+/** What setup saved for a job that is registered: its period and the Bun that registered it. */
+const registered = async (minutes: number, bun = process.execPath) => {
   await mkdir(userFolder(), { recursive: true })
   await writeFile(
     join(userFolder(), SCHEDULE_FILE),
-    JSON.stringify({ minutes, cron: "*/30 * * * *", env: {} }),
+    JSON.stringify({ minutes, cron: "*/30 * * * *", bun }),
   )
 }
 
@@ -136,6 +136,15 @@ describe("the job registered after an upgrade, from the session that finds it mi
   test("registers again when the job has another period than telemetry.syncInterval", async () => {
     await configure({ autosync: true, syncInterval: 60 })
     await registered(30)
+    await watching(async (started) => {
+      await run("hook session-start", { scheduler: cron })
+      expect(registerings(started)).toHaveLength(1)
+    })
+  })
+
+  test("registers again when the Bun of the job is gone, which an upgrade of Bun removes", async () => {
+    await configure({ autosync: true })
+    await registered(30, join(home, "bun", "1.4.0", "bin", "bun"))
     await watching(async (started) => {
       await run("hook session-start", { scheduler: cron })
       expect(registerings(started)).toHaveLength(1)

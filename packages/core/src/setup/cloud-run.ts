@@ -8,6 +8,7 @@ import { inCloudSession } from "../vcs/identity.ts"
 import { writeFileAtomic } from "./atomic-file.ts"
 import { pluginRef, releaseCore, savedChannel } from "./channel.ts"
 import { integrationEnabled } from "./integration.ts"
+import { pluginVersion } from "./plugin-copy.ts"
 import { cloudFix, namesCloudSetupLine } from "./settings.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -85,25 +86,14 @@ export const readCloudRun = (env: Env): Effect.Effect<CloudRun | undefined> =>
     Effect.orElseSucceed((): CloudRun | undefined => undefined),
   )
 
-// Only the version is read; the manifest's other keys are the plugin loader's, so they stay out of
-// the decode instead of failing it.
-const decodeManifest = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ version: Schema.String })),
-)
-
 /**
- * The version of the HolyAgent plugin whose hook is running, read from the manifest of the plugin
- * folder Claude Code gives its hooks (`CLAUDE_PLUGIN_ROOT`), or undefined when there is no such
- * folder or no version in it: a session reads it once, at its start, which is what it loaded.
+ * The version of the HolyAgent plugin whose hook is running, read from the plugin folder Claude
+ * Code gives its hooks (`CLAUDE_PLUGIN_ROOT`), or undefined when there is no such folder or no
+ * version in it: a session reads it once, at its start, which is what it loaded.
  */
 export const loadedPluginVersion = (env: Env): Effect.Effect<string | undefined> => {
   const root = env.CLAUDE_PLUGIN_ROOT
-  return root === undefined || root === ""
-    ? Effect.succeed(undefined)
-    : Effect.try(() => readFileSync(join(root, ".claude-plugin", "plugin.json"), "utf8")).pipe(
-        Effect.map((text) => Option.getOrUndefined(decodeManifest(text))?.version),
-        Effect.orElseSucceed((): string | undefined => undefined),
-      )
+  return root === undefined || root === "" ? Effect.succeed(undefined) : pluginVersion(root)
 }
 
 /** What {@link cloudPluginCheck} found: whether the loaded plugin is the channel's, and the words. */
