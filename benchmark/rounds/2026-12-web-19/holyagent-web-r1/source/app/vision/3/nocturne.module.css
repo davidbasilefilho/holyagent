@@ -1,0 +1,641 @@
+.theme {
+  --ground: #0e1030;
+  --ring: #22265c;
+  --panel: #1b1e4b;
+  --pale: #e6eaff;
+  --quiet: #aeb5e6;
+  --mint: #9be8c4;
+  --rose: #ff9fb8;
+  --peach: #ffc49b;
+  --ice: #a5d4ff;
+  --lilac: #cdb8ff;
+
+  --ui-bg: #1f2357;
+  --ui-text: var(--pale);
+  --ui-muted: var(--quiet);
+  --ui-line: #4a4f98;
+  --ui-field: #7b81c6;
+  --ui-frame: 1px;
+  --ui-stroke: 1px;
+  --ui-radius: 24px;
+  --ui-control-radius: 12px;
+  --ui-accent: #eef1ff;
+  --ui-accent-hover: #cfd6ff;
+  --ui-on-accent: #14163a;
+  --ui-chosen: #343980;
+  --ui-hover: #2e3273;
+  --ui-press: #3c418a;
+  --ui-shadow: 0 24px 60px rgb(4 5 20 / 55%);
+  --ui-veil: rgb(9 10 34 / 72%);
+  --ui-bad: #ffb8c9;
+  --ui-bad-bg: rgb(255 159 184 / 16%);
+  --ui-speed: 320ms;
+  --ui-ease: cubic-bezier(0.65, 0, 0.35, 1);
+
+  font-family: var(--font-round), sans-serif;
+  color: var(--pale);
+  color-scheme: dark;
+}
+
+.theme [data-category="deep"] {
+  --tone: var(--ice);
+}
+
+.theme [data-category="admin"] {
+  --tone: var(--peach);
+}
+
+.theme [data-category="health"] {
+  --tone: var(--mint);
+}
+
+.theme [data-category="home"] {
+  --tone: var(--rose);
+}
+
+.theme [data-category="learning"] {
+  --tone: var(--lilac);
+}
+
+.theme ::selection {
+  background: #5b62c4;
+}
+
+.theme :focus-visible,
+.theme:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.theme [data-part="title"] {
+  font-weight: 400;
+}
+
+.sign {
+  flex: none;
+  color: var(--tone);
+}
+
+.page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  background: radial-gradient(circle at 50% 56%, #171a45 0%, var(--ground) 62%);
+  font-size: 16px;
+  line-height: 22px;
+  animation: dusk 700ms ease both;
+}
+
+@keyframes dusk {
+  from {
+    opacity: 0;
+  }
+}
+
+.page h1,
+.page h2 {
+  margin: 0;
+}
+
+.page button {
+  font-family: inherit;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Heading */
+
+.top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 20px 32px 12px;
+}
+
+.top h1 {
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 36px;
+}
+
+.top h1 span {
+  color: var(--quiet);
+  font-weight: 300;
+}
+
+.top nav,
+.sides {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.top nav button,
+.sides button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--quiet);
+  font-size: 16px;
+  transition: background-color 300ms;
+}
+
+.top nav button:hover,
+.sides button:hover {
+  background: #272b66;
+  color: var(--pale);
+}
+
+.top nav button:active,
+.sides button:active,
+.top nav [aria-current],
+.sides [aria-pressed="true"] {
+  background: #363b85;
+  color: var(--pale);
+}
+
+.plain {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border: 1px solid #5a60a8;
+  border-radius: 14px;
+  background: var(--panel);
+  color: inherit;
+  font-size: 16px;
+  white-space: nowrap;
+  transition: background-color 240ms;
+}
+
+.plain:hover {
+  background: #303473;
+}
+
+.plain:active {
+  background: #3c418a;
+}
+
+.top > .plain {
+  justify-self: end;
+}
+
+/* The night */
+
+.night {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: 260px minmax(0, 1fr) 328px;
+  gap: 16px 24px;
+  min-height: 0;
+  padding: 8px 32px 28px;
+}
+
+.night > section:first-child {
+  grid-row: 1 / 3;
+  grid-column: 2;
+}
+
+.sides {
+  display: none;
+}
+
+.waiting,
+.agenda,
+.details {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.waiting {
+  grid-row: 1 / 3;
+  grid-column: 1;
+  border-radius: 24px;
+  transition: background-color 300ms;
+}
+
+.waiting[data-over] {
+  background: #20245a;
+}
+
+.agenda {
+  grid-row: 1;
+  grid-column: 3;
+}
+
+.details {
+  grid-row: 2;
+  grid-column: 3;
+  min-height: 206px;
+  padding: 18px 20px 20px;
+  border-radius: 24px;
+  background: var(--panel);
+}
+
+.night header {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 8px 12px;
+}
+
+.night h2 {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 26px;
+}
+
+.night p {
+  margin: 0;
+  color: var(--quiet);
+}
+
+.night .empty {
+  padding: 8px 12px;
+}
+
+.night ul,
+.night ol {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: #5d62a4 transparent;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  border-radius: 14px;
+  transition: background-color 300ms;
+}
+
+.waiting .row {
+  margin-bottom: 6px;
+  background: var(--panel);
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+
+.row:hover {
+  background: #242860;
+}
+
+.row:active,
+.row[data-selected] {
+  background: #343980;
+}
+
+.row[data-lifted] {
+  opacity: 0.35;
+}
+
+.row > button:first-child {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: center;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 4px 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  line-height: 20px;
+  text-align: left;
+  cursor: inherit;
+}
+
+.row > button:focus-visible {
+  outline-offset: -2px;
+}
+
+.row small {
+  grid-column: 2;
+  color: var(--quiet);
+  font-size: 15px;
+}
+
+.agenda .row > button:first-child {
+  grid-template-columns: 44px 18px minmax(0, 1fr);
+  min-height: 38px;
+  padding: 4px 4px 4px 12px;
+  cursor: pointer;
+}
+
+.agenda time {
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.row[data-done] > button > span:not(.hidden) {
+  color: var(--quiet);
+  text-decoration: line-through;
+  text-decoration-color: #6f76b8;
+}
+
+.icon,
+.check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.agenda .check {
+  height: 38px;
+}
+
+.icon:hover {
+  background: #3b4090;
+}
+
+.icon:active {
+  background: #4b51a8;
+}
+
+.check > span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid #8b91d0;
+  border-radius: 50%;
+}
+
+.check > span > span {
+  display: grid;
+}
+
+.check:hover > span {
+  border-color: #fff;
+  background: #3b4090;
+}
+
+.check[data-checked] > span {
+  border-color: var(--mint);
+  background: var(--mint);
+  color: #10233a;
+}
+
+.task {
+  animation: appear 500ms ease both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.task > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  padding-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.task > p > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.task > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 14px;
+}
+
+.task .plain {
+  min-height: 40px;
+  gap: 6px;
+  padding: 0 11px 0 9px;
+  background: #282c69;
+  font-size: 15px;
+}
+
+.task .plain:hover {
+  background: #363b85;
+}
+
+.task .plain:active {
+  background: #444aa0;
+}
+
+.notice {
+  position: fixed;
+  bottom: 28px;
+  left: 32px;
+  z-index: 40;
+  max-width: 264px;
+}
+
+.notice [data-part="notice"] {
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--pale);
+  color: #14163a;
+}
+
+.notice button:hover {
+  background: #14163a;
+  color: var(--pale);
+}
+
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 280px;
+  min-height: 44px;
+  padding: 8px 18px 8px 14px;
+  border: 1px solid var(--tone);
+  border-radius: 16px;
+  background: #272b66;
+  box-shadow: 0 0 28px color-mix(in srgb, var(--tone) 35%, transparent);
+  pointer-events: none;
+}
+
+@media (max-width: 1119px) {
+  .page {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .top {
+    grid-template-columns: 1fr auto auto;
+    gap: 12px;
+    padding: 16px 24px 8px;
+  }
+
+  .night {
+    grid-template-rows: min(calc(100vw - 48px), 560px) auto auto;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 24px;
+    padding: 8px 24px 24px;
+  }
+
+  .night > section:first-child {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+
+  .waiting {
+    grid-row: 2;
+  }
+
+  .agenda {
+    grid-row: 2 / 4;
+    grid-column: 2;
+  }
+
+  .details {
+    grid-row: 3;
+    grid-column: 1;
+  }
+
+  .notice {
+    bottom: 24px;
+    left: 24px;
+  }
+}
+
+/* On a phone the ring stays whole, with one of the three lists under it at a time. */
+
+@media (max-width: 719px) {
+  .page {
+    height: 100dvh;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .top {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding: 12px 16px 4px;
+  }
+
+  .top h1 {
+    font-size: 22px;
+    line-height: 24px;
+  }
+
+  .top h1 span {
+    display: block;
+  }
+
+  .top nav {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .top nav button,
+  .sides button {
+    flex: 1;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+
+  .top nav button {
+    min-height: 44px;
+  }
+
+  .night {
+    grid-template-rows: min(calc(100vw - 32px), 420px) auto minmax(200px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px 16px 12px;
+  }
+
+  .sides {
+    display: flex;
+    grid-row: 2;
+  }
+
+  .waiting,
+  .agenda,
+  .details {
+    display: none;
+    grid-row: 3;
+    grid-column: 1;
+    min-height: 0;
+  }
+
+  .night header {
+    display: none;
+  }
+
+  .night[data-side="waiting"] .waiting,
+  .night[data-side="agenda"] .agenda,
+  .night[data-side="selected"] .details {
+    display: flex;
+  }
+
+  .details {
+    padding: 14px 16px;
+    overflow-y: auto;
+  }
+
+  .agenda .row > button:first-child {
+    min-height: 44px;
+  }
+
+  .agenda .check {
+    height: 44px;
+  }
+
+  .task .plain {
+    min-height: 44px;
+  }
+
+  .notice {
+    top: 8px;
+    right: 146px;
+    bottom: auto;
+    left: 12px;
+    max-width: none;
+  }
+
+  .notice [data-part="notice"] {
+    --notice-shift: -8px;
+
+    padding: 10px 14px;
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "runId": "baseline-web-r2",
+  "models": {
+    "claude-opus-5-6": {
+      "input": 108,
+      "output": 244102,
+      "cacheCreation": 395873,
+      "cacheRead": 12081701,
+      "costUsd": 10.465796199999996,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 395873,
+      "thinking": 56434,
+      "outputNotInStream": 0
+    }
+  },
+  "tokens": {
+    "input": 108,
+    "output": 244102,
+    "cacheCreation": 395873,
+    "cacheRead": 12081701
+  },
+  "costUsd": 10.465796199999996,
+  "turns": 337,
+  "wakes": 0,
+  "wallMs": 2666328,
+  "rootActiveMs": 2665409,
+  "waitMs": 919,
+  "apiMs": 1756254,
+  "calls": {
+    "root": 52,
+    "subagent": 0
+  },
+  "subagents": {
+    "spawned": 0,
+    "completed": 0,
+    "failed": 0,
+    "stopped": 0,
+    "unfinished": 0,
+    "byType": {},
+    "resumed": 0,
+    "resumeFailed": 0
+  },
+  "agents": [],
+  "roles": {
+    "root": {
+      "agents": 1,
+      "calls": 52,
+      "input": 108,
+      "cacheCreation5m": 0,
+      "cacheCreation1h": 395873,
+      "cacheRead": 12081701,
+      "output": 244102,
+      "costUsd": 10.465796199999996
+    }
+  },
+  "transcripts": {
+    "used": 0,
+    "missing": 0
+  },
+  "parts": [
+    {
+      "turns": 337,
+      "rootActiveMs": 2665409,
+      "waitMs": null,
+      "calls": 52,
+      "costUsd": 10.465796199999996
+    }
+  ],
+  "pricing": {
+    "streamUsd": 10.465796199999996,
+    "outputNotInStreamUsd": 0
+  },
+  "permissionDenials": {
+    "total": 11,
+    "byTool": {
+      "Bash": 6,
+      "Read": 5
+    }
+  },
+  "idle": {
+    "thresholdMs": 60000,
+    "gaps": 0,
+    "totalMs": 0,
+    "longestMs": 0
+  }
+}

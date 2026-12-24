@@ -1,0 +1,339 @@
+.ring {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+
+.face {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
+.face > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.turning,
+.gliding,
+.hand {
+  transform-origin: 500px 500px;
+}
+
+.turning,
+.upright,
+.hour {
+  transition: transform 1100ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.gliding,
+.hand {
+  transition: transform 1s linear;
+}
+
+.track {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 68;
+}
+
+.tick {
+  stroke: var(--quiet);
+  stroke-width: 2.5;
+}
+
+.hour {
+  fill: var(--quiet);
+  font-size: 23px;
+  letter-spacing: 0.06em;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.night {
+  color: #8287c4;
+}
+
+.arc {
+  cursor: grab;
+  touch-action: none;
+}
+
+.planned,
+.focused {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 60;
+}
+
+.planned {
+  opacity: 0.5;
+  transition: opacity 300ms;
+}
+
+/* Only the opening draws the arcs: a dash as long as the arc uncovers it from its start. */
+
+.planned,
+.focused {
+  stroke-dasharray: 1 1;
+  animation: draw 900ms calc(120ms + var(--index) * 60ms) cubic-bezier(0.65, 0, 0.35, 1) backwards;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.arc:hover .planned {
+  opacity: 0.6;
+}
+
+.arc:active .planned {
+  opacity: 0.75;
+}
+
+.arc[data-state="running"] .focused {
+  filter: drop-shadow(0 0 14px var(--tone));
+}
+
+.arc[data-lifted] {
+  opacity: 0.3;
+}
+
+.arc[data-selected] .planned {
+  opacity: 0.62;
+}
+
+.arc circle {
+  fill: var(--ground);
+}
+
+.arc svg {
+  color: var(--tone);
+}
+
+.landing {
+  fill: rgb(238 241 255 / 14%);
+  stroke: #eef1ff;
+  stroke-width: 4;
+  stroke-dasharray: 14 10;
+  pointer-events: none;
+}
+
+.landing[data-clash] {
+  fill: rgb(255 159 184 / 16%);
+  stroke: var(--rose);
+}
+
+.now {
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.hand {
+  pointer-events: none;
+}
+
+.hand line {
+  stroke: #eef1ff;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.hand circle {
+  fill: #eef1ff;
+}
+
+.hand[data-state="running"] {
+  filter: drop-shadow(0 0 10px rgb(238 241 255 / 80%));
+}
+
+.seconds {
+  fill: none;
+  stroke: #5d62a4;
+  stroke-width: 9;
+  stroke-dasharray: 0.4 3.6;
+}
+
+.bead {
+  fill: #fff;
+  filter: drop-shadow(0 0 8px #fff);
+}
+
+.aim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: crosshair;
+}
+
+/* The middle */
+
+.readout {
+  position: absolute;
+  inset: 20%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.readout > * {
+  pointer-events: auto;
+}
+
+.readout p {
+  margin: 0;
+}
+
+.label {
+  color: var(--quiet);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.numeral {
+  font-size: clamp(66px, 22cqw, 150px);
+  font-weight: 200;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.title {
+  max-width: 17em;
+  font-size: clamp(15px, 3.1cqw, 19px);
+  line-height: 1.3;
+}
+
+.readout[data-clash] .title,
+.readout[data-clash] .label {
+  color: var(--rose);
+}
+
+.landingAt {
+  padding: 4px 16px 8px;
+  border-radius: 24px;
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+  padding-top: clamp(8px, 3cqw, 20px);
+}
+
+.main,
+.stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px 0 16px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 240ms;
+}
+
+.main {
+  background: #eef1ff;
+  color: #14163a;
+}
+
+.main:hover {
+  background: #cfd6ff;
+}
+
+.main:active {
+  background: #aab4f0;
+}
+
+.stop {
+  border-color: #6d73b8;
+  background: var(--panel);
+  color: inherit;
+}
+
+.stop:hover {
+  background: #303473;
+}
+
+.stop:active {
+  background: #3c418a;
+}
+
+.placing {
+  justify-content: center;
+}
+
+.placing p {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .hour {
+    font-size: 36px;
+  }
+
+  .hour[data-minor] {
+    display: none;
+  }
+
+  .label {
+    font-size: 14px;
+  }
+
+  .arc circle {
+    r: 26px;
+  }
+
+  .arc .upright svg {
+    transform: scale(1.7);
+  }
+
+  .arc[data-short] .upright {
+    display: none;
+  }
+
+  .main,
+  .stop {
+    min-height: 44px;
+    padding: 0 14px 0 12px;
+    font-size: 15px;
+  }
+
+  .numeral {
+    font-size: 68px;
+  }
+
+  .title {
+    max-width: 13em;
+  }
+
+  .readout .placing > div {
+    display: grid;
+    grid-template-columns: 44px 44px auto auto;
+    gap: 4px;
+  }
+
+  .readout .placing button {
+    padding: 0 5px;
+    font-size: 14px;
+  }
+}

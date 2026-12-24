@@ -1,0 +1,82 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 960px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 40px 24px;
+  color: #10242e;
+  font-family: var(--font-geist-sans), sans-serif;
+}
+
+.page h1 {
+  margin: 0;
+  font-size: clamp(56px, 10vw, 104px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.page p {
+  margin: 12px 0 40px;
+  color: #45606c;
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.page ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page li {
+  border-top: 1px solid #b9c8cf;
+}
+
+.page li:last-child {
+  border-bottom: 1px solid #b9c8cf;
+}
+
+.page a {
+  display: grid;
+  grid-template-columns: 104px 220px 1fr;
+  gap: 2px 16px;
+  align-items: baseline;
+  padding: 16px 12px;
+  color: inherit;
+  font-size: 17px;
+  line-height: 24px;
+  text-decoration: none;
+  transition: background-color 150ms;
+}
+
+.page a > span {
+  color: #45606c;
+}
+
+.page strong {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.page a:hover {
+  background: #d9ecf4;
+}
+
+.page a:active {
+  background: #bcdcea;
+}
+
+.page a:focus-visible {
+  outline: 3px solid #0b5f86;
+  outline-offset: -3px;
+}
+
+@media (max-width: 719px) {
+  .page a {
+    grid-template-columns: 1fr;
+  }
+}

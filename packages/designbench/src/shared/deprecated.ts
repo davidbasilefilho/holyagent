@@ -21,6 +21,7 @@ export const DEPRECATED_ROUNDS: ReadonlyArray<string> = [
   "2026-12-web-15",
   "2026-12-web-16",
   "2026-12-web-17",
+  "2026-12-web-18",
 ]
 
 /** Whether the round with this id is deprecated; a repeat (`2026-12-web-5-r2`) goes with its round. */
