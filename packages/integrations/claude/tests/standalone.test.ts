@@ -81,6 +81,7 @@ describe("standalone skills", () => {
                   (reference) => `skills/${skill}/references/${reference}.md`,
                 )
               : []),
+            ...(skill === "web-design" ? [`skills/${skill}/scripts/capture.mjs`] : []),
           ]),
         ].toSorted(),
       })
@@ -196,9 +197,10 @@ describe("standaloneSkillFiles", () => {
     expect([...new Set(files.map(({ path }) => path.split("/")[0] ?? ""))].toSorted()).toEqual(
       [...STANDALONE_SKILLS].toSorted(),
     )
-    expect(files.map(({ path }) => path).filter((path) => !path.endsWith("/SKILL.md"))).toEqual(
-      HILLCLIMB_REFERENCES.map((name) => `hillclimb/references/${name}.md`),
-    )
+    expect(files.map(({ path }) => path).filter((path) => !path.endsWith("/SKILL.md"))).toEqual([
+      ...HILLCLIMB_REFERENCES.map((name) => `hillclimb/references/${name}.md`),
+      "web-design/scripts/capture.mjs",
+    ])
   })
 
   test("fails when a standalone skill names a root-internal skill, another plugin's skill or a specialist", async () => {

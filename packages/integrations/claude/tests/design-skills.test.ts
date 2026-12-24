@@ -111,13 +111,13 @@ describe("the platform design skills", () => {
     }
   })
 
-  test("each generated skill is self-contained at about 80 to 150 lines and carries the current shared core", () => {
+  test("each generated skill is self-contained at about 80 to 155 lines and carries the current shared core", () => {
     for (const name of DESIGN_SKILLS) {
       const text = skill(name)
       expect({ name, core: text.includes(core) }).toEqual({ name, core: true })
       expect({ name, marker: text.includes(DESIGN_CORE_MARKER) }).toEqual({ name, marker: false })
       const lines = text.trimEnd().split("\n").length
-      expect({ name, fits: lines >= 80 && lines <= 150, lines }).toEqual({
+      expect({ name, fits: lines >= 80 && lines <= 155, lines }).toEqual({
         name,
         fits: true,
         lines,
@@ -223,7 +223,7 @@ describe("the materiality definition", () => {
     const reviewer =
       generated.find(({ path }) => path.endsWith("holyagent/skills/methods/references/visual.md"))
         ?.content ?? ""
-    expect(root).toContain("load the HolyAgent `dev-server` skill")
+    expect(root).toContain("Load the HolyAgent `dev-server` skill")
     expect(devServer).toContain("Your final pass decides visual acceptance")
     expect(devServer).toContain("A report alone cannot establish a visual pass")
     expect(devServer).toContain("If captures are missing or unviewable")

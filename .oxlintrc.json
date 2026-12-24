@@ -107,6 +107,10 @@
       }
     },
     {
+      "files": ["packages/runtime/src/instructions/**/scripts/**"],
+      "rules": { "oxc/no-async-await": "off", "no-restricted-syntax": "off" }
+    },
+    {
       "files": ["**/*.node.test.ts"],
       "rules": {
         "typescript/no-floating-promises": [

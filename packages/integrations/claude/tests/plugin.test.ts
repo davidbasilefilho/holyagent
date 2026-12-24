@@ -2087,8 +2087,10 @@ describe("agents", () => {
 
   test("root visual guidance gates the first visual dispatch and requires acceptance of final captures", () => {
     const root = agent("holyagent")?.content ?? ""
-    // The root names visual work and loads `dev-server`, which holds the rules.
-    expect(root).toContain("load the HolyAgent `dev-server` skill and the platform design skill")
+    // The root names visual work and says when it needs `dev-server`, which holds the rules.
+    expect(root).toContain(
+      "Load the HolyAgent `dev-server` skill as well when a specialist builds or reviews the visual work",
+    )
     const visual = ownedSkill("dev-server")?.content ?? ""
     for (const part of [
       // The builder's own baseline and a sample of the final captures replace a collector agent and
@@ -2634,6 +2636,7 @@ test("Claude agents name owned skills for the Skill tool and the host lists them
       ...ORCHESTRATION_REFERENCES.map(
         (reference) => `skills/orchestration/references/${reference}.md`,
       ),
+      "skills/web-design/scripts/capture.mjs",
     ]
       .toSorted()
       .map((path) => `${ROOT_PLUGIN_DIRECTORY}/${path}`),
