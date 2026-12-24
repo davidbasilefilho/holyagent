@@ -52,9 +52,9 @@ describe("contradictions that cost calls stay fixed", () => {
   test("the design skills size the behavior checks to the actions the request names", () => {
     for (const platform of ["web", "mobile", "desktop", "tui"])
       states(`skills/${platform}-design/SKILL.md`, [
-        "doing each action the request names by pointer and by keyboard, once at the widest size and once at the narrowest",
+        "each action the request names, by pointer and by keyboard, once at the widest size and once at the narrowest",
         "Build no general tester that presses every control at every size",
-        "with no closing pass over what already passed",
+        "make no closing pass over what already passed",
       ])
   })
 
@@ -177,16 +177,16 @@ describe("the approved cuts", () => {
   test("the captures of a view are read on one sheet in every design skill", () => {
     for (const platform of ["web", "mobile", "desktop", "tui"])
       states(`skills/${platform}-design/SKILL.md`, [
-        "lay the captures of each view side by side on one sheet",
-        "Open a single capture only for the first screen at the widest size and for a detail a sheet cannot settle",
-        "Look at a view again only after a fix changed it",
+        "lays the captures of the view on one sheet",
+        "Open a single capture only for a detail a sheet cannot settle",
+        "recapture only what those fixes can affect and open only that",
       ])
   })
 
   test("the capture script measures what a still hides in every design skill", () => {
     for (const platform of ["web", "mobile", "desktop", "tui"])
       states(`skills/${platform}-design/SKILL.md`, [
-        "Have the capture script measure each view too",
+        "It prints what a still hides",
         "each box whose content is wider than the box",
         "that an open message or menu covers",
       ])
@@ -195,8 +195,8 @@ describe("the approved cuts", () => {
   test("the scan joins the capture script and no walkthrough runs again at other sizes or before the report", () => {
     for (const platform of ["web", "mobile", "desktop", "tui"])
       states(`skills/${platform}-design/SKILL.md`, [
-        "it runs the platform's automated accessibility scan where there is one and prints only what fails",
-        "It reads each point it presses or drops on from the element's box",
+        "what the platform's automated accessibility scan fails, where there is one",
+        "with the points it presses read from the element's box",
         "get captures, not another run of the actions",
         "not even before the report or the commit",
       ])
