@@ -181,7 +181,9 @@ So the override is what brings the threshold up to Auto's figure. A later sessio
 
 ### Setup sets the root's effort, and then it is yours
 
-Each run of setup writes `effortLevel` for the models the root may run on: `high` for Opus 5.6, Opus 5.5 and Fable 5.2, and `xhigh` for Sonnet 5.6 and 5.5. The root plans, judges and accepts, and Claude Code ignores the effort in its agent file on the main thread.
+Each run of setup writes `effortLevel` for the models the root may run on: `medium` for Opus 5.6, `high` for Opus 5.5 and Fable 5.2, and `xhigh` for Sonnet 5.6 and 5.5. The root plans, judges and accepts, and Claude Code ignores the effort in its agent file on the main thread.
+
+**Opus 5.6 went from `high` to `medium` on 2026-12-24.** The behavior suite ran 39 times at each level and passed 36 times at both. `medium` cost 9% less and took 15% less time. Those tasks are small, and every designbench score so far is at `high`, so its effect on a long design task is not measured ([the figures](routing-evidence.md#the-roots-effort)).
 
 **These are the only keys setup writes over a value of yours.** It reports each one (`~ ... replaced "x" with "y"`), and `--dry-run` shows it first. Setup writes them in your user and local settings, never in a project's shared ones.
 

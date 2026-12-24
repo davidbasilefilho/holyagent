@@ -23749,7 +23749,7 @@ var init_settings4 = __esm(() => {
   CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
   CACHE_TTLS = ["1h", "5m"];
   ROOT_EFFORTS = {
-    "claude-opus-5-6": "high",
+    "claude-opus-5-6": "medium",
     "claude-opus-5-5": "high",
     "claude-fable-5-2": "high",
     "claude-sonnet-5-6": "xhigh",

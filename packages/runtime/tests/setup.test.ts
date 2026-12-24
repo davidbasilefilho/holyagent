@@ -136,7 +136,7 @@ describe("holyagent setup", () => {
     expect(settings.enabledPlugins).toEqual({ "holyagent@holyagent": true })
     expect(settings).not.toHaveProperty("permissions")
     expect(settings.modelSettings).toEqual({
-      "claude-opus-5-6": { effortLevel: "high" },
+      "claude-opus-5-6": { effortLevel: "medium" },
       "claude-opus-5-5": { effortLevel: "high" },
       "claude-fable-5-2": { effortLevel: "high" },
       "claude-sonnet-5-6": { effortLevel: "xhigh" },
@@ -264,7 +264,7 @@ describe("holyagent setup", () => {
       permissions: { deny: ["Bash(rm:*)", "WebSearch"] },
     })
     expect(settings.modelSettings).toEqual({
-      "claude-opus-5-6": { effortLevel: "high" },
+      "claude-opus-5-6": { effortLevel: "medium" },
       "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "high" },
       "claude-fable-5-2": { effortLevel: "high" },
       "claude-sonnet-5-6": { effortLevel: "xhigh" },
@@ -291,7 +291,7 @@ describe("holyagent setup", () => {
     )
     expect(report.ok).toBe(true)
     expect(report.lines).toContain(
-      '~ modelSettings.claude-opus-5-6.effortLevel: replaced "max" with "high"',
+      '~ modelSettings.claude-opus-5-6.effortLevel: replaced "max" with "medium"',
     )
     expect(report.lines).toContain(
       '~ modelSettings.claude-opus-5-5.effortLevel: replaced "xhigh" with "high"',
@@ -306,7 +306,7 @@ describe("holyagent setup", () => {
       '~ modelSettings.claude-sonnet-5-5.effortLevel: replaced "medium" with "xhigh"',
     )
     expect((await readJson(settingsFile())).modelSettings).toEqual({
-      "claude-opus-5-6": { effortLevel: "high" },
+      "claude-opus-5-6": { effortLevel: "medium" },
       "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "high" },
       "claude-fable-5-2": { effortLevel: "high" },
       "claude-sonnet-5-6": { effortLevel: "xhigh" },
@@ -318,7 +318,7 @@ describe("holyagent setup", () => {
       ),
     )
     expect(second.lines.filter((line) => line.includes("effortLevel"))).toEqual([
-      '= modelSettings.claude-opus-5-6.effortLevel: already "high"',
+      '= modelSettings.claude-opus-5-6.effortLevel: already "medium"',
       '= modelSettings.claude-opus-5-5.effortLevel: already "high"',
       '= modelSettings.claude-fable-5-2.effortLevel: already "high"',
       '= modelSettings.claude-sonnet-5-6.effortLevel: already "xhigh"',
@@ -344,7 +344,7 @@ describe("holyagent setup", () => {
     expect(report.ok).toBe(true)
     expect(report.lines).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"')
     expect((await readJson(settingsFile())).modelSettings).toEqual({
-      "claude-opus-5-6": { effortLevel: "high" },
+      "claude-opus-5-6": { effortLevel: "medium" },
       "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "high" },
       "claude-fable-5-2": { effortLevel: "high" },
       "claude-sonnet-5-6": { effortLevel: "xhigh" },
@@ -433,7 +433,7 @@ describe("holyagent setup", () => {
     const settings = await readJson(settingsFile())
     expect(settings.subagentPromptCacheTtl).toBe("5m")
     expect(settings.modelSettings).toEqual({
-      "claude-opus-5-6": { effortLevel: "high" },
+      "claude-opus-5-6": { effortLevel: "medium" },
       "claude-opus-5-5": { effortLevel: "max" },
       "claude-fable-5-2": { autoCompactWindow: 300000 },
       "claude-sonnet-5-6": { effortLevel: "xhigh" },
@@ -456,12 +456,12 @@ describe("holyagent setup", () => {
     expect(kept.lines.some((line) => line.includes("replaced"))).toBe(false)
     expect(kept.lines.some((line) => line.includes("claude-opus-5-5.effortLevel"))).toBe(false)
     expect(kept.lines).toContain('+ subagentPromptCacheTtl: added "5m"')
-    expect(kept.lines).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "high"')
+    expect(kept.lines).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "medium"')
     expect(kept.lines).toContain('+ modelSettings.claude-sonnet-5-6.effortLevel: added "xhigh"')
     expect(kept.lines).toContain('+ modelSettings.claude-sonnet-5-5.effortLevel: added "xhigh"')
     expect((await readJson(settingsFile())).modelSettings).toEqual({
       ...own,
-      "claude-opus-5-6": { effortLevel: "high" },
+      "claude-opus-5-6": { effortLevel: "medium" },
       "claude-sonnet-5-6": { effortLevel: "xhigh" },
       "claude-sonnet-5-5": { effortLevel: "xhigh" },
     })
@@ -474,7 +474,7 @@ describe("holyagent setup", () => {
       '~ modelSettings.claude-opus-5-5.effortLevel: replaced "max" with "high"',
     )
     expect((await readJson(settingsFile())).modelSettings).toEqual({
-      "claude-opus-5-6": { effortLevel: "high" },
+      "claude-opus-5-6": { effortLevel: "medium" },
       "claude-opus-5-5": { effortLevel: "high" },
       "claude-fable-5-2": { autoCompactWindow: 300000, effortLevel: "high" },
       "claude-sonnet-5-6": { effortLevel: "xhigh" },

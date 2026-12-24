@@ -423,7 +423,7 @@ describe("holyagent setup and doctor as commands", () => {
     expect(result.code).toBe(0)
     expect(result.stderr).toBe("")
     expect(result.stdout).toContain('+ subagentPromptCacheTtl: added "5m"\n')
-    expect(result.stdout).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "high"\n')
+    expect(result.stdout).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "medium"\n')
     expect(result.stdout).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"\n')
     expect(result.stdout).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"\n')
     expect(result.stdout).toContain(
@@ -446,7 +446,7 @@ describe("holyagent setup and doctor as commands", () => {
     expect(kept.code).toBe(0)
     expect(kept.stderr).toBe("")
     expect(kept.stdout).not.toContain("claude-opus-5-5.effortLevel")
-    expect(kept.stdout).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "high"\n')
+    expect(kept.stdout).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "medium"\n')
     expect(kept.stdout).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"\n')
     expect(kept.stdout).toContain('+ modelSettings.claude-sonnet-5-6.effortLevel: added "xhigh"\n')
     const plain = await cli(["setup", "--dry-run", "--skip-ctx7"])

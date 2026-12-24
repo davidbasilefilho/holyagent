@@ -153,16 +153,25 @@ You choose the root's model, and setup writes an effort for each (`ROOT_EFFORTS`
 | Model             | low                      | medium                   | high                    | xhigh                   | max (never chosen)      | Heavy rule picks | Setup writes |
 | ----------------- | ------------------------ | ------------------------ | ----------------------- | ----------------------- | ----------------------- | ---------------- | ------------ |
 | Claude Fable 5.2  | 57.9 est. at $0.0760177  | 63.1 est. at $0.0937319  | 66.3 est. at $0.223639  | 67.7 est. at $0.371137  | 65.95 at $0.663203      | high             | high         |
-| Claude Opus 5.6   | 63.2 est. at $0.012593   | 63.4 est. at $0.0141574  | 64.2 est. at $0.0191837 | 65.6 est. at $0.0303408 | 65.6 est. at $0.100854  | high             | high         |
+| Claude Opus 5.6   | 63.2 est. at $0.012593   | 63.4 est. at $0.0141574  | 64.2 est. at $0.0191837 | 65.6 est. at $0.0303408 | 65.6 est. at $0.100854  | high             | medium       |
 | Claude Sonnet 5.6 | 52.2 est. at $0.00660548 | 55.8 est. at $0.00880005 | 57.4 est. at $0.0169188 | 62.1 est. at $0.0335988 | 62.6 est. at $0.0936603 | xhigh            | xhigh        |
 | Claude Opus 5.5   | 31.5 est. at $0.0101598  | 52.5 est. at $0.0254075  | 53.8 est. at $0.036358  | 61.3 est. at $0.0645552 | 63.51 at $0.10665       | xhigh            | high         |
 | Claude Sonnet 5.5 | 25.0 est. at $0.00746325 | 32.3 est. at $0.0111784  | 41.4 est. at $0.0235106 | 54.9 est. at $0.0589502 | 60.12 at $0.145465      | xhigh            | xhigh        |
 
 <!-- generated:root end -->
 
-The rule agrees for Opus 5.6 and Fable 5.2 (high) and for both Sonnets (xhigh). For Opus 5.5 it says xhigh, where setup writes high: 61.3 against 53.8, for $0.0282 more a task.
+The rule agrees for Fable 5.2 (high) and for both Sonnets (xhigh). It says high for Opus 5.6, where setup writes medium, and xhigh for Opus 5.5, where setup writes high: 61.3 against 53.8, for $0.0282 more a task.
 
 That is reported and not applied, for two reasons. Every index below max is an estimate. And a root orchestrates, which E7 and E8 judge: they have Sonnet 5.5 at max and high only, and no Opus, Fable or Sonnet 5.6. No board measures the root's effort.
+
+**Opus 5.6 is at medium by our own measurement.** On 2026-12-24 the behavior suite ran with the root on Opus 5.6 at both levels, three times for each of its 13 cases:
+
+| Effort | Runs passed | Cost of a run | Time of a run |
+| ------ | ----------- | ------------- | ------------- |
+| medium | 36 of 39    | $0.65         | 62 s          |
+| high   | 36 of 39    | $0.72         | 73 s          |
+
+The two levels failed on different cases, one run each, and both failed two runs of `ask-license-choice`. These tasks are small and check whether the root follows its rules, not how good a long piece of work is. Every designbench round so far ran at high.
 
 ## Native Codex
 
