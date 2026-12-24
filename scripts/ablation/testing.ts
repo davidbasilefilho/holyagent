@@ -12,7 +12,6 @@ export const pluginFiles = (version = "1"): Readonly<Record<string, string>> => 
   [`${DIST}/holyagent/agents/holyagent.md`]: "# Root\nPlan the work as Intents.\n",
   [`${DIST}/holyagent/hooks/hooks.json`]: `{"hooks":{}}\n`,
   [`${DIST}/holyagent/scripts/holyagent`]: "#!/bin/sh\nexec bun holyagent.js\n",
-  [`${DIST}/holyagent/settings.json`]: `{"agent":"holyagent"}\n`,
   [`${DIST}/holyagent/skills/orchestration/SKILL.md`]:
     "# Orchestration\nDispatch the specialists.\n",
   [`${DIST}/holyagent/skills/web-design/SKILL.md`]:

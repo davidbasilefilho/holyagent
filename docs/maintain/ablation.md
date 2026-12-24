@@ -26,7 +26,7 @@ Each version you compare is an **arm**: a git ref plus a filter that says how mu
 
 | Filter        | What the arm holds                                                                                                                                                              |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `full`        | The generated root plugin, byte for byte: agents, hooks, scripts, settings and every skill                                                                                      |
+| `full`        | The generated root plugin, byte for byte: agents, hooks, scripts and every skill                                                                                                |
 | `domain-only` | The standalone category skills (`design`, `iteration`, `delivery`, `prompting`) in one plugin: no agents, hooks, settings or CLI, and no skill that needs the root              |
 | `minimal`     | No HolyAgent: a plugin folder with only a manifest, so a session loads no instructions. `claude plugin eval` runs a plugin, so the empty folder lets every arm run the same way |
 

@@ -125,15 +125,14 @@ const pluginManifest = ({ name, description }: Plugin): GeneratedFile => ({
 })
 
 /**
- * The root plugin's manifest, version file and settings, and the marketplace, which lists the root
- * plugin and then each category plugin, every one a sibling folder below {@link DIST_DIRECTORY}.
+ * The root plugin's manifest and version file, and the marketplace, which lists the root plugin and
+ * then each category plugin, every one a sibling folder below {@link DIST_DIRECTORY}.
  */
 const manifests = (categories: ReadonlyArray<Plugin>): ReadonlyArray<GeneratedFile> => {
   const plugins = [{ name: PLUGIN_NAME, description: DESCRIPTION }, ...categories]
   return [
     pluginManifest({ name: PLUGIN_NAME, description: DESCRIPTION }),
     { path: inPlugin(PLUGIN_VERSION_FILE), content: `${packageJson.version}\n` },
-    { path: inPlugin("settings.json"), content: jsonText({ agent: PLUGIN_NAME }) },
     {
       path: MARKETPLACE_PATH,
       content: jsonText({

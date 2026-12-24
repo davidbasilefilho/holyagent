@@ -40,7 +40,6 @@ describe("the arms of the generated plugin", () => {
     expect(new Set(kept.map((path) => path.split("/")[1]))).toEqual(skills)
     expect(kept.every((path) => path.startsWith("skills/"))).toBe(true)
     expect(paths(domain).some((path) => /^(agents|hooks|scripts)\//.test(path))).toBe(false)
-    expect(paths(domain)).not.toContain("settings.json")
     expect(SKILL_CATEGORIES.map(({ name }) => name)).toEqual(categories.map(({ name }) => name))
   })
 

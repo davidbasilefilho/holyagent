@@ -172,9 +172,9 @@ export const COMPACT_PERCENT = "97"
 
 /**
  * The root agent setup writes as the top-level `agent`, in the plugin-qualified form Claude Code
- * resolves (`plugin:agent`). The plugin's own `settings.json` still sets `agent: "holyagent"`, but
- * Claude Code deprecated a plugin setting the session's agent and prints a warning on every run, so
- * the user's own settings carry it instead.
+ * resolves (`plugin:agent`). The plugin does not set it: Claude Code deprecated a plugin that sets
+ * the session's agent and warns on every run. Until setup wrote this, the session-start hook sends
+ * the main thread to the root's file.
  */
 export const ROOT_AGENT = "holyagent:holyagent"
 

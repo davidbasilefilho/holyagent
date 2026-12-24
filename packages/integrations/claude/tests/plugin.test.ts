@@ -418,10 +418,10 @@ describe("manifests", () => {
       })
   })
 
-  test("the plugin keeps automatic root selection on hosts that still honor it", () => {
-    expect(JSON.parse(read("packages/integrations/claude/dist/holyagent/settings.json"))).toEqual({
-      agent: "holyagent",
-    })
+  test("no plugin sets the session's agent, which Claude Code is retiring: setup writes it for the user", () => {
+    expect(
+      generated.map(({ path }) => path).filter((path) => path.endsWith("settings.json")),
+    ).toEqual([])
   })
 })
 

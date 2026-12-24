@@ -63,7 +63,7 @@ These come from Claude Code's [hooks](https://code.claude.com/docs/en/hooks.md),
 
 **Workflows** depend on your plan and settings. `enableWorkflows: false`, `disableWorkflows: true` or `CLAUDE_CODE_DISABLE_WORKFLOWS=1` turns them off, and `plan` then recommends launching agents directly ([workflows](../reference/cache-and-workflows.md)). Only the `workflow` hook uses `onFailure: "block"`.
 
-**The agent setting.** The plugin still sets its own default agent, for hosts that read it. Claude Code is retiring that, so setup writes the agent to your settings where it is unset. You can also [start the root by name](claude-code.md#start-the-root-by-name).
+**The agent setting.** Setup writes the root agent to your settings where `agent` is unset. The plugin does not set it, because Claude Code is retiring that. You can also [start the root by name](claude-code.md#start-the-root-by-name).
 
 ## Native Windows
 

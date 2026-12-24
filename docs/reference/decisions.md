@@ -330,7 +330,9 @@ A tool with this many opinions has to let you test it where little can go wrong.
 
 ### Setup writes the root agent into your settings
 
-The plugin also names it, but Claude Code warns that this "will stop working in a future release" (2.1.345, on 2026-12-11). Setup writes `agent: "holyagent:holyagent"` where `agent` is unset, and never changes one you set. The plugin keeps its own key for installs that never ran setup.
+A plugin can name the session's agent too, and HolyAgent's did. Claude Code warns that this "will stop working in a future release", in each run without a key of your own and in `claude plugin list` even with one, so the plugin no longer does. Setup writes `agent: "holyagent:holyagent"` where `agent` is unset, and never changes one you set.
+
+A first session starts before setup wrote anything. It opens with Claude Code's own agent, and its first instruction from HolyAgent is to read the root's file whole, before any answer. Then it runs setup, and the next session opens with the root (measured on 2026-12-24 with Claude Code 2.1.358, by reading what the session sends to the model).
 
 ### A cloud session is set up by the environment's script
 
