@@ -146,28 +146,28 @@ The brief's own words win over this list. Unless the brief asks for it, and with
 
 ## Capture checklist
 
-`scripts/capture.mjs` in this skill's folder does the mechanical part with the project's own Playwright, on Bun and Node: it opens a page at a size, measures it, takes the capture, lays captures on a sheet, drags, and prints each finding once with the places that show it. Import it by its absolute path instead of writing those parts, so your script holds only the views and the actions; the example below is its whole interface, so do not open the file. Keep your script and its images in a scratch folder inside the project, since a sandbox often refuses writes anywhere else, and remove that folder before you finish. A finding can be intended, so judge it against the view. Where the project has no Playwright, work through the checklist with the browser tools you have.
+`scripts/capture.mjs` in this skill's folder does the mechanical part with the project's own Playwright, on Bun and Node: it takes a page at every size and condition it is judged by, measures it, lays the captures on sheets, drags, and prints each finding once with the places that show it. Import it by its absolute path instead of writing those parts, so your script holds only the views and the actions; the example below is its whole interface, so do not open the file. Keep your script and its images in a scratch folder inside the project, since a sandbox often refuses writes anywhere else, and remove that folder before you finish. A finding can be intended, so judge it against the view. Where the project has no Playwright, work through the checklist with the browser tools you have.
 
 ```js
 import { capture } from "<this skill's folder>/scripts/capture.mjs"
 import { chromium } from "playwright"
 const browser = await chromium.launch() // or the project's own launch helper
 const look = await capture({ browser, site: "out", folder: ".scratch/png" }) // or a server's address
-// A Playwright page after its entry; a last argument takes `settle: 120`, partway through it, and context options.
+await look.cover("/", "home") // every size and condition: writes home.png and home-more.png
+// Then your own states, on a Playwright page after its entry; a last argument takes `time` and context options.
 const page = await look.open("/", 375, 812)
-await look.measure(page, "home 375")
-await look.shot(page, "home-375")
 await look.step("move a task", async () => {
-  await look.drag(page, page.getByText("Write"), page.getByText("Noon")) // stops before the drop
+  const drop = await look.drag(page, page.getByText("Write"), page.getByText("Noon")) // by finger on a phone
   await look.shot(page, "home-drag")
-  await page.mouse.up()
+  await drop()
+  await look.measure(page, "home after the drop")
 })
-await look.sheet(["home-375", "home-drag"], "home") // writes home.png
+await look.sheet(["home-375", "home-drag"], "home-states") // `cover` took home-375
 await page.clock.install().then(() => page.clock.fastForward(25 * 60_000)) // a timer's end, never waited out
 await look.done() // prints the findings and closes the browser
 ```
 
-For a new page or a redesign, the first run covers the set below; for a local change, it covers the states and sizes the change can affect. Capture at phone, tablet and desktop widths. For each, capture light and dark, reduced motion on, and 200% text zoom; also a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action, a failed form submit, the unscrolled view at a desktop viewport of 1440 by 900, a frame partway through the entry transition of a load and, where the page has routes, one partway through a route change, the main view at desktop width with each side panel scrolled to its end, each popover, menu, sheet and dialog open, a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing. Add, at phone and at tablet width, the main task mid-gesture with the work object and its source both in view. Also capture a control at rest, hovered (where a pointer exists), selected, and selected while hovered with its tooltip showing, a few-state control before and after one press and, where an item has a dropdown menu, its context menu open at the pointer.
+For a new page or a redesign, the first run covers the set below; for a local change, it covers the states and sizes the change can affect. `look.cover` takes phone, tablet and desktop widths with those between and beyond them, light and dark, reduced motion on, 200% text size, the unscrolled view at a desktop viewport of 1440 by 900, a frame partway through the entry transition of a load, and the page late in the day and at night; it leaves out a condition that changes nothing, so no later pass goes back for one. Your script adds the states: a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action, a failed form submit, where the page has routes a frame partway through a route change, the main view at desktop width with each side panel scrolled to its end, each popover, menu, sheet and dialog open, a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing. Add, at phone and at tablet width, the main task mid-gesture with the work object and its source both in view. Also capture a control at rest, hovered (where a pointer exists), selected, and selected while hovered with its tooltip showing, a few-state control before and after one press and, where an item has a dropdown menu, its context menu open at the pointer.
 
 ## Text and consistency
 
