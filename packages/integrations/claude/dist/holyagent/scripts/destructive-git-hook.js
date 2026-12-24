@@ -11926,7 +11926,7 @@ import {
   writeFileSync as writeFileSync3
 } from "fs";
 import { basename as basename4, dirname as dirname13, join as join17 } from "path";
-var version = "0.5.1";
+var version = "0.6.0";
 
 import { existsSync as existsSync5 } from "fs";
 import { dirname as dirname11, isAbsolute as isAbsolute6, join as join14 } from "path";

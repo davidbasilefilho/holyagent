@@ -1,6 +1,6 @@
 {
   "name": "delivery",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Deliver a change: branch, commit, push and write the pull request (version-control), and take a finished change through its pull request, CI and review to a verified merge (babysit).",
   "skills": "./skills/",
   "interface": {

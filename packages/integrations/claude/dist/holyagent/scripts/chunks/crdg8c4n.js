@@ -22,7 +22,7 @@ import"./4f4q464j.js";
 import {
   CODEX_ASSET_VERSION,
   codexSkillFiles
-} from "./ww1by8x5.js";
+} from "./yb6bg18r.js";
 import {
   tryPromise,
   succeed3,
