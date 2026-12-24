@@ -1,6 +1,13 @@
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 
 import { fileExists } from "@holyagent/core/platform/index.ts"
+import {
+  cachePlace,
+  copyName,
+  installedCopy,
+  isCopyFolder,
+  pluginCopy,
+} from "@holyagent/core/setup/plugin-copy.ts"
 import {
   claimRulesDelivery,
   isSessionId,
@@ -9,16 +16,10 @@ import {
 import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect } from "effect"
 
-import {
-  compareVersions,
-  isVersion,
-  newestInstalledVersion,
-  versionChangeNotice,
-} from "../hooks/version-notice.ts"
+import { versionChangeNotice } from "../hooks/version-notice.ts"
 import { ROOT_CORE } from "../instructions/claude-5.6/root-core.ts"
 import type { Payload } from "./hook-payload.ts"
 import { bareContext, CLOUD_IDENTITY, ROOT_TAKEOVER } from "./sessioncontext.ts"
-import { BUNDLED_VERSION } from "./version.ts"
 
 /** The agent types of the root: the plugin's `agent` setting applied, with or without namespace. */
 export const ROOT_AGENTS: ReadonlySet<string | undefined> = new Set([
@@ -76,28 +77,30 @@ const reply = (event: string, additionalContext: string): string =>
   `${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext } })}\n`
 
 /**
- * The line that tells a session its plugin was updated since it started, or undefined: the newest
- * version folder beside the running plugin folder in the plugin cache is newer than the version the
- * session started with (the one `session-start` recorded, else the version of this script, which
- * the host loaded when the session's process began), and this session has not been told of that
- * version yet. It claims one marker per session and version, through the same exclusive create as
- * the rules, so a version is announced once, even when prompts race. One directory read and two
- * small marker reads; no network and no git. Every failure reads as nothing to say.
+ * The line that tells a session its plugin was updated since it started, or undefined: the copy of
+ * the plugin that is installed now (see {@link installedCopy}) is another one than the copy the
+ * session started with (the folder `session-start` recorded, else the running one), and this
+ * session has not been told of it yet. Two builds of one version are two copies, so the folders
+ * compare and not the versions. It claims one marker per session and copy, through the same
+ * exclusive create as the rules, so an update is announced once, even when prompts race. A few
+ * small reads; no network and no git. Every failure reads as nothing to say.
  */
 export const versionNoticeFor = (
   sessionId: string,
   env: Readonly<Record<string, string | undefined>>,
 ): Effect.Effect<string | undefined> =>
   Effect.gen(function* () {
-    const installed = yield* newestInstalledVersion(env.CLAUDE_PLUGIN_ROOT)
-    if (installed === undefined) return undefined
+    const root = env.CLAUDE_PLUGIN_ROOT
+    const running = cachePlace(root)
+    const installed = yield* installedCopy(root)
+    if (root === undefined || running === undefined || installed === undefined) return undefined
     const recorded = yield* readStartedVersion(sessionId)
-    const started = isVersion(recorded) ? recorded : BUNDLED_VERSION
-    if (compareVersions(installed, started) <= 0) return undefined
-    const first = yield* claimRulesDelivery(`${sessionId}.update-${installed}`)
-    return first
-      ? `holyagent: ${versionChangeNotice(started, installed)} Tell the user this in one sentence.`
-      : undefined
+    const started = recorded !== undefined && isCopyFolder(recorded) ? recorded : running.folder
+    if (installed.folder === started) return undefined
+    const first = yield* claimRulesDelivery(`${sessionId}.update-${installed.folder}`)
+    if (!first) return undefined
+    const old = yield* pluginCopy(dirname(root), started)
+    return `holyagent: ${versionChangeNotice(copyName(old), copyName(installed))} Tell the user this in one sentence.`
   }).pipe(Effect.orElseSucceed(() => undefined))
 
 /**
@@ -105,10 +108,10 @@ export const versionNoticeFor = (
  * not the root and has not been given the rules (UserPromptSubmit, or PreToolUse in a claude.ai
  * cloud session), the core root rules as context, once per session; on a UserPromptSubmit of any
  * main thread, the root included, one line when the plugin was updated since the session started,
- * once per newer version (see {@link versionNoticeFor}); the empty text, which says nothing, for
- * later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session
- * id and a root whose version did not change. Both the CLI's `hook root-rules` and the plugin's
- * small entry (`cloud-gate.ts`) answer through here, so they cannot differ.
+ * once per update (see {@link versionNoticeFor}); the empty text, which says nothing, for later
+ * events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id and
+ * a root whose plugin did not change. Both the CLI's `hook root-rules` and the plugin's small entry
+ * (`cloud-gate.ts`) answer through here, so they cannot differ.
  */
 export const rootRulesReply = (
   payload: typeof Payload.Type,

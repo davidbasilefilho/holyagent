@@ -12,6 +12,7 @@ import { version } from "../../../../package.json" with { type: "json" }
 import { CLOUD_FILE, inCloud, userTelemetryFolder } from "./cloud.ts"
 import {
   boundedLine,
+  bunRuns,
   Cron,
   cronFor,
   FOREIGN_HOME,
@@ -116,6 +117,12 @@ const Registered = Schema.Struct({
    * find.
    */
   cli: Schema.optionalKey(Schema.String),
+  /**
+   * The Bun the scheduler starts the job with: `Bun.cron` writes the absolute path of the one that
+   * registers it, which names a version's folder where a version manager installed it. A record
+   * from before 0.5.1 has none.
+   */
+  bun: Schema.optionalKey(Schema.String),
 })
 
 /** What setup registered: see {@link SCHEDULE_FILE}. */
@@ -135,7 +142,7 @@ const readRegistered = (folder: string): Effect.Effect<Registered | undefined> =
   )
 
 const sameRegistration = (left: Registered, right: Registered): boolean =>
-  left.minutes === right.minutes && left.cron === right.cron
+  left.minutes === right.minutes && left.cron === right.cron && bunRuns(left.bun)
 
 const launcherText = (folder: string) =>
   Effect.try(() => readFileSync(join(folder, LAUNCHER_FILE), "utf8")).pipe(
@@ -343,6 +350,7 @@ const reconcile = (env: Env, options: ReconcileOptions): Effect.Effect<ScheduleO
       minutes,
       cron: pattern,
       ...(cli === undefined ? {} : { cli }),
+      bun: process.execPath,
     }
     if (
       registered !== undefined &&
@@ -352,7 +360,12 @@ const reconcile = (env: Env, options: ReconcileOptions): Effect.Effect<ScheduleO
       if (options.dryRun !== true) {
         // The scheduler's entry does not hold the CLI, so a different one only changes the record.
         // A job that is current still has its folder and files tightened if they were left open.
-        if (registered.cli !== next.cli) yield* saveRegistered(folder, next)
+        // The Bun the entry names stays the recorded one, since nothing was registered.
+        if (registered.cli !== next.cli)
+          yield* saveRegistered(folder, {
+            ...next,
+            ...(registered.bun === undefined ? {} : { bun: registered.bun }),
+          })
         else yield* secureFolder(folder)
       }
       return { kind: "current", minutes } as const
@@ -406,14 +419,14 @@ const noticeFor = (folder: string, env: Env, outcome: ScheduleOutcome): Effect.E
  * of telemetry, and its period is `telemetry.syncInterval`. A wanted job is registered with
  * `Bun.cron` (crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows; nothing
  * is written for them by hand) to run the launcher in the user-level telemetry folder, and again
- * when the period, the folders it saw or the launcher change, which a registration under the same
- * title replaces in place. A registration also saves the CLI that ran it beside the launcher, which
- * the launcher uses when it finds no installed one. A job that is no longer wanted, or `undo`, is
- * taken away with `Bun.cron.remove` together with the launcher and the record of it. In a cloud
- * container (see {@link inCloud}) no job is registered, since nothing there runs a scheduler: setup
- * starts the launcher as a loop instead. A missing `Bun.cron` and a home that is not the account's
- * own are `refused`, any other failure is `failed` and leaves a line for the next session start and
- * `telemetry` to show; nothing here fails the caller.
+ * when the period or the launcher changes or the Bun it was registered with is gone, which a
+ * registration under the same title replaces in place. A registration also saves the CLI that ran
+ * it beside the launcher, which the launcher uses when it finds no installed one. A job that is no
+ * longer wanted, or `undo`, is taken away with `Bun.cron.remove` together with the launcher and the
+ * record of it. In a cloud container (see {@link inCloud}) no job is registered, since nothing there
+ * runs a scheduler: setup starts the launcher as a loop instead. A missing `Bun.cron` and a home
+ * that is not the account's own are `refused`, any other failure is `failed` and leaves a line for
+ * the next session start and `telemetry` to show; nothing here fails the caller.
  */
 export const reconcileSchedule = (
   env: Env,
@@ -454,5 +467,8 @@ export const describeSchedule = (env: Env): Effect.Effect<string> =>
         : failure.startsWith(LAUNCHER_REFUSED)
           ? `; ${failure}`
           : `; the last registration failed: ${failure}`
-    return `job ${SCHEDULE_TITLE} every ${registered.minutes} minutes (${registered.cron})${stale}${refused}`
+    const gone = bunRuns(registered.bun)
+      ? ""
+      : "; the Bun it was registered with is gone, so it does not run until the next session start registers it again"
+    return `job ${SCHEDULE_TITLE} every ${registered.minutes} minutes (${registered.cron})${stale}${gone}${refused}`
   })

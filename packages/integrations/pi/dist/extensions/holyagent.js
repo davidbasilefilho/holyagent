@@ -40246,8 +40246,8 @@ import { stat as stat9 } from "node:fs/promises";
 init_dist();
 var hasStateFolder = (directory) => io(directory, () => stat9(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
-import { readdir as readdir12, readFile as readFile10 } from "node:fs/promises";
-import { basename as basename10, dirname as dirname17, join as join42 } from "node:path";
+import { readFile as readFile10 } from "node:fs/promises";
+import { join as join42 } from "node:path";
 init_dist();
 var VERSION3 = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 var LONGEST_VERSION = 64;
@@ -40418,7 +40418,7 @@ var checkModelCatalog = (config, catalog, provider) => {
 var validateModelCatalog = (run, config) => listModelCatalog(run).pipe(flatMap2((catalog) => checkModelCatalog(config, catalog)));
 
 init_dist();
-import { basename as basename11, dirname as dirname18, isAbsolute as isAbsolute13, join as join43, relative as relative7, resolve as resolve15, sep as sep7 } from "node:path";
+import { basename as basename10, dirname as dirname17, isAbsolute as isAbsolute13, join as join43, relative as relative7, resolve as resolve15, sep as sep7 } from "node:path";
 var APPLY_PATCH_DESCRIPTION = `Edit files with a patch. Put the whole patch in \`input\`:
 
 *** Begin Patch
@@ -40651,7 +40651,7 @@ var applyPatch = (text, cwd, fs) => gen2(function* () {
   const locate = (path) => lexical(path).pipe(flatMap2(fs.real), flatMap2((real) => inside(path, real)));
   const locateEntry = (path) => gen2(function* () {
     const file = yield* lexical(path);
-    const entry = yield* fs.real(dirname18(file)).pipe(flatMap2((folder) => inside(path, join43(folder, basename11(file)))));
+    const entry = yield* fs.real(dirname17(file)).pipe(flatMap2((folder) => inside(path, join43(folder, basename10(file)))));
     return (yield* fs.kind(entry)) === "link" ? entry : yield* locate(path);
   });
   const planned = new Map;
@@ -41990,7 +41990,7 @@ var createBash = (pi, host) => {
 };
 
 import { chmod as chmod2, lstat as lstat10, readlink, realpath as realpath8, symlink } from "node:fs/promises";
-import { basename as basename12, dirname as dirname19, join as join44, resolve as resolve16 } from "node:path";
+import { basename as basename11, dirname as dirname18, join as join44, resolve as resolve16 } from "node:path";
 init_dist();
 import { Type } from "typebox";
 
@@ -42038,11 +42038,11 @@ var linkTarget = (path) => tryPromise2({ try: () => readlink(path), catch: fileF
 var realPath2 = (path) => suspend2(() => {
   let followed = 0;
   const resolveLinks = (current) => tryPromise2({ try: () => realpath8(current), catch: fileFailure(current) }).pipe(catch_2((error) => isMissing2(error) ? linkTarget(current).pipe(matchEffect3({
-    onFailure: (failure) => isNoLink(failure) ? resolveLinks(dirname19(current)).pipe(map5((parent) => join44(parent, basename12(current)))) : fail5(failure),
+    onFailure: (failure) => isNoLink(failure) ? resolveLinks(dirname18(current)).pipe(map5((parent) => join44(parent, basename11(current)))) : fail5(failure),
     onSuccess: (target) => ++followed > MAX_LINKS ? fail5(new PatchFileError({
       path,
       reason: `ELOOP: too many levels of symbolic links, resolving ${path}`
-    })) : resolveLinks(dirname19(current)).pipe(flatMap2((parent) => resolveLinks(resolve16(parent, target))))
+    })) : resolveLinks(dirname18(current)).pipe(flatMap2((parent) => resolveLinks(resolve16(parent, target))))
   })) : fail5(error)));
   return resolveLinks(path);
 });
@@ -43471,7 +43471,7 @@ var skillFileState = (text, rendered) => {
 
 init_dist();
 import { lstat as lstat11, realpath as realpath9, rm as rm15, rmdir as rmdir3 } from "node:fs/promises";
-import { basename as basename13, dirname as dirname20, isAbsolute as isAbsolute14, join as join45, relative as relative8 } from "node:path";
+import { basename as basename12, dirname as dirname19, isAbsolute as isAbsolute14, join as join45, relative as relative8 } from "node:path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
   { harness: "agents", folder: ".agents/skills" }
@@ -43481,8 +43481,8 @@ var EXCLUDE_ENTRIES = SKILL_TARGETS.map(({ folder }) => `/${folder}/${skillName(
 var harnessOf = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
 var realPathOf = (path) => io(path, () => realpath9(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat11(path)).pipe(as2(undefined), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
-  const parent = dirname20(path);
-  return parent === path ? succeed6(path) : realPathOf(parent).pipe(map5((real) => real === undefined ? undefined : join45(real, basename13(path))));
+  const parent = dirname19(path);
+  return parent === path ? succeed6(path) : realPathOf(parent).pipe(map5((real) => real === undefined ? undefined : join45(real, basename12(path))));
 }))));
 var under = (base, real) => {
   if (real === undefined)
@@ -43541,7 +43541,7 @@ var removeSkills = (root, record, force) => gen2(function* () {
     }
     const path = join45(root, file.path);
     yield* io(path, () => rm15(path, { force: true }));
-    yield* io(dirname20(path), () => rmdir3(dirname20(path))).pipe(ignore2);
+    yield* io(dirname19(path), () => rmdir3(dirname19(path))).pipe(ignore2);
     removed.push(file.path);
   }
   return { removed, kept };

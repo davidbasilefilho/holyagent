@@ -4,6 +4,7 @@ import { chmod, mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
 import { setupNotice } from "@holyagent/core/setup/check.ts"
+import { PLUGIN_VERSION_FILE } from "@holyagent/core/setup/plugin-copy.ts"
 import { recordCompactionAnswer, recordGitAnswer } from "@holyagent/core/setup/record.ts"
 import { CLOUD_SETUP_COMMAND, cloudSetupLine } from "@holyagent/core/setup/settings.ts"
 import { Effect } from "effect"
@@ -620,11 +621,8 @@ describe("hook session-start with the setup check", () => {
       /** A plugin folder of Claude Code's cache, as the hook's CLAUDE_PLUGIN_ROOT names it. */
       const pluginFolder = async (version: string) => {
         const folder = join(home, "plugin", version)
-        await mkdir(join(folder, ".claude-plugin"), { recursive: true })
-        await writeFile(
-          join(folder, ".claude-plugin", "plugin.json"),
-          JSON.stringify({ name: "holyagent", version }),
-        )
+        await mkdir(join(folder, "scripts"), { recursive: true })
+        await writeFile(join(folder, PLUGIN_VERSION_FILE), `${version}\n`)
         return folder
       }
       /** A cloud container that ran the dev channel's setup line: its settings, run and channel. */

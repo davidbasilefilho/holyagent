@@ -3,6 +3,7 @@ import { mkdir, rm } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { setupNotice } from "@holyagent/core/setup/check.ts"
+import { PLUGIN_VERSION_FILE } from "@holyagent/core/setup/plugin-copy.ts"
 import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
@@ -356,11 +357,8 @@ describe("holyagent doctor in a cloud session on a release channel", () => {
   describe("the plugin check", () => {
     const plugin = async (version: string) => {
       const folder = join(home, "plugin", version)
-      await mkdir(join(folder, ".claude-plugin"), { recursive: true })
-      await Bun.write(
-        join(folder, ".claude-plugin", "plugin.json"),
-        JSON.stringify({ name: "holyagent", version }),
-      )
+      await mkdir(join(folder, "scripts"), { recursive: true })
+      await Bun.write(join(folder, PLUGIN_VERSION_FILE), `${version}\n`)
       return folder
     }
     const ranOn = async (channel: string, version: string) => {

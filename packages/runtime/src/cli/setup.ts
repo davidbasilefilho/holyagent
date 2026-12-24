@@ -33,6 +33,7 @@ import {
   verifyPiAgentDirectory,
 } from "@holyagent/core/setup/pi-check.ts"
 import { resolveT3PiProfile, withT3PiProfile } from "@holyagent/core/setup/pi-host.ts"
+import { channelLine, pluginChannel } from "@holyagent/core/setup/plugin-channel.ts"
 import { COMPACTION_ANSWERS, GIT_ANSWERS } from "@holyagent/core/setup/record.ts"
 import { fail, hint, pass, type Report } from "@holyagent/core/setup/report.ts"
 import {
@@ -78,6 +79,7 @@ import { type Harness, harnessOf } from "../telemetry/folder.ts"
 import { savedRemoteProblem } from "../telemetry/remote.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
+import { claudeRootOf } from "./plugin-root.ts"
 import { clearSwitch, writeSwitchOff } from "./settings.ts"
 import { channelStep } from "./setup-channel.ts"
 import {
@@ -1369,6 +1371,7 @@ export const SETUP_COMMANDS = [
       "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is true; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
       "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
       "a `FAIL effort:` line names where CLAUDE_CODE_EFFORT_LEVEL is set (the environment, or the env of the user, project or local settings of the folder), because it overrides the effort of every specialist, which the routes set; --fix leaves it for you to unset",
+      "a `plugin update:` line compares the commit of the installed Claude Code plugin with the branch or tag its marketplace follows, asked of its repository with git (when it does not answer within 10 seconds, with the copy fetched last): `ok` when they match, or a `~` line with the commands that update it, which fails nothing; it is absent for a plugin that Claude Code did not install from a Git marketplace",
       "with the council on (council.enable in your own config) there is one `council <integration>` line for each configured member: `ok` with the roles it may take, or a `~` line with why it is skipped (it is the root's integration, switched off or not logged in), which fails nothing",
       "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation",
     ],
@@ -1402,6 +1405,11 @@ export const SETUP_COMMANDS = [
             : undefined
         const pluginLine =
           plugin === undefined ? [] : [(plugin.ok ? pass : fail)("plugin", plugin.text)]
+        // Where the plugin's channel is now, which Claude Code never says. Updating is the person's
+        // to do, so the line is a hint and `--fix` leaves it.
+        const channel = t3Workflow
+          ? undefined
+          : yield* pluginChannel(env, { cwd, root: yield* claudeRootOf({ env }), ask: true })
         // The finding is the person's to fix, so `--fix` leaves it and the line stays.
         const effort = t3Workflow ? undefined : yield* effortOverride(env, cwd)
         const effortLine = effort === undefined ? [] : [fail("effort", effort)]
@@ -1417,6 +1425,7 @@ export const SETUP_COMMANDS = [
             ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
             ...report.lines,
             ...pluginLine,
+            ...(channel === undefined ? [] : [channelLine(channel)]),
             ...effortLine,
             ...councilLines,
           ],

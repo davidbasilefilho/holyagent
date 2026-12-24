@@ -186,6 +186,28 @@ describe("the launcher the scheduled job runs", () => {
     expect((await launches()).map(({ script }) => script)).toEqual([release])
   })
 
+  test("starts a copy whose folder is named for a commit, by the version in its own file", async () => {
+    await claude("0.5.0")
+    const dev = await claude("dea61617f012")
+    await writeFile(join(dirname(dev), "version.txt"), "0.5.1\n", FILE)
+    await scheduled()
+    expect((await launches()).map(({ script }) => script)).toEqual([dev])
+  })
+
+  test("starts the copy that is installed, not one an update or a change of channel replaced", async () => {
+    const replaced = await claude("0.6.0")
+    await writeFile(join(dirname(dirname(replaced)), ".orphaned_at"), "1", FILE)
+    const stable = await claude("a1b2c3d4e5f6")
+    await writeFile(join(dirname(stable), "version.txt"), "0.5.1\n", FILE)
+    await scheduled()
+    expect((await launches()).map(({ script }) => script)).toEqual([stable])
+    // With nothing else installed, the replaced copy still syncs.
+    await rm(dirname(dirname(stable)), { recursive: true })
+    await rm(log())
+    await scheduled()
+    expect((await launches()).map(({ script }) => script)).toEqual([replaced])
+  })
+
   test("takes the newest across Claude Code's plugin cache, Pi's npm folder and the global Bun install", async () => {
     await claude("0.10.0")
     const pi = await npm("pi", "0.10.1")

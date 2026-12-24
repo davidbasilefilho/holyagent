@@ -337,18 +337,19 @@ const adoptSoon = (folder: string, context: RunContext, script: string) =>
   )
 
 /**
- * Registers the machine's background sync job after an upgrade, from the run that may start
- * background work (see {@link startsBackground}), so that a machine with `telemetry.autosync` on
- * keeps syncing without a setup run: versions before the job started the sync from the session.
- * Small file reads decide, none of which starts a process: some integration has the sync on, this
- * is not a cloud container (its loop is started by setup), the job is not registered yet or has
- * another period than `telemetry.syncInterval`, and the runtime has `Bun.cron` for this home (see
- * `cronFor`, whose guard keeps a sandbox, a test or a `HOLYAGENT_HOME` from registering an entry
- * for the account). Then `telemetry register` runs in a process of its own, as {@link syncSoon}
- * starts the sync, so the session never waits for the scheduler; one start per period is claimed
- * with {@link claimStart}. That process leaves a failure as one line (see `NOTICE_FILE`) and exits
- * quietly. No environment variable of the session reaches what the job runs: the job looks for a
- * CLI only in the account's standard folders.
+ * Registers the machine's background sync job after an upgrade of HolyAgent or of Bun, from the run
+ * that may start background work (see {@link startsBackground}), so that a machine with
+ * `telemetry.autosync` on keeps syncing without a setup run: versions before the job started the
+ * sync from the session. Small file reads decide, none of which starts a process: some integration
+ * has the sync on, this is not a cloud container (its loop is started by setup), the job is not
+ * registered yet, has another period than `telemetry.syncInterval` or was registered with a Bun
+ * that is gone, and the runtime has `Bun.cron` for this home (see `cronFor`, whose guard keeps a
+ * sandbox, a test or a `HOLYAGENT_HOME` from registering an entry for the account). Then `telemetry
+ * register` runs in a process of its own, as {@link syncSoon} starts the sync, so the session never
+ * waits for the scheduler; one start per period is claimed with {@link claimStart}. That process
+ * leaves a failure as one line (see `NOTICE_FILE`) and exits quietly. No environment variable of
+ * the session reaches what the job runs: the job looks for a CLI only in the account's standard
+ * folders.
  */
 const registerSoon = (context: RunContext, script: string) =>
   Effect.gen(function* () {

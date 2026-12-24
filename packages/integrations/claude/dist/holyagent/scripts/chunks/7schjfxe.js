@@ -167,7 +167,7 @@ var adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap((url) 
 
 import {
   appendFileSync,
-  existsSync as existsSync2,
+  existsSync as existsSync3,
   mkdirSync as mkdirSync2,
   readdirSync as readdirSync2,
   renameSync,
@@ -304,6 +304,7 @@ var errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
 import {
   closeSync,
   constants,
+  existsSync as existsSync2,
   fchmodSync,
   fstatSync,
   lstatSync,
@@ -398,9 +399,11 @@ var cronFor = (env) => gen(function* () {
     return { refused: FOREIGN_HOME };
   return { cron: liveCron };
 });
+var bunRuns = (bun) => typeof bun === "string" && existsSync2(bun);
 var registeredMinutes = (folder) => try_(() => JSON.parse(readFileSync2(join3(folder, SCHEDULE_FILE2), "utf8"))).pipe(map3((saved) => {
   const minutes = typeof saved === "object" && saved !== null && "minutes" in saved ? saved.minutes : undefined;
-  return typeof minutes === "number" ? minutes : undefined;
+  const bun = typeof saved === "object" && saved !== null && "bun" in saved && saved.bun;
+  return typeof minutes === "number" && bunRuns(bun) ? minutes : undefined;
 }), orElseSucceed(() => {
   return;
 }));
@@ -434,13 +437,13 @@ var commandName = (argv, commands) => {
 };
 var day = (at) => at.slice(0, 10);
 var claimStart = (marker, intervalMs) => try_(() => {
-  if (existsSync2(marker)) {
+  if (existsSync3(marker)) {
     if (Date.now() - statSync(marker).mtimeMs < intervalMs)
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync(marker, stale);
     const fresh = Date.now() - statSync(stale).mtimeMs < intervalMs;
-    if (fresh && !existsSync2(marker))
+    if (fresh && !existsSync3(marker))
       renameSync(stale, marker);
     else
       rmSync2(stale, { force: true });
@@ -466,7 +469,7 @@ var recordRun = (context) => {
     return ensureMachineId2(local).pipe(flatMap((machine) => write(context, local, machine)), ignore);
   const script = context.script ?? mainScript();
   const folder = telemetryFolder(context.harness, context.env, script);
-  if (existsSync2(join4(folder, OFF_FILE)))
+  if (existsSync3(join4(folder, OFF_FILE)))
     return void_;
   return telemetryFlags2(context.env, context.harness).pipe(flatMap(({ enable, autosync }) => enable ? append(context, folder, script, autosync) : void_));
 };
@@ -565,4 +568,4 @@ var hasUnsent = (folder, directory, own) => gen(function* () {
 var endsTurn = ({ harness, command }) => harness === "claude" ? command === STOP_HOOK : harness === "codex" && command !== SYNC_COMMAND;
 var cloudSync = (context, folder, script, directory, own) => endsTurn(context) && inCloud(context.env) ? hasRemote(folder, context.env).pipe(flatMap((somewhere) => somewhere ? hasUnsent(folder, directory, own) : succeed3(false)), flatMap((unsent) => unsent ? syncSoon(folder, context, script) : void_)) : void_;
 
-export { remoteProblem, savedRemoteProblem, githubRepository, readSharedRemote, writeSharedRemote, clearSharedRemote, hasOrigin, adoptableRemote, userTelemetryFolder, CLOUD_FILE, inCloud, SCHEDULE_TITLE2, SCHEDULE_FILE2, NOTICE_FILE, LAUNCHER_REFUSED, Cron2, FOREIGN_HOME, ownsHome, OWNER_ONLY, secureFolder, boundedLine, cronFor, registrationFailure, optedOut, SYNCED_FILE, SENT_FILE, commandName, recordRun };
+export { remoteProblem, savedRemoteProblem, githubRepository, readSharedRemote, writeSharedRemote, clearSharedRemote, hasOrigin, adoptableRemote, userTelemetryFolder, CLOUD_FILE, inCloud, SCHEDULE_TITLE2, SCHEDULE_FILE2, NOTICE_FILE, LAUNCHER_REFUSED, Cron2, FOREIGN_HOME, ownsHome, OWNER_ONLY, secureFolder, boundedLine, cronFor, bunRuns, registrationFailure, optedOut, SYNCED_FILE, SENT_FILE, commandName, recordRun };

@@ -194,21 +194,48 @@ const saved = (who: Account, refused: string[]): unknown => {
   }
 }
 
-// Every installed copy of the HolyAgent CLI with its version: one for each version of the holyagent
-// plugin of the holyagent marketplace in Claude Code's plugin cache, and the npm package as Pi and
-// `bun add -g` install it, each in the account's standard folder and nowhere else (no environment
-// variable and no saved path names a place to look). A copy that is not the account's alone (see
-// `cliFlaw`) is passed over.
+// The version of a copy in Claude Code's plugin cache: what its scripts/version.txt says, else its
+// folder's name, which is the version for a copy from before 0.5.1 and a commit for a later one.
+const pluginVersion = (folder: string) => {
+  try {
+    return readFileSync(join(folder, "scripts", "version.txt"), "utf8").trim()
+  } catch {
+    return basename(folder)
+  }
+}
+
+// When a folder was last changed, which orders two copies of one version.
+const changed = (folder: string) => {
+  try {
+    return statSync(folder).mtimeMs
+  } catch {
+    return 0
+  }
+}
+
+// Every installed copy of the HolyAgent CLI: the copies of the holyagent plugin of the holyagent
+// marketplace in Claude Code's plugin cache, and the npm package as Pi and `bun add -g` install it,
+// each in the account's standard folder and nowhere else (no environment variable and no saved path
+// names a place to look). A copy that is not the account's alone (see `cliFlaw`) is passed over.
+// `replaced` is a plugin copy that Claude Code marked after an update or an uninstall: it runs only
+// when nothing else is installed.
 const installed = (who: Account, refused: string[]) => {
   const { home } = who
-  const found: Array<{ version: string; script: string }> = []
+  const found: Array<{ version: string; script: string; at: number; replaced: boolean }> = []
   try {
     const cache = join(home, ".claude", "plugins", "cache")
     for (const script of new Bun.Glob("holyagent/holyagent/*/scripts/holyagent-cli.js").scanSync({
       cwd: cache,
       absolute: true,
-    }))
-      found.push({ version: basename(dirname(dirname(script))), script })
+    })) {
+      const folder = dirname(dirname(script))
+      found.push({
+        version: pluginVersion(folder),
+        script,
+        at: changed(folder),
+        replaced: existsSync(join(folder, ".orphaned_at")),
+      })
+    }
   } catch {}
   for (const folder of [
     join(home, ".pi", "agent", "npm", "node_modules", "holyagent"),
@@ -217,15 +244,27 @@ const installed = (who: Account, refused: string[]) => {
     try {
       const { name, version } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"))
       if (name === "holyagent")
-        found.push({ version, script: join(folder, "scripts", "holyagent-cli.js") })
+        found.push({
+          version,
+          script: join(folder, "scripts", "holyagent-cli.js"),
+          at: changed(folder),
+          replaced: false,
+        })
     } catch {}
   }
-  return found.filter(
-    ({ version, script }) =>
-      VERSION.test(version) &&
-      existsSync(script) &&
-      allow(refused, `the installed CLI ${version}`, cliFlaw(script, who)),
-  )
+  return found
+    .filter(
+      ({ version, script }) =>
+        VERSION.test(version) &&
+        existsSync(script) &&
+        allow(refused, `the installed CLI ${version}`, cliFlaw(script, who)),
+    )
+    .toSorted(
+      (a, b) =>
+        Number(a.replaced) - Number(b.replaced) ||
+        Bun.semver.order(b.version, a.version) ||
+        b.at - a.at,
+    )
 }
 
 // Writes a file whole under a new temporary name and puts it in place in one step, so a link at the
@@ -306,10 +345,7 @@ export const sync = async (who: Account | undefined, fallback?: string) => {
   if (!allow(refused, "the launcher", flaw(import.meta.path, who.privateGid)))
     return report(refused)
   const cli = saved(who, refused)
-  const newest = installed(who, refused).toSorted((a, b) =>
-    Bun.semver.order(b.version, a.version),
-  )[0]
-  let script = newest?.script
+  let script = installed(who, refused)[0]?.script
   if (script === undefined)
     for (const [subject, path] of [
       ["the CLI of the loop", fallback],

@@ -296,7 +296,7 @@ export const scheduleLines = (outcome: ScheduleOutcome, dryRun: boolean): Readon
         added(
           outcome.previous === undefined
             ? `telemetry: ${did("registered", "register")} the background sync job with Bun.cron, ${every(outcome.minutes)} (cron ${outcome.pattern})`
-            : `telemetry: ${did("registered", "register")} the background sync job again with Bun.cron, ${every(outcome.minutes)} instead of ${every(outcome.previous)} (cron ${outcome.pattern})`,
+            : `telemetry: ${did("registered", "register")} the background sync job again with Bun.cron, ${every(outcome.minutes)}${outcome.previous === outcome.minutes ? "" : ` instead of ${every(outcome.previous)}`} (cron ${outcome.pattern})`,
         ),
       ]
     case "removed":

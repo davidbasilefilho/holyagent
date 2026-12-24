@@ -5,6 +5,7 @@ import { resolve } from "node:path"
 import { UnknownRecord } from "@holyagent/core/domain/errors.ts"
 import { type AgentHost, type HostWords, wordsFor } from "@holyagent/core/domain/host.ts"
 import { AssignmentId, IntentId } from "@holyagent/core/domain/ids.ts"
+import { mainScript } from "@holyagent/core/platform/index.ts"
 import { withAnswers } from "@holyagent/core/state/answers.ts"
 import { StateIo } from "@holyagent/core/state/errors.ts"
 import { stateDirectory } from "@holyagent/core/state/layout.ts"
@@ -35,7 +36,7 @@ import {
   Verbatim,
   WithTrailer,
 } from "./types.ts"
-import { cliVersion } from "./version.ts"
+import { cliVersion, shownVersion } from "./version.ts"
 
 /** What one run prints and the exit code it ends with. */
 export interface Result {
@@ -447,7 +448,7 @@ const execute = (
           message: "The version flag takes no arguments",
           hint: "Run holyagent-cli --version.",
         })
-      const version = yield* cliVersion(host.packageManifest)
+      const version = shownVersion(yield* cliVersion(host.packageManifest), mainScript())
       return surface === "agent"
         ? toon({ version })
         : { stdout: `${version}\n`, stderr: "", code: 0 }
