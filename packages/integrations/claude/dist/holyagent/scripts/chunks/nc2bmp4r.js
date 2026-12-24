@@ -86,7 +86,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./txpvdeem.js";
+} from "./vxs53gdn.js";
 import"./00xs4vb9.js";
 import {
   inCloudSession,
@@ -182,11 +182,11 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./anc0nsvk.js";
+} from "./wn5ej8fe.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
-} from "./8r3qt5rq.js";
+} from "./t64kzhtg.js";
 import"./2wxpndqt.js";
 import"./whv46gs5.js";
 import {

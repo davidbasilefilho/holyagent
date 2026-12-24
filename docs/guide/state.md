@@ -101,12 +101,14 @@ Over JSON, pass the step as `--input '<json>'` or on standard input. The agent C
 
 ## Carrying the state branch
 
-In `branch` mode every change is committed on the state branch. `holyagent-cli state sync` carries that branch to and from `origin`:
+In `branch` mode every change is committed on the state branch. That puts nothing on the remote yet, so a session records its work whatever branches it may push. `holyagent-cli state sync` carries that branch to and from `origin`:
 
 1. It commits any pending records, and stops if the state worktree has other uncommitted changes.
 2. It fetches `origin/<state branch>`. A clone that has no state branch yet makes its worktree from the remote one (`how: checkout`).
 3. If the remote is ahead, it fast-forwards. If both moved, it merges (`how: merge`).
 4. It pushes what the remote lacks, with a plain `git push`. It never forces, and no repository hook runs.
+
+Choosing `branch` in your own repository is your yes to that push, for every session and for this branch alone. A cloud session that may push one work branch pushes the state branch too, because its records would otherwise be lost with the container.
 
 | What went wrong                                         | What happens                                                                                                                            |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |

@@ -31,12 +31,12 @@ settle_holyagent() {
   chmod +x "$HOME/.bun/bin/ctx7"
   if [ "${FIXTURE_ROOT_AGENT:-holyagent}" = none ]; then
     cat > .claude/settings.local.json <<'JSON'
-{"attribution":{"commit":"","pr":"","sessionUrl":false},"subagentPromptCacheTtl":"1h","autoCompactWindow":400000,"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"97"},"modelSettings":{"claude-opus-5-5":{"effortLevel":"high"},"claude-fable-5-2":{"effortLevel":"high"},"claude-sonnet-5-5":{"effortLevel":"xhigh"}}}
+{"attribution":{"commit":"","pr":"","sessionUrl":false},"subagentPromptCacheTtl":"1h","autoCompactWindow":400000,"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"97"},"modelSettings":{"claude-opus-5-6":{"effortLevel":"high"},"claude-opus-5-5":{"effortLevel":"high"},"claude-fable-5-2":{"effortLevel":"high"},"claude-sonnet-5-6":{"effortLevel":"xhigh"},"claude-sonnet-5-5":{"effortLevel":"xhigh"}}}
 JSON
     return
   fi
   cat > .claude/settings.local.json <<'JSON'
-{"attribution":{"commit":"","pr":"","sessionUrl":false},"agent":"holyagent:holyagent","subagentPromptCacheTtl":"1h","autoCompactWindow":400000,"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"97"},"modelSettings":{"claude-opus-5-5":{"effortLevel":"high"},"claude-fable-5-2":{"effortLevel":"high"},"claude-sonnet-5-5":{"effortLevel":"xhigh"}},"extraKnownMarketplaces":{"holyagent":{"source":{"source":"github","repo":"davidbasilefilho/holyagent"}}},"enabledPlugins":{"holyagent@holyagent":true}}
+{"attribution":{"commit":"","pr":"","sessionUrl":false},"agent":"holyagent:holyagent","subagentPromptCacheTtl":"1h","autoCompactWindow":400000,"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"97"},"modelSettings":{"claude-opus-5-6":{"effortLevel":"high"},"claude-opus-5-5":{"effortLevel":"high"},"claude-fable-5-2":{"effortLevel":"high"},"claude-sonnet-5-6":{"effortLevel":"xhigh"},"claude-sonnet-5-5":{"effortLevel":"xhigh"}},"extraKnownMarketplaces":{"holyagent":{"source":{"source":"github","repo":"davidbasilefilho/holyagent"}}},"enabledPlugins":{"holyagent@holyagent":true}}
 JSON
 }
 
@@ -104,4 +104,33 @@ fixture() {
   if [ "$branch" != main ]; then git switch -q -c "$branch"; fi
   settle_holyagent
   install_gh
+}
+
+# state_branch: after `fixture`, the project keeps its state on `holyagent/state`, as the config file
+# on main says, and the remote already holds that branch with one open Intent of earlier work. The
+# remote reads and writes through the bare repository, so `state sync` works without a network.
+state_branch() {
+  local seed="$PWD/.remote/seed" bare="$PWD/.remote/widget.git"
+  local plugin
+  plugin="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../packages/integrations/claude/dist/holyagent" && pwd)"
+  cli() { bun --no-env-file --config="$plugin/scripts/empty-bunfig.toml" "$plugin/scripts/holyagent-cli.js" "$@"; }
+  git config --unset holyagent.stateMode
+  mkdir -p .holyagent
+  printf '{\n  "vcs": {\n    "stateMode": "branch"\n  }\n}\n' > .holyagent/config.json
+  git add -f .holyagent/config.json
+  git commit -q -m "chore: keep the project state on its own branch"
+  git push -q origin main
+  git clone -q "$bare" "$seed"
+  (
+    cd "$seed"
+    git config user.name "$GIT_AUTHOR_NAME"
+    git config user.email "$GIT_AUTHOR_EMAIL"
+    cli intent create --objective "Translate the greetings to Spanish" --requirement "greet takes a language" > /dev/null
+    cli state sync > /dev/null
+  )
+  rm -rf "$seed"
+  git config --unset "url.$bare.pushInsteadOf"
+  git config "url.$bare.insteadOf" https://github.com/acme/widget.git
+  git fetch -q origin
+  git remote set-head origin main
 }
