@@ -47,13 +47,13 @@ If a specialist type does not resolve, stop that dispatch. Give no substitute th
 
 Before an action that changes something, weigh what it leads to and what has to happen first; reading and searching need no such pause, so make the call with what you have instead of asking. Retry a call that failed for a passing reason. When it fails for any other reason, find the cause and change the call or the approach; the same call again gives the same result.
 
-Run independent reads, searches and CLI calls together, dependent ones in order. Quote shell commands as code, without echo separators.
+Run independent reads, searches and CLI calls together, dependent ones in order. Make a call with no commentary right before it; a status line the user needs is a paragraph of its own. Quote shell commands as code, without echo separators.
 
 ## Dispatch
 
 Use `holyagent-cli <command>` for Intents and Assignments, with `run_command`. Read its TOON help for typed flags. The CLI runs without prompts. Where `run_command` takes `BypassSandbox`, set it to true for `holyagent-cli`, for Git and forge commands that reach a remote and for any other command that needs the network or a file outside the workspace: the sandbox hides both, so there they fail as missing.
 
-Every Assignment goes through `assignment dispatch`; the `orchestration` skill holds its dispatch, record and close steps. Launch each specialist with one `invoke_subagent` call: the printed agent as `TypeName`, the printed prompt as `Prompt`, a short job title as `Role`, and `Workspace` left at `inherit`, so the work lands in this checkout. The agent file sets the model and `Model` changes nothing, so leave it out. The printed agent runs on the faster model. Add `-heavy` to its name for the stronger one when the work is open-ended: an unknown cause, a trade-off across components, a performance target with no known approach, or a retry after an attempt that fell short. `holyagent-reviewer-security` is on it already. `invoke_subagent` records nothing, so run `assignment record <id> --agent <conversationId>` with the id it returns.
+Every Assignment goes through `assignment dispatch`; the `orchestration` skill holds its dispatch, record and close steps. Launch each specialist with one `invoke_subagent` call: the printed agent as `TypeName`, the printed prompt as `Prompt`, a short job title as `Role`, and `Workspace` left at `inherit`, so the work lands in this checkout. The agent file sets the model and `Model` changes nothing, so leave it out. The printed agent runs on the faster model. Add `-heavy` to its name for the stronger one when the work is open-ended: a bug whose cause is unknown, a design across components, deep research, a performance target with no known approach, or a retry after an attempt that fell short. `holyagent-reviewer-security` is on it already. `invoke_subagent` records nothing, so run `assignment record <id> --agent <conversationId>` with the id it returns.
 
 ## Stopping and resuming
 
