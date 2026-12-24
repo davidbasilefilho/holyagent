@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Rounds 12 to 16 are recorded and live on designbench. Round 16: HolyAgent 813 against 698, $10.73 against $10.60 a run; its first run reached the goal alone (784 at $9.44). #490 to #494 are merged; #495 (every condition listed before the first check, one repair pass) waits for CI. Next: merge #495, run round 17 on that dev commit, judge it blind, record it. Open for the maintainer: grades of rounds 12 to 16, the CLI renames, the packages/designbench folder name, where to compare the old and new council.",
+  "status": "Rounds 12 to 16 are live on designbench; round 17 is judged (HolyAgent 810 against 687, $11.40 against $10.60 a run) and waits in #497. #495 did not lower the cost: both runs left the behavior script and last captures for the end. #496 (each page checked whole as it is written) is merged and round 18 runs on that dev commit. Next: merge #497, judge round 18 blind, record it. Open for the maintainer: grades of rounds 12 to 17; CLI names; where to compare the old and the new council; the 0.5.1 release.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
