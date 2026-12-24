@@ -9271,6 +9271,22 @@ function isBase64(annotations) {
     ...annotations
   });
 }
+function makeIsGreaterThan(options) {
+  const gt = isGreaterThan(options.order);
+  const formatter = options.formatter ?? format;
+  return (exclusiveMinimum, annotations) => {
+    return makeFilter2((input) => gt(input, exclusiveMinimum), {
+      expected: `a value greater than ${formatter(exclusiveMinimum)}`,
+      arbitraryConstraint: {
+        order: options.order,
+        minimum: exclusiveMinimum,
+        exclusiveMinimum: true
+      },
+      ...options.annotate?.(exclusiveMinimum),
+      ...annotations
+    });
+  };
+}
 function makeIsGreaterThanOrEqualTo(options) {
   const gte = isGreaterThanOrEqualTo(options.order);
   const formatter = options.formatter ?? format;
@@ -9429,7 +9445,7 @@ function normalizeCardinality(value) {
 function fromJsonString2(schema, options) {
   return JsonString.pipe(decodeTo2(schema, fromJsonString(options)));
 }
-var SchemaError, is2, decodeUnknownOption2, encodeEffect, encodeSync, make10, optionalKey2, optional2, toType2, toEncoded2, Unknown2, Null2, Undefined2, String6, Number6, Boolean3, Symbol3, BigInt6, ArraySchema, NonEmptyArray, NullOr, UndefinedOr, makeFilter2, Finite, isGreaterThanOrEqualTo2, isBetween2, Int, NonEmptyString, RegExp3, URLString, URL2, JsonString, File, URLSearchParams2, Base64String, Uint8Array2, arbitraryMinimumDateTimestamp = -8640000000000000, arbitraryMaximumDateTimestamp = 8640000000000000, arbitraryMinimumZonedDateTimeTimestamp, arbitraryMaximumZonedDateTimeTimestamp, arbitraryMinimumTimeZoneOffset, arbitraryMaximumTimeZoneOffset, Json2, JsonObject;
+var SchemaError, is2, decodeUnknownOption2, encodeEffect, encodeSync, make10, optionalKey2, optional2, toType2, toEncoded2, Unknown2, Null2, Undefined2, String6, Number6, Boolean3, Symbol3, BigInt6, ArraySchema, NonEmptyArray, NullOr, UndefinedOr, makeFilter2, Finite, isGreaterThan2, isGreaterThanOrEqualTo2, isBetween2, Int, NonEmptyString, RegExp3, URLString, URL2, JsonString, File, URLSearchParams2, NumberFromString, Base64String, Uint8Array2, arbitraryMinimumDateTimestamp = -8640000000000000, arbitraryMaximumDateTimestamp = 8640000000000000, arbitraryMinimumZonedDateTimeTimestamp, arbitraryMaximumZonedDateTimeTimestamp, arbitraryMinimumTimeZoneOffset, arbitraryMaximumTimeZoneOffset, Json2, JsonObject;
 var init_Schema = __esm(() => {
   init_Cause();
   init_Data();
@@ -9520,6 +9536,20 @@ var init_Schema = __esm(() => {
   UndefinedOr = /* @__PURE__ */ lambda((self) => Union2([self, Undefined2]));
   makeFilter2 = makeFilter;
   Finite = /* @__PURE__ */ make10(finite);
+  isGreaterThan2 = /* @__PURE__ */ makeIsGreaterThan({
+    order: Number2,
+    annotate: (exclusiveMinimum) => ({
+      representation: {
+        id: "effect/schema/isGreaterThan",
+        payload: {
+          exclusiveMinimum: encodeNumberPayload(exclusiveMinimum)
+        }
+      },
+      toJsonSchema: () => ({
+        exclusiveMinimum
+      })
+    })
+  });
   isGreaterThanOrEqualTo2 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
     order: Number2,
     annotate: (minimum) => ({
@@ -9652,6 +9682,9 @@ var init_Schema = __esm(() => {
       encode: (params) => params.toString()
     }))
   });
+  NumberFromString = /* @__PURE__ */ String6.annotate({
+    expected: "a string that will be decoded as a number"
+  }).pipe(/* @__PURE__ */ decodeTo2(Number6, numberFromString));
   Base64String = /* @__PURE__ */ String6.annotate({
     expected: "a base64 encoded string that will be decoded as Uint8Array",
     format: "byte",
@@ -23507,12 +23540,13 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
       return true;
     return isJsonObject(models) && models[path[1] ?? ""] === undefined;
   });
-}, COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false, channel) => [
+}, HISTORY_KEY = "cleanupPeriodDays", HISTORY_DAYS = 180, COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false, channel) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
   { path: ["agent"], value: ROOT_AGENT },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
+  ...choices.historyDays === undefined || shared ? [] : [{ path: [HISTORY_KEY], value: choices.historyDays }],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
   ...shared ? [] : ROOT_EFFORT_DEFAULTS,
@@ -23704,6 +23738,9 @@ var init_settings4 = __esm(() => {
     const compactionLines = compaction === "keep" ? [
       shared ? options.dryRun ? hint("compaction: would leave the shared project settings without it and record the answer") : present("compaction: not written to the shared project settings; answer recorded") : options.dryRun ? hint("compaction: would keep a larger window and record the answer") : present("compaction: keeping a larger window than HolyAgent's; answer recorded")
     ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
+    const historyLines = shared && options.choices?.historyDays !== undefined ? [
+      hint(`${HISTORY_KEY}: not written to the shared project settings, where it would decide for everyone who works on the project; run setup with --scope user`)
+    ] : [];
     const changes = [
       ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
       ...replaced > 0 ? [options.dryRun ? `replace ${replaced}` : `replaced ${replaced}`] : [],
@@ -23716,6 +23753,7 @@ var init_settings4 = __esm(() => {
       ...retirement.line === undefined ? [] : [retirement.line],
       ...git,
       ...compactionLines,
+      ...historyLines,
       summary
     ];
   });
@@ -28213,7 +28251,8 @@ var init_setup = __esm(() => {
   });
   ClaudeChoices = Struct({
     gitInstructions: optionalKey2(Literals(GIT_ANSWERS)),
-    compaction: optionalKey2(Literals(COMPACTION_ANSWERS))
+    compaction: optionalKey2(Literals(COMPACTION_ANSWERS)),
+    historyDays: optionalKey2(Int.check(isGreaterThan2(0)))
   });
   schemas4 = {
     setup: Struct({
@@ -32583,26 +32622,26 @@ var init_record3 = __esm(() => {
   TAIL_BYTES = 64 * 1024;
 });
 
-var TELEMETRY_QUESTION = "telemetry", CHANNEL_QUESTION = "release channel", COUNCIL_QUESTION = "council", EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL", setupGaps = (env, cwd) => gen2(function* () {
+var TELEMETRY_QUESTION = "telemetry", CHANNEL_QUESTION = "release channel", HISTORY_QUESTION = "conversation history", COUNCIL_QUESTION = "council", EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL", settingsFiles = (env, cwd) => (cwd === undefined ? succeed6([]) : projectSettingsFiles(cwd)).pipe(map5((files) => [userFiles(env).settings, ...files])), historySet = (env, cwd) => settingsFiles(env, cwd).pipe(flatMap2(forEach2((file) => readJsonObject(file).pipe(map5((settings) => settings[HISTORY_KEY] !== undefined), orElseSucceed2(() => true)))), map5((found) => found.some(Boolean))), setupGaps = (env, cwd) => gen2(function* () {
   if (!(yield* integrationEnabled(env, "claude")))
     return { lacks: [], questions: [] };
   const lacks = yield* setupLacks(env, cwd);
   const telemetry = !optedOut(env) && !(yield* telemetryDecided(env));
-  const channel = inCloudSession(env) && (yield* savedChannel(env)) === undefined;
+  const cloud = inCloudSession(env);
+  const channel = cloud && (yield* savedChannel(env)) === undefined;
+  const history = !cloud && !(yield* historySet(env, cwd));
   return {
     lacks,
     questions: [
       ...telemetry ? [TELEMETRY_QUESTION] : [],
-      ...channel ? [CHANNEL_QUESTION] : []
+      ...channel ? [CHANNEL_QUESTION] : [],
+      ...history ? [HISTORY_QUESTION] : []
     ]
   };
 }), effortOverride = (env, cwd) => gen2(function* () {
   if (!(yield* integrationEnabled(env, "claude")))
     return;
-  const files = [
-    userFiles(env).settings,
-    ...cwd === undefined ? [] : yield* projectSettingsFiles(cwd)
-  ];
+  const files = yield* settingsFiles(env, cwd);
   const inSettings = yield* all2(files.map((file) => readJsonObject(file).pipe(map5((settings) => {
     const given = isJsonObject(settings["env"]) ? settings["env"][EFFORT_VARIABLE] : undefined;
     return typeof given === "string" && given.trim() !== "" ? [`the env of ${file}`] : [];
@@ -32620,6 +32659,7 @@ var init_gaps = __esm(() => {
   init_integration();
   init_json_file();
   init_scope();
+  init_settings4();
   init_identity();
   init_dist();
   init_decided();
@@ -33501,11 +33541,11 @@ var init_skill_catalog = __esm(() => {
   SKILL_DESCRIPTIONS = {
     "asking-questions": "Use before asking the user any question (a clarification, confirmation, choice or missing fact), and when the user asks to be asked whenever something is ambiguous. Holds the test that decides whether the question is needed at all, the common questions to settle without asking, how to word, order and time questions, and how to use answers, relayed ones included. The root's question tool and approval rules still apply, so a question this skill shows to be unnecessary is never asked and an approval the root reserves is still asked for.",
     babysit: "Use right after a pull request is opened or updated or a pushed commit starts its checks, when it is time to merge it, and to take over a pull request someone else opened, without waiting to be asked. Brings the pull request to merge-ready, following its automated checks and reviews, with credit to its author when it is someone else's. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for opening the pull request, which is version-control, or for running tests while the change is still being written.",
-    "catch-up": 'Use when the user asks to catch up on, resume or check in on earlier work, a task or a pull request ("catch me up", "where did we leave off", "what happened to this"). Checks whether the work still matters (its own pull request merged or closed, the problem already fixed on the default branch, someone else further along), then drops it, cleaning up only the branches, worktrees and pull requests HolyAgent recorded for its Intent, or continues it, updated against its base with a summary of what it is, where it stands, what is left and the next step. It authorizes no other destructive step, and branches stay unless the user asks to delete them.',
+    "catch-up": 'Use when the user asks to catch up on, resume or check in on earlier work, a task or a pull request ("catch me up", "where did we leave off", "what happened to this"), or to go through old pull requests, issues and Intents together and list what to close. Checks whether the work still matters (its own pull request merged or closed, the problem already fixed on the default branch, someone else further along), then drops it, cleaning up only the branches, worktrees and pull requests HolyAgent recorded for its Intent, or continues it, updated against its base with a summary of what it is, where it stands, what is left and the next step. It authorizes no other destructive step, and branches stay unless the user asks to delete them.',
     "desktop-design": "Use when building, changing, polishing or reviewing a native desktop app on Windows, macOS or GNOME, or one on another desktop or built with a cross-platform toolkit: window layout and resizing, composition and spacing, menus and toolbars, task flow and friction, keyboard and pointer interaction, theming and accessibility, including a request to improve any of these. Holds the desktop checklist and the named quality axes a visual iteration judges, on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
     "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform for the whole piece of visual work, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
-    hillclimb: 'Use before the first change when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it ("hillclimb", "iterate") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
-    "instruction-writing": "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and says how to audit existing text, with the host's own prompt audit where it has one. Not for code comments or documentation written for people.",
+    hillclimb: 'Use before the first change when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it ("hillclimb", "iterate") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user, and when code has to be cleaned up (AI slop, redundant tests). Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
+    "instruction-writing": "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. That includes a prompt for another session. Holds the writing rules for that text and says how to audit existing text, with the host's own prompt audit where it has one. Not for code comments or documentation written for people.",
     methods: "Use when an Assignment needs the method of its kind of work: debugging an unknown cause; code, test, security or requirements review; a mechanical change, refactor or integration; an operational task, render target or validation run; a documentation question, research, or locating, mapping or tracing code; a library fact that may have changed; building or reviewing a rendered interface; writing instruction text or reviewing an artifact. Holds one short reference per kind and the router to it, read only for the kind that applies. Not needed when the brief names the reference file by path, which is then read directly, and not for the root's own coordination.",
     "mobile-design": "Use when building, changing, polishing or reviewing an iOS, iPadOS or Android app: screen layout, composition and spacing, touch targets, gestures, safe areas, navigation, task flow and friction, reactive data and accessibility on phone and tablet, including a request to improve any of these. Holds the mobile checklist and the named quality axes a visual iteration judges for each OS, on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
     orchestration: "Use before drafting or dispatching the first Assignment of a piece of work, and when planning parallel writers or a fan-out, choosing a route, agent, effort or reviewer, judging a contested finding, writing a workflow script on a host that offers one, running the first full gate of a change in a repository with no CI, or when the user states a limit that holds for the project and not only this task. Holds what an Assignment and its brief carry, the dispatch, record and close steps, the Assignment lifecycle, the order of work, review rounds, evidence arbitration, the workflow script rules, the gates without CI and how to record a project limit. Not for other direct work, which needs only the root's own rules.",
@@ -33802,7 +33842,7 @@ If the turn cannot continue, use only authorized durable monitoring actually ava
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/catch-up/SKILL.md; edit the source and rebuild.
 name: catch-up
-description: "Use when the user asks to catch up on, resume or check in on earlier work, a task or a pull request (\\"catch me up\\", \\"where did we leave off\\", \\"what happened to this\\"). Checks whether the work still matters (its own pull request merged or closed, the problem already fixed on the default branch, someone else further along), then drops it, cleaning up only the branches, worktrees and pull requests HolyAgent recorded for its Intent, or continues it, updated against its base with a summary of what it is, where it stands, what is left and the next step. It authorizes no other destructive step, and branches stay unless the user asks to delete them."
+description: "Use when the user asks to catch up on, resume or check in on earlier work, a task or a pull request (\\"catch me up\\", \\"where did we leave off\\", \\"what happened to this\\"), or to go through old pull requests, issues and Intents together and list what to close. Checks whether the work still matters (its own pull request merged or closed, the problem already fixed on the default branch, someone else further along), then drops it, cleaning up only the branches, worktrees and pull requests HolyAgent recorded for its Intent, or continues it, updated against its base with a summary of what it is, where it stands, what is left and the next step. It authorizes no other destructive step, and branches stay unless the user asks to delete them."
 ---
 
 # Catch up
@@ -33818,6 +33858,16 @@ Decide from the repository and the host, not from memory of the task. \`holyagen
 - Someone else is further along: a pull request or branch of theirs (\`gh pr list --search <terms>\`) covers the same change and is open or merged.
 
 Report what the check found in a line or two, with its evidence (the pull request state, the commit, the other pull request's link), then take the matching path. A check that settles nothing continues the work, since dropping needs evidence.
+
+## Many at once
+
+When the user asks to go through old work in general (old pull requests, issues, Intents, or all of them), list it all before changing anything:
+
+1. Collect the open pull requests, the open issues and the open Intents (\`holyagent-cli intent list\`) of the repository. Join the ones about the same work into one item.
+2. Check each item as under "Does it still matter?". An old date alone is no reason to close anything.
+3. Give the user one list with what each item is, whether you would close it or keep it, and the reason with its evidence. Put the ones to close first. Leave an item you could not settle open and say what is missing.
+4. Ask which ones to close, through the host's native question tool. Close only what the answer names, and give the reason on each: a comment on the pull request or issue, \`--reason\` on the Intent. For an item HolyAgent recorded, follow Drop with that answer as the user's words.
+5. Someone else's pull request or issue is closed only when the answer names it. Branches stay.
 
 ## Drop
 
@@ -34110,6 +34160,36 @@ For something that does not exist yet, such as a new project, the baseline is th
 `
     },
     {
+      path: "skills/hillclimb/references/cleanup.md",
+      content: `<!-- Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/references/cleanup.md; edit the source and rebuild. -->
+# Code cleanup
+
+A ready goal for a request to clean up a code base, remove AI slop or cut redundant tests: less code to read and maintain, with the same behavior. Take it as it is and add what the user names. Work on the part of the code the request covers, or the whole repository when it names none.
+
+## Criteria
+
+- **Same behavior:** the build and the whole test suite pass before the first change and after each pull request, and nothing public changes (an exported name, a command, a stored format).
+- **Less to maintain:** lines of code, lines of test and repeated blocks go down. Count them before the first change with the project's own tools, and again at the end. Shorter code that is harder to read is no gain.
+- **No protection lost:** a test goes only when another one catches the same failure. Prove it: put the failure into the code, see the other test fail, and take the failure out again. Name that test in the commit.
+- **Easy to review:** one commit for each kind of cleanup, in pull requests small enough to read in one sitting.
+
+## What to look for
+
+- Code that nothing uses: exports, options, branches and files.
+- The same job done in two places, and a function that only passes its arguments on.
+- An abstraction, a setting or a fallback with one use and no second one in sight.
+- A check for a state that the types or every caller already rule out, and an error caught only to be hidden.
+- A comment that repeats the line below it.
+- A test that checks a mock, a constant or generated output, or that repeats a case another test covers.
+
+Before you remove a line, look for its reason in its history: the commit or pull request that added it. Code that looks odd may be a fix. A style the project chose is not slop, and a bug you find is a separate change with its own test.
+
+## Order and end
+
+Start with what you can prove unused, then repeated code, then tests, because each step makes the next one easier to judge. Stop when a full pass finds nothing you can prove. Report the counts before and after, what went and why, and the doubtful cases you left, each with what would settle it.
+`
+    },
+    {
       path: "skills/hillclimb/references/evidence.md",
       content: `<!-- Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/references/evidence.md; edit the source and rebuild. -->
 # Full baseline and evidence procedure
@@ -34156,6 +34236,10 @@ When the work needs representative cases, take them from real history: past fail
 
 Start from the history's own signals: reverts, a fix that follows another change to the same files soon after, and review findings. Read the change behind each candidate before you use it, because a shared file does not prove that the fix repairs the earlier change. Drop a candidate whose failure no instruction shapes (a code bug, a flaky service) or that nothing can grade by a program, and say why in one line.
 
+Past conversations with agents are history too, and they show what commits do not. Read the ones the harness keeps on this machine for this project (Claude Code keeps them in \`~/.claude/projects/\`, and deletes them after 30 days unless \`cleanupPeriodDays\` says otherwise). Look for the places where an agent got stuck or slow: the same command failing again, a refusal or a permission prompt, a long wait, work done and then undone, a correction from the user, or a question that the files already answered. Search and count with a program instead of reading whole conversations, and start with what happens often or costs the most.
+
+These conversations are private. Read another project's only when the user asks, keep the files on the machine, and write the case from the situation: no sentence, name, path or secret from a conversation goes into it.
+
 ## Write
 
 Write each case as a task whose right outcome an instruction shapes: the starting state, the request as the user would word it, and one or more checks that a program decides, such as a tool call or its absence, an order of calls, a pattern in the transcript or a check on a file. A model-graded check is the last resort, and its judge is named. The request must not name what the instruction should make the agent do. Keep the case independent of the setup of one arm: a case that needs the full plugin to start cannot measure the plugin.
@@ -34165,6 +34249,12 @@ Keep a record beside the case: the source (the pull request or commit), its kind
 ## Prove
 
 A case counts once a run shows that it fails without the instruction (the arm or commit before the fix) and passes with it. Run it a few times, because one run of a model is noise, and record the runs and the pass rates in the proof. A case that passes without the instruction proves nothing: rework it or drop it. A case with no proof may be kept and listed as unproven, but an experiment registers only cases whose proof is recorded.
+
+A case taken from a conversation also has to fail in the way the conversation did: the same wrong step, not only a failed check. Run it in the real harness, with its tools and with the instructions as they were then, because a prompt sent straight to a model leaves out the context that caused the failure.
+
+## Cut
+
+Proven cases show which instructions can go. Remove one rule or paragraph at a time and run the cases it could affect, as many times as in their proof. Keep the cut only while they pass as often as before. Leave a rule that no case covers until one does, because nothing would show what its loss cost.
 
 ## Example
 
@@ -34247,7 +34337,7 @@ For visual work, use the relevant platform design skill's checklist and \`dev-se
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/SKILL.md; edit the source and rebuild.
 name: hillclimb
-description: "Use before the first change when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it (\\"hillclimb\\", \\"iterate\\") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist."
+description: "Use before the first change when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it (\\"hillclimb\\", \\"iterate\\") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user, and when code has to be cleaned up (AI slop, redundant tests). Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist."
 ---
 
 # Hillclimb iteration
@@ -34283,7 +34373,8 @@ Read a reference only when its domain applies to the work, and none otherwise:
 - [factual-written](references/factual-written.md): factual, research and written outcomes.
 - [building](references/building.md): something that does not exist yet.
 - [unblock](references/unblock.md): progress stalls, or before building the check.
-- [history-evals](references/history-evals.md): cases taken from real history.
+- [history-evals](references/history-evals.md): cases taken from real history, past conversations with agents included, and instructions to cut.
+- [cleanup](references/cleanup.md): a code base to clean up, AI slop or redundant tests.
 - [exploration](references/exploration.md): an unmerged exploratory change used to find wins.
 
 Work in none of these domains reads this file alone.
@@ -34305,7 +34396,7 @@ To keep a loop for later runs, or to run one the user saved, use a saved hillcli
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/instruction-writing/SKILL.md; edit the source and rebuild.
 name: instruction-writing
-description: "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and says how to audit existing text, with the host's own prompt audit where it has one. Not for code comments or documentation written for people."
+description: "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. That includes a prompt for another session. Holds the writing rules for that text and says how to audit existing text, with the host's own prompt audit where it has one. Not for code comments or documentation written for people."
 ---
 
 # Writing instructions
@@ -34317,6 +34408,7 @@ Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/p
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result.
 - When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it. An existing HolyAgent specialist already has those rules.
+- A prompt for another session, whether the user pastes it or you send it, and a message to a running one follow the same rule as a brief: the user's words, the facts the reader cannot find by itself, the limits and what done means. The reader works in the user's environment with its own instructions and tools, so leave the commands, the steps, the files to look at and the solution to it. Add an idea of yours only when it changes what the reader would decide, marked as yours. Before you send it, cut every line the reader would do or find without it.
 - Separate routine choices the agent owns from decisions and approvals the user owns. Allow a reversible assumption within scope when evidence cannot settle a detail. Finish independent work before returning a blocker. A clarification updates the task it addresses; it does not authorize an unrelated action.
 - When a brief relays what the user said, tell the reader to use the facts and answers the user already gave, which reach it through another agent (an orchestrator, the delegating session, an Intent resumed in another harness), without asking again, to name them with their source in its report, and to ask only when the relayed information contradicts what it read itself or the step is irreversible. Approval is the exception and still needs the user's own words or their answer through the question tool.
 - Route effort and choose parallel Assignments in the host, never in the wording of a prompt or a brief.
@@ -34961,7 +35053,7 @@ Match proof to the finding. Record scope, severity and the inspected revision or
 
 ## Writing briefs
 
-Every brief for work that runs without you carries the full task: the goal, who it is for, the context, the constraints, what done means (the criteria and their evidence) and when to stop (criteria met, no approach left with a real chance of meeting them, or a blocker only the user can clear), with the reason beside each rule so the reader can apply it beyond the example. Test it: could a colleague with no context act on it? Say what to do rather than what to avoid, state the outcome and the boundaries and leave the route to the reader, and name steps only where their order decides the result. Ask for the report you need: what changed, what was checked and what still needs attention.
+Every brief for work that runs without you carries the full task: the goal, who it is for, the context, the constraints, what done means (the criteria and their evidence) and when to stop (criteria met, no approach left with a real chance of meeting them, or a blocker only the user can clear), with the reason beside each rule so the reader can apply it beyond the example. Test it: could a colleague with no context act on it? Say what to do rather than what to avoid, state the outcome and the boundaries and leave the route to the reader, and name steps only where their order decides the result. The reader has the repository, its instructions and the same tools as you, so leave out a list of commands or places to look, a rule it already loads and a limit on words: they cost reading time and tie it to your guess of how. Ask for the report you need: what changed, what was checked and what still needs attention.
 
 ## Workflow scripts
 
@@ -38396,6 +38488,36 @@ For something that does not exist yet, such as a new project, the baseline is th
 `
     },
     {
+      path: "iteration/skills/hillclimb/references/cleanup.md",
+      content: `<!-- Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/references/cleanup.md; edit the source and rebuild. -->
+# Code cleanup
+
+A ready goal for a request to clean up a code base, remove AI slop or cut redundant tests: less code to read and maintain, with the same behavior. Take it as it is and add what the user names. Work on the part of the code the request covers, or the whole repository when it names none.
+
+## Criteria
+
+- **Same behavior:** the build and the whole test suite pass before the first change and after each pull request, and nothing public changes (an exported name, a command, a stored format).
+- **Less to maintain:** lines of code, lines of test and repeated blocks go down. Count them before the first change with the project's own tools, and again at the end. Shorter code that is harder to read is no gain.
+- **No protection lost:** a test goes only when another one catches the same failure. Prove it: put the failure into the code, see the other test fail, and take the failure out again. Name that test in the commit.
+- **Easy to review:** one commit for each kind of cleanup, in pull requests small enough to read in one sitting.
+
+## What to look for
+
+- Code that nothing uses: exports, options, branches and files.
+- The same job done in two places, and a function that only passes its arguments on.
+- An abstraction, a setting or a fallback with one use and no second one in sight.
+- A check for a state that the types or every caller already rule out, and an error caught only to be hidden.
+- A comment that repeats the line below it.
+- A test that checks a mock, a constant or generated output, or that repeats a case another test covers.
+
+Before you remove a line, look for its reason in its history: the commit or pull request that added it. Code that looks odd may be a fix. A style the project chose is not slop, and a bug you find is a separate change with its own test.
+
+## Order and end
+
+Start with what you can prove unused, then repeated code, then tests, because each step makes the next one easier to judge. Stop when a full pass finds nothing you can prove. Report the counts before and after, what went and why, and the doubtful cases you left, each with what would settle it.
+`
+    },
+    {
       path: "iteration/skills/hillclimb/references/evidence.md",
       content: `<!-- Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/references/evidence.md; edit the source and rebuild. -->
 # Full baseline and evidence procedure
@@ -38442,6 +38564,10 @@ When the work needs representative cases, take them from real history: past fail
 
 Start from the history's own signals: reverts, a fix that follows another change to the same files soon after, and review findings. Read the change behind each candidate before you use it, because a shared file does not prove that the fix repairs the earlier change. Drop a candidate whose failure no instruction shapes (a code bug, a flaky service) or that nothing can grade by a program, and say why in one line.
 
+Past conversations with agents are history too, and they show what commits do not. Read the ones the harness keeps on this machine for this project (Claude Code keeps them in \`~/.claude/projects/\`, and deletes them after 30 days unless \`cleanupPeriodDays\` says otherwise). Look for the places where an agent got stuck or slow: the same command failing again, a refusal or a permission prompt, a long wait, work done and then undone, a correction from the user, or a question that the files already answered. Search and count with a program instead of reading whole conversations, and start with what happens often or costs the most.
+
+These conversations are private. Read another project's only when the user asks, keep the files on the machine, and write the case from the situation: no sentence, name, path or secret from a conversation goes into it.
+
 ## Write
 
 Write each case as a task whose right outcome an instruction shapes: the starting state, the request as the user would word it, and one or more checks that a program decides, such as a tool call or its absence, an order of calls, a pattern in the transcript or a check on a file. A model-graded check is the last resort, and its judge is named. The request must not name what the instruction should make the agent do. Keep the case independent of the setup of one arm: a case that needs the full plugin to start cannot measure the plugin.
@@ -38451,6 +38577,12 @@ Keep a record beside the case: the source (the pull request or commit), its kind
 ## Prove
 
 A case counts once a run shows that it fails without the instruction (the arm or commit before the fix) and passes with it. Run it a few times, because one run of a model is noise, and record the runs and the pass rates in the proof. A case that passes without the instruction proves nothing: rework it or drop it. A case with no proof may be kept and listed as unproven, but an experiment registers only cases whose proof is recorded.
+
+A case taken from a conversation also has to fail in the way the conversation did: the same wrong step, not only a failed check. Run it in the real harness, with its tools and with the instructions as they were then, because a prompt sent straight to a model leaves out the context that caused the failure.
+
+## Cut
+
+Proven cases show which instructions can go. Remove one rule or paragraph at a time and run the cases it could affect, as many times as in their proof. Keep the cut only while they pass as often as before. Leave a rule that no case covers until one does, because nothing would show what its loss cost.
 
 ## Example
 
@@ -38533,7 +38665,7 @@ For visual work, use the relevant platform design skill's checklist, when instal
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/SKILL.md; edit the source and rebuild.
 name: hillclimb
-description: "Use before the first change when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it (\\"hillclimb\\", \\"iterate\\") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist."
+description: "Use before the first change when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it (\\"hillclimb\\", \\"iterate\\") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user, and when code has to be cleaned up (AI slop, redundant tests). Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist."
 ---
 
 # Hillclimb iteration
@@ -38569,7 +38701,8 @@ Read a reference only when its domain applies to the work, and none otherwise:
 - [factual-written](references/factual-written.md): factual, research and written outcomes.
 - [building](references/building.md): something that does not exist yet.
 - [unblock](references/unblock.md): progress stalls, or before building the check.
-- [history-evals](references/history-evals.md): cases taken from real history.
+- [history-evals](references/history-evals.md): cases taken from real history, past conversations with agents included, and instructions to cut.
+- [cleanup](references/cleanup.md): a code base to clean up, AI slop or redundant tests.
 - [exploration](references/exploration.md): an unmerged exploratory change used to find wins.
 
 Work in none of these domains reads this file alone.
@@ -38588,7 +38721,7 @@ Do the same thing the same way everywhere, so that when two things differ, the d
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/instruction-writing/SKILL.md; edit the source and rebuild.
 name: instruction-writing
-description: "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and says how to audit existing text, with the host's own prompt audit where it has one. Not for code comments or documentation written for people."
+description: "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. That includes a prompt for another session. Holds the writing rules for that text and says how to audit existing text, with the host's own prompt audit where it has one. Not for code comments or documentation written for people."
 ---
 
 # Writing instructions
@@ -38600,6 +38733,7 @@ Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/p
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result.
 - When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it.
+- A prompt for another session, whether the user pastes it or you send it, and a message to a running one follow the same rule as a brief: the user's words, the facts the reader cannot find by itself, the limits and what done means. The reader works in the user's environment with its own instructions and tools, so leave the commands, the steps, the files to look at and the solution to it. Add an idea of yours only when it changes what the reader would decide, marked as yours. Before you send it, cut every line the reader would do or find without it.
 - Separate routine choices the agent owns from decisions and approvals the user owns. Allow a reversible assumption within scope when evidence cannot settle a detail. Finish independent work before returning a blocker. A clarification updates the task it addresses; it does not authorize an unrelated action.
 - When a brief relays what the user said, tell the reader to use the facts and answers the user already gave, which reach it through another agent (an orchestrator, the delegating session), without asking again, to name them with their source in its report, and to ask only when the relayed information contradicts what it read itself or the step is irreversible. Approval is the exception and still needs the user's own words or their answer through the question tool.
 - Set effort and choose parallelism in the host, never in the wording of a prompt or a brief.
@@ -39477,7 +39611,7 @@ var init_skills_generated = __esm(() => {
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gemini-4/skills/instruction-writing/SKILL.md; edit the source and rebuild.
 name: instruction-writing
-description: "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and says how to audit existing text, with the host's own prompt audit where it has one. Not for code comments or documentation written for people."
+description: "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. That includes a prompt for another session. Holds the writing rules for that text and says how to audit existing text, with the host's own prompt audit where it has one. Not for code comments or documentation written for people."
 ---
 
 # Writing instructions
@@ -39496,6 +39630,7 @@ Consult [Google's prompt design strategies](https://ai.google.dev/gemini-api/doc
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result.
 - When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.
 - For a general-purpose agent, say to keep going until the authorized work is complete, run one real check against clear criteria that exercises the result, and stop and report once checked. Leave out any step, record or review that a simple request must go through without a gain, rituals of re-checking or a review after every step included, since they add cost without beating one final check. Give the agent a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it. An existing HolyAgent specialist already has those rules.
+- A prompt for another session, whether the user pastes it or you send it, and a message to a running one follow the same rule as a brief: the user's words, the facts the reader cannot find by itself, the limits and what done means. The reader works in the user's environment with its own instructions and tools, so leave the commands, the steps, the files to look at and the solution to it. Add an idea of yours only when it changes what the reader would decide, marked as yours. Before you send it, cut every line the reader would do or find without it.
 - Separate routine choices the agent owns from decisions and approvals the user owns. Allow a reversible assumption within scope when evidence cannot settle a detail. Finish independent work before returning a blocker. A clarification updates the task it addresses; it does not authorize an unrelated action.
 - When a brief relays what the user said, tell the reader to use the facts and answers the user already gave, which reach it through another agent (an orchestrator, the delegating session, an Intent resumed in another harness), without asking again, to name them with their source in its report, and to ask only when the relayed information contradicts what it read itself or the step is irreversible. Approval is the exception and still needs the user's own words or their answer through the question tool.
 - Route effort and choose parallel Assignments in the host, never in the wording of a prompt or a brief.
@@ -46640,7 +46775,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
   return new Verbatim(`${lines.join(`
 `)}
 `, "", report.ok || cloud !== undefined ? 0 : 1);
-}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]", TELEMETRY_USAGE = " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false] [--channel latest|dev|<version>]", TELEMETRY_FLAGS, TELEMETRY_NOTES, TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or a telemetry choice is already made (telemetry.enable, telemetry.autosync or a remote); when gh is installed and signed in it first looks for the account's private holyagent-telemetry repository and for other machines recorded there, and then confirms them in one line and asks only what is missing; --no-tui, --non-interactive and --dry-run never ask", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE, PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => readJson2(join73(installedPackageRoot, "package.json"))).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => isSemver(version) ? version : undefined), orElseSucceed2(() => {
+}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--history-days <days>] [--keep-effort]", TELEMETRY_USAGE = " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false] [--channel latest|dev|<version>]", TELEMETRY_FLAGS, TELEMETRY_NOTES, TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or a telemetry choice is already made (telemetry.enable, telemetry.autosync or a remote); when gh is installed and signed in it first looks for the account's private holyagent-telemetry repository and for other machines recorded there, and then confirms them in one line and asks only what is missing; --no-tui, --non-interactive and --dry-run never ask", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE, PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => readJson2(join73(installedPackageRoot, "package.json"))).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => isSemver(version) ? version : undefined), orElseSucceed2(() => {
   return;
 })), codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
   const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog");
@@ -46704,7 +46839,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
       fingerprint = "fingerprint" in plan ? plan.fingerprint : undefined;
     return plan;
   });
-}, codexCommand, CAPABILITY_NAMES, switchFlag, CLAUDE_CHOICE_FLAGS, GitFlag, CompactionFlag, claudeChoices, capabilitySwitches, telemetryChoices, channelChoice, withChannel, withChannelStep = (report, step) => step.lines.length === 0 ? report : { ...report, lines: beforeSummary(report.lines, step.lines), ok: report.ok && step.ok }, SUMMARY, beforeSummary = (lines, extra) => {
+}, codexCommand, CAPABILITY_NAMES, switchFlag, CLAUDE_CHOICE_FLAGS, GitFlag, CompactionFlag, HistoryDaysFlag, claudeChoices, capabilitySwitches, telemetryChoices, channelChoice, withChannel, withChannelStep = (report, step) => step.lines.length === 0 ? report : { ...report, lines: beforeSummary(report.lines, step.lines), ok: report.ok && step.ok }, SUMMARY, beforeSummary = (lines, extra) => {
   const last = lines.at(-1);
   return last !== undefined && SUMMARY.test(last) ? [...lines.slice(0, -1), ...extra, last] : [...lines, ...extra];
 }, withTelemetry, withTelemetryChoices, formOf, DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]", setupCommand = (target, usage = INTERNAL_USAGE) => {
@@ -46720,6 +46855,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
       `internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set, except the root's effort below: attribution, subagentPromptCacheTtl, agent holyagent:holyagent (the root agent: Claude Code deprecated a plugin setting the session's agent, so the user settings carry it; a different agent you set stays), autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), modelSettings effortLevel ${ROOT_EFFORT_WORDS} (the root's effort, which the root agent file cannot set on the main thread; each run of setup sets it, replacing a different value (reporting the replaced one) and adding the key to an entry that /effort auto left without one, except with --keep-effort, which writes it only for a model without a modelSettings entry and is what to use when completing missing settings and not re-applying HolyAgent's defaults; afterwards the model and the effort are yours to change with /model, /effort or by editing modelSettings, since nothing reverts them (doctor --fix keeps them too) and neither the check nor the SessionStart notice reports them; not in --scope project), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)`,
       "internal Claude entry only: in --scope project, the shared .claude/settings.json that every collaborator of the repository reads, the compaction keys are written only for --compaction apply, which records the answer; --compaction keep records it and writes nothing; unanswered, setup prints a `~` note and treats nothing as missing; the other scopes write the compaction keys without asking, and there --compaction apply changes nothing while --compaction keep records the answer for the file (the unset defaults are still written); when the user settings override the 400000 window (a modelSettings autoCompactWindow above it, autoCompactEnabled false, or CLAUDE_CODE_AUTO_COMPACT_WINDOW above it in the settings env), setup prints one `~ compaction:` line that suggests /autocompact auto all or --compaction keep, the SessionStart line says the same until a keep is recorded for the user or local settings, and nothing prints while the default holds",
       "internal Claude entry only: Claude Code's built-in git instructions stay in force by default, because HolyAgent's root follows them where they agree with its own rules and governs only where they differ; setup says nothing about includeGitInstructions and treats it as no required key; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer for a user who wants them dropped, --git-instructions keep writes nothing and records the answer",
+      "internal Claude entry only: --history-days <days> writes cleanupPeriodDays where unset, after how many days Claude Code deletes old conversations and session files; never in --scope project, where a `~` line says so; `setup status` asks for it while no settings file of the user or the project sets the key, outside a cloud session",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
@@ -47076,6 +47212,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
     "subagent-cache-ttl": _claudeOnly,
     "git-instructions": _gitInstructions,
     compaction: _compaction,
+    "history-days": _historyDays,
     "keep-effort": _keepEffort,
     cloud: _cloud,
     ...flags
@@ -47329,16 +47466,25 @@ var init_setup4 = __esm(() => {
   CLAUDE_CHOICE_FLAGS = {
     "git-instructions": "string",
     compaction: "string",
+    "history-days": "string",
     "keep-effort": "boolean"
   };
   GitFlag = Literals(GIT_ANSWERS);
   CompactionFlag = Literals(COMPACTION_ANSWERS);
+  HistoryDaysFlag = NumberFromString.check(isInt(), isGreaterThan2(0));
   claudeChoices = fn2("claudeChoices")(function* (args, usage) {
     const git = stringFlag(args, "git-instructions");
     const compaction = stringFlag(args, "compaction");
+    const history = stringFlag(args, "history-days");
     return {
       ...git === undefined ? {} : { gitInstructions: yield* choiceFlag(GitFlag, "git-instructions", git, usage) },
-      ...compaction === undefined ? {} : { compaction: yield* choiceFlag(CompactionFlag, "compaction", compaction, usage) }
+      ...compaction === undefined ? {} : { compaction: yield* choiceFlag(CompactionFlag, "compaction", compaction, usage) },
+      ...history === undefined ? {} : {
+        historyDays: yield* decodeUnknownEffect2(HistoryDaysFlag)(history).pipe(mapError2(() => new Usage({
+          message: `Invalid value for --history-days: ${history} (a whole number of days, 1 or more)`,
+          hint: `Usage: holyagent ${usage}`
+        })))
+      }
     };
   });
   capabilitySwitches = fn2("capabilitySwitches")(function* (args, usage) {
@@ -47562,6 +47708,7 @@ var init_setup4 = __esm(() => {
         "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
         `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session. On the latest channel, or with none chosen, that is no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself from main. With --channel dev (or a saved dev channel) it writes extraKnownMarketplaces.holyagent as the GitHub repository at ref dev and enabledPlugins holyagent@holyagent true and holyagent@synced false, so the session loads the dev plugin and not the copy claude.ai syncs; with an exact version the ref is that release's tag, holyagent-<version>. A value you set stays, \`--undo\` removes only what setup recorded writing, and the cloud setup line carries \`--channel\`, so the run saves the channel first. \`holyagent doctor\` and the SessionStart line report a cloud session whose loaded plugin is not that channel's release; if the synced copy is still the one that loads, turn it off in the claude.ai plugin settings. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it runs latest, or the release you chose with --channel, from the home directory; its \`|| true\` keeps a failed run from stopping the session, so the run records its outcome in ~/.holyagent/cloud-setup.json and the SessionStart line reports a failed or missing run); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not, and Claude Code reads the compaction window once at start, so a cloud session that sets none compacts at the model's default window until the script has run; its SessionStart line says so. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
         "Claude Code's built-in git instructions stay in force, and setup never asks about them: HolyAgent's root follows them where they agree with its own rules and governs only where they differ. --git-instructions apply writes includeGitInstructions false where unset, for a user who wants them dropped; --git-instructions keep writes nothing. Either answer is recorded.",
+        "--history-days says after how many days Claude Code deletes old conversations and session files on this machine, as cleanupPeriodDays, where unset (Claude Code's own limit is 30 days). It is never written to the shared project settings. Without the flag setup changes nothing, and the next session asks once.",
         "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 5m. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
         "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
         "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
@@ -48151,6 +48298,25 @@ var MACHINES = (count) => count === 1 ? "another machine" : `${count} other mach
     "latest and dev run whatever is published under that tag at that start, so a new release reaches the next session unreviewed, while an exact version never changes",
     "claude.ai syncs the plugin separately, so the plugin and the CLI the line runs can be different releases"
   ]
+}), historyItem = () => ({
+  known: [
+    `Claude Code deletes a conversation saved on this machine 30 days after it was last used, and no settings file sets another limit (${HISTORY_KEY})`,
+    "past conversations are what hillclimb reads to find where agents got stuck, so more history gives it more to learn from"
+  ],
+  questions: [
+    {
+      ask: "How long should Claude Code keep your past conversations on this machine?",
+      answers: [
+        `6 months (recommended): --history-days ${HISTORY_DAYS}`,
+        "30 days, as now: --history-days 30",
+        "Another number of days (the user says it): --history-days <days>"
+      ]
+    }
+  ],
+  tell: [
+    "the conversations stay on this machine, in plain text, and take disk space; what was already deleted does not come back",
+    "the same limit decides when Claude Code deletes the other files of old sessions, such as file checkpoints"
+  ]
 }), ROLE_WORDS = "delegate (does an Assignment's work), review (checks work) and opine (helps decide direction)", councilItem = (eligible, notOffered) => {
   const labels = eligible.map((integration) => INTEGRATION_LABELS[integration]);
   return {
@@ -48204,6 +48370,7 @@ var MACHINES = (count) => count === 1 ? "another machine" : `${count} other mach
   const cloud = inCloudSession(env);
   const telemetry = questions.includes(TELEMETRY_QUESTION) ? telemetryItem(yield* discoverTelemetryRepository(env), cloud) : undefined;
   const channel = questions.includes(CHANNEL_QUESTION) ? channelItem() : undefined;
+  const history = questions.includes(HISTORY_QUESTION) ? historyItem() : undefined;
   const { question: council, skipped: councilSkipped } = yield* councilStatus(env, cwd);
   const asked = council === undefined ? questions : [...questions, COUNCIL_QUESTION];
   const repair = lacks.length === 0 ? undefined : `missing ${lacks.join(", ")}: run \`setup --keep-effort\` with no questions, before the user's task`;
@@ -48220,6 +48387,7 @@ var MACHINES = (count) => count === 1 ? "another machine" : `${count} other mach
     ...repair === undefined ? {} : { repair },
     ...telemetry === undefined ? {} : { telemetry },
     ...channel === undefined ? {} : { channel },
+    ...history === undefined ? {} : { history },
     ...council === undefined ? {} : { council },
     ...councilSkipped === undefined ? {} : { councilSkipped },
     ...asked.length === 0 ? {} : { apply }
@@ -64069,6 +64237,7 @@ var switches = {
   settings: "The settings to write, by name with commas between them, or none. Without it, they are listed.",
   "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
   "git-instructions": "Claude Code has Git instructions of its own: keep leaves them on, apply turns them off (apply|keep).",
+  "history-days": "After how many days Claude Code deletes old conversations on this machine; it uses 30 when nothing is set.",
   compaction: "When Claude Code shortens a long conversation: apply uses HolyAgent's values, keep leaves a larger window you chose (apply|keep)."
 };
 var targetSwitches = {

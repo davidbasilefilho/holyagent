@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: prompt-leaves-the-how-to-its-reader
+context:
+  scaffold_script: setup.sh

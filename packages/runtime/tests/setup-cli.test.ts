@@ -418,6 +418,29 @@ describe("public setup harnesses", () => {
 })
 
 describe("holyagent setup and doctor as commands", () => {
+  test("--history-days writes how long Claude Code keeps the history, over no value the user set", async () => {
+    const written = await cli(["setup", "--history-days", "180", "--skip-ctx7"])
+    expect(written.stdout).toContain("+ cleanupPeriodDays: added 180\n")
+    expect((await Bun.file(settings()).json()).cleanupPeriodDays).toBe(180)
+    const again = await cli(["setup", "--history-days", "30", "--skip-ctx7"])
+    expect(again.stdout).toContain("cleanupPeriodDays: kept 180")
+    expect((await Bun.file(settings()).json()).cleanupPeriodDays).toBe(180)
+    await cli(["setup", "--undo", "--skip-ctx7"])
+    expect(await Bun.file(settings()).text()).not.toContain("cleanupPeriodDays")
+  })
+
+  test("--history-days refuses what is not a whole number of days, and leaves the shared settings alone", async () => {
+    for (const value of ["0", "1.5", "six"]) {
+      const result = await cli(["setup", "--history-days", value, "--dry-run", "--skip-ctx7"])
+      expect({ value, code: result.code }).toEqual({ value, code: 2 })
+      expect(result.stderr).toContain(`Invalid value for --history-days: ${value}`)
+    }
+    const args = ["--scope", "project", "--history-days", "180", "--dry-run", "--skip-ctx7"]
+    const shared = await cli(["setup", ...args])
+    expect(shared.stdout).toContain("~ cleanupPeriodDays: not written to the shared project")
+    expect(shared.stdout).not.toContain("+ cleanupPeriodDays")
+  })
+
   test("the help states the root's effort that setup writes", async () => {
     const help = await cli(["setup", "--help"])
     expect(help.stdout.replace(/\s+/g, " ")).toContain(

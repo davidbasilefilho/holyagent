@@ -1,6 +1,6 @@
 import { councilDecided } from "@holyagent/core/setup/council.ts"
 import { INTEGRATION_LABELS, type Integration } from "@holyagent/core/setup/integration.ts"
-import { cloudSetupLine } from "@holyagent/core/setup/settings.ts"
+import { cloudSetupLine, HISTORY_DAYS, HISTORY_KEY } from "@holyagent/core/setup/settings.ts"
 import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect } from "effect"
 
@@ -11,6 +11,7 @@ import {
   CHANNEL_QUESTION,
   COUNCIL_QUESTION,
   effortOverride,
+  HISTORY_QUESTION,
   setupGaps,
   TELEMETRY_QUESTION,
 } from "./gaps.ts"
@@ -149,6 +150,27 @@ const channelItem = (): Item => ({
   ],
 })
 
+const historyItem = (): Item => ({
+  known: [
+    `Claude Code deletes a conversation saved on this machine 30 days after it was last used, and no settings file sets another limit (${HISTORY_KEY})`,
+    "past conversations are what hillclimb reads to find where agents got stuck, so more history gives it more to learn from",
+  ],
+  questions: [
+    {
+      ask: "How long should Claude Code keep your past conversations on this machine?",
+      answers: [
+        `6 months (recommended): --history-days ${HISTORY_DAYS}`,
+        "30 days, as now: --history-days 30",
+        "Another number of days (the user says it): --history-days <days>",
+      ],
+    },
+  ],
+  tell: [
+    "the conversations stay on this machine, in plain text, and take disk space; what was already deleted does not come back",
+    "the same limit decides when Claude Code deletes the other files of old sessions, such as file checkpoints",
+  ],
+})
+
 /** The words of the roles in the council question. */
 const ROLE_WORDS =
   "delegate (does an Assignment's work), review (checks work) and opine (helps decide direction)"
@@ -248,6 +270,7 @@ export const setupStatus = (env: Env, cwd: string) =>
       ? telemetryItem(yield* discoverTelemetryRepository(env), cloud)
       : undefined
     const channel = questions.includes(CHANNEL_QUESTION) ? channelItem() : undefined
+    const history = questions.includes(HISTORY_QUESTION) ? historyItem() : undefined
     const { question: council, skipped: councilSkipped } = yield* councilStatus(env, cwd)
     const asked = council === undefined ? questions : [...questions, COUNCIL_QUESTION]
     const repair =
@@ -269,6 +292,7 @@ export const setupStatus = (env: Env, cwd: string) =>
       ...(repair === undefined ? {} : { repair }),
       ...(telemetry === undefined ? {} : { telemetry }),
       ...(channel === undefined ? {} : { channel }),
+      ...(history === undefined ? {} : { history }),
       ...(council === undefined ? {} : { council }),
       ...(councilSkipped === undefined ? {} : { councilSkipped }),
       ...(asked.length === 0 ? {} : { apply }),

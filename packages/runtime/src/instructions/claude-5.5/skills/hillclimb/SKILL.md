@@ -36,7 +36,8 @@ Read a reference only when its domain applies to the work, and none otherwise:
 - [factual-written](references/factual-written.md): factual, research and written outcomes.
 - [building](references/building.md): something that does not exist yet.
 - [unblock](references/unblock.md): progress stalls, or before building the check.
-- [history-evals](references/history-evals.md): cases taken from real history.
+- [history-evals](references/history-evals.md): cases taken from real history, past conversations with agents included, and instructions to cut.
+- [cleanup](references/cleanup.md): a code base to clean up, AI slop or redundant tests.
 - [exploration](references/exploration.md): an unmerged exploratory change used to find wins.
 
 Work in none of these domains reads this file alone.

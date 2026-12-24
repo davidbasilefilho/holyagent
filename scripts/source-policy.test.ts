@@ -116,8 +116,8 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   },
   "packages/runtime/src/cli/public-maintenance.ts": { count: 1, reason: TOOL_OUTPUT },
   "packages/runtime/src/cli/setup.ts": {
-    count: 2,
-    reason: `${PACKAGE_JSON}, and a channel name with no fields`,
+    count: 3,
+    reason: `${PACKAGE_JSON}, and a channel name and a number of days with no fields`,
   },
   "packages/runtime/src/cli/version.ts": { count: 1, reason: PACKAGE_JSON },
   "packages/runtime/src/hooks/pi-context.ts": { count: 1, reason: LEAF },

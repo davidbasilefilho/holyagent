@@ -17,6 +17,16 @@ Decide from the repository and the host, not from memory of the task. `holyagent
 
 If any of the three holds, the work no longer matters. Report what the check found in a line or two, with its evidence (the pull request state, the commit, the other pull request's link), then take the matching path. If none holds, or the check settles nothing, continue the work, since dropping needs evidence.
 
+## Many at once
+
+When the user asks to go through old work in general (old pull requests, issues, Intents, or all of them), list it all before changing anything:
+
+1. Collect the open pull requests, the open issues and the open Intents (`holyagent-cli intent list`) of the repository. Join the ones about the same work into one item.
+2. Check each item as under "Does it still matter?". An old date alone is no reason to close anything.
+3. Give the user one list with what each item is, whether you would close it or keep it, and the reason with its evidence. Put the ones to close first. Leave an item you could not settle open and say what is missing.
+4. Ask which ones to close, through `ask_user_question`. Close only what the answer names, and give the reason on each: a comment on the pull request or issue, `--reason` on the Intent. For an item HolyAgent recorded, follow Drop with that answer as the user's words.
+5. Someone else's pull request or issue is closed only when the answer names it. Branches stay.
+
 ## Drop
 
 The work no longer matters. Clean up what the task itself created, found only through what HolyAgent recorded on the Intent: the branches and pull requests `intent show` lists, and the worktrees checked out on those branches. A branch, pull request, stash or worktree the Intent did not record stays, and a destructive step on it still asks the user.

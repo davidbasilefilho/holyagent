@@ -1127,6 +1127,18 @@ const CONSOLIDATED = {
     section: HILLCLIMB_REFERENCE("unblock"),
     phrase: "ask what blocks the work",
   },
+  "R-HILLCLIMB-CONVERSATIONS": {
+    section: "skills/hillclimb/references/history-evals.md",
+    phrase: "has to fail in the way the conversation did",
+  },
+  "R-HILLCLIMB-CUT": {
+    section: "skills/hillclimb/references/history-evals.md",
+    phrase: "Remove one rule or paragraph at a time",
+  },
+  "R-HILLCLIMB-CLEANUP": {
+    section: "skills/hillclimb/references/cleanup.md",
+    phrase: "a test goes only when another one catches the same failure",
+  },
   "R-HILLCLIMB-HISTORY": {
     section: HILLCLIMB_REFERENCE("history-evals"),
     phrase: "take them from real history",
@@ -2209,6 +2221,10 @@ const SKILL_MOVES_SHARED = {
     phrase: "Give long mechanical work (paging, exporting) to specialists",
   },
   "R-BRIEF": { section: "skills/orchestration/SKILL.md", phrase: "what done means" },
+  "R-PROMPT-LEAN": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "cut every line the reader would do or find without it",
+  },
   "R-BRIEF-WRITING": {
     section: "skills/orchestration/SKILL.md",
     phrase: "could a colleague with no context act on it",
@@ -2216,6 +2232,10 @@ const SKILL_MOVES_SHARED = {
   "R-CATCHUP-TRIGGER": {
     carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
     phrase: "Use when the user asks to catch up on, resume or check in on earlier work",
+  },
+  "R-CATCHUP-BATCH": {
+    section: "skills/catch-up/SKILL.md",
+    phrase: "Ask which ones to close",
   },
   "R-CATCHUP-MATTERS": {
     section: "skills/catch-up/SKILL.md",

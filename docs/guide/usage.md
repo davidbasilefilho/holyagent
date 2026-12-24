@@ -262,6 +262,16 @@ On 2026-12-11, with Claude Code 2.1.345 in a claude.ai cloud container, `claude 
 
 They stay on, and setup never asks about them. If you want them gone, run `holyagent setup claude --git-instructions apply`. It writes `includeGitInstructions: false` where the key is unset, and never over a value you set. `--git-instructions keep` writes nothing. Either answer is recorded for that settings file. [Opinionated by design](#opinionated-by-design) explains how they live next to the root's rules.
 
+### How long conversations are kept
+
+Claude Code deletes a conversation from your machine 30 days after you last used it, together with other files of old sessions. HolyAgent can learn from past conversations ([hillclimbs](hillclimbs.md#learn-from-past-conversations)), so the first session asks once how long to keep them. 6 months is the recommended answer. Nothing changes until you answer.
+
+You can also answer with a flag: `holyagent setup claude --history-days 180`. It writes `cleanupPeriodDays` where the key is unset, and never over a value you set. `--undo` removes it. Three things to know:
+
+- The conversations are plain text files on your machine, and they take disk space.
+- A longer limit does not bring back what was already deleted.
+- Setup never writes this key to a project's shared settings, because it would decide for everyone who works there. A cloud session is not asked, since its files go away with its container.
+
 ### Telemetry
 
 HolyAgent records its own runs on your machine and sends them nowhere until you choose a remote. The first setup asks three questions, once, and you can answer them with flags instead:

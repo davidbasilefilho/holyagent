@@ -9157,6 +9157,22 @@ function isBase64(annotations) {
     ...annotations
   });
 }
+function makeIsGreaterThan(options) {
+  const gt = isGreaterThan(options.order);
+  const formatter = options.formatter ?? format;
+  return (exclusiveMinimum, annotations) => {
+    return makeFilter2((input) => gt(input, exclusiveMinimum), {
+      expected: `a value greater than ${formatter(exclusiveMinimum)}`,
+      arbitraryConstraint: {
+        order: options.order,
+        minimum: exclusiveMinimum,
+        exclusiveMinimum: true
+      },
+      ...options.annotate?.(exclusiveMinimum),
+      ...annotations
+    });
+  };
+}
 function makeIsGreaterThanOrEqualTo(options) {
   const gte = isGreaterThanOrEqualTo(options.order);
   const formatter = options.formatter ?? format;
@@ -9257,7 +9273,7 @@ function isNonEmpty(annotations) {
 function fromJsonString2(schema, options) {
   return JsonString.pipe(decodeTo2(schema, fromJsonString(options)));
 }
-var SchemaError, is2, decodeUnknownOption2, encodeEffect, make10, optionalKey2, optional2, toType2, toEncoded2, Unknown2, Null2, Undefined2, String6, Number6, Boolean3, Symbol3, BigInt6, ArraySchema, NonEmptyArray, NullOr, UndefinedOr, makeFilter2, Finite, isGreaterThanOrEqualTo2, isBetween2, Int, NonEmptyString, RegExp3, URLString, URL2, JsonString, File, URLSearchParams2, Base64String, Uint8Array2, arbitraryMinimumDateTimestamp = -8640000000000000, arbitraryMaximumDateTimestamp = 8640000000000000, arbitraryMinimumZonedDateTimeTimestamp, arbitraryMaximumZonedDateTimeTimestamp, arbitraryMinimumTimeZoneOffset, arbitraryMaximumTimeZoneOffset, Json2, JsonObject;
+var SchemaError, is2, decodeUnknownOption2, encodeEffect, make10, optionalKey2, optional2, toType2, toEncoded2, Unknown2, Null2, Undefined2, String6, Number6, Boolean3, Symbol3, BigInt6, ArraySchema, NonEmptyArray, NullOr, UndefinedOr, makeFilter2, Finite, isGreaterThan2, isGreaterThanOrEqualTo2, isBetween2, Int, NonEmptyString, RegExp3, URLString, URL2, JsonString, File, URLSearchParams2, Base64String, Uint8Array2, arbitraryMinimumDateTimestamp = -8640000000000000, arbitraryMaximumDateTimestamp = 8640000000000000, arbitraryMinimumZonedDateTimeTimestamp, arbitraryMaximumZonedDateTimeTimestamp, arbitraryMinimumTimeZoneOffset, arbitraryMaximumTimeZoneOffset, Json2, JsonObject;
 var init_Schema = __esm(() => {
   init_Cause();
   init_Data();
@@ -9346,6 +9362,20 @@ var init_Schema = __esm(() => {
   UndefinedOr = /* @__PURE__ */ lambda((self) => Union2([self, Undefined2]));
   makeFilter2 = makeFilter;
   Finite = /* @__PURE__ */ make10(finite);
+  isGreaterThan2 = /* @__PURE__ */ makeIsGreaterThan({
+    order: Number2,
+    annotate: (exclusiveMinimum) => ({
+      representation: {
+        id: "effect/schema/isGreaterThan",
+        payload: {
+          exclusiveMinimum: encodeNumberPayload(exclusiveMinimum)
+        }
+      },
+      toJsonSchema: () => ({
+        exclusiveMinimum
+      })
+    })
+  });
   isGreaterThanOrEqualTo2 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
     order: Number2,
     annotate: (minimum) => ({
@@ -15636,12 +15666,13 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
       return true;
     return isJsonObject2(models) && models[path[1] ?? ""] === undefined;
   });
-}, COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false, channel) => [
+}, HISTORY_KEY = "cleanupPeriodDays", COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false, channel) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
   { path: ["agent"], value: ROOT_AGENT },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
+  ...choices.historyDays === undefined || shared ? [] : [{ path: [HISTORY_KEY], value: choices.historyDays }],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
   ...shared ? [] : ROOT_EFFORT_DEFAULTS,
@@ -15833,6 +15864,9 @@ var init_settings2 = __esm(() => {
     const compactionLines = compaction === "keep" ? [
       shared ? options.dryRun ? hint("compaction: would leave the shared project settings without it and record the answer") : present("compaction: not written to the shared project settings; answer recorded") : options.dryRun ? hint("compaction: would keep a larger window and record the answer") : present("compaction: keeping a larger window than HolyAgent's; answer recorded")
     ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
+    const historyLines = shared && options.choices?.historyDays !== undefined ? [
+      hint(`${HISTORY_KEY}: not written to the shared project settings, where it would decide for everyone who works on the project; run setup with --scope user`)
+    ] : [];
     const changes = [
       ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
       ...replaced > 0 ? [options.dryRun ? `replace ${replaced}` : `replaced ${replaced}`] : [],
@@ -15845,6 +15879,7 @@ var init_settings2 = __esm(() => {
       ...retirement.line === undefined ? [] : [retirement.line],
       ...git,
       ...compactionLines,
+      ...historyLines,
       summary
     ];
   });
@@ -28761,7 +28796,8 @@ var Choices = Struct({
 });
 var ClaudeChoices = Struct({
   gitInstructions: optionalKey2(Literals(GIT_ANSWERS)),
-  compaction: optionalKey2(Literals(COMPACTION_ANSWERS))
+  compaction: optionalKey2(Literals(COMPACTION_ANSWERS)),
+  historyDays: optionalKey2(Int.check(isGreaterThan2(0)))
 });
 var schemas4 = {
   setup: Struct({
@@ -30050,6 +30086,7 @@ init_channel();
 init_environment();
 init_json_file();
 init_scope();
+init_settings2();
 init_dist();
 
 init_platform();
@@ -30071,17 +30108,23 @@ var telemetryDecided = (env) => gen2(function* () {
 init_record2();
 var TELEMETRY_QUESTION = "telemetry";
 var CHANNEL_QUESTION = "release channel";
+var HISTORY_QUESTION = "conversation history";
+var settingsFiles = (env, cwd) => (cwd === undefined ? succeed6([]) : projectSettingsFiles(cwd)).pipe(map5((files) => [userFiles(env).settings, ...files]));
+var historySet = (env, cwd) => settingsFiles(env, cwd).pipe(flatMap2(forEach2((file) => readJsonObject(file).pipe(map5((settings) => settings[HISTORY_KEY] !== undefined), orElseSucceed2(() => true)))), map5((found) => found.some(Boolean)));
 var setupGaps = (env, cwd) => gen2(function* () {
   if (!(yield* integrationEnabled(env, "claude")))
     return { lacks: [], questions: [] };
   const lacks = yield* setupLacks(env, cwd);
   const telemetry = !optedOut(env) && !(yield* telemetryDecided(env));
-  const channel = inCloudSession(env) && (yield* savedChannel(env)) === undefined;
+  const cloud = inCloudSession(env);
+  const channel = cloud && (yield* savedChannel(env)) === undefined;
+  const history = !cloud && !(yield* historySet(env, cwd));
   return {
     lacks,
     questions: [
       ...telemetry ? [TELEMETRY_QUESTION] : [],
-      ...channel ? [CHANNEL_QUESTION] : []
+      ...channel ? [CHANNEL_QUESTION] : [],
+      ...history ? [HISTORY_QUESTION] : []
     ]
   };
 });
