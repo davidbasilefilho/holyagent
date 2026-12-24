@@ -1536,6 +1536,26 @@ const DELIVERY_COVERAGE = {
   },
 } as const satisfies Record<string, Coverage>
 
+/** The rules for T3 Code threads, one shared text for every family and host. */
+const T3_FILE = "packages/runtime/src/instructions/t3-code.md"
+const T3_COVERAGE = {
+  "R-T3-SCOPE": {
+    carriedBy: T3_FILE,
+    phrase: "where they and HolyAgent's differ, follow these rules",
+  },
+  "R-T3-SHOW": { carriedBy: T3_FILE, phrase: "then show it with `html_render`" },
+  "R-T3-PR": { carriedBy: T3_FILE, phrase: "Make `link_pull_request` your next call" },
+  "R-T3-WAIT": {
+    carriedBy: T3_FILE,
+    phrase: "Start no other watcher, sleep or polling loop",
+  },
+  "R-T3-SPECIALISTS": {
+    carriedBy: T3_FILE,
+    phrase: "gets neither the role's instructions and tools nor its Assignment record",
+  },
+  "R-T3-RENDERS": { carriedBy: T3_FILE, phrase: "A visual change still needs its captures" },
+} as const satisfies Record<string, Coverage>
+
 /** The answer-what-was-asked rule, worded the same way in every family. */
 const ANSWER_COVERAGE = {} as const satisfies Record<string, Coverage>
 
@@ -2084,6 +2104,7 @@ const KIMI_BASED = {
   ...EVIDENCE_AND_STEERING,
   ...CONSOLIDATED,
   ...DELIVERY_COVERAGE,
+  ...T3_COVERAGE,
   ...ANSWER_COVERAGE,
   ...APPROVAL_COVERAGE,
   ...ORCHESTRATION_COVERAGE,
@@ -2592,6 +2613,7 @@ const CLAUDE_COVERAGE: Readonly<Record<string, Coverage>> = {
       "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
   },
   ...DELIVERY_COVERAGE,
+  ...T3_COVERAGE,
   ...ANSWER_COVERAGE,
   ...APPROVAL_COVERAGE,
   ...ORCHESTRATION_COVERAGE,
@@ -2724,6 +2746,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...T3_COVERAGE,
     ...ANSWER_COVERAGE,
     ...APPROVAL_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
@@ -2750,6 +2773,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...T3_COVERAGE,
     ...ANSWER_COVERAGE,
     ...APPROVAL_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
@@ -2781,6 +2805,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
     ...DELIVERY_COVERAGE,
+    ...T3_COVERAGE,
     ...ANSWER_COVERAGE,
     ...APPROVAL_COVERAGE,
     ...ORCHESTRATION_COVERAGE,

@@ -4,7 +4,6 @@ name: default-writer
 description: "Use for ordinary work that needs judgment: implementation, integration, debugging. Reads and edits files inside its ownership paths. Runs on opus; the brief names the role."
 model: opus
 effort: low
-background: true
 tools: Read, Write, Edit, Bash, Skill, Monitor, Grep, Glob
 ---
 

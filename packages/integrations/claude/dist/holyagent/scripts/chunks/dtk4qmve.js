@@ -8,7 +8,7 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./yb6bg18r.js";
+} from "./1egdat7f.js";
 import"./256sfbhc.js";
 import {
   fillPackageRoot
@@ -1311,7 +1311,7 @@ After resume or compaction, session-start context lists any Running Assignments;
 
 ## Task list and messages
 
-Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step) or the work must survive compaction; a short or simple request needs none. Give it an item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, in the message of the next step, and reconcile it before the final message.
+Keep a task list (the session's task tools, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step) or the work must survive compaction; a short or simple request needs none. Give it an item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, in the message of the next step, and reconcile it before the final message.
 
 For worker or repository state, check evidence first; unknown proves neither active nor inactive. Keep concurrency safeguards and ask only for actionable user decisions or information.
 

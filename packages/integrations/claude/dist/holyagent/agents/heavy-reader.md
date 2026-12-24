@@ -4,7 +4,6 @@ name: heavy-reader
 description: "Use only for reading that needs more thought: a security-relevant review or another where a miss is costly, or research or a trace with trade-offs across components. Reads, searches, runs commands and uses the web; cannot edit files. Runs on opus like default, at a higher effort; the brief names the role."
 model: opus
 effort: high
-background: true
 tools: Read, Bash, WebSearch, WebFetch, Skill, Monitor, Grep, Glob
 ---
 

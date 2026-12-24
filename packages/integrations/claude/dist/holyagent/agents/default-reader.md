@@ -4,7 +4,6 @@ name: default-reader
 description: "Use for ordinary reading that needs judgment: tracing code, research across sources, a code, test or artifact review. Reads, searches, runs commands and uses the web; cannot edit files. Runs on opus; the brief names the role."
 model: opus
 effort: low
-background: true
 tools: Read, Bash, WebSearch, WebFetch, Skill, Monitor, Grep, Glob
 ---
 

@@ -4,7 +4,6 @@ name: light-writer
 description: "Use for bounded work whose result is easy to check: a specified mechanical edit, a gate run, a build or an operational task. Reads and edits files inside its ownership paths. Runs on sonnet, the cheaper model; the brief names the role."
 model: sonnet
 effort: low
-background: true
 tools: Read, Write, Edit, Bash, Skill, Monitor, Grep, Glob
 ---
 

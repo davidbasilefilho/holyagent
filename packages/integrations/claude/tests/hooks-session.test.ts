@@ -24,6 +24,7 @@ import {
 } from "../../../runtime/src/cli/sessioncontext.ts"
 import { BUNDLED_VERSION } from "../../../runtime/src/cli/version.ts"
 import { ROOT_CORE } from "../../../runtime/src/instructions/claude-5.6/root-core.ts"
+import { CLAUDE_T3_WORDS, t3Rules } from "../../../runtime/src/instructions/t3-code.ts"
 import { cliBundle } from "../../../runtime/tests/run-cli.ts"
 import { PLUGIN } from "./built.ts"
 import {
@@ -70,6 +71,26 @@ describe("hook session-start", () => {
   test("prints nothing in a project with no state and no legacy folder when the root is the main thread", async () => {
     for (const agent of ["holyagent", "holyagent:holyagent"])
       expect(await hook("session-start", start(agent))).toEqual({ stdout: "", stderr: "", code: 0 })
+  })
+
+  test("adds the T3 Code rules inside a T3 Code thread only, after a compaction too", async () => {
+    const thread = { CLAUDE_CODE_ENTRYPOINT: "t3-code", T3CODE_THREAD_ID: "mcp:thread" }
+    for (const source of ["startup", "resume", "compact"]) {
+      const inside = await hook(
+        "session-start",
+        { ...start("holyagent:holyagent"), source },
+        project,
+        thread,
+      )
+      expect(inside.stdout, source).toBe(context(t3Rules(CLAUDE_T3_WORDS)))
+    }
+    // T3 Code's own terminal sets the thread id too, and a plain `claude` there has no T3 tools.
+    for (const env of [{}, { CLAUDE_CODE_ENTRYPOINT: "cli", T3CODE_THREAD_ID: "mcp:thread" }])
+      expect(await hook("session-start", start("holyagent:holyagent"), project, env)).toEqual({
+        stdout: "",
+        stderr: "",
+        code: 0,
+      })
   })
 
   test("gives another main thread the root rules with the CLI path in a project with no state and no legacy folder", async () => {

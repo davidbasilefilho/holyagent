@@ -18,6 +18,7 @@ import {
   SPECIALIST_SKILL_TIMING,
   standaloneSkillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
+import { CODEX_T3_WORDS, t3Rules } from "../../../runtime/src/instructions/t3-code.ts"
 import { PI_ROOT_PROMPTS } from "../../../runtime/src/pi/root-prompt.ts"
 import { codexSpecialistInstructions } from "../../../runtime/src/setup/codex/instructions.ts"
 import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
@@ -120,7 +121,10 @@ test("the root text is the GPT-6.2 root Pi gives, worded for Codex, and the prof
   // The visual rules ship once, in the on-demand `dev-server` skill; the root keeps a short
   // `## Visual work` that says which work is visual and loads that skill.
   const dropped = new Set(["## Native tools", "### The screen capability"])
-  expect(headings(CODEX_ROOT_TEXT)).toEqual(pi.filter((heading) => !dropped.has(heading)))
+  expect(headings(CODEX_ROOT_TEXT)).toEqual([
+    ...pi.filter((heading) => !dropped.has(heading)),
+    "## In T3 Code",
+  ])
   const skills = await Effect.runPromise(skillFiles("gpt-6.2", () => ""))
   const skill = (name: string) => skills.find(({ path }) => path === `${name}/SKILL.md`)?.content
   expect(skill("dev-server")).toContain("## Visual work")
@@ -149,7 +153,11 @@ test("the root text is the GPT-6.2 root Pi gives, worded for Codex, and the prof
   expect(CODEX_ROOT_TEXT).not.toContain("Your final pass decides visual acceptance")
   expect(CODEX_ROOT_TEXT).toContain("At the start of a session, run `holyagent-cli status`")
   expect(CODEX_ROOT_TEXT).not.toContain("Use `AGENTS.md` as the canonical file")
-  expect(CODEX_ROOT_TEXT).not.toMatch(OTHER_HOST_CONTROLS)
+  // T3 Code runs Codex too, and the profile holds the T3 rules with the condition in the text.
+  const t3 = t3Rules(CODEX_T3_WORDS)
+  expect(CODEX_ROOT_TEXT.split(t3)).toHaveLength(2)
+  expect(t3).toContain("Follow this section only in a T3 Code thread")
+  expect(CODEX_ROOT_TEXT.replace(t3, "")).not.toMatch(OTHER_HOST_CONTROLS)
 })
 
 test("the root text names the Codex controls as Codex 0.172.0 has them, for V1 and V2", () => {
@@ -191,9 +199,12 @@ test("the root text loads skills proactively and routes multi-step work to hillc
 test("the root text does not outgrow the Pi GPT-6.2 root it mirrors", () => {
   // Codex 0.172.0 warns at session start above project_doc_max_bytes (32 KiB) and cuts nothing from
   // the profile's own AGENTS.md, so the text may exceed it; it may not outgrow the Pi root it
-  // mirrors. The heading test above holds its structure, so no lower bound is needed here.
+  // mirrors by more than the T3 Code rules, which Pi does not carry. The heading test above holds
+  // its structure, so no lower bound is needed here.
   expect(CODEX_PROJECT_DOC_BYTES).toBe(32 * 1024)
-  expect(bytes(CODEX_ROOT_TEXT)).toBeLessThanOrEqual(bytes(PI_ROOT_PROMPTS["gpt-6.2"]))
+  expect(bytes(CODEX_ROOT_TEXT) - bytes(t3Rules(CODEX_T3_WORDS))).toBeLessThanOrEqual(
+    bytes(PI_ROOT_PROMPTS["gpt-6.2"]) + 2,
+  )
 })
 
 test("an edit table that names a file or agent no longer in the sources fails the build", () => {

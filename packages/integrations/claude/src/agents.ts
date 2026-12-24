@@ -541,14 +541,17 @@ const rootAgent = async (): Promise<GeneratedFile> => {
   }
 }
 
-/** The head of a base agent's file. */
+/**
+ * The head of a base agent's file. It leaves `background` out: Claude Code runs an agent in the
+ * background unless the launch says otherwise, and `background: true` here would overrule a launch
+ * with `run_in_background: false`, which a T3 Code thread needs (`t3-code.md`).
+ */
 const agentHead = (agent: BaseAgent): string =>
   frontmatter(generatedNote(sourceFolder(familyOfModel(agent.model), "specialist")), [
     `name: ${agent.name}`,
     `description: ${JSON.stringify(describeBase(agent))}`,
     `model: ${agent.model}`,
     `effort: ${agent.effort}`,
-    "background: true",
     toolsLine(agent.kind),
   ])
 
