@@ -1,0 +1,436 @@
+/*
+ * The bones of what opens over a page: the task form, the menus, the tooltips and the notices.
+ * Each vision sets the --o-* tokens on its root and so gives them its own face and motion.
+ */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--o-scrim);
+  transition: opacity var(--o-time) var(--o-ease);
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  width: min(30rem, calc(100vw - 2rem));
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: var(--o-pad);
+  overflow-y: auto;
+  color: var(--o-ink);
+  background: var(--o-ground);
+  border: var(--o-border);
+  border-radius: var(--o-radius);
+  box-shadow: var(--o-shadow);
+  transition:
+    opacity var(--o-time) var(--o-ease),
+    transform var(--o-time) var(--o-ease);
+}
+
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: var(--o-enter);
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+.title {
+  margin: 0 0 1.25rem;
+  font: var(--o-title);
+  letter-spacing: var(--o-title-track, normal);
+}
+
+.form {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1.25rem;
+}
+
+.label {
+  padding: 0;
+  font: var(--o-label);
+}
+
+.input,
+.select,
+.stepper {
+  width: 100%;
+  min-height: 2.75rem;
+  color: var(--o-ink);
+  background: var(--o-field);
+  border: var(--o-field-border);
+  border-radius: var(--o-field-radius);
+}
+
+.input {
+  padding: 0.5rem 0.75rem;
+}
+
+.input::placeholder {
+  color: var(--o-quiet);
+  opacity: 1;
+}
+
+.input[data-invalid],
+.select[data-invalid] {
+  border-color: var(--o-danger);
+}
+
+.select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.select:hover,
+.input:hover {
+  background: var(--o-hover);
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: 2.75rem 1fr 2.75rem;
+  overflow: hidden;
+}
+
+.step {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--o-ink);
+  background: var(--o-step);
+  border: 0;
+  cursor: pointer;
+}
+
+.step:hover {
+  background: var(--o-hover);
+}
+
+.step:active {
+  background: var(--o-press);
+}
+
+.step[data-disabled] {
+  color: var(--o-quiet);
+  cursor: default;
+}
+
+.amount {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.25rem;
+  text-align: center;
+  background: transparent;
+  border: 0;
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.75rem;
+  background: var(--o-field);
+  border: var(--o-field-border);
+  border-radius: var(--o-field-radius);
+  cursor: pointer;
+}
+
+.kind:hover {
+  background: var(--o-hover);
+}
+
+.kind:has([data-checked]) {
+  color: var(--o-picked-ink);
+  background: var(--o-picked);
+  border-color: var(--o-picked);
+}
+
+.kind:has(:focus-visible) {
+  outline: var(--o-ring);
+  outline-offset: 2px;
+}
+
+.radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.mark {
+  display: inline-flex;
+}
+
+.error {
+  color: var(--o-danger);
+  font: var(--o-label);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.button,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.125rem;
+  font: var(--o-button);
+  border: var(--o-field-border);
+  border-radius: var(--o-button-radius);
+  cursor: pointer;
+}
+
+.button {
+  color: var(--o-ink);
+  background: var(--o-field);
+}
+
+.button:hover {
+  background: var(--o-hover);
+}
+
+.button:active {
+  background: var(--o-press);
+}
+
+.primary {
+  color: var(--o-accent-ink);
+  background: var(--o-accent);
+  border-color: var(--o-accent);
+}
+
+.primary:hover {
+  background: var(--o-accent-hover);
+}
+
+.primary:active {
+  background: var(--o-accent-press);
+}
+
+.menu,
+.options {
+  min-width: 12rem;
+  padding: 0.375rem;
+  color: var(--o-ink);
+  background: var(--o-ground);
+  border: var(--o-border);
+  border-radius: var(--o-menu-radius);
+  box-shadow: var(--o-shadow);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--o-time) var(--o-ease),
+    transform var(--o-time) var(--o-ease);
+}
+
+.menu:focus,
+.options:focus {
+  outline: none;
+}
+
+.menu[data-starting-style],
+.menu[data-ending-style],
+.options[data-starting-style],
+.options[data-ending-style] {
+  opacity: 0;
+  transform: var(--o-menu-enter);
+}
+
+.options {
+  min-width: var(--anchor-width);
+  max-height: min(18rem, var(--available-height));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--o-quiet) transparent;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.75rem;
+  font: var(--o-item);
+  border-radius: var(--o-item-radius);
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.item[data-highlighted] {
+  color: var(--o-picked-ink);
+  background: var(--o-picked);
+}
+
+.item[data-disabled] {
+  color: var(--o-quiet);
+}
+
+.tick {
+  margin-left: auto;
+}
+
+.tip {
+  padding: 0.25rem 0.625rem;
+  color: var(--o-tip-ink);
+  background: var(--o-tip);
+  border-radius: var(--o-tip-radius);
+  font: var(--o-label);
+  transition: opacity var(--o-time) var(--o-ease);
+}
+
+.tip[data-starting-style],
+.tip[data-ending-style] {
+  opacity: 0;
+}
+
+.notices {
+  position: fixed;
+  right: var(--o-notice-right, 1.5rem);
+  bottom: var(--o-notice-bottom, 1.5rem);
+  z-index: 50;
+  width: min(24rem, calc(100vw - 2rem));
+}
+
+.notices:focus-visible {
+  outline: var(--o-ring);
+}
+
+.notice {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 3rem;
+  margin-left: auto;
+  padding: 0.5rem 0.625rem 0.5rem 1rem;
+  color: var(--o-tip-ink);
+  background: var(--o-tip);
+  border-radius: var(--o-menu-radius);
+  box-shadow: var(--o-shadow);
+  font: var(--o-item);
+  transition:
+    opacity var(--o-time) var(--o-ease),
+    transform var(--o-time) var(--o-ease);
+}
+
+.notice[data-starting-style],
+.notice[data-ending-style] {
+  opacity: 0;
+  transform: translateY(1rem);
+}
+
+.notice[data-limited] {
+  opacity: 0;
+}
+
+.noticeText {
+  margin: 0;
+  font: inherit;
+}
+
+.noticeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--o-item-radius);
+  cursor: pointer;
+}
+
+.noticeButton[data-undo] {
+  border-color: currentColor;
+}
+
+.noticeButton:hover {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.noticeButton:active {
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+:is(.input, .select, .button, .primary, .step, .amount, .noticeButton):focus-visible {
+  outline: var(--o-ring);
+  outline-offset: 2px;
+}
+
+:is(.step, .amount):focus-visible {
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .menu,
+  .options,
+  .notice {
+    transition: opacity 1ms;
+  }
+
+  .dialog[data-starting-style],
+  .dialog[data-ending-style],
+  .menu[data-starting-style],
+  .menu[data-ending-style],
+  .options[data-starting-style],
+  .options[data-ending-style],
+  .notice[data-starting-style],
+  .notice[data-ending-style] {
+    transform: none;
+  }
+}
