@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Rounds 12 to 19 are live on designbench. Round 20 (74f354fe1) ended at 11.21 and 11.33 dollars, mean 11.27 against 10.60; a blind judge is scoring it. Next: record it (web-19 deprecated), then round 21 on dea61617f, which cuts the closing pass.",
+  "status": "Rounds 12 to 19 are live on designbench. Round 20 (74f354fe1) scored 796 against 668 at 11.27 against 10.60 dollars and waits in PR #506. Round 21 runs on ef80ff6a7, which cuts the closing pass; next: judge it, record it (web-20 deprecated), and decide the next cost cut from its transcripts.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
