@@ -21,6 +21,8 @@ const browserAvailable = await launch().then(
 
 const PAGE = `<!doctype html><html lang="en"><title>Day</title><style>
   body { margin: 0; font: 16px sans-serif }
+  h1 { animation: enter 60s }
+  @keyframes enter { from { visibility: hidden } to { visibility: visible } }
   .cut { width: 60px; overflow: hidden; white-space: nowrap }
   section { height: 400px }
   .menu { position: fixed; left: 40px; top: 90px; width: 200px; height: 120px; background: #fff }
@@ -56,7 +58,7 @@ describe.skipIf(!browserAvailable)("the capture script of the web design skill",
       folder: join(folder, "png"),
     })
     for (const width of [375, 1280]) {
-      const page = await look.open("/week/", width, 800, { settle: 0 })
+      const page = await look.open("/week/", width, 800)
       await look.measure(page, `week ${width}`)
       await look.shot(page, `week-${width}`)
       await look.drag(page, page.getByText("Alone"), page.getByText("Covered"))

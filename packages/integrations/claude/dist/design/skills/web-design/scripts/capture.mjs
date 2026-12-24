@@ -23,7 +23,7 @@
 //   })
 //   await look.done() // prints the findings and closes the browser
 //
-// `open` waits a second for the entry transition; `{ settle: 120 }` catches it halfway. That is the
+// `open` shows the page after its entry transition; `{ settle: 120 }` catches that halfway. That is the
 // whole interface, so the code below needs no reading.
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
@@ -151,6 +151,27 @@ const inspect = (phone) => {
   return lines
 }
 
+/** Runs in the page: takes each running animation that has an end to it, and counts them. */
+const finishAnimations = () => {
+  const ending = document
+    .getAnimations()
+    .filter(
+      (one) =>
+        one.playState === "running" && Number.isFinite(one.effect?.getComputedTiming().endTime),
+    )
+  for (const one of ending) one.finish()
+  return ending.length
+}
+
+/** Shows the page after its entry at once, so a still never has it halfway and nobody waits. */
+const finishEntry = async (page) => {
+  // One animation can start another, so two quiet looks in a row end the wait.
+  for (let look = 0, quiet = 0; quiet < 2 && look < 20; look++) {
+    quiet = (await page.evaluate(finishAnimations)) === 0 ? quiet + 1 : 0
+    await page.waitForTimeout(80)
+  }
+}
+
 /** Opens a site for captures, as the example at the top shows. */
 export const capture = async ({ browser, site, folder }) => {
   await mkdir(folder, { recursive: true })
@@ -164,11 +185,10 @@ export const capture = async ({ browser, site, folder }) => {
   const image = (name) => join(folder, `${name}.png`)
 
   /**
-   * Loads a path at a size and waits `settle` milliseconds: the default outlasts an entry
-   * transition, a short one captures it halfway. The rest of `options` are Playwright's context
-   * options (`reducedMotion`, `colorScheme`, ...).
+   * Loads a path at a size with its entry finished, or `settle` milliseconds into it. The rest of
+   * `options` are Playwright's context options (`reducedMotion`, `colorScheme`, ...).
    */
-  const open = async (path, width, height, { settle = 1000, ...options } = {}) => {
+  const open = async (path, width, height, { settle, ...options } = {}) => {
     const context = await browser.newContext({ viewport: { width, height }, ...options })
     if (!served)
       await context.route(`${base}/**`, async (route) => {
@@ -193,7 +213,7 @@ export const capture = async ({ browser, site, folder }) => {
     page.on("pageerror", (error) => add(at, error.message.slice(0, 300)))
     await page.goto(`${base}${path}`, { waitUntil: "load" })
     await page.evaluate(() => document.fonts.ready)
-    await page.waitForTimeout(settle)
+    await (settle === undefined ? finishEntry(page) : page.waitForTimeout(settle))
     return page
   }
 
@@ -204,7 +224,9 @@ export const capture = async ({ browser, site, folder }) => {
     for (const line of lines.slice(0, 25)) add(label, line)
     if (axe === undefined) return
     await page.evaluate(axe)
-    const { violations } = await page.evaluate(() => globalThis.axe.run())
+    const { violations } = await page.evaluate(() =>
+      globalThis.axe.run({ resultTypes: ["violations"] }),
+    )
     for (const { id, impact, nodes } of violations)
       add(label, `axe ${impact} ${id}: ${nodes[0].target.join(" ").slice(0, 200)}`)
   }
