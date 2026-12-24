@@ -9,16 +9,12 @@ import { type ConditionSetup, WORKSPACE_SETTINGS } from "./conditions.ts"
 import { BenchmarkFile, WorkspaceFailed } from "./errors.ts"
 import { pathExists, removePath, writeText } from "./store.ts"
 
-const GIT_IDENTITY = [
-  "-c",
-  "user.name=benchmark",
-  "-c",
-  "user.email=benchmark@example.invalid",
-  "-c",
-  "commit.gpgsign=false",
-  "-c",
-  "core.hooksPath=",
-]
+/** The workspace's own Git settings, so a run commits as on a set-up machine whatever this one has. */
+const GIT_SETTINGS = {
+  "user.name": "benchmark",
+  "user.email": "benchmark@example.invalid",
+  "commit.gpgsign": "false",
+}
 
 const step = (what: string, run: () => Promise<{ exitCode: number; stderr: Buffer }>) =>
   Effect.tryPromise({
@@ -38,9 +34,10 @@ const step = (what: string, run: () => Promise<{ exitCode: number; stderr: Buffe
  * Makes the folder a run works in: a fresh copy of the starter, a git repository whose one commit
  * is the starter (so every run, of either condition, starts from the same recorded state and the
  * agent's changes show as a diff; the commit is named for the starter's folder, `Tide tui starter`
- * for `starters/tui`), and its locked dependencies installed. Nothing of an earlier run is reused:
- * the folder must not exist yet. The install goes through `cacheDirectory`, the round's shared
- * install cache, so the dependencies download once for the round.
+ * for `starters/tui`) and whose identity is its own, and its locked dependencies installed. Nothing
+ * of an earlier run is reused: the folder must not exist yet. The install goes through
+ * `cacheDirectory`, the round's shared install cache, so the dependencies download once for the
+ * round.
  */
 export const prepareWorkspace = (starter: string, workspace: string, cacheDirectory: string) =>
   Effect.gen(function* () {
@@ -48,9 +45,12 @@ export const prepareWorkspace = (starter: string, workspace: string, cacheDirect
       Effect.mapError((error) => new WorkspaceFailed({ detail: error.detail })),
     )
     yield* step("git init", () => $`git init -q`.cwd(workspace).quiet().nothrow())
+    yield* Effect.forEach(Object.entries(GIT_SETTINGS), ([key, value]) =>
+      step("git config", () => $`git config ${key} ${value}`.cwd(workspace).quiet().nothrow()),
+    )
     yield* step("git add", () => $`git add -A`.cwd(workspace).quiet().nothrow())
     yield* step("git commit", () =>
-      $`git ${GIT_IDENTITY} commit -q --no-verify -m ${`Tide ${basename(starter)} starter`}`
+      $`git -c core.hooksPath= commit -q --no-verify -m ${`Tide ${basename(starter)} starter`}`
         .cwd(workspace)
         .quiet()
         .nothrow(),
