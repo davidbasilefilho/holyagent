@@ -115,7 +115,7 @@ import {
   renderPrompt,
   schemas,
   create,
-  edit,
+  update,
   dispatch,
   start,
   record,
@@ -129,7 +129,7 @@ import {
   create2,
   show2,
   list2,
-  update,
+  update2,
   baseline,
   close2,
   reopen,
@@ -141,6 +141,7 @@ import {
   commit,
   identity,
   pr,
+  StateScope,
   plan,
   status,
   reconcile,
@@ -173,7 +174,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/h7jj9wb0.js";
+} from "./chunks/4wp4b34x.js";
 import {
   pathProblem,
   toPosix
@@ -727,8 +728,8 @@ var usages = {
       ...GOAL_NOTES
     ]
   },
-  "assignment edit": {
-    usage: "assignment edit <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen] [--full]",
+  "assignment update": {
+    usage: "assignment update <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen] [--full]",
     notes: [
       "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
       "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
@@ -740,7 +741,7 @@ var usages = {
     usage: `assignment council <id> ${COUNCIL_STEP_FLAGS}`,
     notes: [
       ...COUNCIL_FLAG_NOTES,
-      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment edit refuses --council"
+      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment update refuses --council"
     ]
   },
   "intent council": {
@@ -1083,13 +1084,13 @@ var EDIT_LISTS = [
 ];
 var decodeCriterionFlag = (raw) => {
   const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw);
-  return parts === null ? fail3(invalid("assignment edit", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed3({
+  return parts === null ? fail3(invalid("assignment update", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed3({
     blocking: parts[1]?.toLowerCase() === "blocking",
     dimension: parts[2],
     text: parts[3]
   });
 };
-var assignmentEditInput = (argv, usage) => gen(function* () {
+var assignmentUpdateInput = (argv, usage) => gen(function* () {
   const args = yield* readAgentFlags(argv, {
     objective: one,
     role: one,
@@ -1130,7 +1131,7 @@ var assignmentEditInput = (argv, usage) => gen(function* () {
   };
   if (Object.keys(fields).length === 0)
     return yield* invalid(usage, "Supply at least one field to change: --objective, --role, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen");
-  yield* decode2(schemas.edit, { ...fields, id }, usage);
+  yield* decode2(schemas.update, { ...fields, id }, usage);
   return { argv: [id, ...args.switches.has("full") ? ["--full"] : []], input: fields };
 });
 var reportInput = (command, argv, usage) => gen(function* () {
@@ -1241,8 +1242,8 @@ var adaptAgentInput = (path, argv) => {
     return councilInput(command, argv, help.usage);
   if (path[0] === "intent")
     return intentInput(command, argv, help.usage);
-  if (command === "assignment edit")
-    return assignmentEditInput(argv, help.usage);
+  if (command === "assignment update")
+    return assignmentUpdateInput(argv, help.usage);
   if (path[1] === "create" || path[1] === "dispatch")
     return assignmentInput(command, argv, help.usage);
   return reportInput(command, argv, help.usage);
@@ -1482,7 +1483,9 @@ var cloudCheckoutNotice = (call) => inCloudSession(call.env) ? gen(function* () 
 }).pipe(provide(call.vcs)) : succeed3(undefined);
 
 var USAGES = {
-  intentClose: "intent close --reason <text> [--drop <reason>]",
+  stateMode: "state mode [branch|work|local] [--scope user|clone]",
+  stateBranch: "state branch [name] [--scope user|clone]",
+  intentClose: "intent close --reason <text> [--cancel <reason>]",
   record: "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort low|medium|high|xhigh|max] | --failed)",
   close: "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json | --from-agent]",
   accept: "assignment accept <id> --rationale <text> [--carry-forward] [--report]",
@@ -1553,13 +1556,13 @@ var coreCommand = (name) => (call) => gen(function* () {
     }
     case "intent update": {
       const { id: _id, material: _material, ...fields } = schemas2.update.fields;
-      const edit2 = yield* call.input(Struct(fields));
-      const updated = yield* update(context, {
-        ...edit2,
+      const edit = yield* call.input(Struct(fields));
+      const updated = yield* update2(context, {
+        ...edit,
         ...id === "" ? {} : { id },
         material: booleanFlag(call.args, "material")
       });
-      return full ? intentView(updated) : intentChange(updated, Object.keys(edit2));
+      return full ? intentView(updated) : intentChange(updated, Object.keys(edit));
     }
     case "intent baseline": {
       const { id: _id, ...fields } = schemas2.baseline.fields;
@@ -1568,10 +1571,10 @@ var coreCommand = (name) => (call) => gen(function* () {
     }
     case "intent close": {
       const reason = yield* requiredFlag(call.args, "reason", USAGES.intentClose);
-      const drop = stringFlag(call.args, "drop");
+      const cancel = stringFlag(call.args, "cancel");
       const closed = yield* close2(context, {
         reason,
-        ...drop === undefined ? {} : { drop }
+        ...cancel === undefined ? {} : { cancel }
       });
       return present({
         ...intentView(closed.intent),
@@ -1587,15 +1590,15 @@ var coreCommand = (name) => (call) => gen(function* () {
       const made = yield* create(context, yield* call.input(schemas.create));
       return booleanFlag(call.args, "id-only") ? new Bare(made.id) : { id: made.id, state: made.state };
     }
-    case "assignment edit": {
-      const { id: _id, ...fields } = schemas.edit.fields;
-      const edit2 = yield* call.input(Struct(fields));
-      const edited = yield* edit(context, { ...edit2, id });
+    case "assignment update": {
+      const { id: _id, ...fields } = schemas.update.fields;
+      const edit = yield* call.input(Struct(fields));
+      const edited = yield* update(context, { ...edit, id });
       return full ? assignmentView(edited) : {
         id: edited.id,
         state: edited.state,
         revision: edited.intentRevision,
-        changed: Object.keys(edit2)
+        changed: Object.keys(edit)
       };
     }
     case "assignment dispatch": {
@@ -1788,12 +1791,12 @@ var coreCommand = (name) => (call) => gen(function* () {
       return reconcileRows(yield* reconcile(context, {}), wordsFor(host));
     case "state mode": {
       const given = call.args.positionals[0];
-      const scope = booleanFlag(call.args, "clone") ? "clone" : "user";
+      const scope = yield* choiceFlag(StateScope, "scope", stringFlag(call.args, "scope") ?? "user", USAGES.stateMode);
       if (given === undefined)
         return present({ ...yield* stateMode(context, {}) });
       const mode = yield* decodeUnknownEffect(StateMode)(given).pipe(mapError(() => new Usage({
         message: `"${given}" is not a state mode`,
-        hint: "Usage: holyagent-cli state mode [branch|work|local]"
+        hint: `Usage: holyagent-cli ${USAGES.stateMode}`
       })));
       const changed = yield* stateMode(context, { mode, scope });
       return present({
@@ -1807,7 +1810,7 @@ var coreCommand = (name) => (call) => gen(function* () {
     }
     case "state branch": {
       const given = call.args.positionals[0];
-      const scope = booleanFlag(call.args, "clone") ? "clone" : "user";
+      const scope = yield* choiceFlag(StateScope, "scope", stringFlag(call.args, "scope") ?? "user", USAGES.stateBranch);
       if (given === undefined)
         return present({ ...yield* stateBranch(context, {}) });
       const changed = yield* stateBranch(context, { branch: given, scope });
@@ -2311,8 +2314,9 @@ var ASSIGNMENT_COMMANDS = [
     run: coreCommand("assignment create")
   },
   {
-    path: ["assignment", "edit"],
-    usage: "assignment edit <id> [--input <json>] [--full]",
+    path: ["assignment", "update"],
+    formerly: "assignment edit",
+    usage: "assignment update <id> [--input <json>] [--full]",
     summary: "Edit a Ready Assignment field by field, single list items included, without resending the record",
     input: EDIT_SHAPE,
     notes: [
@@ -2322,7 +2326,7 @@ var ASSIGNMENT_COMMANDS = [
     flags: { input: "string", full: "boolean" },
     positionals: 1,
     core: true,
-    run: coreCommand("assignment edit")
+    run: coreCommand("assignment update")
   },
   {
     path: ["assignment", "dispatch"],
@@ -2405,7 +2409,7 @@ var ASSIGNMENT_COMMANDS = [
     input: COUNCIL_STEP_SHAPE,
     notes: [
       ...COUNCIL_STEP_NOTES,
-      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment edit refuses it"
+      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment update refuses it"
     ],
     flags: { input: "string" },
     positionals: 1,
@@ -2532,7 +2536,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/8fyhb5gm.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/cqw8araa.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2555,7 +2559,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/m3hg2ccg.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/j0bdkkeq.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3535,7 +3539,7 @@ var SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's wor
 var COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]";
 var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer <the user's words>";
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
-var DROP_USAGE = "intent drop --user-request <the user's words>";
+var DROP_USAGE = "intent drop --user-answer <the user's words>";
 var userAnswer2 = (args, usage) => {
   const answer = userAnswerFlag(args);
   return answer === undefined ? fail3(new Usage({
@@ -3629,9 +3633,10 @@ var INTENT_COMMANDS = [
   {
     path: ["intent", "close"],
     usage: USAGES.intentClose,
-    summary: "Close the Intent in use; --drop cancels its Ready and Running Assignments",
+    summary: "Close the Intent in use; --cancel cancels its Ready and Running Assignments",
     notes: ["pull before closing: another clone may hold work this one cannot see"],
-    flags: { reason: "string", drop: "string" },
+    flags: { reason: "string", cancel: "string" },
+    renamedFlags: { drop: "--cancel <reason>" },
     positionals: 0,
     core: true,
     run: coreCommand("intent close")
@@ -3713,18 +3718,19 @@ var INTENT_COMMANDS = [
     usage: DROP_USAGE,
     summary: "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent made for the next hour",
     notes: [
-      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-request; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
+      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-answer; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
       "the prompt is skipped only for a step whose every target is a listed branch, in this repository (git branch -D, a forced push of that branch); any other destructive Git still asks",
       "the mark ends after an hour, when the Intent closes, reopens or changes materially, and it is per clone",
       "deleting a branch still needs the user to have asked for it"
     ],
-    flags: { "user-request": "string" },
+    flags: { "user-answer": "string" },
+    renamedFlags: { "user-request": "--user-answer <the user's words>" },
     positionals: 0,
     run: (call) => gen(function* () {
-      const request = (yield* requiredFlag(call.args, "user-request", DROP_USAGE)).trim();
+      const request = (yield* requiredFlag(call.args, "user-answer", DROP_USAGE)).trim();
       if (request === "")
         return yield* new Usage({
-          message: "Missing --user-request: the drop is marked only for what the user asked for",
+          message: "Missing --user-answer: the drop is marked only for what the user asked for",
           hint: `Quote the user's catch-up request. Usage: holyagent-cli ${DROP_USAGE}`
         });
       const snapshot = yield* readOpenState(call.directory);
@@ -4186,16 +4192,17 @@ Nothing was forced and the remote is unchanged; fix what it names or run state s
 var STATE_COMMANDS = [
   {
     path: ["state", "mode"],
-    usage: "state mode [branch|work|local] [--clone]",
+    usage: USAGES.stateMode,
     summary: "Show where the project keeps Intent, Assignment and state records, or set it: branch (the holyagent/state branch, for projects whose PRs stack; created only by this choice), work (the work tree's .holyagent/, committed with the work) or local (the same folder, kept out of git)",
     notes: [
       "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; nothing is discovered, and when none names a mode the state stays local and nothing is created, so ask the user once which to use",
-      "a set writes your global git config for this project by default and this clone's with --clone; the output says how to set the project file, which is a change to the default branch through a PR",
+      "a set writes your global git config for this project by default and this clone's with --scope clone; the output says how to set the project file, which is a change to the default branch through a PR",
       "where git config cannot be written (a sandbox can make .git/config read-only), `local` still succeeds and the output carries one `notPersisted` line, since an unset project is local anyway; work and branch fail with StateConfigReadOnly (exit 3), because they need the record",
       "branch: every transition is committed on the state branch in one shared worktree, and `state sync` carries that branch to and from the remote; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
       "set the mode before the first Intent of a project. Records are never moved or deleted: changing away from branch is refused once the state branch exists, changing onto it is refused while the work tree's .holyagent/ holds records, and local is refused while git tracks .holyagent/ (use work). work and local switch freely"
     ],
-    flags: { clone: "boolean" },
+    flags: { scope: "string" },
+    renamedFlags: { clone: "--scope clone" },
     stateless: true,
     positionals: 1,
     optional: true,
@@ -4204,13 +4211,14 @@ var STATE_COMMANDS = [
   },
   {
     path: ["state", "branch"],
-    usage: "state branch [name] [--clone]",
+    usage: USAGES.stateBranch,
     summary: "Show the name of the state branch (default holyagent/state; used only in branch mode), or set it",
     notes: [
-      "the name is stored like the mode: by default in your global git config under this project's entry (the normalized origin URL), with --clone in this clone's git config, and for everyone in .holyagent/config.json (vcs.stateBranch) on the default branch; the layers resolve in that order of precedence, clone first",
+      "the name is stored like the mode: by default in your global git config under this project's entry (the normalized origin URL), with --scope clone in this clone's git config, and for everyone in .holyagent/config.json (vcs.stateBranch) on the default branch; the layers resolve in that order of precedence, clone first",
       "a change is refused while the project keeps its records on the current state branch: they are not moved"
     ],
-    flags: { clone: "boolean" },
+    flags: { scope: "string" },
+    renamedFlags: { clone: "--scope clone" },
     stateless: true,
     positionals: 1,
     optional: true,
@@ -4479,7 +4487,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/xefchvqc.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/ypbhz294.js"));
+var meterModule = () => promise(() => import("./chunks/s58msxjz.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -4889,6 +4897,12 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
     }
     const program = surface === "agent" ? "holyagent-cli" : "holyagent";
     const agent = yield* hostForText(host.env);
+    const renamed = commands.find(({ formerly }) => formerly === argv.slice(0, 2).join(" "));
+    if (renamed !== undefined)
+      return yield* new Usage({
+        message: `\`${renamed.formerly}\` is now \`${renamed.path.join(" ")}\``,
+        hint: `Run \`${program} ${renamed.path.join(" ")} --help\` for its options.`
+      });
     const suggested = suggestCommands(argv, listed(commands, agent).map(({ path }) => path));
     const closest = suggested.map((path) => `\`${program} ${path}\``);
     return yield* new Usage({
@@ -4912,7 +4926,7 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
   const adapted = agentPorts === undefined ? undefined : yield* agentPorts.adapt(command.path, provided);
   const rest = adapted?.argv ?? provided;
   const usage = agentPorts === undefined ? command.usage : agentPorts.help(command.path)?.usage ?? command.usage;
-  const args = command.raw === true ? { positionals: rest, flags: {} } : yield* parseArgs(rest, command.flags, usage, command.shortFlags);
+  const args = command.raw === true ? { positionals: rest, flags: {} } : yield* parseArgs(rest, command.flags, usage, command.shortFlags, command.renamedFlags);
   const count = args.positionals.length;
   if (command.raw !== true && count !== command.positionals && !(command.optional && count === command.positionals - 1))
     return yield* new Usage({

@@ -140,8 +140,9 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     run: coreCommand("assignment create"),
   },
   {
-    path: ["assignment", "edit"],
-    usage: "assignment edit <id> [--input <json>] [--full]",
+    path: ["assignment", "update"],
+    formerly: "assignment edit",
+    usage: "assignment update <id> [--input <json>] [--full]",
     summary:
       "Edit a Ready Assignment field by field, single list items included, without resending the record",
     input: EDIT_SHAPE,
@@ -152,7 +153,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     flags: { input: "string", full: "boolean" },
     positionals: 1,
     core: true,
-    run: coreCommand("assignment edit"),
+    run: coreCommand("assignment update"),
   },
   {
     path: ["assignment", "dispatch"],
@@ -244,7 +245,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     input: COUNCIL_STEP_SHAPE,
     notes: [
       ...COUNCIL_STEP_NOTES,
-      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment edit refuses it",
+      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment update refuses it",
     ],
     flags: { input: "string" },
     positionals: 1,

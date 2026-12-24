@@ -159,7 +159,7 @@ The hook is there for the common slip. It is no defense against a command writte
 Sometimes you ask the agent to catch up on old work and it turns out not to matter any more. The `catch-up` skill can then remove what that task created, without a prompt for each branch. The agent first marks the Intent in use:
 
 ```sh
-holyagent-cli intent drop --user-request <the user's words>
+holyagent-cli intent drop --user-answer <the user's words>
 ```
 
 The mark lasts one hour. It covers the branches the Intent recorded up to that moment: those of its own `vcs commit` records and of the pull requests it created. For a branch recorded later, run the command again. The list is printed, and never holds:
@@ -177,7 +177,7 @@ It still asks when a step:
 - reaches wider, with `--all`, `--mirror` or `--tags`;
 - may run in another repository, because of `-C`, `--git-dir`, `--work-tree`, `GIT_DIR`, `GIT_WORK_TREE`, or an earlier `cd`, `pushd` or `env -C`.
 
-In a line with several steps, only those not covered are asked about. Two limits are worth knowing. The remote is not compared, so a listed branch is covered on whichever remote the push goes to. And the command checks only that `--user-request` is not empty, so the mark rests on the agent being honest about what you said. A person can also write the mark file by hand.
+In a line with several steps, only those not covered are asked about. Two limits are worth knowing. The remote is not compared, so a listed branch is covered on whichever remote the push goes to. And the command checks only that `--user-answer` is not empty, so the mark rests on the agent being honest about what you said. A person can also write the mark file by hand.
 
 The mark is a git-ignored file in your clone, `local/drops/<intent id>.json`. It ends after the hour, when the Intent closes, reopens or changes materially, and when the file cannot be read. It covers one Intent, so the Intent of another work tree is not included. Deleting a branch still needs your request. The mark only keeps the prompt out of the way.
 

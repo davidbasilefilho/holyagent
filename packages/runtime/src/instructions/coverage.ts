@@ -2186,7 +2186,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-CATCHUP-DROP": {
     section: "skills/catch-up/SKILL.md",
-    phrase: "holyagent-cli intent drop --user-request",
+    phrase: "holyagent-cli intent drop --user-answer",
   },
   "R-CATCHUP-CONTINUE": {
     section: "skills/catch-up/SKILL.md",

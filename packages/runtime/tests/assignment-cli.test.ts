@@ -97,17 +97,17 @@ const plan = async (...extra: Array<string>) => {
 
 const shown = async (id: string) => data(await agent("assignment", "show", id, "--full"))
 
-describe("assignment edit: one field", () => {
+describe("assignment update: one field", () => {
   test("changes the objective and keeps everything else", async () => {
     const id = await plan()
 
-    const edited = data(await agent("assignment", "edit", id, "--objective=Build the lexer"))
+    const edited = data(await agent("assignment", "update", id, "--objective=Build the lexer"))
 
     // The edit prints what it changed; --full prints the whole record.
     expect(edited).toMatchObject({ id, state: "Ready", changed: ["objective"] })
     expect(edited["objective"]).toBeUndefined()
     expect(
-      data(await agent("assignment", "edit", id, "--full", "--objective=Build the parser")),
+      data(await agent("assignment", "update", id, "--full", "--objective=Build the parser")),
     ).toMatchObject({ id, objective: "Build the parser" })
     expect(await shown(id)).toMatchObject({
       objective: "Build the parser",
@@ -122,7 +122,7 @@ describe("assignment edit: one field", () => {
     data(
       await agent(
         "assignment",
-        "edit",
+        "update",
         id,
         "--add-scope=delta",
         "--add-constraint=keep the API",
@@ -146,7 +146,7 @@ describe("assignment edit: one field", () => {
   test("removes an item by its 1-based position", async () => {
     const id = await plan()
 
-    data(await agent("assignment", "edit", id, "--remove-scope-at=2"))
+    data(await agent("assignment", "update", id, "--remove-scope-at=2"))
 
     expect((await shown(id))["scope"]).toEqual(["alpha", "gamma"])
   })
@@ -154,7 +154,7 @@ describe("assignment edit: one field", () => {
   test("removes an item by its exact text", async () => {
     const id = await plan()
 
-    data(await agent("assignment", "edit", id, "--remove-scope=beta", "--remove-evidence=lint"))
+    data(await agent("assignment", "update", id, "--remove-scope=beta", "--remove-evidence=lint"))
 
     expect(await shown(id)).toMatchObject({ scope: ["alpha", "gamma"], evidence: ["tests"] })
   })
@@ -165,7 +165,7 @@ describe("assignment edit: one field", () => {
     data(
       await agent(
         "assignment",
-        "edit",
+        "update",
         id,
         "--replace-scope=3=GAMMA",
         "--replace-criterion=2=blocking:style:tidy",
@@ -180,7 +180,7 @@ describe("assignment edit: one field", () => {
   test("takes the same edits as JSON through the host protocol", async () => {
     const id = await plan()
 
-    const result = await viaHost(["assignment", "edit", id], {
+    const result = await viaHost(["assignment", "update", id], {
       objective: "Build the lexer",
       scope: { remove: [1], add: ["delta"] },
     })
@@ -193,14 +193,14 @@ describe("assignment edit: one field", () => {
   })
 })
 
-describe("assignment edit: several edits at once", () => {
+describe("assignment update: several edits at once", () => {
   test("applies fields and items together, positions as they were before the call", async () => {
     const id = await plan()
 
     const edited = data(
       await agent(
         "assignment",
-        "edit",
+        "update",
         id,
         "--objective=Build the lexer",
         "--remove-scope-at=1",
@@ -224,7 +224,7 @@ describe("assignment edit: several edits at once", () => {
 
     const result = await agent(
       "assignment",
-      "edit",
+      "update",
       id,
       "--objective=Changed",
       "--add-evidence=docs",
@@ -242,15 +242,15 @@ describe("assignment edit: several edits at once", () => {
   test("refuses an edit that leaves the record incoherent", async () => {
     const id = await plan()
 
-    const noOwner = await agent("assignment", "edit", id, "--remove-ownership-path-at=1")
+    const noOwner = await agent("assignment", "update", id, "--remove-ownership-path-at=1")
     const noCriteria = await agent(
       "assignment",
-      "edit",
+      "update",
       id,
       "--remove-criterion-at=1",
       "--remove-criterion-at=2",
     )
-    const repeated = await agent("assignment", "edit", id, "--add-evidence=tests")
+    const repeated = await agent("assignment", "update", id, "--add-evidence=tests")
 
     expect(noOwner.code).toBe(2)
     expect(noCriteria.code).toBe(2)
@@ -261,15 +261,15 @@ describe("assignment edit: several edits at once", () => {
   })
 })
 
-describe("assignment edit: refused combinations", () => {
+describe("assignment update: refused combinations", () => {
   const input = (...args: string[]) =>
-    Effect.runSync(Effect.flip(adaptAgentInput(["assignment", "edit"], args)))
+    Effect.runSync(Effect.flip(adaptAgentInput(["assignment", "update"], args)))
 
   test("an edit that sets nothing, or no id, is a usage error", async () => {
     const id = await plan()
 
-    const nothing = await agent("assignment", "edit", id)
-    const noId = await agent("assignment", "edit", "--objective=x")
+    const nothing = await agent("assignment", "update", id)
+    const noId = await agent("assignment", "update", "--objective=x")
 
     expect(nothing.code).toBe(2)
     expect(said(nothing)).toContain("Supply at least one field to change")
@@ -297,14 +297,14 @@ describe("assignment edit: refused combinations", () => {
   test("a relative operational path is refused", async () => {
     const id = await plan()
 
-    const result = await agent("assignment", "edit", id, "--add-operational-path=relative/dir")
+    const result = await agent("assignment", "update", id, "--add-operational-path=relative/dir")
 
     expect(result.code).toBe(2)
     expect(await shown(id)).not.toHaveProperty("operationalResources")
   })
 })
 
-describe("assignment edit: fields that never change", () => {
+describe("assignment update: fields that never change", () => {
   const flags: ReadonlyArray<readonly [string, string]> = [
     ["--role-task=Reviewer.code", "roleTask"],
     ["--intent-id=intent-x", "intentId"],
@@ -323,7 +323,7 @@ describe("assignment edit: fields that never change", () => {
     test(`${flag} is refused with its reason`, async () => {
       const id = await plan()
 
-      const result = await agent("assignment", "edit", id, "--objective=Changed", flag)
+      const result = await agent("assignment", "update", id, "--objective=Changed", flag)
 
       expect(result.code).toBe(2)
       expect(said(result)).toContain(
@@ -335,7 +335,7 @@ describe("assignment edit: fields that never change", () => {
   test("--id is refused: the id names the Assignment, it is not a field", async () => {
     const id = await plan()
 
-    const result = await agent("assignment", "edit", id, "--id=assignment-other", "--objective=x")
+    const result = await agent("assignment", "update", id, "--id=assignment-other", "--objective=x")
 
     expect(result.code).toBe(2)
     expect(said(result)).toContain("--id cannot be edited")
@@ -344,19 +344,19 @@ describe("assignment edit: fields that never change", () => {
   test("the host protocol refuses the same fields with the same reasons", async () => {
     const id = await plan()
 
-    const result = await viaHost(["assignment", "edit", id], { state: "Succeeded" })
+    const result = await viaHost(["assignment", "update", id], { state: "Succeeded" })
 
     expect(result.code).toBe(2)
     expect(said(result)).toContain(`state cannot be edited: ${IMMUTABLE_ASSIGNMENT_FIELDS.state}`)
   })
 })
 
-describe("assignment edit: what the lifecycle forbids", () => {
+describe("assignment update: what the lifecycle forbids", () => {
   test("a Running Assignment keeps the brief its agent holds", async () => {
     const id = await plan()
     data(await agent("assignment", "start", id))
 
-    const result = await agent("assignment", "edit", id, "--objective=Changed")
+    const result = await agent("assignment", "update", id, "--objective=Changed")
 
     expect(result.code).toBe(3)
     expect(said(result)).toContain("InvalidTransition")
@@ -370,7 +370,7 @@ describe("assignment edit: what the lifecycle forbids", () => {
     const closed = await agent("assignment", "close", id, "--outcome", "stopped")
     expect(closed.code).toBe(0)
 
-    const result = await agent("assignment", "edit", id, "--objective=Changed")
+    const result = await agent("assignment", "update", id, "--objective=Changed")
 
     expect(result.code).toBe(3)
     expect(said(result)).toContain("follow-up")
@@ -380,7 +380,7 @@ describe("assignment edit: what the lifecycle forbids", () => {
     const id = await plan()
     data(await agent("intent", "update", "--material", "--add-requirement=new rule"))
 
-    const result = await agent("assignment", "edit", id, "--objective=Changed")
+    const result = await agent("assignment", "update", id, "--objective=Changed")
 
     expect(result.code).toBe(3)
     expect(said(result)).toContain("planned against revision 1, the Intent is at 2")
@@ -389,7 +389,7 @@ describe("assignment edit: what the lifecycle forbids", () => {
   test("an unknown Assignment is refused", async () => {
     await plan()
 
-    const result = await agent("assignment", "edit", "assignment-zzz", "--objective=x")
+    const result = await agent("assignment", "update", "assignment-zzz", "--objective=x")
 
     expect(result.code).toBe(2)
   })

@@ -193,7 +193,7 @@ describe("the writers of the worktrees of a clone", () => {
     await rm(mine.report)
     await mkdir(join(mine.report, "inside"), { recursive: true })
 
-    const closed = await holy(dir, ["intent", "close", "--reason", "shipped", "--drop", "stop"])
+    const closed = await holy(dir, ["intent", "close", "--reason", "shipped", "--cancel", "stop"])
 
     expect(closed.code).toBe(0)
     // The CLI reports the path git resolves, which on Windows is the long form of the 8.3 temp directory.

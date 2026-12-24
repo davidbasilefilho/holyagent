@@ -173,8 +173,8 @@ You can change one field or one item of a list without sending the rest again. A
 ```sh
 holyagent-cli intent update --add-requirement 'Keep the CLI output stable' --remove-requirement-at 2 --replace-requirement '1=Preserve existing state'
 holyagent-cli intent update --remove-assumption 'the benchmark box is quiet'
-holyagent-cli assignment edit <id> --objective 'Build the lexer' --add-scope 'its tests' --remove-evidence lint --replace-criterion '2=blocking:tests:Cover the refusal'
-holyagent-cli assignment edit <id> --add-serves c1,c3 --clear-follow-up-of --no-screen
+holyagent-cli assignment update <id> --objective 'Build the lexer' --add-scope 'its tests' --remove-evidence lint --replace-criterion '2=blocking:tests:Cover the refusal'
+holyagent-cli assignment update <id> --add-serves c1,c3 --clear-follow-up-of --no-screen
 ```
 
 Every list has the same four flags, and each can be repeated:
@@ -184,11 +184,11 @@ Every list has the same four flags, and each can be repeated:
 - `--remove-<list>-at <position>` removes by position.
 - `--replace-<list> <position=item>` replaces one.
 
-On `intent update` the lists are `requirement` and `assumption`. On `assignment edit` they are `scope`, `constraint`, `criterion`, `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. A criterion is written `<blocking|advisory>:<dimension>:<text>`, as in a dispatch.
+On `intent update` the lists are `requirement` and `assumption`. On `assignment update` they are `scope`, `constraint`, `criterion`, `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. A criterion is written `<blocking|advisory>:<dimension>:<text>`, as in a dispatch.
 
 `--requirement` and `--clear-requirements` still replace or clear the whole list of requirements. They cannot be mixed with the flags above.
 
-An Assignment can be edited while it is Ready, its `--objective` and `--role` included. Once it is Running or finished, or when it was planned for an older revision of the Intent, `assignment edit` exits 3. Some fields never change, such as `--id`, `--slug`, `--state`, `--role-task` and `--acceptance`. Passing one exits 2 with the reason. [state.md](state.md#editing-records) has the full rules.
+An Assignment can be edited while it is Ready, its `--objective` and `--role` included. Once it is Running or finished, or when it was planned for an older revision of the Intent, `assignment update` exits 3. Some fields never change, such as `--id`, `--slug`, `--state`, `--role-task` and `--acceptance`. Passing one exits 2 with the reason. [state.md](state.md#editing-records) has the full rules.
 
 ### Share the state with other machines
 

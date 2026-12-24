@@ -17087,7 +17087,7 @@ var IMMUTABLE_ASSIGNMENT_FIELDS = {
   council: "council steps are added only through assignment council",
   createdAt: "the creation time is a record of history"
 };
-var AssignmentEdit = Struct({
+var AssignmentUpdate = Struct({
   objective: optionalKey2(Text),
   role: optionalKey2(Text),
   scope: optionalKey2(listEdit(Text)),
@@ -17121,8 +17121,8 @@ var frozen = (assignment, why) => new InvalidTransition({
   state: `${assignment.state} (${why})`,
   action: "edit"
 });
-var editAssignment = (project, assignmentId, rawInput) => gen2(function* () {
-  const input = yield* decodeInput(AssignmentEdit, rawInput);
+var updateAssignment = (project, assignmentId, rawInput) => gen2(function* () {
+  const input = yield* decodeInput(AssignmentUpdate, rawInput);
   yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS);
   const editable = [
     input.objective,
@@ -20115,7 +20115,7 @@ var target = (top, env, scope, setting) => gen2(function* () {
   const entry = yield* originEntry((args) => git2(top, env, args));
   if (entry === undefined)
     return yield* new StateModeRefused({
-      reason: "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only"
+      reason: "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --scope clone for this clone only"
     });
   return { flag: "--global", key: userKey(entry, setting), where: USER_CONFIG };
 });
@@ -21274,7 +21274,7 @@ var recordBaseline = (project, intentId, input, now) => gen2(function* () {
 });
 var IntentClosing = Struct({
   reason: Text,
-  drop: optionalKey2(Text)
+  cancel: optionalKey2(Text)
 });
 var closeIntent = (project, registry, intentId, input, now) => gen2(function* () {
   const closing = yield* decodeInput(IntentClosing, input);
@@ -21284,9 +21284,9 @@ var closeIntent = (project, registry, intentId, input, now) => gen2(function* ()
   const own = project.assignments.filter((row) => row.intentId === current.id);
   const running = own.filter((row) => row.state === "Running").map((row) => row.id);
   const unaccepted = own.filter((row) => row.state === "Succeeded" && row.acceptance === undefined).map((row) => row.id);
-  if (closing.drop === undefined && (running.length > 0 || unaccepted.length > 0))
+  if (closing.cancel === undefined && (running.length > 0 || unaccepted.length > 0))
     return yield* new IntentHasOpenWork({ intentId, running, unaccepted });
-  const dropped = closing.drop === undefined ? [] : own.filter((row) => row.state === "Ready" || row.state === "Running").map((row) => settle(row, "Cancelled", closing.drop ?? "", now));
+  const dropped = closing.cancel === undefined ? [] : own.filter((row) => row.state === "Ready" || row.state === "Running").map((row) => settle(row, "Cancelled", closing.cancel ?? "", now));
   const { snooze: _snooze, parked: _parked, status: _status, ...kept } = current;
   const intent = { ...kept, state: "Closed", closeReason: closing.reason };
   return {
@@ -22907,7 +22907,7 @@ var Reference2 = Struct({ id: AssignmentId });
 var WorkTreeField = { workTree: optionalKey2(String6) };
 var schemas = {
   create: Draft,
-  edit: Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
+  update: Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
   dispatch: Union2([
     Struct({ ...Reference2.fields, ...WorkTreeField }),
     Struct({ ...Draft.fields, ...WorkTreeField })
@@ -22988,10 +22988,10 @@ var create2 = (context, input) => gen2(function* () {
     return yield* createAssignment(snapshot.project, draft, { id, now: at });
   })).pipe(map5(({ assignment }) => assignment)));
 });
-var edit = (context, input) => gen2(function* () {
-  const { id, ...request } = yield* decode4(schemas.edit, input);
-  return yield* withState(context, "assignment.edit", "ifPresent", ({ root, update }) => update((snapshot) => gen2(function* () {
-    const change = yield* editAssignment(snapshot.project, id, request);
+var update2 = (context, input) => gen2(function* () {
+  const { id, ...request } = yield* decode4(schemas.update, input);
+  return yield* withState(context, "assignment.update", "ifPresent", ({ root, update }) => update((snapshot) => gen2(function* () {
+    const change = yield* updateAssignment(snapshot.project, id, request);
     if (request.operationalResources !== undefined)
       yield* validateResources(context, root, change.assignment);
     return change;
@@ -23335,7 +23335,7 @@ var list2 = (context, input) => gen2(function* () {
 var named = (snapshot, id) => gen2(function* () {
   return id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
 });
-var update2 = (context, input) => gen2(function* () {
+var update3 = (context, input) => gen2(function* () {
   const { id, ...request } = yield* decode4(schemas2.update, input);
   return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) => gen2(function* () {
     if (request.ship === null && (yield* requiresShip(context.env, root)))
@@ -28765,7 +28765,7 @@ var recommend = (project, config, workTree) => {
   };
 };
 
-var SettingScope = Literals(["user", "clone"]);
+var StateScope = Literals(["user", "clone"]);
 var schemas5 = {
   plan: Struct({}),
   status: Struct({}),
@@ -28773,11 +28773,11 @@ var schemas5 = {
   handoff: Struct({ intent: optionalKey2(IntentId) }),
   stateMode: Struct({
     mode: optionalKey2(StateMode),
-    scope: optionalKey2(SettingScope)
+    scope: optionalKey2(StateScope)
   }),
   stateBranch: Struct({
     branch: optionalKey2(String6),
-    scope: optionalKey2(SettingScope)
+    scope: optionalKey2(StateScope)
   })
 };
 var plan = (context, input) => gen2(function* () {
@@ -42855,7 +42855,7 @@ var HINTS = {
   StaleRevision: "Reread with `holyagent-cli intent show`, reassess the work at the live revision, then retry.",
   NoReopenTarget: "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
   IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",
-  IntentHasOpenWork: "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
+  IntentHasOpenWork: "Settle those Assignments, or close again with `--cancel <reason>` to cancel the Ready and Running ones.",
   InvalidTransition: "Check the state with `holyagent-cli assignment show <id>` and use the command that fits it.",
   DirectStartRefused: "Dispatch it to a specialist with `holyagent-cli assignment dispatch <id>`; direct work is for the root's own writing.",
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
@@ -42874,7 +42874,7 @@ var HINTS = {
   NothingToMigrate: "Run it in a project that has a .holyclaude or .holycodex folder with state in it, or check that you are in the project root.",
   MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
-  StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
+  StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --scope clone.",
   StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
   UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
   HillclimbPending: "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
@@ -43817,7 +43817,7 @@ var reminderApproval = {
 };
 var dropApproval = {
   kind: "unsupported",
-  reason: "Marking a catch-up drop lifts the destructive-Git prompt for what the task recorded, so it needs the user's own words in --user-request, which the CLI takes; a native call has no equivalent approval contract."
+  reason: "Marking a catch-up drop lifts the destructive-Git prompt for what the task recorded, so it needs the user's own words in --user-answer, which the CLI takes; a native call has no equivalent approval contract."
 };
 var hillclimbApproval = {
   kind: "unsupported",
@@ -43843,7 +43843,7 @@ var CAPABILITIES2 = {
   })),
   "intent show": supported(schemas2.show, show2),
   "intent list": supported(schemas2.list, list2),
-  "intent update": supported(schemas2.update, update2),
+  "intent update": supported(schemas2.update, update3),
   "intent baseline": supported(schemas2.baseline, baseline),
   "intent close": supported(schemas2.close, close3),
   "intent reopen": supported(schemas2.reopen, reopen),
@@ -43859,7 +43859,7 @@ var CAPABILITIES2 = {
   "hillclimb remove": supported(schemas6.remove, remove),
   "hillclimb start": supported(schemas6.start, start2),
   "assignment create": supported(schemas.create, create2),
-  "assignment edit": supported(schemas.edit, edit),
+  "assignment update": supported(schemas.update, update2),
   "assignment dispatch": supported(schemas.dispatch, dispatch2),
   "assignment start": supported(schemas.start, start),
   "assignment record": supported(schemas.record, record3),

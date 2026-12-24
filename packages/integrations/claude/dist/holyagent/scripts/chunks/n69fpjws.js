@@ -40,6 +40,9 @@ import"./693937k6.js";
 import"./256sfbhc.js";
 import"./qyx90ddz.js";
 import {
+  Literals
+} from "./faqtmcj8.js";
+import {
   equals,
   succeed3,
   void_,
@@ -334,6 +337,7 @@ var requireSetting = (path) => {
     })()
   }));
 };
+var SettingScope = Literals(["user", "project"]);
 var STATE_COMMANDS = {
   "vcs.stateMode": "holyagent-cli state mode",
   "vcs.stateBranch": "holyagent-cli state branch"
@@ -343,19 +347,19 @@ var refuseIgnored = (key, scope, value, user, userPath) => {
     const command = STATE_COMMANDS[key.path];
     return command === undefined || value === undefined ? void_ : fail3(new SettingRefused({
       message: `${key.path} is not read from the user's config, so a value there would be ignored`,
-      hint: `Run \`${command} <value>\` for your own choice in this project, or add --project to set it for everyone who works on it.`
+      hint: `Run \`${command} <value>\` for your own choice in this project, or add --scope project to set it for everyone who works on it.`
     }));
   }
   if (key.userOnly)
     return fail3(new SettingRefused({
       message: `${key.path} is read from the user's config alone, so a value in the project file would be ignored`,
-      hint: "Leave out --project to change it in your own config file."
+      hint: "Leave out --scope project to change it in your own config file."
     }));
   const locked = lockedOffValue(key.segments);
   if (locked !== undefined && userLocksOff(user, key.segments) && !equals(value, locked.off))
     return fail3(new SettingRefused({
       message: `${key.path} is switched off for good in ${userPath}, so the project file cannot turn it on`,
-      hint: "Change it in your own config file (leave out --project), or set the off value here."
+      hint: "Change it in your own config file (leave out --scope project), or set the off value here."
     }));
   return void_;
 };
@@ -392,7 +396,7 @@ var apply = (sources, scope, key, change, value) => gen(function* () {
   if (scope === "project" && root === undefined)
     return yield* new Usage({
       message: "There is no project to write to",
-      hint: "Run the command inside the project, or leave out --project."
+      hint: "Run the command inside the project, or leave out --scope project."
     });
   const layers = yield* readConfigLayers({
     projectDirectories: projectDirectories(sources),
@@ -427,6 +431,7 @@ export {
   INTEGRATIONS2 as INTEGRATIONS,
   SETTINGS,
   SETTING_GROUPS,
+  SettingScope,
   integrationOf,
   parseSettingValue,
   refuseIgnored,

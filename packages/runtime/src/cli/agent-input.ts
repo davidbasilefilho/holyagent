@@ -69,9 +69,9 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
       ...GOAL_NOTES,
     ],
   },
-  "assignment edit": {
+  "assignment update": {
     usage:
-      "assignment edit <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen] [--full]",
+      "assignment update <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen] [--full]",
     notes: [
       "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
       "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
@@ -83,7 +83,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
     usage: `assignment council <id> ${COUNCIL_STEP_FLAGS}`,
     notes: [
       ...COUNCIL_FLAG_NOTES,
-      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment edit refuses --council",
+      "any Assignment takes a step, whatever its state, since a member may work around it at any point; this is the only way an Assignment's council list grows, and assignment update refuses --council",
     ],
   },
   "intent council": {
@@ -573,7 +573,7 @@ const decodeCriterionFlag = (raw: string) => {
   return parts === null
     ? Effect.fail(
         invalid(
-          "assignment edit",
+          "assignment update",
           "a criterion item expects blocking:dimension:text or advisory:dimension:text",
         ),
       )
@@ -584,7 +584,7 @@ const decodeCriterionFlag = (raw: string) => {
       })
 }
 
-const assignmentEditInput = (argv: ReadonlyArray<string>, usage: string) =>
+const assignmentUpdateInput = (argv: ReadonlyArray<string>, usage: string) =>
   Effect.gen(function* () {
     const args = yield* readAgentFlags(
       argv,
@@ -632,7 +632,7 @@ const assignmentEditInput = (argv: ReadonlyArray<string>, usage: string) =>
         usage,
         "Supply at least one field to change: --objective, --role, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen",
       )
-    yield* decode(assignment.schemas.edit, { ...fields, id }, usage)
+    yield* decode(assignment.schemas.update, { ...fields, id }, usage)
     return { argv: [id, ...(args.switches.has("full") ? ["--full"] : [])], input: fields }
   })
 
@@ -769,7 +769,7 @@ export const adaptAgentInput = (
   if (command === "assignment council" || command === "intent council")
     return councilInput(command, argv, help.usage)
   if (path[0] === "intent") return intentInput(command, argv, help.usage)
-  if (command === "assignment edit") return assignmentEditInput(argv, help.usage)
+  if (command === "assignment update") return assignmentUpdateInput(argv, help.usage)
   if (path[1] === "create" || path[1] === "dispatch")
     return assignmentInput(command, argv, help.usage)
   return reportInput(command, argv, help.usage)

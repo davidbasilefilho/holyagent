@@ -388,7 +388,7 @@ As with undo, a value goes only while it still equals what setup wrote. What you
 
 While an integration is off, doctor, setup and the session-start line skip it and say once how to turn it on. Running `holyagent setup claude`, `pi` or `codex` turns its switch back on first. `setup --undo` does not touch the switch.
 
-**Projects.** The switches live in `~/.holyagent/config.json`. Only that file decides `claude.enable` and `codex.enable`, so `--project` refuses them. A project can set `pi.enable` to `false` for itself, which removes nothing. If your own file says `pi.enable: false`, no project can turn Pi back on.
+**Projects.** The switches live in `~/.holyagent/config.json`. Only that file decides `claude.enable` and `codex.enable`, so `--scope project` refuses them. A project can set `pi.enable` to `false` for itself, which removes nothing. If your own file says `pi.enable: false`, no project can turn Pi back on.
 
 **When an agent does it.** An agent changes the switch with `holyagent-cli settings set`, which refuses without `--user-answer "<the user's words>"` ([safety](settings.md#safety)). A dry run needs none, and neither does the command you type yourself.
 
@@ -428,7 +428,7 @@ Two settings hold it, `stateMode` and `stateBranch` (default `holyagent/state`, 
 2. Your global git config, under the project's address: `holyagent."github.com/owner/repo".stateMode`. The address is the origin URL in lower case, without credentials, port or `.git`.
 3. `vcs.stateMode` and `vcs.stateBranch` in `.holyagent/config.json`, as the default branch has them on `origin/HEAD`. Your checkout's copy is never read, so a branch cannot redirect the records by editing its own file. `~/.holyagent/config.json` is not read for these two, so `settings set` refuses to write them there and names `holyagent-cli state mode`.
 
-`holyagent-cli state mode [mode]` and `state branch [name]` print the value and its `source`. When they write, they write to your global git config for this project, or to the clone's with `--clone`. A global write in a clone without an origin is refused. Because the clone's own setting outranks yours, a global write may change nothing, and the output says so. To set the project file, change it on the default branch through a pull request.
+`holyagent-cli state mode [mode]` and `state branch [name]` print the value and its `source`. When they write, they write to your global git config for this project, or to the clone's with `--scope clone`. A global write in a clone without an origin is refused. Because the clone's own setting outranks yours, a global write may change nothing, and the output says so. To set the project file, change it on the default branch through a pull request.
 
 ### Changing the mode
 

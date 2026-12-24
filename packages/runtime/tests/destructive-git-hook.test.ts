@@ -362,7 +362,7 @@ describe("a catch-up drop of the Intent in use", () => {
     const id = await create()
     await record(id, "feat/report", { number: 7, base: "main" })
     await record(id, "feat/report-spike")
-    data(await drop(`--user-request=${REQUEST}`))
+    data(await drop(`--user-answer=${REQUEST}`))
     return id
   }
 
@@ -371,15 +371,15 @@ describe("a catch-up drop of the Intent in use", () => {
     await record(id, "feat/report", { number: 7, base: "main" })
     await record(id, "main")
 
-    for (const flags of [[], ["--user-request="], ["--user-request=   "]]) {
+    for (const flags of [[], ["--user-answer="], ["--user-answer=   "]]) {
       const refused = await drop(...flags)
       expect(refused.code).not.toBe(0)
-      expect(refused.stdout + refused.stderr).toContain("--user-request")
+      expect(refused.stdout + refused.stderr).toContain("--user-answer")
     }
     expect(await readdir(join(state(), "local")).catch(() => [])).not.toContain("drops")
 
     // A pull request's base is where the work went, not something the task made.
-    expect(data(await drop(`--user-request=${REQUEST}`))).toMatchObject({
+    expect(data(await drop(`--user-answer=${REQUEST}`))).toMatchObject({
       intent: id,
       revision: 1,
       branches: ["feat/report"],
@@ -389,7 +389,7 @@ describe("a catch-up drop of the Intent in use", () => {
   })
 
   test("marking it with no Intent in use is refused", async () => {
-    const result = await drop(`--user-request=${REQUEST}`)
+    const result = await drop(`--user-answer=${REQUEST}`)
     expect(result.code).not.toBe(0)
     expect(result.stdout + result.stderr).toContain("No Intent is open")
   })
@@ -465,7 +465,7 @@ describe("a catch-up drop of the Intent in use", () => {
     await recordPull(other, "feat/next", { number: 10, base: "feat/stack" })
     await holy("intent", "use", id)
 
-    expect(data(await drop(`--user-request=${REQUEST}`))["branches"]).toEqual(["feat/report"])
+    expect(data(await drop(`--user-answer=${REQUEST}`))["branches"]).toEqual(["feat/report"])
     for (const branch of ["dev", "main", "master", "trunk", "feat/stack"]) {
       expect((await asked(`git branch -D ${branch}`))?.decision).toBe("ask")
       expect((await asked(`git push --force origin ${branch}`))?.decision).toBe("ask")
@@ -482,7 +482,7 @@ describe("a catch-up drop of the Intent in use", () => {
     await recordPull(id, "alice/their-fix", { number: 11, created: false })
     await record(id, "alice/adopted")
     await recordPull(id, "alice/adopted", { number: 12, created: false })
-    expect(data(await drop(`--user-request=${REQUEST}`))["branches"]).toEqual(["feat/report"])
+    expect(data(await drop(`--user-answer=${REQUEST}`))["branches"]).toEqual(["feat/report"])
     expect((await asked("git push --force origin alice/their-fix"))?.decision).toBe("ask")
     expect((await asked("git branch -D alice/adopted"))?.decision).toBe("ask")
     expect(await asked("git branch -D feat/report")).toBeUndefined()
@@ -496,7 +496,7 @@ describe("a catch-up drop of the Intent in use", () => {
     expect((await asked("git branch -D feat/late"))?.decision).toBe("ask")
     expect((await asked("git push --force origin dev"))?.decision).toBe("ask")
     // Marking again freezes what is recorded by then.
-    expect(data(await drop(`--user-request=${REQUEST}`))["branches"]).toEqual([
+    expect(data(await drop(`--user-answer=${REQUEST}`))["branches"]).toEqual([
       "feat/report",
       "feat/report-spike",
       "feat/late",
@@ -562,13 +562,13 @@ describe("a catch-up drop of the Intent in use", () => {
     const aged = JSON.parse(await Bun.file(mark).text()) as { at: number }
     await writeFile(mark, JSON.stringify({ ...aged, at: Date.now() - DROP_WINDOW_MS - 1 }))
     expect((await asked("git branch -D feat/report"))?.decision).toBe("ask")
-    data(await drop(`--user-request=${REQUEST}`))
+    data(await drop(`--user-answer=${REQUEST}`))
     expect(await asked("git branch -D feat/report")).toBeUndefined()
 
     // A material change moves the revision the mark was made for.
     data(await holy("intent", "update", "--material", "--add-requirement=new rule"))
     expect((await asked("git branch -D feat/report"))?.decision).toBe("ask")
-    data(await drop(`--user-request=${REQUEST}`))
+    data(await drop(`--user-answer=${REQUEST}`))
     expect(await asked("git branch -D feat/report")).toBeUndefined()
 
     // Settling the Intent ends it.

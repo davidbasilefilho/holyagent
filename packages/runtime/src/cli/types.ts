@@ -192,6 +192,10 @@ export interface Command {
   /** The hosts whose help lists the command; every host when absent. It still runs under any. */
   readonly hosts?: ReadonlyArray<AgentHost>
   readonly flags: FlagSpec
+  /** The command's earlier name, refused with a pointer to this one. */
+  readonly formerly?: string
+  /** Earlier flag names without their dashes, each with the spelling that replaced it. */
+  readonly renamedFlags?: Readonly<Record<string, string>>
   /** Optional one-letter spelling for a declared flag. */
   readonly shortFlags?: Readonly<Record<string, string>>
   /** True when the command needs neither the state root nor git, so no git runs before it. */

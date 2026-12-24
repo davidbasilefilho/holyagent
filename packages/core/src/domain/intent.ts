@@ -250,18 +250,18 @@ export const recordBaseline = (
     return { intent, intents: [intent] } satisfies Change & { intent: Intent }
   })
 
-/** Why an Intent closes, and the reason to drop the work that would otherwise block it. */
+/** Why an Intent closes, and the reason to cancel the work that would otherwise block it. */
 export const IntentClosing = Schema.Struct({
   reason: Text,
   /** Cancels Ready and Running Assignments with this reason instead of refusing to close. */
-  drop: Schema.optionalKey(Text),
+  cancel: Schema.optionalKey(Text),
 })
 /** A decoded Intent closing. */
 export type IntentClosing = typeof IntentClosing.Type
 
 /**
  * Closes an open Intent. It is refused while an Assignment is Running or Succeeded but not
- * accepted, unless `drop` gives a reason, in which case the Ready and Running Assignments are
+ * accepted, unless `cancel` gives a reason, in which case the Ready and Running Assignments are
  * Cancelled with it and their specialists freed.
  */
 export const closeIntent = (
@@ -281,14 +281,14 @@ export const closeIntent = (
     const unaccepted = own
       .filter((row) => row.state === "Succeeded" && row.acceptance === undefined)
       .map((row) => row.id)
-    if (closing.drop === undefined && (running.length > 0 || unaccepted.length > 0))
+    if (closing.cancel === undefined && (running.length > 0 || unaccepted.length > 0))
       return yield* new IntentHasOpenWork({ intentId, running, unaccepted })
     const dropped: ReadonlyArray<Assignment> =
-      closing.drop === undefined
+      closing.cancel === undefined
         ? []
         : own
             .filter((row) => row.state === "Ready" || row.state === "Running")
-            .map((row) => settle(row, "Cancelled", closing.drop ?? "", now))
+            .map((row) => settle(row, "Cancelled", closing.cancel ?? "", now))
     // A closed Intent needs no reminder, so what the user approved for it goes with it, and its
     // status (a next action) describes work that no longer continues.
     const { snooze: _snooze, parked: _parked, status: _status, ...kept } = current

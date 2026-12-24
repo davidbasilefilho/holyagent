@@ -212,7 +212,7 @@ describe("settings set for the council", () => {
       ["council.enable", "true"],
       ["council.members", '[{"integration":"codex"}]'],
     ] as const) {
-      const refused = await publicCli(["settings", "set", "--project", key, value])
+      const refused = await publicCli(["settings", "set", "--scope", "project", key, value])
       expect({ key, code: refused.code }).toEqual({ key, code: 3 })
       expect(refused.stderr).toContain("read from the user's config alone")
     }

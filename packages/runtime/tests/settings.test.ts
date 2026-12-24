@@ -561,7 +561,8 @@ describe("settings set and unset", () => {
     const project = await cli("public", [
       "settings",
       "set",
-      "--project",
+      "--scope",
+      "project",
       "telemetry.syncInterval",
       "60",
     ])
@@ -598,7 +599,8 @@ describe("settings set and unset", () => {
     const project = await cli("public", [
       "settings",
       "set",
-      "--project",
+      "--scope",
+      "project",
       "telemetry.machineName",
       "x",
     ])
@@ -637,7 +639,14 @@ describe("settings set and unset", () => {
       expect({ bad, code: refused.code }).toEqual({ bad, code: 2 })
     }
     expect(await read(userFile())).toEqual({ releaseChannel: "0.5.1-dev.20261212.ab12cd3" })
-    const project = await cli("public", ["settings", "set", "--project", "releaseChannel", "dev"])
+    const project = await cli("public", [
+      "settings",
+      "set",
+      "--scope",
+      "project",
+      "releaseChannel",
+      "dev",
+    ])
     expect(project.code).toBe(3)
     expect(project.stderr).toContain("read from the user's config alone")
   })
@@ -662,8 +671,15 @@ describe("settings set and unset", () => {
     })
   })
 
-  test("--project writes the project's file", async () => {
-    const result = await agent(["settings", "set", "--project", "pi.codemode.maxWorkers", "9"])
+  test("--scope project writes the project's file", async () => {
+    const result = await agent([
+      "settings",
+      "set",
+      "--scope",
+      "project",
+      "pi.codemode.maxWorkers",
+      "9",
+    ])
     expect(result.data).toMatchObject({
       scope: "project",
       file: projectFile(),
@@ -713,22 +729,23 @@ describe("settings set and unset", () => {
     expect(await readFile(userFile(), "utf8")).toBe('{"pi": {"surprise": 1}}')
   })
 
-  test("refuse --project for a setting only the user decides, with a hint", async () => {
+  test("refuse --scope project for a setting only the user decides, with a hint", async () => {
     for (const key of ["telemetry.enable", "claude.telemetry.autosync", "pi.features.autoReview"]) {
-      const result = await cli("public", ["settings", "set", "--project", key, "true"])
+      const result = await cli("public", ["settings", "set", "--scope", "project", key, "true"])
       expect({ key, code: result.code }).toEqual({ key, code: 3 })
       expect(result.stderr).toContain("read from the user's config alone")
-      expect(result.stderr).toContain("Leave out --project")
+      expect(result.stderr).toContain("Leave out --scope project")
     }
     expect(existsSync(projectFile())).toBe(false)
   })
 
-  test("refuse --project to turn on what the user file switched off for good, and accept the off value", async () => {
+  test("refuse --scope project to turn on what the user file switched off for good, and accept the off value", async () => {
     await write(userFile(), { pi: { features: { computerUse: false } } })
     const on = await cli("public", [
       "settings",
       "set",
-      "--project",
+      "--scope",
+      "project",
       "pi.features.computerUse",
       "true",
     ])
@@ -738,7 +755,8 @@ describe("settings set and unset", () => {
     const off = await cli("public", [
       "settings",
       "set",
-      "--project",
+      "--scope",
+      "project",
       "pi.features.computerUse",
       "false",
     ])
@@ -833,8 +851,14 @@ describe("settings set and unset", () => {
     expect((await readdir(join(home, ".holyagent"))).toSorted()).toEqual(["config.json"])
   })
 
-  test("--project is refused at user-only keys for unset as well", async () => {
-    const result = await cli("public", ["settings", "unset", "--project", "telemetry.enable"])
+  test("--scope project is refused at user-only keys for unset as well", async () => {
+    const result = await cli("public", [
+      "settings",
+      "unset",
+      "--scope",
+      "project",
+      "telemetry.enable",
+    ])
     expect(result.code).toBe(3)
   })
 })
@@ -879,10 +903,24 @@ describe("pi.features.web, whose disabled state is the boolean false", () => {
       value: false,
       source: "user",
     })
-    const on = await cli("public", ["settings", "set", "--project", "pi.features.web", "provider"])
+    const on = await cli("public", [
+      "settings",
+      "set",
+      "--scope",
+      "project",
+      "pi.features.web",
+      "provider",
+    ])
     expect(on.code).toBe(3)
     expect(on.stderr).toContain("switched off for good")
-    const off = await cli("public", ["settings", "set", "--project", "pi.features.web", "off"])
+    const off = await cli("public", [
+      "settings",
+      "set",
+      "--scope",
+      "project",
+      "pi.features.web",
+      "off",
+    ])
     expect(off.code).toBe(0)
     expect(await read(projectFile())).toEqual({ pi: { features: { web: false } } })
   })
@@ -908,10 +946,17 @@ describe("the agent CLI", () => {
   })
 
   test("still follows the precedence rules: a project value for a user-only key is refused", async () => {
-    const result = await agent(["settings", "set", "--project", "telemetry.enable", "false"])
+    const result = await agent([
+      "settings",
+      "set",
+      "--scope",
+      "project",
+      "telemetry.enable",
+      "false",
+    ])
     expect(result.code).toBe(3)
     expect(result.data["error"]).toMatchObject({ tag: "SettingRefused" })
-    expect(result.data["error"].hint).toContain("Leave out --project")
+    expect(result.data["error"].hint).toContain("Leave out --scope project")
   })
 
   test("carries the user-permission rule in its help, its command help and the result of a change", async () => {

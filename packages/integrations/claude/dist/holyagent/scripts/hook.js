@@ -16863,6 +16863,7 @@ __export(exports_settings, {
   INTEGRATIONS: () => INTEGRATIONS,
   SETTINGS: () => SETTINGS,
   SETTING_GROUPS: () => SETTING_GROUPS,
+  SettingScope: () => SettingScope,
   integrationOf: () => integrationOf,
   parseSettingValue: () => parseSettingValue,
   refuseIgnored: () => refuseIgnored,
@@ -17030,24 +17031,24 @@ var integrationOf = (name) => INTEGRATIONS.find((integration) => integration ===
       return similar.length > 0 ? `Did you mean ${similar.join(", ")}? Run \`holyagent settings list\` for every setting.` : "Run `holyagent settings list` for every setting.";
     })()
   }));
-}, STATE_COMMANDS, refuseIgnored = (key, scope, value, user, userPath) => {
+}, SettingScope, STATE_COMMANDS, refuseIgnored = (key, scope, value, user, userPath) => {
   if (scope === "user") {
     const command = STATE_COMMANDS[key.path];
     return command === undefined || value === undefined ? void_3 : fail5(new SettingRefused({
       message: `${key.path} is not read from the user's config, so a value there would be ignored`,
-      hint: `Run \`${command} <value>\` for your own choice in this project, or add --project to set it for everyone who works on it.`
+      hint: `Run \`${command} <value>\` for your own choice in this project, or add --scope project to set it for everyone who works on it.`
     }));
   }
   if (key.userOnly)
     return fail5(new SettingRefused({
       message: `${key.path} is read from the user's config alone, so a value in the project file would be ignored`,
-      hint: "Leave out --project to change it in your own config file."
+      hint: "Leave out --scope project to change it in your own config file."
     }));
   const locked = lockedOffValue(key.segments);
   if (locked !== undefined && userLocksOff(user, key.segments) && !equals(value, locked.off))
     return fail5(new SettingRefused({
       message: `${key.path} is switched off for good in ${userPath}, so the project file cannot turn it on`,
-      hint: "Change it in your own config file (leave out --project), or set the off value here."
+      hint: "Change it in your own config file (leave out --scope project), or set the off value here."
     }));
   return void_3;
 }, setIn = (node, segments, leaf) => {
@@ -17079,7 +17080,7 @@ var integrationOf = (name) => INTEGRATIONS.find((integration) => integration ===
   if (scope === "project" && root === undefined)
     return yield* new Usage({
       message: "There is no project to write to",
-      hint: "Run the command inside the project, or leave out --project."
+      hint: "Run the command inside the project, or leave out --scope project."
     });
   const layers = yield* readConfigLayers({
     projectDirectories: projectDirectories(sources),
@@ -17232,6 +17233,7 @@ var init_settings3 = __esm(() => {
     };
   });
   COLLAPSED_PREFIXES = ["pi.routes"];
+  SettingScope = Literals(["user", "project"]);
   STATE_COMMANDS = {
     "vcs.stateMode": "holyagent-cli state mode",
     "vcs.stateBranch": "holyagent-cli state branch"
@@ -19782,7 +19784,7 @@ var IMMUTABLE_ASSIGNMENT_FIELDS = {
   council: "council steps are added only through assignment council",
   createdAt: "the creation time is a record of history"
 };
-var AssignmentEdit = Struct({
+var AssignmentUpdate = Struct({
   objective: optionalKey2(Text),
   role: optionalKey2(Text),
   scope: optionalKey2(listEdit(Text)),
@@ -19994,7 +19996,7 @@ var IntentUpdate = Struct({
 });
 var IntentClosing = Struct({
   reason: Text,
-  drop: optionalKey2(Text)
+  cancel: optionalKey2(Text)
 });
 
 init_dist();
@@ -23562,7 +23564,7 @@ var HINTS = {
   StaleRevision: "Reread with `holyagent-cli intent show`, reassess the work at the live revision, then retry.",
   NoReopenTarget: "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids.",
   IntentClosed: "Reopen it with `holyagent-cli intent reopen <id>`, or use an open Intent.",
-  IntentHasOpenWork: "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
+  IntentHasOpenWork: "Settle those Assignments, or close again with `--cancel <reason>` to cancel the Ready and Running ones.",
   InvalidTransition: "Check the state with `holyagent-cli assignment show <id>` and use the command that fits it.",
   DirectStartRefused: "Dispatch it to a specialist with `holyagent-cli assignment dispatch <id>`; direct work is for the root's own writing.",
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
@@ -23581,7 +23583,7 @@ var HINTS = {
   NothingToMigrate: "Run it in a project that has a .holyclaude or .holycodex folder with state in it, or check that you are in the project root.",
   MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
-  StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
+  StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --scope clone.",
   StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
   UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
   HillclimbPending: "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
@@ -23618,7 +23620,7 @@ var describeFailure = (error, words = CLAUDE_WORDS) => {
 };
 
 var INPUT_FLAG = "input";
-var readFlags = (args, spec, usage) => gen2(function* () {
+var readFlags = (args, spec, usage, renamed = {}) => gen2(function* () {
   const hint = `Usage: holyagent ${usage}`;
   const positionals = [];
   const values = {};
@@ -23637,8 +23639,13 @@ var readFlags = (args, spec, usage) => gen2(function* () {
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1;
     const flag = equals === -1 ? arg : arg.slice(0, equals);
     const found = lookup(flag);
-    if (found === undefined)
-      return yield* new Usage({ message: `Unknown flag ${flag}`, hint });
+    if (found === undefined) {
+      const now = renamed[flag.slice(2)];
+      return yield* new Usage({
+        message: now === undefined ? `Unknown flag ${flag}` : `${flag} is now ${now}`,
+        hint
+      });
+    }
     const [name, shape] = found;
     if (shape.kind === "switch") {
       if (equals !== -1)
@@ -23658,13 +23665,13 @@ var readFlags = (args, spec, usage) => gen2(function* () {
   }
   return { positionals, values, switches };
 });
-var parseArgs = (args, spec, usage, shortFlags = {}) => readFlags(args, Object.fromEntries(Object.entries(spec).map(([name, kind]) => [
+var parseArgs = (args, spec, usage, shortFlags = {}, renamed = {}) => readFlags(args, Object.fromEntries(Object.entries(spec).map(([name, kind]) => [
   name,
   {
     kind: kind === "boolean" ? "switch" : "one",
     ...shortFlags[name] === undefined ? {} : { short: shortFlags[name] }
   }
-])), usage).pipe(map5(({ positionals, values, switches }) => ({
+])), usage, renamed).pipe(map5(({ positionals, values, switches }) => ({
   positionals,
   flags: {
     ...Object.fromEntries(Object.entries(values).map(([name, list]) => [name, list[0] ?? ""])),
@@ -24094,7 +24101,7 @@ var Reference2 = Struct({ id: AssignmentId });
 var WorkTreeField = { workTree: optionalKey2(String6) };
 var schemas = {
   create: Draft,
-  edit: Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
+  update: Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
   dispatch: Union2([
     Struct({ ...Reference2.fields, ...WorkTreeField }),
     Struct({ ...Draft.fields, ...WorkTreeField })
@@ -28678,7 +28685,7 @@ init_route();
 init_project();
 init_layout();
 init_mode();
-var SettingScope = Literals(["user", "clone"]);
+var StateScope = Literals(["user", "clone"]);
 var schemas5 = {
   plan: Struct({}),
   status: Struct({}),
@@ -28686,11 +28693,11 @@ var schemas5 = {
   handoff: Struct({ intent: optionalKey2(IntentId) }),
   stateMode: Struct({
     mode: optionalKey2(StateMode),
-    scope: optionalKey2(SettingScope)
+    scope: optionalKey2(StateScope)
   }),
   stateBranch: Struct({
     branch: optionalKey2(String6),
-    scope: optionalKey2(SettingScope)
+    scope: optionalKey2(StateScope)
   })
 };
 init_dist();
@@ -29389,6 +29396,12 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
     }
     const program = surface === "agent" ? "holyagent-cli" : "holyagent";
     const agent = yield* hostForText(host.env);
+    const renamed = commands.find(({ formerly }) => formerly === argv.slice(0, 2).join(" "));
+    if (renamed !== undefined)
+      return yield* new Usage({
+        message: `\`${renamed.formerly}\` is now \`${renamed.path.join(" ")}\``,
+        hint: `Run \`${program} ${renamed.path.join(" ")} --help\` for its options.`
+      });
     const suggested = suggestCommands(argv, listed(commands, agent).map(({ path }) => path));
     const closest = suggested.map((path) => `\`${program} ${path}\``);
     return yield* new Usage({
@@ -29412,7 +29425,7 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
   const adapted = agentPorts === undefined ? undefined : yield* agentPorts.adapt(command.path, provided);
   const rest = adapted?.argv ?? provided;
   const usage = agentPorts === undefined ? command.usage : agentPorts.help(command.path)?.usage ?? command.usage;
-  const args = command.raw === true ? { positionals: rest, flags: {} } : yield* parseArgs(rest, command.flags, usage, command.shortFlags);
+  const args = command.raw === true ? { positionals: rest, flags: {} } : yield* parseArgs(rest, command.flags, usage, command.shortFlags, command.renamedFlags);
   const count = args.positionals.length;
   if (command.raw !== true && count !== command.positionals && !(command.optional && count === command.positionals - 1))
     return yield* new Usage({

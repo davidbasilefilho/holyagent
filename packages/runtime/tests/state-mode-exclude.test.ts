@@ -332,7 +332,7 @@ describe("a clone whose git config cannot be written", () => {
       expect(result.stderr).toContain("this clone's git config is read-only")
       expect(result.stderr).toContain("holyagent.stateMode")
     }
-    const branch = await holy(dir, ["state", "branch", "team/state", "--clone"])
+    const branch = await holy(dir, ["state", "branch", "team/state", "--scope", "clone"])
     expect(branch.code).toBe(3)
     expect(branch.stderr).toContain("StateConfigReadOnly")
     expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "local" })

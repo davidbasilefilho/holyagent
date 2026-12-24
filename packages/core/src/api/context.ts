@@ -31,7 +31,7 @@ export type Capability =
   | "hillclimb.remove"
   | "hillclimb.start"
   | "assignment.create"
-  | "assignment.edit"
+  | "assignment.update"
   | "assignment.dispatch"
   | "assignment.start"
   | "assignment.record"

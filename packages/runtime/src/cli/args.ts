@@ -35,13 +35,14 @@ export interface FlagArgs {
  * Reads `--name value`, `--name=value`, a declared short `-m value`, repeated flags and `--`, after
  * which every argument is a positional (a path may start with a dash). A value that starts like a
  * flag is a forgotten value; `--name=--text` passes one on purpose. An unknown flag, a switch given
- * a value, a flag without its value and a single-value flag given twice are refused with the
- * usage.
+ * a value, a flag without its value and a single-value flag given twice are refused with the usage.
+ * A flag in `renamed` (old name without dashes to the new spelling) is refused by its new name.
  */
 export const readFlags = (
   args: ReadonlyArray<string>,
   spec: Readonly<Record<string, FlagShape>>,
   usage: string,
+  renamed: Readonly<Record<string, string>> = {},
 ) =>
   Effect.gen(function* () {
     const hint = `Usage: holyagent ${usage}`
@@ -67,7 +68,13 @@ export const readFlags = (
       const equals = arg.startsWith("--") ? arg.indexOf("=") : -1
       const flag = equals === -1 ? arg : arg.slice(0, equals)
       const found = lookup(flag)
-      if (found === undefined) return yield* new Usage({ message: `Unknown flag ${flag}`, hint })
+      if (found === undefined) {
+        const now = renamed[flag.slice(2)]
+        return yield* new Usage({
+          message: now === undefined ? `Unknown flag ${flag}` : `${flag} is now ${now}`,
+          hint,
+        })
+      }
       const [name, shape] = found
       if (shape.kind === "switch") {
         if (equals !== -1) return yield* new Usage({ message: `Flag ${flag} takes no value`, hint })
@@ -93,6 +100,7 @@ export const parseArgs = (
   spec: FlagSpec,
   usage: string,
   shortFlags: Readonly<Record<string, string>> = {},
+  renamed: Readonly<Record<string, string>> = {},
 ) =>
   readFlags(
     args,
@@ -106,6 +114,7 @@ export const parseArgs = (
       ]),
     ),
     usage,
+    renamed,
   ).pipe(
     Effect.map(({ positionals, values, switches }): Parsed => ({
       positionals,

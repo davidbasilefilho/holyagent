@@ -475,6 +475,12 @@ const execute = (
       }
       const program = surface === "agent" ? "holyagent-cli" : "holyagent"
       const agent = yield* hostForText(host.env)
+      const renamed = commands.find(({ formerly }) => formerly === argv.slice(0, 2).join(" "))
+      if (renamed !== undefined)
+        return yield* new Usage({
+          message: `\`${renamed.formerly}\` is now \`${renamed.path.join(" ")}\``,
+          hint: `Run \`${program} ${renamed.path.join(" ")} --help\` for its options.`,
+        })
       const suggested = suggestCommands(
         argv,
         listed(commands, agent).map(({ path }) => path),
@@ -516,7 +522,7 @@ const execute = (
     const args =
       command.raw === true
         ? { positionals: rest, flags: {} }
-        : yield* parseArgs(rest, command.flags, usage, command.shortFlags)
+        : yield* parseArgs(rest, command.flags, usage, command.shortFlags, command.renamedFlags)
     const count = args.positionals.length
     if (
       command.raw !== true &&

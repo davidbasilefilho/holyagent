@@ -444,7 +444,7 @@ export const IMMUTABLE_ASSIGNMENT_FIELDS = {
  * {@link roleOf}), and `screen` turns the capability on or off. The fields in
  * {@link IMMUTABLE_ASSIGNMENT_FIELDS} are accepted only to be refused with their reason.
  */
-export const AssignmentEdit = Schema.Struct({
+export const AssignmentUpdate = Schema.Struct({
   objective: Schema.optionalKey(Text),
   role: Schema.optionalKey(Text),
   scope: Schema.optionalKey(listEdit(Text)),
@@ -461,7 +461,7 @@ export const AssignmentEdit = Schema.Struct({
   ...immutableFields(IMMUTABLE_ASSIGNMENT_FIELDS),
 })
 /** A decoded Assignment edit. */
-export type AssignmentEdit = typeof AssignmentEdit.Type
+export type AssignmentUpdate = typeof AssignmentUpdate.Type
 
 /** Whether `from` depends on `target`, directly or through the dependencies of others. */
 const dependsOn = (project: Project, from: Assignment, target: string): boolean => {
@@ -495,9 +495,13 @@ const frozen = (assignment: Assignment, why: string) =>
  * record never change (see {@link IMMUTABLE_ASSIGNMENT_FIELDS}). The name of its file does not
  * change.
  */
-export const editAssignment = (project: Project, assignmentId: string, rawInput: AssignmentEdit) =>
+export const updateAssignment = (
+  project: Project,
+  assignmentId: string,
+  rawInput: AssignmentUpdate,
+) =>
   Effect.gen(function* () {
-    const input = yield* decodeInput(AssignmentEdit, rawInput)
+    const input = yield* decodeInput(AssignmentUpdate, rawInput)
     yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS)
     const editable = [
       input.objective,

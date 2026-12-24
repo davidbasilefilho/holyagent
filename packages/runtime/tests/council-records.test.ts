@@ -279,7 +279,7 @@ describe("the council commands", () => {
   test("an edit cannot write the list, whichever record it is", async () => {
     await fields(["intent", "create"], { objective: "Council fixture" })
     const made = await fields(["assignment", "create"], draft)
-    const edited = await call(["assignment", "edit", String(made.id)], { council: [step()] })
+    const edited = await call(["assignment", "update", String(made.id)], { council: [step()] })
     expect(edited.code).not.toBe(0)
     expect(edited.stdout + edited.stderr).toContain("council steps are added only through")
     const updated = await call(["intent", "update"], { council: [step({ role: "opine" })] })

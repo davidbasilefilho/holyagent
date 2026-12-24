@@ -1,6 +1,6 @@
 import { join } from "node:path"
 
-import { Effect, Equal } from "effect"
+import { Effect, Equal, Schema } from "effect"
 
 import { Usage } from "../api/usage.ts"
 import {
@@ -532,7 +532,9 @@ export const requireSetting = (path: string) => {
 }
 
 /** The scope a change is written to: the user's file, or the project's. */
-export type SettingScope = "user" | "project"
+export const SettingScope = Schema.Literals(["user", "project"])
+/** A decoded {@link SettingScope}. */
+export type SettingScope = typeof SettingScope.Type
 
 /** The command that sets, for one user, a setting the user's config file cannot hold. */
 const STATE_COMMANDS: Readonly<Record<string, string>> = {
@@ -561,7 +563,7 @@ export const refuseIgnored = (
       : Effect.fail(
           new SettingRefused({
             message: `${key.path} is not read from the user's config, so a value there would be ignored`,
-            hint: `Run \`${command} <value>\` for your own choice in this project, or add --project to set it for everyone who works on it.`,
+            hint: `Run \`${command} <value>\` for your own choice in this project, or add --scope project to set it for everyone who works on it.`,
           }),
         )
   }
@@ -569,7 +571,7 @@ export const refuseIgnored = (
     return Effect.fail(
       new SettingRefused({
         message: `${key.path} is read from the user's config alone, so a value in the project file would be ignored`,
-        hint: "Leave out --project to change it in your own config file.",
+        hint: "Leave out --scope project to change it in your own config file.",
       }),
     )
   const locked = lockedOffValue(key.segments)
@@ -577,7 +579,7 @@ export const refuseIgnored = (
     return Effect.fail(
       new SettingRefused({
         message: `${key.path} is switched off for good in ${userPath}, so the project file cannot turn it on`,
-        hint: "Change it in your own config file (leave out --project), or set the off value here.",
+        hint: "Change it in your own config file (leave out --scope project), or set the off value here.",
       }),
     )
   return Effect.void
@@ -643,7 +645,7 @@ const apply = (
     if (scope === "project" && root === undefined)
       return yield* new Usage({
         message: "There is no project to write to",
-        hint: "Run the command inside the project, or leave out --project.",
+        hint: "Run the command inside the project, or leave out --scope project.",
       })
     const layers = yield* readConfigLayers({
       projectDirectories: projectDirectories(sources),

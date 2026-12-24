@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { editAssignment, IMMUTABLE_ASSIGNMENT_FIELDS } from "@holyagent/core/domain/assignment.ts"
+import { updateAssignment, IMMUTABLE_ASSIGNMENT_FIELDS } from "@holyagent/core/domain/assignment.ts"
 
 import { assignment, intent, NOW, ok, project, refused, running, succeeded } from "./fixtures.ts"
 
@@ -20,11 +20,11 @@ const withGoal = () =>
 
 /** Edits assignment-a of a project that holds it and the fixtures' open Intent. */
 const edit = (input: Record<string, unknown>, base = project([assignment()])) =>
-  editAssignment(base, "assignment-a", input as never)
+  updateAssignment(base, "assignment-a", input as never)
 const edited = (input: Record<string, unknown>, base = project([assignment()])) =>
   ok(edit(input, base)).assignment
 
-describe("editAssignment: one field", () => {
+describe("updateAssignment: one field", () => {
   test("changes the objective and keeps everything else, including the file name", () => {
     const before = assignment()
     const after = edited({ objective: "Build it well" })
@@ -88,7 +88,7 @@ describe("editAssignment: one field", () => {
   })
 })
 
-describe("editAssignment: one item of a list", () => {
+describe("updateAssignment: one item of a list", () => {
   const listed = () =>
     project([
       assignment({ scope: ["alpha", "beta", "gamma"], evidence: ["tests", "lint", "docs"] }),
@@ -184,7 +184,7 @@ describe("editAssignment: one item of a list", () => {
   })
 })
 
-describe("editAssignment: several edits in one call", () => {
+describe("updateAssignment: several edits in one call", () => {
   test("applies every field and item together", () => {
     const base = project([
       assignment({ scope: ["alpha", "beta"] }),
@@ -227,7 +227,7 @@ describe("editAssignment: several edits in one call", () => {
   })
 })
 
-describe("editAssignment: fields that never change", () => {
+describe("updateAssignment: fields that never change", () => {
   const given: Record<string, unknown> = {
     roleTask: "Reviewer.code",
     intentId: "intent-b",
@@ -261,7 +261,7 @@ describe("editAssignment: fields that never change", () => {
   })
 })
 
-describe("editAssignment: what the lifecycle forbids", () => {
+describe("updateAssignment: what the lifecycle forbids", () => {
   test("a Running Assignment keeps the brief its agent holds", () => {
     const error = refused(edit({ objective: "Changed" }, project([running()])))
     expect(error).toMatchObject({ _tag: "InvalidTransition", id: "assignment-a", action: "edit" })
@@ -301,7 +301,7 @@ describe("editAssignment: what the lifecycle forbids", () => {
 
   test("an unknown Assignment is reported as unknown", () => {
     expect(
-      refused(editAssignment(project(), "assignment-zzz", { objective: "x" } as never)),
+      refused(updateAssignment(project(), "assignment-zzz", { objective: "x" } as never)),
     ).toMatchObject({
       _tag: "UnknownRecord",
     })
