@@ -8,7 +8,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "Recorded for 0.5.2 only; a later session does the work (maintainer: \"essa sessão não vai fazer o 0.5.2 / é só pra anotar no estado\"). Lead to verify at the source: Antigravity custom subagents take model: inherit, flash or pro only (antigravity.google/docs/subagents.md), and forum users report fallbacks to older models, so the Helium tiers (default and light) may need headless agy -p --model calls. First step: verify the agy CLI, plugin format and the Neon and Helium ids, then design packages/integrations/agy.",
+  "status": "Built in PR #511 (first version, open, not merged; it waits for 0.5.1 on main). Specialists run on Helium (model: flash) and heavy ones on Neon (model: pro, plus a -heavy copy of each role); the root keeps the model the user picks. Checked with agy 1.6.4 and a stand-in for the model. Next: the maintainer tries it on their machine with a signed-in account. Open: the release number (the PR carries 0.6.0 as a proposal, this Intent says 0.5.2).",
   "ship": "0.5.2",
   "goal": {
     "criteria": [
