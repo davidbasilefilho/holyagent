@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "A judge is scoring the last round before 0.5.1. Next: record it, wait for the maintainer to grade it, fix what the grades ask for, then prepare the release (final ok asked on its PR).",
+  "status": "web-21, the last round before 0.5.1: HolyAgent 809 against 677, at 11.68 against 10.60 dollars a run, so the score goal is met and the cost goal is not. PR #509 records it and waits for CI. Next: the maintainer grades it on designbench, what the grades ask for is fixed with no new round, then the release PR (final ok asked there). The old against new council comparison is not done: no accounts that can run it.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
