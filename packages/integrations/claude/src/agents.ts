@@ -9,6 +9,7 @@ import {
   ROUTES,
   type Tier,
 } from "@holyagent/core/domain/route.ts"
+import { ROOT_EFFORTS } from "@holyagent/core/setup/settings.ts"
 import { Effect } from "effect"
 
 import {
@@ -523,9 +524,9 @@ const rootAgent = async (): Promise<GeneratedFile> => {
     "model: opus",
     // Claude Code ignores `effort` on the main thread (anthropics/claude-code#81677, #97829), so
     // the root's real level is the per-model `modelSettings` effortLevel that `holyagent setup`
-    // writes on each run (high for Opus and Fable, xhigh for Sonnet); the field
+    // writes on each run (`ROOT_EFFORTS`), read here for the model above; the field
     // documents the intent and applies where the root runs as a subagent.
-    "effort: high",
+    `effort: ${ROOT_EFFORTS["claude-opus-5-6"]}`,
     `disallowedTools: ${denylist(ROOT_BUILTINS)}`,
   ])
   // The history rules continue the bullet list of the version-control rules, so no blank line

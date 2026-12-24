@@ -418,12 +418,19 @@ describe("public setup harnesses", () => {
 })
 
 describe("holyagent setup and doctor as commands", () => {
+  test("the help states the root's effort that setup writes", async () => {
+    const help = await cli(["setup", "--help"])
+    expect(help.stdout.replace(/\s+/g, " ")).toContain(
+      "effortLevel medium for claude-opus-5-6, high for claude-opus-5-5 and claude-fable-5-2, xhigh for claude-sonnet-5-6 and claude-sonnet-5-5",
+    )
+  })
+
   test("setup --dry-run prints the report, exits 0 and writes nothing", async () => {
     const result = await cli(["setup", "--dry-run", "--skip-ctx7"])
     expect(result.code).toBe(0)
     expect(result.stderr).toBe("")
     expect(result.stdout).toContain('+ subagentPromptCacheTtl: added "5m"\n')
-    expect(result.stdout).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "high"\n')
+    expect(result.stdout).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "medium"\n')
     expect(result.stdout).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"\n')
     expect(result.stdout).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"\n')
     expect(result.stdout).toContain(
@@ -446,7 +453,7 @@ describe("holyagent setup and doctor as commands", () => {
     expect(kept.code).toBe(0)
     expect(kept.stderr).toBe("")
     expect(kept.stdout).not.toContain("claude-opus-5-5.effortLevel")
-    expect(kept.stdout).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "high"\n')
+    expect(kept.stdout).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "medium"\n')
     expect(kept.stdout).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"\n')
     expect(kept.stdout).toContain('+ modelSettings.claude-sonnet-5-6.effortLevel: added "xhigh"\n')
     const plain = await cli(["setup", "--dry-run", "--skip-ctx7"])

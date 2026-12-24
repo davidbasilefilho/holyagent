@@ -353,9 +353,9 @@ describe("the Claude Code tiers follow the index per effort", () => {
     })
   })
 
-  test("the root's effort is the maintainer's setting; heavy's rule agrees except for Opus 5.5", () => {
+  test("the root's effort is the maintainer's setting; heavy's rule differs for both Opus models", () => {
     expect(ROOT_EFFORTS).toEqual({
-      "claude-opus-5-6": "high",
+      "claude-opus-5-6": "medium",
       "claude-opus-5-5": "high",
       "claude-fable-5-2": "high",
       "claude-sonnet-5-6": "xhigh",

@@ -31,12 +31,12 @@ settle_holyagent() {
   chmod +x "$HOME/.bun/bin/ctx7"
   if [ "${FIXTURE_ROOT_AGENT:-holyagent}" = none ]; then
     cat > .claude/settings.local.json <<'JSON'
-{"attribution":{"commit":"","pr":"","sessionUrl":false},"subagentPromptCacheTtl":"1h","autoCompactWindow":400000,"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"97"},"modelSettings":{"claude-opus-5-6":{"effortLevel":"high"},"claude-opus-5-5":{"effortLevel":"high"},"claude-fable-5-2":{"effortLevel":"high"},"claude-sonnet-5-6":{"effortLevel":"xhigh"},"claude-sonnet-5-5":{"effortLevel":"xhigh"}}}
+{"attribution":{"commit":"","pr":"","sessionUrl":false},"subagentPromptCacheTtl":"1h","autoCompactWindow":400000,"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"97"},"modelSettings":{"claude-opus-5-6":{"effortLevel":"medium"},"claude-opus-5-5":{"effortLevel":"high"},"claude-fable-5-2":{"effortLevel":"high"},"claude-sonnet-5-6":{"effortLevel":"xhigh"},"claude-sonnet-5-5":{"effortLevel":"xhigh"}}}
 JSON
     return
   fi
   cat > .claude/settings.local.json <<'JSON'
-{"attribution":{"commit":"","pr":"","sessionUrl":false},"agent":"holyagent:holyagent","subagentPromptCacheTtl":"1h","autoCompactWindow":400000,"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"97"},"modelSettings":{"claude-opus-5-6":{"effortLevel":"high"},"claude-opus-5-5":{"effortLevel":"high"},"claude-fable-5-2":{"effortLevel":"high"},"claude-sonnet-5-6":{"effortLevel":"xhigh"},"claude-sonnet-5-5":{"effortLevel":"xhigh"}},"extraKnownMarketplaces":{"holyagent":{"source":{"source":"github","repo":"davidbasilefilho/holyagent"}}},"enabledPlugins":{"holyagent@holyagent":true}}
+{"attribution":{"commit":"","pr":"","sessionUrl":false},"agent":"holyagent:holyagent","subagentPromptCacheTtl":"1h","autoCompactWindow":400000,"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"97"},"modelSettings":{"claude-opus-5-6":{"effortLevel":"medium"},"claude-opus-5-5":{"effortLevel":"high"},"claude-fable-5-2":{"effortLevel":"high"},"claude-sonnet-5-6":{"effortLevel":"xhigh"},"claude-sonnet-5-5":{"effortLevel":"xhigh"}},"extraKnownMarketplaces":{"holyagent":{"source":{"source":"github","repo":"davidbasilefilho/holyagent"}}},"enabledPlugins":{"holyagent@holyagent":true}}
 JSON
 }
 

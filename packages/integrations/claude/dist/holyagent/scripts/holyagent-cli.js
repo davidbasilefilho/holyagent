@@ -48,7 +48,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/hge4hs8s.js";
+} from "./chunks/cwfqcp9r.js";
 import"./chunks/256sfbhc.js";
 import"./chunks/qyx90ddz.js";
 import {
@@ -175,7 +175,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/vxs53gdn.js";
+} from "./chunks/6t6sw29b.js";
 import {
   pathProblem,
   toPosix
@@ -183,7 +183,7 @@ import {
 import {
   inCloudSession,
   providerEnv
-} from "./chunks/ykh87tw3.js";
+} from "./chunks/hv2kdh02.js";
 import {
   isSemver,
   readJson2,
@@ -206,12 +206,12 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/q18ksv3q.js";
+} from "./chunks/vs79yjje.js";
 import"./chunks/0za6kh8v.js";
-import"./chunks/cm9ee8wy.js";
+import"./chunks/vbr8yft9.js";
 import {
   detectForm
-} from "./chunks/fsgr5wrd.js";
+} from "./chunks/6ckrs126.js";
 import"./chunks/yt5tn8fr.js";
 import {
   savedRemoteProblem,
@@ -2645,7 +2645,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/nc2bmp4r.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/e26kzcjh.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4108,7 +4108,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/r6j5jf66.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/mwe9xq2s.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat as stat2 } from "fs/promises";
@@ -4570,7 +4570,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/bdecw590.js")),
+  promise(() => import("./chunks/trx5h4ny.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/kzmnedhk.js"));

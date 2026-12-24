@@ -3,7 +3,7 @@
 name: holyagent
 description: "Use as the main-thread agent: it handles small, low-risk work directly, dispatches specialists when warranted, judges results on evidence and owns version control."
 model: opus
-effort: high
+effort: medium
 disallowedTools: Artifact, EnterWorktree, ExitWorktree, LSP, NotebookEdit, PowerShell, TodoWrite, WebFetch, WebSearch
 ---
 
