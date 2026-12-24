@@ -10,7 +10,7 @@
   },
   "slug": "judge-four-built-websites-labelled-a-b-c",
   "objective": "Judge four built websites labelled A, B, C and D against the rubric of the judge prompt, blind to who or what built them.",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [
     "Score only by the rubric of the judge prompt; load no design skill or checklist, because another set of criteria would bias the scores."
@@ -35,7 +35,9 @@
     "model": "opus",
     "effort": "low",
     "dispatchedTier": "default",
-    "startedAt": "2026-12-24T14:18:40.271Z"
+    "startedAt": "2026-12-24T14:18:40.271Z",
+    "finishedAt": "2026-12-24T14:19:04.295Z"
   },
+  "result": "stopped: Not launched: the reviewer role has no terminal, and the judge drives a browser from one.\n",
   "createdAt": "2026-12-24T14:18:40.271Z"
 }
