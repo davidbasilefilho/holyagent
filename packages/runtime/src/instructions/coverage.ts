@@ -1413,6 +1413,7 @@ const DESIGN_UX = (() => {
     "R-WEB-DIRECT-TOGGLE": skill("web", "changes state directly on each press"),
     "R-WEB-CONTEXT-MENU": skill("web", pointer),
     "R-WEB-ONE-STEP": skill("web", oneStep),
+    "R-WEB-BUILD-TIME": skill("web", "reads the clock in the browser, after it loads"),
     "R-DESKTOP-UX-SCOPE": skill("desktop", scope),
     "R-DESKTOP-CONTROL-STATES": skill("desktop", states),
     "R-DESKTOP-ALIGNMENT": skill("desktop", shared),

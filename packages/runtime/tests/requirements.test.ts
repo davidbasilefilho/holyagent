@@ -78,6 +78,7 @@ describe("requirements tree", () => {
     expect(web?.ids.toSorted()).toEqual([
       "R-WEB-ALIGNMENT",
       "R-WEB-BRIEF-FEATURES",
+      "R-WEB-BUILD-TIME",
       "R-WEB-CAPTURE-FRAMES",
       "R-WEB-CONTEXT-MENU",
       "R-WEB-CONTROL-STATES",
