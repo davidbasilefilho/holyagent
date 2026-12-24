@@ -163,6 +163,7 @@ await look.step("move a task", async () => {
   await page.mouse.up()
 })
 await look.sheet(["home-375", "home-drag"], "home") // writes home.png
+await page.clock.install().then(() => page.clock.fastForward(25 * 60_000)) // a timer's end, never waited out
 await look.done() // prints the findings and closes the browser
 ```
 
