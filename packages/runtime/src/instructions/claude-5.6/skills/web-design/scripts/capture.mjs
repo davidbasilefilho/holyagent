@@ -1,29 +1,6 @@
 // Captures and measures a web page with the project's own Playwright. Import it by its absolute path
-// from a script in the project; it is plain JavaScript, so Bun and Node both run it:
-//
-//   import { chromium } from "playwright"
-//   import { capture } from "<the skill's folder>/scripts/capture.mjs"
-//
-//   // `site` is the folder of a static build or the address of a running server. Pass the browser
-//   // of the project's own launch helper when it has one.
-//   const browser = await chromium.launch()
-//   const look = await capture({ browser, site: "out", folder: ".scratch/png" })
-//   for (const width of [375, 768, 1440]) {
-//     const page = await look.open("/", width, 900)
-//     await look.measure(page, `home ${width}`)
-//     await look.shot(page, `home-${width}`)
-//   }
-//   await look.sheet(["home-375", "home-768", "home-1440"], "home")
-//   const page = await look.open("/", 1440, 900, { colorScheme: "dark" })
-//   await look.step("move a task", async () => {
-//     await look.drag(page, page.getByText("Write"), page.getByText("Noon")) // stops before the drop
-//     await look.shot(page, "home-drag")
-//     await page.mouse.up()
-//   })
-//   await look.done() // prints the findings and closes the browser
-//
-// `open` shows the page after its entry transition; `{ settle: 120 }` catches that halfway. That is the
-// whole interface, so the code below needs no reading.
+// from a script in the project; it is plain JavaScript, so Bun and Node both run it. The web-design
+// skill holds the example and the whole interface, so nothing here needs reading to use it.
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { extname, join, resolve } from "node:path"
@@ -171,7 +148,7 @@ const finishEntry = async (page) => {
   }
 }
 
-/** Opens a site for captures, as the example at the top shows. */
+/** Opens a site for captures, as the example in the web-design skill shows. */
 export const capture = async ({ browser, site, folder }) => {
   await mkdir(folder, { recursive: true })
   const served = /^https?:/.test(site)
