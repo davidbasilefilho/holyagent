@@ -11,8 +11,11 @@ The mergeability rubric is fixed text in the instructions of every specialist th
   | tests          | Do tests protect the new behavior?                                    | A behavior change has no test that fails without it; a test is weakened, deleted or tailored | Extra coverage beyond need              |
   | scope          | Is every changed line called for?                                     | Extra features, invented limits, unjustified refactors, formatting churn, generated noise    | An idea named for later                 |
   | style          | Does it pass the project's lint, format and type-check and read well? | A gate fails                                                                                 | Naming and comment taste                |
-  | repo-standards | Does it follow the project's stated rules and conventions?            | A rule in CLAUDE.md, AGENTS.md or the contributing guide is broken                           | An unstated convention                  |
+  | repo-standards | Does it follow the project's stated rules and conventions?            | A rule the repository states is broken, in its guidance files or beside the code             | An unstated convention                  |
 
+- R-FILE-CONVENTIONS: Before the first edit, whoever makes the change (the root or a writer) finds how the repository maintains each kind of file the change touches: header comments, generator notes, the last commits to the same files, neighbouring tests and CI scripts. A missing contributing guide means that the rules live beside the code, not that there are none.
+- R-VISIBLE-TEXT: A change that adds or edits text people see updates the project's translation catalogs with the project's own tool, in every shipped language that can be written well, and names the languages left. When the tool rewrites unrelated lines, only the change's own entries are kept, and that is said.
+- R-TEST-RAN: A run that executed zero tests is no evidence, even when it exits clean.
 - R-MERGE-BLOCKER: A blocker in any dimension fails the change. Acceptance needs support for every blocking criterion.
 - R-TEST-CHECK: A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug to fix at its cause, never retried or skipped to get green.
 - R-TEST-PLACE: Extend the test that already covers a case, and add one only for a failure no other test would catch. The depth of a test follows the damage that failure would do, since each test costs time on every later run.

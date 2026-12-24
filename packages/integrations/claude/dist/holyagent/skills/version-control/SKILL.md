@@ -6,7 +6,7 @@ description: "Use before creating a branch or worktree, committing, pushing, ope
 
 # Version control
 
-This skill holds how to branch, commit, push, open a PR and merge. Whether to do each still follows your root rules: merging, force pushes and pushes to the base, default or a protected branch need the user's approval, branches stay unless the user asks to delete one, and the history rules hold at every commit. The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first (Precedence), because the PR must be mergeable there.
+This skill holds how to branch, commit, push, open a PR and merge. Whether to do each still follows your root rules: merging, force pushes and pushes to the base, default or a protected branch need the user's approval, branches stay unless the user asks to delete one, and the history rules hold at every commit. The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first (Precedence), because the PR must be mergeable there.
 
 ## Commits
 
@@ -40,6 +40,7 @@ Claude Code's Bash tool may carry git instructions of its own: they stay in forc
 
 - Push with `git push -u origin <branch>…` at the push step of the order under Assignments and acceptance (a user instruction to the contrary outranks it); when branch mode has state for this work, run `holyagent-cli state sync` in the same call so the records reach the remote with the work. A rewrite of published history goes to the user.
 - In the same step as each push, open the pushed branch's PR ready for review with `vcs pr --base <b> --title <t> --body-file <f>` (or update it with `vcs pr --update <n>`), so nothing stays only local. Each PR's head passes the gates, whether it targets the base or a lower PR in a stack.
+- On a forge other than GitHub, `vcs pr` does not apply: read the options of the forge's own tool before the first push, set the base and the target explicitly, and read the opened change back before sharing it, because a default base can be the wrong branch.
 - PR text says what changed and why, how it was checked and what remains (only what is left for the account owner) and why any existing test changed, concisely. Write it from `git diff <target>...HEAD` (the PR's actual target: the base, or the lower PR in a stack) and the full commit list, not the last commit, since the PR carries every commit on the branch; that read of the diff also serves the merge-ready judgement while the head stays the same. Follow the repository's PR template when one exists (`.github/pull_request_template.md` or `PULL_REQUEST_TEMPLATE/`), because reviewers expect its sections. Leave out filler, redundant summaries and boilerplate.
 
 ## Merging
