@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Merged into dev: #512, #513 (root on Opus 5.6 at medium) and #514 (lean prompts for other sessions, hillclimbs that learn from past conversations, a ready cleanup goal, catch-up over many items, the setup question on how long to keep conversations). No pull request is open for this work. Next: the maintainer grades round web-21, the last one; fix what the grades ask with no new round; then the 0.5.1 release pull request from dev to main, which needs their final yes.",
+  "status": "Merged into dev: #512, #513 and #514. Open: #515, which makes the instructions read a project's own rules before the first edit, route visible text through translation catalogs, and check before calling a change ready; merge it when its checks are green. Its effect was not measured: write the case its description names. Later, bug found: the telemetry sync can fail when git repacks in the background. git 2.56 starts detached maintenance after each write, whose repack removes empty object folders while the next command writes there (unable to create temporary file: No such file or directory). It failed once on dev after #513 in telemetry-sync-merge.test.ts; forcing maintenance.geometric-repack.auto=-1 with git 2.56.1 gave the same error in 4 of 60 runs. Likely fix, not yet proven: pass maintenance.autoDetach=false and gc.autoDetach=false in the git options of packages/runtime/src/telemetry/repository.ts (IDENTITY), with a test; the comparison run was stopped. Then: the maintainer grades round web-21, the last one; fix what the grades ask with no new round; then the 0.5.1 release pull request, which needs their final yes.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
