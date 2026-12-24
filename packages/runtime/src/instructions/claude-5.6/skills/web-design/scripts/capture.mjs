@@ -29,7 +29,7 @@ import { createRequire } from "node:module"
 import { extname, join, resolve } from "node:path"
 
 /** A sheet stays within this size, since an image costs tokens by its area. */
-const SHEET = { width: 1400, height: 1000 }
+const SHEET = { width: 1200, height: 840 }
 /** Narrower than this counts as a phone: it keeps its own size on a sheet and needs larger targets. */
 const PHONE = 500
 
