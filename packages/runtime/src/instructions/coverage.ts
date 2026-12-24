@@ -2351,11 +2351,11 @@ const SKILL_MOVES_SHARED = {
   },
   "R-FILE-CONVENTIONS": {
     section: "specialist/merge-ready.md",
-    phrase: "find how the repository maintains each kind of file the change touches",
+    phrase: "Learn the project's way from the code you are changing",
   },
   "R-VISIBLE-TEXT": {
     section: "specialist/merge-ready.md",
-    phrase: "look for the project's translation catalogs first",
+    phrase: "Text people see follows its neighbours",
   },
   "R-TEST-RAN": {
     section: "specialist/merge-ready.md",
@@ -2363,7 +2363,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-READY-CLAIM": {
     section: "root/version-control.md",
-    phrase: "Call a change ready, a local commit included, only after checking",
+    phrase: "Before you call a change ready, a local commit included",
   },
   "R-OTHER-FORGE": {
     section: "skills/version-control/SKILL.md",

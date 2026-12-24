@@ -2927,9 +2927,9 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
-Before the first edit, find how the repository maintains each kind of file the change touches: its header comments, generator notes, the last commits to the same files, the neighbouring tests and the CI scripts that pick what to run. A repository without a contributing guide keeps its rules beside the code; it does not lack them.
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
-When a change adds or edits text people see, look for the project's translation catalogs first. Update them with the project's own tool, fill every language it ships that you can write well and name the ones you left. If the tool rewrites unrelated lines, keep only your entries and say so.
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
@@ -3246,9 +3246,9 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
-Before the first edit, find how the repository maintains each kind of file the change touches: its header comments, generator notes, the last commits to the same files, the neighbouring tests and the CI scripts that pick what to run. A repository without a contributing guide keeps its rules beside the code; it does not lack them.
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
-When a change adds or edits text people see, look for the project's translation catalogs first. Update them with the project's own tool, fill every language it ships that you can write well and name the ones you left. If the tool rewrites unrelated lines, keep only your entries and say so.
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
@@ -3564,9 +3564,9 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
-Before the first edit, find how the repository maintains each kind of file the change touches: its header comments, generator notes, the last commits to the same files, the neighbouring tests and the CI scripts that pick what to run. A repository without a contributing guide keeps its rules beside the code; it does not lack them.
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
-When a change adds or edits text people see, look for the project's translation catalogs first. Update them with the project's own tool, fill every language it ships that you can write well and name the ones you left. If the tool rewrites unrelated lines, keep only your entries and say so.
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
@@ -3986,9 +3986,9 @@ Load the HolyAgent \`version-control\` skill before the first branch or worktree
 
 ### Follow delivery
 
-Before your first edit, find how the repository maintains each kind of file the change touches: its header comments, generator notes, the last commits to the same files, the neighbouring tests and the CI scripts that pick what to run. A repository without a contributing guide keeps its rules beside the code; it does not lack them. When a change adds or edits text people see, look for the project's translation catalogs first. Update them with the project's own tool, fill every language it ships that you can write well and name the ones you left. If the tool rewrites unrelated lines, keep only your entries and say so.
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
-Call a change ready, a local commit included, only after checking every part of the request against the diff, and the diff against the conventions you found. Name any requested part you left out. A run that executed zero tests is no evidence.
+Before you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.
 
 Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready; merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, per babysit's takeover rules.
 
@@ -4185,9 +4185,9 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
-Before the first edit, find how the repository maintains each kind of file the change touches: its header comments, generator notes, the last commits to the same files, the neighbouring tests and the CI scripts that pick what to run. A repository without a contributing guide keeps its rules beside the code; it does not lack them.
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
-When a change adds or edits text people see, look for the project's translation catalogs first. Update them with the project's own tool, fill every language it ships that you can write well and name the ones you left. If the tool rewrites unrelated lines, keep only your entries and say so.
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
@@ -4377,9 +4377,9 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
-Before the first edit, find how the repository maintains each kind of file the change touches: its header comments, generator notes, the last commits to the same files, the neighbouring tests and the CI scripts that pick what to run. A repository without a contributing guide keeps its rules beside the code; it does not lack them.
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
-When a change adds or edits text people see, look for the project's translation catalogs first. Update them with the project's own tool, fill every language it ships that you can write well and name the ones you left. If the tool rewrites unrelated lines, keep only your entries and say so.
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
@@ -4570,9 +4570,9 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
-Before the first edit, find how the repository maintains each kind of file the change touches: its header comments, generator notes, the last commits to the same files, the neighbouring tests and the CI scripts that pick what to run. A repository without a contributing guide keeps its rules beside the code; it does not lack them.
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
-When a change adds or edits text people see, look for the project's translation catalogs first. Update them with the project's own tool, fill every language it ships that you can write well and name the ones you left. If the tool rewrites unrelated lines, keep only your entries and say so.
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
@@ -4758,9 +4758,9 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
-Before the first edit, find how the repository maintains each kind of file the change touches: its header comments, generator notes, the last commits to the same files, the neighbouring tests and the CI scripts that pick what to run. A repository without a contributing guide keeps its rules beside the code; it does not lack them.
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
-When a change adds or edits text people see, look for the project's translation catalogs first. Update them with the project's own tool, fill every language it ships that you can write well and name the ones you left. If the tool rewrites unrelated lines, keep only your entries and say so.
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
@@ -5234,9 +5234,9 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
-Before the first edit, find how the repository maintains each kind of file the change touches: its header comments, generator notes, the last commits to the same files, the neighbouring tests and the CI scripts that pick what to run. A repository without a contributing guide keeps its rules beside the code; it does not lack them.
+Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
-When a change adds or edits text people see, look for the project's translation catalogs first. Update them with the project's own tool, fill every language it ships that you can write well and name the ones you left. If the tool rewrites unrelated lines, keep only your entries and say so.
+Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
 
