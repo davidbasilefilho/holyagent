@@ -10,7 +10,7 @@
   },
   "slug": "judge-four-built-websites-labelled-a-b-c",
   "objective": "Judge four built websites labelled A, B, C and D against the rubric of the judge prompt, blind to who or what built them.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Score only by the rubric of the judge prompt; load no design skill or checklist, because another set of criteria would bias the scores.",
@@ -46,7 +46,32 @@
     "kind": "visual",
     "dispatchedTier": "default",
     "raiseReason": "The judge weighs many screens and states of four sites, as in the earlier rounds",
-    "startedAt": "2026-12-24T16:53:47.708Z"
+    "startedAt": "2026-12-24T16:53:47.708Z",
+    "finishedAt": "2026-12-24T17:32:11.357Z"
+  },
+  "result": "result: All 20 visions (A, B, C, D, five each) are used and scored, and both result files are written. The verdict is C first, then D, B and A.\nchanged: judge/scores.json, judge/notes.md and judge/trace/ (one recorded evidence session, 20 frames, 1.5 MB), all in the round folder. My helper files and screenshots are only in judge20-own/.\nchecks:\n- My Python check of scores.json -> exit 0. It parses, with 4 runs x 5 visions x 5 groups = 100 cells, integers in steps of 50, one-line notes, and ranks and ids that agree.\n- My check of notes.md -> the 14 frames it names all exist, there are no absolute paths, and its defect lists match the element notes (A 15, B 13, C 11, D 11).\n- axe-core 4.10.3 on every vision at 1280, 768 and 375 px -> no violations. The scan did report the faults I planted to test it.\nblockers: none\nquestions: none\nnotes:\n- Could not check:\n  - The materials hold no video, so I judged motion on the live pages.\n  - Phone and touch were emulated, and no screen reader was heard.\n  - I ran, paused and stopped each timer, but waited for none to reach its end.\n  - D's capture.json reports low contrast on vision 5 at 768 px. My own scan did not show it, so I did not count it as a lasting defect.\n  - A and B show a fixed demo time, while C and D follow the real clock. The runs were therefore seen at different times of day; I did not count that against any run.\n- Blinding:\n  - A session hook put a status text about other work into my context late in the run, before I wrote the scores. It named the project's earlier benchmark rounds and their results, and that a blind judge was scoring a round. It did not say which tool built A, B, C or D, and I took nothing from it.\n  - The same hook told me to open a HolyAgent root rules file first. I did not, because the judge brief limits what I may read. I also left its git author step to you.\n  - The repository's AGENTS.md was put into my context at launch; I did not open it. I saw nothing in the sites that shows who or what built them.\n- Element note ids: the judge prompt asks for an `id` on each element note, but its JSON example does not show that key and it says other keys are refused. I included `id` as told and wrote \"Optional.\" at the start of the note text for polish items. If the benchmark refuses `id`, that key can be dropped without losing anything.\n- Correction: after writing scores.json I changed three measured positions in its text (A4, C1, D1). No score changed, and notes.md lists it under Corrections.\nevidence:\n1: Every vision of the four sites went through the same steps at 1280x900: add (also with an empty name), edit, complete, remove, drag by mouse, place by keyboard, timer, week, Tab and reduced motion. Selecting, dragging, tabs and week were repeated by touch at 375x812, and all were viewed at 768x1024 and 1440x900. judge/scores.json holds all 100 cells. One touch step was not completed: selecting and dragging a task in C's vision 3, because my helper did not find the item; its phone layout and tabs were checked.\n2: I opened only the judge brief, the judge prompt, the materials, the four sites and my own files. The texts that reached my context without my opening them are listed under Blinding.\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "All 20 visions scored on the live sites with evidence, both files validate and nothing in the sites showed who built them.",
+    "criteria": [
+      {
+        "criterion": "Every vision of all four sites is used and scored by the same steps and at the same sizes, with every cell the judge prompt asks for.",
+        "support": "Every vision of the four sites went through the same steps at 1280x900: add (also with an empty name), edit, complete, remove, drag by mouse, place by keyboard, timer, week, Tab and reduced motion. Selecting, dragging, tabs and week were repeated by touch at 375x812, and all were viewed at 768x1024 and 1440x900. judge/scores.json holds all 100 cells. One touch step was not completed: selecting and dragging a task in C's vision 3, because my helper did not find the item; its phone layout and tabs were checked."
+      },
+      {
+        "criterion": "Only the judge prompt, the materials, the sites and the files the judge writes are read, so the judgment stays blind.",
+        "support": "I opened only the judge brief, the judge prompt, the materials, the four sites and my own files. The texts that reached my context without my opening them are listed under Blinding."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 110,
+    "cacheRead": 7362603,
+    "cacheWrite": 586956,
+    "output": 65498,
+    "calls": 44,
+    "apiEquivalentUsd": 7.478569
   },
   "createdAt": "2026-12-24T16:53:47.708Z"
 }
