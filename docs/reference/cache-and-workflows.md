@@ -14,7 +14,7 @@ A model provider charges much less for the part of a prompt it has seen recently
 
 `holyagent setup` writes `subagentPromptCacheTtl: "1h"` to your user settings (Claude Code 2.1.242 or later). It covers subagents, workflows and Claude Code's own helper requests. The specialist files set no lifetime, so your value wins. A `"5m"` that an earlier setup wrote becomes `"1h"` on the next run. If your commands are all short, `holyagent setup claude --subagent-cache-ttl 5m` keeps the cheaper one.
 
-On Pi, the extension keeps `PI_CACHE_RETENTION=long` for the root and drops the one-hour lifetime from each specialist's own Anthropic requests ([configuration](../pi/configuration.md)).
+On Pi, the extension sets `PI_CACHE_RETENTION=long` for the root and its specialists ([configuration](../pi/configuration.md#cache-retention)). Codex chooses the lifetime itself and has no setting for it.
 
 **Output stays short.** The CLI prints TOON, with one row for each record in `status`, `show` and `list`. Specialists end with a report in a fixed shape (`result`, `changed`, `checks`, `blockers`, `questions`, `notes`, then `evidence:`), and long logs go to files outside the repository. The root's context therefore grows slowly and stays cached.
 

@@ -199,9 +199,9 @@ HolyAgent sets neither `PI_SKIP_VERSION_CHECK` nor `PI_OFFLINE` for your session
 
 ### Cache retention
 
-`PI_CACHE_RETENTION=long` asks for a longer prompt cache where the provider offers one. HolyAgent sets it for the root, which often waits between steps. Specialists call the model back to back, so the extension drops the one-hour lifetime from their Anthropic requests, where it would only make each cache write dearer.
+`PI_CACHE_RETENTION=long` asks for a longer prompt cache where the provider offers one. HolyAgent sets it for the root and its specialists, because both wait: the root between steps, and a specialist for long commands. A cache that ends during the wait has to be written again whole.
 
-To keep the hour for specialists you resume after long pauses, set `HOLYAGENT_SUBAGENT_CACHE_RETENTION=long`. If you set `PI_CACHE_RETENTION` yourself, it applies to every session unchanged. See [caching](caching-and-subagents.md#prompt-caching-in-pi).
+If your commands are all short, `HOLYAGENT_SUBAGENT_CACHE_RETENTION=short` gives the specialists Anthropic's five-minute cache, which costs less to write. If you set `PI_CACHE_RETENTION` yourself, it stays. See [caching](caching-and-subagents.md#prompt-caching-in-pi).
 
 ## Files and locations
 

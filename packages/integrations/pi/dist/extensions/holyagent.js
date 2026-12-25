@@ -45342,11 +45342,7 @@ var createExtension = ({
       taken.pending = undefined;
     const result = (collected) => {
       if (!child && collected?.environment !== undefined)
-        applyEnvironment(env, {
-          ...collected.environment,
-          [CACHE_RETENTION_ENV]: "long",
-          ...env[CACHE_RETENTION_ENV] === undefined ? { [SUBAGENT_CACHE_RETENTION_ENV]: "short" } : {}
-        }, true);
+        applyEnvironment(env, { ...collected.environment, [CACHE_RETENTION_ENV]: "long" }, true);
       const family = activePiFamily(ctx.model, taken?.uniformCodex === true ? child ? "gpt-6" : taken.codex?.rootFamily : undefined);
       const own = child ? family === undefined ? event.systemPrompt : familyAgentPrompt(event.systemPrompt, childAgent(pi.getSessionName()) ?? "", family, packageRoot) : undefined;
       const filled = own === undefined ? undefined : fill(own);
