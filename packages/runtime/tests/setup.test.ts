@@ -21,7 +21,7 @@ const APPLY_GIT = { gitInstructions: "apply" } as const
 
 /** No answer to a Claude Code choice: setup's default, which keeps Claude Code's git instructions. */
 const BOTH: SetupOptions = {
-  subagentCacheTtl: "5m",
+  subagentCacheTtl: "1h",
   claude: {},
   dryRun: false,
   skipCtx7: false,
@@ -132,7 +132,7 @@ describe("holyagent setup", () => {
     const settings = await readJson(settingsFile())
     expect(settings).not.toHaveProperty(GIT_KEY)
     expect(settings.agent).toBe("holyagent:holyagent")
-    expect(settings.subagentPromptCacheTtl).toBe("5m")
+    expect(settings.subagentPromptCacheTtl).toBe("1h")
     expect(settings.enabledPlugins).toEqual({ "holyagent@holyagent": true })
     expect(settings).not.toHaveProperty("permissions")
     expect(settings.modelSettings).toEqual({
@@ -362,10 +362,10 @@ describe("holyagent setup", () => {
       doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
     )
     expect(fixed.ok).toBe(true)
-    expect(fixed.lines).toContain('+ subagentPromptCacheTtl: added "5m"')
+    expect(fixed.lines).toContain('+ subagentPromptCacheTtl: added "1h"')
     expect(fixed.lines.some((line) => line.includes("replaced"))).toBe(false)
     const settings = await readJson(settingsFile())
-    expect(settings.subagentPromptCacheTtl).toBe("5m")
+    expect(settings.subagentPromptCacheTtl).toBe("1h")
     expect(settings.modelSettings).toEqual({
       "claude-opus-5-6": { effortLevel: "medium" },
       "claude-opus-5-5": { effortLevel: "max" },
@@ -389,7 +389,7 @@ describe("holyagent setup", () => {
     expect(kept.ok).toBe(true)
     expect(kept.lines.some((line) => line.includes("replaced"))).toBe(false)
     expect(kept.lines.some((line) => line.includes("claude-opus-5-5.effortLevel"))).toBe(false)
-    expect(kept.lines).toContain('+ subagentPromptCacheTtl: added "5m"')
+    expect(kept.lines).toContain('+ subagentPromptCacheTtl: added "1h"')
     expect(kept.lines).toContain('+ modelSettings.claude-opus-5-6.effortLevel: added "medium"')
     expect(kept.lines).toContain('+ modelSettings.claude-sonnet-5-6.effortLevel: added "xhigh"')
     expect(kept.lines).toContain('+ modelSettings.claude-sonnet-5-5.effortLevel: added "xhigh"')
@@ -453,7 +453,7 @@ describe("holyagent setup", () => {
       JSON.stringify({
         theme: "dark",
         includeGitInstructions: true,
-        subagentPromptCacheTtl: "1h",
+        subagentPromptCacheTtl: "5m",
         attribution: { commit: "Co-Authored-By: me" },
         permissions: { deny: ["Bash(rm:*)"], allow: ["Read"] },
         enabledPlugins: { "other@market": true },
@@ -468,13 +468,13 @@ describe("holyagent setup", () => {
     expect(settings).toMatchObject({
       theme: "dark",
       includeGitInstructions: true,
-      subagentPromptCacheTtl: "1h",
+      subagentPromptCacheTtl: "5m",
       attribution: { commit: "Co-Authored-By: me", pr: "", sessionUrl: false },
       permissions: { deny: ["Bash(rm:*)"], allow: ["Read"] },
       enabledPlugins: { "other@market": true, "holyagent@holyagent": true },
     })
     expect(report.lines.some((line) => line.includes(GIT_KEY))).toBe(false)
-    expect(report.lines).toContain('~ subagentPromptCacheTtl: kept "1h" (recommended "5m")')
+    expect(report.lines).toContain('~ subagentPromptCacheTtl: kept "5m" (recommended "1h")')
   })
 
   test("--dry-run says what it would do and writes and runs nothing", async () => {
@@ -616,7 +616,7 @@ describe("holyagent doctor", () => {
       doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
     )
     expect(fixed.ok).toBe(true)
-    expect((await readJson(settingsFile())).subagentPromptCacheTtl).toBe("5m")
+    expect((await readJson(settingsFile())).subagentPromptCacheTtl).toBe("1h")
   })
 
   test("a modelSettings entry of the user's own passes the check and stays as it is", async () => {

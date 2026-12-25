@@ -23575,7 +23575,7 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
 }, cloudPluginNote = (channel) => {
   const ref = pluginRef(channel);
   return ref === undefined ? "cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin" : `cloud: channel ${channel}: the session loads the plugin from ${MARKETPLACE.repo} at ${ref}, and ${SYNCED_PLUGIN_ID} (the copy claude.ai syncs from main) is switched off`;
-}, CLOUD_PLUGIN_PATHS, cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`, cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`, namesCloudSetupLine = (notice) => notice.includes(cloudSetupCommand("claude")), CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`, CACHE_TTLS, DEFAULT_CACHE_TTL = "5m", COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", ROOT_AGENT = "holyagent:holyagent", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_WORDS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
+}, CLOUD_PLUGIN_PATHS, cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`, cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`, namesCloudSetupLine = (notice) => notice.includes(cloudSetupCommand("claude")), CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`, CACHE_TTLS, DEFAULT_CACHE_TTL = "1h", CACHE_TTL_PATH, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", ROOT_AGENT = "holyagent:holyagent", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_WORDS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
   const models = settings["modelSettings"];
   return defaults.filter(({ path }) => {
     if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
@@ -23589,7 +23589,7 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
   { path: ["agent"], value: ROOT_AGENT },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   ...choices.historyDays === undefined || shared ? [] : [{ path: [HISTORY_KEY], value: choices.historyDays }],
-  { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
+  { path: CACHE_TTL_PATH, value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
   ...shared ? [] : ROOT_EFFORT_DEFAULTS,
   ...cloud ? cloudPluginDefaults(channel) : [
@@ -23610,11 +23610,11 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
     case "replaced":
       return `~ ${path}: replaced ${show3(previous)} with ${show3(value)}`;
   }
-}, RETIRED_WINDOW, ownedPluginEntry = (entry, settings, record) => {
+}, RETIRED_WINDOW, writtenBySetup = (entry, settings, record) => {
   const name = entry.path.join(".");
   const current = valueAt2(settings, entry.path);
-  return CLOUD_PLUGIN_PATHS.has(name) && current !== undefined && record.some((item) => item.path.join(".") === name && equals(item.value, current));
-}, retireWindow = (existing, record) => {
+  return current !== undefined && record.some((item) => item.path.join(".") === name && equals(item.value, current));
+}, replaceable = (entry, settings, record) => (CLOUD_PLUGIN_PATHS.has(entry.path.join(".")) || entry.path === CACHE_TTL_PATH) && writtenBySetup(entry, settings, record), retireWindow = (existing, record) => {
   const { path, value } = RETIRED_WINDOW;
   const name = path.join(".");
   const current = valueAt2(existing, path);
@@ -23691,7 +23691,7 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
     case "unrecorded":
       return `~ ${path}: kept ${show3(value)} (setup did not record adding it; remove it by hand if you want it gone)`;
   }
-}, undoUserSettings, missingSettingKeys, tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined, compactionOverride, CLOUD_WINDOW_NOTE, namesWindow = (settings) => {
+}, undoUserSettings, missingSettingKeys, outdatedSettings, tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined, compactionOverride, CLOUD_WINDOW_NOTE, namesWindow = (settings) => {
   const models = valueAt2(settings, ["modelSettings"]);
   return tokens(settings["autoCompactWindow"]) !== undefined || tokens(valueAt2(settings, ["env", COMPACT_WINDOW_VARIABLE])) !== undefined || isJsonObject(models) && Object.values(models).some((entry) => isJsonObject(entry) && tokens(entry["autoCompactWindow"]) !== undefined);
 }, compactionWindowDefaulted;
@@ -23712,6 +23712,7 @@ var init_settings4 = __esm(() => {
   CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
   CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
   CACHE_TTLS = ["1h", "5m"];
+  CACHE_TTL_PATH = ["subagentPromptCacheTtl"];
   ROOT_EFFORTS = {
     "claude-opus-5-6": "medium",
     "claude-opus-5-5": "high",
@@ -23757,7 +23758,7 @@ var init_settings4 = __esm(() => {
     const compaction = shared || answer === "keep" ? answer : undefined;
     const wanted = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared, options.channel);
     const required = options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted;
-    const defaults = required.map((entry) => ownedPluginEntry(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry);
+    const defaults = required.map((entry) => replaceable(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry);
     const { merged, entries } = applyDefaults(retirement.settings, defaults);
     const names = new Set(entries.filter((entry) => entry.status === "added" || entry.status === "replaced").map((entry) => entry.path));
     const added = entries.filter((entry) => entry.status === "added").length;
@@ -23767,9 +23768,12 @@ var init_settings4 = __esm(() => {
       yield* writeJsonObject(file, merged);
       yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))).map(({ path, value }) => ({ path, value })));
     }
-    if (retirement.forget && !options.dryRun) {
-      yield* removeRecorded(env, file, [RETIRED_WINDOW.path]);
-    }
+    const forgotten = [
+      ...retirement.forget ? [RETIRED_WINDOW.path] : [],
+      ...options.subagentCacheTtl === DEFAULT_CACHE_TTL ? [] : [CACHE_TTL_PATH]
+    ];
+    if (forgotten.length > 0 && !options.dryRun)
+      yield* removeRecorded(env, file, forgotten);
     if (choice !== undefined && !options.dryRun)
       yield* recordGitAnswer(env, file, choice);
     if (compaction !== undefined && !options.dryRun)
@@ -23830,6 +23834,14 @@ var init_settings4 = __esm(() => {
   missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false, channel) {
     const existing = yield* readJsonObject(file);
     return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  });
+  outdatedSettings = fn2("outdatedSettings")(function* (env, file) {
+    const settings = yield* readJsonObject(file);
+    const record = yield* readRecorded(env, file);
+    return [{ path: CACHE_TTL_PATH, value: DEFAULT_CACHE_TTL }, ...ROOT_EFFORT_DEFAULTS].flatMap((entry) => {
+      const current = valueAt2(settings, entry.path);
+      return writtenBySetup(entry, settings, record) && !equals(current, entry.value) ? [`${entry.path.join(".")} is still ${show3(current)}, now ${show3(entry.value)}`] : [];
+    });
   });
   compactionOverride = fn2("compactionOverride")(function* (file) {
     const settings = yield* readJsonObject(file);
@@ -27991,11 +28003,13 @@ var FIX = "run /holyagent:setup, or `holyagent doctor --fix`", checkBun, checkCt
     case "missing":
       return fail8("ctx7", `not found on PATH, in Bun's bin directory, or installed by mise; ${fix}`);
   }
-}), fixFor2 = (scope, cloud, channel) => scope === "user" ? cloud ? cloudFix(channel) : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``, checkSettings = (file, scope, cloud, channel) => missingSettingKeys(file, cloud, scope === "project", channel).pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail8("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud, channel)}`)), catchTag2("SetupFailure", (error) => succeed6(fail8("settings", error.message)))), checks = (env, target, channel) => all2([
+}), fixFor2 = (scope, cloud, channel) => scope === "user" ? cloud ? cloudFix(channel) : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``, checkSettings = (file, scope, cloud, channel) => missingSettingKeys(file, cloud, scope === "project", channel).pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail8("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud, channel)}`)), catchTag2("SetupFailure", (error) => succeed6(fail8("settings", error.message)))), checkOutdated = (env, file, scope, cloud, channel) => outdatedSettings(env, file).pipe(map5((outdated) => outdated.length === 0 ? [] : [
+  hint(`settings: ${file} holds values an earlier setup wrote: ${outdated.join("; ")}; ${cloud && scope === "user" ? cloudFix(channel) : `run \`holyagent setup claude${scope === "user" ? "" : ` --scope ${scope}`}\` to update them`}`)
+]), catchTag2("SetupFailure", (error) => succeed6([hint(`settings: older values not checked: ${error.message}`)]))), checks = (env, target, channel) => all2([
   checkBun,
   checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX),
   ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]
-]), doctor, doctorLineOk = (line) => !line.startsWith("FAIL ") && !line.startsWith("! ");
+]).pipe(flatMap2((lines) => target === undefined ? succeed6(lines) : checkOutdated(env, target.file, target.scope, inCloudSession(env), channel).pipe(map5((outdated) => [...lines, ...outdated])))), doctor, doctorLineOk = (line) => !line.startsWith("FAIL ") && !line.startsWith("! ");
 var init_doctor = __esm(() => {
   init_dist();
   init_identity();
@@ -47414,7 +47428,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
       "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
       "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list, the config turns off and setup recorded installing (any other is kept, with a ~ line naming the pi remove command to run by hand); scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is false; re-run setup after changing pi.features or pi.web in the config",
-      `internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set, except the root's effort below: attribution, subagentPromptCacheTtl, agent holyagent:holyagent (the root agent: Claude Code deprecated a plugin setting the session's agent, so the user settings carry it; a different agent you set stays), autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), modelSettings effortLevel ${ROOT_EFFORT_WORDS} (the root's effort, which the root agent file cannot set on the main thread; each run of setup sets it, replacing a different value (reporting the replaced one) and adding the key to an entry that /effort auto left without one, except with --keep-effort, which writes it only for a model without a modelSettings entry and is what to use when completing missing settings and not re-applying HolyAgent's defaults; afterwards the model and the effort are yours to change with /model, /effort or by editing modelSettings, since nothing reverts them (doctor --fix keeps them too) and neither the check nor the SessionStart notice reports them; not in --scope project), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)`,
+      `internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set, except a subagentPromptCacheTtl an earlier setup wrote and the root's effort below: attribution, subagentPromptCacheTtl, agent holyagent:holyagent (the root agent: Claude Code deprecated a plugin setting the session's agent, so the user settings carry it; a different agent you set stays), autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), modelSettings effortLevel ${ROOT_EFFORT_WORDS} (the root's effort, which the root agent file cannot set on the main thread; each run of setup sets it, replacing a different value (reporting the replaced one) and adding the key to an entry that /effort auto left without one, except with --keep-effort, which writes it only for a model without a modelSettings entry and is what to use when completing missing settings and not re-applying HolyAgent's defaults; afterwards the model and the effort are yours to change with /model, /effort or by editing modelSettings, since nothing reverts them (doctor --fix keeps them too) and neither the check nor the SessionStart notice reports them, while doctor names a level an earlier setup wrote and HolyAgent has changed since; not in --scope project), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)`,
       "internal Claude entry only: in --scope project, the shared .claude/settings.json that every collaborator of the repository reads, the compaction keys are written only for --compaction apply, which records the answer; --compaction keep records it and writes nothing; unanswered, setup prints a `~` note and treats nothing as missing; the other scopes write the compaction keys without asking, and there --compaction apply changes nothing while --compaction keep records the answer for the file (the unset defaults are still written); when the user settings override the 400000 window (a modelSettings autoCompactWindow above it, autoCompactEnabled false, or CLAUDE_CODE_AUTO_COMPACT_WINDOW above it in the settings env), setup prints one `~ compaction:` line that suggests /autocompact auto all or --compaction keep, the SessionStart line says the same until a keep is recorded for the user or local settings, and nothing prints while the default holds",
       "internal Claude entry only: Claude Code's built-in git instructions stay in force by default, because HolyAgent's root follows them where they agree with its own rules and governs only where they differ; setup says nothing about includeGitInstructions and treats it as no required key; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer for a user who wants them dropped, --git-instructions keep writes nothing and records the answer",
       "internal Claude entry only: --history-days <days> writes cleanupPeriodDays where unset, after how many days Claude Code deletes old conversations and session files; never in --scope project, where a `~` line says so; `setup status` asks for it while no settings file of the user or the project sets the key, outside a cloud session",
@@ -48188,7 +48202,7 @@ var init_setup3 = __esm(() => {
         `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session. On the latest channel, or with none chosen, that is no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself from main. With --channel dev (or a saved dev channel) it writes extraKnownMarketplaces.holyagent as the GitHub repository at ref dev and enabledPlugins holyagent@holyagent true and holyagent@synced false, so the session loads the dev plugin and not the copy claude.ai syncs; with an exact version the ref is that release's tag, holyagent-<version>. A value you set stays, \`--undo\` removes only what setup recorded writing, and the cloud setup line carries \`--channel\`, so the run saves the channel first. \`holyagent doctor\` and the SessionStart line report a cloud session whose loaded plugin is not that channel's release; if the synced copy is still the one that loads, turn it off in the claude.ai plugin settings. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it runs latest, or the release you chose with --channel, from the home directory; its \`|| true\` keeps a failed run from stopping the session, so the run records its outcome in ~/.holyagent/cloud-setup.json and the SessionStart line reports a failed or missing run); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not, and Claude Code reads the compaction window once at start, so a cloud session that sets none compacts at the model's default window until the script has run; its SessionStart line says so. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
         "Claude Code's built-in git instructions stay in force, and setup never asks about them: HolyAgent's root follows them where they agree with its own rules and governs only where they differ. --git-instructions apply writes includeGitInstructions false where unset, for a user who wants them dropped; --git-instructions keep writes nothing. Either answer is recorded.",
         "--history-days says after how many days Claude Code deletes old conversations and session files on this machine, as cleanupPeriodDays, where unset (Claude Code's own limit is 30 days). It is never written to the shared project settings. Without the flag setup changes nothing, and the next session asks once.",
-        "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 5m. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
+        "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
         "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
         "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
         ...TELEMETRY_NOTES,

@@ -170,8 +170,9 @@ import {
   take,
   undoUserSettings,
   missingSettingKeys,
+  outdatedSettings,
   compactionOverride
-} from "./2fn3cdhp.js";
+} from "./60nh6tgv.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -199,7 +200,7 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./q50j22vh.js";
+} from "./2ehqq5gx.js";
 import {
   isBun,
   parseToml,
@@ -220,7 +221,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./nhcvvgsx.js";
+} from "./vjkebq5q.js";
 import {
   SetupFailure,
   errorMessage
@@ -229,7 +230,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./pv1hbt1k.js";
+} from "./r7ts8hpf.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -268,7 +269,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./a9h90ghe.js";
+} from "./69qq4cyy.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -9027,11 +9028,14 @@ var checkCtx7 = (env, fix = FIX) => gen(function* () {
 });
 var fixFor2 = (scope, cloud, channel) => scope === "user" ? cloud ? cloudFix(channel) : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
 var checkSettings = (file, scope, cloud, channel) => missingSettingKeys(file, cloud, scope === "project", channel).pipe(map3((missing) => missing.length === 0 ? pass("settings", file) : fail("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud, channel)}`)), catchTag("SetupFailure", (error) => succeed3(fail("settings", error.message))));
+var checkOutdated = (env, file, scope, cloud, channel) => outdatedSettings(env, file).pipe(map3((outdated) => outdated.length === 0 ? [] : [
+  hint(`settings: ${file} holds values an earlier setup wrote: ${outdated.join("; ")}; ${cloud && scope === "user" ? cloudFix(channel) : `run \`holyagent setup claude${scope === "user" ? "" : ` --scope ${scope}`}\` to update them`}`)
+]), catchTag("SetupFailure", (error) => succeed3([hint(`settings: older values not checked: ${error.message}`)])));
 var checks = (env, target, channel) => all([
   checkBun,
   checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX),
   ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]
-]);
+]).pipe(flatMap((lines) => target === undefined ? succeed3(lines) : checkOutdated(env, target.file, target.scope, inCloudSession(env), channel).pipe(map3((outdated) => [...lines, ...outdated]))));
 var doctor2 = fn("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
   const cwd = options.cwd ?? process.cwd();
@@ -10400,7 +10404,7 @@ var copyName = ({ folder, version }) => version === undefined || version === fol
 
 import { join as join31 } from "path";
 
-var loadSettings = () => promise(() => import("./5149npsh.js"));
+var loadSettings = () => promise(() => import("./nsjdz7g7.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10656,7 +10660,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./b7nwgjhc.js"));
+var setupCommands = () => promise(() => import("./p5qd8gjj.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

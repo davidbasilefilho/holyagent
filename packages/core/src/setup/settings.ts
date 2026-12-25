@@ -144,12 +144,15 @@ export const CACHE_TTLS = ["1h", "5m"] as const
 export type CacheTtl = (typeof CACHE_TTLS)[number]
 
 /**
- * The lifetime setup writes for `subagentPromptCacheTtl` when the user chose none: five minutes,
- * because a specialist calls the model back to back and the root, which waits between wakes, keeps
- * the long one. `1h` costs more at each cache write and pays only for a specialist that is resumed
- * after a pause of more than five minutes.
+ * The lifetime setup writes for `subagentPromptCacheTtl` when the user chose none: one hour,
+ * because a specialist waits for long commands in the foreground, and a wait of more than five
+ * minutes makes a `5m` cache write the whole context again. Each `1h` write costs more, so `5m`
+ * pays only where no command takes that long.
  */
-export const DEFAULT_CACHE_TTL: CacheTtl = "5m"
+export const DEFAULT_CACHE_TTL: CacheTtl = "1h"
+
+/** Where Claude Code reads the cache lifetime of subagents. */
+const CACHE_TTL_PATH = ["subagentPromptCacheTtl"] as const
 
 /**
  * HolyAgent's default compaction window in tokens, written as the top-level `autoCompactWindow`.
@@ -325,7 +328,7 @@ export const userSettingsDefaults = (
   ...(choices.historyDays === undefined || shared
     ? []
     : [{ path: [HISTORY_KEY], value: choices.historyDays } satisfies Default]),
-  { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
+  { path: CACHE_TTL_PATH, value: subagentCacheTtl },
   ...(shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS),
   ...(shared ? [] : ROOT_EFFORT_DEFAULTS),
   ...(cloud
@@ -413,12 +416,10 @@ const RETIRED_WINDOW = {
 } as const satisfies Default
 
 /**
- * Whether `entry` is one of the cloud plugin entries ({@link cloudPluginDefaults}) whose value in
- * `settings` is exactly what the record shows setup wrote, so that setup may replace it when the
- * channel changed (dev to an exact version, or a newer exact version). A value setup did not
- * record, or that was changed since, is the user's and stays.
+ * Whether the value of `entry` in `settings` is exactly what the record shows setup wrote. A value
+ * setup did not record, or that was changed since, is the user's.
  */
-const ownedPluginEntry = (
+const writtenBySetup = (
   entry: Default,
   settings: JsonObject,
   record: ReadonlyArray<Recorded>,
@@ -426,11 +427,23 @@ const ownedPluginEntry = (
   const name = entry.path.join(".")
   const current = valueAt(settings, entry.path)
   return (
-    CLOUD_PLUGIN_PATHS.has(name) &&
     current !== undefined &&
     record.some((item) => item.path.join(".") === name && Equal.equals(item.value, current))
   )
 }
+
+/**
+ * Whether setup may replace the value of `entry` with a newer default of its own: a cloud plugin
+ * entry ({@link cloudPluginDefaults}) after the channel changed, or the subagents' cache lifetime
+ * after its default did, and only while the value is the one setup wrote.
+ */
+const replaceable = (
+  entry: Default,
+  settings: JsonObject,
+  record: ReadonlyArray<Recorded>,
+): boolean =>
+  (CLOUD_PLUGIN_PATHS.has(entry.path.join(".")) || entry.path === CACHE_TTL_PATH) &&
+  writtenBySetup(entry, settings, record)
 
 /** What {@link retireWindow} decided for a settings file. */
 interface Retirement {
@@ -485,22 +498,23 @@ const retireWindow = (existing: JsonObject, record: ReadonlyArray<Recorded>): Re
  * Adds the missing keys to the settings file `file` (the user, project or local settings, see
  * `settingsFile`), creating it when needed. With `cloud`, the marketplace and plugin entries follow
  * `channel` (see {@link userSettingsDefaults}). Existing keys and values are never changed, with
- * three exceptions: a cloud plugin entry that the record shows setup wrote and that is unchanged is
- * replaced when the channel changed (see {@link ownedPluginEntry}); the root's per-model
- * `effortLevel` ({@link ROOT_EFFORTS}) is set to HolyAgent's level, replacing a different value
- * (reporting the replaced one) or adding the key to an entry left without one, unless
- * `reapplyEffort` is false; and the retired 450000 compaction window is removed when the record
- * shows setup added it and it is unchanged (see {@link retireWindow}). The file is written only
- * when something was added, replaced or removed (and not at all on a dry run). The keys it added
- * are recorded outside the project (see `recordPath`), which is what `--undo` removes; a replaced
- * value is recorded as setup's too, and `--undo` cannot bring back what it replaced. Returns the
- * report lines: the file, one line per key and a summary. A `choices.gitInstructions` answer is
- * recorded for the file; setup says nothing about the git instructions without one, and `keep` only
- * confirms it kept them. In the project's shared settings (`shared`) the compaction keys are
- * written only for a `choices.compaction` answer of `apply`: unanswered, a `~` note naming
- * `--compaction` stands in for them, and an answer is recorded for the file like the git one. Fails
- * with SetupFailure when the file or the record cannot be read or written; a record that cannot be
- * read fails before anything is written.
+ * three exceptions: a cloud plugin entry or the subagents' cache lifetime that the record shows
+ * setup wrote and that is unchanged is replaced by the value wanted now (see {@link replaceable});
+ * a lifetime other than {@link DEFAULT_CACHE_TTL} is the user's choice, so it is not recorded and
+ * no later run replaces it; the root's per-model `effortLevel` ({@link ROOT_EFFORTS}) is set to
+ * HolyAgent's level, replacing a different value (reporting the replaced one) or adding the key to
+ * an entry left without one, unless `reapplyEffort` is false; and the retired 450000 compaction
+ * window is removed when the record shows setup added it and it is unchanged (see
+ * {@link retireWindow}). The file is written only when something was added, replaced or removed
+ * (and not at all on a dry run). The keys it added are recorded outside the project (see
+ * `recordPath`), which is what `--undo` removes; a replaced value is recorded as setup's too, and
+ * `--undo` cannot bring back what it replaced. Returns the report lines: the file, one line per key
+ * and a summary. A `choices.gitInstructions` answer is recorded for the file; setup says nothing
+ * about the git instructions without one, and `keep` only confirms it kept them. In the project's
+ * shared settings (`shared`) the compaction keys are written only for a `choices.compaction` answer
+ * of `apply`: unanswered, a `~` note naming `--compaction` stands in for them, and an answer is
+ * recorded for the file like the git one. Fails with SetupFailure when the file or the record
+ * cannot be read or written; a record that cannot be read fails before anything is written.
  */
 export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (options: {
   readonly env: Env
@@ -555,7 +569,7 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
   const required =
     options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted
   const defaults = required.map((entry) =>
-    ownedPluginEntry(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry,
+    replaceable(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry,
   )
   const { merged, entries } = applyDefaults(retirement.settings, defaults)
   const names = new Set(
@@ -576,9 +590,11 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
         .map(({ path, value }) => ({ path, value })),
     )
   }
-  if (retirement.forget && !options.dryRun) {
-    yield* removeRecorded(env, file, [RETIRED_WINDOW.path])
-  }
+  const forgotten = [
+    ...(retirement.forget ? [RETIRED_WINDOW.path] : []),
+    ...(options.subagentCacheTtl === DEFAULT_CACHE_TTL ? [] : [CACHE_TTL_PATH]),
+  ]
+  if (forgotten.length > 0 && !options.dryRun) yield* removeRecorded(env, file, forgotten)
   if (choice !== undefined && !options.dryRun) yield* recordGitAnswer(env, file, choice)
   if (compaction !== undefined && !options.dryRun)
     yield* recordCompactionAnswer(env, file, compaction)
@@ -802,6 +818,25 @@ export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (
   )
     .entries.filter((entry) => entry.status === "added")
     .map((entry) => entry.path)
+})
+
+/**
+ * The root's efforts and the subagents' cache lifetime in the settings file `file` that an earlier
+ * setup wrote and whose default has changed since, each as `<key> is still <value>, now <default>`.
+ * A value the user set or changed is theirs and never listed. Fails with SetupFailure when the file
+ * or the record cannot be read.
+ */
+export const outdatedSettings = Effect.fn("outdatedSettings")(function* (env: Env, file: string) {
+  const settings = yield* readJsonObject(file)
+  const record = yield* readRecorded(env, file)
+  return [{ path: CACHE_TTL_PATH, value: DEFAULT_CACHE_TTL }, ...ROOT_EFFORT_DEFAULTS].flatMap(
+    (entry) => {
+      const current = valueAt(settings, entry.path)
+      return writtenBySetup(entry, settings, record) && !Equal.equals(current, entry.value)
+        ? [`${entry.path.join(".")} is still ${show(current)}, now ${show(entry.value)}`]
+        : []
+    },
+  )
 })
 
 /** The tokens a settings value names: a non-negative integer, or a string of digits; else undefined. */

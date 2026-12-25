@@ -18,7 +18,13 @@ import { resolveT3PiProfile, withT3PiProfile } from "./pi-host.ts"
 import { checkPiToolSettings } from "./pi-settings.ts"
 import { fail, hint, pass, type Report } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
-import { cloudFix, DEFAULT_CACHE_TTL, mergeUserSettings, missingSettingKeys } from "./settings.ts"
+import {
+  cloudFix,
+  DEFAULT_CACHE_TTL,
+  mergeUserSettings,
+  missingSettingKeys,
+  outdatedSettings,
+} from "./settings.ts"
 import { Shell } from "./shell.ts"
 import { asStep, installCtx7 } from "./steps.ts"
 import { checkT3Prerequisites, checkT3Settings, t3SettingsFile } from "./t3-settings.ts"
@@ -83,6 +89,37 @@ const checkSettings = (file: string, scope: Scope, cloud: boolean, channel: stri
     Effect.catchTag("SetupFailure", (error) => Effect.succeed(fail("settings", error.message))),
   )
 
+/**
+ * A `~` line for the values an earlier setup wrote and HolyAgent has changed since, none when there
+ * are none. `doctor --fix` leaves them, because only a run of setup applies the defaults again.
+ */
+const checkOutdated = (
+  env: Env,
+  file: string,
+  scope: Scope,
+  cloud: boolean,
+  channel: string | undefined,
+) =>
+  outdatedSettings(env, file).pipe(
+    Effect.map((outdated) =>
+      outdated.length === 0
+        ? []
+        : [
+            hint(
+              `settings: ${file} holds values an earlier setup wrote: ${outdated.join("; ")}; ${
+                cloud && scope === "user"
+                  ? cloudFix(channel)
+                  : `run \`holyagent setup claude${scope === "user" ? "" : ` --scope ${scope}`}\` to update them`
+              }`,
+            ),
+          ],
+    ),
+    // An unreadable settings file already fails the settings check.
+    Effect.catchTag("SetupFailure", (error) =>
+      Effect.succeed([hint(`settings: older values not checked: ${error.message}`)]),
+    ),
+  )
+
 /** The settings file the Claude Code checks read; undefined while that integration is off. */
 interface ClaudeTarget {
   readonly file: string
@@ -99,22 +136,31 @@ const checks = (env: Env, target: ClaudeTarget | undefined, channel: string | un
     ...(target === undefined
       ? []
       : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]),
-  ])
+  ]).pipe(
+    Effect.flatMap((lines) =>
+      target === undefined
+        ? Effect.succeed(lines)
+        : checkOutdated(env, target.file, target.scope, inCloudSession(env), channel).pipe(
+            Effect.map((outdated) => [...lines, ...outdated]),
+          ),
+    ),
+  )
 
 /**
  * Checks the environment HolyAgent needs, one line per check: `bun` on PATH, Context7 availability
  * and the required keys of the settings of the chosen scope (`user` unless set; `project` and
- * `local` are found from `cwd`, the process directory when absent), then the Pi checks of
- * {@link piChecks} (the form in force and each enabled capability's health included) when Pi is in
- * use and `pi.enable` is true in the HolyAgent config of that scope (the user's file for `user`, so
- * a repository's own config cannot change what doctor expects of the global install; the project's
- * over it for `project` and `local`). A machine without Pi gets one informational line instead, and
- * a cloud session runs no Pi. When Pi is in use, a `~` line follows for each Pi tool settings file
- * that lacks keys setup writes ({@link checkPiToolSettings}), and at scope `user` one line on T3
- * Code's settings when T3 is installed ({@link checkT3Settings}). With `fix`, the setup steps
- * behind a failing check run first, their lines come before the checks, and the checks then run
- * again; Bun, Pi, Node and the Pi packages are never installed, so the Pi lines are read once and
- * name the command that fixes them. The report is ok when no check fails. In a claude.ai cloud
+ * `local` are found from `cwd`, the process directory when absent), with a `~` line for the values
+ * an earlier setup wrote and HolyAgent has changed since ({@link outdatedSettings}), then the Pi
+ * checks of {@link piChecks} (the form in force and each enabled capability's health included) when
+ * Pi is in use and `pi.enable` is true in the HolyAgent config of that scope (the user's file for
+ * `user`, so a repository's own config cannot change what doctor expects of the global install; the
+ * project's over it for `project` and `local`). A machine without Pi gets one informational line
+ * instead, and a cloud session runs no Pi. When Pi is in use, a `~` line follows for each Pi tool
+ * settings file that lacks keys setup writes ({@link checkPiToolSettings}), and at scope `user` one
+ * line on T3 Code's settings when T3 is installed ({@link checkT3Settings}). With `fix`, the setup
+ * steps behind a failing check run first, their lines come before the checks, and the checks then
+ * run again; Bun, Pi, Node and the Pi packages are never installed, so the Pi lines are read once
+ * and name the command that fixes them. The report is ok when no check fails. In a claude.ai cloud
  * session the plugin entries are required only for a saved `dev` or exact-version channel (see
  * `cloudPluginDefaults`), and a failing user settings or ctx7 line names the environment setup
  * script that fixes it from the next new session ({@link cloudFix}); `--fix` still repairs the

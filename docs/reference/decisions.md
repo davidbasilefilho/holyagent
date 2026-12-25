@@ -187,11 +187,11 @@ Each run of setup writes `effortLevel` for the models the root may run on: `medi
 
 **These are the only keys setup writes over a value of yours.** It reports each one (`~ ... replaced "x" with "y"`), and `--dry-run` shows it first. Setup writes them in your user and local settings, never in a project's shared ones.
 
-After that, change them freely. Nothing reverts them between runs, and nothing nags about a different value. `doctor --fix` and the repair at session start keep your choice, as does `setup --keep-effort`. `--undo` removes a value only while it is still the one setup wrote, and cannot bring back the one it replaced.
+After that, change them freely. Nothing reverts them between runs, and nothing nags about a different value. Only a level that an earlier setup wrote, and that HolyAgent has changed since, gets a line in `doctor`. `doctor --fix` and the repair at session start keep your choice, as does `setup --keep-effort`. `--undo` removes a value only while it is still the one setup wrote, and cannot bring back the one it replaced.
 
-### Specialists cache for five minutes
+### Specialists cache for an hour
 
-Setup writes `subagentPromptCacheTtl: "5m"`. A specialist calls the model back to back, and a longer cache costs more to write ([the figures](cache-and-workflows.md#keeping-the-cache-warm)).
+Setup writes `subagentPromptCacheTtl: "1h"`. It was five minutes until 2026-12-25, because one audited run had no longer pause. Real use has them: a specialist waits for long commands, and each wait past five minutes wrote its whole context again ([the figures](cache-and-workflows.md#keeping-the-cache-warm)).
 
 ### No prompt talks about cache or cost
 

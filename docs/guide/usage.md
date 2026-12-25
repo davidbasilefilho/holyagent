@@ -190,7 +190,7 @@ Setup adds what is missing and keeps every value you already set, with one excep
 | `attribution.commit`, `attribution.pr`                                                       | `""`                                                                                      |
 | `attribution.sessionUrl`                                                                     | `false`                                                                                   |
 | `agent`                                                                                      | `holyagent:holyagent`; an agent you chose stays ([the root agent](#the-root-agent))       |
-| `subagentPromptCacheTtl`                                                                     | `5m`; `--subagent-cache-ttl 1h` only when the key is missing                              |
+| `subagentPromptCacheTtl`                                                                     | `1h`; replaces a value an earlier setup wrote, never yours                                |
 | `autoCompactWindow`                                                                          | `400000` ([the compaction window](#the-compaction-window))                                |
 | `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`                                                        | `"97"`                                                                                    |
 | `modelSettings.claude-opus-5-6.effortLevel`                                                  | `medium`; a plain run replaces another value ([the effort](#the-roots-effort-and-window)) |
@@ -218,7 +218,7 @@ This is the one key a plain run sets again over a different value, and it says s
 - **Change the effort** with `/effort`, or edit `modelSettings`.
 - **Change the model** with `/model`, or [run the root on Sonnet](#run-the-root-on-sonnet).
 - **Complete the other keys and keep your effort** with `--keep-effort`. The session-start repair and the plugin's `doctor --fix` always do that.
-- **Go back to HolyAgent's levels** with a plain `holyagent setup claude`.
+- **Go back to HolyAgent's levels** with a plain `holyagent setup claude`. When HolyAgent changes a level that setup wrote for you, `holyagent doctor` names the old value and this command.
 
 No check reports a different effort, or the entry without a level that `/effort auto` leaves, as a problem. A model that is not in the table keeps Claude Code's own default.
 
@@ -535,11 +535,11 @@ To drop the built-in text, run `holyagent setup claude --git-instructions apply`
 
 The history should read as your work, because you answer for it. So `attribution.commit` and `attribution.pr` are empty and `attribution.sessionUrl` is `false`: no trailer, no line in the pull request, and no claude.ai link in cloud and Remote Control commits. `vcs commit` and the `commit-msg` hook clean the text either way ([commit authorship](commit-authorship.md)). To bring attribution back, delete the keys or write your own text.
 
-### A five-minute cache for specialists
+### A one-hour cache for specialists
 
-A specialist calls the model back to back, so five minutes of prompt cache is enough. The root waits between wakes and keeps the one-hour cache Claude Code gives the main thread ([how the cache is kept warm](../reference/cache-and-workflows.md)).
+A specialist waits for long commands, such as a test suite. When the wait passes five minutes, a five-minute cache is gone and its whole context is written again, so setup gives specialists the one-hour cache that Claude Code gives the main thread ([how the cache is kept warm](../reference/cache-and-workflows.md)).
 
-It is a matter of price. Writing a one-hour cache costs $8 per million tokens on Opus 5.5, against $5 for the five-minute one ([pricing](https://platform.claude.com/docs/en/about-claude/pricing)). The longer one pays off only when a specialist is resumed after more than five minutes. To change it, set `subagentPromptCacheTtl` to `1h` in your settings. `--subagent-cache-ttl 1h` works only while the key is missing.
+It is a matter of price. Writing a one-hour cache costs $8 per million tokens on Opus 5.5, against $5 for the five-minute one ([pricing](https://platform.claude.com/docs/en/about-claude/pricing)). If your commands are all short, five minutes is cheaper: run `holyagent setup claude --subagent-cache-ttl 5m`, or set `subagentPromptCacheTtl` to `5m` in your settings. A value you chose stays.
 
 ### The marketplace and plugin keys
 
