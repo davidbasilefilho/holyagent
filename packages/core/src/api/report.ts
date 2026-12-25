@@ -318,13 +318,12 @@ export const HEADLESS_SCREEN_LINE =
   "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it."
 
 /**
- * The standing rule every brief carries: where the repository has CI, the full test suite, builds
- * and repo-wide validation are left to CI on any local machine, whether or not the user forbade
- * local runs, while the targeted tests of what the specialist changed still run. The root rules
- * hold the same rule for the root's own work.
+ * The standing rule every brief carries: the quick checks of what the specialist changed run here,
+ * and where the repository has CI the full test suite and the slow checks are left to it. The root
+ * rules hold the same rule for the root's own work.
  */
 export const CI_RULE_LINE =
-  "Standing rule: where the repository has CI, leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI and do not run them on this machine; report them as left to CI. The targeted tests of what you changed (the few test files for the changed behavior) still run here, so you can show a fix fails before and passes after, unless the user's limit forbids local runs. With no CI, run the project's checks that exercise your change, and the full suite only when this Assignment asks for it: the root has it run once per branch. A project instruction that requires a local run outranks this rule."
+  "Standing rule: run here the checks that answer quickly for your change (type-check, lint, format, the build and the tests of what changed), and show that a fix fails before and passes after. Where the repository has CI, leave the full test suite, and any check that is slow or needs another platform, to CI and report it as left to CI. The user may be working on this machine: run checks one at a time at low priority, and leave to CI one that would load it for long. With no CI, run the full suite only when this Assignment asks for it: the root has it run once per branch. The user's limit or a project instruction on what runs locally outranks this rule."
 
 /** The work tree a brief sends its specialist to: its top folder and, when it has one, its branch. */
 export interface BriefWorkTree {

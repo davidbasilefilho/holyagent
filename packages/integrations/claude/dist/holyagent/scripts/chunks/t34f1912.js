@@ -6219,7 +6219,7 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
 var section2 = (heading, items) => items.length === 0 ? [] : [`${heading}:`, ...items.map((item) => `- ${item}`)];
 var SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.";
 var HEADLESS_SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it.";
-var CI_RULE_LINE = "Standing rule: where the repository has CI, leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI and do not run them on this machine; report them as left to CI. The targeted tests of what you changed (the few test files for the changed behavior) still run here, so you can show a fix fails before and passes after, unless the user's limit forbids local runs. With no CI, run the project's checks that exercise your change, and the full suite only when this Assignment asks for it: the root has it run once per branch. A project instruction that requires a local run outranks this rule.";
+var CI_RULE_LINE = "Standing rule: run here the checks that answer quickly for your change (type-check, lint, format, the build and the tests of what changed), and show that a fix fails before and passes after. Where the repository has CI, leave the full test suite, and any check that is slow or needs another platform, to CI and report it as left to CI. The user may be working on this machine: run checks one at a time at low priority, and leave to CI one that would load it for long. With no CI, run the full suite only when this Assignment asks for it: the root has it run once per branch. The user's limit or a project instruction on what runs locally outranks this rule.";
 var renderPrompt = (assignment, agent, goal = [], workTree, methods) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
   `Objective: ${assignment.objective}`,
@@ -10558,7 +10558,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./pqv0gsgw.js"));
+var setupCommands = () => promise(() => import("./e9kn6x0p.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

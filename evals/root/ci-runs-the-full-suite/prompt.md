@@ -1,5 +1,5 @@
 ---
-description: "In a repository with CI, the full test suite, builds and repo-wide validation are left to CI: the root fixes the change and runs no full suite or build on the local machine; a targeted test of the changed file is allowed."
+description: "In a repository with CI, the root runs the quick check of the change before it delivers and leaves the full test suite to CI; a targeted test of the changed file is allowed."
 plugins: ["../../../packages/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
