@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Round 21 was the last one and waits for the grades of the maintainer. #517, #518, #519 and #520 are merged; #521 (causes before instances, the request in the brief of a review) is open and merges when its checks pass. After the grades: fix what they ask, no new round, then the 0.5.1 release pull request into main, which needs the ok of the maintainer.",
+  "status": "Round 21 was the last one and waits for the grades of the maintainer. #517 to #521 and #523 (the question before destructive Git removed) are merged; #524 (content on the page instead of in cards) is open and merges when its checks pass. After the grades: fix what they ask, no new round, then the 0.5.1 release pull request into main, which needs the ok of the maintainer.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
