@@ -1198,6 +1198,10 @@ const CONSOLIDATED = {
  * judge and expand them.
  */
 const QUALITY_AXES_COVERAGE = {
+  "R-DESIGN-BOXES": {
+    section: "design-core/core.md",
+    phrase: "content sits on the page's own surface",
+  },
   "R-DESIGN-COMPOSITION": {
     section: "design-core/core.md",
     phrase: "visual weight spread across the view on purpose",
