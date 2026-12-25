@@ -10,7 +10,7 @@
   },
   "slug": "prune-the-scripts-tests-of-this",
   "objective": "Prune the scripts tests of this repository, so that each test left catches a failure of its own. Judge every test on its own: name the failure that only it catches and why that failure would matter. When you cannot, it goes. Remove a test that pins the wording of a help page, message, instruction, document or screen (unless a program reads that text or a person copies it as a command), that repeats a case another test covers, that checks a constant, a type, a count, a call order, a mock or a copy of generated output, or that reaches into an internal the public entry already proves. Turn near-identical tests of one behavior into one table. Keep what protects against lost or overwritten user files, leaked secrets, unsafe execution, a wrong publication, a race, an operating-system difference or a public command or stored format breaking.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Only the test files listed as ownership paths, and a helper or fixture that nothing uses any more after your removals"
   ],
@@ -91,5 +91,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-25T01:12:17.564Z"
+  },
   "createdAt": "2026-12-25T01:01:07.813Z"
 }

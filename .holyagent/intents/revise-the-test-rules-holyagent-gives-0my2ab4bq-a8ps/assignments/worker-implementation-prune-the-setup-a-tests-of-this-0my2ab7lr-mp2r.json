@@ -73,8 +73,11 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "acf132bc1d3bd37ad",
     "model": "opus",
     "effort": "low",
+    "tier": "default",
+    "kind": "writer",
     "dispatchedTier": "default",
     "startedAt": "2026-12-25T01:07:10.102Z"
   },
