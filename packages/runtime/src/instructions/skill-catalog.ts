@@ -1,7 +1,5 @@
 /** Discovery descriptions shared by every integration. Skill bodies may be tailored to a family. */
 export const SKILL_DESCRIPTIONS: Readonly<Record<string, string>> = {
-  "asking-questions":
-    "Use before asking the user any question (a clarification, confirmation, choice or missing fact), and when the user asks to be asked whenever something is ambiguous. Holds the test that decides whether the question is needed at all, the common questions to settle without asking, how to word, order and time questions, and how to use answers, relayed ones included. The root's question tool and approval rules still apply, so a question this skill shows to be unnecessary is never asked and an approval the root reserves is still asked for.",
   babysit:
     "Use right after a pull request is opened or updated or a pushed commit starts its checks, when it is time to merge it, and to take over a pull request someone else opened, without waiting to be asked. Brings the pull request to merge-ready, following its automated checks and reviews, with credit to its author when it is someone else's. It merges only when that is authorized, then confirms that the merge produced what was expected, such as a release or package. Not for opening the pull request, which is version-control, or for running tests while the change is still being written.",
   "catch-up":

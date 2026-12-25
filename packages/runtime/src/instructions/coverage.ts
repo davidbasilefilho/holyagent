@@ -2186,10 +2186,10 @@ const WRITING_COVERAGE = {
 const ROLE_COVERAGE = {} as const satisfies Record<string, Coverage>
 
 /**
- * Where the requirements of the version-control, orchestration, asking-questions and catch-up
- * skills are carried, with the root rules that name those skills. The skills hold detail the root
- * needs only at the moment each names, so it stays out of the root text every turn reads. The
- * destructive-Git rule rides here too: its root text names the catch-up drop.
+ * Where the requirements of the version-control, orchestration and catch-up skills are carried,
+ * with the root rules that name those skills. The skills hold detail the root needs only at the
+ * moment each names, so it stays out of the root text every turn reads. The destructive-Git rule
+ * rides here too: its root text names the catch-up drop.
  */
 const SKILL_MOVES_SHARED = {
   "R-CRITERIA": {
@@ -2222,15 +2222,10 @@ const SKILL_MOVES_SHARED = {
     phrase: "join list items that share ownership paths into one Assignment",
   },
   "R-AMBIGUOUS": {
-    section: "skills/asking-questions/SKILL.md",
+    section: "root/asking.md",
     phrase: "ask before acting on any remaining ambiguity",
   },
-  "R-ASK": { section: "skills/asking-questions/SKILL.md", phrase: "Ask one decision at a time" },
-  "R-ASKING-SKILL": { section: "root/asking.md", phrase: "`asking-questions` skill and follow it" },
-  "R-ASKING-SKILL-TRIGGER": {
-    carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
-    phrase: "Use before asking the user any question",
-  },
+  "R-ASK": { section: "root/asking.md", phrase: "Ask alone, and first, a decision" },
   "R-ASSIGNMENT-ROLE": {
     section: "skills/orchestration/SKILL.md",
     phrase: "the role the agent will have",
@@ -2336,7 +2331,7 @@ const SKILL_MOVES_SHARED = {
     phrase: "someone who was not watching",
   },
   "R-NOASK-TEST": {
-    section: "skills/asking-questions/SKILL.md",
+    section: "root/asking.md",
     phrase: "A question whose recommended option you would take anyway is not asked",
   },
   "R-ORCHESTRATION-SKILL": {
@@ -2353,15 +2348,15 @@ const SKILL_MOVES_SHARED = {
   },
   "R-PARALLEL-PLAN": { section: "skills/orchestration/SKILL.md", phrase: "one owner per wave" },
   "R-PHASE-QUESTIONS": {
-    section: "skills/asking-questions/SKILL.md",
-    phrase: "for the end of the task",
+    section: "root/asking.md",
+    phrase: "hold questions for the end of the task",
   },
   "R-QUESTION-MODE": {
-    section: "skills/asking-questions/SKILL.md",
-    phrase: "does not need the answer",
+    section: "root/asking.md",
+    phrase: "that does not need the answer first",
   },
   "R-REASK": {
-    section: "skills/asking-questions/SKILL.md",
+    section: "root/asking.md",
     phrase: "preserve settled intent and authorization",
   },
   "R-RECORDS-LIFECYCLE": {
@@ -2370,7 +2365,7 @@ const SKILL_MOVES_SHARED = {
       "Start an Assignment before its work begins and close it when its report or end is known",
   },
   "R-RELAYED": {
-    section: "skills/asking-questions/SKILL.md",
+    section: "root/asking.md",
     phrase: "reach you through another agent",
   },
   "R-REPORT": {
@@ -2807,10 +2802,6 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-S-WRITER": {
       section: "specialist/writers.md",
       phrase: "When the brief asks for `diff-file` evidence, end by saving",
-    },
-    "R-ASK": {
-      section: "skills/asking-questions/SKILL.md",
-      phrase: "Put independent decisions in one AskUserQuestion call",
     },
     "R-OPEN-INTENTS": {
       section: "root/recover-work.md",

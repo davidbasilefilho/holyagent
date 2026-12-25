@@ -83,7 +83,6 @@ import {
   isLiveLease,
   leaseDirectory,
   heavyWork,
-  graphicsCards,
   readMachine,
   minutesSince,
   releaseOwnLeasesSync,
@@ -180,7 +179,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/zvjf60pw.js";
+} from "./chunks/ka13488n.js";
 import {
   pathProblem,
   toPosix
@@ -2282,7 +2281,7 @@ var EDIT_NOTES = [
   "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
   "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze, council and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
 ];
-var WORK_TREE_NOTE = "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the command's own work tree is used";
+var WORK_TREE_NOTE = "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own";
 var DISPATCH_NOTES = [
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
@@ -2560,7 +2559,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/90pwcffk.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/p62wbej2.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2583,7 +2582,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/yg1aqemw.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/b7nwgjhc.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3782,6 +3781,131 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 
 import { tmpdir as tmpdir2 } from "os";
 import { dirname as dirname3, resolve as resolve2 } from "path";
+
+import { readdir, readFile as readFile2 } from "fs/promises";
+import { join as join5, win32 } from "path";
+var MIB = 1024 ** 2;
+var card = (name, usedBytes, totalBytes, busyPercent) => ({
+  name,
+  ...Number.isFinite(usedBytes) ? { memoryUsedMiB: Number(usedBytes) / MIB } : {},
+  ...Number.isFinite(totalBytes) ? { memoryTotalMiB: Number(totalBytes) / MIB } : {},
+  ...Number.isFinite(busyPercent) ? { busyPercent: Number(busyPercent) } : {}
+});
+var output = (program, args, env, cwd = "/") => spawn(program, args, { cwd, env }).pipe(map3(({ code, stdout }) => code === 0 ? new TextDecoder().decode(stdout) : undefined), timeoutOption("10 seconds"), map3(getOrUndefined), catchDefect(() => succeed3(undefined)));
+var parseNvidiaCards = (text) => text.split(`
+`).flatMap((line) => {
+  const [busy, total, used, ...name] = line.split(",").map((part) => part.trim()).toReversed();
+  return name.length === 0 ? [] : [
+    card(name.toReversed().join(", "), Number(used || Number.NaN) * MIB, Number(total || Number.NaN) * MIB, Number(busy || Number.NaN))
+  ];
+});
+var nvidiaCards = (env) => output("nvidia-smi", ["--query-gpu=name,memory.used,memory.total,utilization.gpu", "--format=csv,noheader,nounits"], env).pipe(map3((text) => text === undefined ? undefined : parseNvidiaCards(text)));
+var NVIDIA = "0x10de";
+var VENDORS = {
+  "0x1002": "AMD",
+  "0x8086": "Intel",
+  [NVIDIA]: "NVIDIA"
+};
+var kernelCards = (folder) => gen(function* () {
+  const entries = yield* tryPromise(() => readdir(folder)).pipe(orElseSucceed(() => []));
+  const read = (entry, file) => tryPromise(() => readFile2(join5(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
+  const figure = (text) => text === "" ? undefined : Number(text);
+  const found = yield* forEach(entries.filter((entry) => /^card\d+$/.test(entry)).toSorted(), (entry) => gen(function* () {
+    const vendor = yield* read(entry, "vendor");
+    if (vendor === "")
+      return [];
+    const device = yield* read(entry, "device");
+    const id = `${vendor}:${device}`.replaceAll("0x", "");
+    return [
+      {
+        vendor,
+        card: card(`${VENDORS[vendor] ?? "Graphics"} card ${id}`, figure(yield* read(entry, "mem_info_vram_used")), figure(yield* read(entry, "mem_info_vram_total")), figure(yield* read(entry, "gpu_busy_percent")))
+      }
+    ];
+  }));
+  return found.flat();
+});
+var linuxCards = (env) => gen(function* () {
+  const [nvidia, kernel] = yield* all([nvidiaCards(env), kernelCards("/sys/class/drm")], {
+    concurrency: "unbounded"
+  });
+  const named = nvidia ?? [];
+  const rest = kernel.filter(({ vendor }) => vendor !== NVIDIA || named.length === 0);
+  const cards = [...named, ...rest.map((row) => row.card)];
+  return cards.length === 0 ? undefined : cards;
+});
+var parseMacCards = (text) => text.split(/^\+-o /m).slice(1).map((entry) => {
+  const figure = (name) => {
+    const found = new RegExp(`"${name}"\\s*=\\s*(\\d+)`).exec(entry)?.[1];
+    return found === undefined ? undefined : Number(found);
+  };
+  const total = figure("VRAM,totalMB");
+  return card(/"model"\s*=\s*<?"([^"]+)"/.exec(entry)?.[1] ?? /^[^\s<]+/.exec(entry)?.[0] ?? "Graphics", figure("vramUsedBytes") ?? figure("In use system memory"), total === undefined ? undefined : total * MIB, figure("Device Utilization %"));
+});
+var macCards = (env) => output("/usr/sbin/ioreg", ["-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"], env).pipe(map3((text) => text === undefined ? undefined : parseMacCards(text)));
+var WINDOWS_PROBE = `
+$ProgressPreference = 'SilentlyContinue'
+$ErrorActionPreference = 'SilentlyContinue'
+$counters = 'Win32_PerfFormattedData_GPUPerformanceCounters_'
+$adapters = @(Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\DirectX' | ForEach-Object { Get-ItemProperty $_.PSPath } |
+  Where-Object { $_.Description -and $null -ne $_.AdapterLuid } |
+  ForEach-Object { @{ name = "$($_.Description)"; luid = "$($_.AdapterLuid)"; total = "$($_.DedicatedVideoMemory)"; vendor = "$($_.VendorId)" } })
+$memory = @(Get-CimInstance ($counters + 'GPUAdapterMemory') |
+  ForEach-Object { @{ name = "$($_.Name)"; value = "$($_.DedicatedUsage)" } })
+$engines = @(Get-CimInstance ($counters + 'GPUEngine') | Where-Object { $_.UtilizationPercentage -gt 0 } |
+  ForEach-Object { @{ name = "$($_.Name)"; value = "$($_.UtilizationPercentage)" } })
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+ConvertTo-Json -Compress -Depth 3 @{ adapters = $adapters; memory = $memory; engines = $engines }
+exit 0
+`;
+var Counter = Struct({ name: String2, value: String2 });
+var WindowsProbe = fromJsonString(Struct({
+  adapters: ArraySchema(Struct({
+    name: String2,
+    luid: String2,
+    total: String2,
+    vendor: String2
+  })),
+  memory: ArraySchema(Counter),
+  engines: ArraySchema(Counter)
+}));
+var SOFTWARE_VENDOR = "5140";
+var luidOf = (value) => {
+  const luid = BigInt.asUintN(64, BigInt(/^-?\d+$/.test(value) ? value : 0));
+  const part = (half) => half.toString(16).padStart(8, "0");
+  return `luid_0x${part(luid >> 32n)}_0x${part(luid & 0xffffffffn)}_`;
+};
+var parseWindowsCards = (text) => decodeUnknownEffect(WindowsProbe)(text, { onExcessProperty: "error" }).pipe(map3(({ adapters, memory, engines }) => adapters.filter(({ vendor }) => vendor !== SOFTWARE_VENDOR).flatMap(({ name, luid, total }) => {
+  const id = luidOf(luid);
+  const own = (rows) => rows.filter((row) => row.name.toLowerCase().includes(id));
+  const used = own(memory);
+  if (memory.length > 0 && used.length === 0)
+    return [];
+  const busy = new Map;
+  for (const row of own(engines)) {
+    const engine = row.name.toLowerCase().split(id)[1] ?? "";
+    busy.set(engine, (busy.get(engine) ?? 0) + Number(row.value));
+  }
+  return [
+    card(name, used.length === 0 ? undefined : used.reduce((sum, row) => sum + Number(row.value), 0), Number(total) > 0 ? Number(total) : undefined, memory.length === 0 ? undefined : Math.min(100, Math.max(0, ...busy.values())))
+  ];
+})));
+var windowsCards = (env) => gen(function* () {
+  const system = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "";
+  const text = !win32.isAbsolute(system) ? undefined : yield* output(win32.join(system, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), [
+    "-NoLogo",
+    "-NoProfile",
+    "-NonInteractive",
+    "-EncodedCommand",
+    Buffer.from(WINDOWS_PROBE, "utf16le").toString("base64")
+  ], env, system);
+  const cards = text === undefined ? undefined : yield* parseWindowsCards(text).pipe(orElseSucceed(() => {
+    return;
+  }));
+  return cards === undefined || cards.length === 0 ? (yield* nvidiaCards(env)) ?? cards : cards;
+});
+var graphicsCards = (env, platform = process.platform) => platform === "win32" ? windowsCards(env) : platform === "darwin" ? macCards(env) : linuxCards(env);
+
 var SIGNALS2 = [
   ["SIGINT", 130],
   ["SIGTERM", 143],
@@ -3841,7 +3965,7 @@ var leaseStatus = {
   summary: "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
   notes: [
     "running and waiting list what goes through `lease run`, with the folder it runs in and the minutes since it started or began to wait; waiting is in the order of service. Other programs show only in the cores, memory and graphics cards",
-    "graphicsCards comes from nvidia-smi and is absent where that gives no answer, which does not mean that there is no card"
+    "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card"
   ],
   flags: {},
   stateless: true,
@@ -3859,9 +3983,9 @@ var leaseStatus = {
       ...cards === undefined ? {} : {
         graphicsCards: cards.map((card) => ({
           name: card.name,
-          usedMemoryGiB: gib(card.memoryUsedMiB),
-          totalMemoryGiB: gib(card.memoryTotalMiB),
-          busyPercent: card.busyPercent
+          ...card.memoryUsedMiB === undefined ? {} : { usedMemoryGiB: gib(card.memoryUsedMiB) },
+          ...card.memoryTotalMiB === undefined ? {} : { totalMemoryGiB: gib(card.memoryTotalMiB) },
+          ...card.busyPercent === undefined ? {} : { busyPercent: card.busyPercent }
         }))
       }
     };
@@ -4500,7 +4624,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/vf8m0346.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/jsrrkv31.js"));
+var meterModule = () => promise(() => import("./chunks/85vfxr3j.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

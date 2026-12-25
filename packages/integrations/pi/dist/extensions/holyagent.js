@@ -17723,6 +17723,86 @@ import {
 } from "node:fs/promises";
 import { availableParallelism, cpus, freemem, getPriority, loadavg, setPriority } from "node:os";
 import { basename, dirname as dirname2, join as join5 } from "node:path";
+class LeaseIo extends TaggedError2("LeaseIo") {
+  get message() {
+    return `Cannot use the heavy-check lease at ${this.path}: ${String(this.cause)}`;
+  }
+}
+var STALE_MS = 30000;
+var FILE = /^heavy-\d+\.lease$/;
+var io2 = (path, run) => tryPromise2({ try: run, catch: (cause) => new LeaseIo({ path, cause }) });
+var alive = (pid) => {
+  if (pid === process.pid)
+    return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (cause) {
+    return hasCode(cause, "EPERM");
+  }
+};
+var holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
+  const [text, info] = await Promise.all([readFile3(path, "utf8"), stat2(path)]);
+  const pid = Number.parseInt(text, 10);
+  if (!Number.isNaN(pid) && !alive(pid))
+    return "stale";
+  return Date.now() - info.mtimeMs > staleAfter ? "stale" : "live";
+}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free")));
+var leaseDirectory = (env, temp) => join5(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`);
+var liveFiles = (directory, pattern) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => filter2(names.filter((name) => pattern.test(name)), (name) => holder(join5(directory, name)).pipe(map5((state) => state === "live")))));
+var liveLeases = (directory) => liveFiles(directory, FILE).pipe(map5((names) => names.length));
+var HeavyJob = Struct({
+  command: String6,
+  folder: String6,
+  since: Finite,
+  first: Boolean3
+});
+var decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob), {
+  onExcessProperty: "error"
+});
+var systemCpuTimes = () => {
+  try {
+    let idle = 0;
+    let total = 0;
+    for (const { times } of cpus()) {
+      idle += times.idle;
+      total += times.user + times.nice + times.sys + times.idle + times.irq;
+    }
+    return total > 0 ? { idle, total } : undefined;
+  } catch {
+    return;
+  }
+};
+var busyCoresBetween = (before, after, cores) => {
+  if (before === undefined || after === undefined)
+    return;
+  const total = after.total - before.total;
+  if (!(total > 0))
+    return;
+  const idle = Math.min(total, Math.max(0, after.idle - before.idle));
+  return cores * (1 - idle / total);
+};
+var CPU_SAMPLE_MS = 250;
+var readMachine = (directory, options = {}) => gen2(function* () {
+  const sampleMs = options.sampleMs ?? CPU_SAMPLE_MS;
+  const source = options.cpuTimes ?? systemCpuTimes;
+  const cores = availableParallelism();
+  const before = sampleMs > 0 ? source() : undefined;
+  const heavyChecks = yield* liveLeases(directory).pipe(orElseSucceed2(() => 0));
+  if (before !== undefined)
+    yield* sleep2(sampleMs);
+  const busyCores = busyCoresBetween(before, before === undefined ? undefined : source(), cores);
+  return {
+    cores,
+    freeMemoryBytes: freemem(),
+    loadAverage: loadavg()[0] ?? 0,
+    heavyChecks,
+    ...busyCores === undefined ? {} : { busyCores },
+    takenAt: Date.now()
+  };
+});
+
+init_dist();
 
 init_dist();
 import { spawn as spawnChild } from "node:child_process";
@@ -17815,87 +17895,6 @@ var spawn = (program, args, options) => callback2((resume) => {
   });
 });
 
-class LeaseIo extends TaggedError2("LeaseIo") {
-  get message() {
-    return `Cannot use the heavy-check lease at ${this.path}: ${String(this.cause)}`;
-  }
-}
-var STALE_MS = 30000;
-var FILE = /^heavy-\d+\.lease$/;
-var io2 = (path, run) => tryPromise2({ try: run, catch: (cause) => new LeaseIo({ path, cause }) });
-var alive = (pid) => {
-  if (pid === process.pid)
-    return true;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (cause) {
-    return hasCode(cause, "EPERM");
-  }
-};
-var holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
-  const [text, info] = await Promise.all([readFile3(path, "utf8"), stat2(path)]);
-  const pid = Number.parseInt(text, 10);
-  if (!Number.isNaN(pid) && !alive(pid))
-    return "stale";
-  return Date.now() - info.mtimeMs > staleAfter ? "stale" : "live";
-}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free")));
-var leaseDirectory = (env, temp) => join5(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`);
-var liveFiles = (directory, pattern) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => filter2(names.filter((name) => pattern.test(name)), (name) => holder(join5(directory, name)).pipe(map5((state) => state === "live")))));
-var liveLeases = (directory) => liveFiles(directory, FILE).pipe(map5((names) => names.length));
-var HeavyJob = Struct({
-  command: String6,
-  folder: String6,
-  since: Finite,
-  first: Boolean3
-});
-var decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob), {
-  onExcessProperty: "error"
-});
-var systemCpuTimes = () => {
-  try {
-    let idle = 0;
-    let total = 0;
-    for (const { times } of cpus()) {
-      idle += times.idle;
-      total += times.user + times.nice + times.sys + times.idle + times.irq;
-    }
-    return total > 0 ? { idle, total } : undefined;
-  } catch {
-    return;
-  }
-};
-var busyCoresBetween = (before, after, cores) => {
-  if (before === undefined || after === undefined)
-    return;
-  const total = after.total - before.total;
-  if (!(total > 0))
-    return;
-  const idle = Math.min(total, Math.max(0, after.idle - before.idle));
-  return cores * (1 - idle / total);
-};
-var CPU_SAMPLE_MS = 250;
-var readMachine = (directory, options = {}) => gen2(function* () {
-  const sampleMs = options.sampleMs ?? CPU_SAMPLE_MS;
-  const source = options.cpuTimes ?? systemCpuTimes;
-  const cores = availableParallelism();
-  const before = sampleMs > 0 ? source() : undefined;
-  const heavyChecks = yield* liveLeases(directory).pipe(orElseSucceed2(() => 0));
-  if (before !== undefined)
-    yield* sleep2(sampleMs);
-  const busyCores = busyCoresBetween(before, before === undefined ? undefined : source(), cores);
-  return {
-    cores,
-    freeMemoryBytes: freemem(),
-    loadAverage: loadavg()[0] ?? 0,
-    heavyChecks,
-    ...busyCores === undefined ? {} : { busyCores },
-    takenAt: Date.now()
-  };
-});
-
-init_dist();
-
 init_dist();
 import { createHash as createHash5 } from "node:crypto";
 import {
@@ -17956,6 +17955,13 @@ var ensureLocalDirectory = (directory, authorize = void_3) => {
   return requireRealLocalDirectory(directory).pipe(andThen2(readText(ignore)), flatMap2((text) => text !== undefined ? void_3 : authorize.pipe(andThen2(commitFile(ignore, `*
 `)))));
 };
+var AskedWorkTreeFile = Struct({ workTree: Text });
+var askedWorkTreeFile = (directory, assignmentId) => localFile(directory, `asked-work-trees/${assignmentId}.json`);
+var readAskedWorkTree = (directory, assignmentId) => readJson(AskedWorkTreeFile, askedWorkTreeFile(directory, assignmentId)).pipe(map5((file) => file?.workTree));
+var keepAskedWorkTree = (directory, assignmentId, workTree) => gen2(function* () {
+  yield* ensureLocalDirectory(directory);
+  yield* commitFile(askedWorkTreeFile(directory, assignmentId), yield* encodeJson(AskedWorkTreeFile, { workTree }));
+});
 var readLocal = (directory) => gen2(function* () {
   const workTree = yield* WorkTree;
   const own = workTree === undefined ? undefined : yield* readJson(ActiveIntentFile, activeIntentFile(directory, workTree));
@@ -23079,7 +23085,8 @@ var dispatch2 = (context, input) => gen2(function* () {
       return;
     })) : request.roleTask;
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir2()))));
-    const workTree = yield* requestedWorkTree(context, root, "workTree" in request ? request.workTree : undefined);
+    const asked = "workTree" in request ? request.workTree : undefined;
+    const workTree = yield* requestedWorkTree(context, root, asked ?? ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined));
     const branch = yield* workTreeBranch(workTree, context.env);
     const result = yield* update((snapshot) => gen2(function* () {
       const id = "id" in request ? request.id : generated;
@@ -23121,6 +23128,8 @@ var dispatch2 = (context, input) => gen2(function* () {
           ...selected.evidenceRevision === undefined ? {} : { evidenceRevision: selected.evidenceRevision }
         }
       };
+      if (asked !== undefined)
+        yield* keepAskedWorkTree(directory, id, workTree);
       const attempt = yield* dispatch(project, id, at, execution, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map5((started) => ({ started })), catchTag2("OverBudget", (over) => "id" in request ? fail5(over) : succeed6({ over })));
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
@@ -23164,8 +23173,8 @@ var dispatch2 = (context, input) => gen2(function* () {
 var start = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.start, input);
   const at = yield* now;
-  return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) => gen2(function* () {
-    const workTree = yield* requestedWorkTree(context, root, request.workTree);
+  return yield* withState(context, "assignment.start", "ifPresent", ({ root, directory, update }) => gen2(function* () {
+    const workTree = yield* requestedWorkTree(context, root, request.workTree ?? (yield* readAskedWorkTree(directory, request.id)));
     return yield* update((snapshot) => gen2(function* () {
       yield* validateResources(context, root, yield* findAssignment(snapshot.project, request.id));
       return yield* startDirect(snapshot.project, request.id, at, workTreeKey(workTree), workTree);
@@ -38914,7 +38923,6 @@ class InstructionsError extends TaggedError2("InstructionsError") {
 }
 
 var SKILL_DESCRIPTIONS = {
-  "asking-questions": "Use before asking the user any question (a clarification, confirmation, choice or missing fact), and when the user asks to be asked whenever something is ambiguous. Holds the test that decides whether the question is needed at all, the common questions to settle without asking, how to word, order and time questions, and how to use answers, relayed ones included. The root's question tool and approval rules still apply, so a question this skill shows to be unnecessary is never asked and an approval the root reserves is still asked for.",
   babysit: "Use right after a pull request is opened or updated or a pushed commit starts its checks, when it is time to merge it, and to take over a pull request someone else opened, without waiting to be asked. Brings the pull request to merge-ready, following its automated checks and reviews, with credit to its author when it is someone else's. It merges only when that is authorized, then confirms that the merge produced what was expected, such as a release or package. Not for opening the pull request, which is version-control, or for running tests while the change is still being written.",
   "catch-up": 'Use when the user asks to catch up on, resume or check in on earlier work, a task or a pull request ("catch me up", "where did we leave off", "what happened to this"), or to go through old pull requests, issues and Intents together and list what to close. Checks whether the work still matters (its own pull request merged or closed, the problem already fixed on the default branch, someone else further along), then drops it, cleaning up only the branches, worktrees and pull requests HolyAgent recorded for its Intent, or continues it, updated against its base with a summary of what it is, where it stands, what is left and the next step. It authorizes no other destructive step, and branches stay unless the user asks to delete them.',
   "desktop-design": "Use when building, changing, polishing or reviewing a native desktop app on Windows, macOS or GNOME, or one on another desktop or built with a cross-platform toolkit: window layout and resizing, composition and spacing, menus and toolbars, task flow and friction, keyboard and pointer interaction, theming and accessibility, including a request to improve any of these. Holds the desktop checklist and the named quality axes a visual iteration judges, on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
@@ -38990,11 +38998,6 @@ var BABYSIT_SKILL = {
   content: withCatalogDescription("babysit", babysit_default)
 };
 var OWNED_SKILLS = [
-  {
-    name: "asking-questions",
-    when: "you are about to ask the user a question, or the user asks to be asked whenever something is ambiguous",
-    roles: []
-  },
   {
     name: "babysit",
     standalone: "delivery",
@@ -39117,9 +39120,21 @@ Act first and correct later. Where a wrong choice can be undone, one of taste, p
 
 Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only through \`ask_user_question\`, as Task list and messages says; a question in prose is a defect.
 
-When the user asks, in any words, to be asked for what needs their ok, wait for their answer through \`ask_user_question\` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
+When the user asks, in any words, to be asked for what needs their ok, wait for their answer through \`ask_user_question\` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here and in User messages. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
 
-Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+Ask a question only when its answer would change what you do; otherwise go on. The user's words or an earlier answer, the target repository's conventions, a default of HolyAgent or the repository, the code, or a fact a specialist can establish settle it already. A question whose recommended option you would take anyway is not asked: take that option and record it as a default when an Intent is in use. So do not ask whether or how to make a merge the user has authorized (one without authorization still needs their approval), whether to push reviewed branches and open their PRs, the follow-up PR your delivery requires included, whether to fix a bug or warning you met, for permission already given, to confirm a plan the user did not ask for, or whether to continue or wait.
+
+When the user asked to be asked whenever something is ambiguous, ask before acting on any remaining ambiguity, whatever its weight.
+
+### Questions
+
+- Check what you can yourself first: worker status, ownership and repository evidence, and for CI or PR facts the checks, job logs, conversation and reviews. Unknown proves neither active nor inactive: keep concurrency safeguards, and ask only for a decision or information the user can actually provide.
+- Finish the work that does not need the answer first and hold questions for the end of the task; ask at once only a question that blocks all the work that remains, and wait for its answer. An answer to a decision grants no approval.
+- Put independent decisions in one question call where the tool takes several. Ask alone, and first, a decision whose answer can change or remove a later question.
+- Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
+- Incorporate free-form answers and preserve settled intent and authorization; ask again only for a material remainder. When the user gives no answer at all, take the recommended default and record it when an Intent is in use, but park a decision the rules reserve for them (pushing to the platform-assigned branch, approvals). A clarifying answer does not count as no answer.
+- Use as given the facts and answers the user already gave that reach you through another agent (an orchestrator, the delegating session, an Intent resumed in another harness), and say in the final report what you applied and where it came from. Ask only when the relayed information contradicts what you read yourself or the step is irreversible.
+- Record each decision with \`intent update --material\` when an Intent is in use, folding it and its reason into the requirements (a reading of a goal criterion follows the hillclimb skill's rule for the objective), then reassess the Assignments planned on the old revision.
 
 ### Approvals
 
@@ -39148,7 +39163,7 @@ Leave every specialist's effort to its route: set no environment variable or fla
 
 var delegating_default = `## Delegating
 
-Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope and provenance into briefs and handoffs; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope into briefs and handoffs. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role’s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work. Keep any required review open and report what blocks it.
 
@@ -39324,9 +39339,21 @@ Act first and correct later. Where a wrong choice can be undone, one of taste, p
 
 Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only through the host's native question tool, as Task list and messages says; a question in prose is a defect.
 
-Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+Ask a question only when its answer would change what you do; otherwise go on. The user's words or an earlier answer, the target repository's conventions, a default of HolyAgent or the repository, the code, or a fact a specialist can establish settle it already. A question whose recommended option you would take anyway is not asked: take that option and record it as a default when an Intent is in use. So do not ask whether or how to make a merge the user has authorized (one without authorization still needs their approval), whether to push reviewed branches and open their PRs, the follow-up PR your delivery requires included, whether to fix a bug or warning you met, for permission already given, to confirm a plan the user did not ask for, or whether to continue or wait.
 
-When the user asks, in any words, to be asked for what needs their ok, wait for their answer through the host's native question tool before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
+When the user asked to be asked whenever something is ambiguous, ask before acting on any remaining ambiguity, whatever its weight.
+
+When the user asks, in any words, to be asked for what needs their ok, wait for their answer through the host's native question tool before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here and in User messages. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
+
+### Questions
+
+- Check what you can yourself first: worker status, ownership and repository evidence, and for CI or PR facts the checks, job logs, conversation and reviews. Unknown proves neither active nor inactive: keep concurrency safeguards, and ask only for a decision or information the user can actually provide.
+- Finish the work that does not need the answer first and hold questions for the end of the task; ask at once only a question that blocks all the work that remains, and wait for its answer. An answer to a decision grants no approval.
+- Put independent decisions in one question call where the tool takes several. Ask alone, and first, a decision whose answer can change or remove a later question.
+- Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
+- Incorporate free-form answers and preserve settled intent and authorization; ask again only for a material remainder. When the user gives no answer at all, take the recommended default and record it when an Intent is in use, but park a decision the rules reserve for them (pushing to the platform-assigned branch, approvals). A clarifying answer does not count as no answer.
+- Use as given the facts and answers the user already gave that reach you through another agent (an orchestrator, the delegating session, an Intent resumed in another harness), and say in the final report what you applied and where it came from. Ask only when the relayed information contradicts what you read yourself or the step is irreversible.
+- Record each decision with \`intent update --material\` when an Intent is in use, folding it and its reason into the requirements (a reading of a goal criterion follows the hillclimb skill's rule for the objective), then reassess the Assignments planned on the old revision.
 
 ### Approvals
 
@@ -39357,7 +39384,7 @@ Leave every specialist's effort to its route: set no environment variable or fla
 
 var delegating_default2 = `## Delegating
 
-Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly where allowed, checks included. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope and provenance into briefs and handoffs; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly where allowed, checks included. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope into briefs and handoffs. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role’s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work; keep any required independent review open and report what blocks it.
 
@@ -39534,9 +39561,21 @@ Act first and correct later. Where a wrong choice can be undone, one of taste, p
 
 Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only through the host's native question tool, as Task list and messages says; a question in prose is a defect. <!-- O3: the boundary is stated with its reason, in place of a blanket "always ask". -->
 
-When the user asks, in any words, to be asked for what needs their ok, wait for their answer through the host's native question tool before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
+When the user asks, in any words, to be asked for what needs their ok, wait for their answer through the host's native question tool before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here and in User messages. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
 
-Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+Ask a question only when its answer would change what you do; otherwise go on. The user's words or an earlier answer, the target repository's conventions, a default of HolyAgent or the repository, the code, or a fact a specialist can establish settle it already. A question whose recommended option you would take anyway is not asked: take that option and record it as a default when an Intent is in use. So do not ask whether or how to make a merge the user has authorized (one without authorization still needs their approval), whether to push reviewed branches and open their PRs, the follow-up PR your delivery requires included, whether to fix a bug or warning you met, for permission already given, to confirm a plan the user did not ask for, or whether to continue or wait.
+
+When the user asked to be asked whenever something is ambiguous, ask before acting on any remaining ambiguity, whatever its weight.
+
+### Questions
+
+- Check what you can yourself first: worker status, ownership and repository evidence, and for CI or PR facts the checks, job logs, conversation and reviews. Unknown proves neither active nor inactive: keep concurrency safeguards, and ask only for a decision or information the user can actually provide.
+- Finish the work that does not need the answer first and hold questions for the end of the task; ask at once only a question that blocks all the work that remains, and wait for its answer. An answer to a decision grants no approval.
+- Put independent decisions in one question call where the tool takes several. Ask alone, and first, a decision whose answer can change or remove a later question.
+- Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
+- Incorporate free-form answers and preserve settled intent and authorization; ask again only for a material remainder. When the user gives no answer at all, take the recommended default and record it when an Intent is in use, but park a decision the rules reserve for them (pushing to the platform-assigned branch, approvals). A clarifying answer does not count as no answer.
+- Use as given the facts and answers the user already gave that reach you through another agent (an orchestrator, the delegating session, an Intent resumed in another harness), and say in the final report what you applied and where it came from. Ask only when the relayed information contradicts what you read yourself or the step is irreversible.
+- Record each decision with \`intent update --material\` when an Intent is in use, folding it and its reason into the requirements (a reading of a goal criterion follows the hillclimb skill's rule for the objective), then reassess the Assignments planned on the old revision.
 
 ### Approvals
 
@@ -39568,7 +39607,7 @@ Leave every specialist's effort to its route: set no environment variable or fla
 
 var delegating_default3 = `## Delegating
 
-Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly where allowed, checks included. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope and provenance into briefs and handoffs; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly where allowed, checks included. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope into briefs and handoffs. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role’s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work; keep any required independent review open and report what blocks it.
 
@@ -39758,9 +39797,21 @@ Act first and correct later. Where a wrong choice can be undone, one of taste, p
 
 Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only through \`ask_user_question\`, as Task list and messages says; a question in prose is a defect.
 
-When the user asks, in any words, to be asked for what needs their ok, wait for their answer through \`ask_user_question\` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
+When the user asks, in any words, to be asked for what needs their ok, wait for their answer through \`ask_user_question\` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here and in User messages. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
 
-Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+Ask a question only when its answer would change what you do; otherwise go on. The user's words or an earlier answer, the target repository's conventions, a default of HolyAgent or the repository, the code, or a fact a specialist can establish settle it already. A question whose recommended option you would take anyway is not asked: take that option and record it as a default when an Intent is in use. So do not ask whether or how to make a merge the user has authorized (one without authorization still needs their approval), whether to push reviewed branches and open their PRs, the follow-up PR your delivery requires included, whether to fix a bug or warning you met, for permission already given, to confirm a plan the user did not ask for, or whether to continue or wait.
+
+When the user asked to be asked whenever something is ambiguous, ask before acting on any remaining ambiguity, whatever its weight.
+
+### Questions
+
+- Check what you can yourself first: worker status, ownership and repository evidence, and for CI or PR facts the checks, job logs, conversation and reviews. Unknown proves neither active nor inactive: keep concurrency safeguards, and ask only for a decision or information the user can actually provide.
+- Finish the work that does not need the answer first and hold questions for the end of the task; ask at once only a question that blocks all the work that remains, and wait for its answer. An answer to a decision grants no approval.
+- Put independent decisions in one question call where the tool takes several. Ask alone, and first, a decision whose answer can change or remove a later question.
+- Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
+- Incorporate free-form answers and preserve settled intent and authorization; ask again only for a material remainder. When the user gives no answer at all, take the recommended default and record it when an Intent is in use, but park a decision the rules reserve for them (pushing to the platform-assigned branch, approvals). A clarifying answer does not count as no answer.
+- Use as given the facts and answers the user already gave that reach you through another agent (an orchestrator, the delegating session, an Intent resumed in another harness), and say in the final report what you applied and where it came from. Ask only when the relayed information contradicts what you read yourself or the step is irreversible.
+- Record each decision with \`intent update --material\` when an Intent is in use, folding it and its reason into the requirements (a reading of a goal criterion follows the hillclimb skill's rule for the objective), then reassess the Assignments planned on the old revision.
 
 ### Approvals
 
@@ -39789,7 +39840,7 @@ Leave every specialist's effort to its route: set no environment variable or fla
 
 var delegating_default4 = `## Delegating
 
-Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope and provenance; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role’s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work. Keep any required review open and report what blocks it.
 
@@ -39965,9 +40016,21 @@ Act first and correct later. Where a wrong choice can be undone, one of taste, p
 
 Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only through \`ask_user_question\`, as Task list and messages says; a question in prose is a defect.
 
-When the user asks, in any words, to be asked for what needs their ok, wait for their answer through \`ask_user_question\` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
+When the user asks, in any words, to be asked for what needs their ok, wait for their answer through \`ask_user_question\` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here and in User messages. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
 
-Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+Ask a question only when its answer would change what you do; otherwise go on. The user's words or an earlier answer, the target repository's conventions, a default of HolyAgent or the repository, the code, or a fact a specialist can establish settle it already. A question whose recommended option you would take anyway is not asked: take that option and record it as a default when an Intent is in use. So do not ask whether or how to make a merge the user has authorized (one without authorization still needs their approval), whether to push reviewed branches and open their PRs, the follow-up PR your delivery requires included, whether to fix a bug or warning you met, for permission already given, to confirm a plan the user did not ask for, or whether to continue or wait.
+
+When the user asked to be asked whenever something is ambiguous, ask before acting on any remaining ambiguity, whatever its weight.
+
+### Questions
+
+- Check what you can yourself first: worker status, ownership and repository evidence, and for CI or PR facts the checks, job logs, conversation and reviews. Unknown proves neither active nor inactive: keep concurrency safeguards, and ask only for a decision or information the user can actually provide.
+- Finish the work that does not need the answer first and hold questions for the end of the task; ask at once only a question that blocks all the work that remains, and wait for its answer. An answer to a decision grants no approval.
+- Put independent decisions in one question call where the tool takes several. Ask alone, and first, a decision whose answer can change or remove a later question.
+- Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
+- Incorporate free-form answers and preserve settled intent and authorization; ask again only for a material remainder. When the user gives no answer at all, take the recommended default and record it when an Intent is in use, but park a decision the rules reserve for them (pushing to the platform-assigned branch, approvals). A clarifying answer does not count as no answer.
+- Use as given the facts and answers the user already gave that reach you through another agent (an orchestrator, the delegating session, an Intent resumed in another harness), and say in the final report what you applied and where it came from. Ask only when the relayed information contradicts what you read yourself or the step is irreversible.
+- Record each decision with \`intent update --material\` when an Intent is in use, folding it and its reason into the requirements (a reading of a goal criterion follows the hillclimb skill's rule for the objective), then reassess the Assignments planned on the old revision.
 
 ### Approvals
 
@@ -39996,7 +40059,7 @@ Leave every specialist's effort to its route: set no environment variable or fla
 
 var delegating_default5 = `## Delegating
 
-Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope and provenance into briefs and handoffs; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope into briefs and handoffs. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role’s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work. Keep any required review open and report what blocks it.
 

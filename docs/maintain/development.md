@@ -351,7 +351,7 @@ Where the system gives no processor times, an older rule applies: the least of h
 
 There is one slot for every four cores, limited to what free memory carries at 2 GiB each, and always at least one. A machine with 4 cores runs one heavy check at a time. It tells you on stderr when it starts to wait, what holds the slots and for how long.
 
-Every session you run on the machine shares these slots, whatever its repository, and nobody manages the line. `holyagent-cli lease status` shows what runs, what waits and how much of the processor, memory and graphics cards is in use, so a session can do something light or leave the work to CI when the machine is full. Graphics cards show only where `nvidia-smi` answers, and they do not change the number of slots.
+Every session you run on the machine shares these slots, whatever its repository, and nobody manages the line. `holyagent-cli lease status` shows what runs, what waits and how much of the processor, memory and graphics cards is in use, so a session can do something light or leave the work to CI when the machine is full. Graphics cards of any maker show on Linux, macOS and Windows, with the figures their driver gives (an Intel card on Linux shows only its name), and they do not change the number of slots.
 
 - **The line** follows the order of arrival. `lease run --first -- <command>` goes ahead of it, for something you are using or waiting for.
 - **Your own programs come first.** The command runs at a low processor priority, except with `--first`.
