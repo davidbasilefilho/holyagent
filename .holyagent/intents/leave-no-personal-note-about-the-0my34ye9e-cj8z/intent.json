@@ -1,0 +1,28 @@
+{
+  "id": "intent-0my34ye9e-cj8z",
+  "slug": "leave-no-personal-note-about-the",
+  "objective": "Leave no personal note about the maintainer in the state branch holyagent/state, its history included.",
+  "requirements": [
+    "What counts: anything about the maintainer or a running session rather than the project, as R-PORTABLE-RECORDS defines it since #531. This record says where such notes are and not what they say, because the branch is public; the new records and commit messages do the same.",
+    "Found so far, to check and add to. In the current files: intent-0mwc6ytxu-ymxv (its intent.json and most of its Assignments, which copied the constraints), intent-0mvqtcahb-ipze (its intent.json and two Assignments, a contact detail) and one line of intent-0mxdewz74-r1mr. Only in the history since 2026-12-25: intent-0mxnbxlrg-5ial before commit 0454c46de and intent-0mxoogpup-luaa before commit 72904cb86.",
+    "Also found, of a lesser kind: absolute home paths that hold an account name in the records of 27 Intents, and names of private repositories in eight files of intent-0mw0mjyxo-uw22, intent-0mvzj9ru0-na5n and intent-0mvqpjnv6-vuzt.",
+    "Removing them from the history rewrites a published branch with about 7,200 commits and needs a force push, which cannot be undone and is denied by the project's settings. It needs the maintainer's explicit yes to that step in the session that does it. Other clones and open sessions hold the old history and have to take the new one afterwards.",
+    "The contact detail is also the author of 49 commits on main, so cleaning the state branch alone does not take it out of the repository. Tell the maintainer before the work, since it can change what they want done."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "0.5.1",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "A search of every commit of holyagent/state finds none of the notes, and every Intent and Assignment still reads and validates",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 1,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-25T15:18:51.314Z"
+}
