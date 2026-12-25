@@ -379,7 +379,7 @@ A pull request waited seven to ten minutes for one job on Linux and one on Windo
 
 ### What every turn needs is in the prompt, the rest in skills
 
-Rules the root always needs, such as approvals, evidence and what it may push, are in its prompt. Detail for one kind of work is in a skill it loads at that moment: `orchestration`, `version-control`, `asking-questions`. What a kind of agent always needs is fixed text in that agent.
+Rules the root always needs, such as approvals, when and how to ask, evidence and what it may push, are in its prompt. Detail for one kind of work is in a skill it loads at that moment: `orchestration`, `version-control`. What a kind of agent always needs is fixed text in that agent.
 
 Each section of a prompt is a file, and a test notices one left out. Skills load when their situation comes up, not when someone names them, because a skill nobody knows about would never be read.
 

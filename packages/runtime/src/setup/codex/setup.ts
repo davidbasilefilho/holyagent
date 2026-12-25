@@ -105,6 +105,15 @@ const legacySkillDigests = new Map(
 // earlier release provisioned still holds those files, and the digests are what prove they are
 // HolyAgent's and unedited, so the migration may remove them and nothing else.
 const retiredSkillDigests = {
+  // Shipped by the development versions of 0.5.1 only.
+  "asking-questions": [
+    "978338ed36a83a077aa28283ad4b2f289c483d88a53de7d1aca3056b09d1529f",
+    "cd34d84f705d281e503eaa4d408d10c897d5785acf794a1e31788dcbb274b5d4",
+    "0df501f2eaf2ae1846f84acfc0dde6c8302043af1fdec2308d717f281877f679",
+    "4e155facb42c18237a6927803484e5e017a23eb8466afc3994e33c3e27fdbc89",
+    "fe9a6ca625963303f23f85cb4953a3a77dd00427b79f84f1d78ebeb86bc9995e",
+    "b5a6e225468666dbc6c9e30cd051daa22ccdf0aa857ec1727c44b41a2a56e5a2",
+  ],
   "ci-watch": ["3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473"],
   "hillclimb-iteration": ["a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d"],
   "holyagent-workflow": [
