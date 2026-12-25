@@ -9,7 +9,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "The test rules are merged (#518). The pruning is in #519: 375 test files instead of 397, 4,988 written tests instead of 6,522. Coverage per file and 660 planted faults were compared, and every check the pruning had lost that matters is back. Next: merge #519 into dev when CI is green, then the change that lets agents run the quick checks before a push, with its before and after eval.",
+  "status": "Done: the test rules (#518), the pruning (#519) and the rule that agents run the quick checks before a push without getting in the way of the person at the machine (#520) are merged into dev. Coverage per file and 660 planted faults were compared. Not checked: the new check rule on model families other than the one the root uses. Left: accept the ten pruning Assignments and close.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
