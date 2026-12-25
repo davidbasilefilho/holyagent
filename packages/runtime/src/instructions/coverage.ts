@@ -2238,7 +2238,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-CATCHUP-DROP": {
     section: "skills/catch-up/SKILL.md",
-    phrase: "holyagent-cli intent drop --user-answer",
+    phrase: "Close each listed pull request that is still open and that the task opened",
   },
   "R-CATCHUP-CONTINUE": {
     section: "skills/catch-up/SKILL.md",

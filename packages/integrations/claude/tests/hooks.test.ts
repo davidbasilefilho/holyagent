@@ -21,7 +21,6 @@ import {
   hook,
   hookProcess,
   inlineRun,
-  nothing,
   preToolUse,
   project,
   script,
@@ -984,7 +983,6 @@ describe("the hooks as the host runs them", () => {
         "cloud-gate.js",
         "root-rules.js",
         "workflow-hook.js",
-        "destructive-git-hook.js",
         "empty-bunfig.toml",
       ])
         await Bun.write(
@@ -1032,68 +1030,6 @@ describe("the hooks as the host runs them", () => {
     const broken = small[payloads.indexOf("not json")]
     expect(broken?.code).toBe(1)
     expect(broken?.stderr).toStartWith("holyagent hook workflow: ")
-  })
-
-  test("the destructive-git hook entry asks about destructive Git as the CLI's hook destructive-git does, for every payload", async () => {
-    const listed = (await entries()).filter((candidate) =>
-      candidate.args.some((arg) => arg.endsWith("destructive-git-hook.js")),
-    )
-    // Two entries for each shell tool (a call that mentions git, and one that merges with gh), all
-    // the same hook from the same bundle of its own.
-    expect(listed.map((entry) => entry.name)).toEqual(Array(4).fill("destructive-git"))
-    const [entry] = listed
-    if (entry === undefined) throw new Error("no small destructive-git entry")
-    const call = (tool: string, command: unknown) => ({
-      hook_event_name: "PreToolUse",
-      tool_name: tool,
-      tool_input: { command },
-      cwd: project,
-    })
-    const payloads: ReadonlyArray<unknown> = [
-      call("Bash", "git reset --hard HEAD~1"),
-      call("Bash", "cd app && git -C ../app clean -fd"),
-      call("Bash", "git push --force-with-lease origin main"),
-      call("PowerShell", "git branch -D feat/x"),
-      call("Bash", "git status"),
-      call("Bash", "git push origin feat/x"),
-      call("Bash", "gh pr merge 12 --squash --delete-branch"),
-      call("PowerShell", "gh pr merge 12 --squash"),
-      call("Bash", "echo 'git reset --hard'"),
-      call("Edit", "git reset --hard"),
-      call("Bash", 7),
-      { tool_name: "Bash" },
-      { tool_name: 7 },
-      "not json",
-      "[]",
-      "",
-    ]
-    const small = await spawnAll(entry, payloads)
-    for (const [at, payload] of payloads.entries())
-      expect({ payload, ...small[at] }).toEqual({
-        payload,
-        ...(await hook("destructive-git", payload)),
-      })
-    // It asks, with the reason, and never denies; ordinary Git gets no word.
-    expect(small[0]?.stdout).toBe(
-      preToolUse(
-        "ask",
-        "Destructive Git: git reset --hard discards uncommitted changes in tracked files. Allow it only if you asked for it.",
-      ),
-    )
-    expect(small[4]).toEqual(nothing)
-    // A merge that deletes the pull request's branch asks too; one that keeps it gets no word.
-    expect(small[6]?.stdout).toBe(
-      preToolUse(
-        "ask",
-        "Destructive Git: gh pr merge --delete-branch deletes the pull request's branch on the remote and in this clone. Allow it only if you asked for it.",
-      ),
-    )
-    expect(small[7]).toEqual(nothing)
-    // A payload that cannot be read is the host's failure to let through, not a decision.
-    const broken = small[payloads.indexOf("not json")]
-    expect(broken?.code).toBe(1)
-    expect(broken?.stdout).toBe("")
-    expect(broken?.stderr).toStartWith("holyagent hook destructive-git: ")
   })
 
   /** The hooks that run from a bundle of their own: every one that reads the project or the rules. */

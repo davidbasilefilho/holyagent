@@ -43,12 +43,6 @@ const reminderApproval = {
     "Silencing the end-of-work reminder needs the user's own answer in --user-answer, which the CLI takes; a native call has no equivalent approval contract.",
 } as const
 
-const dropApproval = {
-  kind: "unsupported",
-  reason:
-    "Marking a catch-up drop lifts the destructive-Git prompt for what the task recorded, so it needs the user's own words in --user-answer, which the CLI takes; a native call has no equivalent approval contract.",
-} as const
-
 const hillclimbApproval = {
   kind: "unsupported",
   reason:
@@ -95,7 +89,6 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent snooze": reminderApproval,
   "intent park": reminderApproval,
   "intent resume": reminderResume,
-  "intent drop": dropApproval,
   "hillclimb save": supported(hillclimb.schemas.save, saveWithNotice),
   "hillclimb list": supported(hillclimb.schemas.list, hillclimb.list),
   "hillclimb show": supported(hillclimb.schemas.show, hillclimb.show),
@@ -271,7 +264,6 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "hook stop-reminder": hook,
   "hook commit-msg": hook,
   "hook workflow": hook,
-  "hook destructive-git": hook,
 }
 
 /** A denied or unknown native operation. */

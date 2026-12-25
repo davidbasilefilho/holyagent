@@ -1,22 +1,21 @@
 # Hooks
 
-Hooks are small programs that Claude Code runs at fixed moments, such as when a session starts or before a shell command. HolyAgent uses them to remind your agent what is still open, to ask you before Git throws work away, and to note which specialist is doing what.
+Hooks are small programs that Claude Code runs at fixed moments, such as when a session starts or before a shell command. HolyAgent uses them to remind your agent what is still open and to note which specialist is doing what.
 
 You do not set them up. They come with the plugin and need only [Bun](../install/requirements.md) on the `PATH`.
 
-| Hook                                   | When it runs                                                              | What it does                                                                                  |
-| -------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [`session-start`](#session-start)      | A session starts, resumes, is cleared or is compacted                     | Tells the agent what work is open                                                             |
-| [`destructive-git`](#destructive-git)  | Before a `Bash` or `PowerShell` command that mentions Git or a `gh` merge | Asks you before work is discarded or a branch is deleted ([less in auto mode](#in-auto-mode)) |
-| [`stop-reminder`](#stop-reminder)      | The agent stops                                                           | Points out work that is still marked as running                                               |
-| [`agent-launch`](#agent-launch)        | After the `Agent` tool                                                    | Records which agent took an Assignment                                                        |
-| [`workflow`](#workflow)                | Before the `Workflow` tool                                                | Skips the permission prompt for a script it has checked                                       |
-| [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools             | Gives the rules to a session that missed them at its start                                    |
-| [`cloud-child`](#child-cloud-sessions) | After four cloud-session tools                                            | Remembers child sessions, so the stop reminder waits for them                                 |
+| Hook                                   | When it runs                                                  | What it does                                                  |
+| -------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- |
+| [`session-start`](#session-start)      | A session starts, resumes, is cleared or is compacted         | Tells the agent what work is open                             |
+| [`stop-reminder`](#stop-reminder)      | The agent stops                                               | Points out work that is still marked as running               |
+| [`agent-launch`](#agent-launch)        | After the `Agent` tool                                        | Records which agent took an Assignment                        |
+| [`workflow`](#workflow)                | Before the `Workflow` tool                                    | Skips the permission prompt for a script it has checked       |
+| [`root-rules`](#root-rules)            | You send a prompt. In a cloud session, also before most tools | Gives the rules to a session that missed them at its start    |
+| [`cloud-child`](#child-cloud-sessions) | After four cloud-session tools                                | Remembers child sessions, so the stop reminder waits for them |
 
-Only `destructive-git` stands between a command and its run, and it only asks: your answer decides. The others add context, record something or allow a checked workflow. No hook denies, changes or comments on any other shell command.
+No hook stands between a shell command and its run. They add context, record something or allow a checked workflow.
 
-There is also a Git hook, [`commit-msg`](#commit-msg), that you can install yourself. `hooks/hooks.json` in the plugin has the exact registration of the seven.
+There is also a Git hook, [`commit-msg`](#commit-msg), that you can install yourself. `hooks/hooks.json` in the plugin has the exact registration of the six.
 
 ## When a hook fails
 
@@ -24,7 +23,7 @@ A hook with nothing to say prints nothing and exits 0. Each one has 10 seconds.
 
 A broken hook never looks like a decision. Claude Code lets the action go ahead when a hook fails, unless the hook asks to block. Only `workflow` asks for that (`onFailure: "block"`), so that no unchecked script slips through.
 
-- **A visible failure** exits 1 with one `holyagent hook <name>: …` line on standard error. That is what `root-rules`, `workflow`, `destructive-git` and `session-start` do, and what any hook does with input it cannot decode.
+- **A visible failure** exits 1 with one `holyagent hook <name>: …` line on standard error. That is what `root-rules`, `workflow` and `session-start` do, and what any hook does with input it cannot decode.
 - **`session-start` in a session whose main agent is not the root** exits 0 instead. It still gives the rules, then one line with the error and `holyagent-cli status`.
 - **`agent-launch`** exits 0 with a note that the launch was not recorded.
 - **`cloud-child` and `stop-reminder`** stay silent and exit 0.
@@ -106,95 +105,6 @@ Requirements stay whole for as long as the status can still shrink. After that, 
 ### What it writes
 
 For each session, the hook writes two small marker files outside your project. One says the rules were delivered. The other holds the copy of the plugin the session started with, and takes about 0.3 ms to write. [`root-rules`](#root-rules) uses both. If they cannot be written, the session goes on, and at worst the rules arrive twice or the update notice does not come.
-
-## `destructive-git`
-
-A hard reset, a forced clean or a force push can throw work away, and an agent may run one you never asked for. This hook makes Claude Code show its permission prompt first, with a one-line reason:
-
-```text
-Destructive Git: git reset --hard discards uncommitted changes in tracked files. Allow it only if you asked for it.
-```
-
-The hook never allows or denies by itself. When nobody can answer, as with `claude -p`, Claude Code treats the question as a no. The agent is then told to stop that step rather than look for another way.
-
-### In auto mode
-
-In Claude Code's auto mode, a classifier reviews each command, and a question from a hook would go to you instead of to it. So there the hook asks only about a command that changes a remote: a push that forces or deletes a branch, or `gh pr merge` with `--delete-branch`. The classifier decides on everything that stays on your machine, such as `git reset --hard` or `git stash drop`.
-
-This means that in auto mode, changes you have not committed are protected by the classifier alone. To be asked there too, add a rule such as `Bash(git reset --hard *)` to `permissions.ask` in your settings: [Claude Code asks for those in auto mode as well](https://code.claude.com/docs/en/permissions). Pi asks in every mode.
-
-### What it asks about
-
-- `git reset --hard`
-- `git clean` with `-f` or `--force`, unless it is a dry run
-- `git checkout` that overwrites files: `-- <paths>`, `.`, `-f`, or two or more operands such as `git checkout HEAD~1 src/a.ts`
-- `git switch --discard-changes` or `-f`
-- `git restore` of files in the working tree, but not `--staged` alone
-- `git stash drop` and `git stash clear`
-- `git branch -D`, or a delete with `--force`
-- a push that forces: `--force`, `--force-with-lease`, `-f` or a `+refspec`
-- a push that deletes a remote branch: `--delete`, `-d` or `:branch`
-- `gh pr merge` with `--delete-branch` or `-d`, also in a group such as `-sd`, but not `--delete-branch=false`. It deletes the branch on the remote and in your clone.
-
-It reads the text of the command and runs nothing. It finds Git in these places too:
-
-- behind Git's global options, such as `git -C dir -c k=v …`, `--git-dir` and `--work-tree`;
-- behind `env`, `sudo`, `nice`, `timeout`, `command`, `xargs` and variable assignments, with the values of `sudo -u`, `env -u` and `-C`, `nice -n` and `timeout -s`;
-- in lists and pipelines, and in `$(...)` or backticks, inside double quotes too;
-- in the string given to `sh -c`, `pwsh -Command`, `powershell -Command`, `cmd /c` or `eval`.
-
-Text in a heredoc is skipped. A command of several lines is read whole and line by line, so a stray apostrophe in a commit message cannot hide what follows. A `PowerShell` call is read by PowerShell's own rules: a backtick escapes and joins lines, `{` and `}` separate commands, and a leading `$name =` is skipped.
-
-### What it does not catch
-
-The hook is there for the common slip. It is no defense against a command written to hide itself. It does not see:
-
-- a variable, an alias, a Git or `gh` alias, or a script that runs Git;
-- `git checkout <path>` with a single operand, which could be a branch;
-- wrappers it does not open: `find -exec`, `xargs` with options, `fish -c`, `ssh host '…'`, `bash <<< '…'`, `env -S`, `Invoke-Expression` and encoded PowerShell commands;
-- other destructive Git: `git worktree remove -f`, `git update-ref -d`, `git reflog expire`, `git gc --prune=now`, `git branch -f` and `-M`, `git checkout -B`, `git rm -rf`, and shortened options such as `--har`;
-- `gh api` calls that delete a ref;
-- the `Monitor` tool, which runs shell commands but does not start this hook.
-
-### Clearing away abandoned work
-
-Sometimes you ask the agent to catch up on old work and it turns out not to matter any more. The `catch-up` skill can then remove what that task created, without a prompt for each branch. The agent first marks the Intent in use:
-
-```sh
-holyagent-cli intent drop --user-answer <the user's words>
-```
-
-The mark lasts one hour. It covers the branches the Intent recorded up to that moment: those of its own `vcs commit` records and of the pull requests it created. For a branch recorded later, run the command again. The list is printed, and never holds:
-
-- `main`, `master` or `dev`, or the default branch as Git knows it (`origin/HEAD` or `init.defaultBranch`);
-- the base of any pull request recorded by any Intent;
-- the branch of a pull request that was only updated, such as another author's with `vcs pr --update`.
-
-While the mark holds, the hook skips the question for a step that deletes or force-pushes named branches, when every one is on the list. Examples are `git branch -D <branch>`, `git push origin --delete <branch>` and `git push origin :<branch>`.
-
-It still asks when a step:
-
-- names no branch, like a reset, a clean or a stash drop, or `gh pr merge --delete-branch`;
-- names a branch that is not on the list;
-- reaches wider, with `--all`, `--mirror` or `--tags`;
-- may run in another repository, because of `-C`, `--git-dir`, `--work-tree`, `GIT_DIR`, `GIT_WORK_TREE`, or an earlier `cd`, `pushd` or `env -C`.
-
-In a line with several steps, only those not covered are asked about. Two limits are worth knowing. The remote is not compared, so a listed branch is covered on whichever remote the push goes to. And the command checks only that `--user-answer` is not empty, so the mark rests on the agent being honest about what you said. A person can also write the mark file by hand.
-
-The mark is a git-ignored file in your clone, `local/drops/<intent id>.json`. It ends after the hour, when the Intent closes, reopens or changes materially, and when the file cannot be read. It covers one Intent, so the Intent of another work tree is not included. Deleting a branch still needs your request. The mark only keeps the prompt out of the way.
-
-Removing a work tree is not on the list of destructive steps, so there is nothing to exempt.
-
-### On other agents
-
-- **Pi** asks through its own confirmation dialog. If you decline, the command is blocked with the reason. Without a UI (print and JSON mode) it is blocked too, and the message says nobody could be asked. Nothing happens when HolyAgent is off in your user config.
-- **Codex** has no such hook ([Codex hooks](#codex-hooks)). There, only the root's own rule to ask first applies.
-
-### How it starts
-
-Each tool has two entries, because an `if` rule holds one pattern: `Bash(*git*)` and `Bash(*gh*merge*)`, and the same pair for `PowerShell`. So a command that mentions neither starts nothing. Claude Code calls `if` a best-effort filter, so the hook decides again from the command itself. A harmless command that mentions Git costs one start of Bun and reads no state.
-
-The detector is `packages/runtime/src/vcs/destructive.ts`.
 
 ## `stop-reminder`
 
@@ -409,7 +319,7 @@ HolyAgent installs no hooks in Codex. Codex runs a hook from you, a project or a
 In practice, on Codex:
 
 - the root runs `holyagent-cli status` and `holyagent-cli reconcile` itself, at the start and after a resume or a compaction, because its text tells it to;
-- there is no stop reminder and no prompt before destructive Git;
+- there is no stop reminder;
 - there is no notice when HolyAgent is updated. Start a new session to load the new version.
 
 Codex 0.172.0 does have hooks: `SessionStart` (source `startup`, `resume`, `clear`, `compact` or `fork`), `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`, `PreModelRequest`, `PostModelRequest`, `Stop`, `Interrupt` and `SessionEnd`. The `hooks` feature is on by default.
@@ -432,7 +342,7 @@ hook
 
 A hook runs in your project folder, where Bun would normally load `.env` and `bunfig.toml`. An `.env` could move the state folder, and a `preload` in a bunfig would run code on every call. The first two arguments keep both out.
 
-Most hooks use `hook.js`. The ones that run often have a small script of their own, so they start faster: `root-rules.js`, `cloud-gate.js`, `workflow-hook.js` and `destructive-git-hook.js`. Each answers exactly as `holyagent hook <name>` does. The full CLI, `scripts/holyagent.js`, is for `setup`, `doctor` and `hook commit-msg`.
+Most hooks use `hook.js`. The ones that run often have a small script of their own, so they start faster: `root-rules.js`, `cloud-gate.js` and `workflow-hook.js`. Each answers exactly as `holyagent hook <name>` does. The full CLI, `scripts/holyagent.js`, is for `setup`, `doctor` and `hook commit-msg`.
 
 This is Claude Code's exec form ([hooks reference](https://code.claude.com/docs/en/hooks), "Exec form and shell form"). A hook with `args` starts as a program, with each argument passed as it is, so a folder with spaces needs no quotes. `${CLAUDE_PLUGIN_ROOT}` is filled in for you ([manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference)). On Windows the command must be a real `.exe`, not a `.cmd` or `.bat`, and `bun.exe` is one.
 
@@ -441,10 +351,10 @@ This is Claude Code's exec form ([hooks reference](https://code.claude.com/docs/
 The hooks are in `packages/runtime/src/cli`:
 
 - `hook.ts` has `session-start`, `agent-launch`, `cloud-child`, `stop-reminder` and `commit-msg`. `sessioncontext.ts` fits the text of `session-start` into its limit, and `agent-launch.ts` records a launch, for Pi too.
-- `root-rules-hook.ts`, `workflow-hook.ts` and `destructive-git-hook.ts` have the other three. The scripts that start them are the `-main.ts` files beside them.
+- `root-rules-hook.ts` and `workflow-hook.ts` have the other two. The scripts that start them are the `-main.ts` files beside them.
 - `hook-main.ts` is the start of `hook.js`.
 
-The setup line is found by `packages/runtime/src/setup/gaps.ts` and worded in `packages/core/src/setup/check.ts`. The cloud setup line is in `packages/core/src/setup/cloud-run.ts`, and the state mode line in `packages/runtime/src/hooks/state-mode-notice.ts`. Pi's prompt before destructive Git is in `packages/integrations/pi/src/destructive-git.ts`.
+The setup line is found by `packages/runtime/src/setup/gaps.ts` and worded in `packages/core/src/setup/check.ts`. The cloud setup line is in `packages/core/src/setup/cloud-run.ts`, and the state mode line in `packages/runtime/src/hooks/state-mode-notice.ts`.
 
 ### Run the agent CLI by hand
 
@@ -458,7 +368,7 @@ This works in bash, PowerShell and cmd. To set HolyAgent up, use the public comm
 
 ### When Bun is missing
 
-If Claude Code cannot find `bun`, it reports its own error for each hook. The `Workflow` tool is then blocked. Everything else goes on without the hooks: no status, no reminder and no question before destructive Git.
+If Claude Code cannot find `bun`, it reports its own error for each hook. The `Workflow` tool is then blocked. Everything else goes on without the hooks: no status and no reminder.
 
 The hooks look only on the `PATH`, not in `~/.bun/bin`, so start Claude Code with Bun's folder on it. Bun's installer adds it ([requirements.md](../install/requirements.md)). `holyagent doctor` checks a machine that looks wrong.
 

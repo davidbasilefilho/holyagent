@@ -271,7 +271,7 @@ What goes in:
 - **The skills**, from `skills/`. Skills, hooks and session texts have one copy, in the root's family. How to do each kind of work is a reference of the `methods` skill, and a brief names the ones its role needs (`ROLE_METHODS` in `packages/core/src/domain/methods.ts`).
 - **The setup skill**, from `packages/integrations/claude/src/setup-skill.md`, and one more plugin for each [skill category](owned-skills.md#standalone-skills).
 - **The models, efforts and tools** of each agent, from the route table in `packages/core/src/domain/route.ts`.
-- **The CLI and the hooks**, bundled for Bun into `scripts/`. There is one bundle per job (the public CLI, the agent CLI, the hooks, the root rules, the cloud gate and the destructive-Git hook), so a hook loads only what it needs. The hook table is in `generate.ts`.
+- **The CLI and the hooks**, bundled for Bun into `scripts/`. There is one bundle per job (the public CLI, the agent CLI, the hooks, the root rules, the cloud gate and the workflow hook), so a hook loads only what it needs. The hook table is in `generate.ts`.
 
 The order of the sections is in code, not in file names, and a test fails on a file that no prompt uses. When the root is not the main agent, the SessionStart hook injects the core of its rules, the files in `ROOT_CORE_FILES`.
 
