@@ -46581,7 +46581,11 @@ var init_repository = __esm(() => {
     "-c",
     "core.sparseCheckoutCone=false",
     "-c",
-    "http.followRedirects=false"
+    "http.followRedirects=false",
+    "-c",
+    "maintenance.autoDetach=false",
+    "-c",
+    "gc.autoDetach=false"
   ];
   CONCURRENT_WRITE = /could not lock config file|\.lock': File exists|cannot copy '[^']*' to '[^']*': File exists/;
   INFO_FILES = {

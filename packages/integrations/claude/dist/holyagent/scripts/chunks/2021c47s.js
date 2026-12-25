@@ -82,7 +82,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./51m65mg3.js";
+} from "./4hdymj7s.js";
 import"./wj4c514e.js";
 import {
   inCloudSession,
@@ -5334,7 +5334,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./x3wxz6hm.js"));
+var repository = () => promise(() => import("./027gaad1.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

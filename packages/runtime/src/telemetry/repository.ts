@@ -234,7 +234,9 @@ const runProgram = (
  * off what a repository's own files could use to run something or reach elsewhere (hooks, the file
  * system monitor, redirects, links in the working tree) and restricts the working tree to the
  * events folder: a remote's other top-level files are kept in git's objects and never written here,
- * where a reader or a program could pick them up.
+ * where a reader or a program could pick them up. Git's automatic maintenance stays in the
+ * foreground: left in the background, its repack removes object folders while the next command of
+ * the sync writes into them, and that command fails.
  */
 const IDENTITY = [
   "-c",
@@ -257,6 +259,10 @@ const IDENTITY = [
   "core.sparseCheckoutCone=false",
   "-c",
   "http.followRedirects=false",
+  "-c",
+  "maintenance.autoDetach=false",
+  "-c",
+  "gc.autoDetach=false",
 ]
 
 const git = (
