@@ -1,0 +1,95 @@
+{
+  "id": "assignment-0my2abcro-ssri",
+  "intentId": "intent-0my2ab4bq-a8ps",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "test pruner",
+    "kind": "writer",
+    "focus": "the scripts tests"
+  },
+  "slug": "prune-the-scripts-tests-of-this",
+  "objective": "Prune the scripts tests of this repository, so that each test left catches a failure of its own. Judge every test on its own: name the failure that only it catches and why that failure would matter. When you cannot, it goes. Remove a test that pins the wording of a help page, message, instruction, document or screen (unless a program reads that text or a person copies it as a command), that repeats a case another test covers, that checks a constant, a type, a count, a call order, a mock or a copy of generated output, or that reaches into an internal the public entry already proves. Turn near-identical tests of one behavior into one table. Keep what protects against lost or overwritten user files, leaked secrets, unsafe execution, a wrong publication, a race, an operating-system difference or a public command or stored format breaking.",
+  "state": "Ready",
+  "scope": [
+    "Only the test files listed as ownership paths, and a helper or fixture that nothing uses any more after your removals"
+  ],
+  "constraints": [
+    "Mergeability first: a maintainer reads this diff, so remove and merge cleanly and rewrite no test that stays for style",
+    "Change no source file and no test outside your paths: other writers work in this same work tree at the same time",
+    "Write no commit and change no branch",
+    "Add no new test; a table made from existing cases is not new",
+    "Run only the test files you changed, once each when they are done; the full suite, lint and type-check are left to the root",
+    "List the test names of a file first and read bodies where you need them, so a long file is not read twice; where a file is all worth keeping, leave it"
+  ],
+  "criteria": [
+    {
+      "text": "Every test left in the files catches a failure that matters and that no other test catches; every removal was judged on that, not on its length",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "No behavior that protects user files, secrets, execution safety, publication, concurrency, another operating system, a public command or a stored format lost its only test",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The changed files pass and hold no unused import, helper or fixture",
+      "blocking": true,
+      "dimension": "style"
+    },
+    {
+      "text": "Only owned files changed",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "counts: tests before and after per area, with one line per file changed naming what went, and for a removed duplicate the test that still catches its failure",
+    "doubts: tests you kept although you doubt them, and why"
+  ],
+  "ownershipPaths": [
+    "scripts/bump-version.test.ts",
+    "scripts/codex-cloud-install.test.ts",
+    "scripts/commit-title.test.ts",
+    "scripts/dependency-pins.test.ts",
+    "scripts/dependency-ranges.test.ts",
+    "scripts/dev-prerelease-recovery.test.ts",
+    "scripts/evals.test.ts",
+    "scripts/github-request.test.ts",
+    "scripts/install-guides.test.ts",
+    "scripts/install-revision.test.ts",
+    "scripts/lint.test.ts",
+    "scripts/main-source-policy.test.ts",
+    "scripts/model-guard-removal.test.ts",
+    "scripts/node-runtime.test.ts",
+    "scripts/npm-preview-execute.test.ts",
+    "scripts/npm-preview.test.ts",
+    "scripts/npm-publishing.test.ts",
+    "scripts/plugin-report.test.ts",
+    "scripts/pr-checks.test.ts",
+    "scripts/prepare-dev.test.ts",
+    "scripts/readme.test.ts",
+    "scripts/reconcile-branches.test.ts",
+    "scripts/reconcile-github.test.ts",
+    "scripts/repo-paths.test.ts",
+    "scripts/root-question-policy.test.ts",
+    "scripts/routing-data/build.test.ts",
+    "scripts/search-policy.test.ts",
+    "scripts/source-policy.test.ts",
+    "scripts/standalone-parity.test.ts",
+    "scripts/stop-slop-policy.test.ts",
+    "scripts/test-cache.test.ts",
+    "scripts/test-impact.test.ts",
+    "scripts/update-dependencies.test.ts",
+    "scripts/validated-tree.test.ts",
+    "scripts/validation-gates.test.ts",
+    "scripts/verify-dev-publication.test.ts",
+    "scripts/workflows.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-25T01:01:07.813Z"
+}
