@@ -517,10 +517,11 @@ To change any of these, write the rule in `AGENTS.md`, `CLAUDE.md` or `CONTRIBUT
 
 Claude Code has built-in instructions about commits, pull requests and git safety. The root follows them wherever the two agree, and that includes all the safety rules: no git config edits, no skipped hooks or signing, no destructive command without a request, no secrets in commits, no `-i`.
 
-They differ in four places, and there the root's rules win, because you installed HolyAgent to deliver from start to finish:
+They differ in five places, and there the root's rules win, because you installed HolyAgent to deliver from start to finish:
 
 - **How commits are made.** Through `holyagent-cli vcs commit` and `vcs pr`, which check the identity and the message. In a cloud session, `vcs identity` makes you the author ([commit authorship](commit-authorship.md)).
 - **When to commit.** Committing, pushing the work branch and opening its pull request are part of delivering a change you asked for, so the root does not ask each time. Merging, force pushes, and pushes to the base, default or a protected branch still need your approval.
+- **What stays out of production.** A development or preview deploy, a prerelease, and a ready pull request into the development branch of your own repository go ahead without a question. The root judges by where the step lands: it touches no real users, data or bill, can be undone or replaced, and starts no stable release. When that is unclear, it asks.
 - **Pull request text.** Your repository's template, else what changed and why, how it was checked and what remains.
 - **Branch names and worktrees.** The root's rules, not a name the platform assigns.
 

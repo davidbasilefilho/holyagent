@@ -124,6 +124,10 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need user approval" },
+    "R-NON-PRODUCTION": {
+      section: "root/asking.md",
+      phrase: "What stays out of production goes ahead without a question",
+    },
     "R-SETTINGS-PERMISSION": {
       section: "root/asking.md",
       phrase:
@@ -427,6 +431,10 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler sections, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need the user's approval" },
+    "R-NON-PRODUCTION": {
+      section: "root/asking.md",
+      phrase: "What stays out of production goes ahead without a question",
+    },
     "R-SETTINGS-PERMISSION": {
       section: "root/asking.md",
       phrase:
@@ -765,6 +773,10 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler sections, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need the user's approval" },
+    "R-NON-PRODUCTION": {
+      section: "root/asking.md",
+      phrase: "What stays out of production goes ahead without a question",
+    },
     "R-SETTINGS-PERMISSION": {
       section: "root/asking.md",
       phrase:
