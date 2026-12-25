@@ -10,8 +10,8 @@
     "The contact detail is also the author of 49 commits on main, so cleaning the state branch alone does not take it out of the repository. Tell the maintainer before the work, since it can change what they want done."
   ],
   "revision": 1,
-  "state": "Open",
-  "status": "DONE on 2026-12-25 with the maintainer's yes: the history of holyagent/state was rewritten and force-pushed (4f73fc367 to 63f675c66, 7,292 to 7,268 commits; 24 became empty). Notes were cut from every version, seven records that were wholly about something else were removed, and account paths, private project names and the contact detail in record texts became generic. Checked: a search of every blob and commit message finds none, and all 7,140 versions of Intents and Assignments decode with the schemas of dev at 42ea9f6de. OTHER CLONES: one that still has the old branch must not run state sync before its holyagent/state is reset to origin's, since a sync would try to merge the old history back. NOT COVERED: GitHub still serves the old commits to whoever has their hash until its support removes them; the author field of commits is unchanged by the maintainer's choice; the early history of main and dev still has account paths in old records.",
+  "state": "Closed",
+  "closeReason": "The rewritten history is on origin; the search and the schema check pass.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
