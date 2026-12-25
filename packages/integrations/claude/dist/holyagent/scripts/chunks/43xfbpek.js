@@ -2937,6 +2937,8 @@ A change is merge-ready when the repository's maintainer would merge it. A block
 
 Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
+Make the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.
+
 Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
@@ -3259,6 +3261,8 @@ A change is merge-ready when the repository's maintainer would merge it. A block
 
 Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
+Make the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.
+
 Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
@@ -3579,6 +3583,8 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
 Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
+
+Make the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.
 
 Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
@@ -4006,6 +4012,8 @@ Load the HolyAgent \`version-control\` skill before the first branch or worktree
 
 Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
+Make the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.
+
 Before you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.
 
 Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready; merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, per babysit's takeover rules.
@@ -4206,6 +4214,8 @@ A change is merge-ready when the repository's maintainer would merge it. A block
 
 Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
+Make the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.
+
 Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
@@ -4400,6 +4410,8 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
 Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
+
+Make the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.
 
 Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
@@ -4597,6 +4609,8 @@ A change is merge-ready when the repository's maintainer would merge it. A block
 
 Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
+Make the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.
+
 Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 Judge each criterion in one of these six dimensions, and name it by its exact lowercase name.
@@ -4787,6 +4801,8 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
 Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
+
+Make the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.
 
 Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
@@ -5266,6 +5282,8 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 A change is merge-ready when the repository's maintainer would merge it. A blocker in any dimension fails the change; list non-blocking findings apart, marked optional. The target project's conventions, lint, formatter and commands come first (Precedence).
 
 Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
+
+Make the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.
 
 Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 

@@ -13,4 +13,4 @@
 - R-PR-TAKEOVER: Take over a PR someone else opened only when the user asks. Continue on its branch where it is writable, otherwise on a follow-up branch started from its head. Import the original commits intact, with no rebase, squash or amend of them, and put each correction in a separate commit of its own on top. Preserve the original authorship and co-authors in the history and name the original author in the PR text.
 - R-DELIVERY-STANDALONE: A standalone copy of the delivery skill follows the same proof, exact-revision checks, merge authorization and takeover rules without HolyAgent state: when a turn cannot continue it records the owner, ref, SHA, expected checks and completion condition in the pull request description or a handoff note.
 - R-READY-CLAIM: Before a change is called ready, a local commit included, its diff is read once against the request, and a requested part left out is named; a run without tests is no evidence (R-TEST-RAN).
-- See: R-FILE-CONVENTIONS, R-VISIBLE-TEXT, R-TEST-RAN
+- See: R-FILE-CONVENTIONS, R-VISIBLE-TEXT, R-SMALL-DIFF, R-TEST-RAN

@@ -2397,6 +2397,10 @@ const SKILL_MOVES_SHARED = {
     section: "specialist/merge-ready.md",
     phrase: "Learn the project's way from the code you are changing",
   },
+  "R-SMALL-DIFF": {
+    section: "specialist/merge-ready.md",
+    phrase: "Small means few places touched, not few characters",
+  },
   "R-VISIBLE-TEXT": {
     section: "specialist/merge-ready.md",
     phrase: "Text people see follows its neighbours",

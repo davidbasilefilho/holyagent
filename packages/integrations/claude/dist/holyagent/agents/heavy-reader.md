@@ -102,6 +102,8 @@ A change is merge-ready when the repository's maintainer would merge it. A block
 
 Learn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there.
 
+Make the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.
+
 Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.
 
 | Dimension      | Blocking                                                                                                                                                                                                      | Non-blocking                                            |

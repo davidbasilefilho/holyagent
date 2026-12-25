@@ -4,6 +4,10 @@ Repository-specific rules live in this file. The active harness's project-instru
 
 ## The principle
 
+> mergeability is king as ergonomics is queen and as efficiency is princess and as quality is the heir, and naturalness is how they all rule
+
+Naturalness is having the right behavior without ceremony. When one of these pulls against mergeability, mergeability wins.
+
 HolyAgent is ergonomic for agents and for humans, human first: the history, the code and the docs read as a person wrote them, and a person can read, search and review them without knowing which tool made them. This repository takes the commit titles and the code habits of [Elysia](https://github.com/elysiajs/elysia) and [Eden](https://github.com/elysiajs/eden); where a rule below says otherwise, the rule wins. It governs this repository only: the instructions HolyAgent distributes and the messages it writes into other repositories keep following the target repository's own convention.
 
 ## Consistency
