@@ -2056,6 +2056,13 @@ var ensureLocalDirectory = (directory, authorize = void_) => {
   return requireRealLocalDirectory(directory).pipe(andThen(readText(ignore)), flatMap((text) => text !== undefined ? void_ : authorize.pipe(andThen(commitFile(ignore, `*
 `)))));
 };
+var AskedWorkTreeFile = Struct({ workTree: Text });
+var askedWorkTreeFile = (directory, assignmentId) => localFile(directory, `asked-work-trees/${assignmentId}.json`);
+var readAskedWorkTree = (directory, assignmentId) => readJson(AskedWorkTreeFile, askedWorkTreeFile(directory, assignmentId)).pipe(map3((file) => file?.workTree));
+var keepAskedWorkTree = (directory, assignmentId, workTree) => gen(function* () {
+  yield* ensureLocalDirectory(directory);
+  yield* commitFile(askedWorkTreeFile(directory, assignmentId), yield* encodeJson(AskedWorkTreeFile, { workTree }));
+});
 var readLocal = (directory) => gen(function* () {
   const workTree = yield* WorkTree;
   const own = workTree === undefined ? undefined : yield* readJson(ActiveIntentFile, activeIntentFile(directory, workTree));
@@ -6526,7 +6533,8 @@ var dispatch = (context, input) => gen(function* () {
       return;
     })) : request.roleTask;
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir2()))));
-    const workTree = yield* requestedWorkTree(context, root, "workTree" in request ? request.workTree : undefined);
+    const asked = "workTree" in request ? request.workTree : undefined;
+    const workTree = yield* requestedWorkTree(context, root, asked ?? ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined));
     const branch = yield* workTreeBranch(workTree, context.env);
     const result = yield* update((snapshot) => gen(function* () {
       const id = "id" in request ? request.id : generated;
@@ -6568,6 +6576,8 @@ var dispatch = (context, input) => gen(function* () {
           ...selected.evidenceRevision === undefined ? {} : { evidenceRevision: selected.evidenceRevision }
         }
       };
+      if (asked !== undefined)
+        yield* keepAskedWorkTree(directory, id, workTree);
       const attempt = yield* dispatch2(project, id, at, execution, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map3((started) => ({ started })), catchTag("OverBudget", (over) => "id" in request ? fail3(over) : succeed3({ over })));
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
@@ -6611,8 +6621,8 @@ var dispatch = (context, input) => gen(function* () {
 var start = (context, input) => gen(function* () {
   const request = yield* decode(schemas.start, input);
   const at = yield* now;
-  return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) => gen(function* () {
-    const workTree = yield* requestedWorkTree(context, root, request.workTree);
+  return yield* withState(context, "assignment.start", "ifPresent", ({ root, directory, update }) => gen(function* () {
+    const workTree = yield* requestedWorkTree(context, root, request.workTree ?? (yield* readAskedWorkTree(directory, request.id)));
     return yield* update((snapshot) => gen(function* () {
       yield* validateResources(context, root, yield* findAssignment(snapshot.project, request.id));
       return yield* startDirect(snapshot.project, request.id, at, workTreeKey(workTree), workTree);
@@ -10658,7 +10668,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./yg1aqemw.js"));
+var setupCommands = () => promise(() => import("./dkjx35zg.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

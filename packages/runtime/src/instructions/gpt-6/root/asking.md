@@ -8,7 +8,7 @@ Ask before acting only for an approval the rules reserve, a step that cannot be 
 
 When the user asks, in any words, to be asked for what needs their ok, wait for their answer through the host's native question tool before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
 
-Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+When the answer to a question would not change what you do, do not ask it: go on. Load the HolyAgent `asking-questions` skill and follow it only when you are about to write a question that passes this test, and when the user asks to be asked whenever something is ambiguous: it holds the common questions you settle yourself, how to ask and how to use answers, relayed ones included.
 
 ### Approvals
 

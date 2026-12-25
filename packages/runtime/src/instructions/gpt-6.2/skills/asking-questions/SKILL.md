@@ -27,7 +27,7 @@ These common questions fail the test, so act instead, each settled by the source
 - confirmation of a plan the user did not ask for;
 - whether to continue or to wait (do the next step).
 
-Use as given the facts and answers the user already gave that reach you through another agent (an orchestrator, the delegating session, an Intent resumed in another harness) without asking again, and say in the final report what you applied and where it came from. Approval is the exception: the approvals the rules reserve still need the user's own words or their answer to your question. Ask only when the relayed information contradicts what you read yourself or the step is irreversible.
+Use as given the facts and answers the user already gave that reach you through another agent (an orchestrator, the delegating session, an Intent resumed in another harness) without asking again, and say in the final report what you applied and where it came from. Ask only when the relayed information contradicts what you read yourself or the step is irreversible.
 
 When the user asked to be asked whenever something is ambiguous, ask before acting on any remaining ambiguity, whatever its weight; the bar of a material change to the result no longer applies. Being asked for what needs their ok is the separate root rule, and it outranks the defaults here.
 

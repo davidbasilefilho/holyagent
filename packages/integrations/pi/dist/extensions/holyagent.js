@@ -17956,6 +17956,13 @@ var ensureLocalDirectory = (directory, authorize = void_3) => {
   return requireRealLocalDirectory(directory).pipe(andThen2(readText(ignore)), flatMap2((text) => text !== undefined ? void_3 : authorize.pipe(andThen2(commitFile(ignore, `*
 `)))));
 };
+var AskedWorkTreeFile = Struct({ workTree: Text });
+var askedWorkTreeFile = (directory, assignmentId) => localFile(directory, `asked-work-trees/${assignmentId}.json`);
+var readAskedWorkTree = (directory, assignmentId) => readJson(AskedWorkTreeFile, askedWorkTreeFile(directory, assignmentId)).pipe(map5((file) => file?.workTree));
+var keepAskedWorkTree = (directory, assignmentId, workTree) => gen2(function* () {
+  yield* ensureLocalDirectory(directory);
+  yield* commitFile(askedWorkTreeFile(directory, assignmentId), yield* encodeJson(AskedWorkTreeFile, { workTree }));
+});
 var readLocal = (directory) => gen2(function* () {
   const workTree = yield* WorkTree;
   const own = workTree === undefined ? undefined : yield* readJson(ActiveIntentFile, activeIntentFile(directory, workTree));
@@ -23079,7 +23086,8 @@ var dispatch2 = (context, input) => gen2(function* () {
       return;
     })) : request.roleTask;
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir2()))));
-    const workTree = yield* requestedWorkTree(context, root, "workTree" in request ? request.workTree : undefined);
+    const asked = "workTree" in request ? request.workTree : undefined;
+    const workTree = yield* requestedWorkTree(context, root, asked ?? ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined));
     const branch = yield* workTreeBranch(workTree, context.env);
     const result = yield* update((snapshot) => gen2(function* () {
       const id = "id" in request ? request.id : generated;
@@ -23121,6 +23129,8 @@ var dispatch2 = (context, input) => gen2(function* () {
           ...selected.evidenceRevision === undefined ? {} : { evidenceRevision: selected.evidenceRevision }
         }
       };
+      if (asked !== undefined)
+        yield* keepAskedWorkTree(directory, id, workTree);
       const attempt = yield* dispatch(project, id, at, execution, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map5((started) => ({ started })), catchTag2("OverBudget", (over) => "id" in request ? fail5(over) : succeed6({ over })));
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
@@ -23164,8 +23174,8 @@ var dispatch2 = (context, input) => gen2(function* () {
 var start = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.start, input);
   const at = yield* now;
-  return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) => gen2(function* () {
-    const workTree = yield* requestedWorkTree(context, root, request.workTree);
+  return yield* withState(context, "assignment.start", "ifPresent", ({ root, directory, update }) => gen2(function* () {
+    const workTree = yield* requestedWorkTree(context, root, request.workTree ?? (yield* readAskedWorkTree(directory, request.id)));
     return yield* update((snapshot) => gen2(function* () {
       yield* validateResources(context, root, yield* findAssignment(snapshot.project, request.id));
       return yield* startDirect(snapshot.project, request.id, at, workTreeKey(workTree), workTree);
@@ -38914,7 +38924,7 @@ class InstructionsError extends TaggedError2("InstructionsError") {
 }
 
 var SKILL_DESCRIPTIONS = {
-  "asking-questions": "Use before asking the user any question (a clarification, confirmation, choice or missing fact), and when the user asks to be asked whenever something is ambiguous. Holds the test that decides whether the question is needed at all, the common questions to settle without asking, how to word, order and time questions, and how to use answers, relayed ones included. The root's question tool and approval rules still apply, so a question this skill shows to be unnecessary is never asked and an approval the root reserves is still asked for.",
+  "asking-questions": "Use when about to write a question for the user (a clarification, confirmation, choice or missing fact) whose answer would change what you do, and when the user asks to be asked whenever something is ambiguous. Holds what already settles a question, the common questions to settle without asking, how to word, order and time questions, and how to use answers, relayed ones included. The root's question tool and approval rules still apply, so a question this skill shows to be unnecessary is never asked and an approval the root reserves is still asked for.",
   babysit: "Use right after a pull request is opened or updated or a pushed commit starts its checks, when it is time to merge it, and to take over a pull request someone else opened, without waiting to be asked. Brings the pull request to merge-ready, following its automated checks and reviews, with credit to its author when it is someone else's. It merges only when that is authorized, then confirms that the merge produced what was expected, such as a release or package. Not for opening the pull request, which is version-control, or for running tests while the change is still being written.",
   "catch-up": 'Use when the user asks to catch up on, resume or check in on earlier work, a task or a pull request ("catch me up", "where did we leave off", "what happened to this"), or to go through old pull requests, issues and Intents together and list what to close. Checks whether the work still matters (its own pull request merged or closed, the problem already fixed on the default branch, someone else further along), then drops it, cleaning up only the branches, worktrees and pull requests HolyAgent recorded for its Intent, or continues it, updated against its base with a summary of what it is, where it stands, what is left and the next step. It authorizes no other destructive step, and branches stay unless the user asks to delete them.',
   "desktop-design": "Use when building, changing, polishing or reviewing a native desktop app on Windows, macOS or GNOME, or one on another desktop or built with a cross-platform toolkit: window layout and resizing, composition and spacing, menus and toolbars, task flow and friction, keyboard and pointer interaction, theming and accessibility, including a request to improve any of these. Holds the desktop checklist and the named quality axes a visual iteration judges, on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
@@ -39119,7 +39129,7 @@ Ask before acting only for an approval the rules reserve, a step that cannot be 
 
 When the user asks, in any words, to be asked for what needs their ok, wait for their answer through \`ask_user_question\` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
 
-Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+When the answer to a question would not change what you do, do not ask it: go on. Load the HolyAgent \`asking-questions\` skill and follow it only when you are about to write a question that passes this test, and when the user asks to be asked whenever something is ambiguous: it holds the common questions you settle yourself, how to ask and how to use answers, relayed ones included.
 
 ### Approvals
 
@@ -39148,7 +39158,7 @@ Leave every specialist's effort to its route: set no environment variable or fla
 
 var delegating_default = `## Delegating
 
-Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope and provenance into briefs and handoffs; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope into briefs and handoffs. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role’s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work. Keep any required review open and report what blocks it.
 
@@ -39324,7 +39334,7 @@ Act first and correct later. Where a wrong choice can be undone, one of taste, p
 
 Ask before acting only for an approval the rules reserve, a step that cannot be undone, or a fact only the user has and without which the work would be thrown away. Ask only through the host's native question tool, as Task list and messages says; a question in prose is a defect.
 
-Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+When the answer to a question would not change what you do, do not ask it: go on. Load the HolyAgent \`asking-questions\` skill and follow it only when you are about to write a question that passes this test, and when the user asks to be asked whenever something is ambiguous: it holds the common questions you settle yourself, how to ask and how to use answers, relayed ones included.
 
 When the user asks, in any words, to be asked for what needs their ok, wait for their answer through the host's native question tool before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
 
@@ -39357,7 +39367,7 @@ Leave every specialist's effort to its route: set no environment variable or fla
 
 var delegating_default2 = `## Delegating
 
-Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly where allowed, checks included. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope and provenance into briefs and handoffs; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly where allowed, checks included. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope into briefs and handoffs. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role’s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work; keep any required independent review open and report what blocks it.
 
@@ -39536,7 +39546,7 @@ Ask before acting only for an approval the rules reserve, a step that cannot be 
 
 When the user asks, in any words, to be asked for what needs their ok, wait for their answer through the host's native question tool before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
 
-Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+When the answer to a question would not change what you do, do not ask it: go on. Load the HolyAgent \`asking-questions\` skill and follow it only when you are about to write a question that passes this test, and when the user asks to be asked whenever something is ambiguous: it holds the common questions you settle yourself, how to ask and how to use answers, relayed ones included.
 
 ### Approvals
 
@@ -39568,7 +39578,7 @@ Leave every specialist's effort to its route: set no environment variable or fla
 
 var delegating_default3 = `## Delegating
 
-Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly where allowed, checks included. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope and provenance into briefs and handoffs; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly where allowed, checks included. Record direct work as an Assignment (\`assignment start <id>\`) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope into briefs and handoffs. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role’s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work; keep any required independent review open and report what blocks it.
 
@@ -39760,7 +39770,7 @@ Ask before acting only for an approval the rules reserve, a step that cannot be 
 
 When the user asks, in any words, to be asked for what needs their ok, wait for their answer through \`ask_user_question\` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
 
-Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+When the answer to a question would not change what you do, do not ask it: go on. Load the HolyAgent \`asking-questions\` skill and follow it only when you are about to write a question that passes this test, and when the user asks to be asked whenever something is ambiguous: it holds the common questions you settle yourself, how to ask and how to use answers, relayed ones included.
 
 ### Approvals
 
@@ -39789,7 +39799,7 @@ Leave every specialist's effort to its route: set no environment variable or fla
 
 var delegating_default4 = `## Delegating
 
-Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope and provenance; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role’s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work. Keep any required review open and report what blocks it.
 
@@ -39967,7 +39977,7 @@ Ask before acting only for an approval the rules reserve, a step that cannot be 
 
 When the user asks, in any words, to be asked for what needs their ok, wait for their answer through \`ask_user_question\` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the \`asking-questions\` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.
 
-Before asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent \`asking-questions\` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.
+When the answer to a question would not change what you do, do not ask it: go on. Load the HolyAgent \`asking-questions\` skill and follow it only when you are about to write a question that passes this test, and when the user asks to be asked whenever something is ambiguous: it holds the common questions you settle yourself, how to ask and how to use answers, relayed ones included.
 
 ### Approvals
 
@@ -39996,7 +40006,7 @@ Leave every specialist's effort to its route: set no environment variable or fla
 
 var delegating_default5 = `## Delegating
 
-Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope and provenance into briefs and handoffs; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Delegate when the work splits into independent pieces that repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean; otherwise work directly and verify. Record direct work as an Assignment (\`assignment start <id>\`, no launch; close it with your report and evidence) only when another writer's paths overlap it or a later Assignment depends on it. Run independent Assignments in parallel; keep your own edits out of paths a writer owns. Carry exact approval scope into briefs and handoffs. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
 If a specialist type does not resolve, stop that dispatch. Give no substitute the missing role’s authority or independent review, and run no agent outside the holyagent specialists (built-ins included). Proceed with authorized direct or independent work. Keep any required review open and report what blocks it.
 

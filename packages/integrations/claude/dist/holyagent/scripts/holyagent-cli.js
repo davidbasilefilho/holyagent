@@ -180,7 +180,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/zvjf60pw.js";
+} from "./chunks/ab1kev49.js";
 import {
   pathProblem,
   toPosix
@@ -2282,7 +2282,7 @@ var EDIT_NOTES = [
   "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
   "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze, council and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
 ];
-var WORK_TREE_NOTE = "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the command's own work tree is used";
+var WORK_TREE_NOTE = "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own";
 var DISPATCH_NOTES = [
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
@@ -2560,7 +2560,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/90pwcffk.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/75ywckcr.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2583,7 +2583,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/yg1aqemw.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/dkjx35zg.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4500,7 +4500,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/vf8m0346.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/jsrrkv31.js"));
+var meterModule = () => promise(() => import("./chunks/2pycd374.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

@@ -2229,7 +2229,7 @@ const SKILL_MOVES_SHARED = {
   "R-ASKING-SKILL": { section: "root/asking.md", phrase: "`asking-questions` skill and follow it" },
   "R-ASKING-SKILL-TRIGGER": {
     carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
-    phrase: "Use before asking the user any question",
+    phrase: "Use when about to write a question for the user",
   },
   "R-ASSIGNMENT-ROLE": {
     section: "skills/orchestration/SKILL.md",
