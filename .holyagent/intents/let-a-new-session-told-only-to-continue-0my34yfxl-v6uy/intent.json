@@ -10,7 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "NEXT ACTION: merge PR #532 (branch claude/friendly-allen-3tftxj) into dev by squash once its CI is green; the maintainer allowed that merge. Then close this Intent. In work now.",
+  "status": "Delivered: PR #532 is squashed into dev (fcbfa5c8a). Nothing left here.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
