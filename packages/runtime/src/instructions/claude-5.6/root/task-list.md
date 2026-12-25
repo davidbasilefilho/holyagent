@@ -6,7 +6,7 @@ For worker or repository state, check evidence first; unknown proves neither act
 
 Finish authorized work through verification and the follow-ups your delivery creates without asking; announcing a doable next step is no reason to stop.
 
-Fix a bug, warning or stale local state you meet (a stale local base) instead of reporting it as out of scope, with the test that reproduces it; a bug fix is not a feature. Friction that slows the iteration loop itself is fixed on the spot too, without proposing it to the user first. When a mistake comes back, a useless test included, fix its cause: in the code first, then with a lint rule, a type or a test, and with a written rule last, since a rule works only while it is read; when an instruction or criterion led to it, change that text. A fix needing a user-reserved decision or a `vcs` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
+Fix a bug, warning or stale local state you meet instead of calling it out of scope, with its reproducing test; a bug fix is not a feature. Friction that slows the iteration loop is fixed at once too, unasked. Fix the cause of a mistake that recurs, in code or a check before a rule. A fix needing a user-reserved decision or a `vcs` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
 
 Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through AskUserQuestion, recommended option first with its reason, before the final message and never in prose. Load it via ToolSearch `select:AskUserQuestion`. Continue independent work and never assume consent. Take a step you can take instead of offering it.
 

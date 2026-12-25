@@ -1812,7 +1812,7 @@ const REVISED: Readonly<
     },
     "R-REPEAT": {
       section: "root/task-list.md",
-      phrase: "When a mistake comes back, a useless test included",
+      phrase: "Fix the cause of a mistake that recurs",
     },
   },
   "kimi-k3.1": {
@@ -1908,7 +1908,7 @@ const REVISED: Readonly<
     },
     "R-REPEAT": {
       section: "root/task-list.md",
-      phrase: "When a mistake comes back, a useless test included",
+      phrase: "Fix the cause of a mistake that recurs",
     },
   },
   "gpt-6": {
@@ -1998,7 +1998,7 @@ const REVISED: Readonly<
     },
     "R-REPEAT": {
       section: "root/task-list.md",
-      phrase: "When a mistake comes back, a useless test included",
+      phrase: "Fix the cause of a mistake that recurs",
     },
   },
   "gpt-6.2": {
@@ -2092,7 +2092,7 @@ const REVISED: Readonly<
     },
     "R-REPEAT": {
       section: "root/task-list.md",
-      phrase: "When a mistake comes back, a useless test included",
+      phrase: "Fix the cause of a mistake that recurs",
     },
   },
 }
