@@ -1,0 +1,95 @@
+{
+  "id": "assignment-0my2ab9ai-y25t",
+  "intentId": "intent-0my2ab4bq-a8ps",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "test pruner",
+    "kind": "writer",
+    "focus": "the runtime-state tests"
+  },
+  "slug": "prune-the-runtime-state-tests-of-this",
+  "objective": "Prune the runtime-state tests of this repository, so that each test left catches a failure of its own. Judge every test on its own: name the failure that only it catches and why that failure would matter. When you cannot, it goes. Remove a test that pins the wording of a help page, message, instruction, document or screen (unless a program reads that text or a person copies it as a command), that repeats a case another test covers, that checks a constant, a type, a count, a call order, a mock or a copy of generated output, or that reaches into an internal the public entry already proves. Turn near-identical tests of one behavior into one table. Keep what protects against lost or overwritten user files, leaked secrets, unsafe execution, a wrong publication, a race, an operating-system difference or a public command or stored format breaking.",
+  "state": "Ready",
+  "scope": [
+    "Only the test files listed as ownership paths, and a helper or fixture that nothing uses any more after your removals"
+  ],
+  "constraints": [
+    "Mergeability first: a maintainer reads this diff, so remove and merge cleanly and rewrite no test that stays for style",
+    "Change no source file and no test outside your paths: other writers work in this same work tree at the same time",
+    "Write no commit and change no branch",
+    "Add no new test; a table made from existing cases is not new",
+    "Run only the test files you changed, once each when they are done; the full suite, lint and type-check are left to the root",
+    "List the test names of a file first and read bodies where you need them, so a long file is not read twice; where a file is all worth keeping, leave it"
+  ],
+  "criteria": [
+    {
+      "text": "Every test left in the files catches a failure that matters and that no other test catches; every removal was judged on that, not on its length",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "No behavior that protects user files, secrets, execution safety, publication, concurrency, another operating system, a public command or a stored format lost its only test",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The changed files pass and hold no unused import, helper or fixture",
+      "blocking": true,
+      "dimension": "style"
+    },
+    {
+      "text": "Only owned files changed",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "counts: tests before and after per area, with one line per file changed naming what went, and for a removed duplicate the test that still catches its failure",
+    "doubts: tests you kept although you doubt them, and why"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/tests/migrate.test.ts",
+    "packages/runtime/tests/reminder-cli.test.ts",
+    "packages/runtime/tests/reminder.test.ts",
+    "packages/runtime/tests/schedule.test.ts",
+    "packages/runtime/tests/settings.test.ts",
+    "packages/runtime/tests/state-branch-base.test.ts",
+    "packages/runtime/tests/state-branch-dispatch.test.ts",
+    "packages/runtime/tests/state-branch-lock.test.ts",
+    "packages/runtime/tests/state-branch-merge.test.ts",
+    "packages/runtime/tests/state-branch-migrate.test.ts",
+    "packages/runtime/tests/state-branch-remote.test.ts",
+    "packages/runtime/tests/state-branch.test.ts",
+    "packages/runtime/tests/state-cli.test.ts",
+    "packages/runtime/tests/state-consent.test.ts",
+    "packages/runtime/tests/state-hook-locks.test.ts",
+    "packages/runtime/tests/state-long-path.test.ts",
+    "packages/runtime/tests/state-mode-exclude.test.ts",
+    "packages/runtime/tests/state-mode-notice.test.ts",
+    "packages/runtime/tests/state-mode.test.ts",
+    "packages/runtime/tests/state-settings.test.ts",
+    "packages/runtime/tests/state-sync.test.ts",
+    "packages/runtime/tests/telemetry-config-lock.test.ts",
+    "packages/runtime/tests/telemetry-directory.test.ts",
+    "packages/runtime/tests/telemetry-error.test.ts",
+    "packages/runtime/tests/telemetry-limits.test.ts",
+    "packages/runtime/tests/telemetry-machine.test.ts",
+    "packages/runtime/tests/telemetry-report.test.ts",
+    "packages/runtime/tests/telemetry-security.test.ts",
+    "packages/runtime/tests/telemetry-sync-history.test.ts",
+    "packages/runtime/tests/telemetry-sync-merge.test.ts",
+    "packages/runtime/tests/telemetry-sync.test.ts",
+    "packages/runtime/tests/telemetry-v2-aggregate.test.ts",
+    "packages/runtime/tests/telemetry-v2-readme.test.ts",
+    "packages/runtime/tests/telemetry-v2-schema.test.ts",
+    "packages/runtime/tests/telemetry.test.ts",
+    "packages/runtime/tests/usage-cli.test.ts",
+    "packages/runtime/tests/usage.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-25T01:01:03.306Z"
+}
