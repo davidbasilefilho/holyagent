@@ -17688,15 +17688,18 @@ var homeSwapper = (env) => {
   const pattern = new RegExp(`${BEFORE}(?:${unique.map(escapeRegExp).join("|")})${AFTER}`, flags);
   return (text) => text.replace(pattern, "~");
 };
-var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
-var homeAsTildeIn = (input, keys, env) => {
-  const swap = homeSwapper(env);
-  const out = { ...input };
-  for (const key of keys)
-    if (out[key] !== undefined)
-      out[key] = mapStrings(out[key], swap);
-  return out;
+var recordSwapper = (env, root) => {
+  const home = homeSwapper(env);
+  const found = usableHome(root);
+  if (found === undefined || home(found) === "~")
+    return home;
+  const roots = [...new Set([found, home(found)])].map((path) => path.split(/[\\/]/).map(escapeRegExp).join(String.raw`[\\/]`));
+  const flags = /^[A-Za-z]:/.test(found) ? "gi" : "g";
+  const inside = new RegExp(String.raw`${BEFORE}(?:${roots.join("|")})[\\/]+(?=[\w.@-])`, flags);
+  return (text) => home(text.replace(inside, ""));
 };
+var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
+var asRecordText = (value, env, root) => mapStrings(value, recordSwapper(env, root));
 
 init_dist();
 import {
@@ -19565,7 +19568,7 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
   if (!local && !remote && !options.online)
     return { kind: "absent" };
   const start = local || remote ? undefined : yield* baseStart(top, env);
-  const target = local ? [path, branch] : remote ? ["--track", "-b", branch, path, `origin/${branch}`] : start === undefined ? undefined : ["--no-track", "-b", branch, path, start];
+  const target = local ? [path, branch] : remote ? ["--no-track", "-b", branch, path, `origin/${branch}`] : start === undefined ? undefined : ["--no-track", "-b", branch, path, start];
   if (target === undefined)
     return { kind: "deferred" };
   yield* beginMigrationSweep(common, branch, authorize);
@@ -19577,6 +19580,10 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
   yield* io(path, () => mkdir6(dirname6(path), { recursive: true }));
   yield* authorize;
   yield* gitText(top, env, [...add, ...target]);
+  if (!local && remote) {
+    yield* gitText(top, env, ["config", `branch.${branch}.remote`, "origin"]);
+    yield* gitText(top, env, ["config", `branch.${branch}.merge`, `refs/heads/${branch}`]);
+  }
   yield* uninterruptible2(io(ready, () => mkdir6(dirname6(ready), { recursive: true }).then(() => writeFile4(ready, ""))));
   return { kind: "ready", path, created: true };
 }), patience, authorize);
@@ -23192,7 +23199,7 @@ var agentsReport = (context, id, required) => withState(context, "assignment.sho
   return yield* refuse(returned.missing === "unfinished" ? `agent ${agentId} has returned no final report yet` : `agent ${agentId} has no readable transcript here (a workflow's agent has none)`);
 }));
 var close2 = (context, input) => gen2(function* () {
-  const request = yield* decode4(schemas.close, homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env));
+  const request = yield* decode4(schemas.close, input);
   if (request.report !== undefined && request.reportJson !== undefined)
     return yield* new InvalidDraft({ message: "Provide report or reportJson, not both" });
   if (request.fromAgent === true && (request.report !== undefined || request.reportJson !== undefined))
@@ -23204,40 +23211,47 @@ var close2 = (context, input) => gen2(function* () {
     return yield* new InvalidDraft({
       message: `--accept needs a report with status done, but the report says ${request.reportJson?.status ?? request.outcome}`
     });
-  const report = request.reportJson === undefined ? request.report ?? (fromAgent === undefined ? "" : homeAsTildeIn({ report: fromAgent }, ["report"], context.env).report) : renderJsonReport(request.reportJson);
+  const report = request.reportJson === undefined ? request.report ?? fromAgent ?? "" : renderJsonReport(request.reportJson);
   if (request.outcome === "success" && report.trim() === "")
     return yield* new InvalidDraft({ message: "Successful work needs a report" });
   const outcome = request.outcome === "success" ? "Succeeded" : request.outcome === "interrupted" || request.outcome === "stopped" ? "Cancelled" : "Failed";
   const result = outcome === "Succeeded" ? report : report.trim() === "" ? request.outcome : `${request.outcome}: ${report}`;
   const at = yield* now;
-  return yield* withState(context, "assignment.close", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
-    const found = yield* findAssignment(snapshot.project, request.id);
-    const acceptance = request.accept === undefined ? undefined : yield* acceptanceFrom(found, result, request.accept, false, yield* servedGoal(snapshot.project, found), homeSwapper(context.env));
-    const usage = yield* spentBy(context, found);
-    return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
-      outcome,
-      result,
-      ...acceptance === undefined ? {} : { accept: acceptance },
-      ...usage === undefined ? {} : { usage }
-    }, at);
-  })).pipe(map5(({ assignment }) => assignment)));
+  return yield* withState(context, "assignment.close", "ifPresent", ({ root, update }) => {
+    const portable = recordSwapper(context.env, root);
+    return update((snapshot) => gen2(function* () {
+      const found = yield* findAssignment(snapshot.project, request.id);
+      const acceptance = request.accept === undefined ? undefined : yield* acceptanceFrom(found, portable(result), portable(request.accept), false, yield* servedGoal(snapshot.project, found), portable);
+      const usage = yield* spentBy(context, found);
+      return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
+        outcome,
+        result: portable(result),
+        ...acceptance === undefined ? {} : { accept: acceptance },
+        ...usage === undefined ? {} : { usage }
+      }, at);
+    })).pipe(map5(({ assignment }) => assignment));
+  });
 });
 var accept2 = (context, input) => gen2(function* () {
-  const request = yield* decode4(schemas.accept, homeAsTildeIn(input, ["rationale", "report"], context.env));
+  const request = yield* decode4(schemas.accept, input);
   const at = yield* now;
-  return yield* withState(context, "assignment.accept", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
-    const found = yield* findAssignment(snapshot.project, request.id);
-    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false, yield* servedGoal(snapshot.project, found), homeSwapper(context.env));
-    if (request.report === undefined)
-      return yield* accept(snapshot.project, request.id, acceptance);
-    const usage = yield* spentBy(context, found);
-    return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
-      outcome: "Succeeded",
-      result: request.report,
-      accept: acceptance,
-      ...usage === undefined ? {} : { usage }
-    }, at);
-  })).pipe(map5(({ assignment }) => assignment)));
+  return yield* withState(context, "assignment.accept", "ifPresent", ({ root, update }) => {
+    const portable = recordSwapper(context.env, root);
+    const report = request.report === undefined ? undefined : portable(request.report);
+    return update((snapshot) => gen2(function* () {
+      const found = yield* findAssignment(snapshot.project, request.id);
+      const acceptance = yield* acceptanceFrom(found, report ?? found.result ?? "", portable(request.rationale), request.carryForward ?? false, yield* servedGoal(snapshot.project, found), portable);
+      if (report === undefined)
+        return yield* accept(snapshot.project, request.id, acceptance);
+      const usage = yield* spentBy(context, found);
+      return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
+        outcome: "Succeeded",
+        result: report,
+        accept: acceptance,
+        ...usage === undefined ? {} : { usage }
+      }, at);
+    })).pipe(map5(({ assignment }) => assignment));
+  });
 });
 var show = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.show, input);
@@ -23342,7 +23356,7 @@ var create3 = (context, input) => gen2(function* () {
   return yield* withState(context, "intent.create", "create", ({ root, update }) => gen2(function* () {
     if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
       return yield* new ShipRequired({ action: "create" });
-    return yield* update(({ project }) => createIntent(project, { ...draft, id, now: at }).pipe(map5((change) => ({ ...change, activeIntent: id })))).pipe(map5(({ intent }) => intent));
+    return yield* update(({ project }) => createIntent(project, { ...asRecordText(draft, context.env, root), id, now: at }).pipe(map5((change) => ({ ...change, activeIntent: id })))).pipe(map5(({ intent }) => intent));
   }));
 });
 var show2 = (context, input) => gen2(function* () {
@@ -23367,15 +23381,29 @@ var list2 = (context, input) => gen2(function* () {
 var named = (snapshot, id) => gen2(function* () {
   return id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
 });
+var editsAsRecordText = ({ editRequirements, editAssumptions }, env, root) => {
+  const edit = (given) => ({
+    ...asRecordText(given, env, root),
+    ...given.remove === undefined ? {} : { remove: given.remove }
+  });
+  return {
+    ...editRequirements === undefined ? {} : { editRequirements: edit(editRequirements) },
+    ...editAssumptions === undefined ? {} : { editAssumptions: edit(editAssumptions) }
+  };
+};
 var update3 = (context, input) => gen2(function* () {
   const { id, ...request } = yield* decode4(schemas2.update, input);
   return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) => gen2(function* () {
     if (request.ship === null && (yield* requiresShip(context.env, root)))
       return yield* new ShipRequired({ action: "clear" });
+    const written = {
+      ...asRecordText(request, context.env, root),
+      ...editsAsRecordText(request, context.env, root)
+    };
     return yield* apply((snapshot) => gen2(function* () {
       const current = yield* named(snapshot, id);
       return yield* updateIntent(snapshot.project, current.id, {
-        ...request,
+        ...written,
         material: request.material ?? false
       });
     })).pipe(map5(({ intent }) => intent));
@@ -23384,9 +23412,9 @@ var update3 = (context, input) => gen2(function* () {
 var baseline = (context, input) => gen2(function* () {
   const { id, ...request } = yield* decode4(schemas2.baseline, input);
   const at = yield* now2;
-  return yield* withState(context, "intent.baseline", "ifPresent", ({ update: apply }) => apply((snapshot) => gen2(function* () {
+  return yield* withState(context, "intent.baseline", "ifPresent", ({ root, update: apply }) => apply((snapshot) => gen2(function* () {
     const current = yield* named(snapshot, id);
-    return yield* recordBaseline(snapshot.project, current.id, request, at);
+    return yield* recordBaseline(snapshot.project, current.id, asRecordText(request, context.env, root), at);
   })).pipe(map5(({ intent }) => intent)));
 });
 var close3 = (context, input) => gen2(function* () {
@@ -23394,7 +23422,7 @@ var close3 = (context, input) => gen2(function* () {
   const at = yield* now2;
   return yield* withState(context, "intent.close", "ifPresent", ({ root, directory, update: apply }) => gen2(function* () {
     const unremoved = [];
-    const change = yield* apply((snapshot) => resolveIntent(snapshot).pipe(flatMap2((current) => closeIntent(snapshot.project, snapshot.specialists, current.id, request, at).pipe(map5((closed) => ({
+    const change = yield* apply((snapshot) => resolveIntent(snapshot).pipe(flatMap2((current) => closeIntent(snapshot.project, snapshot.specialists, current.id, asRecordText(request, context.env, root), at).pipe(map5((closed) => ({
       ...closed,
       owned: snapshot.project.assignments.filter((row) => row.intentId === current.id).map((row) => row.id)
     }))))), (closed) => forEach2(closed.owned, (id) => forEach2(["briefs", "reports"], (kind) => artifactFile(context, root, directory, kind, id).pipe(flatMap2((path) => io(path, () => rm12(path, { force: true })).pipe(catch_2((error) => sync2(() => {
@@ -39089,7 +39117,7 @@ Read a long instruction file, your own included, by sections with an offset and 
 
 Run no probe and build no tool yourself: a browser attempt, a test harness, a data check or a scratch script goes to a light Worker.operations or Worker.validation, and you judge the evidence in its report. One command that settles a single concrete question stays yours, and so do the captures the \`dev-server\` skill has you take for direct visual work. Your context costs the most per token and blocks every other agent while it works.
 
-When a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state: the Intent, its status and the Assignments carry what a new session needs, and a fresh session rereads far less than a long one. Say it as a statement, not a question, with no counts.
+When a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state: the Intent, its status and the Assignments carry what a new session needs, and a fresh session rereads far less than a long one. Say it as a statement, not a question, with no counts. The prompt for it is one short sentence in the user's language that says to continue from the state; put anything more it would need in the Intent's status first.
 
 ## Effort
 
@@ -39140,12 +39168,7 @@ You own the user relationship, material decisions, acceptance, version control a
 - Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
 
-var recover_work_default = `## Recover existing work
-
-Work through reversible blockers before asking. Check existing, accessible deliveries and authoritative records. If a summary omits a file, recover the original rather than recreating it. Verify it at the authorized destination. If it cannot be found, state exactly what is missing. Keep access, approval and sandbox boundaries.
-
-When the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.
-`;
+var recover_work_default = "## Recover existing work\n\nWork through reversible blockers before asking. Check existing, accessible deliveries and authoritative records. If a summary omits a file, recover the original rather than recreating it. Verify it at the authorized destination. If it cannot be found, state exactly what is missing. Keep access, approval and sandbox boundaries.\n\nWhen the user asks only to continue (from the state branch, from where the work stopped), that is the whole request, and the state holds the rest. Run `holyagent-cli state sync` when this clone has no records (the `state-mode` skill when the mode is unset), then read the statuses of the open Intents. Take the one whose next action can start now, earliest release first and then latest activity. Follow a status that points to another Intent, and pass over one that waits for the user or that another live session may be using. Say in one line which you took and start; ask neither which to take nor about the others. Ask only when no Intent has an action that can start, naming what each waits for. The request covers the work the record describes; what the record leaves to the user's yes still needs it.\n\nWhen the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.\n";
 
 var routing_default = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
@@ -39229,6 +39252,8 @@ var records_default = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log).
 
+Someone with only a fresh clone resumes from an Intent, so name work in it by pushed branch or commit and a path inside the repository, never by a worktree, a sibling folder or a \`~\` path, and write in it what a local file says when the work needs that.
+
 An Intent holds what anyone who continues the work needs: what the project should become, the limits on that work, the decisions taken and where it stands, with the user's requirements for it in their words. A request about the user or this session and not the project, such as turning their computer off once the work ends or when they are free to answer, is followed and stays in the session's own task list: a record would show it to others, and a later session could act on it again.
 
 Write whatever hands work on (a goal, a status, a brief, a message to another agent) so its reader can reach the right result on its own. It holds what the user wants and why, the limits they set, the facts the reader cannot find by itself and what counts as done. State a goal by what makes a thing count, such as "improve every part that affects how fast the game runs while it is played", because a list of the parts you found reads as the only ones to look at. Give what you found or tried as findings so far, for the reader to check and add to, and read the lists of work you take over the same way. A limit the user set stays a limit.
@@ -39297,7 +39322,7 @@ Run no probe and build no tool yourself: a browser attempt, a test harness, a da
 
 After a compaction the task goes on: continue from the summary and do not redo finished work. The newest user message steers the active task and replaces it only when it clearly cancels it.
 
-After a delivery or compaction, when the next work is unrelated or context is large, say once in the final message that a new session can continue from the state and read far less; no question or counts.
+After a delivery or compaction, when the next work is unrelated or context is large, say once in the final message that a new session can continue from the state and read far less; no question or counts. The prompt for it is one short sentence in the user's language that says to continue from the state; put anything more it would need in the Intent's status first.
 
 ## Effort
 
@@ -39344,12 +39369,7 @@ You own the user relationship, material decisions, acceptance, version control a
 - Never work on a branch the platform assigns (such as \`claude/<name>\`); a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through the structured question tool whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
 
-var recover_work_default2 = `## Recover existing work
-
-Resolve reversible blockers before asking. Check accessible prior deliveries and the authoritative source when a summary is incomplete. Recover the original rather than remaking it. Verify it at the authorized destination before reporting success. If it is unavailable, say exactly what is missing. Keep access, approval and sandbox boundaries.
-
-When the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.
-`;
+var recover_work_default2 = "## Recover existing work\n\nResolve reversible blockers before asking. Check accessible prior deliveries and the authoritative source when a summary is incomplete. Recover the original rather than remaking it. Verify it at the authorized destination before reporting success. If it is unavailable, say exactly what is missing. Keep access, approval and sandbox boundaries.\n\nWhen the user asks only to continue (from the state branch, from where the work stopped), the state holds the rest of the request. Run `holyagent-cli state sync` when this clone has no records (the `state-mode` skill when the mode is unset), then read the statuses of the open Intents. Take the one whose next action can start now, earliest release first and then latest activity. Follow a status that points to another Intent; pass over one that waits for the user or may be in use by another live session. Say in one line which you took and start. Ask only when no Intent has an action that can start, naming what each waits for. What the record leaves to the user's yes still needs it.\n\nWhen the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.\n";
 
 var routing_default2 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through the structured question tool. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
@@ -39438,6 +39458,8 @@ var records_default2 = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log).
 
+Someone with only a fresh clone resumes from an Intent, so name work in it by pushed branch or commit and a path inside the repository, never by a worktree, a sibling folder or a \`~\` path, and write in it what a local file says when the work needs that.
+
 An Intent holds what anyone who continues the work needs: what the project should become, the limits on that work, the decisions taken and where it stands, with the user's requirements for it in their words. A request about the user or this session and not the project, such as turning their computer off once the work ends or when they are free to answer, is followed and stays in the session's own task list: a record would show it to others, and a later session could act on it again.
 
 Write whatever hands work on (a goal, a status, a brief, a message to another agent) so its reader can reach the right result on its own. It holds what the user wants and why, the limits they set, the facts the reader cannot find by itself and what counts as done. State a goal by what makes a thing count, such as "improve every part that affects how fast the game runs while it is played", because a list of the parts you found reads as the only ones to look at. Give what you found or tried as findings so far, for the reader to check and add to, and read the lists of work you take over the same way. A limit the user set stays a limit.
@@ -39507,7 +39529,7 @@ Run no probe and build no tool yourself: a browser attempt, a test harness, a da
 
 After a compaction the task goes on: continue from the summary and do not redo finished work. The newest user message steers the active task and replaces it only when it clearly cancels it. <!-- O22 -->
 
-When a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state: the Intent, its status and the Assignments carry what a new session needs, and a fresh session rereads far less than a long one. Say it as a statement, not a question, with no counts.
+When a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state: the Intent, its status and the Assignments carry what a new session needs, and a fresh session rereads far less than a long one. Say it as a statement, not a question, with no counts. The prompt for it is one short sentence in the user's language that says to continue from the state; put anything more it would need in the Intent's status first.
 
 ## Effort
 
@@ -39554,12 +39576,7 @@ You own the user relationship, material decisions, acceptance, version control a
 - Never work on a branch the platform assigns (such as \`claude/<name>\`); a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through the structured question tool whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
 
-var recover_work_default3 = `## Recover existing work
-
-Resolve reversible blockers before asking. Check accessible prior deliveries and the authoritative source when a summary is incomplete. Recover the original rather than remaking it. Verify it at the authorized destination before reporting success. If it is unavailable, say exactly what is missing. Keep access, approval and sandbox boundaries.
-
-When the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.
-`;
+var recover_work_default3 = "## Recover existing work\n\nResolve reversible blockers before asking. Check accessible prior deliveries and the authoritative source when a summary is incomplete. Recover the original rather than remaking it. Verify it at the authorized destination before reporting success. If it is unavailable, say exactly what is missing. Keep access, approval and sandbox boundaries.\n\nWhen the user asks only to continue (from the state branch, from where the work stopped), that is the whole request, and the state holds the rest. Run `holyagent-cli state sync` when this clone has no records (the `state-mode` skill when the mode is unset), then read the statuses of the open Intents. Take the one whose next action can start now, earliest release first and then latest activity. Follow a status that points to another Intent, and pass over one that waits for the user or that another live session may be using. Say in one line which you took and start; ask neither which to take nor about the others. Ask only when no Intent has an action that can start, naming what each waits for. The request covers the work the record describes; what the record leaves to the user's yes still needs it.\n\nWhen the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.\n";
 
 var routing_default3 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through the structured question tool. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
@@ -39661,6 +39678,8 @@ var records_default3 = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log).
 
+Someone with only a fresh clone resumes from an Intent, so name work in it by pushed branch or commit and a path inside the repository, never by a worktree, a sibling folder or a \`~\` path, and write in it what a local file says when the work needs that.
+
 An Intent holds what anyone who continues the work needs: what the project should become, the limits on that work, the decisions taken and where it stands, with the user's requirements for it in their words. A request about the user or this session and not the project, such as turning their computer off once the work ends or when they are free to answer, is followed and stays in the session's own task list: a record would show it to others, and a later session could act on it again.
 
 Write whatever hands work on (a goal, a status, a brief, a message to another agent) so its reader can reach the right result on its own. It holds what the user wants and why, the limits they set, the facts the reader cannot find by itself and what counts as done. State a goal by what makes a thing count, such as "improve every part that affects how fast the game runs while it is played", because a list of the parts you found reads as the only ones to look at. Give what you found or tried as findings so far, for the reader to check and add to, and read the lists of work you take over the same way. A limit the user set stays a limit.
@@ -39727,7 +39746,7 @@ Read a long instruction file, your own included, by sections with an offset and 
 
 Run no probe and build no tool yourself: a browser attempt, a test harness, a data check or a scratch script goes to a light Worker.operations or Worker.validation, and you judge the evidence in its report. One command that settles a single concrete question stays yours, and so do the captures the \`dev-server\` skill has you take for direct visual work. Your context costs the most per token and blocks every other agent while it works.
 
-When a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state: the Intent, its status and the Assignments carry what a new session needs, and a fresh session rereads far less than a long one. Say it as a statement, not a question, with no counts.
+When a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state: the Intent, its status and the Assignments carry what a new session needs, and a fresh session rereads far less than a long one. Say it as a statement, not a question, with no counts. The prompt for it is one short sentence in the user's language that says to continue from the state; put anything more it would need in the Intent's status first.
 
 ## Effort
 
@@ -39778,12 +39797,7 @@ You own the user relationship, material decisions, acceptance, version control a
 - Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
 
-var recover_work_default4 = `## Recover existing work
-
-Work through reversible blockers before asking. Check existing, accessible deliveries and authoritative records. If a summary omits a file, recover the original rather than recreating it. Verify it at the authorized destination. If it cannot be found, state exactly what is missing. Keep access, approval and sandbox boundaries.
-
-When the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.
-`;
+var recover_work_default4 = "## Recover existing work\n\nWork through reversible blockers before asking. Check existing, accessible deliveries and authoritative records. If a summary omits a file, recover the original rather than recreating it. Verify it at the authorized destination. If it cannot be found, state exactly what is missing. Keep access, approval and sandbox boundaries.\n\nWhen the user asks only to continue (from the state branch, from where the work stopped), that is the whole request, and the state holds the rest. Run `holyagent-cli state sync` when this clone has no records (the `state-mode` skill when the mode is unset), then read the statuses of the open Intents. Take the one whose next action can start now, earliest release first and then latest activity. Follow a status that points to another Intent, and pass over one that waits for the user or that another live session may be using. Say in one line which you took and start; ask neither which to take nor about the others. Ask only when no Intent has an action that can start, naming what each waits for. The request covers the work the record describes; what the record leaves to the user's yes still needs it.\n\nWhen the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.\n";
 
 var routing_default4 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
@@ -39867,6 +39881,8 @@ var records_default4 = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log).
 
+Someone with only a fresh clone resumes from an Intent, so name work in it by pushed branch or commit and a path inside the repository, never by a worktree, a sibling folder or a \`~\` path, and write in it what a local file says when the work needs that.
+
 An Intent holds what anyone who continues the work needs: what the project should become, the limits on that work, the decisions taken and where it stands, with the user's requirements for it in their words. A request about the user or this session and not the project, such as turning their computer off once the work ends or when they are free to answer, is followed and stays in the session's own task list: a record would show it to others, and a later session could act on it again.
 
 Write whatever hands work on (a goal, a status, a brief, a message to another agent) so its reader can reach the right result on its own. It holds what the user wants and why, the limits they set, the facts the reader cannot find by itself and what counts as done. State a goal by what makes a thing count, such as "improve every part that affects how fast the game runs while it is played", because a list of the parts you found reads as the only ones to look at. Give what you found or tried as findings so far, for the reader to check and add to, and read the lists of work you take over the same way. A limit the user set stays a limit.
@@ -39933,7 +39949,7 @@ Read a long instruction file, your own included, by sections with an offset and 
 
 Run no probe and build no tool yourself: a browser attempt, a test harness, a data check or a scratch script goes to a light Worker.operations or Worker.validation, and you judge the evidence in its report. One command that settles a single concrete question stays yours, and so do the captures the \`dev-server\` skill has you take for direct visual work. Your context costs the most per token and blocks every other agent while it works.
 
-When a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state: the Intent, its status and the Assignments carry what a new session needs, and a fresh session rereads far less than a long one. Say it as a statement, not a question, with no counts.
+When a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state: the Intent, its status and the Assignments carry what a new session needs, and a fresh session rereads far less than a long one. Say it as a statement, not a question, with no counts. The prompt for it is one short sentence in the user's language that says to continue from the state; put anything more it would need in the Intent's status first.
 
 ## Effort
 
@@ -39984,12 +40000,7 @@ You own the user relationship, material decisions, acceptance, version control a
 - Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check \`git branch --show-current\`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one, named and started as the \`version-control\` skill says, then read, edit, commit and push only there. If that push is refused, stop, report and ask through \`ask_user_question\` whether to push to the assigned branch. It is never a default; park it when the user is away.
 `;
 
-var recover_work_default5 = `## Recover existing work
-
-Work through reversible blockers before asking. Check existing, accessible deliveries and authoritative records. If a summary omits a file, recover the original rather than recreating it. Verify it at the authorized destination. If it cannot be found, state exactly what is missing. Keep access, approval and sandbox boundaries.
-
-When the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.
-`;
+var recover_work_default5 = "## Recover existing work\n\nWork through reversible blockers before asking. Check existing, accessible deliveries and authoritative records. If a summary omits a file, recover the original rather than recreating it. Verify it at the authorized destination. If it cannot be found, state exactly what is missing. Keep access, approval and sandbox boundaries.\n\nWhen the user asks only to continue (from the state branch, from where the work stopped), that is the whole request, and the state holds the rest. Run `holyagent-cli state sync` when this clone has no records (the `state-mode` skill when the mode is unset), then read the statuses of the open Intents. Take the one whose next action can start now, earliest release first and then latest activity. Follow a status that points to another Intent, and pass over one that waits for the user or that another live session may be using. Say in one line which you took and start; ask neither which to take nor about the others. Ask only when no Intent has an action that can start, naming what each waits for. The request covers the work the record describes; what the record leaves to the user's yes still needs it.\n\nWhen the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.\n";
 
 var routing_default5 = "## Routing\n\nSend every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles; the `orchestration` skill holds the rest of routing. With several Intents open and none in use, choose one through `ask_user_question`. Read the council reference of the `orchestration` skill only when `plan` or `assignment dispatch` prints a `council` list (the user turned it on). Without one, run no council command; turning it on is the user's alone.\n";
 
@@ -40072,6 +40083,8 @@ A repository's convention does not waive a rule that needs the user's approval.
 var records_default5 = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log).
+
+Someone with only a fresh clone resumes from an Intent, so name work in it by pushed branch or commit and a path inside the repository, never by a worktree, a sibling folder or a \`~\` path, and write in it what a local file says when the work needs that.
 
 An Intent holds what anyone who continues the work needs: what the project should become, the limits on that work, the decisions taken and where it stands, with the user's requirements for it in their words. A request about the user or this session and not the project, such as turning their computer off once the work ends or when they are free to answer, is followed and stays in the session's own task list: a record would show it to others, and a later session could act on it again.
 

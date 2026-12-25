@@ -4,6 +4,7 @@ import { makeContext } from "@holyagent/core"
 import { Effect } from "effect"
 
 import {
+  absentStateNotice,
   CREATE_STATE_MODE_NOTICE,
   remoteStateNotice,
   RESUMED_WITHOUT_INTENT_NOTICE,
@@ -127,6 +128,15 @@ describe("the state branch an earlier session pushed to origin", () => {
     expect(context).toContain(SESSION_STATE_MODE_NOTICE)
     expect(context).toContain(remoteStateNotice(BRANCH))
     expect(context).toContain("In a repository the user controls")
+  })
+
+  test("session start in branch mode names state sync until the clone has fetched the branch", async () => {
+    const fresh = await project()
+    await sh(fresh, ["git", "config", "holyagent.stateMode", "branch"])
+    expect(await started(fresh)).toContain(absentStateNotice(BRANCH))
+    const known = await fetched()
+    await sh(known, ["git", "config", "holyagent.stateMode", "branch"])
+    expect(await started(known)).not.toContain(absentStateNotice(BRANCH))
   })
 
   test("session start leaves it out in local mode, and when the clone knows none", async () => {

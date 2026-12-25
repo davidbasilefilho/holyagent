@@ -1636,6 +1636,10 @@ const ORCHESTRATION_COVERAGE = {
     section: "root/assignments.md",
     phrase: "A section with nothing in it says none",
   },
+  "R-CONTINUE": {
+    section: "root/recover-work.md",
+    phrase: "Take the one whose next action can start now",
+  },
   "R-OPEN-INTENTS": {
     section: "root/recover-work.md",
     phrase: "open Intents not in use by this session",
