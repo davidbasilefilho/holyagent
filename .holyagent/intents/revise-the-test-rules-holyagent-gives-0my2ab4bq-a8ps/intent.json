@@ -8,8 +8,8 @@
     "\"revisar tudo isso no repositório com as políticas novas\""
   ],
   "revision": 1,
-  "state": "Open",
-  "status": "Done: the test rules (#518), the pruning (#519) and the rule that agents run the quick checks before a push without getting in the way of the person at the machine (#520) are merged into dev. Coverage per file and 660 planted faults were compared. Not checked: the new check rule on model families other than the one the root uses. Left: accept the ten pruning Assignments and close.",
+  "state": "Closed",
+  "closeReason": "The test rules, the pruning and the quick-check rule are merged into dev (#518, #519, #520).",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
