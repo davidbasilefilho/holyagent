@@ -85,7 +85,7 @@ The skill covers UX (task flow, friction and steps) as well as UI. Its rules are
 The brief's own words win over this list. Unless the brief asks for it, and without filling a choice the brief leaves open with one of these defaults, avoid:
 
 - identical icon-card grids and hero metric tiles
-- a card-kit page: look-alike rounded panels, one corner radius whatever an element's rank, the same faint shadow on every panel, and gradients as ornament
+- a card-kit page: nearly every part in a rounded panel, bordered or shadowed, one corner radius whatever an element's rank, the same faint shadow on every panel, and gradients as ornament
 - picking out one word or phrase of a headline with italics, bold or another color
 - gradient text and side-stripe borders
 - glass as decoration (preference)

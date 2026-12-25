@@ -128,6 +128,8 @@ describe.skipIf(!browserAvailable)("the capture script of the web design skill",
     const shown = (name: string) =>
       lines.find((line) => line.includes(`${name}.png shows `))?.split(" shows ")[1]
     expect(shown("plain")).toBe("375, 768, 1280")
+    // Its two lines sit at the top, and the rest of the view shows only the page.
+    expect(lines.filter((line) => line.includes("is bare")).join()).toContain("plain")
     // Its text keeps its size and it reads the same late in the day, so neither is shown again.
     const night = new Date().getHours() < 6 ? "late" : "night"
     expect(shown("plain-more")).toBe(

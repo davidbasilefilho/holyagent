@@ -55,7 +55,8 @@ Rules for the UI and UX of phone and tablet apps, judged on what renders. The sk
 
 Unless the brief asks for it, avoid:
 
-- a card around every row, and a FAB for a minor action (preference)
+- a card around every row, setting or empty view
+- a FAB for a minor action (preference)
 - chips used as buttons
 - a "Materialized" screen of radii and pastels (preference)
 - iOS navigation patterns on Android, or Material navigation on iOS

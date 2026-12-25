@@ -107,6 +107,7 @@ const inspect = (phone) => {
     return ground !== style.backgroundColor
   }
   const boxes = []
+  const content = []
   const least = phone ? 44 : 24
   const wide = new Map()
   const under = new Map()
@@ -116,6 +117,10 @@ const inspect = (phone) => {
     if (box.width <= 1 || box.height <= 1 || !seen(element)) continue
     const style = getComputedStyle(element)
     if (boxed(element, box, style)) boxes.push(element)
+    // What a person reads or uses: the words, the controls and the pictures.
+    const words = [...element.childNodes].some((node) => node.nodeType === 3 && node.data.trim())
+    if (words || element.matches("input, select, textarea, button, img, video, canvas, svg"))
+      content.push([box.top, box.bottom])
     const over = element.scrollWidth - element.clientWidth
     // Up to three pixels are a border or a rounded size, which nobody sees.
     if (over > 3 && element.clientWidth > 0 && style.display !== "inline") {
@@ -152,6 +157,17 @@ const inspect = (phone) => {
       const empty = (box.bottom - Math.min(box.bottom, Math.max(box.top, ...ends))) / box.height
       if (empty > 0.4) add(`about the lower ${Math.round(empty * 10) * 10}% is empty`, element)
     }
+  }
+  // A page that fits its view and leaves a wide band of it bare looks unfinished.
+  if (!scrolls) {
+    let band = [0, 0]
+    let end = 0
+    for (const [top, bottom] of [...content.toSorted(([a], [b]) => a - b), [innerHeight]]) {
+      if (top - end > band[1] - band[0]) band = [end, top]
+      end = Math.max(end, bottom ?? end)
+    }
+    const share = (band[1] - band[0]) / innerHeight
+    if (share > 0.4) lines.push(`${Math.round(share * 10) * 10}% of the view's height is bare`)
   }
   if (boxes.length >= 4) {
     const inside = boxes.filter((box) =>
