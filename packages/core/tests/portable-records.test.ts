@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import type { Context } from "../src/api/context.ts"
-import { homeAsTilde, homeSwapper } from "../src/domain/portable-text.ts"
+import { homeSwapper, recordSwapper } from "../src/domain/portable-text.ts"
 import { assignment, intent } from "../src/index.ts"
 
 describe("the home directory is written as ~ in the free text of a record", () => {
@@ -23,26 +23,67 @@ describe("the home directory is written as ~ in the free text of a record", () =
     expect(win(String.raw`C:\Users\ada\x`)).toBe(String.raw`~\x`)
     expect(win("c:/users/ada/x")).toBe("~/x")
   })
+})
 
-  test("leaves a value alone when there is no usable home, and maps nested strings otherwise", () => {
-    expect(homeAsTilde("see /home/ada/x", { HOME: "/" })).toBe("see /home/ada/x")
-    expect(homeAsTilde({ a: ["/home/ada/x", 1], b: undefined }, { HOME: "/home/ada" })).toEqual({
-      a: ["~/x", 1],
-      b: undefined,
-    })
+describe("a path inside the repository is written relative to it", () => {
+  const swap = recordSwapper({ HOME: "/home/ada" }, "/home/ada/app")
+
+  test.each([
+    ["see /home/ada/app/src/a.ts and ~/app/b.ts", "see src/a.ts and b.ts"],
+    ["the sibling /home/ada/app-old/a.ts", "the sibling ~/app-old/a.ts"],
+    ["run in /home/ada/app.", "run in ~/app."],
+    ["/mnt/home/ada/app/a.ts", "/mnt/home/ada/app/a.ts"],
+  ])("%s", (text, written) => {
+    expect(swap(text)).toBe(written)
+  })
+
+  test("a root outside the home and a Windows root are taken too, the home as root is not", () => {
+    expect(recordSwapper({}, "/srv/app")("/srv/app/a.ts")).toBe("a.ts")
+    expect(recordSwapper({}, "C:/dev/app")(String.raw`c:\dev\app\src\a.ts`)).toBe(
+      String.raw`src\a.ts`,
+    )
+    expect(recordSwapper({ HOME: "/home/ada" }, "/home/ada")("/home/ada/x")).toBe("~/x")
+  })
+
+  test("an Intent stores no path of this machine", async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "holyagent-core-portable-intent-")))
+    const ctx: Context = {
+      cwd: root,
+      env: { HOME: "/home/ada" },
+      host: "claude",
+      execution: { host: "claude", workflowsAvailable: false },
+      authorize: () => true,
+    }
+    await Effect.runPromise(intent.create(ctx, { objective: `Fix ${root}/src/a.ts` }))
+    const updated = await Effect.runPromise(
+      intent.update(ctx, {
+        status: `next: ${root}/src/b.ts, notes in /home/ada/notes.md`,
+        editRequirements: { add: [`read ${root}/old.md`] },
+      }),
+    )
+    expect(updated.objective).toBe("Fix src/a.ts")
+    expect(updated.status).toBe("next: src/b.ts, notes in ~/notes.md")
+    expect(updated.requirements).toEqual(["read old.md"])
+    await rm(root, { recursive: true, force: true, maxRetries: 5 })
   })
 })
 
 describe("a criterion or evidence label that names the home directory is still accepted", () => {
   let home: string
+  let project: string
 
   beforeEach(async () => {
     home = await realpath(await mkdtemp(join(tmpdir(), "holyagent-core-portable-")))
+    project = await realpath(await mkdtemp(join(tmpdir(), "holyagent-core-portable-project-")))
   })
-  afterEach(() => rm(home, { recursive: true, force: true, maxRetries: 5 }))
+  afterEach(() =>
+    Promise.all(
+      [home, project].map((path) => rm(path, { recursive: true, force: true, maxRetries: 5 })),
+    ),
+  )
 
   const context = (): Context => ({
-    cwd: home,
+    cwd: project,
     env: { HOME: home },
     host: "claude",
     execution: { host: "claude", workflowsAvailable: false },

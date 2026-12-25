@@ -431,7 +431,9 @@ The root creates an Intent before the first commit, push, pull request or deploy
 
 A project that chose nothing behaves as `local`: nothing is created or pushed, even when a `holyagent/state` branch exists. The root asks you once, before the first Intent, whether you want the `holyagent/state` branch, a branch with another name, or no separate branch. It recommends one when [there is a signal](../reference/decisions.md), such as your own words, a repository you do not control, a state branch already on the remote, records already tracked, or a habit of independent pull requests.
 
-In `branch` and `work` mode the records travel with the repository and may be public. Agents are told to write about the task only: paths relative to the repository, no home folders, and no hardware, software or personal details unless the task needs them. The CLI writes your home folder as `~` in reports, evidence and rationales.
+In `branch` and `work` mode the records travel with the repository and may be public. Agents are told to write about the task only: paths relative to the repository, no home folders, and no hardware, software or personal details unless the task needs them. The CLI helps: in Intents, reports, evidence and rationales it writes a path inside the repository relative to it, and your home folder as `~`.
+
+To carry work on in a new session, on any machine, say only that: "continue from the state branch". The records hold what is next, so the agent brings them in, takes the open Intent whose next action can start, and tells you which.
 
 ### Where the choice is saved
 

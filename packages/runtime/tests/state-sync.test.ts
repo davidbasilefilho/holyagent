@@ -167,6 +167,20 @@ exit $code
     expect((await listedIntents(second)).map((row) => row.id)).toEqual([intent])
   })
 
+  test("a clone of one branch, as a cloud session makes, takes the state branch and pushes to it", async () => {
+    const remote = await bareRemote()
+    const first = await firstClone(remote)
+    const id = await createIntent(first, "Ship it")
+    await sync(first)
+    const dir = await scratch("holyagent-single-")
+    await sh(dir, ["git", "clone", "-q", "--single-branch", "--branch", "main", remote, "."])
+    await sh(dir, ["git", "config", "holyagent.stateMode", "branch"])
+    expect(toon(await sync(dir)).how).toBe("checkout")
+    expect((await listedIntents(dir)).map((intent) => intent.id)).toEqual([id])
+    toon(await holy(dir, ["intent", "update", id], { status: "Next: open the PR" }))
+    expect(toon(await sync(dir)).pushed).toBe(1)
+  })
+
   test("brings in the commits another clone pushed, by fast-forward", async () => {
     const remote = await bareRemote()
     const first = await firstClone(remote)

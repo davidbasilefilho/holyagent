@@ -1704,15 +1704,18 @@ var homeSwapper = (env) => {
   const pattern = new RegExp(`${BEFORE}(?:${unique.map(escapeRegExp).join("|")})${AFTER}`, flags);
   return (text) => text.replace(pattern, "~");
 };
-var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
-var homeAsTildeIn = (input, keys, env) => {
-  const swap = homeSwapper(env);
-  const out = { ...input };
-  for (const key of keys)
-    if (out[key] !== undefined)
-      out[key] = mapStrings(out[key], swap);
-  return out;
+var recordSwapper = (env, root) => {
+  const home = homeSwapper(env);
+  const found = usableHome(root);
+  if (found === undefined || home(found) === "~")
+    return home;
+  const roots = [...new Set([found, home(found)])].map((path) => path.split(/[\\/]/).map(escapeRegExp).join(String.raw`[\\/]`));
+  const flags = /^[A-Za-z]:/.test(found) ? "gi" : "g";
+  const inside = new RegExp(String.raw`${BEFORE}(?:${roots.join("|")})[\\/]+(?=[\w.@-])`, flags);
+  return (text) => home(text.replace(inside, ""));
 };
+var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
+var asRecordText = (value, env, root) => mapStrings(value, recordSwapper(env, root));
 
 import { readdirSync, readFileSync, unlinkSync, watch } from "fs";
 import {
@@ -3603,7 +3606,7 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
   if (!local && !remote && !options.online)
     return { kind: "absent" };
   const start = local || remote ? undefined : yield* baseStart(top, env);
-  const target = local ? [path, branch] : remote ? ["--track", "-b", branch, path, `origin/${branch}`] : start === undefined ? undefined : ["--no-track", "-b", branch, path, start];
+  const target = local ? [path, branch] : remote ? ["--no-track", "-b", branch, path, `origin/${branch}`] : start === undefined ? undefined : ["--no-track", "-b", branch, path, start];
   if (target === undefined)
     return { kind: "deferred" };
   yield* beginMigrationSweep(common, branch, authorize);
@@ -3615,6 +3618,10 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
   yield* io(path, () => mkdir5(dirname5(path), { recursive: true }));
   yield* authorize;
   yield* gitText(top, env, [...add, ...target]);
+  if (!local && remote) {
+    yield* gitText(top, env, ["config", `branch.${branch}.remote`, "origin"]);
+    yield* gitText(top, env, ["config", `branch.${branch}.merge`, `refs/heads/${branch}`]);
+  }
   yield* uninterruptible(io(ready, () => mkdir5(dirname5(ready), { recursive: true }).then(() => writeFile3(ready, ""))));
   return { kind: "ready", path, created: true };
 }), patience, authorize);
@@ -6591,7 +6598,7 @@ var agentsReport = (context, id, required) => withState(context, "assignment.sho
   return yield* refuse(returned.missing === "unfinished" ? `agent ${agentId} has returned no final report yet` : `agent ${agentId} has no readable transcript here (a workflow's agent has none)`);
 }));
 var close = (context, input) => gen(function* () {
-  const request = yield* decode(schemas.close, homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env));
+  const request = yield* decode(schemas.close, input);
   if (request.report !== undefined && request.reportJson !== undefined)
     return yield* new InvalidDraft({ message: "Provide report or reportJson, not both" });
   if (request.fromAgent === true && (request.report !== undefined || request.reportJson !== undefined))
@@ -6603,40 +6610,47 @@ var close = (context, input) => gen(function* () {
     return yield* new InvalidDraft({
       message: `--accept needs a report with status done, but the report says ${request.reportJson?.status ?? request.outcome}`
     });
-  const report = request.reportJson === undefined ? request.report ?? (fromAgent === undefined ? "" : homeAsTildeIn({ report: fromAgent }, ["report"], context.env).report) : renderJsonReport(request.reportJson);
+  const report = request.reportJson === undefined ? request.report ?? fromAgent ?? "" : renderJsonReport(request.reportJson);
   if (request.outcome === "success" && report.trim() === "")
     return yield* new InvalidDraft({ message: "Successful work needs a report" });
   const outcome = request.outcome === "success" ? "Succeeded" : request.outcome === "interrupted" || request.outcome === "stopped" ? "Cancelled" : "Failed";
   const result = outcome === "Succeeded" ? report : report.trim() === "" ? request.outcome : `${request.outcome}: ${report}`;
   const at = yield* now;
-  return yield* withState(context, "assignment.close", "ifPresent", ({ update }) => update((snapshot) => gen(function* () {
-    const found = yield* findAssignment(snapshot.project, request.id);
-    const acceptance = request.accept === undefined ? undefined : yield* acceptanceFrom(found, result, request.accept, false, yield* servedGoal(snapshot.project, found), homeSwapper(context.env));
-    const usage = yield* spentBy(context, found);
-    return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
-      outcome,
-      result,
-      ...acceptance === undefined ? {} : { accept: acceptance },
-      ...usage === undefined ? {} : { usage }
-    }, at);
-  })).pipe(map3(({ assignment }) => assignment)));
+  return yield* withState(context, "assignment.close", "ifPresent", ({ root, update }) => {
+    const portable = recordSwapper(context.env, root);
+    return update((snapshot) => gen(function* () {
+      const found = yield* findAssignment(snapshot.project, request.id);
+      const acceptance = request.accept === undefined ? undefined : yield* acceptanceFrom(found, portable(result), portable(request.accept), false, yield* servedGoal(snapshot.project, found), portable);
+      const usage = yield* spentBy(context, found);
+      return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
+        outcome,
+        result: portable(result),
+        ...acceptance === undefined ? {} : { accept: acceptance },
+        ...usage === undefined ? {} : { usage }
+      }, at);
+    })).pipe(map3(({ assignment }) => assignment));
+  });
 });
 var accept = (context, input) => gen(function* () {
-  const request = yield* decode(schemas.accept, homeAsTildeIn(input, ["rationale", "report"], context.env));
+  const request = yield* decode(schemas.accept, input);
   const at = yield* now;
-  return yield* withState(context, "assignment.accept", "ifPresent", ({ update }) => update((snapshot) => gen(function* () {
-    const found = yield* findAssignment(snapshot.project, request.id);
-    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false, yield* servedGoal(snapshot.project, found), homeSwapper(context.env));
-    if (request.report === undefined)
-      return yield* accept2(snapshot.project, request.id, acceptance);
-    const usage = yield* spentBy(context, found);
-    return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
-      outcome: "Succeeded",
-      result: request.report,
-      accept: acceptance,
-      ...usage === undefined ? {} : { usage }
-    }, at);
-  })).pipe(map3(({ assignment }) => assignment)));
+  return yield* withState(context, "assignment.accept", "ifPresent", ({ root, update }) => {
+    const portable = recordSwapper(context.env, root);
+    const report = request.report === undefined ? undefined : portable(request.report);
+    return update((snapshot) => gen(function* () {
+      const found = yield* findAssignment(snapshot.project, request.id);
+      const acceptance = yield* acceptanceFrom(found, report ?? found.result ?? "", portable(request.rationale), request.carryForward ?? false, yield* servedGoal(snapshot.project, found), portable);
+      if (report === undefined)
+        return yield* accept2(snapshot.project, request.id, acceptance);
+      const usage = yield* spentBy(context, found);
+      return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
+        outcome: "Succeeded",
+        result: report,
+        accept: acceptance,
+        ...usage === undefined ? {} : { usage }
+      }, at);
+    })).pipe(map3(({ assignment }) => assignment));
+  });
 });
 var show = (context, input) => gen(function* () {
   const request = yield* decode(schemas.show, input);
@@ -6740,7 +6754,7 @@ var create2 = (context, input) => gen(function* () {
   return yield* withState(context, "intent.create", "create", ({ root, update }) => gen(function* () {
     if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
       return yield* new ShipRequired({ action: "create" });
-    return yield* update(({ project }) => createIntent(project, { ...draft, id, now: at }).pipe(map3((change) => ({ ...change, activeIntent: id })))).pipe(map3(({ intent }) => intent));
+    return yield* update(({ project }) => createIntent(project, { ...asRecordText(draft, context.env, root), id, now: at }).pipe(map3((change) => ({ ...change, activeIntent: id })))).pipe(map3(({ intent }) => intent));
   }));
 });
 var show2 = (context, input) => gen(function* () {
@@ -6765,15 +6779,29 @@ var list2 = (context, input) => gen(function* () {
 var named = (snapshot, id) => gen(function* () {
   return id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
 });
+var editsAsRecordText = ({ editRequirements, editAssumptions }, env, root) => {
+  const edit = (given) => ({
+    ...asRecordText(given, env, root),
+    ...given.remove === undefined ? {} : { remove: given.remove }
+  });
+  return {
+    ...editRequirements === undefined ? {} : { editRequirements: edit(editRequirements) },
+    ...editAssumptions === undefined ? {} : { editAssumptions: edit(editAssumptions) }
+  };
+};
 var update2 = (context, input) => gen(function* () {
   const { id, ...request } = yield* decode(schemas2.update, input);
   return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) => gen(function* () {
     if (request.ship === null && (yield* requiresShip(context.env, root)))
       return yield* new ShipRequired({ action: "clear" });
+    const written = {
+      ...asRecordText(request, context.env, root),
+      ...editsAsRecordText(request, context.env, root)
+    };
     return yield* apply((snapshot) => gen(function* () {
       const current = yield* named(snapshot, id);
       return yield* updateIntent(snapshot.project, current.id, {
-        ...request,
+        ...written,
         material: request.material ?? false
       });
     })).pipe(map3(({ intent }) => intent));
@@ -6782,9 +6810,9 @@ var update2 = (context, input) => gen(function* () {
 var baseline = (context, input) => gen(function* () {
   const { id, ...request } = yield* decode(schemas2.baseline, input);
   const at = yield* now2;
-  return yield* withState(context, "intent.baseline", "ifPresent", ({ update: apply }) => apply((snapshot) => gen(function* () {
+  return yield* withState(context, "intent.baseline", "ifPresent", ({ root, update: apply }) => apply((snapshot) => gen(function* () {
     const current = yield* named(snapshot, id);
-    return yield* recordBaseline(snapshot.project, current.id, request, at);
+    return yield* recordBaseline(snapshot.project, current.id, asRecordText(request, context.env, root), at);
   })).pipe(map3(({ intent }) => intent)));
 });
 var close2 = (context, input) => gen(function* () {
@@ -6792,7 +6820,7 @@ var close2 = (context, input) => gen(function* () {
   const at = yield* now2;
   return yield* withState(context, "intent.close", "ifPresent", ({ root, directory, update: apply }) => gen(function* () {
     const unremoved = [];
-    const change = yield* apply((snapshot) => resolveIntent(snapshot).pipe(flatMap((current) => closeIntent(snapshot.project, snapshot.specialists, current.id, request, at).pipe(map3((closed) => ({
+    const change = yield* apply((snapshot) => resolveIntent(snapshot).pipe(flatMap((current) => closeIntent(snapshot.project, snapshot.specialists, current.id, asRecordText(request, context.env, root), at).pipe(map3((closed) => ({
       ...closed,
       owned: snapshot.project.assignments.filter((row) => row.intentId === current.id).map((row) => row.id)
     }))))), (closed) => forEach(closed.owned, (id) => forEach(["briefs", "reports"], (kind) => artifactFile(context, root, directory, kind, id).pipe(flatMap((path) => io(path, () => rm11(path, { force: true })).pipe(catch_((error) => sync3(() => {
@@ -10548,7 +10576,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./zhrzxsk6.js"));
+var setupCommands = () => promise(() => import("./8d7mydqz.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
