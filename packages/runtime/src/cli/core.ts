@@ -17,6 +17,7 @@ import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
 import { InvalidDraft } from "@holyagent/core/domain/errors.ts"
 import type { AgentHost } from "@holyagent/core/domain/host.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
+import { problemsOf } from "@holyagent/core/domain/input.ts"
 import { AgentKind, LaunchEffort } from "@holyagent/core/domain/route.ts"
 import { usageView } from "@holyagent/core/domain/usage.ts"
 import { detectForm } from "@holyagent/core/setup/form.ts"
@@ -284,11 +285,11 @@ export const coreCommand = (name: string) => (call: Call) =>
             typeof item === "object" && item !== null && "id" in item
               ? assignment.schemas.dispatch.members[0]
               : assignment.schemas.dispatch.members[1],
-            { onExcessProperty: "error" },
+            { onExcessProperty: "error", errors: "all" },
           )(item).pipe(
             Effect.mapError(
               (error) =>
-                new InvalidDraft({ message: `Dispatch item ${index + 1}: ${error.message}` }),
+                new InvalidDraft({ message: `Dispatch item ${index + 1}: ${problemsOf(error)}` }),
             ),
           ),
         )

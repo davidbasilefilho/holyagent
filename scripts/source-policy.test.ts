@@ -195,7 +195,7 @@ const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
   "packages/core/tests/hillclimb.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/tests/host-application.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/tests/host-node-fixture.mjs": { count: 1, reason: NODE_ONLY },
-  "packages/core/tests/lease.test.ts": { count: 3, reason: HANDLE },
+  "packages/core/tests/lease.test.ts": { count: 1, reason: HANDLE },
   "packages/core/tests/migration-files.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/tests/migration-index.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/tests/migration-journal.test.ts": { count: 1, reason: ONE_SHOT },

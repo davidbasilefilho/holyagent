@@ -80,6 +80,8 @@ export const spawn = (
      * result says `truncated`.
      */
     readonly maxOutputBytes?: number
+    /** Runs with the id of the process as soon as it has started. */
+    readonly onStart?: (pid: number) => void
   },
 ) =>
   Effect.callback<{
@@ -97,6 +99,7 @@ export const spawn = (
       stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"],
       windowsHide: true,
     })
+    if (child.pid !== undefined) options.onStart?.(child.pid)
     const limit = options.maxOutputBytes ?? Number.POSITIVE_INFINITY
     let truncated = false
     // The stream is always drained, or a chatty program would block on a full pipe.

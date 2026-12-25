@@ -6915,6 +6915,8 @@ var spawn = (program, args, options) => callback2((resume) => {
     stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"],
     windowsHide: true
   });
+  if (child.pid !== undefined)
+    options.onStart?.(child.pid);
   const limit = options.maxOutputBytes ?? Number.POSITIVE_INFINITY;
   let truncated = false;
   const keep = (chunks) => {

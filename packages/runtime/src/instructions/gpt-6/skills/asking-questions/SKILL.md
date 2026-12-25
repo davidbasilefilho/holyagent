@@ -23,7 +23,6 @@ These common questions fail the test, so act instead, each settled by the source
 
 - whether or how to merge (follow the authorization and readiness rules in Version control, a standing merge authorization included for every later PR of the same delivery);
 - whether to open the follow-up PR your own delivery requires, or to fix a bug or warning you met (Task list and messages);
-- whether to delete branches (kept unless the user asks);
 - permission to push the reviewed branches and open their PRs (the version control rules);
 - permission already given for the requested action (User messages);
 - confirmation of a plan the user did not ask for;

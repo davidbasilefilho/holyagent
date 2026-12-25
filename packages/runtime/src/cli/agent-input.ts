@@ -1,12 +1,13 @@
 import { assignment, intent } from "@holyagent/core"
-import { CriterionInput, IMMUTABLE_ASSIGNMENT_FIELDS } from "@holyagent/core/domain/assignment.ts"
+import { Dimension, IMMUTABLE_ASSIGNMENT_FIELDS } from "@holyagent/core/domain/assignment.ts"
 import { CouncilStep } from "@holyagent/core/domain/council.ts"
 import { AssignmentId, IntentId } from "@holyagent/core/domain/ids.ts"
+import { problemsOf } from "@holyagent/core/domain/input.ts"
 import { IMMUTABLE_INTENT_FIELDS } from "@holyagent/core/domain/intent.ts"
 import { Text } from "@holyagent/core/domain/primitives.ts"
 import { Effect, Schema } from "effect"
 
-import { type FlagArgs, type FlagShape, readFlags } from "./args.ts"
+import { type FlagArgs, type FlagShape, readFlags, scanFlags } from "./args.ts"
 import { COUNCIL_FLAG_NOTES, COUNCIL_STEP_FLAGS } from "./council-step.ts"
 import { Usage } from "./errors.ts"
 import { readOutcome, readRoleTask } from "./synonyms.ts"
@@ -148,8 +149,8 @@ const readAgentFlags = (
 ) => readFlags(argv, flags, usage).pipe(Effect.mapError((error) => invalid(usage, error.message)))
 
 const decode = <S extends Schema.Decoder<unknown>>(schema: S, input: unknown, usage: string) =>
-  Schema.decodeUnknownEffect(schema, { onExcessProperty: "error" })(input).pipe(
-    Effect.mapError((error) => invalid(usage, error.message)),
+  Schema.decodeUnknownEffect(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(
+    Effect.mapError((error) => invalid(usage, problemsOf(error))),
   )
 
 const withoutPositionals = (args: FlagArgs, usage: string) =>
@@ -429,36 +430,43 @@ const draftFlags = {
   "intent-revision": one,
 }
 
-const decodeCriterion = (raw: string, usage: string) => {
+const CRITERION_SHAPE = `<blocking|advisory>:<dimension>:<text>, for example "blocking:behavior:Reject malformed input" (dimensions: ${Dimension.literals.join(", ")})`
+
+/** A `--criterion` value as the fields of a criterion, or undefined when it lacks one of the parts. */
+const criterionOf = (raw: string) => {
   const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw)
   return parts === null
-    ? Effect.fail(
-        invalid(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text"),
-      )
-    : decode(
-        CriterionInput,
-        { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] },
-        usage,
-      )
+    ? undefined
+    : { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] }
+}
+
+/** Stands in for a missing required value, so that the rest of the draft is still checked. */
+const STAND_IN = {
+  roleTask: "Worker.implementation",
+  objective: "missing",
+  criterion: { blocking: true, dimension: "behavior", text: "missing" },
 }
 
 const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: string) =>
   Effect.gen(function* () {
     const dispatching = command === "assignment dispatch"
-    const args = yield* readAgentFlags(
-      argv,
-      {
-        ...draftFlags,
-        ...(dispatching ? { id: many, file: one, "work-tree": one } : { "id-only": toggle }),
-      },
-      usage,
-    )
-    yield* withoutPositionals(args, usage)
+    const { problems: misread, ...args } = scanFlags(argv, {
+      ...draftFlags,
+      ...(dispatching ? { id: many, file: one, "work-tree": one } : { "id-only": toggle }),
+    })
+    // Every problem of a draft is told in one refusal, so it takes one correction and not one each.
+    const problems = [
+      ...misread,
+      ...(args.positionals.length === 0
+        ? []
+        : ["Unexpected positional arguments. Pass values with named flags."]),
+    ]
     const ids = args.values["id"]
     const file = value(args, "file")
     const workTree = value(args, "work-tree")
     const withTree = (input: object) => (workTree === undefined ? input : { ...input, workTree })
     if (ids !== undefined || file !== undefined) {
+      if (problems.length > 0) return yield* invalid(usage, problems.join("; "))
       const named = file === undefined ? "id" : "file"
       const others = Object.keys(args.values).filter(
         (name) => name !== "work-tree" && name !== named,
@@ -493,12 +501,15 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
     const objective = value(args, "objective")
     const role = value(args, "role")
     const givenCriteria = args.values["criterion"]
-    if (roleTask === undefined) return yield* invalid(usage, "Missing --role-task")
-    if (objective === undefined) return yield* invalid(usage, "Missing --objective")
-    if (givenCriteria === undefined) return yield* invalid(usage, "Missing --criterion")
-    const criteria = yield* Effect.forEach(givenCriteria, (criterion) =>
-      decodeCriterion(criterion, usage),
-    )
+    if (roleTask === undefined) problems.push("Missing --role-task")
+    if (objective === undefined) problems.push("Missing --objective")
+    if (givenCriteria === undefined) problems.push(`Missing --criterion ${CRITERION_SHAPE}`)
+    const criteria = (givenCriteria ?? []).map((given) => {
+      const criterion = criterionOf(given)
+      if (criterion === undefined)
+        problems.push(`--criterion "${given}" expects ${CRITERION_SHAPE}`)
+      return criterion ?? STAND_IN.criterion
+    })
     const operationalPaths = args.values["operational-path"]
     const followUpOf = value(args, "follow-up-of")
     const intentId = value(args, "intent-id")
@@ -507,18 +518,18 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       revision !== undefined &&
       (!/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision)))
     )
-      return yield* invalid(usage, "--intent-revision expects a positive safe integer")
+      problems.push("--intent-revision expects a positive safe integer")
     const list = (flag: string) => args.values[flag] ?? []
     const serves = (args.values["serves"] ?? []).flatMap((given) =>
       given.split(",").map((part) => part.trim()),
     )
     if (serves.some((part) => part === ""))
-      return yield* invalid(usage, "--serves expects criterion ids such as c1,c3")
+      problems.push("--serves expects criterion ids such as c1,c3")
     const draft = {
-      roleTask,
+      roleTask: roleTask ?? STAND_IN.roleTask,
       ...(role === undefined ? {} : { role }),
-      objective,
-      criteria,
+      objective: objective ?? STAND_IN.objective,
+      criteria: givenCriteria === undefined ? [STAND_IN.criterion] : criteria,
       scope: list("scope"),
       constraints: list("constraint"),
       evidence: list("evidence"),
@@ -539,10 +550,14 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       ...(revision === undefined ? {} : { intentRevision: Number(revision) }),
       ...(args.switches.has("screen") ? { screen: true } : {}),
     }
-    const hint = readRoleTask(roleTask)?.hint
+    const input = yield* decode(assignment.schemas.create, draft, usage).pipe(
+      Effect.mapError((error) => invalid(usage, [...problems, error.message].join("; "))),
+    )
+    if (problems.length > 0) return yield* invalid(usage, problems.join("; "))
+    const hint = roleTask === undefined ? undefined : readRoleTask(roleTask)?.hint
     return {
       argv: args.switches.has("id-only") ? ["--id-only"] : [],
-      input: withTree(yield* decode(assignment.schemas.create, draft, usage)),
+      input: withTree(input),
       ...(hint === undefined ? {} : { hints: [hint] }),
     }
   })
@@ -569,19 +584,10 @@ const EDIT_LISTS: ReadonlyArray<{
 ]
 
 const decodeCriterionFlag = (raw: string) => {
-  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw)
-  return parts === null
-    ? Effect.fail(
-        invalid(
-          "assignment update",
-          "a criterion item expects blocking:dimension:text or advisory:dimension:text",
-        ),
-      )
-    : Effect.succeed({
-        blocking: parts[1]?.toLowerCase() === "blocking",
-        dimension: parts[2],
-        text: parts[3],
-      })
+  const criterion = criterionOf(raw)
+  return criterion === undefined
+    ? Effect.fail(invalid("assignment update", `a criterion item expects ${CRITERION_SHAPE}`))
+    : Effect.succeed(criterion)
 }
 
 const assignmentUpdateInput = (argv: ReadonlyArray<string>, usage: string) =>

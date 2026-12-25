@@ -6,7 +6,7 @@ HolyAgent does this with three commands and a Git hook:
 
 ```sh
 holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>
-holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]
+holyagent-cli vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>]
 holyagent-cli vcs identity --name <name> --email <email>
 ```
 
@@ -23,7 +23,7 @@ In Claude Code the root always commits with `vcs commit`. Other tools use plain 
 
 ## What `vcs pr` does
 
-It opens a pull request from the current branch, ready for review, or updates one with `--update <n>`. It uses the REST API through `gh`. The body comes from a file inside the project that Git does not ignore, at most 256 KiB and never under `.git`.
+It opens a pull request from the current branch, ready for review, or updates one with `--update <n>`. It uses the REST API through `gh`. `--body` takes the text itself. `--body-file` reads it from a file inside the project that Git does not ignore, at most 256 KiB and never under `.git`.
 
 ## What is removed and what is refused
 

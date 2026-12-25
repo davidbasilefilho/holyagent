@@ -1,4 +1,5 @@
 import { InvalidDraft } from "@holyagent/core/domain/errors.ts"
+import { problemsOf } from "@holyagent/core/domain/input.ts"
 import { Clock, Effect, Schema } from "effect"
 
 import { Usage } from "./errors.ts"
@@ -23,7 +24,7 @@ const compact = (message: string): string =>
   })
 
 const invalidInput = (source: string, error: { readonly message: string }) =>
-  new InvalidDraft({ message: compact(`${source}: ${error.message}`) })
+  new InvalidDraft({ message: compact(`${source}: ${problemsOf(error)}`) })
 
 /** Strictly decodes values collected from the typed agent flags. */
 export const decodeInputValueBy = <S extends Schema.Decoder<unknown>>(
@@ -31,7 +32,7 @@ export const decodeInputValueBy = <S extends Schema.Decoder<unknown>>(
   pick: (raw: unknown) => S,
   source: string,
 ) =>
-  Schema.decodeUnknownEffect(pick(raw), { onExcessProperty: "error" })(raw).pipe(
+  Schema.decodeUnknownEffect(pick(raw), { onExcessProperty: "error", errors: "all" })(raw).pipe(
     Effect.mapError((error) => invalidInput(source, error)),
   )
 

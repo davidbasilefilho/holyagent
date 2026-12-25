@@ -5,7 +5,7 @@ import {
   firstNonEmpty2,
   homeDirectory,
   Shell
-} from "./xr7k00xh.js";
+} from "./w7d568zd.js";
 import {
   INTEGRATIONS2
 } from "./pqn7tksk.js";
@@ -17,14 +17,14 @@ import {
 import {
   loadConfig,
   hint
-} from "./vj543jfn.js";
+} from "./2fn3cdhp.js";
 import {
   projectRoots
-} from "./p491z7qy.js";
+} from "./pv1hbt1k.js";
 import {
   PROVIDERS2,
   providerProfile
-} from "./42qrea2a.js";
+} from "./q50j22vh.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,

@@ -9,10 +9,10 @@ import {
   spawnProcess,
   spawnProcessSync,
   mainScript
-} from "./s622grdw.js";
+} from "./k5yc2nt7.js";
 import {
   homeDirectory
-} from "./xr7k00xh.js";
+} from "./w7d568zd.js";
 import {
   writeFileAtomic
 } from "./y72j2gte.js";
@@ -38,7 +38,7 @@ import {
   bunRuns,
   registrationFailure,
   optedOut
-} from "./hp7w9nrq.js";
+} from "./b1phcg14.js";
 import {
   telemetryAutosyncAny2,
   telemetrySyncInterval2

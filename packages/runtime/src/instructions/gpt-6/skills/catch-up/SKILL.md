@@ -33,7 +33,7 @@ The work no longer matters. The result is that what the task itself created is g
 
 1. Close each listed pull request that is still open and that the task opened, with a comment saying why and without `--delete-branch` (`gh pr close <number> --comment "<reason and evidence>"`). A pull request the task only took over from someone else belongs to its author: leave it open.
 2. Remove each recorded worktree that holds no uncommitted change (`git worktree list`, then `git worktree remove <path>`); report one with changes and leave it.
-3. Delete a branch only when the user asked for it, local or remote, as your root rules keep every branch otherwise; the final report does not offer to delete them.
+3. Delete a branch only when the user asked for it, local or remote. Where the work left branches that are worth removing, suggest it with the reason and the risk, as your root rules say, and remove them only on a yes.
 4. Settle the Intent with `holyagent-cli intent close --reason "<why it was dropped, with the evidence>"`, adding `--cancel "<reason>"` when Assignments are still open.
 
 ## Continue

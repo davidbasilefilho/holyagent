@@ -8,23 +8,23 @@ import {
   COMPACTION_KEYS,
   compactionAnswered,
   missingSettingKeys
-} from "./vj543jfn.js";
+} from "./2fn3cdhp.js";
 import {
   homeDirectory,
   userFiles,
   findCommand,
   Shell
-} from "./xr7k00xh.js";
+} from "./w7d568zd.js";
 import {
   managedCtx7Bin,
   integrationEnabled
-} from "./ahfjzx5q.js";
+} from "./nhcvvgsx.js";
 import {
   projectSettingsFiles
-} from "./p491z7qy.js";
+} from "./pv1hbt1k.js";
 import {
   mainScript
-} from "./s622grdw.js";
+} from "./k5yc2nt7.js";
 import {
   telemetryConfigured2
 } from "./cypmajvw.js";
@@ -32,15 +32,15 @@ import {
   isMachineId2,
   sharedMachineFile2,
   readMachineId2
-} from "./nat90m69.js";
+} from "./bbna56xc.js";
 import {
   readSharedRemote,
   hasOrigin,
   optedOut
-} from "./hp7w9nrq.js";
+} from "./b1phcg14.js";
 import {
   inCloudSession
-} from "./42qrea2a.js";
+} from "./q50j22vh.js";
 import {
   HARNESSES,
   telemetryFolder,

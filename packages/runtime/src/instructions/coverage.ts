@@ -171,7 +171,7 @@ const EXISTING_COVERAGE = {
     },
     "R-VCS": {
       section: "root/version-control.md",
-      phrase: "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
+      phrase: "vcs pr --base <b> --title <t> [--body <text>] [--update <n>]",
     },
     "R-GIT": {
       section: "root/assignments.md",
@@ -528,7 +528,7 @@ const EXISTING_COVERAGE = {
     },
     "R-VCS": {
       section: "root/version-control.md",
-      phrase: "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
+      phrase: "vcs pr --base <b> --title <t> [--body <text>] [--update <n>]",
     },
     "R-WAIT": { section: "root/workflows.md", phrase: "use `wait_for_agents` if available" },
     "R-QUALITY": {
@@ -870,7 +870,7 @@ const EXISTING_COVERAGE = {
     },
     "R-VCS": {
       section: "root/version-control.md",
-      phrase: "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
+      phrase: "vcs pr --base <b> --title <t> [--body <text>] [--update <n>]",
     },
     "R-WAIT": { section: "root/workflows.md", phrase: "use `wait_for_agents` if offered" },
     "R-QUALITY": {
@@ -1749,7 +1749,7 @@ const REVISED: Readonly<
     },
     "R-BRANCH-KEEP": {
       section: "root/version-control.md",
-      phrase: "a branch, local or remote, merged or not, only when the user asks",
+      phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
       section: "skills/version-control/SKILL.md",
@@ -1849,7 +1849,7 @@ const REVISED: Readonly<
     },
     "R-BRANCH-KEEP": {
       section: "root/version-control.md",
-      phrase: "a branch, local or remote, merged or not, only when the user asks",
+      phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
       section: "skills/version-control/SKILL.md",
@@ -1939,7 +1939,7 @@ const REVISED: Readonly<
     },
     "R-BRANCH-KEEP": {
       section: "root/version-control.md",
-      phrase: "a branch, local or remote, merged or not, only when the user asks",
+      phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
       section: "skills/version-control/SKILL.md",
@@ -2033,7 +2033,7 @@ const REVISED: Readonly<
     },
     "R-BRANCH-KEEP": {
       section: "root/version-control.md",
-      phrase: "a branch, local or remote, merged or not, only when the user asks",
+      phrase: "a branch, local or remote, merged or not, only when the user asks or says yes",
     },
     "R-BRANCH-NAMING": {
       section: "skills/version-control/SKILL.md",
@@ -2279,6 +2279,10 @@ const SKILL_MOVES_SHARED = {
   "R-COMMIT-OWNER": {
     section: "skills/version-control/SKILL.md",
     phrase: "Commits and PR text read as the account owner wrote them",
+  },
+  "R-SUGGEST-DESTRUCTIVE": {
+    section: "root/version-control.md",
+    phrase: "why it helps and the risk",
   },
   "R-DESTRUCTIVE-GIT": {
     section: "root/version-control.md",
@@ -2664,6 +2668,14 @@ const COST_COVERAGE = {
   "R-SHELL-READABLE": {
     section: "shared/records.md",
     phrase: "so an auto-approver can read it",
+  },
+  "R-SHARED-MACHINE": {
+    section: "shared/records.md",
+    phrase: "read `holyagent-cli lease status`, which shows what the other sessions run",
+  },
+  "R-TRY-SMALL": {
+    section: "shared/records.md",
+    phrase: "run its smallest real case from end to end",
   },
   "R-STOP-OWN": {
     section: "shared/records.md",

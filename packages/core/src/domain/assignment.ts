@@ -69,6 +69,8 @@ export type Criterion = typeof Criterion.Type
 export const CriterionInput = Schema.Struct({
   ...Criterion.fields,
   dimension: caseInsensitive(Dimension, "Dimension"),
+}).annotate({
+  message: `Expected a criterion: {"text": "<what must hold>", "blocking": true, "dimension": "behavior"} (dimensions: ${Dimension.literals.join(", ")})`,
 })
 
 /** The root's review of one Succeeded Assignment, with the support it found for each check. */
@@ -320,22 +322,27 @@ const requireCoherent = (
   >,
 ) =>
   Effect.gen(function* () {
+    const problems: Array<
+      MissingOwnership | InvalidPath | InvalidDraft | UnknownCriterion | UnknownRecord
+    > = []
     if (
       isWriter(shape.roleTask) &&
       shape.ownershipPaths.length === 0 &&
       !shape.operationalResources?.length
     )
-      return yield* new MissingOwnership({ roleTask: shape.roleTask })
+      problems.push(new MissingOwnership({ roleTask: shape.roleTask }))
     for (const path of shape.ownershipPaths) {
       const reason = ownershipProblem(path)
-      if (reason !== undefined) return yield* new InvalidPath({ path, reason })
+      if (reason !== undefined) problems.push(new InvalidPath({ path, reason }))
     }
     for (const resource of shape.operationalResources ?? []) {
       if (!isAbsolute(resource.target))
-        return yield* new InvalidPath({
-          path: resource.target,
-          reason: "operational target must be absolute",
-        })
+        problems.push(
+          new InvalidPath({
+            path: resource.target,
+            reason: "operational target must be absolute",
+          }),
+        )
     }
     for (const [what, labels] of [
       ["criterion", shape.criteria.map((criterion) => criterion.text)],
@@ -343,20 +350,26 @@ const requireCoherent = (
     ] as const) {
       const repeated = labels.find((label, index) => labels.indexOf(label) !== index)
       if (repeated !== undefined)
-        return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` })
+        problems.push(new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` }))
     }
     const served = shape.serves ?? []
     const repeatedServed = served.find((id, index) => served.indexOf(id) !== index)
     if (repeatedServed !== undefined)
-      return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` })
+      problems.push(new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` }))
     const missing = served.filter((id) => !heldGoal.includes(id))
     if (missing.length > 0)
-      return yield* new UnknownCriterion({ intentId, ids: missing, known: heldGoal })
+      problems.push(new UnknownCriterion({ intentId, ids: missing, known: heldGoal }))
     const siblings = new Set(
       project.assignments.filter((row) => row.intentId === intentId).map((row) => row.id),
     )
     const unknown = relatedIds(shape).find((id) => !siblings.has(id))
-    if (unknown !== undefined) return yield* new UnknownRecord({ kind: "assignment", id: unknown })
+    if (unknown !== undefined) problems.push(new UnknownRecord({ kind: "assignment", id: unknown }))
+    const [first, ...rest] = problems
+    if (first === undefined) return
+    // One problem keeps its own error; several are told together, so one correction settles them.
+    return yield* rest.length === 0
+      ? first
+      : new InvalidDraft({ message: problems.map((problem) => problem.message).join("; ") })
   })
 
 /** The ids of the goal criteria an Intent holds; an Intent without a goal holds none. */
