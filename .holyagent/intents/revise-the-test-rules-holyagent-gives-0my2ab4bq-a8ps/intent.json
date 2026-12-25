@@ -9,7 +9,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "The test rules are merged (#518): the project decides first, no test without a reason, one test per behavior. Pruning the repository tests runs in a separate worktree in ten areas; four are done, five are running and one waits. Then compare coverage per file and a sample of 260 planted faults with the baseline taken before, fix the lists that name deleted files (test timings, os-sensitive tests, source policy, the linter exceptions), add the Codex instructions folder to the generated-files check of CI, and open one pull request.",
+  "status": "The test rules are merged (#518). The pruning is in #519: 375 test files instead of 397, 4,988 written tests instead of 6,522. Coverage per file and 660 planted faults were compared, and every check the pruning had lost that matters is back. Next: merge #519 into dev when CI is green, then the change that lets agents run the quick checks before a push, with its before and after eval.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
