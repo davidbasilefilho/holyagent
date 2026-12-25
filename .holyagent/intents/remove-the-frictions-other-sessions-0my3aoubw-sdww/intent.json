@@ -15,8 +15,8 @@
     "The maintainer (2026-12-25), verbatim: \"manda o pr cobrir placa de vídeo em geral, não só AMD e de forma multiplataforma\". It is in pull request 534."
   ],
   "revision": 2,
-  "state": "Open",
-  "status": "Done: pull requests 533 and 534 are merged into dev. Not checked: a real graphics card in use, and the new instruction text in a live session.",
+  "state": "Closed",
+  "closeReason": "Pull requests 533 and 534 are merged into dev; the items left for 0.5.2 are in intent-0my3c01ex-vx8a.",
   "ship": "0.5.1",
   "createdAt": "2026-12-25T17:59:23.277Z"
 }
