@@ -12,7 +12,6 @@
 packages/runtime/tests/windows-paths.test.ts
 packages/runtime/tests/state-long-path.test.ts
 packages/runtime/tests/strict-lookup.test.ts
-packages/integrations/claude/tests/host.test.ts
 scripts/prepare-dev.test.ts
 scripts/bump-version.test.ts
 

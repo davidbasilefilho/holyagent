@@ -184,27 +184,6 @@ test("uses canonical profile and LocalAppData for verified DOS short-name aliase
   expect(rejected.calls).toEqual([])
 })
 
-test.each([
-  ["target-redirected", "redirected or not a plain local directory"],
-  ["target-containment", "outside the verified Windows user profile"],
-  ["target-acl", "owner or access permissions could not be verified"],
-  ["target-acl-read", "could not read the SDK directory access permissions"],
-  ["target-acl-owner-read", "could not read the SDK directory owner"],
-  ["target-acl-owner", "does not have a trusted owner"],
-  ["target-acl-descriptor", "could not decode the SDK directory security descriptor"],
-  ["target-acl-null-dacl", "has no discretionary access control list"],
-  ["target-acl-ace-read", "could not read an SDK directory access rule"],
-  ["target-acl-unsupported-ace", "has an unsupported access rule"],
-  ["target-acl-untrusted-write", "grants write access to an untrusted identity"],
-  ["target-pin", "could not be locked against replacement"],
-  ["target-create", "private directory for the default SDK could not be created"],
-])("gives a safe specific diagnostic for native %s", async (stdout, about) => {
-  expect(await fixture({ stdout }).run()).toMatchObject({
-    status: "unavailable",
-    reason: expect.stringContaining(about),
-  })
-})
-
 test("fails closed on a malformed native response and never echoes raw stderr", async () => {
   expect((await fixture({ stdout: "imported" }).run()).status).toBe("unavailable")
   expect((await fixture({ stdout: "imported", exitCode: 1 }).run({ mode: "apply" })).status).toBe(

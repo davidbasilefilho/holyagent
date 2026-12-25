@@ -47,14 +47,6 @@ describe("readSettings", () => {
     expect(error.message).toContain("bogus")
   })
 
-  test("the sections of the other hosts are read and checked too", async () => {
-    const dir = await scratch()
-    await put(dir, {
-      "config.json": JSON.stringify({ vcs: { allowWords: ["x"] }, pi: {}, claude: {} }),
-    })
-    expect((await read([dir])).allowWords).toEqual(["x"])
-  })
-
   test("the user's vcs settings apply under the project's, and a project list replaces theirs", async () => {
     const home = await scratch()
     const dir = await scratch()

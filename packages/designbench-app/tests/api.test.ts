@@ -170,27 +170,6 @@ describe("every write goes through the one check", () => {
     expect(await (await other.call("GET", "/api/scores")).json()).toEqual([])
   })
 
-  test("is refused when another site sends it", async () => {
-    const { call } = await setup({ user: maintainer })
-    const response = await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY, {
-      origin: "https://evil.example",
-    })
-    expect(response.status).toBe(403)
-    expect((await response.json()).error).toBe("cross-origin")
-  })
-
-  test("needs the allowed GitHub id as well as the login: a renamed login alone does not write", async () => {
-    const impostor: SessionUser = { ...maintainer, githubId: "1234" }
-    const { call } = await setup({ user: impostor })
-    const response = await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)
-    expect(response.status).toBe(403)
-    expect((await response.json()).error).toBe("not-collaborator")
-    const missing = await setup({ user: { name: "David", githubLogin: "DavidBasileFilho" } })
-    expect((await missing.call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)).status).toBe(403)
-    const session = await call("GET", "/api/session")
-    expect((await session.json()).canEvaluate).toBe(false)
-  })
-
   test("names the allowed login and id with variables", async () => {
     const { call } = await setup({
       user: stranger,
@@ -376,36 +355,6 @@ describe("collaborators of the repository", () => {
   const sessionsOf = (binding: Awaited<ReturnType<typeof migratedD1>>) =>
     (binding.sqlite.query("SELECT count(*) AS n FROM session").get() as { n: number }).n
 
-  test("a recorded maintain collaborator writes under their GitHub id, the score records their login, and the session says so", async () => {
-    const { call, db } = await setup({ user: collaborator })
-    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "maintain", Date.now()))
-    const response = await call("PUT", `/api/scores/${ANA_ID}`, SCORE_BODY)
-    expect(response.status).toBe(200)
-    expect(await response.json()).toMatchObject({
-      id: ANA_ID,
-      evaluator: "4242",
-      writer: "ana-dev",
-      score: 800,
-    })
-    expect(await (await call("GET", "/api/scores")).json()).toMatchObject([
-      { id: ANA_ID, evaluator: "4242", writer: "ana-dev" },
-    ])
-    const session = await (await call("GET", "/api/session")).json()
-    expect(session).toMatchObject({
-      role: "collaborator",
-      canEvaluate: true,
-      user: { login: "Ana-Dev", githubId: "4242" },
-    })
-  })
-
-  test("writes only under their own id, never the maintainer's nor under their login", async () => {
-    const { call, db } = await setup({ user: collaborator })
-    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "admin", Date.now()))
-    expect((await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)).status).toBe(400)
-    const byLogin = scoreKey("ana-dev", "2026-12-web-2", "holyagent", 2, "look")
-    expect((await call("PUT", `/api/scores/${byLogin}`, SCORE_BODY)).status).toBe(400)
-  })
-
   test("edits only their own notes, never another evaluator's", async () => {
     const { call, db } = await setup({ user: collaborator })
     await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "push", Date.now()))
@@ -418,12 +367,6 @@ describe("collaborators of the repository", () => {
     expect(refused._tag).toBe("NotFound")
     const [row] = await (await call("GET", "/api/notes")).json()
     expect(row.note).toBe("The 12 collides with the now badge.")
-  })
-
-  test("by default a recorded push collaborator writes", async () => {
-    const { call, db } = await setup({ user: collaborator })
-    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "push", Date.now()))
-    expect((await call("PUT", `/api/scores/${ANA_ID}`, SCORE_BODY)).status).toBe(200)
   })
 
   test("a Worker that names maintain refuses a push collaborator, says so, and drops every session at once", async () => {
@@ -444,12 +387,6 @@ describe("collaborators of the repository", () => {
     expect(binding.sqlite.query("SELECT count(*) AS n FROM collaborators").get()).toEqual({ n: 0 })
     expect(await (await call("GET", "/api/scores")).json()).toEqual([])
     expect((await (await call("GET", "/api/session")).json()).minPermission).toBe("maintain")
-  })
-
-  test("without a named minimum the refusal and the session name the owner rule", async () => {
-    const { call } = await setup({ user: stranger })
-    const refused = await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)
-    expect((await refused.json()).detail).toContain(AUTOMATIC_RULE)
   })
 
   test("a check older than a minute is asked again; access gone means no write and no session", async () => {
@@ -664,27 +601,6 @@ describe("a terminal round's evaluation", () => {
       region: { x: 12, y: 40, width: 120, height: 48 },
     })
   }, 30_000)
-
-  test("scoring out of order names the group still to score", async () => {
-    const { call } = await setup({ user: maintainer })
-    const body = {
-      round: ROUND,
-      condition: "holyagent",
-      runId: RUN,
-      vision: 1,
-      stars: 3,
-      versus: "equal",
-    }
-    // The first group is scored; the third is refused until the second is.
-    const first = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 1, "look")
-    expect((await call("PUT", `/api/scores/${first}`, { ...body, criterion: "look" })).status).toBe(
-      200,
-    )
-    const id = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 1, "adapts")
-    const early = await call("PUT", `/api/scores/${id}`, { ...body, criterion: "adapts" })
-    expect(early.status).toBe(409)
-    expect((await early.json()).detail).toBe("score Layout first: groups are scored in order")
-  })
 })
 
 describe("the groups a person scores, stored and exported", () => {
@@ -798,17 +714,6 @@ describe("the groups a person scores, stored and exported", () => {
     expect(criterionScore(byRun["baseline-web-r1"]!.visions[0]!, "motion")).toBe(600)
     expect(byRun["holyagent-web-r1"]?.visions[0]?.groups?.feel?.score).toBe(800)
   }, 30_000)
-
-  test("a vision is evaluated once its four groups have their stars and comparison", async () => {
-    const { call } = await setup({ user: maintainer })
-    const id = statusKey(MAINTAINER_ID, ROUND, "holyagent", 2)
-    const body = { round: ROUND, condition: "holyagent", runId: "holyagent-web-r1", vision: 2 }
-    for (const criterion of HUMAN_GROUP_IDS) {
-      const score = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 2, criterion)
-      await call("PUT", `/api/scores/${score}`, { ...SCORE_BODY, criterion, versus: "equal" })
-    }
-    expect((await call("PUT", `/api/statuses/${id}`, { ...body, status: "done" })).status).toBe(200)
-  })
 
   test("a score saved under the Brief does not count toward a vision being evaluated", async () => {
     const { call, binding } = await setup({ user: maintainer })

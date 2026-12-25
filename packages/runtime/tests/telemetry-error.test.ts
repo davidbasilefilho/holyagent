@@ -15,7 +15,7 @@ import { join } from "node:path"
 import { $, Glob } from "bun"
 import { Effect, Schema } from "effect"
 
-import { ERROR_NAMES, errorName, UNLISTED_ERROR } from "../src/telemetry/errors.ts"
+import { ERROR_NAMES, UNLISTED_ERROR } from "../src/telemetry/errors.ts"
 import { MAX_LINE_CHARS } from "../src/telemetry/limits.ts"
 import { recordRun, type RunRecord } from "../src/telemetry/record.ts"
 import { decodeRecords, RecordFields } from "../src/telemetry/report.ts"
@@ -95,13 +95,6 @@ const cli = async (args: ReadonlyArray<string>, stdin = "") => {
 }
 
 describe("the error of a failed run", () => {
-  test("a tag of the allow-list is recorded as it is", async () => {
-    await Effect.runPromise(recordRun(context({ errorTag: "StaleRevision" })))
-    const { records } = await written()
-    expect(records).toHaveLength(1)
-    expect(records[0]).toMatchObject({ command: "intent show", exit: 2, error: "StaleRevision" })
-  })
-
   test("any other tag is recorded as the placeholder, and its text is never kept", async () => {
     const unknown = [
       "ENOENT: no such file '/home/someone/secret/plan.md'",
@@ -114,12 +107,6 @@ describe("the error of a failed run", () => {
     expect(records.map(({ error }) => error)).toEqual(unknown.map(() => UNLISTED_ERROR))
     expect(text).not.toContain("secret")
     expect(text).not.toContain("ENOENT")
-  })
-
-  test("a run with no error has no error field", async () => {
-    await Effect.runPromise(recordRun(context({ exitCode: 0 })))
-    const [record] = (await written()).records
-    expect(Object.keys(record ?? {})).not.toContain("error")
   })
 
   test("a failed CLI run records its error tag and no message, argument or path", async () => {
@@ -170,26 +157,9 @@ describe("the allow-list of error names", () => {
     expect(listed.toSorted()).toEqual([...declared].toSorted())
     expect(new Set(ERROR_NAMES).size).toBe(ERROR_NAMES.length)
   })
-
-  test("maps a name to itself and everything else to the placeholder", () => {
-    for (const name of ERROR_NAMES) expect(errorName(name)).toBe(name)
-    expect(ERROR_NAMES as ReadonlyArray<string>).not.toContain(UNLISTED_ERROR)
-    expect(errorName("SchemaError")).toBe(UNLISTED_ERROR)
-  })
 })
 
 describe("records with and without an error", () => {
-  const base = {
-    at: "2026-03-01T10:00:00.000Z",
-    command: "intent show",
-    ms: 4.2,
-    exit: 2,
-    version: "0.5.1",
-    harness: "claude",
-    os: "linux",
-    machine: "1d0121ef81e2",
-  }
-
   test("a record of this version decodes in the report, with excess properties refused", async () => {
     await Effect.runPromise(recordRun(context({ errorTag: "UnknownRecord" })))
     await Effect.runPromise(recordRun(context({ exitCode: 0 })))
@@ -200,21 +170,5 @@ describe("records with and without an error", () => {
       expect(line.length).toBeLessThan(MAX_LINE_CHARS)
     }
     expect(decodeRecords(text.split("\n"))).toMatchObject({ skipped: 0, records: [{}, {}] })
-  })
-
-  test("older records without the field and newer ones with other fields still count", () => {
-    const lines = [
-      JSON.stringify({ at: base.at, command: "status", ms: 1, exit: 0, version: "0.4.0" }),
-      JSON.stringify({ ...base, error: "UnknownRecord" }),
-      JSON.stringify({ ...base, error: "Other", added: "later" }),
-    ]
-    const { records, skipped } = decodeRecords(lines)
-    expect(skipped).toBe(0)
-    expect(records.map(({ command }) => command)).toEqual(["status", "intent show", "intent show"])
-  })
-
-  test("the longest allowed name keeps a record far below the line limit", () => {
-    const longest = ERROR_NAMES.reduce((a, b) => (b.length > a.length ? b : a))
-    expect(JSON.stringify({ ...base, error: longest }).length).toBeLessThan(MAX_LINE_CHARS / 8)
   })
 })

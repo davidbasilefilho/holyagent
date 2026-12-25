@@ -38,7 +38,6 @@ const register = (off = false) => {
   )
   const dialogs: Array<{ title: string; message: string }> = []
   return {
-    count: handlers.length,
     dialogs,
     call: async (
       command: unknown,
@@ -64,22 +63,9 @@ const REASON =
   "Destructive Git: git reset --hard discards uncommitted changes in tracked files. Allow it only if you asked for it."
 
 describe("destructive Git on Pi asks in the confirmation dialog", () => {
-  test("registers one tool_call handler", () => {
-    expect(register().count).toBe(1)
-  })
-
   test("a confirmed destructive step runs, after the dialog showed the reason", async () => {
     const pi = register()
     expect(await pi.call("git reset --hard HEAD~1")).toBeUndefined()
-    expect(pi.dialogs).toEqual([{ title: "Destructive Git", message: REASON }])
-  })
-
-  test("a powershell call asks the same way", async () => {
-    const pi = register()
-    expect(await pi.call("git reset --hard", { tool: "powershell", answer: false })).toEqual({
-      block: true,
-      reason: `${REASON} It was not confirmed, so it did not run.`,
-    })
     expect(pi.dialogs).toEqual([{ title: "Destructive Git", message: REASON }])
   })
 

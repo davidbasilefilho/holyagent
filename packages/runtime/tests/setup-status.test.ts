@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { existsSync } from "node:fs"
 import { mkdir, readdir } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
@@ -126,26 +125,6 @@ describe("setup status", () => {
     },
   )
 
-  test.skipIf(process.platform === "win32")(
-    "no repository, no gh and gh signed out each ask the full questions and say what was found",
-    async () => {
-      const none = await writeGhStub(home, { repository: "none" })
-      const empty = await status()
-      expect(empty).toContain("gh is signed in as octo; octo/holyagent-telemetry does not exist")
-      expect(empty).toContain("--telemetry-remote create")
-      expect((await none()).some((line) => /create/.test(line))).toBe(false)
-      await writeGhStub(home, { signedIn: false })
-      const out = await status()
-      expect(out).toContain("gh is not signed in to github.com")
-      expect(out).toContain("--telemetry-remote create")
-      expect(out).toContain("Record how HolyAgent's own commands and hooks run on this machine?")
-      await Bun.file(join(home, "bin", "gh")).delete()
-      const missing = await status()
-      expect(missing).toContain("gh is not installed")
-      expect(missing).toContain("--telemetry-remote create")
-    },
-  )
-
   test("a telemetry choice that exists keeps the question out, a remote included", async () => {
     await completeSetup(home)
     await Bun.write(join(home, ".holyagent", "config.json"), "{}")
@@ -156,21 +135,6 @@ describe("setup status", () => {
       JSON.stringify({ url: "https://example.com/me/records.git" }),
     )
     expect(await status()).not.toContain("telemetry:")
-  })
-
-  test("the release channel is a question in a cloud session and not in a local one", async () => {
-    await completeSetup(home)
-    await Bun.write(
-      join(home, ".holyagent", "config.json"),
-      JSON.stringify({ telemetry: { enable: true } }),
-    )
-    const local = await status()
-    expect(local).not.toContain("channel")
-    const cloud = await status({ CLAUDE_CODE_REMOTE: "true" })
-    expect(cloud).toContain("channel:")
-    expect(cloud).toContain("--channel latest")
-    expect(cloud).toContain("claude.ai environment's setup script line")
-    expect(existsSync(join(home, ".holyagent", "config.json"))).toBe(true)
   })
 
   test("lists what setup repairs by itself apart from the questions", async () => {

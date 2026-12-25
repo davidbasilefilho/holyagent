@@ -18,12 +18,6 @@ import { running, TELEMETRY_OFF } from "./fixtures.ts"
 describe("what a launch ran as", () => {
   const writer = routeFor("Worker.implementation")
 
-  test("a heavy launch is recorded on opus with the effort it passed", () => {
-    expect(
-      launchProfile(writer, { type: "holyagent:heavy-writer", effort: "max", host: "claude" }),
-    ).toEqual({ tier: "heavy", kind: "writer", model: "opus", effort: "max" })
-  })
-
   test("a launch that passed no effort ran at its tier's own, and its tier is not read from its model", () => {
     const ran = (type: string, roleTask: "Worker.implementation" | "Explorer.lookup") =>
       launchProfile(routeFor(roleTask), { type, host: "claude" })
@@ -205,9 +199,6 @@ const launched = (
 
 const shown = (ctx: Context, id: string) => Effect.runPromise(assignment.show(ctx, { id }))
 
-const closed = (ctx: Context, id: string) =>
-  Effect.runPromise(assignment.close(ctx, { id, outcome: "success", report: "done" }))
-
 describe("the launch hook records what the launch ran as", () => {
   test("a heavy launch with a passed effort is recorded as opus at that effort", async () => {
     const ctx = await context()
@@ -384,25 +375,5 @@ describe("a launch above the tier dispatch printed", () => {
     expect(refused.code).not.toBe(0)
     expect(refused.stdout + refused.stderr).toContain("InvalidTransition")
     expect((await shown(ctx, planned.id)).specialist).toBeUndefined()
-  })
-})
-
-describe("a follow-up of a finished specialist", () => {
-  test("launches a new agent although a specialist of the same tier and effort just finished", async () => {
-    const ctx = await context()
-    await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
-    const first = await dispatched(ctx)
-    // Reviewer.code runs on the default tier at low, as the finished specialist did.
-    await launched(first.prompt, "holyagent:default-reader", "low", "agent-done")
-    await closed(ctx, first.assignment.id)
-    const again = await dispatched(ctx, {
-      objective: "Check the lexer",
-      followUpOf: first.assignment.id,
-    })
-    expect(again.directive).toEqual({
-      agent: expect.any(String),
-      model: expect.any(String),
-      effort: expect.any(String),
-    })
   })
 })

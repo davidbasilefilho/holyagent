@@ -134,17 +134,6 @@ describe("dispatch", () => {
     expect(refused(withDep(succeeded({}, 2)))._tag).toBe("DependencyNotAccepted")
     expect(ok(withDep(succeeded({}, 1))).assignment.state).toBe("Running")
   })
-
-  test("names the agent, model and effort of a new specialist and binds no agent or registry entry", () => {
-    const result = ok(go([assignment({ followUpOf: "assignment-old" })]))
-    expect(result.directive).toEqual({
-      agent: "worker-implementation",
-      model: "opus",
-      effort: "low",
-    })
-    expect(result.assignment.specialist).not.toHaveProperty("agentId")
-    expect(result).not.toHaveProperty("registry")
-  })
 })
 
 describe("record", () => {

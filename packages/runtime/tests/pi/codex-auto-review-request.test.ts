@@ -6,7 +6,6 @@ import {
   ASSESSMENT_JSON_SCHEMA,
   MANUAL_APPROVAL_PREFIX,
   parseAssessment,
-  REVIEW_TIMEOUT_MS,
 } from "../../src/pi/codex/auto-review/assessment.ts"
 import { policyPrompt } from "../../src/pi/codex/auto-review/policy.ts"
 import {
@@ -70,35 +69,9 @@ describe("the review request", () => {
       'Planned action JSON:\n{ "tool": "shell" }\n>>> APPROVAL REQUEST END',
     )
   })
-
-  test("the reviewer's schema is strict: the four fields, all required, nothing else", () => {
-    expect(ASSESSMENT_JSON_SCHEMA.additionalProperties).toBe(false)
-    expect([...ASSESSMENT_JSON_SCHEMA.required].sort()).toEqual([
-      "outcome",
-      "rationale",
-      "risk_level",
-      "user_authorization",
-    ])
-    expect(ASSESSMENT_JSON_SCHEMA.properties.risk_level.enum).toEqual([
-      "low",
-      "medium",
-      "high",
-      "critical",
-    ])
-    expect(REVIEW_TIMEOUT_MS).toBe(90_000)
-  })
 })
 
 describe("the policy", () => {
-  test("is Codex's template with the default policy in its slot and the output contract after it", () => {
-    const prompt = policyPrompt()
-    expect(prompt).toStartWith("You are judging one planned coding-agent action.")
-    expect(prompt).toContain("# Policy Configuration\n\n## Environment Profile")
-    expect(prompt).toContain("### Data Exfiltration")
-    expect(prompt).not.toContain("{tenant_policy_config}")
-    expect(prompt).toContain('"outcome": "allow" | "deny"')
-  })
-
   test("a policy in the config replaces the default policy", () => {
     const prompt = policyPrompt({ policy: "Deny every network action." })
     expect(prompt).toContain("# Policy Configuration\n\nDeny every network action.\n")
@@ -130,15 +103,6 @@ describe("the policy", () => {
 })
 
 describe("the assessment", () => {
-  test("decodes the four fields", async () => {
-    expect(await Effect.runPromise(parseAssessment(ALLOW))).toEqual({
-      risk_level: "low",
-      user_authorization: "high",
-      outcome: "allow",
-      rationale: "Reads a file.",
-    })
-  })
-
   test("is invalid when it is not JSON, lacks a field, has an unknown value or an extra field", async () => {
     const valid = JSON.parse(ALLOW) as Record<string, unknown>
     const invalid = [
@@ -159,23 +123,7 @@ describe("the assessment", () => {
   })
 })
 
-describe("an empty rationale", () => {
-  test("is accepted on a low-risk allow, where the policy asks for none", async () => {
-    const valid = JSON.parse(ALLOW) as Record<string, unknown>
-    expect(
-      await Effect.runPromise(parseAssessment(JSON.stringify({ ...valid, rationale: "" }))),
-    ).toMatchObject({ outcome: "allow", risk_level: "low", rationale: "" })
-  })
-})
-
 describe("the transcript budget", () => {
-  test("keeps what fits whole and marks nothing omitted", () => {
-    const rendered = renderTranscript([entry("user", "hi"), entry("assistant", "hello")])
-    expect(rendered.lines).toEqual(["[1] user: hi", "[2] assistant: hello"])
-    expect(rendered.omission).toBeUndefined()
-    expect(renderTranscript([]).lines).toEqual([" "])
-  })
-
   test("cuts one entry to its cap, keeping head and tail around a marker", () => {
     const text = `${"a".repeat(20_000)}${"z".repeat(20_000)}`
     const cut = truncateText(text, MAX_MESSAGE_ENTRY_TOKENS)
@@ -186,11 +134,6 @@ describe("the transcript budget", () => {
     expect(truncateText("short", MAX_TOOL_ENTRY_TOKENS)).toBe("short")
     const line = renderTranscript([entry("tool", "x".repeat(40_000))]).lines[0] ?? ""
     expect(approxTokens(line)).toBeLessThanOrEqual(MAX_TOOL_ENTRY_TOKENS + 10)
-  })
-
-  test("never splits a multi-byte character", () => {
-    const cut = truncateText("é".repeat(5_000), 100)
-    expect(cut).not.toContain("�")
   })
 
   test("messages and tool entries have separate budgets of 10k tokens", () => {

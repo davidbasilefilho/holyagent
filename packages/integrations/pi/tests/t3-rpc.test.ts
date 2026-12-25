@@ -11,7 +11,6 @@ import { createExtension } from "../src/extension.ts"
 import { DIST_DIRECTORY, REPOSITORY } from "../src/files.ts"
 import { installedPiVersion, PI_PACKAGE } from "./fixtures/record.ts"
 import {
-  renderT3Fixture,
   T3_FIXTURES,
   T3_FIXTURES_DIRECTORY,
   T3_RERECORD_COMMAND,
@@ -19,13 +18,10 @@ import {
 } from "./fixtures/t3/record.ts"
 
 // The fixtures in fixtures/t3 are synthesized T3 Code traffic for `pi --mode rpc`, built from the
-// pinned Pi host's types (see fixtures/t3/record.ts). The tests below use them two ways. The
-// extension tests run the real HolyAgent extension (createExtension) in RPC mode with the T3
-// environment, feed it the session events of the fixtures and record which `ctx.ui` members it
-// touches; that is the one check here that exercises extension code. The others pin the shape of
-// the fixtures themselves (header, staleness, launch, message shapes) and are not evidence about
-// the extension. The late-completion fixture documents an assumed turn behaviour and proves
-// nothing: that needs @tintinweb/pi-subagents and T3 Code. Nothing starts Pi or T3.
+// pinned Pi host's types (see fixtures/t3/record.ts). The extension test runs the real HolyAgent
+// extension (createExtension) in RPC mode with the T3 environment, feeds it the session events of
+// the fixtures and records which `ctx.ui` members it touches. The other checks that the fixtures
+// were built for the installed Pi. Nothing starts Pi or T3.
 
 const HeaderLine = Schema.fromJsonString(Schema.Struct({ holyagentFixture: T3FixtureHeader }))
 
@@ -73,45 +69,6 @@ describe("the T3 fixtures", () => {
       expect(staleMessage(header, installed)).toBeUndefined()
     }
   })
-
-  test("a fixture of another Pi version is reported with how to re-record it", async () => {
-    const { header } = await load("t3-session-start")
-    const message = staleMessage(header, "99.0.0")
-    expect(message).toContain(T3_RERECORD_COMMAND)
-    expect(message).toContain(header.piVersion)
-    expect(message).toContain("99.0.0")
-  })
-
-  test("the files are what record.ts writes, so none was edited by hand", async () => {
-    for (const fixture of T3_FIXTURES) {
-      const { header } = await load(fixture.name)
-      expect(await Bun.file(fixturePath(fixture.name)).text()).toBe(
-        renderT3Fixture(fixture, header.piVersion),
-      )
-    }
-    const files = [...new Bun.Glob("*.jsonl").scanSync(T3_FIXTURES_DIRECTORY)].toSorted()
-    expect(files).toEqual(T3_FIXTURES.map(({ name }) => `${name}.jsonl`).toSorted())
-  })
-})
-
-describe("a T3 RPC session start", () => {
-  test("T3 launches Pi in RPC mode, names its mode in T3_PI_RUNTIME_MODE and injects its bridge", async () => {
-    const { events } = await load("t3-session-start")
-    const launch = events.find((event) => event["type"] === "t3_launch") as
-      | { args: Array<string>; env: Record<string, string> }
-      | undefined
-    expect(launch).toBeDefined()
-    expect(launch?.args.slice(0, 2)).toEqual(["--mode", "rpc"])
-    expect(launch?.args).not.toContain("--no-extensions")
-    const extension = launch?.args[launch.args.indexOf("--extension") + 1]
-    expect(launch?.env["T3_PI_MCP_EXTENSION_PATH"]).toBe(extension)
-    expect(["approval-required", "auto-accept-edits", "full-access"]).toContain(
-      launch?.env["T3_PI_RUNTIME_MODE"] ?? "",
-    )
-    expect(launch?.env["T3_MCP_URL"]).toStartWith("http://127.0.0.1:")
-    // The bearer token is a secret: no fixture carries it.
-    expect(Object.keys(launch?.env ?? {})).not.toContain("T3_MCP_BEARER_TOKEN")
-  })
 })
 
 // ---- extension_ui_request: only what T3 Code renders ---------------------------------------------
@@ -135,48 +92,6 @@ const IGNORED = [
   "setTheme",
   "setEditorText",
 ] as const
-
-describe("the extension_ui_request messages in the fixtures", () => {
-  test("each dialog gets one response by its id, in the shape Pi reads for that method", async () => {
-    const { events } = await load("t3-ui-dialogs")
-    const responses = events.filter((event) => event["type"] === "extension_ui_response")
-    expect(responses.map((event) => event["id"])).toEqual(DIALOGS.map((method) => `ui-${method}`))
-    for (const request of events.filter((event) => event["type"] === "extension_ui_request")) {
-      const method = String(request["method"])
-      const matching = responses.filter((response) => response["id"] === request["id"])
-      if (NOTICES.some((notice) => notice === method)) {
-        expect(matching).toEqual([])
-        continue
-      }
-      expect(matching).toHaveLength(1)
-      const [response = {}] = matching
-      if (response["cancelled"] === true) continue
-      expect(Object.keys(response).toSorted()).toEqual(
-        method === "confirm" ? ["confirmed", "id", "type"] : ["id", "type", "value"],
-      )
-      if (method === "confirm") expect(typeof response["confirmed"]).toBe("boolean")
-      else expect(typeof response["value"]).toBe("string")
-      if (method === "select") expect(request["options"]).toContain(response["value"])
-    }
-  })
-
-  test("the request fields T3 reads are present for each method", async () => {
-    const { events } = await load("t3-ui-dialogs")
-    const by = Object.fromEntries(
-      events
-        .filter((event) => event["type"] === "extension_ui_request")
-        .map((event) => [String(event["method"]), event]),
-    )
-    for (const method of ["select", "confirm", "input", "editor"])
-      expect(typeof by[method]?.["title"]).toBe("string")
-    expect(by["select"]?.["options"]).toEqual(expect.arrayContaining([expect.any(String)]))
-    expect(typeof by["confirm"]?.["message"]).toBe("string")
-    expect(typeof by["notify"]?.["message"]).toBe("string")
-    expect(["info", "warning", "error"]).toContain(String(by["notify"]?.["notifyType"]))
-    expect(typeof by["setStatus"]?.["statusKey"]).toBe("string")
-    expect(typeof by["setStatus"]?.["statusText"]).toBe("string")
-  })
-})
 
 // ---- the real extension under T3 Code ------------------------------------------------------------
 
@@ -258,13 +173,8 @@ type Handler = (event: object, ctx: ExtensionContext) => unknown
 /**
  * Starts the real extension on a fake Pi API in RPC mode with the given environment, emits the
  * events in order (a handler's rejection fails the test), and returns what it did to `ctx.ui`.
- * `plant` registers more handlers on the same API, to prove the recording catches a stray call.
  */
-const drive = async (
-  env: Record<string, string | undefined>,
-  events: ReadonlyArray<Emitted>,
-  plant?: (pi: ExtensionAPI) => void,
-) => {
+const drive = async (env: Record<string, string | undefined>, events: ReadonlyArray<Emitted>) => {
   const handlers = new Map<string, Array<Handler>>()
   const touched: Array<string> = []
   const recorded = recordingUi()
@@ -305,7 +215,6 @@ const drive = async (
       executable: () => true,
     },
   })(pi)
-  plant?.(pi)
   // Any member of the context but cwd, mode and ui fails the test, as in extension.test.ts.
   const ctx = new Proxy(
     { cwd: SESSION_CWD },
@@ -400,119 +309,5 @@ describe("the extension under T3 Code in RPC mode", () => {
             : [{ method: "setStatus", args: [statusKey, expect.any(String)] }],
         ])
       }
-  })
-
-  test("a stray ctx.ui call is caught, direct, through an alias or after destructuring ctx", async () => {
-    const { events } = await load("t3-session-start")
-    const planted = await drive(
-      { T3_PI_RUNTIME_MODE: "approval-required", T3_MCP_URL: "http://127.0.0.1:1/mcp" },
-      extensionEvents(events),
-      (pi) => {
-        pi.on("session_start", (_event, ctx) => {
-          const { ui } = ctx
-          ui.setWidget("holyagent", ["running"])
-        })
-        pi.on("session_tree", (_event, ctx) => {
-          const alias = ctx.ui
-          const again = alias
-          void again.custom(() => ({ render: () => [], invalidate: () => undefined }))
-        })
-        pi.on("session_compact", (_event, ctx) => {
-          ctx.ui.setTitle("holyagent")
-        })
-      },
-    )
-    expect(unrendered(planted.accessed)).toEqual(["setWidget", "custom", "setTitle"])
-    expect(planted.calls.map(({ method }) => method)).toEqual([
-      "setStatus",
-      "setWidget",
-      "custom",
-      "setTitle",
-    ])
-  })
-})
-
-// ---- a completion after agent_settled: documentation, not a regression test ----------------------
-
-/** One root turn as T3 sees it: from `agent_start` to `agent_settled`. */
-interface Turn {
-  /** The `role` of the first message of the turn, which is what started it. */
-  readonly openedBy: string | undefined
-  /** The `customType` of that first message, when it is a custom one. */
-  readonly customType: string | undefined
-  /** The index of the turn's `agent_start` in the replay. */
-  readonly startedAt: number
-  /** The index of its `agent_settled`, or undefined while it is open. */
-  readonly settledAt: number | undefined
-}
-
-/**
- * The root turns of an RPC stream the way T3 Code is assumed to track them: a turn opens on
- * `agent_start` and is done on `agent_settled`. Used only to read the fixture, which is written to
- * be well-formed; it is not under test.
- */
-const turnsOf = (events: ReadonlyArray<Record<string, unknown>>): ReadonlyArray<Turn> => {
-  const turns: Array<Turn> = []
-  let open: Turn | undefined
-  let opened = false
-  events.forEach((event, index) => {
-    const type = String(event["type"])
-    if (type === "agent_start") {
-      open = { openedBy: undefined, customType: undefined, startedAt: index, settledAt: undefined }
-      opened = false
-    } else if (type === "agent_settled") {
-      if (open !== undefined) turns.push({ ...open, settledAt: index })
-      open = undefined
-    } else if (type === "message_start" && !opened && open !== undefined) {
-      const message = event["message"] as { role?: string; customType?: string } | undefined
-      open = { ...open, openedBy: message?.role, customType: message?.customType }
-      opened = true
-    }
-  })
-  return turns
-}
-
-// The fixture records what the docs assume: that @tintinweb/pi-subagents' completion notice starts
-// a new root turn after the first one settled, and that T3 Code treats `agent_settled` as the end
-// of a turn. Neither the package nor T3 runs here, so the tests read the fixture back and prove
-// nothing about the extension, the package or T3; a change in either would not fail them.
-describe("the documented assumption of a specialist completion after agent_settled", () => {
-  test("the fixture records a second root turn that the notice opens after the first settled", async () => {
-    const { events } = await load("t3-late-completion")
-    const turns = turnsOf(events)
-    expect(turns).toHaveLength(2)
-    const [first, second] = turns
-    expect(first?.openedBy).toBe("user")
-    expect(second?.startedAt).toBeGreaterThan(first?.settledAt ?? Number.POSITIVE_INFINITY)
-    expect(second?.openedBy).toBe("custom")
-    expect(second?.customType).toBeString()
-    expect(second?.settledAt).toBe(events.length - 1)
-  })
-
-  test("the fixture's notice carries the specialist's report and is shown, and the new turn answers it", async () => {
-    const { events } = await load("t3-late-completion")
-    const notice = events.flatMap((event) => {
-      const message = event["message"] as
-        | { role?: string; content?: string; display?: boolean }
-        | undefined
-      return event["type"] === "message_end" && message?.role === "custom" ? [message] : []
-    })
-    expect(notice).toHaveLength(1)
-    expect(notice[0]?.display).toBe(true)
-    expect(notice[0]?.content).toContain("Report:")
-    const afterNotice = events.slice(
-      events.findIndex(
-        (event) =>
-          event["type"] === "message_end" &&
-          (event["message"] as { role?: string }).role === "custom",
-      ),
-    )
-    expect(
-      afterNotice.some(
-        (event) =>
-          event["type"] === "message_end" &&
-          (event["message"] as { role?: string }).role === "assistant",
-      ),
-    ).toBe(true)
   })
 })

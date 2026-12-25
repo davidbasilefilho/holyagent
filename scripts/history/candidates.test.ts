@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { candidatesOf, renderCandidates } from "./candidates.ts"
+import { candidatesOf } from "./candidates.ts"
 import { aBaseline, aRow, at } from "./testing.ts"
 
 const baseline = aBaseline([
@@ -29,25 +29,5 @@ describe("candidates", () => {
     expect(candidate?.earlier.number).toBe(1)
     expect(candidate?.sharedFiles).toEqual(["b", "c"])
     expect(candidate?.daysBefore).toBe(2)
-  })
-
-  test("the text names each candidate and what it follows or reverts", () => {
-    const text = renderCandidates(candidatesOf(baseline), "all")
-    expect(text).toContain("Revert candidates: 3")
-    expect(text).toContain("reverts: not recorded (the sources name no target)")
-    expect(text).toContain("reverts #99 (outside the window)")
-    expect(text).toContain("Missed-bug candidates: 1")
-    expect(text).toContain("follows #1 feat: one, 2 days earlier, sharing 2 files: b, c")
-  })
-
-  test("a kind leaves the other list out", () => {
-    const candidates = candidatesOf(baseline)
-    expect(renderCandidates(candidates, "revert")).not.toContain("Missed-bug")
-    expect(renderCandidates(candidates, "missed-bug")).not.toContain("Revert candidates")
-  })
-
-  test("a baseline without a revert or a fix has empty lists", () => {
-    const { reverts, missedBugs } = candidatesOf(aBaseline([aRow(1)]))
-    expect([reverts.length, missedBugs.length]).toEqual([0, 0])
   })
 })

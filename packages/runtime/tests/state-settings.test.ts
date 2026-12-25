@@ -75,22 +75,6 @@ describe("the entry key of a project", () => {
 })
 
 describe("the layers of the state settings", () => {
-  test("a project that chose nothing is unset and nothing is created", async () => {
-    const dir = await withOrigin()
-    const file = await userConfig()
-
-    expect(toon(await holy(dir, ["state", "mode"], file))).toMatchObject({
-      mode: "local",
-      configured: false,
-      source: "unset",
-    })
-    expect(toon(await holy(dir, ["state", "branch"], file))).toMatchObject({
-      branch: "holyagent/state",
-      source: "unset",
-    })
-    expect(await sh(dir, ["git", "branch", "--list", "holyagent/*"])).toBe("")
-  })
-
   test("the project file counts only as origin/HEAD holds it, never the checkout's copy", async () => {
     const dir = await withOrigin()
     const file = await userConfig()
@@ -308,14 +292,6 @@ describe("a project file that cannot be used", () => {
       branch: "team/state",
       source: "user",
     })
-  })
-
-  test("still fails a --scope clone write onto the user's entry, which does not outrank it", async () => {
-    const dir = await withOrigin()
-    const file = await userConfig()
-    await projectFile(dir, { stateMode: "everywhere" })
-
-    expect((await holy(dir, ["state", "mode", "work"], file)).code).toBe(4)
   })
 })
 

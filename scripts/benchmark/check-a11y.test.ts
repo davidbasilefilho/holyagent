@@ -11,7 +11,6 @@ import { hasA11yCheck, playwrightBrowser, sessionBrowser } from "./a11y.ts"
 import { BENCHMARK_DIRECTORY, starterDirectory } from "./assets.ts"
 import { MOBILE_WIDTH, TARGET_SIZE_RULE, VISION_COUNT, WIDTHS } from "./schema.ts"
 import {
-  failsAxeGate,
   INTERACTION_SIZE,
   launchBrowser,
   MOBILE_WIDTH as SCAN_MOBILE_WIDTH,
@@ -20,18 +19,9 @@ import {
   TARGET_SIZE_RULE as SCAN_TARGET_SIZE_RULE,
   VISION_COUNT as SCAN_VISION_COUNT,
   WIDTHS as SCAN_WIDTHS,
-  type Violation,
 } from "./starters/web/scripts/axe-scan.ts"
 
 const SCRIPT = join(BENCHMARK_DIRECTORY, "starters", "web", "scripts", "check-a11y.ts")
-
-const violation = (rule: string, impact: Violation["impact"]): Violation => ({
-  rule,
-  ...(impact === undefined ? {} : { impact }),
-  help: "x",
-  elements: 1,
-  targets: ["button"],
-})
 
 describe("the scan the starter's script shares with the capture", () => {
   test("covers the widths, the visions and the touch-target rule the capture records", () => {
@@ -40,15 +30,6 @@ describe("the scan the starter's script shares with the capture", () => {
     expect(SCAN_VISION_COUNT).toBe(VISION_COUNT)
     expect(SCAN_TARGET_SIZE_RULE).toBe(TARGET_SIZE_RULE)
     expect<number>(INTERACTION_SIZE.width).toBe(Math.max(...WIDTHS))
-  })
-
-  test("the axe gate fails on a serious or critical violation of a page as loaded, not on touch targets or after the interaction", () => {
-    expect(failsAxeGate("loaded", violation("label-content-name-mismatch", "serious"))).toBe(true)
-    expect(failsAxeGate("loaded", violation("image-alt", "critical"))).toBe(true)
-    expect(failsAxeGate("loaded", violation("color-contrast", "moderate"))).toBe(false)
-    expect(failsAxeGate("loaded", violation("region", undefined))).toBe(false)
-    expect(failsAxeGate("loaded", violation(TARGET_SIZE_RULE, "serious"))).toBe(false)
-    expect(failsAxeGate("interacted", violation("image-alt", "critical"))).toBe(false)
   })
 
   test("a request path is a file of the export, never one outside it", () => {

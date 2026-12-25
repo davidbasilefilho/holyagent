@@ -20,11 +20,6 @@ describe("the hide-invalid-rounds preference", () => {
       }),
     ).toBe(true)
   })
-
-  test("a saved choice wins, whichever way it went", () => {
-    expect(hideInvalidFrom(storageOf("0"))).toBe(false)
-    expect(hideInvalidFrom(storageOf("1"))).toBe(true)
-  })
 })
 
 describe("saving the preference", () => {

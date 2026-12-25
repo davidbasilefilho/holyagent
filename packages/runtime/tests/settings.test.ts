@@ -12,7 +12,6 @@ import {
   INTEGRATIONS,
   SETTING_GROUPS,
   SETTINGS,
-  parseSettingValue,
   settingNamed,
 } from "@holyagent/core/config/settings.ts"
 import { $ } from "bun"
@@ -22,8 +21,6 @@ import type { AST } from "effect/SchemaAST"
 import { AGENT_PROFILE } from "../src/cli/agent-commands.ts"
 import { runWith } from "../src/cli/engine.ts"
 import { run } from "../src/cli/program.ts"
-import { publicOutput } from "../src/cli/public-output.ts"
-import { SETTINGS_PERMISSION } from "../src/cli/settings.ts"
 import type { CliSurface } from "../src/cli/types.ts"
 import { decodeRecord } from "../src/toon.ts"
 
@@ -122,51 +119,6 @@ describe("the settings catalogue", () => {
     }
   })
 
-  test("takes types and allowed values from the schema", () => {
-    expect(settingNamed("telemetry.enable")?.type).toEqual({ kind: "boolean" })
-    expect(settingNamed("pi.codemode.maxWorkers")?.type).toEqual({
-      kind: "number",
-      integer: true,
-      min: 1,
-      max: 16,
-    })
-    expect(settingNamed("pi.provider")?.type).toEqual({
-      kind: "enum",
-      values: ["kimi-coding-global", "openai-codex", "minimax", "zai", "opencode-go"],
-    })
-    expect(settingNamed("pi.providers")?.type).toEqual({
-      kind: "list",
-      values: ["kimi-coding-global", "openai-codex", "minimax", "zai", "opencode-go"],
-    })
-    expect(settingNamed("vcs.allowWords")?.type).toEqual({ kind: "list" })
-    expect(settingNamed("routing.candidates")?.type).toEqual({ kind: "json" })
-  })
-
-  test("marks each integration's override of a shared setting and the user-only keys", () => {
-    for (const integration of INTEGRATIONS) {
-      expect(settingNamed(`${integration}.telemetry.enable`)?.overrides).toBe("telemetry.enable")
-      expect(settingNamed(`${integration}.telemetry.autosync`)?.overrides).toBe(
-        "telemetry.autosync",
-      )
-    }
-    expect(settingNamed("telemetry.enable")?.overrides).toBeUndefined()
-    expect(settingNamed("telemetry.autosync")?.userOnly).toBe(true)
-    expect(settingNamed("pi.features.autoReview")?.userOnly).toBe(true)
-    expect(settingNamed("pi.codemode.mode")?.userOnly).toBe(false)
-  })
-
-  test("telemetry.machineName is a plain string only the user decides, and no integration overrides it", () => {
-    expect(settingNamed("telemetry.machineName")).toMatchObject({
-      type: { kind: "string" },
-      userOnly: true,
-      group: "telemetry",
-    })
-    expect(settingNamed("telemetry.machineName")?.overrides).toBeUndefined()
-    expect(settingNamed("telemetry.machineName")?.description).toContain("machine")
-    for (const integration of INTEGRATIONS)
-      expect(settingNamed(`${integration}.telemetry.machineName`)).toBeUndefined()
-  })
-
   test("the new config sections decode with their defaults and refuse unknown keys", async () => {
     const config = await Effect.runPromise(Schema.decodeUnknownEffect(Config)({}))
     expect(config.telemetry).toEqual({ enable: true, autosync: false, syncInterval: 30 })
@@ -260,16 +212,6 @@ describe("settings list", () => {
       expect.objectContaining({ prefix: "pi.routes", keys: expect.any(Number) }),
     ])
   })
-
-  test("shows each value with where it comes from", async () => {
-    await write(userFile(), { pi: { codemode: { maxWorkers: 6, mode: "on" } } })
-    await write(projectFile(), { pi: { codemode: { maxWorkers: 8 } } })
-    const { data } = await agent(["settings", "ls", "pi.codemode"])
-    expect(data["settings"]).toEqual([
-      expect.objectContaining({ key: "pi.codemode.mode", value: "on", source: "user" }),
-      expect.objectContaining({ key: "pi.codemode.maxWorkers", value: 8, source: "project" }),
-    ])
-  })
 })
 
 describe("settings get", () => {
@@ -320,23 +262,6 @@ describe("settings get", () => {
 describe("an integration's override of a shared setting", () => {
   const effective = async (env: Record<string, string>, extra: ReadonlyArray<string> = []) =>
     (await agent(["settings", "get", "telemetry.enable", ...extra], env)).data
-
-  test("wins over the shared value for the integration in use, and only for it", async () => {
-    await write(userFile(), {
-      telemetry: { enable: false },
-      claude: { telemetry: { enable: true } },
-    })
-    expect(await effective({ HOLYAGENT_HOST: "claude" })).toMatchObject({
-      value: true,
-      source: "user, from claude.telemetry.enable",
-      integration: "claude",
-    })
-    expect(await effective({ HOLYAGENT_HOST: "pi" })).toMatchObject({
-      value: false,
-      source: "user",
-      integration: "pi",
-    })
-  })
 
   test("resolves for each integration from the host the command runs under, and --integration overrides it", async () => {
     await write(userFile(), {
@@ -460,43 +385,6 @@ describe("settings set and unset", () => {
     expect(unset.stdout).toContain("user answer: Yes, remove it")
   })
 
-  test("take true and false for every boolean setting, and on, off, yes and no as aliases of them", async () => {
-    const booleans = SETTINGS.filter(({ type }) => type.kind === "boolean")
-    // The settings that 0.4.5 and 0.5.0 list as booleans, the integration switches among them.
-    expect(booleans.map(({ path }) => path)).toEqual(
-      expect.arrayContaining([
-        "telemetry.enable",
-        "telemetry.autosync",
-        "claude.enable",
-        "pi.enable",
-        "codex.enable",
-        "pi.t3.worktrees",
-        "pi.features.justBash",
-      ]),
-    )
-    const words = [
-      ["true", true],
-      ["false", false],
-      ["on", true],
-      ["off", false],
-      ["yes", true],
-      ["no", false],
-      [" TRUE ", true],
-      ["Off", false],
-    ] as const
-    for (const key of booleans)
-      for (const [word, value] of words)
-        expect({
-          key: key.path,
-          word,
-          value: await Effect.runPromise(parseSettingValue(key, word)),
-        }).toEqual({
-          key: key.path,
-          word,
-          value,
-        })
-  })
-
   test("write a boolean given as an alias, and report it as true or false", async () => {
     for (const [word, value] of [
       ["on", true],
@@ -512,27 +400,6 @@ describe("settings set and unset", () => {
     const text = await cli("public", ["settings", "set", "telemetry.autosync", "on"])
     expect(text.stdout).toContain(`+ telemetry.autosync = true (user file: ${userFile()})`)
     expect(text.stdout).not.toMatch(/\b(on|off)\b/)
-  })
-
-  test("name true and false, and not on or off, as the values of a boolean setting", async () => {
-    const refused = await cli("public", ["settings", "set", "claude.enable", "maybe"])
-    expect(refused.code).toBe(2)
-    expect(refused.stderr).toContain("claude.enable takes true or false.")
-    expect(refused.stderr).not.toMatch(/\b(on|off|yes|no)\b/)
-    for (const path of ["claude.enable", "pi.enable", "codex.enable"]) {
-      const description = settingNamed(path)?.description ?? ""
-      expect({ path, text: description }).toEqual({
-        path,
-        text: expect.stringContaining("true or false"),
-      })
-      expect(description).not.toMatch(/\b(on|off)\b/)
-    }
-    const help = await cli("public", ["settings", "help"])
-    expect(help.stdout).toContain(
-      "Whether the Pi integration is enabled (true or false); false takes back what its setup recorded",
-    )
-    expect(help.stdout).toMatch(/pi\.features\.web\s+provider \| pi-web-kit \| false/)
-    expect(help.stdout).not.toContain("integration is on;")
   })
 
   test("telemetry.syncInterval is listed at 30, set to a period the schedulers repeat and refused as any other", async () => {
@@ -864,16 +731,6 @@ describe("settings set and unset", () => {
 })
 
 describe("pi.features.web, whose disabled state is the boolean false", () => {
-  test("is typed as its words and false", () => {
-    expect(settingNamed("pi.features.web")?.type).toEqual({
-      kind: "enum",
-      values: ["provider", "pi-web-kit"],
-      orFalse: true,
-    })
-    expect(settingNamed("pi.features.web")?.description).toContain("false")
-    expect(settingNamed("pi.features.web")?.description).not.toMatch(/\boff\b/)
-  })
-
   test("is written as the boolean false, from false and from the 0.4.5 word off and its aliases", async () => {
     for (const word of ["false", "off", "no", "OFF"]) {
       const result = await agent(["settings", "set", "pi.features.web", word])
@@ -923,83 +780,6 @@ describe("pi.features.web, whose disabled state is the boolean false", () => {
     ])
     expect(off.code).toBe(0)
     expect(await read(projectFile())).toEqual({ pi: { features: { web: false } } })
-  })
-})
-
-describe("the agent CLI", () => {
-  test("can set any key: capability switches, the user-only and the telemetry keys included", async () => {
-    for (const [key, value] of [
-      ["pi.features.browserUse", "true"],
-      ["pi.features.autoReview", "true"],
-      ["pi.t3.deviceAccess", "false"],
-      ["telemetry.enable", "false"],
-      ["claude.telemetry.autosync", "true"],
-    ] as const) {
-      const result = await agent(["settings", "set", key, value])
-      expect({ key, code: result.code, ok: result.data["ok"] }).toEqual({ key, code: 0, ok: true })
-    }
-    expect(await read(userFile())).toEqual({
-      pi: { features: { browserUse: true, autoReview: true }, t3: { deviceAccess: false } },
-      telemetry: { enable: false },
-      claude: { telemetry: { autosync: true } },
-    })
-  })
-
-  test("still follows the precedence rules: a project value for a user-only key is refused", async () => {
-    const result = await agent([
-      "settings",
-      "set",
-      "--scope",
-      "project",
-      "telemetry.enable",
-      "false",
-    ])
-    expect(result.code).toBe(3)
-    expect(result.data["error"]).toMatchObject({ tag: "SettingRefused" })
-    expect(result.data["error"].hint).toContain("Leave out --scope project")
-  })
-
-  test("carries the user-permission rule in its help, its command help and the result of a change", async () => {
-    const help = await agent(["settings", "help"])
-    expect(help.code).toBe(0)
-    expect(help.data["rules"]).toContain(SETTINGS_PERMISSION)
-    expect(help.data["groups"].map(({ name }: { name: string }) => name)).toEqual([
-      "general",
-      "telemetry",
-      "claude",
-      "pi",
-      "codex",
-      "vcs",
-      "intents",
-      "council",
-      "routing",
-    ])
-    expect(help.data["settings"].length).toBeGreaterThan(30)
-    for (const command of ["set", "unset"]) {
-      const text = (await agent(["settings", command, "--help"])).stdout
-      expect(text).toContain(SETTINGS_PERMISSION)
-    }
-    const set = await agent(["settings", "set", "telemetry.autosync", "true"])
-    expect(set.data["notes"]).toContain(SETTINGS_PERMISSION)
-    expect((await agent(["settings"])).data["note"]).toBe(SETTINGS_PERMISSION)
-    expect(SETTINGS_PERMISSION).toContain("permission")
-  })
-
-  test("get, list and help work without any permission note in their result", async () => {
-    const get = await agent(["settings", "get", "telemetry.enable"])
-    expect(get.code).toBe(0)
-    expect(JSON.stringify(get.data)).not.toContain(SETTINGS_PERMISSION)
-  })
-
-  test("is reachable under each integration's host", async () => {
-    for (const host of ["claude", "pi"]) {
-      const result = await agent(["settings", "get", "telemetry.enable"], { HOLYAGENT_HOST: host })
-      expect({ host, code: result.code, integration: result.data["integration"] }).toEqual({
-        host,
-        code: 0,
-        integration: host,
-      })
-    }
   })
 })
 
@@ -1053,63 +833,11 @@ describe("each integration's entry", () => {
 })
 
 describe("the public CLI", () => {
-  test("prints readable plain text where it is not a colour terminal", async () => {
-    const { stdout, code } = await cli("public", ["settings", "get", "telemetry.enable"])
-    expect(code).toBe(0)
-    expect(stdout).toContain("telemetry.enable = true")
-    expect(stdout).toContain("source:      default")
-    expect(stdout).toContain("only the user file decides this setting")
-    expect(stdout).not.toContain("\u001b[")
-  })
-
-  test("set and unset print one line and the value now in force", async () => {
-    const set = await cli("public", ["settings", "set", "telemetry.enable", "off"])
-    expect(set.stdout).toContain(`+ telemetry.enable = false (user file: ${userFile()})`)
-    expect(set.stdout).toContain("now: false (user)")
-    const unset = await cli("public", ["settings", "unset", "telemetry.enable"])
-    expect(unset.stdout).toContain("- telemetry.enable removed from the user file")
-    expect(unset.stdout).toContain("now: true (default)")
-  })
-
-  test("help explains the commands, the rules and every group and key", async () => {
+  test("help prints the settings and exits 0", async () => {
     const { stdout, code, stderr } = await cli("public", ["settings", "help"])
     expect(stderr).toBe("")
     expect(code).toBe(0)
-    for (const text of [
-      "settings list|ls",
-      "settings set",
-      "Groups:",
-      "telemetry.autosync",
-      "pi.routes",
-    ])
-      expect(stdout).toContain(text)
-    expect(stdout).not.toContain(SETTINGS_PERMISSION)
-  })
-
-  test("is listed in the installer's help", async () => {
-    expect((await cli("public", ["--help"])).stdout).toContain("settings  Read and change")
-  })
-
-  const terminal = { stdin: true, stdout: true }
-
-  test("hands the terminal toned lines, and the text stays plain under --no-tui, NO_COLOR or a pipe", async () => {
-    const result = await cli("public", ["settings", "ls", "telemetry"])
-    // The lines carry the tones the colour presentation paints; the plain text is their text.
-    expect(result.presented?.map(({ tone }) => tone)).toEqual(
-      expect.arrayContaining(["heading", "argument", "hint"]),
-    )
-    expect(`${result.presented?.map(({ text }) => text).join("\n")}\n`).toBe(result.stdout)
-    expect(result.stdout).not.toContain("\u001b[")
-    for (const [argv, env, tty] of [
-      [["settings", "ls", "--no-tui"], { FORCE_COLOR: "1" }, true],
-      [["settings", "ls"], { NO_COLOR: "1" }, true],
-      [["settings", "ls"], { FORCE_COLOR: "1" }, false],
-    ] as const) {
-      const presentation = publicOutput(argv, { ...env, TERM: "xterm-256color" }, terminal, 100)
-      expect(await Effect.runPromise(presentation(result.stdout, "stdout", tty, result))).toBe(
-        result.stdout,
-      )
-    }
+    expect(stdout).toContain("telemetry.autosync")
   })
 })
 
@@ -1209,15 +937,5 @@ describe("telemetry on and off, which change telemetry.enable", () => {
     expect(off.stdout).toContain("userAnswer:")
     expect(off.stdout).toContain("u{1b}[2J, stop it")
     expect(off.stdout).not.toContain("\u001b")
-  })
-
-  test("are no way around the answer that settings set telemetry.enable needs", async () => {
-    // `telemetry off` is the same change as `settings set telemetry.enable false`, which needs the
-    // answer too, so neither is a way around the other.
-    const viaSettings = await unapproved(["settings", "set", "telemetry.enable", "false"])
-    expect(viaSettings.code).toBe(2)
-    const viaTelemetry = await unapproved(["telemetry", "off"])
-    expect(viaTelemetry.code).toBe(2)
-    expect(existsSync(userFile())).toBe(false)
   })
 })

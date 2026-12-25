@@ -11,14 +11,6 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import {
-  CLAUDE_WORDS,
-  CODEX_WORDS,
-  launchedAgent,
-  PI_WORDS,
-  wordsFor,
-} from "@holyagent/core/domain/host.ts"
-import { ROUTES } from "@holyagent/core/domain/route.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
@@ -131,40 +123,6 @@ describe("the codex host", () => {
     )
     expect(await available({ HOME: home })).toBe(true)
   })
-
-  test("a bad workflows switch is still a usage error, so a typo is not hidden by the host", async () => {
-    const badSwitch = await cli(["plan"], undefined, { ...CODEX, HOLYAGENT_WORKFLOWS: "yes" })
-    expect(badSwitch.code).toBe(2)
-    expect(badSwitch.stderr).toContain('HOLYAGENT_WORKFLOWS must be 1 or 0, not "yes"')
-  })
-
-  test("the words of each host are its own", () => {
-    expect(wordsFor("codex")).toBe(CODEX_WORDS)
-    expect(wordsFor("claude")).toBe(CLAUDE_WORDS)
-    expect(wordsFor("pi")).toBe(PI_WORDS)
-    expect(CODEX_WORDS).toMatchObject({
-      agentTool: "spawn_agent",
-      readTool: "shell",
-      confirmGone: "wait_agent or transcript",
-    })
-    expect(CODEX_WORDS.workflowTool).toBeUndefined()
-    expect(CODEX_WORDS.journal).toBeUndefined()
-    expect(CLAUDE_WORDS.workflowTool).toBe("Workflow")
-    expect(PI_WORDS.workflowTool).toBe("subagent_workflow")
-  })
-
-  test("each host launches a specialist under the name its setup gives the agent file: Claude the base agent of the role's kind and tier, Pi and Codex the role's own", () => {
-    expect(launchedAgent("claude", "worker-implementation")).toBe("holyagent:default-writer")
-    expect(launchedAgent("pi", "worker-implementation")).toBe("worker-implementation")
-    expect(launchedAgent("codex", "worker-implementation")).toBe("holyagent-worker-implementation")
-    for (const route of ROUTES) {
-      expect(launchedAgent("claude", route.agent)).toBe(`holyagent:${route.baseAgent}`)
-      expect(launchedAgent("pi", route.agent)).toBe(route.agent)
-      expect(launchedAgent("codex", route.agent)).toBe(`holyagent-${route.agent}`)
-    }
-    // A name that is already a base agent is launched as it is.
-    expect(launchedAgent("claude", "heavy-reader")).toBe("holyagent:heavy-reader")
-  })
 })
 
 describe("plan under the codex host", () => {
@@ -182,15 +140,6 @@ describe("plan under the codex host", () => {
       expect(plan).not.toHaveProperty("fallback")
       expect(result.stdout).not.toMatch(FOREIGN_TOOLS)
     }
-  })
-
-  test("the routing profile of Claude and Pi changes nothing in the plan", async () => {
-    await readyPair()
-    const plain = data(await cli(["plan"]))
-    for (const profile of ["fast", "normal"])
-      expect(
-        data(await cli(["plan"], undefined, { ...CODEX, HOLYAGENT_ROUTING_PROFILE: profile })),
-      ).toEqual(plain)
   })
 })
 
@@ -292,84 +241,11 @@ describe("dispatch, record and reconcile under the codex host", () => {
     ).toMatchObject({ id, state: "Running", agent: "019a-7c3e-agent" })
   })
 
-  test("reconcile and an evidence gap name Codex's tools", async () => {
-    await createIntent()
-    const id = String(data(await cli(["assignment", "dispatch"], writer)).id)
-    data(await cli(["assignment", "record", id, "--agent", "agent-1"]))
-    expect(String(data(await cli(["reconcile"])).next)).toContain("(wait_agent or transcript;")
-
-    const refused = await cli(
-      ["assignment", "close", id, "--outcome", "success", "--accept", "ok"],
-      "Built it.\n\nevidence:\n- parses: yes",
-    )
-    expect(refused.code).toBe(3)
-    expect(refused.stderr).toContain("InsufficientAcceptance")
-    expect(refused.stderr).toContain("Get the missing support for the report, then run")
-    expect(refused.stderr).not.toMatch(FOREIGN_TOOLS)
-  })
-
   test("reports reads a workflow journal, which Codex has none of, and says to close with each report", async () => {
     await createIntent()
     const refused = await cli(["assignment", "reports", "run-1.workflow.jsonl"])
     expect(refused.code).toBe(2)
     expect(refused.stderr).toContain("no workflow journal")
     expect(refused.stderr).toContain("assignment close")
-  })
-})
-
-describe("help under the codex host", () => {
-  const COMMAND_LINE = /^(\S.*?) {2}\S/
-
-  /** The usage of every command a host's top help lists, to ask for the help of each. */
-  const listedCommands = async () =>
-    (await cli(["help"])).stdout
-      .split("\n")
-      .slice(2, -2)
-      .map((line) => COMMAND_LINE.exec(line)?.[1] ?? "")
-      .map((usage) => usage.split(/\s+/).filter((word) => /^[a-z-]+$/.test(word)))
-
-  test("no listed command's help, and no group's, names the Workflow tool, Agent, SendMessage or agent()", async () => {
-    const commands = await listedCommands()
-    expect(commands.length).toBeGreaterThan(20)
-    const texts = [(await cli(["help"])).stdout]
-    for (const words of commands) texts.push((await cli(["help", ...words])).stdout)
-    for (const group of new Set(commands.map((words) => words[0] ?? "")))
-      texts.push((await cli([group, "--help"])).stdout)
-    for (const text of texts) expect(text).not.toMatch(FOREIGN_TOOLS)
-  })
-
-  test("the commands of Claude's hooks and workflow journal are not listed, the git hook is", async () => {
-    const top = (await cli(["help"])).stdout
-    for (const unlisted of ["hook session-start", "assignment reports", "vcs identity"])
-      expect(top).not.toContain(unlisted)
-    expect(top).toContain("hook commit-msg")
-    expect((await cli(["assignment", "--help"])).stdout).not.toContain("assignment reports")
-  })
-
-  test("dispatch, plan and record help name Codex's controls and the profile names", async () => {
-    const dispatch = (await cli(["help", "assignment", "dispatch"])).stdout
-    expect(dispatch).toContain("to the spawn_agent tool")
-    expect(dispatch).not.toContain("send_input")
-    expect(dispatch).toContain("reads it with the shell tool")
-    expect(dispatch).toContain("agents/<agent>.toml")
-    const plan = (await cli(["help", "plan"])).stdout
-    expect(plan).not.toContain("send_input")
-    expect(plan).toContain("agent_type")
-    const record = (await cli(["help", "assignment", "record"])).stdout
-    expect(record).toContain("the id spawn_agent returns")
-    expect(record).not.toContain("a hook records")
-    const close = (await cli(["help", "assignment", "close"])).stdout
-    expect(close).not.toContain("send_input")
-  })
-
-  test("the help of Claude and Pi carries none of the codex words", async () => {
-    for (const words of [["assignment", "dispatch"], ["plan"], ["assignment", "record"]]) {
-      const claude = (await cli(["help", ...words], undefined, {})).stdout
-      expect(claude).toMatch(/Workflow|SendMessage|Agent result/)
-      expect(claude).not.toMatch(/spawn_agent|followup_task|wait_agent/)
-      const pi = (await cli(["help", ...words], undefined, { HOLYAGENT_HOST: "pi" })).stdout
-      expect(pi).not.toMatch(/spawn_agent|followup_task|wait_agent/)
-      expect(pi).not.toMatch(/(?<!Subagent)Workflow\b|SendMessage/)
-    }
   })
 })

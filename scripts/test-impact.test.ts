@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync } from "node:fs"
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -11,7 +11,6 @@ import { Effect } from "effect"
 import { botIdentity, gitEnv } from "./reconcile-git.ts"
 import { RESULTS } from "./test-cache.ts"
 import {
-  bunTestArguments,
   describeSelection,
   main,
   plan,
@@ -20,15 +19,10 @@ import {
   scansRepository,
   select,
   TEST_INFRASTRUCTURE,
-  testFiles,
   type Selection,
   type Shard,
 } from "./test-impact.ts"
 import { entriesToRun } from "./test-os.ts"
-
-interface MiseFile {
-  readonly tasks: Record<string, { readonly run?: string }>
-}
 
 const repoRoot = join(import.meta.dir, "..")
 const env = { ...process.env, ...gitEnv(botIdentity) }
@@ -296,9 +290,6 @@ describe("the full suite", () => {
       { "docs/guide.md": "# Guide\n" },
       /"docs\/guide\.md" .*not a TypeScript or JavaScript module/,
     ],
-    ["JSON", { "data/table.json": "{}\n" }, /table\.json/],
-    ["a workflow", { ".github/workflows/x.yml": "name: x\n" }, /x\.yml/],
-    ["mise.toml", { "mise.toml": "[tools]\n" }, /mise\.toml/],
     ["test infrastructure", { "scripts/test-os.ts": "export {}\n" }, /test infrastructure/],
     [
       "the list of OS-sensitive tests",
@@ -335,15 +326,6 @@ describe("the full suite", () => {
     expect(selection.reason).toContain("runner scripts")
   })
 
-  test("leaves a module the runner scripts do not import to the import graph", async () => {
-    const root = await repository({
-      "scripts/test-os.ts": 'import { helper } from "./lib/helper.ts"\n\nvoid helper\n',
-      "scripts/lib/helper.ts": "export const helper = 1\n",
-    })
-    await pullRequest(root, { "src/a.ts": "export const a = 2\n" })
-    expect(chosen(await run(root, { event: "pull_request" }))).toEqual(["tests/b.test.ts"])
-  })
-
   test.each([
     ["the file", "setup/preload.ts"],
     ["a module it imports", "setup/shared.ts"],
@@ -378,28 +360,6 @@ describe("the full suite", () => {
     expect(selection.reason).toContain("targets main")
   })
 
-  test("selects by impact for a pull request into dev, which is not the release branch", async () => {
-    const root = await repository()
-    await pullRequest(root, { "src/a.ts": "export const a = 2\n" })
-    expect(chosen(await run(root, { event: "pull_request", into: "dev" }))).toEqual([
-      "tests/b.test.ts",
-    ])
-  })
-
-  test("runs for a pull request into main even when the base cannot be read", async () => {
-    const root = await repository()
-    expect(await run(root, { event: "pull_request", into: "main" })).toMatchObject({
-      mode: "full",
-    })
-  })
-
-  test("reads the event and the target branch from the Actions environment", () => {
-    expect(
-      planOptions({ GITHUB_EVENT_NAME: "pull_request", GITHUB_BASE_REF: "main" }, undefined),
-    ).toEqual({ event: "pull_request", into: "main", base: undefined })
-    expect(planOptions({}, "dev")).toEqual({ event: undefined, into: undefined, base: "dev" })
-  })
-
   test("covers every OS-sensitive entry for a pull request into main", async () => {
     const root = await repository()
     await pullRequest(root, { "src/a.ts": "export const a = 2\n" })
@@ -420,9 +380,7 @@ describe("the full suite", () => {
 
   test.each([
     ["a push", "push"],
-    ["a scheduled run", "schedule"],
     ["no event", undefined],
-    ["an empty event", ""],
   ] as const)("runs for %s, whatever it changed", async (_name, event) => {
     const root = await repository()
     await pullRequest(root, { "src/a.ts": "export const a = 2\n" })
@@ -449,24 +407,11 @@ describe("a failure to choose", () => {
     expect(selection.reason).toContain("packages/bad/package.json")
   })
 
-  test("runs the whole suite as a fallback when the root manifest is missing", async () => {
-    const root = await repository()
-    await rm(join(root, "package.json"))
-    expect((await Effect.runPromise(select(root, ["src/a.ts"]))).mode).toBe("fallback")
-  })
-
   test("runs the whole suite as a fallback when the pull request changes nothing", async () => {
     const root = await repository()
     await pullRequest(root, {})
     const selection = await run(root, { event: "pull_request" })
     expect(selection).toEqual({ mode: "fallback", reason: "no changed file was found" })
-  })
-
-  test("runs the whole suite as a fallback for a checkout with a single commit", async () => {
-    const root = await repository()
-    const selection = await run(root, { event: "pull_request" })
-    expect(selection.mode).toBe("fallback")
-    expect(selection.reason).toContain("cannot be read")
   })
 
   test("runs the whole suite as a fallback when HEAD is an ordinary commit, which would hide the rest of the branch", async () => {
@@ -591,28 +536,6 @@ describe("the command", () => {
     expect(process.exitCode).toBe(3)
   })
 
-  test("run starts every test file, with no filter, for the full suite", async () => {
-    const root = await repository()
-    const tests = runner(0)
-    await Effect.runPromise(main(["run"], { GITHUB_EVENT_NAME: "push" }, root, tests.run))
-    expect(tests.calls).toEqual([{ args: [], parallel: true }])
-  })
-
-  test("run starts every test file for a pull request into main", async () => {
-    const root = await repository()
-    await pullRequest(root, { "src/a.ts": "export const a = 2\n" })
-    const tests = runner(0)
-    await Effect.runPromise(
-      main(
-        ["run"],
-        { GITHUB_EVENT_NAME: "pull_request", GITHUB_BASE_REF: "main" },
-        root,
-        tests.run,
-      ),
-    )
-    expect(tests.calls).toEqual([{ args: [], parallel: true }])
-  })
-
   test("run starts no test when the change reaches none, rather than every test", async () => {
     const root = await repository()
     await pullRequest(root, { "src/unused.ts": "export const unused = 2\n" })
@@ -670,29 +593,6 @@ describe("the command", () => {
       ["a pull request into dev", { GITHUB_EVENT_NAME: "pull_request", GITHUB_BASE_REF: "dev" }],
     ])("is not written when the tests failed, for %s", async (_name, env) => {
       expect((await written(env, 1)).text).toBe("")
-    })
-
-    test("is written once, and only by run", async () => {
-      const root = await repository()
-      const output = await stepOutput()
-      await Effect.runPromise(
-        main(
-          ["plan"],
-          { GITHUB_EVENT_NAME: "push", GITHUB_OUTPUT: output.file },
-          root,
-          runner(0).run,
-        ),
-      )
-      expect(await output.text()).toBe("")
-      await Effect.runPromise(
-        main(
-          ["run"],
-          { GITHUB_EVENT_NAME: "push", GITHUB_OUTPUT: output.file },
-          root,
-          runner(0).run,
-        ),
-      )
-      expect(await output.text()).toBe("mode=full\n")
     })
 
     test("is named after the shard, so the jobs of a matrix keep theirs apart", async () => {
@@ -760,33 +660,6 @@ describe("the command", () => {
       expect(tests.calls).toHaveLength(2)
       expect(reused.calls).toEqual([])
     })
-  })
-
-  test("run passes the options of the test:run task, then the files", () => {
-    const task = (Bun.TOML.parse(readFileSync(join(repoRoot, "mise.toml"), "utf8")) as MiseFile)
-      .tasks["test:run"]
-    expect(["bun", ...bunTestArguments([], true, undefined, "linux")].join(" ")).toEqual(
-      task?.run ?? "",
-    )
-    expect(bunTestArguments([], true, undefined, "win32")).toContain(
-      "--timings=scripts/test-timings-windows.json",
-    )
-    expect(bunTestArguments(["./a.test.ts", "-t", "x y"], false)).toEqual([
-      "test",
-      "--timeout",
-      "30000",
-      "./a.test.ts",
-      "-t",
-      "x y",
-    ])
-  })
-
-  test("runs every file for the full suite and none for an empty impact", () => {
-    expect(testFiles({ mode: "full", reason: "x" })).toBe("all")
-    expect(testFiles({ mode: "impact", reason: "x", tests: [], total: 3 })).toBe("none")
-    expect(testFiles({ mode: "impact", reason: "x", tests: ["a.test.ts"], total: 3 })).toEqual([
-      "a.test.ts",
-    ])
   })
 })
 

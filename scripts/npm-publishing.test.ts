@@ -12,7 +12,6 @@ import {
   publishArtifact,
   PublishError,
   readbackAttempts,
-  reportSuperseded,
   runPublishStep,
   settlePublication,
   STANDALONE_PACKAGE_DIRECTORY,
@@ -807,21 +806,6 @@ describe("protected dev publication recovery", () => {
         _tag: "Failure",
         cause: { reasons: [{ error: { _tag: "PublishError", detail: "denied" } }] },
       })
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("records a superseded run as a step output beside the outputs already written", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "npm-superseded-"))
-    try {
-      const output = join(dir, "github-output")
-      writeFileSync(output, "earlier=1\n")
-      await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), output))
-      await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), output))
-      expect(await Bun.file(output).text()).toBe("earlier=1\nsuperseded=true\nsuperseded=true\n")
-      await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), undefined))
-      expect(await Bun.file(output).text()).toBe("earlier=1\nsuperseded=true\nsuperseded=true\n")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

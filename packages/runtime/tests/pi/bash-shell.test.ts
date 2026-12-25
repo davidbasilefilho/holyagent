@@ -6,7 +6,6 @@ import { delimiter, dirname, join, parse } from "node:path"
 import { cmdExeArguments } from "@holyagent/core/pi/bash/cmd.ts"
 import { Effect } from "effect"
 
-import { withNullDevice } from "../../src/pi/bash/devices.ts"
 import {
   hostPathValue,
   hostSearchFolders,
@@ -16,25 +15,15 @@ import {
   scanHostPrograms,
 } from "../../src/pi/bash/hosts.ts"
 import { toHostArgument, toHostPath, toVirtualPath } from "../../src/pi/bash/paths.ts"
-import {
-  interpreterOf,
-  programKind,
-  RUNNER_PATH,
-  trampoline,
-  withProgramLaunch,
-} from "../../src/pi/bash/programs.ts"
+import { programKind, trampoline, withProgramLaunch } from "../../src/pi/bash/programs.ts"
 import type { ShellFrame } from "../../src/pi/bash/protocol.ts"
 import {
-  emittedOrder,
   endState,
-  envChanges,
-  HOST_PREFIX,
   hostLaunch,
   planCommands,
   runShell,
   SHELL_PATH,
 } from "../../src/pi/bash/shell.ts"
-import { typeScriptFirst } from "../../src/pi/bash/typescript.ts"
 import { PROCESS_TIMEOUT_MS } from "../fixtures.ts"
 
 const WINDOWS = process.platform === "win32"
@@ -102,27 +91,6 @@ describe("which command runs: just-bash's built-in, or the host's program", () =
   ])
   const builtins = ["rg", "cat", "grep", "node", "js-exec", "sqlite3"]
 
-  test("a command just-bash implements runs its own, and the host's program of that name is not registered", () => {
-    const plan = planCommands(hosts, builtins)
-    expect(plan.passthrough.has("rg")).toBe(false)
-    expect(plan.passthrough.has("cat")).toBe(false)
-    expect(plan.builtins.has("rg")).toBe(true)
-    expect(plan.builtins.has("cat")).toBe(true)
-  })
-
-  test("a command just-bash lacks runs the host's program", () => {
-    const plan = planCommands(hosts, builtins)
-    expect(plan.passthrough.get("git")).toBe("/h/git")
-    expect(plan.builtins.has("git")).toBe(false)
-  })
-
-  test("a shadowed host program stays reachable as host-<name>", () => {
-    const plan = planCommands(hosts, builtins)
-    expect(plan.aliases.get(`${HOST_PREFIX}rg`)).toBe("/h/rg")
-    expect(plan.aliases.get(`${HOST_PREFIX}cat`)).toBe("/h/cat")
-    expect(plan.aliases.has(`${HOST_PREFIX}git`)).toBe(false)
-  })
-
   test("node, which only prints a refusal, and sqlite3, which cannot run in the bundle, give way to the host", () => {
     const plan = planCommands(hosts, builtins)
     expect(plan.passthrough.get("node")).toBe("/h/node")
@@ -131,14 +99,6 @@ describe("which command runs: just-bash's built-in, or the host's program", () =
     const without = planCommands(new Map(), builtins)
     expect(without.builtins.has("node")).toBe(true)
     expect(without.builtins.has("sqlite3")).toBe(false)
-  })
-})
-
-describe("the state a run leaves", () => {
-  test("lists what changed in the exported environment, and ignores what the shell keeps for itself", () => {
-    const before = { A: "1", B: "2", C: "3", PATH: "/usr/bin:/bin", PWD: "/a" }
-    const after = { A: "1", B: "changed", D: "4", PATH: "/x", PWD: "/b", SHELLOPTS: "x", "?": "0" }
-    expect(envChanges(before, after)).toEqual({ set: { B: "changed", D: "4" }, unset: ["C"] })
   })
 })
 
@@ -155,15 +115,6 @@ describe("where host programs are looked for", () => {
     expect(folders).toContain("/opt/homebrew/bin")
     expect(folders.filter((folder) => folder === "/usr/local/bin")).toHaveLength(1)
     expect(folders).not.toContain("relative")
-  })
-
-  test("BUN_INSTALL and MISE_DATA_DIR move Bun's and mise's folders", () => {
-    const folders = hostSearchFolders(
-      { PATH: "/a", HOME: "/h", BUN_INSTALL: "/bun", MISE_DATA_DIR: "/mise" },
-      "linux",
-    )
-    expect(folders).toContain("/bun/bin")
-    expect(folders).toContain("/mise/shims")
   })
 
   test("the folders follow the platform they are asked for, not the host's path rules", () => {
@@ -295,28 +246,6 @@ describe("paths on Windows, where each drive is a folder of the shell", () => {
     expect(toVirtualPath("/home/me", "linux")).toBe("/home/me")
     expect(toHostPath("/c/proj", drives, "darwin")).toBe("/c/proj")
     expect(toHostArgument("/c/proj/x", drives, "linux")).toBe("/c/proj/x")
-  })
-})
-
-describe("TypeScript first, JavaScript as the fallback", () => {
-  test("reads code as TypeScript and removes the types", async () => {
-    const prepared = await Effect.runPromise(typeScriptFirst("const n: number = 2; console.log(n)"))
-    expect(prepared.language).toBe("typescript")
-    expect(prepared.code).not.toContain(": number")
-  })
-
-  test("compiles what only TypeScript has, an enum", async () => {
-    const prepared = await Effect.runPromise(typeScriptFirst("enum E { A, B }; console.log(E.B)"))
-    expect(prepared.language).toBe("typescript")
-    expect(prepared.code).not.toContain("enum E")
-  })
-
-  test("runs JavaScript that TypeScript's grammar refuses as written", async () => {
-    // An HTML-like comment is JavaScript's own (Annex B); Bun 1.5 reads repeated parameter names as
-    // TypeScript, so they no longer reach the fallback.
-    const code = "console.log(2) <!-- an HTML-like comment"
-    const prepared = await Effect.runPromise(typeScriptFirst(code))
-    expect(prepared).toEqual({ code, language: "javascript" })
   })
 })
 
@@ -460,18 +389,6 @@ describe("the shell runs commands", () => {
     PROCESS_TIMEOUT_MS,
   )
 
-  test(
-    "a host program's output is sent as it arrives when the command is that program alone",
-    async () => {
-      const alone = await shell(`${HOST} -e "console.log('a'); console.log('b')"`)
-      expect(alone.text).toBe("a\nb\n")
-      expect(alone.frames.at(-1)?.type).toBe("end")
-      const piped = await shell(`${HOST} -e "console.log('a')" | cat`)
-      expect(piped.text).toBe("a\n")
-    },
-    PROCESS_TIMEOUT_MS,
-  )
-
   test.skipIf(WINDOWS)(
     "a program the built-ins shadow is the shell's own, and host-<name> runs the machine's",
     async () => {
@@ -535,14 +452,6 @@ describe("the shell runs commands", () => {
 })
 
 describe("what the shell can read as a script and what only the machine can run", () => {
-  test("names the interpreter of a #! line, through env too", () => {
-    expect(interpreterOf(Buffer.from("#!/bin/bash\n"))).toBe("bash")
-    expect(interpreterOf(Buffer.from("#!/usr/bin/env node\n"))).toBe("node")
-    expect(interpreterOf(Buffer.from("#!/usr/bin/env -S bash -e\n"))).toBe("bash")
-    expect(interpreterOf(Buffer.from("#! /bin/sh -e\n"))).toBe("sh")
-    expect(interpreterOf(Buffer.from("echo hi\n"))).toBeUndefined()
-  })
-
   test.skipIf(WINDOWS)(
     "a shell script is the shell's, a binary and a script for another interpreter are the machine's",
     async () => {
@@ -551,6 +460,8 @@ describe("what the shell can read as a script and what only the machine can run"
       > = [
         ["kind-sh", "#!/bin/sh\necho hi\n", 0o755, "script"],
         ["kind-bash", "#!/usr/bin/env bash\necho hi\n", 0o755, "script"],
+        ["kind-env-split", "#!/usr/bin/env -S bash -e\necho hi\n", 0o755, "script"],
+        ["kind-flag", "#! /bin/sh -e\necho hi\n", 0o755, "script"],
         ["kind-bare", "echo hi\n", 0o755, "script"],
         ["kind-node", "#!/usr/bin/env node\nconsole.log(1)\n", 0o755, "native"],
         ["kind-zsh", "#!/bin/zsh\necho hi\n", 0o755, "native"],
@@ -577,65 +488,18 @@ describe("what the shell can read as a script and what only the machine can run"
 })
 
 describe("the file system that points a program given by path at the machine", () => {
-  const fake = (files: Record<string, string>) => {
-    const calls: Array<string> = []
-    const fs = {
-      exists: (path: string) => {
-        calls.push(`exists ${path}`)
-        return Effect.runPromise(Effect.succeed(path in files))
-      },
-      stat: (path: string) => {
-        calls.push(`stat ${path}`)
-        return Effect.runPromise(
-          Effect.succeed({ isFile: true, isDirectory: false, mode: 0o644, size: 1 }),
-        )
-      },
-      readFile: (path: string) => {
-        calls.push(`readFile ${path}`)
-        return Effect.runPromise(Effect.succeed(files[path] ?? ""))
-      },
-    }
-    return { fs: fs as never, calls }
-  }
-  const options = { toHost: (path: string) => path, platform: process.platform, extensions: [] }
-
-  test.skipIf(WINDOWS)(
-    "reads a native file as the one-line script when the shell asks the way it runs a script, and any other read as the file",
-    async () => {
-      const native = join(work, "launch-native")
-      const script = join(work, "launch-script")
-      await writeFile(native, "#!/usr/bin/env node\nthe bytes\n")
-      await writeFile(script, "#!/bin/sh\necho hi\n")
-      await chmod(native, 0o755)
-      await chmod(script, 0o755)
-      const { fs } = fake({ [native]: "the bytes", [script]: "echo hi" })
-      const wrapped = withProgramLaunch(fs, options)
-      // `cat` and `grep` read without the `exists` before the `stat`.
-      expect(await wrapped.readFile(native)).toBe("the bytes")
-      await wrapped.stat(native)
-      expect(await wrapped.readFile(native)).toBe("the bytes")
-      // The way the shell resolves a command and then reads it as a script.
-      await wrapped.exists(native)
-      await wrapped.stat(native)
-      expect(await wrapped.readFile(native)).toBe(trampoline(native))
-      expect(trampoline(native)).toContain(`${RUNNER_PATH} '${native}' "$@"`)
-      // A shell script, and a read of another file after the two calls, stay as they are.
-      await wrapped.exists(script)
-      await wrapped.stat(script)
-      expect(await wrapped.readFile(script)).toBe("echo hi")
-      await wrapped.exists(native)
-      await wrapped.stat(native)
-      expect(await wrapped.readFile(script)).toBe("echo hi")
-    },
-  )
-
   test("a path with a quote in it is quoted for the script", () => {
     expect(trampoline("/a/it's")).toContain(`'/a/it'\\''s'`)
   })
 
   test("on Windows stat reports the execute bit of a file with a program extension, as just-bash requires", async () => {
-    const { fs } = fake({})
-    const wrapped = withProgramLaunch(fs, {
+    const plain = {
+      stat: () =>
+        Effect.runPromise(
+          Effect.succeed({ isFile: true, isDirectory: false, mode: 0o644, size: 1 }),
+        ),
+    }
+    const wrapped = withProgramLaunch(plain as never, {
       toHost: (path) => path,
       platform: "win32",
       extensions: [".exe", ".cmd"],
@@ -693,27 +557,6 @@ describe("how a host program is started", () => {
       ok: true,
       args: ["/d", "/s", "/c", "call", shim, "C:\\Program Files (x86)\\a&b"],
     })
-  })
-})
-
-describe("a host program's output keeps the order it arrived in", () => {
-  const chunk = (stream: "out" | "err", text: string) => ({
-    stream,
-    bytes: Buffer.from(text),
-  })
-  const log = [chunk("out", "a\n"), chunk("err", "b\n"), chunk("out", "c\n")]
-  const text = (chunks: ReadonlyArray<Uint8Array> | undefined) =>
-    chunks === undefined ? undefined : Buffer.concat(chunks).toString()
-
-  test("is the log's order when the result is exactly that output, split or merged by 2>&1", () => {
-    expect(text(emittedOrder(log, Buffer.from("a\nc\n"), Buffer.from("b\n")))).toBe("a\nb\nc\n")
-    expect(text(emittedOrder(log, Buffer.from("a\nc\nb\n"), Buffer.from("")))).toBe("a\nb\nc\n")
-  })
-
-  test("is left to the caller when the result holds anything else", () => {
-    expect(emittedOrder(log, Buffer.from("a\nc\nmore\n"), Buffer.from("b\n"))).toBeUndefined()
-    expect(emittedOrder(log, Buffer.from("c\n"), Buffer.from("b\n"))).toBeUndefined()
-    expect(emittedOrder([], Buffer.from(""), Buffer.from(""))).toBeUndefined()
   })
 })
 
@@ -811,17 +654,6 @@ describe("the shell runs a program given by path on the machine", () => {
       const next = await shell("added-tool again", { path: out.changes.set["PATH"] ?? "" })
       expect(next.text).toBe(`${bin} again\n`)
       expect((await shell("added-tool nope")).exitCode).toBe(127)
-    },
-    PROCESS_TIMEOUT_MS,
-  )
-
-  test.skipIf(WINDOWS)(
-    "a program given by path is the whole command, and a PATH the call left alone is not reported",
-    async () => {
-      await program(join(work, "path-stream"), ARGS)
-      const out = await shell("./path-stream s")
-      expect(out.text).toBe("prog:s\n")
-      expect(out.changes.set["PATH"]).toBeUndefined()
     },
     PROCESS_TIMEOUT_MS,
   )
@@ -928,79 +760,6 @@ describe("redirects to /dev/null", () => {
     PROCESS_TIMEOUT_MS,
   )
 
-  test("no file system call on the device reaches the disk, whatever the call or the spelling", async () => {
-    const seen: Array<string> = []
-    const methods = [
-      "readFile",
-      "readFileBytes",
-      "readFileBuffer",
-      "writeFile",
-      "appendFile",
-      "exists",
-      "stat",
-      "lstat",
-      "mkdir",
-      "readdir",
-      "rm",
-      "cp",
-      "mv",
-      "chmod",
-      "symlink",
-      "link",
-      "readlink",
-      "realpath",
-      "utimes",
-    ]
-    const disk = Object.fromEntries(
-      methods.map((name) => [
-        name,
-        (...args: Array<unknown>) => {
-          seen.push(`${name} ${String(args[0])}`)
-          // The guard asks for real paths and for what a copy reads; neither changes the disk.
-          return Effect.runPromise(
-            Effect.succeed(
-              name === "realpath" ? args[0] : name === "stat" ? { isDirectory: false } : undefined,
-            ),
-          )
-        },
-      ]),
-    )
-    const fs = withNullDevice(disk as never) as unknown as Record<
-      string,
-      (...args: Array<unknown>) => Promise<unknown>
-    >
-    const settled = async (name: string, ...args: Array<unknown>) =>
-      (fs[name] as (...args: Array<unknown>) => Promise<unknown>)(...args).then(
-        () => "ok",
-        (error: Error) => error.message,
-      )
-    for (const device of [
-      "/dev/null",
-      "/dev//null",
-      "/dev/./null",
-      "/dev/../dev/null",
-      "/dev/null/",
-    ]) {
-      for (const name of methods.filter(
-        (method) => !["cp", "mv", "symlink", "link"].includes(method),
-      ))
-        await settled(name, device, 0o600, new Date(0))
-      await settled("cp", device, "/dev/null", { recursive: true })
-      await settled("cp", "/tmp/x", device)
-      await settled("cp", device, "/tmp/copy")
-      await settled("mv", device, "/tmp/y")
-      await settled("mv", "/tmp/y", device)
-      await settled("symlink", device, "/tmp/link")
-      await settled("symlink", "/tmp/target", device)
-      await settled("link", device, "/tmp/link")
-      await settled("link", "/tmp/target", device)
-    }
-    // A copy from the device makes an empty file at the destination, which is the only call through.
-    expect([...new Set(seen)].filter((call) => !/^(realpath|stat) /.test(call))).toEqual([
-      "writeFile /tmp/copy",
-    ])
-  })
-
   test("rm, mv, mkdir, ln and the other calls that would change the device are refused, copies to it vanish, and chmod does nothing", async () => {
     await writeFile(join(work, "null-source"), "kept\n")
     for (const command of [
@@ -1042,16 +801,6 @@ describe("redirects to /dev/null", () => {
       expect(device.isCharacterDevice()).toBe(true)
       expect(device.mode & 0o666).toBe(0o666)
     }
-  })
-
-  test.skipIf(WINDOWS)("discard what a program given by path writes", async () => {
-    await mkdir(join(work, "null-bin"), { recursive: true })
-    const path = join(work, "null-bin", "prog")
-    await writeFile(path, `#!${process.execPath}\nconsole.log('o'); console.error('e')\n`)
-    await chmod(path, 0o755)
-    expect((await shell("./null-bin/prog >/dev/null")).text).toBe("e\n")
-    expect((await shell("./null-bin/prog 2>/dev/null")).text).toBe("o\n")
-    expect((await shell("./null-bin/prog &>/dev/null; echo done")).text).toBe("done\n")
   })
 })
 

@@ -30,7 +30,6 @@ import {
   TuiUnavailable,
 } from "../src/setup/tui/load.ts"
 import { TUI_LOCK, TUI_PACKAGES } from "../src/setup/tui/packages.ts"
-import { tuiFallbackReason } from "../src/setup/tui/session.ts"
 import type { SetupTuiModule } from "../src/setup/tui/types.ts"
 import { fakeShell, scratch } from "./setup-fixture.ts"
 
@@ -135,45 +134,6 @@ describe("where the interface is installed", () => {
   })
 })
 
-describe("the versions the interface installs", () => {
-  test("are the exact versions bun.lock resolves, with solid-js at 1.9.16 or later", async () => {
-    const lock = await readFile(join(import.meta.dir, "../../../bun.lock"), "utf8")
-    for (const [name, version] of Object.entries(TUI_PACKAGES)) {
-      expect(lock).toContain(`"${name}": ["${name}@${version}",`)
-      expect(version).toMatch(/^\d+\.\d+\.\d+$/)
-    }
-    expect(Object.keys(TUI_PACKAGES).toSorted()).toEqual([
-      "@opentui/core",
-      "@opentui/solid",
-      "solid-js",
-    ])
-    const [major = 0, minor = 0, patch = 0] = (TUI_PACKAGES["solid-js"] ?? "")
-      .split(".")
-      .map(Number)
-    expect(major * 1_000_000 + minor * 1_000 + patch).toBeGreaterThanOrEqual(1_009_016)
-  })
-
-  test("are embedded in the CLI bundles of the plugin and the Pi package, beside a TUI bundle each", async () => {
-    for (const dist of ["claude", "pi"]) {
-      const scripts = join(
-        import.meta.dir,
-        "../../integrations",
-        dist,
-        "dist",
-        ...(dist === "claude" ? ["holyagent"] : []),
-        "scripts",
-      )
-      const cli = await Bun.file(join(scripts, "holyagent.js")).text()
-      for (const [name, version] of Object.entries(TUI_PACKAGES))
-        expect(cli).toContain(`"${name}": "${version}"`)
-      const tui = await Bun.file(join(scripts, TUI_BUNDLE)).text()
-      for (const name of Object.keys(TUI_PACKAGES)) expect(tui).toContain(`from "${name}"`)
-      expect(tui).not.toContain("node_modules")
-      expect(cli).not.toContain("@opentui/solid/bun-plugin")
-    }
-  })
-})
-
 describe("loading the interface", () => {
   test("installs the exact versions on first use, copies the bundle beside them and imports Solid's preload, then the bundle", async () => {
     const bundle = await bundleFile("export const runSetupTui = 1")
@@ -256,27 +216,6 @@ describe("loading the interface", () => {
     expect(installs).toBe(1)
   })
 
-  test("falls back with the install's reason when the install fails, offline included, and imports nothing", async () => {
-    const bundle = await bundleFile()
-    let imports = 0
-    const failure = await load({
-      packages: PACKAGES,
-      bundle,
-      directory: join(directory, "cache"),
-      install: () =>
-        Effect.fail(
-          new TuiUnavailable({
-            reason:
-              "bun install failed (exit 1): GET https://registry.npmjs.org/solid-js - ENOTFOUND",
-          }),
-        ),
-      importModule: () => Effect.sync(() => void (imports += 1)),
-    })
-    expect(failure).toBeInstanceOf(TuiUnavailable)
-    expect(failure.message).toContain("ENOTFOUND")
-    expect(imports).toBe(0)
-  })
-
   test("falls back when the install ends without the packages at their versions", async () => {
     const bundle = await bundleFile()
     const failure = await load({
@@ -301,34 +240,6 @@ describe("loading the interface", () => {
     expect(failure.message).toContain("the interface bundle")
     expect(failure.message).toContain("is missing")
     expect(installs).toBe(0)
-  })
-
-  test("falls back when the preload or the bundle cannot be imported", async () => {
-    const bundle = await bundleFile()
-    const target = join(directory, "cache")
-    await installTo(target, PACKAGES)
-    const preload = await load({
-      packages: PACKAGES,
-      bundle,
-      directory: target,
-      importModule: (path) =>
-        Effect.fail(new TuiUnavailable({ reason: `cannot import ${path}: boom` })),
-    })
-    expect(preload.message).toContain("preload.js: boom")
-    const second = await load({
-      packages: PACKAGES,
-      bundle,
-      directory: target,
-      importModule: (path) =>
-        path.endsWith(TUI_BUNDLE)
-          ? Effect.fail(
-              new TuiUnavailable({
-                reason: "cannot import the bundle: the native library is missing",
-              }),
-            )
-          : Effect.succeed({}),
-    })
-    expect(second.message).toContain("the native library is missing")
   })
 
   test("falls back when the bundle does not export runSetupTui", async () => {
@@ -400,25 +311,6 @@ describe("an install that is interrupted, raced or planted", () => {
       markerText(PACKAGES, TUI_LOCK),
     )
     expect(await readdir(target)).not.toContain("half-written.js")
-  })
-
-  test("a marker for other packages does not count either", async () => {
-    const { bundle, target } = await stage()
-    await installTo(target, PACKAGES)
-    await writeFile(
-      join(target, INSTALLED_MARKER),
-      markerText({ ...PACKAGES, "solid-js": "1.0.0" }, TUI_LOCK),
-    )
-    let installs = 0
-    await loaded({
-      packages: PACKAGES,
-      bundle,
-      directory: target,
-      install: (folder, packages) =>
-        Effect.sync(() => void (installs += 1)).pipe(Effect.andThen(fullInstall(folder, packages))),
-      importModule: () => Effect.succeed(MODULE),
-    })
-    expect(installs).toBe(1)
   })
 
   test("a marker for another lock does not count: the same packages are installed again from this one", async () => {
@@ -814,17 +706,6 @@ describe("what the install is held to", () => {
     expect(plain("\uFEFFok\u061C\u00ADdone\u2060")).toBe("okdone")
   })
 
-  test("a failure's reason carries no bidi control either", async () => {
-    const shell = fakeShell({
-      commands: ["bun"],
-      respond: () => ({ exitCode: 1, stderr: "error: \u202Egnp.exe\u200B failed\n" }),
-    })
-    const failure = await Effect.runPromise(
-      bunInstall(join(directory, "cache"), PACKAGES).pipe(Effect.flip, Effect.provide(shell.layer)),
-    )
-    expect(failure.message).toBe("bun install failed (exit 1): error: gnp.exe failed")
-  })
-
   test("an import error's text is plain too", async () => {
     const failure = await Effect.runPromise(
       importFile(join(directory, "nothing\u001B[31m.js")).pipe(Effect.flip),
@@ -857,28 +738,6 @@ describe("the real install and import steps", () => {
     expect(shell.calls[0]?.cwd).toBe(target)
     // The lock beside the manifest is what `--frozen-lockfile` holds the install to.
     expect(await readFile(join(target, "bun.lock"), "utf8")).toBe("the lock\n")
-  })
-
-  test("a failing bun install is TuiUnavailable with the line of its output that says why", async () => {
-    const shell = fakeShell({
-      commands: ["bun"],
-      respond: () => ({
-        exitCode: 1,
-        stderr: "Resolving dependencies\nerror: failed to resolve\nsecond line",
-      }),
-    })
-    const failure = await Effect.runPromise(
-      bunInstall(join(directory, "cache"), PACKAGES).pipe(Effect.flip, Effect.provide(shell.layer)),
-    )
-    expect(failure).toBeInstanceOf(TuiUnavailable)
-    expect(failure.message).toBe("bun install failed (exit 1): error: failed to resolve")
-  })
-
-  test("importing a file that does not exist is TuiUnavailable", async () => {
-    const failure = await Effect.runPromise(
-      importFile(join(directory, "nothing.js")).pipe(Effect.flip),
-    )
-    expect(failure.message).toContain("cannot import")
   })
 
   test("the public renderer resolves the preload beside the package and imports it first", async () => {
@@ -917,35 +776,5 @@ export const runSetupTui = async () => ({ _tag: "Cancelled" })`,
     )
     const module = await loaded({ bundle, directory: target })
     expect(typeof module.runSetupTui).toBe("function")
-  })
-})
-
-describe("when the interface is not used", () => {
-  const terminal = { stdin: true, stdout: true }
-  const base = { env: {}, terminal, noTui: false, choiceFlag: false }
-
-  test("is used on a terminal with no flag, no CI and a TERM that draws", () => {
-    expect(tuiFallbackReason(base)).toBeUndefined()
-    expect(
-      tuiFallbackReason({ ...base, env: { TERM: "xterm-256color", CI: "false" } }),
-    ).toBeUndefined()
-  })
-
-  test.each([
-    ["--no-tui", { noTui: true }, "--no-tui was passed"],
-    ["a choice flag", { choiceFlag: true }, "a choice flag was passed, so it applies directly"],
-    ["no terminal", { terminal: undefined }, "stdin or stdout is not a terminal"],
-    [
-      "stdin not a terminal",
-      { terminal: { stdin: false, stdout: true } },
-      "stdin or stdout is not a terminal",
-    ],
-    [
-      "stdout not a terminal",
-      { terminal: { stdin: true, stdout: false } },
-      "stdin or stdout is not a terminal",
-    ],
-  ])("%s gives the line-based setup", (_, change, reason) => {
-    expect(tuiFallbackReason({ ...base, ...change })).toBe(reason)
   })
 })

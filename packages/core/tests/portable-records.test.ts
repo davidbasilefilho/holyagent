@@ -120,59 +120,47 @@ describe("a criterion or evidence label that names the home directory is still a
     ])
   }
 
-  test("close accepts a prose report", async () => {
-    const ctx = context()
-    const id = await running(ctx)
-    await Effect.runPromise(
-      assignment.close(ctx, {
-        id,
-        outcome: "success",
-        report: prose(),
-        accept: `checked ${out()}`,
-      }),
-    )
-    await expectPortable(ctx, id)
-  })
+  /** Each way a report reaches the acceptance, which reads `rationale`. */
+  const deliveries: ReadonlyArray<
+    [string, (ctx: Context, id: string, rationale: string) => Effect.Effect<unknown, unknown>]
+  > = [
+    [
+      "close with a prose report",
+      (ctx, id, accept) =>
+        assignment.close(ctx, { id, outcome: "success", report: prose(), accept }),
+    ],
+    [
+      "close with a JSON report",
+      (ctx, id, accept) =>
+        assignment.close(ctx, { id, outcome: "success", reportJson: json(), accept }),
+    ],
+    [
+      "accept of a stored prose report, which already has the form of ~",
+      (ctx, id, rationale) =>
+        assignment
+          .close(ctx, { id, outcome: "success", report: prose() })
+          .pipe(Effect.andThen(assignment.accept(ctx, { id, rationale }))),
+    ],
+    [
+      "accept of a stored JSON report",
+      (ctx, id, rationale) =>
+        assignment
+          .close(ctx, { id, outcome: "success", reportJson: json() })
+          .pipe(Effect.andThen(assignment.accept(ctx, { id, rationale }))),
+    ],
+    [
+      "accept with a corrected report",
+      (ctx, id, rationale) =>
+        assignment
+          .close(ctx, { id, outcome: "success", report: "Written, no evidence yet." })
+          .pipe(Effect.andThen(assignment.accept(ctx, { id, rationale, report: prose() }))),
+    ],
+  ]
 
-  test("close accepts a JSON report", async () => {
+  test.each(deliveries)("%s", async (_label, deliver) => {
     const ctx = context()
     const id = await running(ctx)
-    await Effect.runPromise(
-      assignment.close(ctx, {
-        id,
-        outcome: "success",
-        reportJson: json(),
-        accept: `checked ${out()}`,
-      }),
-    )
-    await expectPortable(ctx, id)
-  })
-
-  test("accept takes the stored result of a prose report, which already has the form of ~", async () => {
-    const ctx = context()
-    const id = await running(ctx)
-    await Effect.runPromise(assignment.close(ctx, { id, outcome: "success", report: prose() }))
-    await Effect.runPromise(assignment.accept(ctx, { id, rationale: `checked ${out()}` }))
-    await expectPortable(ctx, id)
-  })
-
-  test("accept takes the stored result of a JSON report", async () => {
-    const ctx = context()
-    const id = await running(ctx)
-    await Effect.runPromise(assignment.close(ctx, { id, outcome: "success", reportJson: json() }))
-    await Effect.runPromise(assignment.accept(ctx, { id, rationale: `checked ${out()}` }))
-    await expectPortable(ctx, id)
-  })
-
-  test("accept takes a corrected report written with the home directory", async () => {
-    const ctx = context()
-    const id = await running(ctx)
-    await Effect.runPromise(
-      assignment.close(ctx, { id, outcome: "success", report: "Written, no evidence yet." }),
-    )
-    await Effect.runPromise(
-      assignment.accept(ctx, { id, rationale: `checked ${out()}`, report: prose() }),
-    )
+    await Effect.runPromise(deliver(ctx, id, `checked ${out()}`))
     await expectPortable(ctx, id)
   })
 
@@ -204,22 +192,5 @@ describe("a criterion or evidence label that names the home directory is still a
         .pipe(Effect.flip),
     )
     expect(failure._tag).toBe("InsufficientAcceptance")
-  })
-
-  test("a report that names neither key still fails the acceptance with the declared texts", async () => {
-    const ctx = context()
-    const id = await running(ctx)
-    const failure = await Effect.runPromise(
-      assignment
-        .close(ctx, {
-          id,
-          outcome: "success",
-          report: "Written.\n\nevidence:\n- something else: ok",
-          accept: "checked",
-        })
-        .pipe(Effect.flip),
-    )
-    expect(failure._tag).toBe("InsufficientAcceptance")
-    expect(JSON.stringify(failure)).toContain(out())
   })
 })

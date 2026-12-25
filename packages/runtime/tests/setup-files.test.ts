@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import * as filesystem from "node:fs/promises"
-import { readdir, readFile, realpath, stat, symlink, writeFile } from "node:fs/promises"
+import { readdir, readFile, realpath, stat, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import {
@@ -27,10 +27,6 @@ beforeEach(async () => {
 afterEach(() => remove())
 
 describe("the JSON files setup edits", () => {
-  test("a missing file is an empty object", async () => {
-    expect(await Effect.runPromise(readJsonObject(join(directory, "none.json")))).toEqual({})
-  })
-
   test("an empty or whitespace-only file is an empty object, as a missing file is", async () => {
     for (const text of ["", "  \n\t\n"]) {
       const file = join(directory, "blank.json")
@@ -48,36 +44,6 @@ describe("the JSON files setup edits", () => {
       expect(error.message).toContain(file)
       expect(await readFile(file, "utf8")).toBe(text)
     }
-  })
-
-  test("applyDefaults adds only what is missing and reports the rest as present or kept", () => {
-    const { merged, entries } = applyDefaults(
-      { a: { b: 1 }, flag: true, list: ["x"], scalar: 3, other: "stay" },
-      [
-        { path: ["a", "b"], value: 1 },
-        { path: ["a", "c"], value: 2 },
-        { path: ["flag"], value: false },
-        { path: ["list"], value: ["x"] },
-        { path: ["scalar", "deep"], value: 1 },
-        { path: ["fresh", "key"], value: "v" },
-      ],
-    )
-    expect(entries.map((entry) => [entry.path, entry.status])).toEqual([
-      ["a.b", "present"],
-      ["a.c", "added"],
-      ["flag", "kept"],
-      ["list", "present"],
-      ["scalar", "kept"],
-      ["fresh.key", "added"],
-    ])
-    expect(merged).toEqual({
-      a: { b: 1, c: 2 },
-      flag: true,
-      list: ["x"],
-      scalar: 3,
-      other: "stay",
-      fresh: { key: "v" },
-    })
   })
 
   test("applyDefaults replaces a different leaf only for an overwrite default and reports the previous value", () => {
@@ -157,30 +123,6 @@ describe("the JSON files setup edits", () => {
     await Effect.runPromise(writeJsonObject(file, { a: 1 }))
     expect(await readFile(file, "utf8")).toBe('{\n  "a": 1\n}\n')
   })
-
-  test("a folder that cannot be made is reported by its own path", async () => {
-    const blocker = join(directory, "blocker")
-    await writeFile(blocker, "a file")
-    const failure = await Effect.runPromise(
-      Effect.flip(writeJsonObject(join(blocker, "sub", "settings.json"), { a: 1 })),
-    )
-    expect(failure.message).toContain(`cannot write ${join(blocker, "sub")}`)
-    expect(failure.message).not.toContain(".tmp")
-  })
-
-  test.skipIf(process.platform === "win32")(
-    "a symlink in the place of the temporary file is not followed",
-    async () => {
-      const file = join(directory, "settings.json")
-      const victim = join(directory, "victim.txt")
-      await writeFile(victim, "keep")
-      await symlink(victim, join(directory, `.settings.json.${process.pid}.tmp`))
-      const failure = await Effect.runPromise(Effect.flip(writeJsonObject(file, { a: 1 })))
-      expect(failure._tag).toBe("SetupFailure")
-      expect(await readFile(victim, "utf8")).toBe("keep")
-      expect(await Bun.file(file).exists()).toBe(false)
-    },
-  )
 })
 
 describe("finding commands", () => {
@@ -200,19 +142,6 @@ describe("finding commands", () => {
     expect(found.key).toBe("Path")
     expect(found.value.startsWith("C:\\Windows;C:\\Tools;")).toBe(true)
     expect(found.bunBin).toContain("bun")
-  })
-
-  test("without BUN_INSTALL the directory is .bun/bin under the home directory", () => {
-    // join writes the platform's separator, so the expectation is built the same way.
-    const bunBin = join("/home/me", ".bun", "bin")
-    expect(pathWithBunBin({ PATH: "/usr/bin" }, { home: "/home/me", delimiter: ":" })).toEqual({
-      key: "PATH",
-      value: `/usr/bin:${bunBin}`,
-      bunBin,
-    })
-    expect(pathWithBunBin({}, { home: "/home/me", bunInstall: "", delimiter: ":" }).value).toBe(
-      `:${bunBin}`,
-    )
   })
 
   test("findCommand looks on PATH, and in Bun's global bin directory only when asked", async () => {

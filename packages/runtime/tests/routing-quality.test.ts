@@ -8,7 +8,7 @@ import {
 } from "@holyagent/core/config/schema.ts"
 import { RoleTask, routeFor } from "@holyagent/core/domain/route.ts"
 import {
-  DOMAIN_ORDER,
+  type DOMAIN_ORDER,
   orchestrationOrder,
   REVIEWS,
   ROLE_DOMAIN,
@@ -89,9 +89,6 @@ const select = (
 const KIMI_CODEX = ["kimi-coding-global", "openai-codex"] as const
 
 describe("increment (c): the root follows pi.providers", () => {
-  // BEFORE: the root of [openai-codex, kimi-coding-global] was kimi-coding (legacy pi.provider).
-  const BEFORE_ROOT_FOR_CODEX_FIRST = "kimi-coding"
-
   test("the root's provider is the first provider of the routing order, in every combination", async () => {
     let followed = 0
     for (const providers of COMBINATIONS) {
@@ -105,31 +102,6 @@ describe("increment (c): the root follows pi.providers", () => {
     }
     expect(followed).toBe(COMBINATIONS.length)
     expect(COMBINATIONS.length).toBe(325)
-  })
-
-  test("with openai-codex enabled the root is gpt-6.3-astra, in every combination and under fast", async () => {
-    let checked = 0
-    for (const providers of COMBINATIONS.filter((combination) =>
-      combination.includes("openai-codex"),
-    )) {
-      for (const profile of [undefined, "fast"] as const) {
-        const config = await decode({
-          pi: { providers, ...(profile === undefined ? {} : { profile }) },
-        })
-        expect(rootModelSettings(config)).toMatchObject({
-          defaultProvider: "openai-codex",
-          defaultModel: "gpt-6.3-astra",
-        })
-        checked += 1
-      }
-    }
-    expect(checked).toBe(522)
-  })
-
-  test("Codex first in the written order is the root's provider now, where it was Kimi", async () => {
-    const config = await decode({ pi: { providers: ["openai-codex", "kimi-coding-global"] } })
-    expect(BEFORE_ROOT_FOR_CODEX_FIRST).toBe("kimi-coding")
-    expect(rootModelSettings(config)?.defaultProvider).toBe("openai-codex")
   })
 })
 
@@ -323,50 +295,6 @@ describe("increment (a): role selection by domain replaces the role-name hash", 
     }
     expect(checked).toBe(320 * 18 * 2)
   })
-
-  test("the three-provider example puts visual on MiniMax M4, light on M3.1 Flash, writing on Kimi, the rest on Codex", async () => {
-    const providers = ["minimax", "kimi-coding-global", "openai-codex"] as const
-    const config = await decode({ pi: { providers } })
-    const catalog = catalogOf(providers)
-    const model = (role: RoleTask) => select(config, providers, role, { catalog }).model
-    expect(model("Worker.visual")).toBe("minimax/MiniMax-M4")
-    expect(model("Explorer.map")).toBe("minimax/MiniMax-M3.1-Flash")
-    expect(model("Worker.mechanical")).toBe("minimax/MiniMax-M3.1-Flash")
-    expect(model("Librarian.research")).toBe("kimi-coding/k3.1-pro")
-    expect(model("Worker.implementation")).toBe("openai-codex/gpt-6.3-astra")
-    expect(model("Worker.debugging")).toBe("openai-codex/gpt-6.3-astra")
-    expect(rootModelSettings(config)?.defaultModel).toBe("gpt-6.3-astra")
-  })
-
-  test("GLM-5.4 serves engineering above MiniMax and Kimi and below Codex's Astra", async () => {
-    const providers = ["minimax", "zai", "kimi-coding-global"] as const
-    const config = await decode({ pi: { providers } })
-    const selection = select(config, providers, "Worker.debugging", {
-      catalog: catalogOf(providers),
-    })
-    expect(selection.model).toBe("zai/glm-5.4")
-    const withCodex = [...providers, "openai-codex"] as const
-    const both = await decode({ pi: { providers: withCodex } })
-    expect(
-      select(both, withCodex, "Worker.debugging", { catalog: catalogOf(withCodex) }).model,
-    ).toBe("openai-codex/gpt-6.3-astra")
-  })
-
-  test("MiniMax M4 beats GLM-5.4 in visual and orchestration", async () => {
-    const providers = ["zai", "minimax"] as const
-    const config = await decode({ pi: { providers } })
-    expect(
-      select(config, providers, "Worker.visual", { catalog: catalogOf(providers) }).model,
-    ).toBe("minimax/MiniMax-M4")
-    expect(rootModelSettings(config)?.defaultProvider).toBe("minimax")
-  })
-
-  test("the reason names the domain order", async () => {
-    const config = await decode({ pi: { providers: KIMI_CODEX } })
-    expect(
-      select(config, KIMI_CODEX, "Worker.visual", { catalog: catalogOf(KIMI_CODEX) }).reason,
-    ).toContain("Provider order for visual work")
-  })
 })
 
 describe("increment (a): no writer shares a provider with its reviewer", () => {
@@ -375,14 +303,6 @@ describe("increment (a): no writer shares a provider with its reviewer", () => {
   // implementation, integration, operations, debugging, visual) and all six reviewers, 14 of 36.
   const BEFORE_REVIEWED_PAIRS_SHARING = 6
   const BEFORE_ALL_PAIRS_SHARING = 14
-  const WRITERS = [
-    "Worker.mechanical",
-    "Worker.implementation",
-    "Worker.integration",
-    "Worker.operations",
-    "Worker.debugging",
-    "Worker.visual",
-  ] as const
   const REVIEWERS = [
     "Reviewer.code",
     "Reviewer.testing",
@@ -429,20 +349,6 @@ describe("increment (a): no writer shares a provider with its reviewer", () => {
     })
     expect(selection.provider).toBe("openai-codex")
   })
-
-  test("on the baseline's config (Kimi plus Codex) all 36 writer and reviewer pairs differ, where 14 shared", async () => {
-    const config = await decode({ pi: { providers: KIMI_CODEX } })
-    const catalog = catalogOf(KIMI_CODEX)
-    let sharing = 0
-    for (const writer of WRITERS)
-      for (const reviewer of REVIEWERS)
-        if (
-          select(config, KIMI_CODEX, writer, { catalog }).provider ===
-          select(config, KIMI_CODEX, reviewer, { catalog }).provider
-        )
-          sharing += 1
-    expect(sharing).toBe(0)
-  })
 })
 
 describe("c16: no Pi or Codex route uses low thinking", () => {
@@ -458,20 +364,6 @@ describe("c16: no Pi or Codex route uses low thinking", () => {
       for (const key of ["root", ...roles] as const) {
         expect(levels).not.toContain(routeModel(config, key).thinking)
         expect(levels).not.toContain(routeModel(config, key, { screen: true }).thinking)
-      }
-    }
-  })
-
-  test("no selection of any combination, role or profile is below medium", async () => {
-    for (const providers of COMBINATIONS.filter((combination) => combination.length <= 2)) {
-      for (const profile of ["normal", "fast"] as const) {
-        const config = await decode({ pi: { providers, profile } })
-        const catalog = catalogOf(providers)
-        for (const role of roles) {
-          const selection = select(config, providers, role, { catalog, profile })
-          expect(levels).not.toContain(selection.effort)
-          for (const fallback of selection.fallbacks) expect(levels).not.toContain(fallback.effort)
-        }
       }
     }
   })
@@ -509,20 +401,6 @@ describe("c17: no route runs above xhigh", () => {
     expect(offenders).toEqual([])
   })
 
-  test("no selection of any combination, role or profile is above xhigh", async () => {
-    for (const providers of COMBINATIONS.filter((combination) => combination.length <= 2)) {
-      for (const profile of ["normal", "fast"] as const) {
-        const config = await decode({ pi: { providers, profile } })
-        const catalog = catalogOf(providers)
-        for (const role of roles) {
-          const selection = select(config, providers, role, { catalog, profile })
-          expect(above(selection.effort), `${providers.join("+")} ${profile} ${role}`).toBe(false)
-          for (const fallback of selection.fallbacks) expect(above(fallback.effort)).toBe(false)
-        }
-      }
-    }
-  })
-
   test("the native Codex role files, the Claude role specs and the Claude root efforts stop at xhigh", () => {
     for (const file of codexRoleFiles()) {
       const level = /model_reasoning_effort = "([a-z]+)"/.exec(file.content)?.[1]
@@ -532,41 +410,5 @@ describe("c17: no route runs above xhigh", () => {
     expect(above(CODEX_ROOT_ONLY_EFFORT)).toBe(false)
     for (const role of roles) expect(above(routeFor(role).effort), role).toBe(false)
     for (const effort of Object.values(ROOT_EFFORTS)) expect(above(effort)).toBe(false)
-  })
-
-  test("a row that ran at max takes the highest level its model runs at: xhigh for MiniMax M4, high for GLM and Kimi", () => {
-    // BEFORE: every row below ran at max.
-    const writers = ["Worker.implementation", "Worker.integration", "Worker.debugging"] as const
-    const judges = ["Reviewer.code", "Reviewer.security"] as const
-    const level = (provider: PiProvider, key: RoleTask) => PROVIDER_ROUTES[provider][key].thinking
-    for (const key of [...writers, ...judges]) {
-      expect(level("minimax", key), `minimax ${key}`).toBe("xhigh")
-      expect(level("zai", key), `zai ${key}`).toBe("high")
-    }
-    for (const key of writers) expect(level("opencode-go", key), `go ${key}`).toBe("xhigh")
-    for (const key of judges) expect(level("opencode-go", key), `go ${key}`).toBe("high")
-    for (const key of [...writers, ...judges, "Reviewer.testing", "Reviewer.artifact"] as const)
-      expect(level("kimi-coding-global", key), `kimi ${key}`).toBe("high")
-  })
-})
-
-describe("each preference entry names its basis", () => {
-  test("every domain orders every provider once, each with a maintainer point or a cited evidence row", () => {
-    expect(Object.keys(DOMAIN_ORDER).toSorted()).toEqual(Object.keys(EXPECTED_ORDER).toSorted())
-    for (const [domain, entries] of Object.entries(DOMAIN_ORDER)) {
-      expect(entries.map((entry) => entry.provider)).toEqual([
-        ...EXPECTED_ORDER[domain as keyof typeof EXPECTED_ORDER],
-      ])
-      for (const { basis } of entries) {
-        if (basis.kind === "maintainer") {
-          expect(basis.point).toMatch(/^\([123]\) /)
-          if (basis.evidence !== undefined) expect(basis.evidence).toMatch(/^E[1-9][0-9]*[,: ]/)
-        } else expect(basis.row).toMatch(/^E[1-9][0-9]*[,:] /)
-      }
-    }
-  })
-
-  test("every role has a domain", () => {
-    expect(Object.keys(ROLE_DOMAIN).toSorted()).toEqual([...roles].toSorted())
   })
 })

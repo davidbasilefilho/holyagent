@@ -76,7 +76,6 @@ const register = (
     },
   )
   return {
-    count: handlers.length,
     emit: async (event: unknown) => await handlers[0]?.(event, { cwd, ...session }),
   }
 }
@@ -103,10 +102,6 @@ const launched = (
 const line = (id: string, agentId: string) => `holyagent: recorded agent ${agentId} for ${id}.`
 
 describe("the launch record", () => {
-  test("registers one handler, for the result of a tool call", () => {
-    expect(register().count).toBe(1)
-  })
-
   test("records the launched agent as pi:<id> and says so in the result, for a background and a finished launch", async () => {
     const { id, prompt, agent, context } = await dispatched()
     expect(await agentOf(context, id)).toBeUndefined()

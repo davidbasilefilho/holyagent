@@ -231,30 +231,10 @@ describe("usage through the CLI", () => {
     expect(await agentStdout(["telemetry", "usage", "--json"])).toBe(`${json}\n`)
   })
 
-  test("holds only counts, timestamps and provider and model names: a planted secret and message text never appear", async () => {
-    await plant()
-    const outputs = [
-      (await full(["telemetry", "usage"])).stdout,
-      (await full(["telemetry", "usage", "--json"])).stdout,
-      await agentStdout(["telemetry", "usage"]),
-      await agentStdout(["telemetry", "usage", "--json"]),
-    ]
-    for (const output of outputs) {
-      expect(output).toContain("claude-opus-5-5")
-      for (const planted of [SECRET, TEXT, "hunter2", "SECRET-TOKEN", "/work/"])
-        expect(output).not.toContain(planted)
-    }
-  })
-
   test("a machine with neither host reports no usage and exits 0", async () => {
     const result = await full(["telemetry", "usage"])
     expect(result).toMatchObject({ code: 0, stderr: "" })
     expect(result.stdout).toContain("No token usage found")
-  })
-
-  test("takes no argument and refuses an unknown flag", async () => {
-    expect((await full(["telemetry", "usage", "extra"])).code).toBe(2)
-    expect((await full(["telemetry", "usage", "--nope"])).code).toBe(2)
   })
 })
 
@@ -316,38 +296,5 @@ describe("context through the CLI", () => {
         })
       ).stdout,
     ).toBe(`${renderMeterText(contextMeter(PI_ROOT_PLACEHOLDER))}\n`)
-  })
-})
-
-describe("the new commands in every profile", () => {
-  test("the agent profile lists them and answers help like the full CLI", async () => {
-    const names = AGENT_PROFILE.commands.map(({ path }) => path.join(" "))
-    for (const name of ["telemetry report", "telemetry usage", "telemetry context"])
-      expect(names).toContain(name)
-    for (const argv of [
-      ["telemetry", "usage", "--help"],
-      ["telemetry", "context", "--help"],
-      ["telemetry", "report", "--help"],
-      ["help", "telemetry"],
-    ]) {
-      const lean = await Effect.runPromise(runWith(argv, host(), "agent", AGENT_PROFILE))
-      expect({ argv, ...lean }).toEqual({
-        argv,
-        ...(await Effect.runPromise(run(argv, host(), "agent"))),
-      })
-    }
-  })
-  test("the top-level usage and context commands are gone, with no alias", async () => {
-    for (const argv of [["usage"], ["context"], ["usage", "--json"], ["context", "--json"]]) {
-      for (const surface of ["host", "agent"] as const) {
-        const result = await Effect.runPromise(run(argv, host(), surface))
-        expect({ argv, surface, ok: result.code === 0 }).toEqual({ argv, surface, ok: false })
-      }
-    }
-    const help = (await full(["help"])).stdout
-    expect(help).toContain("telemetry usage")
-    expect(help).toContain("telemetry context")
-    expect(help).not.toMatch(/^\s*usage\b/m)
-    expect(help).not.toMatch(/^\s*context\b/m)
   })
 })

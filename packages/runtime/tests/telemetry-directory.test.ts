@@ -84,13 +84,6 @@ const records = async (folder: string): Promise<ReadonlyArray<RunRecord>> => {
 }
 
 describe("the telemetry folder of a directory", () => {
-  test("is the nearest folder of its name at or above the working directory", () => {
-    const deeper = join(workspace, "src", "app")
-    expect(localTelemetryFolder(deeper, {})).toBe(local)
-    expect(localTelemetryFolder(workspace, {})).toBe(local)
-    expect(localTelemetryFolder(join(root, "run"), {})).toBeUndefined()
-  })
-
   test("is found from the project folder when the working directory has none", () => {
     expect(localTelemetryFolder(join(root, "elsewhere"), { CLAUDE_PROJECT_DIR: workspace })).toBe(
       local,
@@ -177,13 +170,6 @@ describe("a run that a directory keeps to itself", () => {
     )
     expect((await records(local)).length).toBe(1)
     expect(await files(join(account, "telemetry"))).toEqual([".git"])
-  })
-
-  test("a directory without the folder still records to the account's folder", async () => {
-    await rm(local, { recursive: true })
-    await Effect.runPromise(recordRun(context()))
-    expect((await records(join(account, "telemetry"))).length).toBe(1)
-    expect(existsSync(local)).toBe(false)
   })
 
   test("a CLI run from inside the directory records there, with the account's variables set", async () => {

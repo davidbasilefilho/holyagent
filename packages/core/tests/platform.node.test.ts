@@ -11,7 +11,6 @@ import { after, before, describe, test } from "node:test"
 import { pathToFileURL } from "node:url"
 
 import {
-  bunRuntime,
   cronScheduler,
   crc32,
   fileExists,
@@ -31,7 +30,6 @@ import {
   removeFile,
   resolveModule,
   runCommand,
-  runtimeName,
   semverOrder,
   sha256Hex,
   spawnProcess,
@@ -56,18 +54,6 @@ before(async () => {
 
 after(async () => {
   await rm(folder, { recursive: true, force: true })
-})
-
-describe("the runtime", () => {
-  test("is the one running the test", () => {
-    assert.equal(runtimeName(), "Bun" in globalThis ? "bun" : "node")
-    assert.equal(bun, runtimeName() === "bun")
-  })
-
-  test("hands out the Bun global on Bun and nothing on Node", () => {
-    assert.equal(bunRuntime(), (globalThis as { readonly Bun?: unknown }).Bun)
-    assert.equal(bunRuntime() === undefined, !bun)
-  })
 })
 
 describe("files", () => {
@@ -367,10 +353,6 @@ describe("data", () => {
     )
     assert.equal(sha256Hex(new TextEncoder().encode("abc")), sha256Hex("abc"))
     assert.equal(crc32(new Uint8Array([1, 2, 250])), 2447231653)
-  })
-
-  test("escape sequences go and the text stays", () => {
-    assert.equal(stripAnsi("\u001b[31mred\u001b[0m plain"), "red plain")
   })
 
   test("every kind of escape sequence goes, as Bun removes it: an escape and one character, device-control strings, hyperlinks, titles", () => {

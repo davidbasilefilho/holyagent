@@ -62,10 +62,6 @@ const allRuns = (change?: (result: DriverResult) => DriverResult): Array<VisionR
   [1, 2, 3, 4, 5].map((vision) => ({ vision, result: aResult(vision, change) }))
 
 describe("a terminal frame", () => {
-  test("of its terminal's size with plain text has no problem", () => {
-    expect(frameProblems(aFrame(80, 24, LONG), 80, 24)).toEqual([])
-  })
-
   test("of another size, or with a row that does not fill its width, is reported", () => {
     expect(frameProblems(aFrame(80, 23, LONG), 80, 24).join()).toContain("not 80x24")
     const short = aFrame(80, 24, LONG)

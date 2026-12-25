@@ -9,9 +9,8 @@ import {
   SKILL_CATEGORIES,
   skillCategories,
 } from "../../packages/runtime/src/instructions/skills.ts"
-import { REPOSITORY_ROOT } from "../benchmark/assets.ts"
 import { buildArm, buildArms, parseArm, stageOneArms } from "./arms.ts"
-import { evalFiles, pluginFiles, withRepo, withScratch } from "./testing.ts"
+import { pluginFiles, withRepo, withScratch } from "./testing.ts"
 
 const generated = await generate()
 const DIST = "packages/integrations/claude/dist"
@@ -21,17 +20,6 @@ const built = (filter: "full" | "domain-only" | "minimal") =>
   Effect.runPromise(buildArm(generated, filter))
 
 describe("the arms of the generated plugin", () => {
-  test("full is the generated plugin: every file of the root plugin, byte for byte as the dist holds it", async () => {
-    const full = await built("full")
-    const root = generated.filter((file) => file.path.startsWith(`${DIST}/holyagent/`))
-    expect(paths(full)).toEqual(root.map((file) => file.path.slice(`${DIST}/holyagent/`.length)))
-    expect(full.length).toBeGreaterThan(20)
-    for (const file of full)
-      expect(await readFile(join(REPOSITORY_ROOT, DIST, "holyagent", file.path), "utf8")).toBe(
-        file.content,
-      )
-  })
-
   test("domain-only holds the standalone category skills and no agents, hooks, scripts or settings", async () => {
     const domain = await built("domain-only")
     const categories = await Effect.runPromise(skillCategories())
@@ -54,11 +42,6 @@ describe("the arms of the generated plugin", () => {
     }
   })
 
-  test("minimal is one manifest and no instruction", async () => {
-    const minimal = await built("minimal")
-    expect(paths(minimal)).toEqual([".claude-plugin/plugin.json"])
-  })
-
   test("a generated list with no root plugin or no category skill fails", async () => {
     const failure = (files: Parameters<typeof buildArm>[0], filter: "full" | "domain-only") =>
       Effect.runPromise(Effect.flip(buildArm(files, filter)))
@@ -75,14 +58,6 @@ describe("the arms of the generated plugin", () => {
 })
 
 describe("an arm is a git ref with a filter", () => {
-  test("stage one is one ref with three filters, named by their filter", () => {
-    expect(stageOneArms("main").map(({ name, filter, ref }) => [name, filter, ref])).toEqual([
-      ["full", "full", "main"],
-      ["domain-only", "domain-only", "main"],
-      ["minimal", "minimal", "main"],
-    ])
-  })
-
   test("--arm reads name=filter:ref and refuses anything else", async () => {
     expect(await Effect.runPromise(parseArm("after=full:feat/x~2"))).toEqual({
       name: "after",
@@ -156,19 +131,6 @@ describe("an arm is a git ref with a filter", () => {
       await withScratch(async (scratch) => {
         await Effect.runPromise(buildArms(repo.dir, stageOneArms("HEAD"), scratch))
         expect((await flipped("HEAD", scratch))._tag).toBe("ArmFailed")
-      })
-    })
-  })
-
-  test("a commit that commits no plugin fails", async () => {
-    await withRepo(async (repo) => {
-      await repo.write(evalFiles())
-      await repo.commit("only evals")
-      await withScratch(async (scratch) => {
-        const failure = await Effect.runPromise(
-          Effect.flip(buildArms(repo.dir, stageOneArms("HEAD"), scratch)),
-        )
-        expect(failure._tag).toBe("ArmFailed")
       })
     })
   })

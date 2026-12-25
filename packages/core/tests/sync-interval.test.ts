@@ -1,12 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { Config } from "@holyagent/core/config/schema.ts"
-import {
-  DEFAULT_SYNC_INTERVAL,
-  isSyncInterval,
-  SYNC_INTERVALS,
-  syncCron,
-} from "@holyagent/core/config/sync-interval.ts"
+import { isSyncInterval, syncCron } from "@holyagent/core/config/sync-interval.ts"
 import { Effect, Schema } from "effect"
 
 /** The accepted periods, written out so a change to the rule shows in this file. */
@@ -28,21 +23,6 @@ const fires = (pattern: string, count: number): ReadonlyArray<number> => {
 }
 
 describe("syncCron", () => {
-  test("accepts exactly the periods the three schedulers repeat evenly", () => {
-    expect(SYNC_INTERVALS).toEqual(ACCEPTED)
-    expect(DEFAULT_SYNC_INTERVAL).toBe(30)
-    expect(isSyncInterval(DEFAULT_SYNC_INTERVAL)).toBe(true)
-  })
-
-  test("writes the pattern of each kind of period", () => {
-    expect(syncCron(1)).toBe("*/1 * * * *")
-    expect(syncCron(30)).toBe("*/30 * * * *")
-    expect(syncCron(60)).toBe("0 * * * *")
-    expect(syncCron(120)).toBe("0 */2 * * *")
-    expect(syncCron(720)).toBe("0 */12 * * *")
-    expect(syncCron(1440)).toBe("0 0 * * *")
-  })
-
   for (const minutes of ACCEPTED)
     test(`every ${minutes} minutes: a pattern Bun.cron accepts that fires at exactly that period`, () => {
       const pattern = syncCron(minutes)

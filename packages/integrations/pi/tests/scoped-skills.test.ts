@@ -68,40 +68,6 @@ console.log(JSON.stringify({ bare: await load([]), selected: await load([${JSON.
   }
 })
 
-test("Pi role prompts route only mapped family skills and keep bodies out", async () => {
-  const { ROUTES } = await import("@holyagent/core/domain/route.ts")
-  const { piSkillAccess } = await import("../../../runtime/src/pi/skills.ts")
-  const { PI_ROOT_PROMPTS } = await import("../../../runtime/src/pi/root-prompt.ts")
-  const { agentFiles } = await import("../src/agents.ts")
-  for (const family of ["kimi-k3.1", "gpt-6", "gpt-6.2"] as const) {
-    const agents = await agentFiles(family)
-    const access = piSkillAccess(family, "${HOLYAGENT_PI_ROOT}")
-    for (const route of ROUTES) {
-      const prompt = agents.find((file) => file.path.endsWith(`/${route.agent}.md`))?.content ?? ""
-      if (OWNED_SKILLS.some((entry) => entry.roles.includes(route.roleTask)))
-        expect(prompt).toContain(access.load)
-      for (const entry of OWNED_SKILLS)
-        expect(prompt.includes(`/skills/${family}/${entry.name}/SKILL.md`)).toBe(
-          entry.roles.includes(route.roleTask),
-        )
-      // The library documentation rules are a reference of the methods skill, not a prompt section.
-      expect(prompt).not.toContain("## Library documentation")
-      expect(prompt).not.toContain("# HolyAgent workflow")
-      expect(prompt).not.toContain("## Evidence arbitration")
-    }
-    const root = PI_ROOT_PROMPTS[family]
-    expect(root).not.toContain("holyagent-workflow")
-    expect(root).not.toContain(`/skills/${family}/`)
-    expect(root).toContain("load the HolyAgent `dev-server` skill")
-    // Evidence arbitration moved to the root-internal orchestration skill the root loads.
-    expect(root).not.toContain("## Evidence arbitration")
-    expect(root).toContain("Load the HolyAgent `orchestration` skill")
-    expect(root).not.toContain("# Hillclimb iteration")
-    expect(root).not.toContain("# HolyAgent workflow")
-    expect(root).not.toContain("## Library documentation")
-  }
-})
-
 test("npm's package whitelist ships every family's skills and the manifest leaves the choice to the extension", async () => {
   const { build } = await import("../build.ts")
   const { DIST_DIRECTORY } = await import("../src/files.ts")

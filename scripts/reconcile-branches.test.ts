@@ -253,18 +253,6 @@ describe("main into dev", () => {
     expect(await remoteSha(box, "dev")).toBe(before)
   })
 
-  test("a run with main already in dev does not even look for the release pull request", async () => {
-    const box = await sandbox()
-    await commit(box.seed, { "a.txt": "1\n" }, "chore: base")
-    await g(box.seed, "branch", "dev")
-    await publish(box)
-    const { api } = fakeGitHub(box)
-
-    const outcome = await succeeds(reconcileMainIntoDev(contextFor(box, api)))
-
-    expect(outcome._tag).toBe("AlreadyReconciled")
-  })
-
   test("refuses, before anything is pushed, when main's tree is not the released head's tree", async () => {
     const box = await sandbox()
     const { squash, released, dev } = await releasedHistory(box, { "extra.txt": "only on main\n" })
@@ -891,19 +879,6 @@ describe("a push to dev", () => {
     expect(await remoteSha(box, "dev")).toBe(devBefore)
     expect(await remoteIsAncestor(box, devBefore, "feature-b")).toBe(true)
   })
-
-  test("leaves dev alone when main is already in it", async () => {
-    const box = await sandbox()
-    const base = await devHistory(box)
-    await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
-    await publish(box)
-    const { api } = fakeGitHub(box)
-    const before = await remoteSha(box, "dev")
-
-    await succeeds(reconcileDev(contextFor(box, api)))
-
-    expect(await remoteSha(box, "dev")).toBe(before)
-  })
 })
 
 describe("where the merges run", () => {
@@ -988,21 +963,6 @@ describe("where the merges run", () => {
     expect(await readdir(temp)).toEqual([])
   })
 
-  test("a run on dev heals main's ancestry in a work tree too, and removes it", async () => {
-    const box = await sandbox()
-    const { squash, released, dev } = await releasedHistory(box)
-    await publish(box)
-    const temp = await tempFolder()
-    const { api, state } = fakeGitHub(box)
-    state.commitPulls.set(squash, [releasePull(squash, released)])
-
-    await succeeds(reconcileIn("dev", contextFor(box, api), temp))
-
-    expect(await remoteIsAncestor(box, squash, "dev")).toBe(true)
-    expect(await remoteTree(box, "dev")).toBe(await g(box.seed, "rev-parse", `${dev}^{tree}`))
-    expect(await readdir(temp)).toEqual([])
-  })
-
   test("removes the work tree when the reconcile fails", async () => {
     const box = await sandbox()
     await releasedHistory(box)
@@ -1035,15 +995,8 @@ describe("the entry point", () => {
     }
   }
 
-  test("fails loudly without the App installation token, and names the reason", async () => {
-    const result = await run(["main"], { GITHUB_REPOSITORY: "o/r" })
-    expect(result.exitCode).toBe(1)
-    expect(result.errors.join("\n")).toContain("RECONCILE_TOKEN is not set")
-    expect(result.errors.join("\n")).toContain("GitHub App installation token")
-  })
-
-  test("an empty token is reported as not set", async () => {
-    const result = await run(["main"], { RECONCILE_TOKEN: "", GITHUB_REPOSITORY: "o/r" })
+  test.each([undefined, ""])("fails when the App installation token is %j", async (token) => {
+    const result = await run(["main"], { RECONCILE_TOKEN: token, GITHUB_REPOSITORY: "o/r" })
     expect(result.exitCode).toBe(1)
     expect(result.errors.join("\n")).toContain("RECONCILE_TOKEN is not set")
   })

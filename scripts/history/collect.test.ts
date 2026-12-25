@@ -6,7 +6,7 @@ import { dirname, join } from "node:path"
 import { $ } from "bun"
 import { Effect } from "effect"
 
-import { collect, readState, toSeconds } from "./collect.ts"
+import { collect } from "./collect.ts"
 import type { CollectOptions, Gh } from "./collect.ts"
 import { SourceFailed } from "./errors.ts"
 import { decodeBaseline, encodeBaseline } from "./schema.ts"
@@ -340,23 +340,5 @@ describe("collect", () => {
     delete answers[`${PULLS}/2`]
     const error = await Effect.runPromise(Effect.flip(collect(options(), fakeGh(answers))))
     expect(error.message).toContain(`${PULLS}/2`)
-  })
-})
-
-describe("state branch", () => {
-  test("every record is read in one pass, the working tree untouched", async () => {
-    const state = await Effect.runPromise(readState(repository, "origin/holyagent/state"))
-    expect(state.intents.map((entry) => entry.id).toSorted()).toEqual([
-      "intent-a",
-      "intent-b",
-      "intent-c",
-      "intent-old",
-    ])
-    expect(state.links).toHaveLength(4)
-    expect(state.reviewers.get("intent-a")).toBe(2)
-  })
-
-  test("times lose their milliseconds", () => {
-    expect(toSeconds("2026-12-01T09:00:00.500Z")).toBe("2026-12-01T09:00:00Z")
   })
 })

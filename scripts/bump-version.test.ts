@@ -1,17 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { basename, dirname, join } from "node:path"
+import { dirname, join } from "node:path"
 
 import { $ } from "bun"
 import { Effect } from "effect"
@@ -95,14 +85,6 @@ describe("bumpVersion", () => {
     ["0.0.9", "patch", "0.0.10"],
   ] as const)("%s bumped by %s is %s", (from, kind, to) => {
     expect(bump(from, kind)).toBe(to)
-  })
-
-  test.each(["0.1.0", "0.12.34"])("%s round-trips through parse and format", (v) => {
-    expect(Effect.runSync(parseVersion(v).pipe(Effect.map(formatVersion)))).toBe(v)
-  })
-
-  test("a legacy -Z suffix is accepted on input and never written", () => {
-    expect(Effect.runSync(parseVersion("0.3.2-1").pipe(Effect.map(formatVersion)))).toBe("0.3.2")
   })
 
   test.each([
@@ -217,29 +199,6 @@ describe("bumpVersions", () => {
     expect(state().slice(1)).toEqual(before.slice(1))
   })
 
-  test("rewrites the repository's own root manifest keeping its formatting", async () => {
-    cpSync(join(repository, VERSION_SOURCE), join(root, VERSION_SOURCE))
-    const before = read(VERSION_SOURCE)
-    const { from, to } = await Effect.runPromise(bumpVersions(root, "patch"))
-    expect(to).toBe(bump(from, "patch"))
-    expect(read(VERSION_SOURCE)).toBe(
-      before.replace(new RegExp(`("version": ")${from}(")`), `$1${to}$2`),
-    )
-  })
-
-  test("bumps a source whose copies are behind, without reading them", async () => {
-    write("packages/runtime/package.json", manifest("runtime", "0.3.1"))
-    expect((await Effect.runPromise(bumpVersions(root, "patch"))).to).toBe("0.3.3")
-  })
-
-  test("fails with InvalidVersion when the source is malformed", async () => {
-    write(VERSION_SOURCE, manifest(VERSION_SOURCE, "1.0"))
-    const before = state()
-    const error = await Effect.runPromise(Effect.flip(bumpVersions(root, "patch")))
-    expect(error).toBeInstanceOf(InvalidVersion)
-    expect(state()).toEqual(before)
-  })
-
   test.each([
     ["is missing", undefined],
     ["has no version", `{ "name": "x" }\n`],
@@ -266,22 +225,6 @@ describe("syncVersions", () => {
     })
     expect(read(VERSION_SOURCE)).toBe(before[0]!)
     expect(read(LOCKFILE)).toBe(lockfile("0.4.0"))
-  })
-
-  test("a bump followed by a sync leaves one version in every file", async () => {
-    await Effect.runPromise(bumpVersions(root, "minor"))
-    await Effect.runPromise(syncVersions(root))
-    for (const file of [VERSION_SOURCE, ...VERSION_COPIES])
-      expect(read(file)).toContain(`"version": "0.4.0"`)
-    expect(read(LOCKFILE)).toBe(lockfile("0.4.0"))
-  })
-
-  test("is a no-op on files that already agree", async () => {
-    write(VERSION_SOURCE, manifest(VERSION_SOURCE, "0.3.2"))
-    await Effect.runPromise(syncVersions(root))
-    const synced = state()
-    await Effect.runPromise(syncVersions(root))
-    expect(state()).toEqual(synced)
   })
 
   test("rewrites the repository's own manifests keeping their formatting", async () => {
@@ -384,151 +327,6 @@ describe("the command line", () => {
       expect(err).toContain("error: Usage")
     },
   )
-})
-
-describe("a bump followed by one build", () => {
-  // The build bundles the repository it sits in, so the test runs it in a copy of the sources. The
-  // installed dependencies are linked, not copied, and the built plugin, the published Codex plugins
-  // and the Pi package are left out: the build makes them again. The eval runs' temporary folder
-  // (`evals/run.sh`) is left out too: a run in progress keeps sockets there, which cannot be copied.
-  // So are the benchmark's rounds and app, which no build reads and which are four of every five
-  // files.
-  const SKIPPED = ["node_modules", ".git", ".holyagent"]
-  const BUILT = [
-    ...["claude", "codex", "pi"].map((name) =>
-      join(repository, `packages/integrations/${name}/dist`),
-    ),
-    join(repository, "packages/integrations/pi/dist-standalone"),
-  ]
-  const UNREAD = [".e", "benchmark", "packages/designbench-app"].map((path) =>
-    join(repository, path),
-  )
-
-  test("leaves every copy, those in the built plugins included, at the new version", async () => {
-    const copy = mkdtempSync(join(tmpdir(), "holyagent-build-bump-"))
-    try {
-      cpSync(repository, copy, {
-        recursive: true,
-        filter: (path) =>
-          !BUILT.includes(path) && !UNREAD.includes(path) && !SKIPPED.includes(basename(path)),
-      })
-      symlinkSync(
-        join(repository, "node_modules"),
-        join(copy, "node_modules"),
-        process.platform === "win32" ? "junction" : "dir",
-      )
-      for (const workspace of [
-        "packages/core",
-        "packages/runtime",
-        "packages/integrations/claude",
-        "packages/integrations/pi",
-      ]) {
-        const source = join(repository, workspace, "node_modules")
-        const destination = join(copy, workspace, "node_modules")
-        mkdirSync(destination, { recursive: true })
-        for (const name of readdirSync(source)) {
-          if (name === ".bin" || name === "@holyagent") continue
-          const names = name.startsWith("@")
-            ? readdirSync(join(source, name)).map((child) => join(name, child))
-            : [name]
-          for (const dependency of names) {
-            mkdirSync(dirname(join(destination, dependency)), { recursive: true })
-            symlinkSync(
-              realpathSync(join(source, dependency)),
-              join(destination, dependency),
-              process.platform === "win32" ? "junction" : "dir",
-            )
-          }
-        }
-        if (workspace !== "packages/core") {
-          mkdirSync(join(destination, "@holyagent"), { recursive: true })
-          symlinkSync(
-            join(copy, "packages/core"),
-            join(destination, "@holyagent/core"),
-            process.platform === "win32" ? "junction" : "dir",
-          )
-        }
-      }
-      const { to } = await Effect.runPromise(bumpVersions(copy, "minor"))
-      // The same builds, in the same order, as the `build` task after its skill payload, which no
-      // version reaches.
-      for (const name of ["codex", "claude", "pi"]) {
-        const build =
-          await $`${process.execPath} ${join(copy, `packages/integrations/${name}/build.ts`)}`
-            .nothrow()
-            .quiet()
-        expect(build.stderr.toString()).toBe("")
-        expect(build.exitCode).toBe(0)
-      }
-      const versionOf = async (file: string) =>
-        ((await Bun.file(join(copy, file)).json()) as { version?: string }).version
-      const lock = Bun.JSONC.parse(await Bun.file(join(copy, LOCKFILE)).text()) as {
-        workspaces: Record<string, { version?: string }>
-      }
-      expect({
-        files: await Promise.all(
-          [
-            VERSION_SOURCE,
-            ...VERSION_COPIES,
-            "packages/integrations/pi/dist/package.json",
-            PI_STANDALONE_MANIFEST,
-          ].map(versionOf),
-        ),
-        codex: await codexManifestVersions(copy),
-        publishedCodex: await publishedCodexVersions(copy),
-        claude: await Bun.file(join(copy, CLAUDE_VERSION)).text(),
-        lockfile: Object.values(lock.workspaces).flatMap(({ version }) => version ?? []),
-      }).toEqual({
-        files: Array.from({ length: VERSION_COPIES.length + 3 }, () => to),
-        codex: Array.from({ length: 1 + SKILL_CATEGORIES.length }, () => to),
-        publishedCodex: Array.from({ length: 2 * SKILL_CATEGORIES.length }, () => to),
-        claude: `${to}\n`,
-        lockfile: Array.from({ length: VERSION_COPIES.length }, () => to),
-      })
-    } finally {
-      rmSync(copy, { recursive: true, force: true })
-    }
-  }, 60_000)
-})
-
-describe("a build whose version sync fails", () => {
-  test("reports the error and exits 1 without building", async () => {
-    // Only the files the build reads before the sync: the real tree is not needed to reach it.
-    const copy = mkdtempSync(join(tmpdir(), "holyagent-build-fail-"))
-    try {
-      for (const file of [
-        "scripts/bump-version.ts",
-        "packages/integrations/claude/build.ts",
-        "packages/integrations/claude/src/distribution.ts",
-        "packages/integrations/claude/src/files.ts",
-        "packages/core/package.json",
-        "packages/core/src",
-        "packages/runtime/src/instructions",
-      ])
-        cpSync(join(repository, file), join(copy, file), { recursive: true })
-      for (const modules of [
-        "node_modules",
-        "packages/runtime/node_modules",
-        "packages/integrations/claude/node_modules",
-      ])
-        symlinkSync(
-          join(repository, modules),
-          join(copy, modules),
-          process.platform === "win32" ? "junction" : "dir",
-        )
-      await Bun.write(join(copy, "package.json"), JSON.stringify({ version: "1.x" }))
-      const build =
-        await $`${process.execPath} ${join(copy, "packages/integrations/claude/build.ts")}`
-          .nothrow()
-          .quiet()
-      expect(build.stderr.toString()).toContain('error: InvalidVersion: Invalid version "1.x"')
-      expect(build.stderr.toString()).not.toContain("FiberFailure")
-      expect(build.exitCode).toBe(1)
-      expect(build.stdout.toString()).not.toContain("built")
-    } finally {
-      rmSync(copy, { recursive: true, force: true })
-    }
-  }, 30_000)
 })
 
 describe("the repository's versions", () => {

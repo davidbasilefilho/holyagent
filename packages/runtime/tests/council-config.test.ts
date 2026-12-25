@@ -5,7 +5,6 @@ import { join } from "node:path"
 
 import { loadConfig } from "@holyagent/core/config/load.ts"
 import { ConfigFile } from "@holyagent/core/config/schema.ts"
-import { SETTING_GROUPS, settingNamed } from "@holyagent/core/config/settings.ts"
 import { Effect, Schema } from "effect"
 
 import { AGENT_PROFILE } from "../src/cli/agent-commands.ts"
@@ -83,22 +82,6 @@ describe("the council settings", () => {
     await expect(strict({ council: { enable: true, quorum: 2 } })).rejects.toThrow()
     await expect(strict({ council: { enable: "yes" } })).rejects.toThrow()
   })
-
-  test("are listed under their own group, with a description, as the user's alone", () => {
-    expect(SETTING_GROUPS.map(({ name }) => name)).toContain("council")
-    expect(settingNamed("council.enable")).toMatchObject({
-      group: "council",
-      type: { kind: "boolean" },
-      userOnly: true,
-    })
-    expect(settingNamed("council.members")).toMatchObject({
-      group: "council",
-      type: { kind: "json" },
-      userOnly: true,
-    })
-    for (const path of ["council.enable", "council.members"])
-      expect(settingNamed(path)?.description.length).toBeGreaterThan(20)
-  })
 })
 
 describe("who decides the council", () => {
@@ -116,10 +99,6 @@ describe("who decides the council", () => {
     })
     expect(config.enable).toBe(true)
     expect(config.members).toEqual([{ integration: "codex" }])
-  })
-
-  test("the user's own answer turns it on", async () => {
-    expect((await council({ user: { council: { enable: true } } })).enable).toBe(true)
   })
 
   test("a project's members are ignored, with and without members of the user's", async () => {

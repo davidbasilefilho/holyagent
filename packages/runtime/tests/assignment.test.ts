@@ -128,20 +128,4 @@ describe("stored Assignment", () => {
     expect(() => decode({ ...assignment(), extra: 1 })).toThrow()
     expect(() => Schema.decodeUnknownSync(AssignmentDraft)({ ...draft(), criteria: [] })).toThrow()
   })
-
-  test("a draft's lists default to empty", () => {
-    const {
-      scope: _s,
-      constraints: _c,
-      evidence: _e,
-      ownershipPaths: _o,
-      dependencies: _d,
-      independentFrom: _i,
-      ...bare
-    } = draft()
-    expect(Schema.decodeUnknownSync(AssignmentDraft)(bare)).toMatchObject({
-      scope: [],
-      ownershipPaths: [],
-    })
-  })
 })

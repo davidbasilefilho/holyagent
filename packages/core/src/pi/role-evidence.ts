@@ -468,33 +468,6 @@ const apart = (a: Row, b: Row): boolean =>
     : a.interval[0] > b.interval[1] || b.interval[0] > a.interval[1]
 
 /**
- * The model that leads the role's boards between two candidates, from their highest-effort rows: a
- * board is won by the model whose interval (E1: two points) clears the other's, the model with more
- * wins leads, and a tie falls to the cheaper model at that row (E2). A model without a row on a
- * board (GPT-6.1 Terra has no component on E1) does not take part in it. `undefined` where the data
- * does not separate them or one has no cost.
- */
-export const dataLeader = (
-  boards: ReadonlyArray<BoardId>,
-  first: string,
-  second: string,
-): string | undefined => {
-  let lead = 0
-  for (const board of boards) {
-    const a = rowsOf(first, board)[0]
-    const b = rowsOf(second, board)[0]
-    if (a === undefined || b === undefined) continue
-    if (apart(a, b)) lead += a.score > b.score ? 1 : -1
-  }
-  if (lead !== 0) return lead > 0 ? first : second
-  const costFirst = costAt(first, "max")
-  const costSecond = costAt(second, "max")
-  if (costFirst === undefined || costSecond === undefined || costFirst === costSecond)
-    return undefined
-  return costFirst < costSecond ? first : second
-}
-
-/**
  * The efforts a role's effort is chosen from, the highest first. `max` is priced (E2) but never a
  * candidate: past xhigh the returns diminish, and max takes away a model's room to think less on an
  * easy step, at several times the cost.

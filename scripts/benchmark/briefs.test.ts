@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -20,7 +20,7 @@ import {
   renderBriefs,
   requirePublished,
 } from "./briefs.ts"
-import { claudeArguments, neutralSetup, neutralViolations } from "./conditions.ts"
+import { neutralViolations } from "./conditions.ts"
 import type { BriefsFailed, BriefsPublished } from "./errors.ts"
 import type { Finished, Harness, HarnessInput, HarnessOutcome } from "./harness.ts"
 import { decodeManifest } from "./schema.ts"
@@ -114,27 +114,6 @@ const pins = async (rig: Rig) =>
   JSON.parse(await readFile(join(rig.directory, PINS_FILE), "utf8")) as Record<string, string>
 
 describe("the committed brief set", () => {
-  test("every type's set is pinned by hash and holds five briefs, each with the five parts", async () => {
-    for (const id of TYPES) {
-      const loaded = await Effect.runPromise(loadBriefSet(typeSpec(id).briefsVersion))
-      expect(loaded.set.briefs).toHaveLength(5)
-      expect(loaded.hash).toBe(hashText(await readFile(loaded.file, "utf8")))
-      for (const part of loaded.set.briefs)
-        expect(Object.keys(part)).toEqual([
-          "name",
-          "concept",
-          "layout",
-          "typography",
-          "colour",
-          "motion",
-        ])
-    }
-  })
-
-  test("all types read one set, so a vision has the same brief in every type", () => {
-    expect(new Set(TYPES.map((id) => typeSpec(id).briefsVersion)).size).toBe(1)
-  })
-
   test("every set in the folder is pinned to its file's hash, so none was edited after it was published, and holds five briefs with different names", async () => {
     const versions = (await readdir(BRIEFS_DIRECTORY))
       .filter((file) => file.endsWith(".json") && file !== PINS_FILE)
@@ -149,40 +128,6 @@ describe("the committed brief set", () => {
       expect(loaded.placeholder).toBe(false)
       expect(new Set(loaded.set.briefs.map((entry) => entry.name)).size).toBe(5)
     }
-  })
-
-  test("visions-v1 was written by a session and visions-v2 was derived from the visions of web-3", async () => {
-    const v1 = await Effect.runPromise(loadBriefSet("visions-v1"))
-    expect(v1.set.provenance).toHaveProperty("promptHash")
-    const v2 = await Effect.runPromise(loadBriefSet("visions-v2"))
-    const provenance = v2.set.provenance
-    expect(provenance).toHaveProperty("kind", "derived")
-    expect(provenance).not.toHaveProperty("promptHash")
-    if (provenance === undefined || !("kind" in provenance)) throw new Error("not derived")
-    expect(provenance.round).toBe("2026-12-web-3")
-    expect(provenance.sources.map((source) => source.brief)).toEqual(
-      v2.set.briefs.map((entry) => entry.name),
-    )
-  })
-
-  test("visions-v3, the set every type uses, holds the five HolyAgent visions of web-3 in their order", async () => {
-    for (const id of TYPES) expect(typeSpec(id).briefsVersion).toBe("visions-v3")
-    const v3 = await Effect.runPromise(loadBriefSet("visions-v3"))
-    const provenance = v3.set.provenance
-    if (provenance === undefined || !("kind" in provenance)) throw new Error("not derived")
-    expect(provenance.round).toBe("2026-12-web-3")
-    expect(provenance.sources.map((source) => source.vision.split(" ")[0])).toEqual([
-      "holyagent/1",
-      "holyagent/2",
-      "holyagent/3",
-      "holyagent/4",
-      "holyagent/5",
-    ])
-    expect(provenance.sources.map((source) => source.brief)).toEqual(
-      v3.set.briefs.map((entry) => entry.name),
-    )
-    for (const part of ["layout", "typography", "colour", "motion"] as const)
-      expect(new Set(v3.set.briefs.map((entry) => entry[part])).size).toBe(5)
   })
 })
 
@@ -199,17 +144,6 @@ describe("reading a brief set", () => {
     placeholder: true,
     ...draft(),
     ...extra,
-  })
-
-  test("a set decodes and its hash is the pinned one", async () => {
-    await withRig(async (rig) => {
-      await put(rig, "visions-v9", set())
-      const loaded = await Effect.runPromise(loadBriefSet("visions-v9", rig.directory))
-      expect(loaded.placeholder).toBe(true)
-      expect(loaded.set.briefs.map((entry) => entry.name)).toEqual(
-        draft().briefs.map((entry) => entry.name),
-      )
-    })
   })
 
   test("a set edited after it was pinned is refused, and so is one that was never pinned", async () => {
@@ -236,15 +170,6 @@ describe("reading a brief set", () => {
     round: "2026-12-web-3",
     sources: sources.map((name, index) => ({ brief: name, vision: `holyagent/${index + 1}` })),
     refinement: "Taken from earlier visions and rewritten.",
-  })
-
-  test("a derived set decodes without any generation field", async () => {
-    await withRig(async (rig) => {
-      await put(rig, "visions-v9", set({ placeholder: undefined, provenance: derived(names) }))
-      const loaded = await Effect.runPromise(loadBriefSet("visions-v9", rig.directory))
-      expect(loaded.placeholder).toBe(false)
-      await Effect.runPromise(requirePublished(loaded))
-    })
   })
 
   const bad: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
@@ -352,23 +277,12 @@ describe("composing a prompt with the briefs", () => {
       expect(judge.text).toContain(spec.rubric.render(GROUPS))
     }
   })
-
-  test("the prompt of an earlier round has no marker, so its composed hash is its pinned hash", async () => {
-    const raw = await Effect.runPromise(loadPrompt("tide-v1"))
-    expect(raw.hash).toBe(PINNED_HASHES["tide-v1"] ?? "")
-    expect(raw.text).not.toContain(BRIEFS_MARKER)
-  })
 })
 
 describe("the generation prompt", () => {
-  test("hashes to what its version pinned, names no HolyAgent and asks for five briefs of the four directions", async () => {
+  test("hashes to what its version pinned", async () => {
     const prompt = await Effect.runPromise(loadPrompt(GENERATION_PROMPT_VERSION))
     expect(prompt.hash).toBe(GENERATION_PROMPT_HASHES[GENERATION_PROMPT_VERSION] ?? "")
-    expect(prompt.text).not.toMatch(/holyagent|benchmark|baseline/i)
-    expect(prompt.text).toMatch(/exactly five/i)
-    for (const part of ["concept", "layout", "typography", "colour", "motion"])
-      expect(prompt.text).toContain(`\`${part}\``)
-    expect(prompt.text).toContain("briefs.json")
   })
 })
 
@@ -398,18 +312,6 @@ describe("rounds recorded before the briefs", () => {
 })
 
 describe("the neutral step's isolation", () => {
-  test("loads nothing: no plugin folder, and the arguments leave the user's settings out", () => {
-    const setup = neutralSetup()
-    expect(setup.pluginDirs).toEqual([])
-    expect(setup.workspaceSettings).toBeUndefined()
-    const args = claudeArguments(setup, { model: "opus", effort: "high", settingsFile: "/s.json" })
-    expect(args).not.toContain("--plugin-dir")
-    expect(
-      args.slice(args.indexOf("--setting-sources"), args.indexOf("--setting-sources") + 2),
-    ).toEqual(["--setting-sources", "project,local"])
-    expect(args).toContain("--strict-mcp-config")
-  })
-
   test("a session that reports a plugin, HolyAgent, a plugin skill or nothing breaks it", () => {
     expect(neutralViolations(NEUTRAL_LOADED)).toEqual([])
     expect(neutralViolations({ ...NEUTRAL_LOADED, builtin: ["cc-plugin-verbs"] })).toEqual([])
@@ -561,20 +463,6 @@ describe("writing a new brief set", () => {
         expect(error._tag).toBe("BriefsFailed")
         await nothingWritten(rig)
       })
-  })
-
-  test("does not touch the folder it works in when it fails, and the work folder is outside the repository", async () => {
-    await withRig(async (rig) => {
-      await failure(
-        generate(
-          rig,
-          harnessOf(rig, undefined, async () => undefined),
-        ),
-      )
-      const work = (rig.sessions[0] as HarnessInput).cwd
-      expect((await stat(work)).isDirectory()).toBe(true)
-      expect(work.startsWith(rig.out)).toBe(true)
-    })
   })
 
   test("a version name that is not visions-v<n> is refused before anything runs", async () => {

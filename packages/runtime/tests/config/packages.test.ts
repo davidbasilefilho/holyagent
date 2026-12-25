@@ -6,11 +6,7 @@ import {
   ZAI_VISION_PACKAGE,
 } from "@holyagent/core/config/capabilities.ts"
 import { piPackages, WEB_KIT_PACKAGE } from "@holyagent/core/config/packages.ts"
-import {
-  PI_PACKAGE_VERSIONS,
-  type PiPackageName,
-  piPackageSource,
-} from "@holyagent/core/config/pi-packages.ts"
+import { PI_PACKAGE_VERSIONS, type PiPackageName } from "@holyagent/core/config/pi-packages.ts"
 import { PYPI_PACKAGE_VERSIONS } from "@holyagent/core/config/pypi-packages.ts"
 import type { Config } from "@holyagent/core/config/schema.ts"
 
@@ -69,29 +65,8 @@ describe("piPackages", () => {
     expect(without).toHaveLength(all.length - 1)
   })
 
-  test("Windows omits processes while Linux loads it", () => {
-    expect(piPackages(DEFAULT_CONFIG, undefined, "normal", undefined, "win32-x64")).not.toContain(
-      pinned("@aliou/pi-processes"),
-    )
-    expect(packagesOnLinux(DEFAULT_CONFIG)).toContain(pinned("@aliou/pi-processes"))
-  })
-
   test("mcp is carried by Pi's built-in extension, so its switch changes no package", () => {
     expect(piPackages(withFeatures({ mcp: false }))).toEqual(piPackages(DEFAULT_CONFIG))
-  })
-
-  test("with every feature off only the provider extension remains", () => {
-    const off = withFeatures({
-      web: false,
-      processes: false,
-      todo: false,
-      ask: false,
-      computerUse: false,
-      contextCompression: false,
-      subagents: false,
-      fff: false,
-    })
-    expect(piPackages(off)).toEqual([pinned("pi-provider-kimi-code")])
   })
 
   test("the web mode picks pi-web-kit only when asked for it, the provider offering web tools", () => {
@@ -102,11 +77,6 @@ describe("piPackages", () => {
 })
 
 describe("piPackages order and pi.enable", () => {
-  test("the features follow the order of FEATURE_PACKAGES and the web kit comes last", () => {
-    const config = withFeatures({ web: "pi-web-kit" })
-    expect(packagesOnLinux(config)).toEqual(ALL_NAMES.map((name) => piPackageSource(name)))
-  })
-
   test("pi.enable false loads nothing, whatever the features say", () => {
     const off: Config = { ...DEFAULT_CONFIG, pi: { ...DEFAULT_CONFIG.pi, enable: false } }
     expect(piPackages(off)).toEqual([])

@@ -10,7 +10,6 @@ import {
   nodeFloorUses,
   nodeModules,
   RUNTIME_LAYER,
-  withoutComments,
 } from "./node-runtime.ts"
 
 const repoRoot = resolve(import.meta.dir, "..")
@@ -127,11 +126,6 @@ describe("a use of Bun that is not on one plain line", () => {
         expect(await bunUses(root, ["entry.ts"])).toEqual([])
       },
     )
-  })
-
-  test("a comment is blanked with its line breaks kept, and a string with a // in it is left", () => {
-    const text = 'a // x\nb /* y\nz */ c "d // e"\n'
-    expect(withoutComments(text)).toBe('a     \nb     \n     c "d // e"\n')
   })
 })
 

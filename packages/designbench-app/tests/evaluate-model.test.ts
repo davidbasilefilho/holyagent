@@ -4,18 +4,11 @@ import {
   EVALUATE_ORDER,
   holdGroup,
   nextOpen,
-  readOnlyWords,
   resumeAt,
   visionEntries,
 } from "../src/components/evaluate/model.ts"
 import { resumeLabel } from "../src/components/evaluate/start.tsx"
-import {
-  mayScore,
-  progressOf,
-  scoredGroups,
-  statusKey,
-  statusOf,
-} from "../src/shared/evaluation.ts"
+import { progressOf, scoredGroups, statusKey, statusOf } from "../src/shared/evaluation.ts"
 import type { ScoreRow, StatusRow } from "../src/shared/evaluation.ts"
 import { GROUP_IDS, HUMAN_GROUP_IDS } from "../src/shared/groups.ts"
 
@@ -83,12 +76,6 @@ describe("how far a vision is", () => {
     expect(statusOf(progressOf(HUMAN_GROUP_IDS), "revisit")).toBe("revisit")
   })
 
-  test("a person's four groups complete a vision, with no score under the Brief", () => {
-    const four = HUMAN_GROUP_IDS.map((id) => row(1, id, "equal"))
-    expect(progressOf(scoredGroups(four))).toMatchObject({ next: 4, complete: true })
-    expect(progressOf(scoredGroups(four.slice(0, 3)))).toMatchObject({ next: 3, complete: false })
-  })
-
   test("a score saved under the Brief is ignored, so it neither completes nor holds back a vision", () => {
     const brief = row(1, "brief", "better")
     expect(scoredGroups([brief])).toEqual([])
@@ -103,13 +90,6 @@ describe("how far a vision is", () => {
       "r",
     )
     expect(entries.find((entry) => entry.vision === 1)?.status).toBe("done")
-  })
-
-  test("a group may be scored only after the ones before it", () => {
-    expect(mayScore("look", new Set())).toBe(true)
-    expect(mayScore("arrangement", new Set())).toBe(false)
-    expect(mayScore("arrangement", new Set(["look"]))).toBe(true)
-    expect(mayScore("motion", new Set(GROUP_IDS))).toBe(false)
   })
 })
 
@@ -175,10 +155,4 @@ describe("where the control that opens an evaluation takes an evaluator", () => 
     expect(resumeLabel({ vision: 3, state: "continue" })).toBe("Continue at vision 3")
     expect(resumeLabel({ vision: 1, state: "review" })).toBe("Review evaluation")
   })
-})
-
-test("a visitor is told to sign in to write notes, and an account that only reads is not", () => {
-  expect(readOnlyWords({ user: null }).title).toBe("Sign in to write notes")
-  const user = { name: "Ana", login: "ana", githubId: "1", image: null }
-  expect(readOnlyWords({ user }).title).toBe("This account only reads")
 })

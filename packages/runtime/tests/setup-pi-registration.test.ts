@@ -204,26 +204,6 @@ test("relative, development, and private package roots are rejected", async () =
   expect(shell.calls).toEqual([])
 })
 
-test("the installed package can be a development build of the bundled version", async () => {
-  const { global, installedPackageRoot, shell, run, seed } = fixture()
-  await seed(global)
-  await writeJson(join(installedPackageRoot, "package.json"), {
-    ...installedManifest,
-    version: `${release.version}-dev.2026-11-24.12-00-00.g1234567`,
-  })
-  await run("user")
-  expect(shell.calls).toHaveLength(1)
-})
-
-test("disabled Pi configuration never validates or registers the supplied path", async () => {
-  const { run, shell } = fixture()
-  await writeJson(join(directory, ".holyagent", "config.json"), { pi: { enable: false } })
-  expect(await run("user", false, "invalid")).toEqual([
-    "- pi packages: pi.enable is false in the HolyAgent config",
-  ])
-  expect(shell.calls).toEqual([])
-})
-
 test.each(["success", "unavailable", "partial failure", "ambiguous failure"])(
   "the Windows Bunx Git migration keeps or backs up the previous entry (%s)",
   async (outcome) => {

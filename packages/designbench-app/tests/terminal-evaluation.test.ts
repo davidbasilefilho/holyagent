@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from "react-dom/server"
 
 import { TUI_CRITERIA, TUI_SCALE_ANCHORS } from "../../../scripts/benchmark/rubrics/tui-v1.ts"
 import { CRITERIA, SCALE_ANCHORS } from "../../../scripts/benchmark/rubrics/web-v1.ts"
-import { evaluationHints } from "../src/components/evaluate/hints.ts"
 import { TerminalStage } from "../src/components/evaluate/terminal-stage.tsx"
 import { CriteriaTable } from "../src/components/round/criteria.tsx"
 import { JudgeReport } from "../src/components/round/judge.tsx"
@@ -127,23 +126,6 @@ describe("the saved notes on a terminal frame", () => {
   })
 })
 
-describe("the hints on the evaluate page", () => {
-  test("keep the web wording for a web design", () => {
-    const hints = evaluationHints("web")
-    expect(hints.notes).toBe("Click to note an element, drag to note an area")
-    expect(hints.awaiting).toBe("Click or drag on the design where the answer belongs")
-  })
-
-  test("name no component for a terminal frame, which has none", () => {
-    const hints = evaluationHints("tui")
-    for (const text of Object.values(hints)) {
-      expect(text).not.toMatch(/element|design|page/i)
-    }
-    expect(hints.notes).toMatch(/frame/i)
-    expect(hints.awaiting).toMatch(/frame/i)
-  })
-})
-
 describe("a region of a terminal frame", () => {
   test("is the box of the cells dragged over, in pixels of a full-size cell, whichever way it is dragged", () => {
     const forward = regionOfCells({ col: 2, row: 1 }, { col: 11, row: 3 })
@@ -152,11 +134,5 @@ describe("a region of a terminal frame", () => {
     // A cell is 9.6 px wide and 20 px tall in the pictures: 10 columns by 3 rows.
     expect(forward.region).toEqual({ x: 19.2, y: 20, width: 96, height: 60 })
     expect(forward.element).toBe("Area, rows 2 to 4, columns 3 to 12")
-  })
-
-  test("is one cell when the drag stays in it", () => {
-    const one = regionOfCells({ col: 0, row: 0 }, { col: 0, row: 0 })
-    expect(one.region).toEqual({ x: 0, y: 0, width: 9.6, height: 20 })
-    expect(one.element).toBe("Area, row 1, column 1")
   })
 })

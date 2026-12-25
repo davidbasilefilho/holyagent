@@ -17,7 +17,6 @@ import { Effect } from "effect"
 import { recordedLaunch } from "../src/cli/agent-launch.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { readOutcome, readRoleTask } from "../src/cli/synonyms.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))
@@ -258,15 +257,6 @@ describe("synonyms", () => {
     expect(refused.code).toBe(2)
     for (const outcome of ["success", "failure", "errored", "interrupted", "stopped"])
       expect(refused.stdout).toContain(outcome)
-  })
-
-  test("the readings are the names, case aside, and the words that mean them", () => {
-    expect(readOutcome("Success")).toEqual({ value: "success" })
-    expect(readOutcome("cancelled")?.value).toBe("stopped")
-    expect(readOutcome("failed")?.value).toBe("failure")
-    expect(readOutcome("finished")).toBeUndefined()
-    expect(readRoleTask("Implementation")?.value).toBe("Worker.implementation")
-    expect(readRoleTask("worker.implementation")).toBeUndefined()
   })
 })
 

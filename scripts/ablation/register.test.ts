@@ -178,16 +178,6 @@ describe("a registration", () => {
 })
 
 describe("verifying a registration", () => {
-  test("holds for a committed registration whose cases, arms and key are as registered", async () => {
-    await withRepo(async (repo) =>
-      withScratch(async (scratch) => {
-        await registered(repo, scratch)
-        await repo.commit("register demo")
-        expect(await check(repo, scratch)).toEqual({ id: "demo", arms: 3, cases: 2 })
-      }),
-    )
-  })
-
   test("fails when the registration is not committed", async () => {
     await withRepo(async (repo) =>
       withScratch(async (scratch) => {

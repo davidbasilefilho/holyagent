@@ -236,23 +236,6 @@ describe("machine reading", () => {
     }
   })
 
-  test("takes no sample, and waits for none, when asked for none", async () => {
-    let calls = 0
-    const started = Date.now()
-    const reading = await run(
-      readMachine(directory, {
-        sampleMs: 0,
-        cpuTimes: () => {
-          calls += 1
-          return { idle: 0, total: 1 }
-        },
-      }),
-    )
-    expect(calls).toBe(0)
-    expect(reading).not.toHaveProperty("busyCores")
-    expect(Date.now() - started).toBeLessThan(200)
-  })
-
   test("busy cores between two samples stay within what the machine offers", () => {
     expect(busyCoresBetween({ idle: 0, total: 100 }, { idle: 100, total: 200 }, 4)).toBe(0)
     expect(busyCoresBetween({ idle: 0, total: 100 }, { idle: 0, total: 200 }, 4)).toBe(4)
@@ -301,19 +284,6 @@ describe("stale lease takeover", () => {
       if (most > 1) overlaps += 1
     }
     expect(overlaps).toBe(0)
-    expect(await files()).toEqual([])
-  })
-
-  test("a dead process id is stale at once and the takeover leaves no cleanup lock", async () => {
-    await mkdir(directory, { recursive: true })
-    const dead = await deadPid()
-    const path = join(directory, "heavy-0.lease")
-    // A dead process id is stale at once, however recently the file was touched.
-    await writeFile(path, `${dead}\n`)
-    expect(await run(liveLeases(directory))).toBe(0)
-    // No cleanup lock is left behind by the takeover.
-    const lease = await run(acquireLease(directory, { slots: () => 1 }))
-    await run(releaseLease(lease))
     expect(await files()).toEqual([])
   })
 

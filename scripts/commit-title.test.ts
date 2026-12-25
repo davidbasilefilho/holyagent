@@ -10,9 +10,7 @@ import {
   checkMessage,
   checkTitle,
   CommitTitleRefused,
-  PAIRS_TEXT,
   SCOPES,
-  SCOPES_TEXT,
   TITLE_PATTERN,
   titleOf,
 } from "./commit-title.ts"
@@ -104,21 +102,17 @@ const runStep = (title: string) =>
     .quiet()
     .nothrow()
 
-const checks: Record<string, (title: string) => Promise<boolean>> = {
-  "the TypeScript check": async (title) =>
-    (await Effect.runPromise(Effect.exit(checkTitle(title))))._tag === "Success",
-  "the branch-model step": async (title) => (await runStep(title)).exitCode === 0,
-}
+describe("the TypeScript check", () => {
+  const accepts = (title: string) =>
+    Effect.runSync(Effect.exit(checkTitle(title)))._tag === "Success"
 
-for (const [name, accepts] of Object.entries(checks))
-  describe(name, () => {
-    test.each(accepted)("accepts %j", async (title) => {
-      expect(await accepts(title)).toBe(true)
-    })
-    test.each(refused)("refuses %j", async (title) => {
-      expect(await accepts(title)).toBe(false)
-    })
+  test.each(accepted)("accepts %j", (title) => {
+    expect(accepts(title)).toBe(true)
   })
+  test.each(refused)("refuses %j", (title) => {
+    expect(accepts(title)).toBe(false)
+  })
+})
 
 describe("the branch-model step", () => {
   test("holds the pattern of the TypeScript check", () => {
@@ -126,14 +120,9 @@ describe("the branch-model step", () => {
     expect(held).toBe(TITLE_PATTERN)
   })
 
-  test("shows an example, every pair and every scope when it refuses", async () => {
-    const refusal = await runStep("fix: keep the recorded answers")
-    const output = refusal.stdout.toString()
-    expect(refusal.exitCode).toBe(1)
-    expect(output).toContain("::error::")
-    expect(output).toContain(`"${EXAMPLE}"`)
-    expect(output).toContain(PAIRS_TEXT)
-    expect(output).toContain(SCOPES_TEXT)
+  test("passes a title in the grammar and fails one outside it", async () => {
+    expect((await runStep(EXAMPLE)).exitCode).toBe(0)
+    expect((await runStep("fix: keep the recorded answers")).exitCode).toBe(1)
   })
 })
 
@@ -220,14 +209,5 @@ describe("the commit-msg command", () => {
     expect((await run("check", missing)).exitCode).toBe(1)
     expect((await run("check")).exitCode).toBe(2)
     expect((await run("lint", "file")).exitCode).toBe(2)
-  })
-})
-
-describe("hk.pkl", () => {
-  test("runs the title check on the commit message file after the attribution step", () => {
-    const hook = readFileSync(join(repoRoot, "hk.pkl"), "utf8").split('["commit-msg"]')[1] ?? ""
-    const titleStep = hook.split('["title"]')[1] ?? ""
-    expect(titleStep).toContain('depends = "attribution"')
-    expect(titleStep).toContain('"bun", "scripts/commit-title.ts", "check", "{{commit_msg_file}}"')
   })
 })

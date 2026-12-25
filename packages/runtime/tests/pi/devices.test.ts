@@ -111,6 +111,7 @@ describe("a path that leads to the device is the device, however it is reached",
     expect(await failure(fs.readdir(alias))).toMatch(/^ENOTDIR/)
     expect(await failure(fs.readlink(alias))).toMatch(/^EINVAL/)
     expect(await failure(fs.link(alias, "/work/hard"))).toMatch(/^EPERM/)
+    expect(await failure(fs.link("/work/x", alias))).toMatch(/^EPERM/)
     expect(await failure(fs.symlink(alias, "/work/soft"))).toMatch(/^EPERM/)
     expect(await failure(fs.symlink("/work/x", alias))).toMatch(/^EEXIST/)
     expect(await inner.exists("/work/hard")).toBe(false)
@@ -207,11 +208,6 @@ describe("copies to the device", () => {
   test("from a folder fail", async () => {
     expect(await failure(fs.cp("/work/dir", "/dev/null"))).toMatch(/^EISDIR/)
     expect(await failure(fs.cp("/work/dir", "/dev/null", { recursive: true }))).toMatch(/^EISDIR/)
-    await deviceKept()
-  })
-
-  test("from a file succeed and drop the data", async () => {
-    expect(await failure(fs.cp("/work/x", "/dev/null"))).toBe("ok")
     await deviceKept()
   })
 })

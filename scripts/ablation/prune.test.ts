@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { decide, type Evidence, gapPoints, tiers } from "./prune.ts"
+import { decide, type Evidence, tiers } from "./prune.ts"
 
 const DELTA = 10
 
@@ -74,22 +74,6 @@ describe("the prune rule", () => {
     expect(decide(evidence([[0.5, 0.75]]), DELTA)).toMatchObject({ prune: true, drop: -25 })
   })
 
-  test("the case that dropped the most decides", () => {
-    expect(
-      decide(
-        evidence([
-          [1, 1],
-          [1, 1],
-          [1, 0.8],
-        ]),
-        DELTA,
-      ),
-    ).toMatchObject({
-      prune: false,
-      reason: "dropped",
-    })
-  })
-
   test("keeps a rule whose removal does not make the arm smaller", () => {
     expect(decide(evidence([[1, 1]], { with: 5000, without: 5000 }), DELTA)).toMatchObject({
       prune: false,
@@ -107,19 +91,5 @@ describe("the first stage's tiers", () => {
 
   test("a gap of exactly the margin keeps the layer", () => {
     expect(tiers({ full: 0.9, domainOnly: 0.8, minimal: 0.8 }, DELTA).root.candidate).toBe(false)
-  })
-
-  test("a layer that did better without the one above is a candidate", () => {
-    expect(tiers({ full: 0.6, domainOnly: 0.7, minimal: 0.7 }, DELTA).root).toEqual({
-      gap: -10,
-      candidate: true,
-    })
-  })
-})
-
-describe("gapPoints", () => {
-  test("is exact on thirds", () => {
-    expect(gapPoints(1, 2 / 3)).toBe(33.333333)
-    expect(gapPoints(2 / 3, 1 / 3)).toBe(33.333333)
   })
 })

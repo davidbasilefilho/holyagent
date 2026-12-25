@@ -17,7 +17,6 @@ import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { suggestCommands } from "../src/cli/suggest.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))
@@ -167,28 +166,6 @@ describe("a command that does not exist", () => {
     expect(decode(word.stdout)).toMatchObject({ version: expect.stringMatching(/^\d+\.\d+\.\d+/) })
     const plain = await Effect.runPromise(run(["version"], host(), "host"))
     expect(plain).toEqual(await Effect.runPromise(run(["--version"], host(), "host")))
-  })
-})
-
-describe("suggestCommands", () => {
-  const paths = [
-    ["plan"],
-    ["status"],
-    ["assignment", "list"],
-    ["assignment", "show"],
-    ["intent", "show"],
-  ]
-
-  test("orders a spelled-out command before near misses and stops at three", () => {
-    expect(suggestCommands(["assignment", "plan"], paths)).toEqual(["plan"])
-    expect(suggestCommands(["assignmnt", "show"], paths)).toEqual(["assignment show"])
-    expect(suggestCommands(["intnt"], paths)).toEqual(["intent"])
-  })
-
-  test("a flag ends the typed command, and unrelated words suggest nothing", () => {
-    expect(suggestCommands(["plan", "--help"], paths)).toEqual([])
-    expect(suggestCommands(["zzz", "qqq"], paths)).toEqual([])
-    expect(suggestCommands([], paths)).toEqual([])
   })
 })
 

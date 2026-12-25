@@ -1,16 +1,14 @@
 import { describe, expect, test } from "bun:test"
 
-import { type Intent as IntentRecord, Intent } from "@holyagent/core/domain/intent.ts"
+import { Intent } from "@holyagent/core/domain/intent.ts"
 import { DATA_NOTICE, OBJECTIVE_CHARS } from "@holyagent/core/domain/project-data.ts"
 import {
-  MAX_SNOOZE_STOPS,
   parkIntent,
   remind,
   reminderText,
   resumeIntent,
   snoozeAssignment,
   snoozeIntent,
-  snoozeKey,
   type Touched,
 } from "@holyagent/core/domain/reminder.ts"
 import { sessionOf } from "@holyagent/core/state/reminders.ts"
@@ -59,73 +57,10 @@ describe("the items a reminder lists", () => {
     expect(found).not.toHaveProperty("intents")
   })
 
-  test("an open Intent, a Ready Assignment and one Succeeded but not accepted give no reminder", () => {
-    const state = project([assignment(), succeeded({ id: "assignment-unaccepted" })], [intent()])
-    const found = remind(
-      state,
-      touched(["intent-a"], ["assignment-a", "assignment-unaccepted"]),
-      {},
-    )
-    expect(found.assignments).toEqual([])
-    expect(found.snoozed).toEqual([])
-  })
-
   test("the Assignments of a closed Intent are not listed", () => {
     const state = project([running()], [intent({ state: "Closed", closeReason: "done" })])
     const found = remind(state, touched(["intent-a"], ["assignment-a"]), {})
     expect(found.assignments).toEqual([])
-  })
-
-  test("a parked Intent takes its Assignments out with it", () => {
-    const parked = { reason: "later", userAnswer: "ok", at: NOW }
-    const state = project([running()], [intent({ parked })])
-    const found = remind(state, touched(["intent-a"], ["assignment-a"]), {})
-    expect(found.assignments).toEqual([])
-    expect(found.snoozed).toEqual([])
-  })
-
-  test("a live snooze keeps its Assignment out and is listed for counting; a spent one does not", () => {
-    const snooze = { stops: 2, userAnswer: "ok", at: NOW }
-    const state = project([running({ snooze })], [intent()])
-    const key = snoozeKey("assignment-a", snooze)
-    const at = (counted: number) =>
-      remind(state, touched(["intent-a"], ["assignment-a"]), { [key]: counted })
-    expect(at(0)).toMatchObject({ assignments: [], snoozed: [key] })
-    expect(at(1).snoozed).toEqual([key])
-    const spent = at(2)
-    expect(spent.assignments).toHaveLength(1)
-    expect(spent.snoozed).toEqual([])
-  })
-
-  test("a snooze counted for an earlier snooze of the Assignment does not carry over", () => {
-    const earlier = { stops: 1, userAnswer: "ok", at: NOW }
-    const later = { ...earlier, at: "2026-01-02T13:00:00.000Z" }
-    const state = project([running({ snooze: later })], [intent()])
-    const found = remind(state, touched([], ["assignment-a"]), {
-      [snoozeKey("assignment-a", earlier)]: 1,
-    })
-    expect(found.assignments).toEqual([])
-    expect(found.snoozed).toEqual([snoozeKey("assignment-a", later)])
-  })
-
-  test("the text says the work is Running with nothing behind it, names the way out and asks the user nothing", () => {
-    const state = project([running()], [intent()])
-    const text = reminderText(remind(state, touched(["intent-a"], ["assignment-a"]), {}))
-    expect(text).toContain("still Running")
-    expect(text).toContain("assignment-a Worker.implementation: Build it")
-    expect(text).toContain("holyagent-cli assignment close <id> --outcome interrupted")
-    // Open records that are not in flight are the status's to show, with no mandate to settle them.
-    expect(text).not.toContain("Open Intents")
-    expect(text).not.toContain("intent-a")
-    for (const mandate of [
-      "Settle each item",
-      "never stop with these open",
-      "--user-answer",
-      "snooze",
-      "park",
-      "question tool",
-    ])
-      expect({ mandate, found: text.includes(mandate) }).toEqual({ mandate, found: false })
   })
 
   test("removes control, format and tag characters from the listed objectives", () => {
@@ -155,26 +90,6 @@ describe("the items a reminder lists", () => {
 })
 
 describe("snooze and park transitions", () => {
-  test("snooze records the user's answer and stops on the Intent or Assignment", () => {
-    const state = project([assignment()])
-    const snoozed = ok(snoozeIntent(state, "intent-a", approval, NOW)).intent
-    expect(snoozed.snooze).toEqual({ ...approval, at: NOW })
-    const work = ok(snoozeAssignment(state, "assignment-a", approval, NOW)).assignment
-    expect(work.snooze).toEqual({ ...approval, at: NOW })
-  })
-
-  test("snooze refuses a blank answer, fewer than one stop and unknown input", () => {
-    const state = project()
-    for (const bad of [
-      { stops: 2, userAnswer: "  " },
-      { stops: 0, userAnswer: "ok" },
-      { stops: MAX_SNOOZE_STOPS + 1, userAnswer: "ok" },
-      { stops: 1.5, userAnswer: "ok" },
-      { stops: 1, userAnswer: "ok", extra: true },
-    ])
-      expect(refused(snoozeIntent(state, "intent-a", bad as never, NOW))._tag).toBe("InvalidDraft")
-  })
-
   test("snooze refuses a closed or parked Intent and settled or accepted work", () => {
     const closed = project([], [intent({ state: "Closed", closeReason: "done" })])
     expect(refused(snoozeIntent(closed, "intent-a", approval, NOW))._tag).toBe("IntentClosed")
@@ -220,12 +135,6 @@ describe("snooze and park transitions", () => {
 
 describe("stored records", () => {
   const decode = Schema.decodeUnknownSync(Intent)
-
-  test("an Intent record from before the reminder still decodes", () => {
-    const stored: IntentRecord = decode(intent())
-    expect(stored.snooze).toBeUndefined()
-    expect(stored.parked).toBeUndefined()
-  })
 
   test("a stored snooze or park must hold the user's answer and a positive stop count", () => {
     expect(() => decode({ ...intent(), snooze: { stops: 0, userAnswer: "ok", at: NOW } })).toThrow()

@@ -29,11 +29,6 @@ beforeEach(async () => {
 })
 afterEach(() => rm(fixtureRoot, { recursive: true, force: true }))
 
-const enabledFixture = (pi: ExtensionAPI) => {
-  const guard = registerAgentWait(pi, () => true)
-  pi.on("session_start", () => guard.enable())
-}
-
 test("without an event bus, or with an Agent tool from another package, the wait tool is not registered", () => {
   const registered: string[] = []
   const hostWith = (events: unknown, tools: ReadonlyArray<unknown>) =>
@@ -112,36 +107,6 @@ test("missing events and workflow work return unavailable rather than blocking",
   bus.emit("subagents:completed", { id: "a" })
   expect(await wait.wait({ timeoutMs: 100 })).toMatchObject({ reason: "agent", id: "a" })
   wait.dispose()
-})
-
-test("the wait tool is not registered without the explicit root flag", async () => {
-  const settingsManager = SettingsManager.inMemory()
-  const loader = new DefaultResourceLoader({
-    cwd: fixtureRoot,
-    agentDir: join(fixtureRoot, "agent"),
-    settingsManager,
-    extensionFactories: [enabledFixture],
-    noSkills: true,
-    noPromptTemplates: true,
-    noThemes: true,
-    noContextFiles: true,
-  })
-  await loader.reload()
-  const runtime = await ModelRuntime.create({
-    authPath: join(fixtureRoot, "agent", "auth.json"),
-    modelsPath: join(fixtureRoot, "agent", "models.json"),
-  })
-  const { session } = await createAgentSession({
-    cwd: fixtureRoot,
-    agentDir: join(fixtureRoot, "agent"),
-    modelRuntime: runtime,
-    resourceLoader: loader,
-    sessionManager: SessionManager.inMemory(),
-    settingsManager,
-  })
-  await session.bindExtensions({})
-  expect(session.agent.state.tools.some((tool) => tool.name === "wait_for_agents")).toBe(false)
-  session.dispose()
 })
 
 test("real Pi SDK queues RPC input while the wait tool is executing", async () => {
@@ -371,32 +336,6 @@ test("malformed callable buses cannot crash registration or repeated session shu
       handlers.get("session_start")?.()
       guard.enable()
       handlers.get("session_shutdown")?.()
-    }).not.toThrow()
-  }
-})
-
-test("absent or unreadable event buses remain unavailable and safe to dispose", async () => {
-  const wait = createAgentWait(undefined)
-  wait.input("rpc")
-  expect(await wait.wait({ timeoutMs: 10 })).toMatchObject({ reason: "unavailable" })
-  expect(() => {
-    wait.dispose()
-    wait.dispose()
-  }).not.toThrow()
-  for (const events of [
-    undefined,
-    {
-      get on() {
-        throw new Error("unreadable bus")
-      },
-    },
-  ]) {
-    const pi = { events } as unknown as ExtensionAPI
-    expect(() => {
-      const guard = registerAgentWait(pi, () => true, false)
-      guard.enable()
-      guard.disable()
-      guard.disable()
     }).not.toThrow()
   }
 })

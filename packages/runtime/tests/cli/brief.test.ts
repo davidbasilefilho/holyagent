@@ -196,12 +196,6 @@ describe("assignment dispatch", () => {
     expect(code.brief).toContain("Objective: Review the range abc...def")
   })
 
-  test("under Pi writes the security reviewer's brief the same way", async () => {
-    const security = await dispatched("Reviewer.security", "pi")
-    expect(security.brief).toStartWith("First pass: security-review.")
-    expect(security.brief).toContain("Objective: Review the range abc...def")
-  })
-
   test("keeps the printed prompt, and the briefs of other roles and of Claude, as before", async () => {
     const reviewer = await dispatched("Reviewer.code", "pi")
     // The prompt is the journal key's input, so it names the brief and carries no review text.

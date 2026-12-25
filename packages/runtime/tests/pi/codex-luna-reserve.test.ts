@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { CAPABILITIES, enabledCapabilities } from "@holyagent/core/config/capabilities.ts"
+import { enabledCapabilities } from "@holyagent/core/config/capabilities.ts"
 import { Effect } from "effect"
 
 import {
@@ -37,67 +37,23 @@ const SECRET = token("acct_1")
 const answer = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
 
-describe("the Luna Reserve capability entry", () => {
-  const entry = CAPABILITIES.find((capability) => capability.name === "luna-reserve")
-
-  test("is on by default, applies to the Codex provider only, and has no package, tool or setting", () => {
-    expect(entry).toMatchObject({
-      feature: "lunaReserve",
-      defaultOn: true,
-      provider: "openai-codex",
-      applicability: "both",
-      settings: [],
-      skills: [],
-    })
-    expect(entry?.tools).toEqual({ rootExclude: [], visual: [], screen: [] })
-    expect(entry?.forms.headless).toEqual({ packages: [], mcpServers: [] })
-    expect(DEFAULT_CONFIG.pi.features.lunaReserve).toBe(true)
-  })
-
-  test("is listed for the Codex provider and left out under any other", () => {
-    const features = DEFAULT_CONFIG.pi.features
-    const names = (provider?: "kimi-coding-global" | "openai-codex") =>
-      enabledCapabilities(features, provider === undefined ? {} : { provider }).map(
-        (capability) => capability.name,
-      )
-    expect(names("openai-codex")).toContain("luna-reserve")
-    expect(names("kimi-coding-global")).not.toContain("luna-reserve")
-    expect(names()).toContain("luna-reserve")
-    expect(
-      enabledCapabilities({ ...features, lunaReserve: false }, { provider: "openai-codex" }).map(
-        (capability) => capability.name,
-      ),
-    ).not.toContain("luna-reserve")
-  })
-})
-
-describe("the context_management capability entry", () => {
-  const entry = CAPABILITIES.find((capability) => capability.name === "context-management")
-
-  test("is on by default, applies to the Codex provider only, and has no package, tool or setting", () => {
-    expect(entry).toMatchObject({
-      feature: "contextManagement",
-      defaultOn: true,
-      provider: "openai-codex",
-      applicability: "both",
-      settings: [],
-      skills: [],
-    })
-    expect(entry?.tools).toEqual({ rootExclude: [], visual: [], screen: [] })
-    expect(entry?.forms.headless).toEqual({ packages: [], mcpServers: [] })
-    expect(DEFAULT_CONFIG.pi.features.contextManagement).toBe(true)
-  })
-
-  test("is listed for the Codex provider, left out under any other, and follows its switch", () => {
-    const features = DEFAULT_CONFIG.pi.features
-    const names = (provider: "kimi-coding-global" | "openai-codex", on = true) =>
-      enabledCapabilities({ ...features, contextManagement: on }, { provider }).map(
-        (capability) => capability.name,
-      )
-    expect(names("openai-codex")).toContain("context-management")
-    expect(names("kimi-coding-global")).not.toContain("context-management")
-    expect(names("openai-codex", false)).not.toContain("context-management")
-  })
+describe("the capabilities of the Codex provider", () => {
+  test.each([
+    ["luna-reserve", "lunaReserve"],
+    ["context-management", "contextManagement"],
+    ["auto-review", "autoReview"],
+  ] as const)(
+    "%s is listed for Codex, left out under any other provider, and follows its switch",
+    (name, feature) => {
+      const names = (provider: "kimi-coding-global" | "openai-codex", on = true) =>
+        enabledCapabilities({ ...DEFAULT_CONFIG.pi.features, [feature]: on }, { provider }).map(
+          (capability) => capability.name,
+        )
+      expect(names("openai-codex")).toContain(name)
+      expect(names("kimi-coding-global")).not.toContain(name)
+      expect(names("openai-codex", false)).not.toContain(name)
+    },
+  )
 })
 
 describe("what opens the reserve", () => {

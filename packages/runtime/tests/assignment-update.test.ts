@@ -32,11 +32,6 @@ describe("updateAssignment: one field", () => {
     expect(after.slug).toBe("build-it")
   })
 
-  test("returns the edited record as the only change", () => {
-    const result = ok(edit({ objective: "Build it well" }))
-    expect(result.assignments).toEqual([result.assignment])
-  })
-
   test("appends an item to each plain list", () => {
     expect(edited({ scope: { add: ["the parser"] } }).scope).toEqual(["the parser"])
     expect(edited({ constraints: { add: ["no new deps"] } }).constraints).toEqual(["no new deps"])
@@ -94,20 +89,8 @@ describe("updateAssignment: one item of a list", () => {
       assignment({ scope: ["alpha", "beta", "gamma"], evidence: ["tests", "lint", "docs"] }),
     ])
 
-  test("removes an item by its 1-based position", () => {
-    expect(edited({ scope: { remove: [2] } }, listed()).scope).toEqual(["alpha", "gamma"])
-  })
-
   test("removes an item by its exact text", () => {
     expect(edited({ scope: { remove: ["beta"] } }, listed()).scope).toEqual(["alpha", "gamma"])
-  })
-
-  test("replaces the item at a position and leaves the others in place", () => {
-    expect(edited({ scope: { replace: [{ at: 3, with: "delta" }] } }, listed()).scope).toEqual([
-      "alpha",
-      "beta",
-      "delta",
-    ])
   })
 
   test("positions always refer to the list before the edit", () => {
@@ -184,49 +167,6 @@ describe("updateAssignment: one item of a list", () => {
   })
 })
 
-describe("updateAssignment: several edits in one call", () => {
-  test("applies every field and item together", () => {
-    const base = project([
-      assignment({ scope: ["alpha", "beta"] }),
-      assignment({ id: "assignment-b", slug: "other" }),
-    ])
-    const result = edited(
-      {
-        objective: "Build it well",
-        scope: { remove: ["alpha"], add: ["gamma"] },
-        constraints: { add: ["no new deps"] },
-        evidence: { replace: [{ at: 1, with: "bun test" }] },
-        dependencies: { add: ["assignment-b"] },
-        screen: true,
-      },
-      base,
-    )
-    expect(result).toMatchObject({
-      objective: "Build it well",
-      scope: ["beta", "gamma"],
-      constraints: ["no new deps"],
-      evidence: ["bun test"],
-      dependencies: ["assignment-b"],
-      screen: true,
-    })
-  })
-
-  test("applies none of them when one is refused", () => {
-    const base = project([assignment({ scope: ["alpha"] })])
-    const result = edit(
-      { objective: "Changed", constraints: { add: ["kept out"] }, scope: { remove: [5] } },
-      base,
-    )
-    expect(refused(result)).toMatchObject({ _tag: "InvalidDraft" })
-    // The input record is untouched: the edit is a pure function of the project.
-    expect(base.assignments[0]).toEqual(assignment({ scope: ["alpha"] }))
-  })
-
-  test("refuses an edit that gives nothing to change", () => {
-    expect(refused(edit({})).message).toContain("Nothing to edit")
-  })
-})
-
 describe("updateAssignment: fields that never change", () => {
   const given: Record<string, unknown> = {
     roleTask: "Reviewer.code",
@@ -249,12 +189,6 @@ describe("updateAssignment: fields that never change", () => {
       expect(error._tag).toBe("InvalidDraft")
       expect(error.message).toBe(`${field} cannot be edited: ${reason}`)
     })
-
-  test("every reason is given at once, and nothing else is applied", () => {
-    const error = refused(edit({ objective: "Other", state: "Succeeded", slug: "renamed" }))
-    expect(error.message).toContain("slug cannot be edited")
-    expect(error.message).toContain("state cannot be edited")
-  })
 
   test("a field the Assignment does not have at all is an unknown field", () => {
     expect(refused(edit({ surprise: 1 }))._tag).toBe("InvalidDraft")

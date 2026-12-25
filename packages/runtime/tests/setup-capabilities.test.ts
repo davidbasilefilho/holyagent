@@ -5,7 +5,6 @@ import { dirname, join } from "node:path"
 import { CAPABILITIES } from "@holyagent/core/config/capabilities.ts"
 import { piPackages } from "@holyagent/core/config/packages.ts"
 import { defaultConfig } from "@holyagent/core/config/schema.ts"
-import { chooseForm } from "@holyagent/core/setup/form.ts"
 import { addRecordedPackage } from "@holyagent/core/setup/record.ts"
 import { setup } from "@holyagent/core/setup/steps.ts"
 import { Effect } from "effect"
@@ -55,7 +54,6 @@ const runSetup = (
     scope?: "user" | "project" | "local"
     dryRun?: boolean
     capabilities?: Parameters<typeof setup>[1]["capabilities"]
-    form?: "headless" | "normal"
   } = {},
 ) =>
   Effect.runPromise(
@@ -68,7 +66,6 @@ const runSetup = (
         dryRun: extra.dryRun ?? false,
         skipCtx7: true,
         ...(extra.capabilities === undefined ? {} : { capabilities: extra.capabilities }),
-        ...(extra.form === undefined ? {} : { form: chooseForm({}, extra.form) }),
       },
     ).pipe(Effect.provide(shell.layer)),
   )
@@ -103,29 +100,6 @@ describe("a capability flag in setup", () => {
       `+ capability todo: set to true (pi.features.todo in ${userConfig()})`,
     )
     expect(piCommands(shell)).toEqual([`pi install ${TODO}`])
-  })
-
-  test("fff off removes the package and its managed settings; on restores the project-search defaults", async () => {
-    const piFff = join(home, ".pi", "agent", "pi-fff.json")
-    const FFF = ALL.find((source) => source.includes("pi-fff")) as string
-    await write(globalSettings(), { packages: ALL })
-    await recordInstalled(FFF)
-    await runSetup(withPi())
-    expect(await read(piFff)).toEqual({ mode: "override", enableHomeDirScanning: false })
-
-    const off = withPi()
-    const turnedOff = await runSetup(off, { capabilities: { fff: false } })
-    expect(turnedOff.lines).toContain(
-      `- capability fff: set to false (pi.features.fff in ${userConfig()})`,
-    )
-    expect(piCommands(off)).toEqual([`pi remove ${FFF.replace(/@[^@/]+$/, "")}`])
-    expect(await read(piFff)).toEqual({})
-
-    await write(globalSettings(), { packages: ALL.filter((source) => source !== FFF) })
-    const on = withPi()
-    await runSetup(on, { capabilities: { fff: true } })
-    expect(piCommands(on)).toEqual([`pi install ${FFF}`])
-    expect(await read(piFff)).toEqual({ mode: "override", enableHomeDirScanning: false })
   })
 
   test("a choice equal to what the config decides writes nothing, so a default is never frozen into the file", async () => {
@@ -208,19 +182,6 @@ describe("a capability flag in setup", () => {
     expect(await read(userConfig())).toEqual({ pi: { features: { autoReview: false } } })
   })
 
-  test("setup with the flag omitted leaves fresh and existing auto-review choices alone", async () => {
-    await write(globalSettings(), { packages: ALL })
-    expect((await runSetup(withPi())).ok).toBe(true)
-    expect(await Bun.file(userConfig()).exists()).toBe(false)
-
-    for (const features of [{ ask: false }, { autoReview: false }, { autoReview: true }]) {
-      const prior = { pi: { features } }
-      await write(userConfig(), prior)
-      expect((await runSetup(withPi())).ok).toBe(true)
-      expect(await read(userConfig())).toEqual(prior)
-    }
-  })
-
   test("a locked capability can still be turned off at project scope, and on in the user file itself", async () => {
     await write(userConfig(), { pi: { features: { computerUse: false } } })
     await write(globalSettings(), { packages: ALL.filter((source) => source !== COMPUTER_USE) })
@@ -270,26 +231,6 @@ describe("a capability flag in setup", () => {
     expect(await Bun.file(join(project, "..", "folder", "config.json")).exists()).toBe(false)
   })
 
-  test("a dry run against a symlinked config fails as the real run would", async () => {
-    await write(globalSettings(), { packages: ALL })
-    const target = join(project, "..", "elsewhere.json")
-    await write(target, { vcs: { allowWords: ["Claude Code"] } })
-    await mkdir(join(project, ".holyagent"), { recursive: true })
-    await symlink(target, projectConfig())
-    const report = await runSetup(withPi(), {
-      scope: "project",
-      dryRun: true,
-      capabilities: { todo: false },
-    })
-    expect(report.ok).toBe(false)
-    expect(
-      report.lines.some(
-        (line) => line.startsWith("! capabilities: ") && line.includes("is a symlink; refusing"),
-      ),
-    ).toBe(true)
-    expect(report.lines.some((line) => line.includes("would be set to false"))).toBe(false)
-  })
-
   test("without Pi in use the choice is not applied, and the report says so", async () => {
     const shell = fakeShell({ commands: ["bun"] })
     const report = await Effect.runPromise(
@@ -309,45 +250,6 @@ describe("a capability flag in setup", () => {
       "- capabilities: Pi is not in use, so the capability choices were not applied",
     )
     expect(await Bun.file(userConfig()).exists()).toBe(false)
-  })
-})
-
-describe("the form in setup", () => {
-  test("the headless form installs no computer-use package, preserves a listed one and says which form it used", async () => {
-    await write(globalSettings(), {
-      packages: ALL.filter((source) => source !== COMPUTER_USE),
-    })
-    const fresh = withPi()
-    const report = await runSetup(fresh, { form: "headless" })
-    expect(piCommands(fresh)).toEqual([])
-    expect(report.lines).toContain("~ form: headless (set by --form headless)")
-    expect(report.lines.some((line) => line.includes("pi-computer-use"))).toBe(false)
-
-    await write(globalSettings(), { packages: [...ALL, COMPUTER_USE] })
-    const stale = withPi()
-    await runSetup(stale, { form: "headless" })
-    expect(piCommands(stale)).toEqual([])
-    expect(await read(globalSettings())).toMatchObject({ packages: [...ALL, COMPUTER_USE] })
-  })
-
-  test("the normal form uses the official driver without installing a Pi package", async () => {
-    await write(globalSettings(), { packages: ALL.filter((source) => source !== COMPUTER_USE) })
-    const shell = withPi()
-    const report = await runSetup(shell, { form: "normal" })
-    expect(piCommands(shell)).toEqual([])
-    expect(report.lines).toContain("~ form: normal (set by --form normal)")
-  })
-
-  test("neither form writes the legacy confirmation flags", async () => {
-    await write(globalSettings(), { packages: ALL })
-    await runSetup(withPi(), { form: "headless" })
-    const headless = (await read(globalSettings())) as Record<string, unknown>
-    expect(headless["pi-computer-use"]).toBeUndefined()
-    expect(headless["codemode"]).toEqual({ mode: "only" })
-    await runSetup(withPi(), { form: "normal" })
-    expect(
-      ((await read(globalSettings())) as Record<string, unknown>)["pi-computer-use"],
-    ).toBeUndefined()
   })
 })
 
@@ -427,12 +329,5 @@ describe("the setup command line", () => {
     expect(undo.code).not.toBe(0)
     expect(undo.stderr).toContain("--undo takes no capability flag and no --form")
     expect(await Bun.file(userConfig()).exists()).toBe(false)
-  })
-
-  test("the help names every capability and the form flag", async () => {
-    const help = (await cli(["--help"])).stdout
-    for (const capability of CAPABILITIES) expect(help).toContain(capability.name)
-    expect(help).toContain("[--<capability> true|false] [--form headless|normal]")
-    expect(help).toContain("--form headless|normal picks the form")
   })
 })

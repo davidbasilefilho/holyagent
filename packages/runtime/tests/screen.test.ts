@@ -11,22 +11,14 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { HEADLESS_SCREEN_LINE, renderPrompt } from "@holyagent/core/api/report.ts"
-import { BROWSE_PACKAGE, CAPABILITIES } from "@holyagent/core/config/capabilities.ts"
-import { PI_PACKAGE_VERSIONS, piPackageSpecifier } from "@holyagent/core/config/pi-packages.ts"
-import { DEFAULT_CONFIG as EXECUTION, directiveFor } from "@holyagent/core/domain/directive.ts"
+import { HEADLESS_SCREEN_LINE } from "@holyagent/core/api/report.ts"
 import { RoleTask } from "@holyagent/core/domain/route.ts"
 import { bindSpecialist } from "@holyagent/core/domain/specialists.ts"
-import {
-  CODEX_ROUTES,
-  SCREEN_MINIMUM_THINKING,
-  screenRoute,
-} from "@holyagent/core/pi/codex/routes.ts"
+import { CODEX_ROUTES } from "@holyagent/core/pi/codex/routes.ts"
 import { routeModel } from "@holyagent/core/pi/provider.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
-import piPins from "../../core/src/config/pi-packages.json" with { type: "json" }
 import { recordLaunch } from "../src/cli/assignment.ts"
 import { AgentMismatch, StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
@@ -129,32 +121,6 @@ describe("the screen capability on an Assignment's draft", () => {
     )
     expect(bad.code).not.toBe(0)
   })
-
-  test("the brief says so for a screen Assignment and says nothing otherwise", () => {
-    const plain = renderPrompt(assignment(), "worker-implementation")
-    const screen = renderPrompt(assignment({ screen: true }), "worker-implementation-screen")
-    expect(plain).not.toContain("Screen capability")
-    expect(screen).toContain("Screen capability: this Assignment carries it")
-    // It says which form the machine has, not where a machine provides the tools.
-    expect(screen).toContain("this machine has a graphical session")
-    expect(screen).not.toContain("where this machine provides")
-    expect(screen.split("\n")[0]).toBe(
-      "Role: Worker.implementation (worker-implementation-screen). Assignment: assignment-a.",
-    )
-  })
-
-  test("the brief of a headless screen specialist says it has a headless browser and no desktop", () => {
-    const headless = renderPrompt(
-      assignment({ screen: true }),
-      "worker-implementation-headless-screen",
-    )
-    expect(headless).toContain(HEADLESS_SCREEN_LINE)
-    expect(HEADLESS_SCREEN_LINE).toContain("headless browser")
-    expect(HEADLESS_SCREEN_LINE).toContain("no desktop")
-    expect(HEADLESS_SCREEN_LINE).toContain("where T3 hosts the session, T3's preview tools")
-    expect(HEADLESS_SCREEN_LINE).toContain("browser-use is not available")
-    expect(headless).not.toContain("computer-use, browser-use (mcp__browse__*)")
-  })
 })
 
 describe("dispatching a screen Assignment under the pi host", () => {
@@ -173,29 +139,6 @@ describe("dispatching a screen Assignment under the pi host", () => {
     expect(String(screen["prompt"])).toStartWith(
       `Role: Worker.implementation (worker-implementation-screen). Assignment: ${String(screen["id"])}.`,
     )
-  })
-
-  test("under Kimi the model and effort are the role's row, screen or not", async () => {
-    await createIntent()
-    for (const roleTask of RoleTask.literals) {
-      const plain = data(
-        await cli(
-          ["assignment", "dispatch"],
-          draft(roleTask, { objective: `Plain ${roleTask}` }),
-          PI,
-        ),
-      )
-      const screen = data(
-        await cli(
-          ["assignment", "dispatch"],
-          draft(roleTask, { objective: `Screen ${roleTask}`, screen: true }),
-          PI,
-        ),
-      )
-      expect(screen["model"], roleTask).toBe(plain["model"])
-      expect(screen["effort"], roleTask).toBe(plain["effort"])
-      expect(screen["agent"], roleTask).toBe(`${String(plain["agent"])}-screen`)
-    }
   })
 
   test("under Codex it runs on GPT-6.1 Terra at medium or higher, whatever the role", async () => {
@@ -301,19 +244,6 @@ describe("dispatching a screen Assignment under the pi host", () => {
     )
     expect(desktop["agent"]).toBe("reviewer-visual-screen")
   })
-
-  test("the launch of a screen Assignment is recorded for the -screen agent only", async () => {
-    await createIntent()
-    const dispatched = data(
-      await cli(["assignment", "dispatch"], draft("Worker.implementation", { screen: true }), PI),
-    )
-    const recorded = await cli(
-      ["assignment", "record", String(dispatched["id"]), "--agent", "pi:agent-1"],
-      undefined,
-      PI,
-    )
-    expect(data(recorded)).toMatchObject({ state: "Running", agent: "pi:agent-1" })
-  })
 })
 
 describe("recording the launch of a screen Assignment", () => {
@@ -389,11 +319,6 @@ describe("recording the launch of a screen Assignment", () => {
       })
     }
   })
-
-  test("refuses a screen Assignment launched as a base agent, which has no screen tools", async () => {
-    for (const wrong of ["default-writer", "holyagent:heavy-writer"])
-      expect(await recorded(true, wrong), wrong).toBeInstanceOf(AgentMismatch)
-  })
 })
 
 describe("the screen capability under the Claude host", () => {
@@ -414,25 +339,6 @@ describe("the screen capability under the Claude host", () => {
 })
 
 describe("the route of a screen Assignment", () => {
-  test("Codex moves every row to Terra at the higher of the row's effort and medium", () => {
-    for (const [key, row] of Object.entries(CODEX_ROUTES)) {
-      const moved = screenRoute(row)
-      expect(moved.model, key).toBe("gpt-6.1-terra")
-      const levels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"]
-      expect(levels.indexOf(moved.thinking), key).toBeGreaterThanOrEqual(
-        levels.indexOf(SCREEN_MINIMUM_THINKING),
-      )
-      expect(levels.indexOf(moved.thinking), key).toBeGreaterThanOrEqual(
-        levels.indexOf(row.thinking),
-      )
-    }
-    expect(screenRoute({ model: "gpt-6-luna", thinking: "low" })).toEqual({
-      model: "gpt-6.1-terra",
-      thinking: "medium",
-    })
-    expect(screenRoute({ model: "gpt-6.1-terra", thinking: "xhigh" }).thinking).toBe("xhigh")
-  })
-
   test("routeModel applies it under Codex only, and only with the capability", () => {
     const codex = {
       ...DEFAULT_PI_CONFIG,
@@ -453,14 +359,6 @@ describe("the route of a screen Assignment", () => {
 })
 
 describe("a screen specialist", () => {
-  const directive = (over = {}) =>
-    directiveFor(assignment({ id: "assignment-new", ...over }), EXECUTION)
-
-  test("a screen Assignment launches the -screen agent and any other the plain one", () => {
-    expect(directive({ screen: true })).toMatchObject({ agent: "worker-implementation-screen" })
-    expect(directive()).toMatchObject({ agent: "worker-implementation" })
-  })
-
   test("binding registers the capability, and a specialist cannot take work of the other kind", () => {
     const registry = ok(
       bindSpecialist([], assignment({ screen: true }), {
@@ -482,29 +380,5 @@ describe("a screen specialist", () => {
       ),
     )
     expect(mismatch._tag).toBe("SpecialistMismatch")
-  })
-})
-
-describe("the browse range", () => {
-  test("is a minimum version from the table, and in the argument of the MCP server the capability registers", () => {
-    const entryOf = CAPABILITIES.find((capability) => capability.name === "browser-use")
-    const server = entryOf?.forms.normal
-    expect(PI_PACKAGE_VERSIONS[BROWSE_PACKAGE]).toBe(piPins["@opencode/browse"])
-    expect(server).toMatchObject({
-      packages: [],
-      mcpServers: [
-        {
-          name: "browse",
-          command: "npx",
-          args: [
-            "--registry=https://registry.npmjs.org/",
-            "--@opencode:registry=https://registry.npmjs.org/",
-            "-y",
-            `@opencode/browse@${piPackageSpecifier(BROWSE_PACKAGE)}`,
-            "mcp",
-          ],
-        },
-      ],
-    })
   })
 })

@@ -42,7 +42,6 @@
     "packages/runtime/tests/setup-codex-cloud.test.ts": 507,
     "packages/runtime/tests/pi/browser-launch.test.ts": 485,
     "packages/runtime/tests/setup-pi-launchers.test.ts": 426,
-    "packages/integrations/claude/tests/host.test.ts": 386,
     "packages/runtime/tests/setup-device-toolchains.test.ts": 165,
     "packages/runtime/tests/setup-context7.test.ts": 61,
     "packages/runtime/tests/setup-files.test.ts": 54,

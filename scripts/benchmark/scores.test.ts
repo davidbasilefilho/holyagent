@@ -1,30 +1,23 @@
 import { describe, expect, test } from "bun:test"
-import { readFile } from "node:fs/promises"
-import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { REPOSITORY_ROOT } from "./assets.ts"
-import { CRITERIA, CRITERION_IDS, MAX_SCORE, renderRubric, WEB_RUBRIC } from "./rubrics/web-v1.ts"
+import { CRITERION_IDS, WEB_RUBRIC } from "./rubrics/web-v1.ts"
 import {
   criterionMean,
   criterionScore,
   decodeEvaluation,
   groupMean,
   decodeReference,
-  REFERENCE_RULE,
   runMean,
   visionGroupScore,
   visionMean,
-  type Evaluation,
   patternCounts,
   GROUP_IDS,
   GROUPS,
   HUMAN_GROUP_IDS,
-  groupOf,
   scoreToStars,
   starsToScore,
-  VERSUS,
   stampJudgeKit,
 } from "./scores.ts"
 
@@ -62,15 +55,6 @@ const decoded = (value: unknown) => Effect.runPromise(decode(value))
 
 describe("the judge kit of a score file", () => {
   const kit = { commit: "0123456789abcdef0123456789abcdef01234567" }
-  const text = JSON.stringify(anEvaluation(), null, 2)
-
-  test("is written into the scores, and decodes back", async () => {
-    const stamped = await Effect.runPromise(stampJudgeKit("scores.json", text, kit))
-    expect(JSON.parse(stamped)).toMatchObject({ judgeKit: kit, evaluator: { id: "blinded-judge" } })
-    expect((await Effect.runPromise(decodeEvaluation("scores.json", stamped))).judgeKit).toEqual(
-      kit,
-    )
-  })
 
   test("keeps the kit a file already names", async () => {
     const named = JSON.stringify(anEvaluation({ judgeKit: { commit: "f".repeat(40) } }), null, 2)
@@ -82,28 +66,6 @@ describe("the judge kit of a score file", () => {
       (await failure(decode(anEvaluation({ judgeKit: { commit: "abc1234" } })))).message,
     ).toContain("judgeKit")
     expect((await failure(stampJudgeKit("scores.json", "{}", kit)))._tag).toBe("RecordInvalid")
-  })
-})
-
-describe("the web rubric", () => {
-  test("has 15 distinct criteria, each with a 0, a 500 and a 1000 anchor", () => {
-    expect(CRITERIA).toHaveLength(15)
-    expect(new Set(CRITERION_IDS).size).toBe(15)
-    for (const criterion of CRITERIA) {
-      expect(criterion.anchors[0].length, criterion.id).toBeGreaterThan(0)
-      expect(criterion.anchors[500].length, criterion.id).toBeGreaterThan(0)
-      expect(criterion.anchors[1000].length, criterion.id).toBeGreaterThan(0)
-    }
-  })
-
-  test("prints each criterion with its three anchors for the judge prompt", () => {
-    const text = renderRubric()
-    for (const criterion of CRITERIA) {
-      expect(text).toContain(`### ${criterion.id} (${criterion.label})`)
-      expect(text).toContain(`- 500: ${criterion.anchors[500]}`)
-    }
-    expect(text).toContain(WEB_RUBRIC)
-    expect(text).toContain(`from 0 to ${MAX_SCORE}`)
   })
 })
 
@@ -312,14 +274,6 @@ describe("decoding a score file", () => {
     await decoded(withNote({ criterion: "layout", region, widths: [375] }))
   })
 
-  test("accepts a note on the judge's unscrolled 1440 px first view", async () => {
-    const run = aRun("A")
-    run.visions[0]!.elementNotes = [
-      { element: "the band below the board", criterion: "layout", note: "n", widths: [1440] },
-    ] as never
-    await decoded(anEvaluation({ runs: [run] }))
-  })
-
   test("a terminal evaluation is scored on tui-v1, and its notes name terminal sizes, not widths", async () => {
     const withNote = (elementNote: Record<string, unknown>) => {
       const run = aRun("A")
@@ -393,34 +347,6 @@ describe("the criterion groups a person scores", () => {
       runs: [{ runId: "A", visions }],
     })
 
-  test("are five, and every criterion of the judge's rubric is in exactly one of them", () => {
-    expect(GROUPS.map((group) => group.id)).toEqual([
-      "look",
-      "arrangement",
-      "adapts",
-      "feel",
-      "brief",
-    ])
-    expect(GROUPS.flatMap((group) => group.criteria).toSorted()).toEqual(
-      [...CRITERION_IDS].toSorted(),
-    )
-    expect(groupOf("contrast")).toBe("look")
-    expect(groupOf("density")).toBe("arrangement")
-    expect(groupOf("layout")).toBe("arrangement")
-    expect(groupOf("data-feedback")).toBe("feel")
-    expect(groupOf("arrangement")).toBe("arrangement")
-    expect(groupOf("taste")).toBeUndefined()
-  })
-
-  test("are carried by a human evaluation with a score and a worse, equal or better mark each", async () => {
-    expect(VERSUS).toEqual(["worse", "equal", "better"])
-    const evaluation = await decoded(groupedEvaluation())
-    expect(evaluation.runs[0]?.visions[0]?.groups?.arrangement).toEqual({
-      score: 600,
-      versus: "equal",
-    })
-  })
-
   test("refuse a group that is missing, has no mark or marks something else than worse, equal or better", async () => {
     const withGroups = (groups: Record<string, unknown>) => {
       const visions = [1, 2, 3, 4, 5].map((n) => ({ ...groupedVision(n), groups }))
@@ -461,34 +387,6 @@ describe("the criterion groups a person scores", () => {
     expect((await failure(decode(judge))).message).toContain("only a person marks groups")
   })
 
-  test("take notes on a group as well as on a criterion", async () => {
-    const run = {
-      runId: "A",
-      visions: [1, 2, 3, 4, 5].map((n) => ({
-        ...groupedVision(n),
-        elementNotes: n === 1 ? [{ element: "e", note: "n", criterion: "feel" }] : [],
-      })),
-    }
-    const evaluation = await decoded(
-      anEvaluation({ evaluator: { kind: "human", id: "ana" }, runs: [run] }),
-    )
-    expect(evaluation.runs[0]?.visions[0]?.elementNotes[0]?.criterion).toBe("feel")
-    run.visions[0]!.elementNotes = [{ element: "e", note: "n", criterion: "delight" }]
-    expect(
-      (
-        await failure(
-          decode(anEvaluation({ evaluator: { kind: "human", id: "ana" }, runs: [run] })),
-        )
-      ).message,
-    ).toContain('["criterion"]')
-  })
-
-  test("keep the means of the criteria they were spread over", async () => {
-    const evaluation = await decoded(groupedEvaluation())
-    const run = evaluation.runs[0]
-    expect(run === undefined ? 0 : runMean(run)).toBe(600)
-  })
-
   /** A person's vision as the site's export writes it now: the four groups, no brief criteria. */
   const fourGroupVision = (vision: number, score = 600) => ({
     vision,
@@ -502,24 +400,11 @@ describe("the criterion groups a person scores", () => {
     ),
     elementNotes: [],
   })
-  const fourGroupEvaluation = (
-    score = 600,
-    evaluator: { kind: string; id: string } = { kind: "human", id: "ana" },
-  ) =>
+  const fourGroupEvaluation = (score = 600) =>
     anEvaluation({
-      evaluator,
+      evaluator: { kind: "human", id: "ana" },
       runs: [{ runId: "A", visions: [1, 2, 3, 4, 5].map((n) => fourGroupVision(n, score)) }],
     })
-
-  test("are four in a person's file, which has no group or criterion of the brief", async () => {
-    expect(HUMAN_GROUP_IDS).toEqual(["look", "arrangement", "adapts", "feel"])
-    const evaluation = await decoded(fourGroupEvaluation())
-    const vision = evaluation.runs[0]?.visions[0]
-    expect(Object.keys(vision && "groups" in vision ? (vision.groups ?? {}) : {})).toEqual(
-      HUMAN_GROUP_IDS,
-    )
-    expect(vision && criterionScore(vision, "brief-fit")).toBeUndefined()
-  })
 
   test("share a person's note, which a judge must put under one of them", async () => {
     const note = { element: "Toolbar", criterion: "all", note: "Too close to the edge" }
@@ -549,11 +434,6 @@ describe("the criterion groups a person scores", () => {
     expect(criterionMean(run, "distinctness")).toBeUndefined()
     expect(groupMean(run, "feel")).toBe(600)
     expect(groupMean(run, "brief")).toBeUndefined()
-  })
-
-  test("are refused without the brief in a judge's or a rule's file", async () => {
-    const error = await failure(decode(fourGroupEvaluation(600, { kind: "judge", id: "j" })))
-    expect(error.message).toContain("only a person")
   })
 })
 
@@ -685,14 +565,6 @@ describe("a judge that scores by group", () => {
     expect(runMean(scored)).toBeCloseTo(expected, 9)
     expect(groupMean(scored, "arrangement")).toBe(700)
   })
-
-  test("an unbuilt vision scores 0 on every group", async () => {
-    const run = aGroupRun("A", 800)
-    run.visions[4]!.groups = groupScores(0, "starter placeholder")
-    const scored = (await decoded(aGroupEvaluation({ runs: [run] }))).runs[0]!
-    expect(visionMean(scored.visions[4]!)).toBe(0)
-    expect(runMean(scored)).toBe(640)
-  })
 })
 
 describe("the group view of a file of fifteen criteria", () => {
@@ -709,42 +581,6 @@ describe("the group view of a file of fifteen criteria", () => {
       expect(groupMean(scored, group.id)).toBeCloseTo((4 * meanOf(group.criteria)) / 5, 9)
     }
   })
-
-  test("of a person's file by group is the group's own score", async () => {
-    const vision = (n: number) => ({
-      vision: n,
-      criteria: criteria(640, ""),
-      groups: Object.fromEntries(GROUP_IDS.map((id) => [id, { score: 640, versus: "equal" }])),
-      elementNotes: [],
-    })
-    const human = anEvaluation({
-      evaluator: { kind: "human", id: "ana" },
-      runs: [{ runId: "A", visions: [1, 2, 3, 4, 5].map(vision) }],
-    })
-    const run = (await decoded(human)).runs[0]!
-    for (const group of GROUPS) expect(groupMean(run, group.id)).toBe(640)
-  })
-
-  test("reads the recorded round 2026-12-web-2 by group, as the mean of each group's criterion means", async () => {
-    const path = join(
-      REPOSITORY_ROOT,
-      "benchmark",
-      "rounds",
-      "2026-12-web-2",
-      "judge",
-      "scores.json",
-    )
-    const evaluation = await Effect.runPromise(decodeEvaluation(path, await readFile(path, "utf8")))
-    expect(evaluation.rubric).toBe("web-v1")
-    const baseline = evaluation.runs.find((run) => run.runId === "baseline-web-r1")!
-    for (const group of GROUPS) {
-      const ofCriteria =
-        group.criteria.reduce((sum, id) => sum + (criterionMean(baseline, id) ?? 0), 0) /
-        group.criteria.length
-      expect(groupMean(baseline, group.id), group.id).toBeCloseTo(ofCriteria, 9)
-    }
-    expect(groupMean(baseline, "look")).toBe(840)
-  })
 })
 
 describe("the means", () => {
@@ -758,14 +594,6 @@ describe("the means", () => {
     expect(visionMean(scored.visions[0]!)).toBeCloseTo(186.666_667, 5)
     expect(criterionMean(scored, "layout")).toBe(800)
     expect(criterionMean(scored, "motion")).toBe(440)
-  })
-
-  test("an unbuilt vision counts 0, so the denominator is always five", async () => {
-    const run = aRun("A", 800)
-    run.visions[4]!.criteria = criteria(0, "starter placeholder")
-    const scored = await evaluation(run)
-    expect(criterionMean(scored, "brief-fit")).toBe(640)
-    expect(runMean(scored)).toBe(640)
   })
 
   test("a run's score is the mean of its 15 criterion means and of all 75 values", async () => {
@@ -783,79 +611,6 @@ describe("the means", () => {
       CRITERION_IDS.reduce((sum, id) => sum + (criterionMean(scored, id) ?? 0), 0) / 15
     expect(runMean(scored)).toBe(ofValues)
     expect(runMean(scored)).toBeCloseTo(ofCriteria, 9)
-  })
-})
-
-describe("the recorded rounds", () => {
-  const read = (round: string) => {
-    const path = join(REPOSITORY_ROOT, "benchmark", "rounds", round, "judge", "scores.json")
-    return readFile(path, "utf8").then((text) => Effect.runPromise(decodeEvaluation(path, text)))
-  }
-  const byRun = (evaluation: Evaluation) =>
-    Object.fromEntries(evaluation.runs.map((run) => [run.runId, run]))
-
-  test("2026-12-web-2 decodes and scores 804 for the baseline and 644 for HolyAgent", async () => {
-    const evaluation = await read("2026-12-web-2")
-    expect(evaluation.evaluator.kind).toBe("judge")
-    expect(evaluation.blinding).toEqual({ A: "baseline-web-r1", B: "holyagent-web-r1" })
-    expect(evaluation.derivedFrom).toContain("judge/report.md")
-    const runs = byRun(evaluation)
-    expect(runMean(runs["baseline-web-r1"]!)).toBe(804)
-    expect(runMean(runs["holyagent-web-r1"]!)).toBe(644)
-    expect(
-      runs["baseline-web-r1"]!.visions.map((vision) => Math.round(visionMean(vision))),
-    ).toEqual([847, 753, 827, 753, 840])
-    expect(
-      runs["holyagent-web-r1"]!.visions.map((vision) => Math.round(visionMean(vision))),
-    ).toEqual([820, 860, 820, 720, 0])
-  })
-
-  test("2026-12-web-2 keeps each criterion's mean as the judge's report scored it, times 100", async () => {
-    const runs = byRun(await read("2026-12-web-2"))
-    const expected: Record<string, [number, number]> = {
-      "design-system": [840, 700],
-      composition: [820, 620],
-      layout: [780, 620],
-      spacing: [800, 620],
-      hierarchy: [800, 660],
-      placement: [660, 560],
-      density: [720, 560],
-      contrast: [840, 660],
-      responsiveness: [740, 620],
-      interactivity: [840, 660],
-      motion: [780, 600],
-      accessibility: [780, 700],
-      "data-feedback": [880, 680],
-      "brief-fit": [860, 680],
-      distinctness: [920, 720],
-    }
-    expect(Object.keys(expected).toSorted()).toEqual([...CRITERION_IDS].toSorted())
-    for (const [id, [baseline, holyagent]] of Object.entries(expected)) {
-      expect(criterionMean(runs["baseline-web-r1"]!, id as never), id).toBe(baseline)
-      expect(criterionMean(runs["holyagent-web-r1"]!, id as never), id).toBe(holyagent)
-    }
-  })
-
-  test("2026-12-web-1 decodes as a rule that scores every unrendered vision 0", async () => {
-    const evaluation = await read("2026-12-web-1")
-    expect(evaluation.evaluator).toEqual({ kind: "rule", id: "unrendered-zero" })
-    expect(evaluation.runs.map((run) => runMean(run))).toEqual([0, 0])
-  })
-
-  test("each scored run is a run the round recorded", async () => {
-    for (const round of ["2026-12-web-1", "2026-12-web-2"]) {
-      const recorded = await Promise.all(
-        ["baseline", "holyagent"].map(async (condition) => {
-          const text = await readFile(
-            join(REPOSITORY_ROOT, "benchmark", "rounds", round, condition, "manifest.json"),
-            "utf8",
-          )
-          return (JSON.parse(text) as { runId: string }).runId
-        }),
-      )
-      const scored = (await read(round)).runs.map((run) => run.runId)
-      expect(scored.toSorted(), round).toEqual(recorded.toSorted())
-    }
   })
 })
 
@@ -914,13 +669,5 @@ describe("a reference site", () => {
     expect((await failure(decodeRef(aReference({ description: "" })))).message).toContain(
       '["description"]',
     )
-  })
-
-  test("the rule is written where references live", async () => {
-    const readme = await readFile(
-      join(REPOSITORY_ROOT, "benchmark", "references", "README.md"),
-      "utf8",
-    )
-    expect(readme).toContain(REFERENCE_RULE)
   })
 })

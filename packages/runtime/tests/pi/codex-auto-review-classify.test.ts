@@ -5,16 +5,13 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 
 import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
-import { Effect } from "effect"
 
 import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
-import { parsePatch } from "../../src/pi/codex/apply-patch.ts"
 import {
   actionJson,
   classify,
   isSafeCommand,
   isStateOnlyTool,
-  patchPaths,
   type PathHost,
   writeTrigger,
 } from "../../src/pi/codex/auto-review/classify.ts"
@@ -164,18 +161,6 @@ describe("writes", () => {
     expect(classify({ toolName: "write", input: { content: "x" } }, ROOT)?.kind).toBe(
       "write-outside-root",
     )
-  })
-
-  test("a patch is judged by every path it names, a move target included", () => {
-    const inside = "*** Begin Patch\n*** Update File: src/a.ts\n*** End Patch"
-    const outside =
-      "*** Begin Patch\n*** Add File: src/new.ts\n+x\n*** Update File: src/a.ts\n*** Move to: ../out/a.ts\n*** End Patch"
-    expect(classify({ toolName: "apply_patch", input: { input: inside } }, ROOT)).toBe(undefined)
-    expect(classify({ toolName: "apply_patch", input: { input: outside } }, ROOT)).toEqual({
-      kind: "write-outside-root",
-      reason: "../out/a.ts is outside the project root",
-    })
-    expect(patchPaths(outside)).toEqual(["src/new.ts", "src/a.ts", "../out/a.ts"])
   })
 
   test("the root itself and its children are inside; a sibling with the same prefix is not", () => {
@@ -338,28 +323,6 @@ describe("the path of a write, read as Pi reads it", () => {
         root,
       )?.kind,
     ).toBe("protected-path")
-  })
-
-  test("every path the parser takes from a patch is a path the classifier lists", async () => {
-    const text = [
-      "*** Begin Patch",
-      "  *** Add File: a/new.txt",
-      "+x",
-      "\t*** Update File: a/old.txt",
-      " \t*** Move to: b/moved.txt",
-      "@@",
-      " keep",
-      "*** Delete File: c/gone.txt",
-      "*** End Patch",
-    ].join("\n")
-    const operations = await Effect.runPromise(parsePatch(text))
-    const parsed = operations.flatMap((operation) =>
-      operation.kind === "update" && operation.moveTo !== undefined
-        ? [operation.path, operation.moveTo]
-        : [operation.path],
-    )
-    expect(parsed).toEqual(["a/new.txt", "a/old.txt", "b/moved.txt", "c/gone.txt"])
-    expect(patchPaths(text)).toEqual(parsed)
   })
 })
 

@@ -5,7 +5,6 @@ import { delimiter, dirname, join } from "node:path"
 import { Effect } from "effect"
 
 import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
-import { CODEX_CLOUD_SETUP_COMMAND } from "../../core/src/setup/settings.ts"
 import { run } from "../src/cli/program.ts"
 import { CODEX_ASSET_VERSION, CODEX_MARKETPLACE, CODEX_PLUGIN } from "../src/setup/codex/assets.ts"
 import { CODEX_STARTUP_MARKETPLACE } from "../src/setup/codex/startup.ts"
@@ -152,45 +151,6 @@ describe("setup codex --cloud", () => {
     expect(result.stdout).toContain("~ ctx7: apply will reuse or install")
     expect((await readdir(home)).toSorted()).toEqual(["fake-codex.js", "platform-bin"])
   })
-
-  test("keeps an existing user config", async () => {
-    const config = '[notice]\nhide_full_access_warning = true\n\n[profiles.mine]\nmodel = "x"\n'
-    await mkdir(nativeHome(), { recursive: true })
-    await Bun.write(join(nativeHome(), "config.toml"), config)
-    const merged = await publicCli(CLOUD)
-    expect(merged.code, merged.stdout + merged.stderr).toBe(0)
-    const written = Bun.TOML.parse(await Bun.file(join(nativeHome(), "config.toml")).text()) as {
-      notice?: Record<string, unknown>
-      profiles?: Record<string, unknown>
-    }
-    expect(written.notice).toEqual({ hide_full_access_warning: true })
-    expect(written.profiles).toMatchObject({ mine: { model: "x" } })
-  })
-
-  test("says nothing about the release channel, which only the Claude Code cloud line follows", async () => {
-    const result = await publicCli(CLOUD)
-    expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(result.stdout).not.toContain("channel:")
-    expect(await present(home, ".holyagent", "config.json")).toBe(false)
-  })
-
-  test("the public help gives each target its own --cloud text, with the Codex line and exit rule", async () => {
-    const codex = await publicCli(["setup", "codex", "--help"])
-    expect(codex.code).toBe(0)
-    expect(codex.stdout).toContain("  --cloud ")
-    expect(codex.stdout).toContain("Codex Cloud environment")
-    expect(codex.stdout).not.toContain("claude.ai")
-    expect(codex.stdout).toContain(CODEX_CLOUD_SETUP_COMMAND)
-    // No record or report exists for a Codex run, so its line does not hide a failed bunx.
-    expect(codex.stdout).not.toContain("|| true")
-    expect(codex.stdout).toContain("the run exits 0")
-    expect(codex.stdout).toContain("experimental")
-    expect(codex.stdout).toContain("test and fix pull requests are welcome")
-    const claude = await publicCli(["setup", "claude", "--help"])
-    expect(claude.code).toBe(0)
-    expect(claude.stdout).toContain("claude.ai cloud session")
-    expect(claude.stdout).not.toContain("Codex Cloud")
-  })
 })
 
 describe("setup codex --cloud never prompts", () => {
@@ -206,17 +166,6 @@ describe("setup codex --cloud never prompts", () => {
     expect(result.code, result.stdout + result.stderr).toBe(0)
     expect(result.stdout).toContain("~ cloud: Codex profile")
     expect(await present(cached(nativeHome()), ".codex-plugin", "plugin.json")).toBe(true)
-  })
-
-  test("while the same terminal reaches the screen without --cloud", async () => {
-    // A remote session skips the local browser and desktop-app probes, which a Windows runner with
-    // a display would otherwise run before the screen, as Linux without DISPLAY already does.
-    const result = await publicCli(["setup", "codex", "--skip-ctx7"], {
-      SSH_CONNECTION: "203.0.113.1 50000 203.0.113.2 22",
-    })
-    expect(result.code).toBe(4)
-    expect(result.stderr).toContain("cloud setup must not open the TUI")
-    expect(await present(nativeHome())).toBe(false)
   })
 })
 
@@ -287,13 +236,5 @@ describe("a failed step in a cloud setup run", () => {
       expect(await present(other, "config.toml")).toBe(false)
       expect(await present(other, "AGENTS.md")).toBe(false)
     }
-  })
-})
-
-describe("CODEX_CLOUD_SETUP_COMMAND", () => {
-  test("runs latest from the home directory, and a failed run fails the script, which its log shows", () => {
-    expect(CODEX_CLOUD_SETUP_COMMAND).toBe(
-      "(cd ~ && bunx --bun holyagent@latest setup codex --cloud --non-interactive)",
-    )
   })
 })

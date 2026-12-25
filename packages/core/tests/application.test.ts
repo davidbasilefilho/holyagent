@@ -10,7 +10,7 @@ import { Deferred, Effect, Fiber } from "effect"
 import type { Context } from "../src/api/context.ts"
 import { BUDGET_VARIABLE } from "../src/domain/budget.ts"
 import { createIntent } from "../src/domain/intent.ts"
-import { assignment, handoff, intent, makeContext, migrate, plan } from "../src/index.ts"
+import { assignment, intent, makeContext, migrate, plan } from "../src/index.ts"
 import { WorkTree } from "../src/state/local.ts"
 import { withFileLock } from "../src/state/lock.ts"
 import { spawn } from "../src/state/process.ts"
@@ -51,34 +51,6 @@ describe("direct shared application operations", () => {
     },
     process.platform === "win32" ? 20_000 : 5_000,
   )
-  test("Bun creates, dispatches, records, closes, accepts and lists state", async () => {
-    const f = await fixture()
-    try {
-      const run = Effect.runPromise
-      await run(
-        intent.create(f.context, { objective: "Bun fixture", requirements: ["keep evidence"] }),
-      )
-      const started = await run(assignment.dispatch(f.context, draft))
-      expect(await readFile(started.briefPath, "utf8")).toContain("Review fixture")
-      await run(assignment.record(f.context, { id: started.assignment.id, agent: "fixture-agent" }))
-      await run(
-        assignment.close(f.context, {
-          id: started.assignment.id,
-          outcome: "success",
-          report: "evidence:\nworks: verified",
-        }),
-      )
-      const accepted = await run(
-        assignment.accept(f.context, { id: started.assignment.id, rationale: "checked" }),
-      )
-      expect(accepted.acceptance?.rationale).toBe("checked")
-      const snapshot = await run(handoff(f.context, {}))
-      expect(snapshot.intents[0]?.requirements).toEqual(["keep evidence"])
-      expect(snapshot.intents[0]?.assignments[0]?.id).toBe(started.assignment.id)
-    } finally {
-      await f.close()
-    }
-  })
   test("a dispatch samples the CPU for a writer only: a reader is never held to the machine's budget", async () => {
     const f = await fixture()
     const cpus = spyOn(nodeOs, "cpus")

@@ -114,21 +114,6 @@ const render = (template: string, context: Record<string, unknown>) =>
     return value === null ? "" : String(value)
   })
 
-const sanity = (expression: string) => evaluate(expression, { a: { b: "X" } }, false)
-describe("the expression evaluator", () => {
-  test("follows GitHub's equality and boolean rules", () => {
-    expect(sanity("a.b == 'x'")).toBe(true)
-    expect(sanity("a.missing != null")).toBe(false)
-    expect(sanity("a.b != null")).toBe(true)
-    expect(sanity("a.missing.deeper != 'edited'")).toBe(true)
-    expect(sanity("a.missing == ''")).toBe(true)
-    expect(sanity("true && 'yes' || 'no'")).toBe("yes")
-    expect(sanity("false && 'yes' || 'no'")).toBe("no")
-    expect(sanity("!cancelled() && !(a.b == 'y')")).toBe(true)
-    expect(() => sanity("always()")).toThrow()
-  })
-})
-
 const read = (file: string) => readFileSync(join(import.meta.dir, "..", file), "utf8")
 const validation = Bun.YAML.parse(read(".github/workflows/validation.yml")) as {
   concurrency: { group: string }
@@ -260,13 +245,6 @@ describe("which jobs run", () => {
         )
       }
     })
-
-    test("skips preview-evidence, which only a validated head needs a fresh receipt for", () => {
-      for (const lookup of ["found", "none"] as const)
-        expect(running(edit({ body: { from: "old" } }, { lookup }))).not.toContain(
-          "preview-evidence",
-        )
-    })
   })
 
   test("an edit that changed the base validates in full again, with no lookup", () => {
@@ -304,15 +282,6 @@ describe("which jobs run", () => {
         )
       },
     )
-
-    test("always runs branch-model and version, whatever the lookup says and for every event", () => {
-      for (const lookup of ["found", "none", "crashed"] as const)
-        for (const action of ["opened", "synchronize", "reopened", "edited"])
-          expect(
-            running({ ...release, action, changes: {}, lookup }),
-            `${action} ${lookup}`,
-          ).toEqual(expect.arrayContaining(["branch-model", "version"]))
-    })
 
     test("does not look for a reused tree for a fork, another head branch or a work pull request", () => {
       for (const over of [

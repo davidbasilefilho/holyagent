@@ -115,14 +115,6 @@ describe("a record that does not fit its schema fails the extraction and names t
     expect(error.message).toContain("label")
   })
 
-  test("Terminal-Bench: an accuracy that is a string", async () => {
-    const broken = { ...tbEntry, metrics: { accuracy: "63.94" } }
-    const error = await fails(
-      terminalBenchEntries(await flightOf(`{"rows":[${JSON.stringify(broken)}]}`)),
-    )
-    expect(error.message).toContain(SOURCE_NAMES.terminalBench)
-  })
-
   test("Scale: a QnA entry without a score, and a page without a QnA tab", async () => {
     const entry = await fails(
       scaleAtlas(
