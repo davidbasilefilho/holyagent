@@ -125,7 +125,8 @@
     "The maintainer, on the briefs: \"outra coisa: as visions do web-3 foram as melhores até agora\" / \"tem como pegar elas como base pros briefs\" / \"se der uma refinada delas para ficarem mutualmente únicas\".",
     "Maintainer (2026-12-21): \"the repo readme must reflect the new holyagent philosophy / also please remove unused code or unnecessary unmaintained code. for example that install directory that at one point became part of the docs / also why isn't the directories better separated?\"",
     "Maintainer (2026-12-21), on the README install prompt: \"not a checkout? it should point to the remote and the agent should use the channel the user asked for or ask the user for the channel / as well as ask which integrations to setup and some config options\"",
-    "The maintainer (2026-12-25), answered in the question tool, for before 0.5.1: the specialists' prompt cache goes from five minutes to one hour, and values that setup already recorded are adjusted; doctor names a root effort that an earlier setup wrote and HolyAgent has changed since, and says nothing of a value the person chose. Compacting the specialists earlier is not decided."
+    "The maintainer (2026-12-25), answered in the question tool, for before 0.5.1: the specialists' prompt cache goes from five minutes to one hour, and values that setup already recorded are adjusted; doctor names a root effort that an earlier setup wrote and HolyAgent has changed since, and says nothing of a value the person chose. Compacting the specialists earlier is not decided.",
+    "The maintainer (2026-12-25), verbatim, on the specialists' cache on Pi: \"cara obviamente o cache não pode ser curto em qualquer integration se possível né\". The long cache applies in every integration whose provider allows it, for 0.5.1."
   ],
   "revision": 32,
   "state": "Open",
