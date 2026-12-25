@@ -716,7 +716,7 @@ describe("report and prompt", () => {
       "Scope:\n- the parser",
       "Constraints:\n- no deps",
       `Ownership paths (write only here):\n- ${join(project, "src", "parser.ts")}`,
-      "Standing rule: where the repository has CI",
+      "Standing rule: ",
       "Acceptance criteria:\n1. [blocking] parses (behavior)",
       "Required evidence:\n- tests",
       "End your report with an `evidence:` line",

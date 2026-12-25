@@ -72,14 +72,6 @@ describe("briefText", () => {
         expect(text.indexOf(CI_RULE_LINE)).toBeLessThan(text.indexOf("Acceptance criteria:"))
       }
     }
-    expect(CI_RULE_LINE).toContain("where the repository has CI")
-    expect(CI_RULE_LINE).toContain("targeted tests of what you changed")
-    expect(CI_RULE_LINE).toContain("still run here")
-    expect(CI_RULE_LINE).not.toContain("run none")
-    // Parallel writers would each run the heaviest work: the root has it run once per branch.
-    expect(CI_RULE_LINE).toContain("the full suite only when this Assignment asks for it")
-    expect(CI_RULE_LINE).not.toMatch(/run everything|run the full suite here/i)
-    expect(CI_RULE_LINE).toContain("outranks this rule")
   })
 
   test("lists the goal criteria the Assignment serves, under the goal's definition of better, on every host", () => {

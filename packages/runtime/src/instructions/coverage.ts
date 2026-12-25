@@ -2162,7 +2162,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-CI-OVER-LOCAL": {
     section: "root/assignments.md",
-    phrase: "leave the full test suite, builds and repo-wide validation",
+    phrase: "the checks that answer quickly for the change",
   },
   "R-DECIDE-FINAL": {
     section: "root/task-list.md",
