@@ -107,6 +107,32 @@ export const ensureLocalDirectory = <E = never>(
   )
 }
 
+const AskedWorkTreeFile = Schema.Struct({ workTree: Text })
+
+/** The file that keeps the work tree a dispatch asked for, one for each Assignment. */
+const askedWorkTreeFile = (directory: string, assignmentId: string): string =>
+  localFile(directory, `asked-work-trees/${assignmentId}.json`)
+
+/**
+ * The work tree a dispatch or start of the Assignment last asked for by name, `undefined` when none
+ * did. An Assignment can be Ready again after it was dispatched (its launch failed, or the machine
+ * had no room), and the next dispatch by id then has to go to the same place.
+ */
+export const readAskedWorkTree = (directory: string, assignmentId: string) =>
+  readJson(AskedWorkTreeFile, askedWorkTreeFile(directory, assignmentId)).pipe(
+    Effect.map((file) => file?.workTree),
+  )
+
+/** Keeps the work tree a dispatch or start asked for; see {@link readAskedWorkTree}. */
+export const keepAskedWorkTree = (directory: string, assignmentId: string, workTree: string) =>
+  Effect.gen(function* () {
+    yield* ensureLocalDirectory(directory)
+    yield* commitFile(
+      askedWorkTreeFile(directory, assignmentId),
+      yield* encodeJson(AskedWorkTreeFile, { workTree }),
+    )
+  })
+
 /**
  * Reads the per-clone state, with the Intent in use of the current {@link WorkTree}, else the one
  * shared choice an older version kept; a file that was never written reads as empty.

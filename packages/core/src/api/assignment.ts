@@ -50,7 +50,7 @@ import { activeCooldowns } from "../state/cooldowns.ts"
 import { commitFile, io } from "../state/files.ts"
 import { pendingLaunches } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
-import { workTreeKey } from "../state/local.ts"
+import { keepAskedWorkTree, readAskedWorkTree, workTreeKey } from "../state/local.ts"
 import { validateOperationalResources } from "../state/operational.ts"
 import { activeQuotas } from "../state/quota.ts"
 import type { Snapshot } from "../state/store.ts"
@@ -230,8 +230,8 @@ export const update = (context: Context, input: typeof schemas.update.Encoded) =
 /**
  * Starts an Assignment and writes the brief before committing its Running state. The brief and the
  * start name the work tree the command runs in, or `workTree` when the input gives one (see
- * {@link requestedWorkTree}); the state, the Intent and the brief file stay where the command
- * runs.
+ * {@link requestedWorkTree}), which a later dispatch of the same Assignment keeps; the state, the
+ * Intent and the brief file stay where the command runs.
  */
 export const dispatch = (context: Context, input: typeof schemas.dispatch.Encoded) =>
   Effect.gen(function* () {
@@ -295,10 +295,12 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             (roleTask !== undefined && !isWriter(roleTask)
               ? undefined
               : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir()))))
+          const asked = "workTree" in request ? request.workTree : undefined
           const workTree = yield* requestedWorkTree(
             context,
             root,
-            "workTree" in request ? request.workTree : undefined,
+            asked ??
+              ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined),
           )
           const branch = yield* workTreeBranch(workTree, context.env)
           const result = yield* update((snapshot) =>
@@ -368,6 +370,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                           : { evidenceRevision: selected.evidenceRevision }),
                       },
                     }
+              if (asked !== undefined) yield* keepAskedWorkTree(directory, id, workTree)
               const attempt = yield* dispatchDomain(
                 project,
                 id,
@@ -461,32 +464,40 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
  * Starts a Ready Assignment as direct work of the root: no brief, agent or launch to record. It
  * checks the ownership, dependencies and resources as a dispatch does, and closes with evidence and
  * acceptance as delegated work does. Like a dispatch it works in the work tree the command runs in,
- * or in `workTree` when the input gives one.
+ * in `workTree` when the input gives one, or in the one an earlier dispatch of it asked for.
  */
 export const start = (context: Context, input: typeof schemas.start.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.start, input)
     const at = yield* now
-    return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) =>
-      Effect.gen(function* () {
-        const workTree = yield* requestedWorkTree(context, root, request.workTree)
-        return yield* update((snapshot) =>
-          Effect.gen(function* () {
-            yield* validateResources(
-              context,
-              root,
-              yield* findAssignment(snapshot.project, request.id),
-            )
-            return yield* startDirect(
-              snapshot.project,
-              request.id,
-              at,
-              workTreeKey(workTree),
-              workTree,
-            )
-          }),
-        )
-      }).pipe(Effect.map(({ assignment }) => assignment)),
+    return yield* withState(
+      context,
+      "assignment.start",
+      "ifPresent",
+      ({ root, directory, update }) =>
+        Effect.gen(function* () {
+          const workTree = yield* requestedWorkTree(
+            context,
+            root,
+            request.workTree ?? (yield* readAskedWorkTree(directory, request.id)),
+          )
+          return yield* update((snapshot) =>
+            Effect.gen(function* () {
+              yield* validateResources(
+                context,
+                root,
+                yield* findAssignment(snapshot.project, request.id),
+              )
+              return yield* startDirect(
+                snapshot.project,
+                request.id,
+                at,
+                workTreeKey(workTree),
+                workTree,
+              )
+            }),
+          )
+        }).pipe(Effect.map(({ assignment }) => assignment)),
     )
   })
 
