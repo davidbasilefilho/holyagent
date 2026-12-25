@@ -1,0 +1,12 @@
+{
+  "id": "intent-0my3ftgpu-1vsq",
+  "slug": "show-the-signed-in-person-s-own-avatar",
+  "objective": "Show the signed-in person's own avatar in the account menu of the designbench site.",
+  "requirements": [
+    "The maintainer (2026-12-25), verbatim: \"devia aparecer meu avatar\" and \"mas deixa isso pra 0.5.2\". As another session described the screenshot: the account menu at the top of the site shows a generic person icon beside the login, and the open panel has only the name, the line about maintaining the benchmark and Sign out."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "0.5.2",
+  "createdAt": "2026-12-25T20:22:56.994Z"
+}
