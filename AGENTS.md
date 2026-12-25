@@ -29,7 +29,7 @@ HolyAgent is ergonomic for agents and for humans, human first: the history, the 
   - One `Schema` defines the check and exports its type under the same name (`export type X = typeof X.Type`), and a failure is a small tagged error with only the fields a caller branches on.
   - Prefer web-standard APIs (`fetch`, `Request`, `Response`, `URLSearchParams`) and Bun's own before `node:` modules.
   - Give a module one concern and a short plain name for the noun a reader would search, with no `Manager`, `Helper` or `Util` suffix. Return early on a guard, and let a comment give the reason.
-  - Name a test as a short behavior phrase, call the public entry with real objects (a tiny helper beats a mock) and assert what a caller sees; every fix gets a regression test.
+  - Name a test as a short behavior phrase, call the public entry with real objects (a tiny helper beats a mock) and assert what a caller sees; a bug fix gets the one test that reproduces the bug.
   - Elysia's `try/catch`, `any`, `@ts-ignore`, namespaces and fixed test ports do not carry over: lint and `scripts/source-policy.test.ts` fail on them, because a failure is a value and a test takes a free port. Where a cast is unavoidable, `@ts-expect-error` carries its reason.
 - For each published skill, review what its description says the skill does and the concrete situations where the model should load it. Distinguish neighboring skills when useful, with no required opening formula. Edit the canonical description and compare the generated integrations.
 
@@ -38,7 +38,7 @@ HolyAgent is ergonomic for agents and for humans, human first: the history, the 
 `mise.toml` is the source of commands; `package.json` scripts and the git hooks delegate to it. Run the gates through mise with stable Bun and the locked development dependencies.
 
 - Done means `mise run verify` passes (type-check, lint, format check and tests). CI runs the same checks in parallel jobs, and on a pull request into `dev` only the tests the change can affect. Run the full gates locally only where a user or project instruction requires it; otherwise run the targeted tests of what changed.
-- Extend the test that already covers a case, and add one only for a failure no other test would catch; how deep it goes follows the damage that failure would do. Every test costs its time on each later change, so call the code in the test's own process and start a new one only where the process itself is what is tested (`packages/runtime/tests/run-cli.ts` runs the CLI both ways). The build step of CI compares the generated files, so no test repeats that.
+- A test earns its place by catching a failure that matters and that no other test, the type-check or the build would. Extend the test that already covers a case, put the cases of one behavior in one table, and remove the tests your change left without a purpose. A change of text, names or configuration gets none, and no test pins wording: that a requirement reached every model family is checked by the coverage table (`packages/runtime/src/instructions/coverage.ts`) alone. How deep a test goes follows the damage its failure would do. Every test costs its time on each later change, so call the code in the test's own process and start a new one only where the process itself is what is tested (`packages/runtime/tests/run-cli.ts` runs the CLI both ways). The build step of CI compares the generated files, so no test repeats that.
 - When plugin sources change, rebuild the generated plugin with `mise run build`.
 
 ## Commits

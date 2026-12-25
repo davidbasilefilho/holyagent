@@ -230,7 +230,6 @@
     "packages/runtime/tests/telemetry-limits.test.ts": 29,
     "scripts/install-guides.test.ts": 16,
     "scripts/prepare-dev.test.ts": 15,
-    "scripts/root-question-policy.test.ts": 12,
     "scripts/dependency-pins.test.ts": 9,
     "packages/integrations/pi/tests/host-features.test.ts": 8,
     "packages/runtime/tests/setup-form.test.ts": 6,
