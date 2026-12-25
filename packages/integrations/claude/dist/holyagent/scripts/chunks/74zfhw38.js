@@ -1791,18 +1791,6 @@ var heavyWork = (directory) => all({
   running: liveJobs(directory, FILE).pipe(map3((rows) => rows.map(({ job }) => job))),
   waiting: queue(directory).pipe(map3((rows) => rows.map(({ job }) => job)))
 });
-var parseGraphicsCards = (output) => output.split(`
-`).flatMap((line) => {
-  const [busyPercent, memoryTotalMiB, memoryUsedMiB, ...name] = line.split(",").map((part) => part.trim()).toReversed();
-  const card = {
-    name: name.toReversed().join(", "),
-    memoryUsedMiB: Number(memoryUsedMiB || Number.NaN),
-    memoryTotalMiB: Number(memoryTotalMiB || Number.NaN),
-    busyPercent: Number(busyPercent || Number.NaN)
-  };
-  return card.name !== "" && [card.memoryUsedMiB, card.memoryTotalMiB, card.busyPercent].every(Number.isFinite) ? [card] : [];
-});
-var graphicsCards = (env) => spawn("nvidia-smi", ["--query-gpu=name,memory.used,memory.total,utilization.gpu", "--format=csv,noheader,nounits"], { cwd: "/", env }).pipe(map3(({ code, stdout }) => code === 0 ? parseGraphicsCards(new TextDecoder().decode(stdout)) : undefined), timeoutOption("5 seconds"), map3(getOrUndefined), catchDefect(() => succeed3(undefined)));
 var systemCpuTimes = () => {
   try {
     let idle = 0;
@@ -10668,7 +10656,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./dkjx35zg.js"));
+var setupCommands = () => promise(() => import("./9kdr2zhj.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10937,4 +10925,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`
 }))));
 
-export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavySlots, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, heavyWork, graphicsCards, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, readState, updateState, decode, withState, resolveIntent, memberLaunch, renderPrompt, schemas, create, update, dispatch, start, record, close, accept, show, launchPending, list, reports, schemas2, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, claudeRootOf, methodsFolder, WithTrailer, Bare, Verbatim, Presented, Streamed, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavySlots, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, heavyWork, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, readState, updateState, decode, withState, resolveIntent, memberLaunch, renderPrompt, schemas, create, update, dispatch, start, record, close, accept, show, launchPending, list, reports, schemas2, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, claudeRootOf, methodsFolder, WithTrailer, Bare, Verbatim, Presented, Streamed, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

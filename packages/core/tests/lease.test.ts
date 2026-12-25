@@ -13,7 +13,6 @@ import {
   isLiveLease,
   leaseDirectory,
   liveLeases,
-  parseGraphicsCards,
   readMachine,
   releaseLease,
   releaseOwnLeasesSync,
@@ -242,12 +241,6 @@ describe("releasing every lease of this process at once", () => {
 })
 
 describe("machine reading", () => {
-  test("reads each graphics card and leaves out a line without a full reading", () => {
-    expect(
-      parseGraphicsCards("Card A, 2048, 8192, 35\nCard B, [N/A], 8192, 0\nNo devices found\n\n"),
-    ).toEqual([{ name: "Card A", memoryUsedMiB: 2048, memoryTotalMiB: 8192, busyPercent: 35 }])
-  })
-
   const samples = (...readings: ReadonlyArray<CpuTimes | undefined>) => {
     let next = 0
     return () => readings[Math.min(next++, readings.length - 1)]

@@ -17723,6 +17723,86 @@ import {
 } from "node:fs/promises";
 import { availableParallelism, cpus, freemem, getPriority, loadavg, setPriority } from "node:os";
 import { basename, dirname as dirname2, join as join5 } from "node:path";
+class LeaseIo extends TaggedError2("LeaseIo") {
+  get message() {
+    return `Cannot use the heavy-check lease at ${this.path}: ${String(this.cause)}`;
+  }
+}
+var STALE_MS = 30000;
+var FILE = /^heavy-\d+\.lease$/;
+var io2 = (path, run) => tryPromise2({ try: run, catch: (cause) => new LeaseIo({ path, cause }) });
+var alive = (pid) => {
+  if (pid === process.pid)
+    return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (cause) {
+    return hasCode(cause, "EPERM");
+  }
+};
+var holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
+  const [text, info] = await Promise.all([readFile3(path, "utf8"), stat2(path)]);
+  const pid = Number.parseInt(text, 10);
+  if (!Number.isNaN(pid) && !alive(pid))
+    return "stale";
+  return Date.now() - info.mtimeMs > staleAfter ? "stale" : "live";
+}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free")));
+var leaseDirectory = (env, temp) => join5(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`);
+var liveFiles = (directory, pattern) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => filter2(names.filter((name) => pattern.test(name)), (name) => holder(join5(directory, name)).pipe(map5((state) => state === "live")))));
+var liveLeases = (directory) => liveFiles(directory, FILE).pipe(map5((names) => names.length));
+var HeavyJob = Struct({
+  command: String6,
+  folder: String6,
+  since: Finite,
+  first: Boolean3
+});
+var decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob), {
+  onExcessProperty: "error"
+});
+var systemCpuTimes = () => {
+  try {
+    let idle = 0;
+    let total = 0;
+    for (const { times } of cpus()) {
+      idle += times.idle;
+      total += times.user + times.nice + times.sys + times.idle + times.irq;
+    }
+    return total > 0 ? { idle, total } : undefined;
+  } catch {
+    return;
+  }
+};
+var busyCoresBetween = (before, after, cores) => {
+  if (before === undefined || after === undefined)
+    return;
+  const total = after.total - before.total;
+  if (!(total > 0))
+    return;
+  const idle = Math.min(total, Math.max(0, after.idle - before.idle));
+  return cores * (1 - idle / total);
+};
+var CPU_SAMPLE_MS = 250;
+var readMachine = (directory, options = {}) => gen2(function* () {
+  const sampleMs = options.sampleMs ?? CPU_SAMPLE_MS;
+  const source = options.cpuTimes ?? systemCpuTimes;
+  const cores = availableParallelism();
+  const before = sampleMs > 0 ? source() : undefined;
+  const heavyChecks = yield* liveLeases(directory).pipe(orElseSucceed2(() => 0));
+  if (before !== undefined)
+    yield* sleep2(sampleMs);
+  const busyCores = busyCoresBetween(before, before === undefined ? undefined : source(), cores);
+  return {
+    cores,
+    freeMemoryBytes: freemem(),
+    loadAverage: loadavg()[0] ?? 0,
+    heavyChecks,
+    ...busyCores === undefined ? {} : { busyCores },
+    takenAt: Date.now()
+  };
+});
+
+init_dist();
 
 init_dist();
 import { spawn as spawnChild } from "node:child_process";
@@ -17814,87 +17894,6 @@ var spawn = (program, args, options) => callback2((resume) => {
     return killed.pipe(andThen2(exited), timeoutOption2(2000), asVoid2);
   });
 });
-
-class LeaseIo extends TaggedError2("LeaseIo") {
-  get message() {
-    return `Cannot use the heavy-check lease at ${this.path}: ${String(this.cause)}`;
-  }
-}
-var STALE_MS = 30000;
-var FILE = /^heavy-\d+\.lease$/;
-var io2 = (path, run) => tryPromise2({ try: run, catch: (cause) => new LeaseIo({ path, cause }) });
-var alive = (pid) => {
-  if (pid === process.pid)
-    return true;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (cause) {
-    return hasCode(cause, "EPERM");
-  }
-};
-var holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
-  const [text, info] = await Promise.all([readFile3(path, "utf8"), stat2(path)]);
-  const pid = Number.parseInt(text, 10);
-  if (!Number.isNaN(pid) && !alive(pid))
-    return "stale";
-  return Date.now() - info.mtimeMs > staleAfter ? "stale" : "live";
-}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free")));
-var leaseDirectory = (env, temp) => join5(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`);
-var liveFiles = (directory, pattern) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => filter2(names.filter((name) => pattern.test(name)), (name) => holder(join5(directory, name)).pipe(map5((state) => state === "live")))));
-var liveLeases = (directory) => liveFiles(directory, FILE).pipe(map5((names) => names.length));
-var HeavyJob = Struct({
-  command: String6,
-  folder: String6,
-  since: Finite,
-  first: Boolean3
-});
-var decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob), {
-  onExcessProperty: "error"
-});
-var systemCpuTimes = () => {
-  try {
-    let idle = 0;
-    let total = 0;
-    for (const { times } of cpus()) {
-      idle += times.idle;
-      total += times.user + times.nice + times.sys + times.idle + times.irq;
-    }
-    return total > 0 ? { idle, total } : undefined;
-  } catch {
-    return;
-  }
-};
-var busyCoresBetween = (before, after, cores) => {
-  if (before === undefined || after === undefined)
-    return;
-  const total = after.total - before.total;
-  if (!(total > 0))
-    return;
-  const idle = Math.min(total, Math.max(0, after.idle - before.idle));
-  return cores * (1 - idle / total);
-};
-var CPU_SAMPLE_MS = 250;
-var readMachine = (directory, options = {}) => gen2(function* () {
-  const sampleMs = options.sampleMs ?? CPU_SAMPLE_MS;
-  const source = options.cpuTimes ?? systemCpuTimes;
-  const cores = availableParallelism();
-  const before = sampleMs > 0 ? source() : undefined;
-  const heavyChecks = yield* liveLeases(directory).pipe(orElseSucceed2(() => 0));
-  if (before !== undefined)
-    yield* sleep2(sampleMs);
-  const busyCores = busyCoresBetween(before, before === undefined ? undefined : source(), cores);
-  return {
-    cores,
-    freeMemoryBytes: freemem(),
-    loadAverage: loadavg()[0] ?? 0,
-    heavyChecks,
-    ...busyCores === undefined ? {} : { busyCores },
-    takenAt: Date.now()
-  };
-});
-
-init_dist();
 
 init_dist();
 import { createHash as createHash5 } from "node:crypto";

@@ -2,9 +2,9 @@ import { tmpdir } from "node:os"
 import { dirname, resolve } from "node:path"
 
 import { heavySlots } from "@holyagent/core/domain/budget.ts"
+import { graphicsCards } from "@holyagent/core/lease/graphics.ts"
 import {
   giveWay,
-  graphicsCards,
   type HeavyJob,
   heavyWork,
   isLiveLease,
@@ -143,7 +143,7 @@ const leaseStatus: Command = {
     "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
   notes: [
     "running and waiting list what goes through `lease run`, with the folder it runs in and the minutes since it started or began to wait; waiting is in the order of service. Other programs show only in the cores, memory and graphics cards",
-    "graphicsCards comes from nvidia-smi and is absent where that gives no answer, which does not mean that there is no card",
+    "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card",
   ],
   flags: {},
   stateless: true,
@@ -169,9 +169,13 @@ const leaseStatus: Command = {
           : {
               graphicsCards: cards.map((card) => ({
                 name: card.name,
-                usedMemoryGiB: gib(card.memoryUsedMiB),
-                totalMemoryGiB: gib(card.memoryTotalMiB),
-                busyPercent: card.busyPercent,
+                ...(card.memoryUsedMiB === undefined
+                  ? {}
+                  : { usedMemoryGiB: gib(card.memoryUsedMiB) }),
+                ...(card.memoryTotalMiB === undefined
+                  ? {}
+                  : { totalMemoryGiB: gib(card.memoryTotalMiB) }),
+                ...(card.busyPercent === undefined ? {} : { busyPercent: card.busyPercent }),
               })),
             }),
       }

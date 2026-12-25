@@ -23778,7 +23778,6 @@ init_route();
 
 init_dist();
 init_files2();
-init_process();
 
 class LeaseIo extends TaggedError2("LeaseIo") {
   get message() {

@@ -17,7 +17,6 @@ import { Data, Effect, Option, Schema } from "effect"
 
 import { heavySlots, type MachineReading } from "../domain/budget.ts"
 import { hasCode } from "../state/files.ts"
-import { spawn } from "../state/process.ts"
 
 /** The lease folder or a lease file could not be read or written. */
 export class LeaseIo extends Data.TaggedError("LeaseIo")<{
@@ -198,53 +197,6 @@ export const heavyWork = (directory: string): Effect.Effect<HeavyWork, LeaseIo> 
     running: liveJobs(directory, FILE).pipe(Effect.map((rows) => rows.map(({ job }) => job))),
     waiting: queue(directory).pipe(Effect.map((rows) => rows.map(({ job }) => job))),
   })
-
-/** A graphics card and how much of it is in use. */
-export interface GraphicsCard {
-  readonly name: string
-  readonly memoryUsedMiB: number
-  readonly memoryTotalMiB: number
-  readonly busyPercent: number
-}
-
-/** Reads the output of {@link graphicsCards}' query; a line that is not a full reading is left out. */
-export const parseGraphicsCards = (output: string): ReadonlyArray<GraphicsCard> =>
-  output.split("\n").flatMap((line) => {
-    const [busyPercent, memoryTotalMiB, memoryUsedMiB, ...name] = line
-      .split(",")
-      .map((part) => part.trim())
-      .toReversed()
-    const card = {
-      name: name.toReversed().join(", "),
-      memoryUsedMiB: Number(memoryUsedMiB || Number.NaN),
-      memoryTotalMiB: Number(memoryTotalMiB || Number.NaN),
-      busyPercent: Number(busyPercent || Number.NaN),
-    }
-    return card.name !== "" &&
-      [card.memoryUsedMiB, card.memoryTotalMiB, card.busyPercent].every(Number.isFinite)
-      ? [card]
-      : []
-  })
-
-/**
- * The machine's graphics cards, from `nvidia-smi`; undefined where that program is missing, fails
- * or does not answer within 5 seconds, which says nothing about whether a card is there.
- */
-export const graphicsCards = (
-  env: Readonly<Record<string, string>>,
-): Effect.Effect<ReadonlyArray<GraphicsCard> | undefined> =>
-  spawn(
-    "nvidia-smi",
-    ["--query-gpu=name,memory.used,memory.total,utilization.gpu", "--format=csv,noheader,nounits"],
-    { cwd: "/", env },
-  ).pipe(
-    Effect.map(({ code, stdout }) =>
-      code === 0 ? parseGraphicsCards(new TextDecoder().decode(stdout)) : undefined,
-    ),
-    Effect.timeoutOption("5 seconds"),
-    Effect.map(Option.getOrUndefined),
-    Effect.catchDefect(() => Effect.succeed(undefined)),
-  )
 
 /** CPU time summed over every core, in milliseconds since boot: what was idle, and all of it. */
 export interface CpuTimes {
