@@ -16,7 +16,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "ON HOLD at the maintainer's request (2026-12-25); resume, and merge pull request 534, only when they ask. Done: pull request 533 merged into dev. Pull request 534 (branch claude/friendly-allen-3tftxj, head a0e52bf37d) is open against dev with the work tree kept on a dispatch by id, the approval-message rule removed, the test of when to ask in the root text, and graphics cards of any maker; CI on that head not read yet, and it is the first run of the real Windows and macOS card query. NOT STARTED, no file changed: remove the asking-questions skill before 0.5.1 (the maintainer confirmed it). Plan: put its rules, shortened, in root/asking.md of the requirements and every family; delete the skill, its catalog, skills.ts and coverage entries, R-ASKING-SKILL and R-ASKING-SKILL-TRIGGER; update docs owned-skills, claude-parity and decisions; and add it to retiredSkillDigests in setup/codex/setup.ts, else setup refuses a Codex profile installed from a dev version. No stable release shipped it. Its digests are the sha256 of its content in every past version of setup/codex/catalog.generated.json on dev: six up to pull request 533, plus the one of 534 if that merges first. Then build, gates, CI, squash into dev, close this Intent. main, the release and publishing wait for the maintainer's yes.",
+  "status": "Resumed. Pull request 534 now also removes the asking-questions skill; its rules are in the root text. NEXT ACTION: merge 534 into dev by squash once CI is green on its head, then close this Intent. main, the release and publishing wait for the maintainer.",
   "ship": "0.5.1",
   "createdAt": "2026-12-25T17:59:23.277Z"
 }
