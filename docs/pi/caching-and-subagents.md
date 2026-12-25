@@ -4,13 +4,13 @@ A model provider charges less, and answers sooner, for the part of a prompt it h
 
 You do not need to set anything. These are the settings to know if you want to change something:
 
-| What                                  | Default                   | How to change it                                                                              |
-| ------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------- |
-| How long the root's cache is kept     | `PI_CACHE_RETENTION=long` | Set `PI_CACHE_RETENTION` yourself. It then applies to every session, the specialists included |
-| How long a specialist's cache is kept | `short`                   | Set `HOLYAGENT_SUBAGENT_CACHE_RETENTION=long`                                                 |
-| Context compression                   | on, with Billion Context  | `pi.features.contextCompression` ([configuration.md](configuration.md))                       |
+| What                                  | Default                   | How to change it                                                              |
+| ------------------------------------- | ------------------------- | ----------------------------------------------------------------------------- |
+| How long the cache is kept            | `PI_CACHE_RETENTION=long` | Set `PI_CACHE_RETENTION` yourself. It applies to the root and the specialists |
+| A shorter cache for specialists alone | off                       | Set `HOLYAGENT_SUBAGENT_CACHE_RETENTION=short` (Anthropic models)             |
+| Context compression                   | on, with Billion Context  | `pi.features.contextCompression` ([configuration.md](configuration.md))       |
 
-The root waits between turns, so a long cache pays off. A specialist calls the model back to back, and an hour of cache would only make each write cost more. On Anthropic, long is one hour and short is five minutes.
+The root waits between turns and a specialist waits for long commands, so a long cache pays off for both: one that ends during the wait is written again whole. On Anthropic, long is one hour and short is five minutes, and the longer one costs more to write.
 
 ## Cache target
 

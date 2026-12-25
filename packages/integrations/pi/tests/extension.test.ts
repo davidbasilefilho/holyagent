@@ -2001,7 +2001,6 @@ describe("the host and process variables", () => {
       ...rootEnv,
       ...providerEnv(DEFAULTS),
       PI_CACHE_RETENTION: "long",
-      HOLYAGENT_SUBAGENT_CACHE_RETENTION: "short",
     })
     // The worker cap, and Billion Context's guardrails off while the bash tool runs on just-bash.
     expect(Object.keys(rootEnv)).toEqual([
@@ -2038,7 +2037,7 @@ describe("the host and process variables", () => {
     expect(env["PI_CACHE_RETENTION"]).toBe("none")
   })
 
-  test("a specialist's request loses the one-hour cache while the root's keeps it", async () => {
+  test("a specialist's request keeps the one-hour cache unless the user asks for the short one", async () => {
     const payload = {
       system: [{ type: "text", text: "s", cache_control: { type: "ephemeral", ttl: "1h" } }],
       messages: [
@@ -2068,17 +2067,10 @@ describe("the host and process variables", () => {
       }),
     ).toEqual([short])
     expect(await send({})).toEqual([undefined])
-    // The user's own retention reaches every session, and the specialists' own setting wins.
     expect(
       await send({
         sessionName: "worker-debugging#a1b2c3d4",
         env: { PI_CACHE_RETENTION: "long" },
-      }),
-    ).toEqual([undefined])
-    expect(
-      await send({
-        sessionName: "worker-debugging#a1b2c3d4",
-        env: { PI_CACHE_RETENTION: "long", HOLYAGENT_SUBAGENT_CACHE_RETENTION: "long" },
       }),
     ).toEqual([undefined])
   })
