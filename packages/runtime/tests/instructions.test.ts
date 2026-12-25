@@ -910,7 +910,10 @@ describe("instruction sources", () => {
       }).toEqual({ family, found: true })
       expect({
         family,
-        found: plan.includes("use `<type>/<change>`, such as"),
+        found:
+          /change alone, such as `empty-cart`.*`release\/<version>\/<change>`.*without searching tags or remote refs/.test(
+            plan,
+          ),
       }).toEqual({ family, found: true })
       expect({ family, found: /ls-remote/.test(`${identity}\n${plan}`) }).toEqual({
         family,
