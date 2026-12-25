@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Merged into dev: #512 to #516, and the dev run on #516 passed. Open: #517, which makes <type>/<change> the default name of a work branch (the maintainer asked for it); merge it when its checks are green. The rules of #515 were tried on a small project with a translation catalog: 3 of 3 runs did it right both before and after, so the case shows no effect and was not kept; the real failure still has to be reproduced. Later: the Pi package is 25 MB, of which about 7.5 MB is three nearly equal bundles (holyagent.js, holyagent-public.js, holyagent-cli.js); share their code. Next: the maintainer grades round web-21, the last one; fix what the grades ask with no new round; then the 0.5.1 release pull request, which needs their final yes.",
+  "status": "Merged into dev: #512 to #516, and the dev run on #516 passed. Open: #517, the default name of a work branch: the change alone (empty-cart), or release/<version>/<change> when the work goes into a release whose version is set, with no feat/ or exp/ prefix (the maintainer corrected the first version, <type>/<change>); merge it when its checks are green. The rules of #515 were tried on a small project with a translation catalog: 3 of 3 runs did it right both before and after, so the case shows no effect and was not kept; the real failure still has to be reproduced. Later: the Pi package is 25 MB, of which about 7.5 MB is three nearly equal bundles (holyagent.js, holyagent-public.js, holyagent-cli.js); share their code. Next: the maintainer grades round web-21, the last one; fix what the grades ask with no new round; then the 0.5.1 release pull request, which needs their final yes.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
