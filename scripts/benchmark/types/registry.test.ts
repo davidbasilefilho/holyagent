@@ -97,6 +97,9 @@ describe("the type registry", () => {
             : [`${spec.id}-v1`],
         )
         const earlier = await Effect.runPromise(loadPrompt(`judge-${spec.id}-v2`))
+        for (const { criteria } of spec.earlierRubrics)
+          for (const { anchors } of criteria)
+            expect(Object.keys(anchors)).toEqual(["0", "500", "1000"])
         for (const rubric of spec.earlierRubrics.filter(({ scoredBy }) => scoredBy === "criterion"))
           expect(earlier.text).toContain(rubric.render(GROUPS))
       })

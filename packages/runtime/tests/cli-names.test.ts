@@ -148,6 +148,7 @@ describe("a command that does not exist", () => {
   test("a misspelled group or subcommand suggests the real one and keeps the help hint", async () => {
     const group = await unknown(["assignmnt", "list"], "host")
     expect(group).toContain("Did you mean `holyagent assignment list`?")
+    expect(await unknown(["intnt"], "agent")).toContain("Did you mean `holyagent-cli intent`")
     const sub = await unknown(["assignment", "lst"], "agent")
     expect(sub).toContain("Did you mean `holyagent-cli assignment list`")
     expect(sub).toContain("Run `holyagent-cli assignment --help` for its commands.")

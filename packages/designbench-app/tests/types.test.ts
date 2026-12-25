@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { TYPES } from "../../../scripts/benchmark/types/registry.ts"
-import { comparisonOf, pickRound, previousOf } from "../src/lib/rounds.ts"
+import { comparisonOf, pickedWords, pickRound, previousOf } from "../src/lib/rounds.ts"
 import type { RoundRow } from "../src/shared/data.ts"
 import { scaleAnchorsOf, sizeOf, typeInfo } from "../src/shared/types.ts"
 
@@ -96,5 +96,9 @@ describe("picking rounds in the list", () => {
     const apart = { picked: ["d", "b"], from: "b" }
     expect(pickRound(apart, "a", order, { add: true, range: true }).picked).toEqual(["d", "b", "a"])
     expect(pickRound({ picked: [] }, "b", order, { range: true }).picked).toEqual(["b"])
+  })
+
+  test("the first round of all names itself, not a round that does not exist", () => {
+    expect(pickedWords(["z"], [])).toContain("z has no earlier round")
   })
 })

@@ -2,11 +2,19 @@ import { afterAll, describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { parseArgs } from "node:util"
 
 import { $ } from "bun"
 
+import { RUN_OPTIONS } from "./main.ts"
 import { CRITERION_IDS } from "./rubrics/web-v1.ts"
 import { aCapture, aManifest } from "./testing.ts"
+
+// Each of these spends on a round when it is on, so a round that names none of them must not.
+test("a round reuses the stored baseline and takes no extra builders unless told to", () => {
+  const { values } = parseArgs({ args: [], options: RUN_OPTIONS, strict: true })
+  expect(values).toMatchObject({ "no-reuse": false, "sonnet-builders": false })
+})
 
 describe("the repeats command", () => {
   const out: Array<string> = []
