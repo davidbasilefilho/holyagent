@@ -204,7 +204,11 @@ var IDENTITY = [
   "-c",
   "core.sparseCheckoutCone=false",
   "-c",
-  "http.followRedirects=false"
+  "http.followRedirects=false",
+  "-c",
+  "maintenance.autoDetach=false",
+  "-c",
+  "gc.autoDetach=false"
 ];
 var git = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve(folder), ...IDENTITY, ...args]);
 var CONCURRENT_WRITE = /could not lock config file|\.lock': File exists|cannot copy '[^']*' to '[^']*': File exists/;

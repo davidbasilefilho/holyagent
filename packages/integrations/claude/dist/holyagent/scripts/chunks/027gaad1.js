@@ -25,7 +25,7 @@ import {
   markSent2,
   statusOf2,
   sync2
-} from "./9q0t717x.js";
+} from "./xsffteev.js";
 import"./z6z023n4.js";
 export {
   TelemetryFailed2 as TelemetryFailed,
