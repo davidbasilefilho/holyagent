@@ -24,6 +24,7 @@ The tag after each rule names where it comes from: a MiniMax page (the Anthropic
 - Assign the role in the system message. (house)
 - Write the workflow as numbered steps, so each step can be followed and checked. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result. (house; UH)
 - When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.
+- Before you write a rule because something went wrong, look for the change to the code, the type or the check that makes the rule unnecessary, and for the existing text (an instruction, a criterion, an example) that caused the mistake: a useless test usually comes from text that asks for one. Write the rule only when neither holds: it works only while someone reads it.
 - Add a constraint when a format, compliance or audience need appears, not ahead of it. (house)
 - Put situation-specific rules in a skill that loads when the situation arises, and leave them out of the always-on prompt. (house)
 - Separate instructions, context and inputs with consistent headings, lists or tags, and put long inputs before the question. (house)

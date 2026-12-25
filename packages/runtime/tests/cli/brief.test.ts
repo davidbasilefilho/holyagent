@@ -136,7 +136,11 @@ const dispatched = async (
   host: string,
   env: Readonly<Record<string, string>> = {},
 ) => {
-  await cli(["intent", "create"], { objective: "Review the parser" }, host)
+  await cli(
+    ["intent", "create"],
+    { objective: "Review the parser", requirements: ["Keep it under 1 MB."] },
+    host,
+  )
   const out = await cli(
     ["assignment", "dispatch"],
     {
@@ -154,6 +158,11 @@ const dispatched = async (
   const path = /at (\S+\.md) with/.exec(prompt)?.[1] ?? ""
   return { id, prompt: prompt.replace(/\n$/, ""), brief: await Bun.file(path).text() }
 }
+
+test("a reviewer, and no writer, gets what the user asked for in its brief", async () => {
+  expect((await dispatched("Reviewer.code", "claude")).brief).toContain("- Keep it under 1 MB.")
+  expect((await dispatched("Worker.implementation", "claude")).brief).not.toContain("1 MB")
+})
 
 describe("the method line", () => {
   const plugin = join(import.meta.dir, "../../../integrations/claude/dist/holyagent")
