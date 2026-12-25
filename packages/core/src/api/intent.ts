@@ -17,6 +17,7 @@ import {
   reopenIntent,
   updateIntent,
 } from "../domain/intent.ts"
+import { asRecordText } from "../domain/portable-text.ts"
 import { findIntent, requireOpen } from "../domain/project.ts"
 import { sumUsage } from "../domain/usage.ts"
 import { io } from "../state/files.ts"
@@ -73,7 +74,7 @@ export const create = (context: Context, input: typeof schemas.create.Encoded) =
         if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
           return yield* new ShipRequired({ action: "create" })
         return yield* update(({ project }) =>
-          createIntent(project, { ...draft, id, now: at }).pipe(
+          createIntent(project, { ...asRecordText(draft, context.env, root), id, now: at }).pipe(
             Effect.map((change) => ({ ...change, activeIntent: id })),
           ),
         ).pipe(Effect.map(({ intent }) => intent))
@@ -130,6 +131,22 @@ const named = (snapshot: Parameters<typeof resolveIntent>[0], id: string | undef
       : yield* findIntent(snapshot.project, id)
   })
 
+/** The list edits of an update; an item to remove keeps its exact stored text, old paths included. */
+const editsAsRecordText = (
+  { editRequirements, editAssumptions }: Pick<IntentUpdate, "editRequirements" | "editAssumptions">,
+  env: Env,
+  root: string,
+) => {
+  const edit = <E extends NonNullable<IntentUpdate["editRequirements"]>>(given: E): E => ({
+    ...asRecordText(given, env, root),
+    ...(given.remove === undefined ? {} : { remove: given.remove }),
+  })
+  return {
+    ...(editRequirements === undefined ? {} : { editRequirements: edit(editRequirements) }),
+    ...(editAssumptions === undefined ? {} : { editAssumptions: edit(editAssumptions) }),
+  }
+}
+
 /**
  * Updates the Intent named by `id`, else the active one, advancing the revision for material
  * changes. A project that requires a ship timing refuses to clear it with {@link ShipRequired}.
@@ -141,11 +158,15 @@ export const update = (context: Context, input: typeof schemas.update.Encoded) =
       Effect.gen(function* () {
         if (request.ship === null && (yield* requiresShip(context.env, root)))
           return yield* new ShipRequired({ action: "clear" })
+        const written = {
+          ...asRecordText(request, context.env, root),
+          ...editsAsRecordText(request, context.env, root),
+        }
         return yield* apply((snapshot) =>
           Effect.gen(function* () {
             const current = yield* named(snapshot, id)
             return yield* updateIntent(snapshot.project, current.id, {
-              ...request,
+              ...written,
               material: request.material ?? false,
             })
           }),
@@ -159,11 +180,16 @@ export const baseline = (context: Context, input: typeof schemas.baseline.Encode
   Effect.gen(function* () {
     const { id, ...request } = yield* decode(schemas.baseline, input)
     const at = yield* now
-    return yield* withState(context, "intent.baseline", "ifPresent", ({ update: apply }) =>
+    return yield* withState(context, "intent.baseline", "ifPresent", ({ root, update: apply }) =>
       apply((snapshot) =>
         Effect.gen(function* () {
           const current = yield* named(snapshot, id)
-          return yield* recordBaseline(snapshot.project, current.id, request, at)
+          return yield* recordBaseline(
+            snapshot.project,
+            current.id,
+            asRecordText(request, context.env, root),
+            at,
+          )
         }),
       ).pipe(Effect.map(({ intent }) => intent)),
     )
@@ -185,7 +211,13 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
             (snapshot) =>
               resolveIntent(snapshot).pipe(
                 Effect.flatMap((current) =>
-                  closeIntent(snapshot.project, snapshot.specialists, current.id, request, at).pipe(
+                  closeIntent(
+                    snapshot.project,
+                    snapshot.specialists,
+                    current.id,
+                    asRecordText(request, context.env, root),
+                    at,
+                  ).pipe(
                     Effect.map((closed) => ({
                       ...closed,
                       owned: snapshot.project.assignments

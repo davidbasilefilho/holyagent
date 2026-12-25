@@ -33,6 +33,35 @@ export const homeSwapper = (env: Env): ((text: string) => string) => {
   return (text) => text.replace(pattern, "~")
 }
 
+/**
+ * The function that writes a local path as another clone of the project can read it: a path inside
+ * the repository at `root` becomes relative to it, then the home directory becomes `~` (see
+ * {@link homeSwapper}). The root alone, with no path below it, only gets the second change, and so
+ * does every path when the root is the home directory itself.
+ *
+ * @example
+ *   recordSwapper(
+ *     { HOME: "/home/ada" },
+ *     "/home/ada/app",
+ *   )("see /home/ada/app/src/a.ts and ~/app/b.ts")
+ *   // "see src/a.ts and b.ts"
+ */
+export const recordSwapper = (env: Env, root: string): ((text: string) => string) => {
+  const home = homeSwapper(env)
+  const found = usableHome(root)
+  if (found === undefined || home(found) === "~") return home
+  // A text that went through the home swap already names the root by its `~` form.
+  const roots = [...new Set([found, home(found)])].map((path) =>
+    path
+      .split(/[\\/]/)
+      .map(escapeRegExp)
+      .join(String.raw`[\\/]`),
+  )
+  const flags = /^[A-Za-z]:/.test(found) ? "gi" : "g"
+  const inside = new RegExp(String.raw`${BEFORE}(?:${roots.join("|")})[\\/]+(?=[\w.@-])`, flags)
+  return (text) => home(text.replace(inside, ""))
+}
+
 const mapStrings = (value: unknown, swap: (text: string) => string): unknown =>
   typeof value === "string"
     ? swap(value)
@@ -44,21 +73,6 @@ const mapStrings = (value: unknown, swap: (text: string) => string): unknown =>
           )
         : value
 
-/** Applies {@link homeSwapper} to every string of a value and leaves the rest as it is. */
-export const homeAsTilde = <A>(value: A, env: Env): A => mapStrings(value, homeSwapper(env)) as A
-
-/**
- * Applies {@link homeAsTilde} to the named fields of an input and leaves its other fields, the
- * operational and ownership paths among them, exactly as given.
- */
-export const homeAsTildeIn = <A extends object>(
-  input: A,
-  keys: ReadonlyArray<keyof A>,
-  env: Env,
-): A => {
-  const swap = homeSwapper(env)
-  const out = { ...input }
-  for (const key of keys)
-    if (out[key] !== undefined) out[key] = mapStrings(out[key], swap) as A[typeof key]
-  return out
-}
+/** Applies {@link recordSwapper} to every string of a value and leaves the rest as it is. */
+export const asRecordText = <A>(value: A, env: Env, root: string): A =>
+  mapStrings(value, recordSwapper(env, root)) as A

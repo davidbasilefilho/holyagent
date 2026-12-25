@@ -25,7 +25,7 @@ import {
   record as recordDomain,
   startDirect,
 } from "../domain/lifecycle.ts"
-import { homeAsTildeIn, homeSwapper } from "../domain/portable-text.ts"
+import { recordSwapper } from "../domain/portable-text.ts"
 import { Revision } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
 import { roleMatches } from "../domain/role.ts"
@@ -627,13 +627,7 @@ const agentsReport = (context: Context, id: string, required: boolean) =>
 /** Closes an Assignment, optionally validating report evidence and accepting it. */
 export const close = (context: Context, input: typeof schemas.close.Encoded) =>
   Effect.gen(function* () {
-    // The report, its evidence and the rationale are free text a state record keeps, so they write
-    // the home directory as `~`. The acceptance matches the declared criteria and labels in the
-    // same form (`fold`), so a criterion that names the home directory is still accepted.
-    const request = yield* decode(
-      schemas.close,
-      homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env),
-    )
+    const request = yield* decode(schemas.close, input)
     if (request.report !== undefined && request.reportJson !== undefined)
       return yield* new InvalidDraft({ message: "Provide report or reportJson, not both" })
     if (
@@ -657,10 +651,7 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
       })
     const report =
       request.reportJson === undefined
-        ? (request.report ??
-          (fromAgent === undefined
-            ? ""
-            : homeAsTildeIn({ report: fromAgent }, ["report"], context.env).report))
+        ? (request.report ?? fromAgent ?? "")
         : renderJsonReport(request.reportJson)
     if (request.outcome === "success" && report.trim() === "")
       return yield* new InvalidDraft({ message: "Successful work needs a report" })
@@ -677,8 +668,13 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
           ? request.outcome
           : `${request.outcome}: ${report}`
     const at = yield* now
-    return yield* withState(context, "assignment.close", "ifPresent", ({ update }) =>
-      update((snapshot) =>
+    return yield* withState(context, "assignment.close", "ifPresent", ({ root, update }) => {
+      // The report, its evidence and the rationale are free text a state record keeps, so a path in
+      // them is written as another clone can read it. The acceptance matches the declared criteria
+      // and labels in the same form (`fold`), so a criterion that names a local path is still
+      // accepted.
+      const portable = recordSwapper(context.env, root)
+      return update((snapshot) =>
         Effect.gen(function* () {
           const found = yield* findAssignment(snapshot.project, request.id)
           const acceptance =
@@ -686,11 +682,11 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
               ? undefined
               : yield* acceptanceFrom(
                   found,
-                  result,
-                  request.accept,
+                  portable(result),
+                  portable(request.accept),
                   false,
                   yield* servedGoal(snapshot.project, found),
-                  homeSwapper(context.env),
+                  portable,
                 )
           const usage = yield* spentBy(context, found)
           return yield* closeAssignment(
@@ -699,40 +695,38 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
             request.id,
             {
               outcome,
-              result,
+              result: portable(result),
               ...(acceptance === undefined ? {} : { accept: acceptance }),
               ...(usage === undefined ? {} : { usage }),
             },
             at,
           )
         }),
-      ).pipe(Effect.map(({ assignment }) => assignment)),
-    )
+      ).pipe(Effect.map(({ assignment }) => assignment))
+    })
   })
 
 /** Accepts completed work using its stored or corrected report. */
 export const accept = (context: Context, input: typeof schemas.accept.Encoded) =>
   Effect.gen(function* () {
-    // Written as in `close`: the stored report and the rationale carry `~`, and the declared
-    // criteria and labels are matched in the same form.
-    const request = yield* decode(
-      schemas.accept,
-      homeAsTildeIn(input, ["rationale", "report"], context.env),
-    )
+    const request = yield* decode(schemas.accept, input)
     const at = yield* now
-    return yield* withState(context, "assignment.accept", "ifPresent", ({ update }) =>
-      update((snapshot) =>
+    return yield* withState(context, "assignment.accept", "ifPresent", ({ root, update }) => {
+      // Written as in `close`, with the declared criteria and labels matched in the same form.
+      const portable = recordSwapper(context.env, root)
+      const report = request.report === undefined ? undefined : portable(request.report)
+      return update((snapshot) =>
         Effect.gen(function* () {
           const found = yield* findAssignment(snapshot.project, request.id)
           const acceptance = yield* acceptanceFrom(
             found,
-            request.report ?? found.result ?? "",
-            request.rationale,
+            report ?? found.result ?? "",
+            portable(request.rationale),
             request.carryForward ?? false,
             yield* servedGoal(snapshot.project, found),
-            homeSwapper(context.env),
+            portable,
           )
-          if (request.report === undefined)
+          if (report === undefined)
             return yield* acceptDomain(snapshot.project, request.id, acceptance)
           const usage = yield* spentBy(context, found)
           return yield* closeAssignment(
@@ -741,15 +735,15 @@ export const accept = (context: Context, input: typeof schemas.accept.Encoded) =
             request.id,
             {
               outcome: "Succeeded",
-              result: request.report,
+              result: report,
               accept: acceptance,
               ...(usage === undefined ? {} : { usage }),
             },
             at,
           )
         }),
-      ).pipe(Effect.map(({ assignment }) => assignment)),
-    )
+      ).pipe(Effect.map(({ assignment }) => assignment))
+    })
   })
 
 /** Reads one recorded Assignment. */
