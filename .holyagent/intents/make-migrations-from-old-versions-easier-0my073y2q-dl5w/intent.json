@@ -4,7 +4,7 @@
   "objective": "Make migrations from old versions easier to maintain, after 0.5.1: generic, each with a clear deadline.",
   "requirements": [
     "The maintainer: \"depois do 0.5.1 se puder deixar as migrações de versões antigas de uma forma que seja mais fácil manter, com deadlines claras e de forma genérica se possível\"",
-    "Covers packages/core/src/state/migration-names.ts, adoptFlatFiles in packages/runtime/src/telemetry/repository.ts and the conversion of older state in packages/core/src/state/legacy.ts",
+    "Every migration of data or state from an older version counts. Found so far, to check and add to: packages/core/src/state/migration-names.ts, adoptFlatFiles in packages/runtime/src/telemetry/repository.ts and the conversion of older state in packages/core/src/state/legacy.ts",
     "Also after 0.5.1: let wrangler apply the results site's D1 migrations through migrations_pattern instead of packages/designbench/scripts/migrations.ts; the six rows of d1_migrations need new names first, or they run again"
   ],
   "revision": 1,
