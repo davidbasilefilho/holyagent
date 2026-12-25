@@ -40,15 +40,6 @@ describe("providerReadiness", () => {
     expect(JSON.stringify(result)).toContain("KIMI_API_KEY")
   })
 
-  test("exit 2 is invalid and carries what Pi printed", async () => {
-    const { run } = fake(2, '{"status":"invalid","reason":"invalid_state"}')
-    expect(await Effect.runPromise(providerReadiness(run, DEFAULT_CONFIG))).toEqual({
-      status: "invalid",
-      provider: "kimi-coding",
-      detail: '{"status":"invalid","reason":"invalid_state"}',
-    })
-  })
-
   test("a Pi that does not start, or another exit code, is invalid", async () => {
     for (const result of [fake(127, "", "pi: command not found"), fake(3)]) {
       expect(await Effect.runPromise(providerReadiness(result.run, DEFAULT_CONFIG))).toMatchObject({

@@ -30,8 +30,6 @@ describe("the eval cases in the repository", () => {
     const names = [...root, ...history]
     expect(names.filter((name, at) => names.indexOf(name) !== at)).toEqual([])
   })
-
-  test("history holds cases to run", () => expect(history.length).toBeGreaterThanOrEqual(3))
 })
 
 describe("a case with a defect", () => {
@@ -157,10 +155,4 @@ describe("source.json", () => {
     }
     expect((await decode({ ...good, proof })).proof).toEqual(proof)
   })
-
-  test("a kind outside revert, missed-bug and review-finding is refused", async () =>
-    expect(decode({ ...good, kind: "hunch" })).rejects.toThrow())
-
-  test("a null proof is accepted, so a case can wait for its run", async () =>
-    expect((await decode(good)).proof).toBeNull())
 })

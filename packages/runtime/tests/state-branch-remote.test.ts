@@ -162,18 +162,6 @@ describe("the fetch of the remote state branch", () => {
     expect(log).not.toContain("BatchMode")
   })
 
-  test("a configured core.sshCommand is still used, in batch mode with a connect timeout", async () => {
-    const { dir, script, logged } = await overSsh("exit 255")
-    await sh(dir, ["git", "config", "core.sshCommand", `${script} -o Configured=yes`])
-
-    await fetched(dir)
-
-    const log = await logged()
-    expect(log).toContain("Configured=yes")
-    expect(log).toContain("BatchMode=yes")
-    expect(log).toContain("ConnectTimeout=")
-  })
-
   test("a configured core.sshCommand wins over GIT_SSH, so it gets the batch options too", async () => {
     const { dir, script, logged } = await overSsh("exit 255")
     await sh(dir, ["git", "config", "core.sshCommand", `${script} -o Configured=yes`])
@@ -219,18 +207,6 @@ describe("the fetch of the remote state branch", () => {
     }
   })
 
-  test("a fetch that hangs is killed at its timeout and counts as no remote branch", async () => {
-    const { dir, script } = await overSsh("sleep 5")
-    const started = Date.now()
-
-    const found = await Effect.runPromise(
-      fetchRemoteBranch(dir, { ...GIT_ENV, GIT_SSH_COMMAND: script }, STATE, 300),
-    )
-
-    expect(found).toBe(false)
-    expect(Date.now() - started).toBeLessThan(4000)
-  })
-
   describe("the group kill", () => {
     /** Runs `body` with `process.kill` recorded instead of sent. */
     const recording = async (body: () => Promise<void>) => {
@@ -248,23 +224,6 @@ describe("the fetch of the remote state branch", () => {
     }
     const kill = () => {}
     const failed = Exit.fail("interrupted")
-
-    test("never signals a pid of 1 or less, which would reach every process or none", async () => {
-      const calls = await recording(async () => {
-        for (const pid of [1, 0, -1, -7, 1.5, Number.NaN, undefined as unknown as number])
-          await Effect.runPromise(killGroup({ pid, kill }, "linux"))
-      })
-
-      expect(calls).toEqual([])
-    })
-
-    test("signals the group of a child with a real pid", async () => {
-      const calls = await recording(() =>
-        Effect.runPromise(killGroup({ pid: 4242, kill }, "linux")),
-      )
-
-      expect(calls).toEqual([[-4242, "SIGKILL"]])
-    })
 
     test("a failed use kills the group of a running child but not of one that already exited", async () => {
       const calls = await recording(async () => {

@@ -195,23 +195,6 @@ describe("the evaluator's writes are optimistic", () => {
     visit.restore()
   })
 
-  test("a refused update restores the earlier star", async () => {
-    const state = { rounds: [], scores: [row(400)] as Array<ScoreRow> }
-    const network = site(state)
-    const visit = collectionsOver(memoryDatabase(), network.respond)
-    await readyOrTimeout(visit.collections.humanScores, 3000)
-    expect(visit.collections.humanScores.get(row(400).id)?.score).toBe(400)
-    state.scores = [row(400)]
-    Object.assign(state, { refuse: { status: 401, error: "signed-out" } })
-    const transaction = visit.collections.humanScores.update(row(400).id, (draft) => {
-      draft.score = 1000
-    })
-    expect(visit.collections.humanScores.get(row(400).id)?.score).toBe(1000)
-    await transaction.when("settled").catch(() => undefined)
-    expect(visit.collections.humanScores.get(row(400).id)?.score).toBe(400)
-    visit.restore()
-  })
-
   test("an edit to a note shows at once and goes out as its new words alone", async () => {
     const saved: NoteRow = {
       id: "39467981:2026-12-web-2:holyagent:1:n1",

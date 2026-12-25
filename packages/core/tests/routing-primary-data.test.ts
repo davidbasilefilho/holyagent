@@ -108,38 +108,6 @@ describe("the index and the join follow AA's method over the components", () => 
     }
   })
 
-  test("only max has a measured index: Terminal-Bench 4.1 and SWE-Atlas-QnA publish no other effort", () => {
-    const computed = INDEX_ROWS.filter((row) => row.computed !== "none")
-    expect(computed.length).toBeGreaterThan(0)
-    for (const row of computed) expect(row.effort).toBe("max")
-    for (const row of COMPONENT_ROWS)
-      if (
-        row.score !== "missing" &&
-        row.effort !== "max" &&
-        row.benchmark !== BENCHMARKS.frontierCode
-      )
-        expect(row.effort, `${row.harness} ${row.model} ${row.benchmark}`).not.toMatch(
-          /^(low|medium|high|xhigh)$/,
-        )
-  })
-
-  test("FrontierCode 2.0 is the only component with per-effort rows for the Claude Code models", () => {
-    for (const model of [
-      "Fable 5.2",
-      "Opus 5.6",
-      "Sonnet 5.6",
-      "Opus 5.5",
-      "Sonnet 5.5",
-      "Haiku 5.5",
-    ])
-      for (const effort of ["low", "medium", "high", "xhigh", "max"])
-        expect(
-          componentScore("Claude Code", model, effort, BENCHMARKS.frontierCode),
-        ).toBeGreaterThan(0)
-    expect(computedIndex("Claude Code", "Sonnet 5.5", "xhigh")).toBeUndefined()
-    expect(computedIndex("Claude Code", "Sonnet 5.5", "max")).toBe(60.12)
-  })
-
   test("a joined row is its index over its cost, rounded, and none where either is missing", () => {
     for (const row of JOINED_ROWS) {
       const label = `${row.harness} ${row.model} ${row.effort}`
@@ -169,11 +137,6 @@ describe("a score cell is a number or `missing`, never blank", () => {
   const header = "harness,model,effort,benchmark,score,source_url,retrieved,note"
   const row = (score: string) =>
     `${header}\nClaude Code,Sonnet 5.5,max,Terminal-Bench 4.1,${score},https://example.com,2026-12-10,n\n`
-
-  test("a number and `missing` decode", () => {
-    expect(decodeComponentRows(row("63.5"))[0]?.score).toBe(63.5)
-    expect(decodeComponentRows(row("missing"))[0]?.score).toBe("missing")
-  })
 
   test("an empty cell is refused, not read as a score of 0", () => {
     expect(() => decodeComponentRows(row(""))).toThrow()

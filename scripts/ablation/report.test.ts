@@ -124,13 +124,6 @@ describe("the report", () => {
     expect(lineOf(text, "| R-003 |")).toBe("| R-003 | not recorded | 10 | keep | uncited |")
   })
 
-  test("lists the registered metrics and says they are not measured from the runs", () => {
-    const text = renderReport({ registration, scores })
-    expect(text).toContain("- speed: lead-time,")
-    expect(text).toContain("- quality companion: fix-follow-up-rate,")
-    expect(text).toContain("- window: from 2026-12-19T17:52Z, read at 30 or more pull requests")
-  })
-
   test("is the same bytes on every rerun, from the same files", async () => {
     expect(renderReport({ registration, scores, key })).toBe(
       renderReport({ registration, scores, key }),

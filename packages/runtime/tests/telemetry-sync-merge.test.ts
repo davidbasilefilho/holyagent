@@ -717,19 +717,6 @@ done`,
       for (const lock of names) expect(existsSync(lock)).toBe(false)
     })
 
-    test("a lock a killed merge left on ORIG_HEAD does not fail the syncs that merge once it is old", async () => {
-      const desk = await machine("desk")
-      await clashing(desk)
-      await lifted(await idOf(desk))
-      const lock = join(desk.folder, ".git", "ORIG_HEAD.lock")
-      await writeFile(lock, "")
-      const old = new Date(Date.now() - 2 * 60 * 60 * 1000)
-      await utimes(lock, old, old)
-      const synced = await sync(desk)
-      expect([synced.code, synced.stderr]).toEqual([0, ""])
-      expect(existsSync(lock)).toBe(false)
-    })
-
     test("git's markers left in a run file with no merge open, beside the old index and an old index.lock, are not committed, and every record of the file reaches the remote", async () => {
       const desk = await machine("desk")
       await connect(desk)

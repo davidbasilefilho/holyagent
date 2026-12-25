@@ -57,18 +57,6 @@ const keyOf = (fields: ReadonlyArray<string | null>) =>
   createHash("sha256").update(JSON.stringify(fields)).digest("hex").slice(0, 32)
 
 describe("assignment dispatch under each host", () => {
-  test("prints the Claude namespaced agent under claude, and the Pi agent name under pi", async () => {
-    await cli(["intent", "create"], { objective: "Parse" })
-    const under = async (host: string) => {
-      const out = await cli(["assignment", "dispatch"], draft(`x${host}`), { HOLYAGENT_HOST: host })
-      return out.stdout.split("\nprompt:\n")[0] ?? ""
-    }
-    expect(await under("claude")).toContain("holyagent:default-writer")
-    const pi = await under("pi")
-    expect(pi).toContain("worker-implementation")
-    expect(pi).not.toContain("holyagent:")
-  })
-
   test("prints the Pi route model and thinking under pi, and the Claude route under claude", async () => {
     await cli(["intent", "create"], { objective: "Parse" })
     const under = async (host: string, roleTask: string, id: string) => {

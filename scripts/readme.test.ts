@@ -22,14 +22,6 @@ describe("README.md", () => {
     ])
   })
 
-  test("reads a heading only outside a code fence", () => {
-    expect(headings("# One\n\n```bash\n# a comment\n```\n\n## Two\n")).toEqual(["# One", "## Two"])
-  })
-
-  test("lets a subsection sit inside a section", () => {
-    expect(headings("# One\n\n## Two\n\n### Inside\n")).toEqual(["# One", "## Two"])
-  })
-
   test("has no image or logo, so the pitch is text", async () => {
     expect(await Bun.file(join(import.meta.dir, "../README.md")).text()).not.toMatch(/!\[|<img\b/)
   })

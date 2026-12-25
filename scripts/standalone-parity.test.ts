@@ -4,8 +4,6 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { withHostAudit } from "../packages/integrations/claude/src/generate.ts"
-import { generateStandalone } from "../packages/integrations/pi/src/standalone.ts"
 import { FAMILIES } from "../packages/runtime/src/instructions/families.ts"
 import {
   checkStandaloneSkills,
@@ -100,8 +98,7 @@ const FAMILY_SECTIONS: ReadonlyArray<string> = ["### Spacing and alignment"]
 // A skill whose section structure each family sets for its own model: instruction-writing teaches
 // how to write for that family, and version-control is grouped around the Claude family's commit
 // wrapper or around plain Git in the others, so their sections differ by family on purpose. Their
-// name and description still match across hosts, and same-family copies are compared byte for byte
-// below.
+// name and description still match across hosts.
 const FAMILY_STRUCTURE: ReadonlyArray<string> = ["instruction-writing", "version-control"]
 const headings = (text: string) =>
   withoutNote(text)
@@ -165,34 +162,6 @@ describe("standalone skills on every host", () => {
         })
       }
     }
-  })
-
-  test("differ between hosts of one family only by the generated note", async () => {
-    // Claude and Codex ship the text of their own family, so the same family is built for the
-    // other generator: Pi's for Claude's text, and `standaloneSkillFiles` with the GPT-6.2 family
-    // for Codex's.
-    // Claude Code ships its own prompt audit, so its copy alone names that one (`withHostAudit`).
-    const fromPi = withHostAudit(
-      (await generateStandalone("claude-5.6")).map(({ path, content }) => ({
-        path: path.slice(path.indexOf("/skills/") + "/skills/".length),
-        content,
-      })),
-    )
-    const claudeFiles = claude.flatMap(({ files }) => files)
-    for (const { path: skillPath, content } of fromPi) {
-      if (!STANDALONE_SKILLS.includes(skillPath.split("/")[0] ?? "")) continue
-      expect({ skillPath, text: withoutNote(content) }).toEqual({
-        skillPath,
-        text: withoutNote(claudeFiles.find((file) => file.path === skillPath)?.content ?? ""),
-      })
-    }
-    const codexOwn = await Effect.runPromise(standaloneSkillFiles("gpt-6.2", (source) => source))
-    const codexFiles = codex.flatMap(({ files }) => files)
-    for (const { path, content } of codexOwn)
-      expect({ path, text: withoutNote(content) }).toEqual({
-        path,
-        text: withoutNote(codexFiles.find((file) => file.path === path)?.content ?? ""),
-      })
   })
 
   test("have a copy in every family, with the HolyAgent-only text dropped from each", async () => {

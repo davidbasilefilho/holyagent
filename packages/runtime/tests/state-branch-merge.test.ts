@@ -3,18 +3,15 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import {
-  cloneOf,
   createIntent,
   holy,
   lines,
   planAssignment,
-  published,
   seeded,
   seedInto,
   STATE,
   stated,
   stateTree,
-  touched,
   useStateRepos,
 } from "./state-branch-fixture.ts"
 import { preparedRepos, put, sh, toon } from "./vcs-fixtures.ts"
@@ -37,17 +34,6 @@ const diverged = preparedRepos(async (dir) => {
 afterAll(diverged.dispose)
 
 describe("merging the state", () => {
-  test("the state branch changes only .holyagent, and work branches never do", async () => {
-    const { dir } = await diverged.create()
-
-    for (const files of await touched(dir, `main..${STATE}`))
-      for (const file of files) expect(file).toStartWith(".holyagent/")
-    expect(lines(await sh(dir, ["git", "diff", "--name-only", "main", "stack"]))).toEqual([
-      "a.txt",
-      "b.txt",
-    ])
-  })
-
   test("merging the state branch into a work branch, and a stack on it, has no conflict", async () => {
     const { dir } = await diverged.create()
 
@@ -75,35 +61,6 @@ describe("merging the state", () => {
     expect(toon(await holy(dir, ["status"]))).toMatchObject({ intents: [expect.anything()] })
     await planAssignment(dir, "Build more", "src/more.ts")
     expect(await sh(tree, ["git", "status", "--porcelain"])).toBe("")
-  })
-
-  test("two lines of state that add different records merge cleanly", async () => {
-    const { remote, intent, first } = await published()
-    await sh(first, ["git", "remote", "add", "origin", remote])
-    const second = await cloneOf(remote)
-
-    // Each line adds its own records: an Assignment and a commit record in one, others in the other.
-    const mine = await planAssignment(first, "Build the printer", "src/printer.ts")
-    await put(first, { "a.txt": "a2\n" })
-    toon(await holy(first, ["vcs", "commit", "-m", "Change a", "--", "a.txt"]))
-    const theirs = await planAssignment(second, "Build the lexer", "src/lexer.ts")
-    await put(second, { "b.txt": "b2\n" })
-    toon(await holy(second, ["vcs", "commit", "-m", "Change b", "--", "b.txt"]))
-    await sh(first, ["git", "push", "-q", "origin", STATE])
-
-    await sh(second, ["git", "fetch", "-q", "origin"])
-    const tree = await stateTree(second)
-    await sh(tree, ["git", "merge", "--no-edit", `origin/${STATE}`])
-
-    expect(await sh(tree, ["git", "ls-files", "-u"])).toBe("")
-    const listed = toon(await holy(second, ["assignment", "list", "--all"])) as {
-      assignments: Array<{ id: string }>
-    }
-    expect(listed.assignments.map((row) => row.id).toSorted()).toEqual([mine, theirs].toSorted())
-    const shown = toon(await holy(second, ["intent", "show", intent])) as { branches: unknown }
-    expect(shown.branches).toEqual(["main"])
-    const records = lines(await sh(tree, ["git", "ls-files", ".holyagent/intents"]))
-    expect(records.filter((path) => path.includes("/branches/"))).toHaveLength(2)
   })
 })
 

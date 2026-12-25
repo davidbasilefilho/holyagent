@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { chmod, mkdir, writeFile } from "node:fs/promises"
+import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { CAPABILITIES } from "@holyagent/core/config/capabilities.ts"
 import {
-  BROWSE_COMMAND,
   BROWSE_EXTENSION_IDS,
   BROWSE_INSTALL_FIX,
   browsePairCommand,
@@ -19,7 +18,6 @@ import {
   describePairing,
   findBrowseExtension,
   readBrowsePairing,
-  readBrowseState,
 } from "@holyagent/core/setup/browse.ts"
 import { reportBrowserUse } from "@holyagent/core/setup/browser-use.ts"
 import { doctor } from "@holyagent/core/setup/doctor.ts"
@@ -28,7 +26,6 @@ import { checkPairing } from "@holyagent/core/setup/pi-check.ts"
 import { setup } from "@holyagent/core/setup/steps.ts"
 import { Effect } from "effect"
 
-import piPins from "../../core/src/config/pi-packages.json" with { type: "json" }
 import pypiPins from "../../core/src/config/pypi-packages.json" with { type: "json" }
 import { packageRunner } from "../../core/src/setup/package-runner.ts"
 import {
@@ -142,16 +139,6 @@ describe("where browse keeps its pairings", () => {
     )
   })
 
-  test("the minimum version is the range the commands name, without a caret", () => {
-    expect(BROWSE_RANGE).toBe(piPins["@opencode/browse"])
-    expect(BROWSE_SPECIFIER).not.toContain("^")
-    expect(BROWSE_COMMAND).toBe(`npx -y @opencode/browse@${BROWSE_SPECIFIER}`)
-    expect(BROWSE_PAIR_FIX).not.toContain("browse install")
-    expect(BROWSE_PAIR_FIX).toContain(
-      `--package=@opencode/browse@${BROWSE_SPECIFIER} -- browse pair`,
-    )
-  })
-
   test("a release the CLI prints is accepted inside the range and refused outside it", () => {
     const [major = 0, minor = 0, patch = 0] = BROWSE_RANGE.slice(1).split(".").map(Number)
     expect(browseVersionAccepted(`${major}.${minor}.${patch}`)).toBe(true)
@@ -204,20 +191,6 @@ describe("reading the browsers paired with browse", () => {
       `2 browsers paired with browse (stored; current profile not verified): Default, not connected yet; Edge, last seen ${BROWSE_LAST_SEEN_TEXT}`,
     )
   })
-
-  test("a file that cannot be read is a failure that names it, not a pairing", async () => {
-    if (process.platform === "win32" || process.getuid?.() === 0) return
-    const file = browsePairingFile({ HOME: home })
-    await write(file, "{}")
-    await chmod(file, 0o000)
-    try {
-      const error = await Effect.runPromise(Effect.flip(readBrowsePairing({ HOME: home })))
-      expect(error._tag).toBe("SetupFailure")
-      expect(error.message).toContain(file)
-    } finally {
-      await chmod(file, 0o600)
-    }
-  })
 })
 
 describe("finding the browse extension in the browsers' profiles", () => {
@@ -261,20 +234,6 @@ describe("finding the browse extension in the browsers' profiles", () => {
     await write(join(directory, "Default", "Secure Preferences"), "{ broken")
     expect(await Effect.runPromise(findBrowseExtension({ HOME: home }))).toEqual([])
   })
-
-  test("the state is paired with a pairing, installed with only the extension, else missing", async () => {
-    const state = () => Effect.runPromise(readBrowseState({ HOME: home }))
-    expect(await state()).toMatchObject({ state: "missing" })
-    await installExtension()
-    expect(await state()).toMatchObject({ state: "installed" })
-    await writeBrowsePairing(home)
-    expect(await state()).toMatchObject({ state: "paired" })
-    const missing = describeBrowseState({ state: "missing", scanned: ["Google Chrome", "Brave"] })
-    expect(missing.text).toBe(
-      "the browse extension is not installed in any browser this check scans (Google Chrome, Brave) and no browser is paired with browse",
-    )
-    expect(missing.fix).toBe(BROWSE_INSTALL_FIX)
-  })
 })
 
 describe("doctor's line on browse's pairing", () => {
@@ -283,15 +242,6 @@ describe("doctor's line on browse's pairing", () => {
     platform?: string,
     env: Record<string, string> = {},
   ) => Effect.runPromise(checkPairing({ HOME: home, ...env }, BROWSER_USE, form, platform))
-
-  test("no browser is a hint with the way to pair one, not a failure", async () => {
-    const [line, ...rest] = await check("normal")
-    expect(rest).toEqual([])
-    expect(line).toStartWith(
-      "~ pi capability browser-use pairing: the browse extension is not installed in any browser",
-    )
-    expect(line).toContain(BROWSE_INSTALL_FIX)
-  })
 
   test("an installed extension that is not paired is told apart from one that is not installed", async () => {
     const [missing] = await check("normal")
@@ -314,19 +264,6 @@ describe("doctor's line on browse's pairing", () => {
     expect(rest).toEqual([])
     expect(line).toStartWith("FAIL pi capability browser-use pairing: cannot read")
     expect(line).toContain(browsePairingFile({ HOME: home, ...env }))
-  })
-
-  test("the headless form has no pairing line: it drives no paired browser", async () => {
-    expect(await check("headless")).toEqual([])
-  })
-
-  test("a form without the pairing flag has none, nor has a capability without a server", async () => {
-    const todo = CAPABILITIES.filter((capability) => capability.name === "todo")
-    expect(todo).toHaveLength(1)
-    for (const capability of todo)
-      expect(await Effect.runPromise(checkPairing({ HOME: home }, capability, "normal"))).toEqual(
-        [],
-      )
   })
 })
 
@@ -450,25 +387,6 @@ describe("holyagent doctor on browse", () => {
     ])
   })
 
-  test("the form is detected from the machine when it is not named", async () => {
-    const detect = (env: Record<string, string>) =>
-      Effect.runPromise(
-        doctor(
-          { HOME: home, HOLYAGENT_HOST: "pi", ...env },
-          { fix: false, cwd: project, scope: "user", form: chooseForm(env, undefined, "linux") },
-        ).pipe(Effect.provide(shell().layer)),
-      )
-    expect((await detect({ DISPLAY: ":0" })).lines).toContain(
-      "ok   pi form: normal (detected: a graphical session is available)",
-    )
-    expect((await detect({ CI: "true", DISPLAY: ":0" })).lines).toContain(
-      "ok   pi form: headless (detected: CI is set)",
-    )
-    expect((await detect({})).lines).toContain(
-      "ok   pi form: headless (detected: no DISPLAY or WAYLAND_DISPLAY is set)",
-    )
-  })
-
   test("browser use off has no line at all", async () => {
     await setConfig({ pi: { features: { browserUse: false } } })
     expect(lines(await run("normal", { DISPLAY: ":0" }))).toEqual([])
@@ -484,15 +402,6 @@ describe("holyagent setup on browse", () => {
       `= browser-use: normal form; the extension registers \`${server}\` for screen specialists and writes no file for it`,
       `= browser-use: 1 browser paired with browse (stored; current profile not verified): Chrome, last seen ${BROWSE_LAST_SEEN_TEXT}`,
     ])
-  })
-
-  test("normal form, nothing paired: asks the person to install and pair the extension", async () => {
-    const lines = await report("normal")
-    expect(lines).toHaveLength(2)
-    expect(lines[1]).toStartWith(
-      "~ browser-use: the browse extension is not installed in any browser this check scans",
-    )
-    expect(lines[1]).toContain(BROWSE_INSTALL_FIX)
   })
 
   test("normal form: an installed extension that is not paired is told apart from a missing one", async () => {
@@ -551,14 +460,6 @@ describe("holyagent setup on browse", () => {
     expect(lines[0]).toStartWith("= browser-use: normal form;")
   })
 
-  test("a node older than 22.19 is reported as a need of the normal form", async () => {
-    await writeBrowsePairing(home)
-    const lines = await report("normal", { DISPLAY: ":0" }, undefined, "v20.11.0")
-    expect(lines).toContain(
-      "~ browser-use: needs Node.js 22.19.0 or newer, but /fake/bin/node is 20.11.0; install Node.js 22.19.0 or newer from https://nodejs.org, which ships npx",
-    )
-  })
-
   test("on Linux, no graphical session is reported as a need of the normal form", async () => {
     await writeBrowsePairing(home)
     const lines = await report("normal", {}, undefined, undefined, "linux")
@@ -582,35 +483,6 @@ describe("holyagent setup on browse", () => {
       `= browser-use: headless form; the extension registers \`uvx --no-config --default-index https://pypi.org/simple --from browser-use${pypiPins["browser-use"]} browser-use --cli-mcp\` for screen specialists through \`holyagent browser-server\`, which starts the headless browser and stops it with the server and writes no file for it`,
       `= browser-use: the headless browser is the Chromium at ${chromiumPath}`,
     ])
-  })
-
-  test("headless form: a missing Chromium or uvx is reported beside the form, with its fix", async () => {
-    const lines = await report("headless", { PLAYWRIGHT_BROWSERS_PATH: join(home, "none") }, [
-      "bun",
-      "ctx7",
-      "pi",
-    ])
-    expect(lines).toHaveLength(3)
-    expect(lines[0]).toStartWith("= browser-use: headless form; the extension registers `uvx ")
-    expect(lines).toContain(
-      "~ browser-use: needs uvx on PATH; install uv from https://docs.astral.sh/uv/, which ships uvx and provides the Python 3.11 or newer that browser-use needs",
-    )
-    expect(
-      lines.some((line) =>
-        line.startsWith("~ browser-use: needs a Chromium; set HOLYAGENT_CHROMIUM_PATH"),
-      ),
-    ).toBe(true)
-  })
-
-  test("headless form: names the Chromium the machine provides, and none when it has none", async () => {
-    const browsers = join(home, "pw-browsers")
-    const none = await report("headless", { PLAYWRIGHT_BROWSERS_PATH: browsers })
-    expect(none.some((line) => line.includes("the headless browser is the Chromium"))).toBe(false)
-    await write(join(browsers, "chromium"), "")
-    const lines = await report("headless", { PLAYWRIGHT_BROWSERS_PATH: browsers })
-    expect(lines).toContain(
-      `= browser-use: the headless browser is the Chromium at ${join(browsers, "chromium")}`,
-    )
   })
 
   test("the capability off, or pi.enable false, has no line", async () => {

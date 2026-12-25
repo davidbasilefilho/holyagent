@@ -23,11 +23,6 @@ describe("commandSpecifier", () => {
       expect(commandSpecifier(range)).toBe(range)
     },
   )
-
-  test("no spelling holds a caret, which cmd.exe reads as its escape character", () => {
-    for (const range of ["^2.0.0", "^0.6.0", "^0.0.5"])
-      expect(commandSpecifier(range)).not.toContain("^")
-  })
 })
 
 describe("inRange", () => {

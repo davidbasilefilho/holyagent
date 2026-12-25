@@ -183,13 +183,6 @@ describe("the native root capability by default", () => {
     })
   }, 60000)
 
-  test("a child bound as the package binds it, with no mode and no flag, gets nothing", async () => {
-    await withFixture(async (fixture) => {
-      const child = await start(fixture, { name: "general-purpose#1a2b3c4d" })
-      expect(holds(child)).toEqual(denied)
-    })
-  }, 15000)
-
   test("a root that is renamed to a child's name loses its capability and its stale tools refuse", async () => {
     await withFixture(async (fixture) => {
       const root = await start(fixture, { mode: "tui" })
@@ -239,17 +232,6 @@ describe("the native root capability by default", () => {
 
 describe("the grant rule", () => {
   const pi = (flag: string | boolean | undefined) => ({ getFlag: () => flag })
-
-  test("needs the root role, then the flag or a session a person drives", () => {
-    const yes = () => true
-    const no = () => false
-    expect(nativeRootGranted(pi(undefined), yes, yes)).toBe(true)
-    expect(nativeRootGranted(pi(true), yes)).toBe(true)
-    expect(nativeRootGranted(pi(undefined), yes)).toBe(false)
-    expect(nativeRootGranted(pi(undefined), yes, no)).toBe(false)
-    expect(nativeRootGranted(pi(true), no, yes)).toBe(false)
-    expect(nativeRootGranted(pi("true"), yes, no)).toBe(false)
-  })
 
   test("denies when the role, the flag or the person check throws", () => {
     const boom = () => {

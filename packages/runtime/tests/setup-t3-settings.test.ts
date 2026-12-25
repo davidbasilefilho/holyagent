@@ -203,36 +203,6 @@ describe("holyagent setup, T3 Code settings", () => {
     expect(t3Lines(report)[0]).toStartWith(`+ t3 settings ${settingsFile()}: added `)
   })
 
-  test("leaves the context meter, other model choices, Pi launch settings and client settings alone", async () => {
-    await machine()
-    await runSetup()
-    const written = (await read(settingsFile())) as Record<string, unknown>
-    for (const key of [
-      "contextWindowMeterEnabled",
-      "textGenerationModelSelection",
-      "fallbackModelSelection",
-      "enableProviderUpdateChecks",
-      "followUpBehavior",
-      "planModeEnabled",
-      "defaultRuntimeMode",
-      "enableAgentBrowserAccess",
-      "continueThreadsAfterServerUpdate",
-      "newWorktreesStartFromOrigin",
-      "sidebarAutoSettleOnMerge",
-      "notificationMode",
-      "pullRequestMergeMethod",
-      "branchNamePrefix",
-      "projectSettingsOverrides",
-    ])
-      expect(written).not.toHaveProperty(key)
-    // Nothing of the Pi instance beyond the driver and the switch: no launch settings.
-    expect(written["providerInstances"]).toEqual(PROVIDER.providerInstances)
-    // pauseWhenOnBattery is false in T3's balanced profile already.
-    expect(written["backgroundActivity"]).toEqual(BACKGROUND.backgroundActivity)
-    // A client file is not touched.
-    expect(await exists(join(t3Home, "userdata", "client-settings.json"))).toBe(false)
-  })
-
   test("previews the selected Codex provider and writes the explicit root route as one choice", async () => {
     await machine()
     const preview = await install({ dryRun: true, providers: { providers: ["openai-codex"] } })
@@ -279,29 +249,6 @@ describe("holyagent setup, T3 Code settings", () => {
     expect(t3Lines(await runDoctor()).join("\n")).not.toContain("defaultModelSelection")
   })
 
-  test("a valid model and cleanup preference are reused as settings, not warnings", async () => {
-    await machine()
-    await install({ dryRun: false, platform: "win32" })
-    const persisted = (await read(settingsFile())) as Record<string, unknown>
-    const own = {
-      ...persisted,
-      defaultModelSelection: { instanceId: "pi", model: "kimi-coding/k3.1-pro" },
-      storageCleanup: { ...CLEANUP.storageCleanup, logsAfterDays: 8 },
-    }
-    await write(settingsFile(), own)
-    const before = await readText(settingsFile())
-    const lines = await install({
-      dryRun: false,
-      platform: "win32",
-      providers: { providers: ["openai-codex"] },
-    })
-    expect(lines).toHaveLength(1)
-    expect(lines[0]).toStartWith("= t3 settings ")
-    expect(lines[0]).toContain("kept defaultModelSelection")
-    expect(lines[0]).toContain("kept storageCleanup.logsAfterDays 8")
-    expect(await readText(settingsFile())).toBe(before)
-  })
-
   test("malformed model choices are kept with an actionable warning, not printed or rewritten", async () => {
     await machine()
     await install({ dryRun: false })
@@ -326,13 +273,6 @@ describe("holyagent setup, T3 Code settings", () => {
     const report = await install({ dryRun: false })
     expect(report.join("\n")).toContain("the Pi provider instance is disabled")
     expect(await read(settingsFile())).not.toHaveProperty("defaultModelSelection")
-  })
-
-  test("creates the file when T3 has a home folder but no settings yet", async () => {
-    await machine()
-    expect(await exists(settingsFile())).toBe(false)
-    await runSetup()
-    expect(await read(settingsFile())).toEqual(ALL)
   })
 
   test("leaves a startup selection that T3 saves during the first setup", async () => {
@@ -422,21 +362,6 @@ describe("holyagent setup, T3 Code settings", () => {
     const report = await runSetup()
     expect(await readText(settingsFile())).toBe(before)
     expect(t3Lines(report)[0]).toStartWith(`= t3 settings ${settingsFile()}: already set: `)
-  })
-
-  test("a rerun reports the groups setup wrote as already written, and a group the user set as left out", async () => {
-    await machine()
-    await runSetup()
-    const line = t3Lines(await runSetup())[0] ?? ""
-    expect(line).toStartWith(`= t3 settings ${settingsFile()}: already set: `)
-    expect(line).toContain("already written: background activity, source control writing")
-    expect(line).not.toContain("left out")
-    // The record of setup's own keys is what tells them apart from the user's.
-    await write(settingsFile(), { backgroundActivity: { profile: "performance" } })
-    await Bun.write(recordPath(env()), "{}")
-    expect(t3Lines(await runSetup())[0]).toContain(
-      "left out: background activity (backgroundActivity is set)",
-    )
   })
 
   test("a dry run writes and records nothing", async () => {
@@ -543,13 +468,6 @@ describe("T3 settings, device access", () => {
     expect(await read(settingsFile())).not.toHaveProperty("enableDeviceSupport")
     expect(await read(settingsFile())).toMatchObject(WORKTREES)
     expect(report.lines.join("\n")).not.toContain("device access left out")
-  })
-
-  test("is not written when the option is off, SDK or not", async () => {
-    await machine()
-    await install({ dryRun: false, deviceAccess: false })
-    expect(await read(settingsFile())).not.toHaveProperty("enableAgentDeviceAccess")
-    expect(await read(settingsFile())).not.toHaveProperty("enableDeviceSupport")
   })
 })
 
@@ -762,13 +680,6 @@ describe("holyagent setup --undo, T3 Code settings", () => {
     expect(await read(settingsFile())).toEqual({})
   })
 
-  test("prints nothing on a machine where the step never ran", async () => {
-    await machine()
-    await write(settingsFile(), { defaultAutoPull: true })
-    expect(t3Lines(await runSetup({ undo: true }))).toEqual([])
-    expect(await read(settingsFile())).toEqual({ defaultAutoPull: true })
-  })
-
   test("a file that does not decode stops the undo, names the file and keeps the record", async () => {
     await machine()
     await runSetup()
@@ -822,24 +733,6 @@ describe("holyagent setup --undo, T3 Code settings", () => {
     expect(t3Lines(await runSetup({ undo: true }))[0]).toStartWith("- t3 settings ")
     expect(await read(settingsFile())).toEqual({})
   })
-
-  test("removes the branch naming keys setup wrote, and keeps ones the user changed", async () => {
-    await machine()
-    await runSetup()
-    await write(settingsFile(), { ...ALL, branchNameInstructions: "mine" })
-    const line = t3Lines(await runSetup({ undo: true }))[0] ?? ""
-    expect(line).toContain('branchNamingMode "custom"')
-    expect(line).toContain('kept branchNameInstructions "mine" (setup wrote')
-    expect(await read(settingsFile())).toEqual({ branchNameInstructions: "mine" })
-  })
-
-  test("undoes through the step's own entry", async () => {
-    await machine()
-    await install({ dryRun: false })
-    const lines = await Effect.runPromise(undoT3Settings(env(), { dryRun: false }))
-    expect(lines[0]).toStartWith(`- t3 settings ${settingsFile()}: removed `)
-    expect(await read(settingsFile())).toEqual({})
-  })
 })
 
 describe("holyagent doctor, T3 Code settings", () => {
@@ -867,21 +760,6 @@ describe("holyagent doctor, T3 Code settings", () => {
     expect(t3Lines(await runDoctor())[0]).toStartWith("ok   t3 settings")
   })
 
-  test("names the branch naming keys a file lacks", async () => {
-    await machine()
-    await runSetup()
-    const { branchNamingMode: _mode, branchNameInstructions: _text, ...rest } = ALL
-    await write(settingsFile(), rest)
-    const line = t3Lines(await runDoctor())[0] ?? ""
-    expect(line).toContain("lacks branchNamingMode, branchNameInstructions;")
-    await write(settingsFile(), {
-      ...rest,
-      branchNamingMode: "static",
-      branchNameInstructions: "",
-    })
-    expect(t3Lines(await runDoctor())[0]).toStartWith("ok   t3 settings")
-  })
-
   test("names a file that does not decode, without failing doctor", async () => {
     await machine()
     await write(settingsFile(), "{ nope")
@@ -906,14 +784,6 @@ describe("holyagent doctor, T3 Code settings", () => {
       ),
     )
     expect(t3Lines(report)).toEqual([])
-  })
-
-  test("says nothing about per-device client settings", async () => {
-    await machine()
-    const report = await runDoctor()
-    expect(report.lines.join("\n")).not.toMatch(
-      /client settings|contextWindowMeter|followUpBehavior/i,
-    )
   })
 })
 

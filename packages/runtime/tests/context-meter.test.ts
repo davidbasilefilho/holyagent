@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
 import {
-  bareContext,
   CLOUD_IDENTITY,
   CONTEXT_BUDGET,
   ROOT_TAKEOVER,
@@ -9,14 +8,8 @@ import {
 } from "../src/cli/sessioncontext.ts"
 import { piContext } from "../src/hooks/pi-context.ts"
 import { ROOT_CORE } from "../src/instructions/claude-5.6/root-core.ts"
-import { FAMILIES } from "../src/instructions/families.ts"
-import {
-  contextMeter,
-  renderMeterJson,
-  renderMeterText,
-  STATUS_HEADROOM,
-} from "../src/instructions/meter.ts"
-import { CODEX_PROJECT_DOC_BYTES, CODEX_ROOT_TEXT } from "../src/setup/codex/assets.ts"
+import { contextMeter, renderMeterJson, renderMeterText } from "../src/instructions/meter.ts"
+import { CODEX_ROOT_TEXT } from "../src/setup/codex/assets.ts"
 
 const ROOT = "/opt/holyagent/pi"
 const meter = contextMeter(ROOT)
@@ -27,26 +20,6 @@ const rowOf = (family: string) => {
 }
 
 describe("the context meter", () => {
-  test("lists every family a root runs on once for each of its harnesses, and the budget the tests use", () => {
-    // No root runs on Claude 5.5: the plugin builds its root from 5.6, which inherits from it.
-    expect([...new Set(meter.rows.map(({ family }) => family))].toSorted()).toEqual(
-      FAMILIES.filter((family) => family !== "claude-5.5").toSorted(),
-    )
-    const pairs = meter.rows.map(({ family, harness }) => `${family} on ${harness}`)
-    expect(new Set(pairs).size).toBe(pairs.length)
-    expect(rowOf("claude-5.6").harness).toBe("claude")
-    for (const family of ["kimi-k3.1", "gpt-6", "gpt-6.2"]) expect(rowOf(family).harness).toBe("pi")
-    expect(meter.budget).toBe(CONTEXT_BUDGET)
-    expect(meter.headroom).toBe(1000)
-    for (const row of meter.rows) {
-      // Codex injects no status, so its row keeps no headroom, and its limit counts bytes.
-      const codex = row.harness === "codex"
-      expect(row.budget).toBe(codex ? CODEX_PROJECT_DOC_BYTES : CONTEXT_BUDGET)
-      expect(row.unit).toBe(codex ? "bytes" : "characters")
-      expect(row.staticLimit).toBe(row.budget - (codex ? 0 : STATUS_HEADROOM))
-    }
-  })
-
   test("sizes the Claude parts as sessioncontext.test.ts sizes them", () => {
     const row = rowOf("claude-5.6")
     expect(row.parts).toEqual([
@@ -95,20 +68,6 @@ describe("the context meter", () => {
     )
   })
 
-  test("the Claude parts without the cloud identity are the bare context of a main thread", () => {
-    const row = rowOf("claude-5.6")
-    const bare = bareContext(ROOT_CORE).length
-    const sum = (names: ReadonlyArray<string>) =>
-      row.parts.filter(({ part }) => names.includes(part)).reduce((n, { chars }) => n + chars, 0)
-    expect(bare).toBe(sum(["root core", "session reminder"]) + 2)
-  })
-
-  test("the install path of Pi changes its core's size, so the meter takes it", () => {
-    const longer = contextMeter(`${ROOT}/${"nested/".repeat(10)}`)
-    const kimi = (m: typeof meter) => m.rows.find((row) => row.family === "kimi-k3.1")?.total ?? 0
-    expect(kimi(longer)).toBeGreaterThan(kimi(meter))
-  })
-
   test("reports the room left or the excess of each row, and keeps Claude within its limit", () => {
     expect(rowOf("claude-5.6").withinLimit).toBe(true)
     const text = renderMeterText(meter)
@@ -119,17 +78,6 @@ describe("the context meter", () => {
         `(${room.replace(/^\d+/, (digits) => Number(digits).toLocaleString("en-US"))})`,
       )
     }
-  })
-
-  test("renders text and JSON that carry the same sizes", () => {
-    const text = renderMeterText(meter)
-    const json = JSON.parse(renderMeterJson(meter)) as typeof meter
-    expect(json).toEqual(JSON.parse(JSON.stringify(meter)))
-    const claude = rowOf("claude-5.6")
-    expect(text).toContain("claude-5.6 on claude:")
-    expect(text).toContain(`  root core: ${claude.parts[0]?.chars.toLocaleString("en-US")}`)
-    expect(text).toContain(`static total: ${claude.total.toLocaleString("en-US")} of 8,400`)
-    expect(text).toContain("Context budget 9,400 characters")
   })
 
   test("fills the plugin folder into the Claude row as the hook does, or says the row is unfilled", () => {

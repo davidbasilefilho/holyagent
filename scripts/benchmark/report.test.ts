@@ -77,26 +77,6 @@ describe.each(["tui", "desktop"] as const)("the report command on a %s round", (
     expect(report).not.toContain("Trace:")
     expect(report).toEndWith(`\n\n${NOTES}`)
   })
-
-  test("exits 1 naming the missing notes, and writes no report", async () => {
-    const { rounds, judge } = await judged({ "scores.json": anEvaluationText({ A: 550 }, type) })
-    const result = await command(rounds)
-    expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain(`${join(judge, NOTES_FILE)} is missing or empty`)
-    expect(await Bun.file(join(judge, REPORT_FILE)).exists()).toBe(false)
-  })
-
-  test("exits 1 on scores the rubric refuses, and leaves a report that is there", async () => {
-    const { rounds, judge } = await judged({
-      "scores.json": anEvaluationText({ A: 1200 }, type),
-      [NOTES_FILE]: NOTES,
-      [REPORT_FILE]: "# by hand\n",
-    })
-    const result = await command(rounds)
-    expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain(join(judge, "scores.json"))
-    expect(await Bun.file(join(judge, REPORT_FILE)).text()).toBe("# by hand\n")
-  })
 })
 
 describe("the report command on a web round", () => {

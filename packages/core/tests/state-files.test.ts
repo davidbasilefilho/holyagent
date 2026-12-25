@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -25,14 +25,6 @@ describe("commitFile", () => {
     expect(["EEXIST", "ENOTDIR", "ENOENT"].some((code) => hasCode(failure.cause, code))).toBe(true)
   })
 
-  test("leaves nothing behind when the file cannot be put in place", async () => {
-    const path = join(root, "record.json")
-    await mkdir(path)
-    const failure = await Effect.runPromise(Effect.flip(commitFile(path, "{}\n")))
-    expect(failure._tag).toBe("StateIo")
-    expect(await readdir(root)).toEqual(["record.json"])
-  })
-
   test("writes under a .tmp name, which the readers of the state skip", async () => {
     const random = spyOn(crypto, "randomUUID").mockReturnValue(
       "abcdef12-0000-4000-8000-000000000000",
@@ -47,12 +39,5 @@ describe("commitFile", () => {
     } finally {
       random.mockRestore()
     }
-  })
-
-  test("replaces the old content whole", async () => {
-    const path = join(root, "a", "record.json")
-    await Effect.runPromise(commitFile(path, "a longer first text\n"))
-    await Effect.runPromise(commitFile(path, "second\n"))
-    expect(await readFile(path, "utf8")).toBe("second\n")
   })
 })

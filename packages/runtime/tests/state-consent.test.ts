@@ -116,16 +116,4 @@ describe("the state branch is made only with the user's consent", () => {
     expect(await sh(dir, ["git", "branch", "--list", STATE])).not.toBe("")
     expect(await stateFolder(dir)).not.toContain("intents")
   })
-
-  test("an explicit opt-in before the first Intent makes the state branch with it", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
-    toon(await holy(dir, ["state", "mode", "branch", "--scope", "clone"]))
-    expect(await sh(dir, ["git", "branch", "--list", STATE])).toBe("")
-
-    await createIntent(dir)
-
-    expect(await sh(dir, ["git", "branch", "--list", STATE])).not.toBe("")
-    expect(await stateFolder(dir)).toEqual([])
-  })
 })

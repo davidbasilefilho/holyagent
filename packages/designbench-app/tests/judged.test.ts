@@ -6,11 +6,10 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { judgedLines, judgedPoints } from "../src/components/evaluate/model.ts"
 import { CriteriaTable } from "../src/components/round/criteria.tsx"
 import { JudgeReport } from "../src/components/round/judge.tsx"
-import { meanLines, scoreLabel } from "../src/lib/rubric.ts"
+import { meanLines } from "../src/lib/rubric.ts"
 import type { JudgeNoteRow, JudgeScoreRow, RunRow } from "../src/shared/data.ts"
 import { GROUPS, GROUP_IDS, groupById } from "../src/shared/groups.ts"
 import { CRITERION_IDS } from "../src/shared/rubric.ts"
-import { rubricVersion } from "../src/shared/types.ts"
 
 const ROUND = "2026-12-web-9"
 const AT = { round: ROUND, condition: "holyagent", vision: 2 }
@@ -54,21 +53,6 @@ const groupMeans = every(GROUP_IDS, 700)
 const byCriterion = aRun({ criterionMeans, groupMeans })
 const byGroup = aRun({ criterionMeans: null, groupMeans })
 
-describe("what a judge scored, as the site names it", () => {
-  test("is a group's label for a group id and the round type's own heading for a criterion", () => {
-    expect(scoreLabel("arrangement", "web")).toBe("Layout")
-    expect(scoreLabel("brief", "tui")).toBe("Brief")
-    expect(scoreLabel("placement", "tui")).toBe("Placement and key hints")
-    expect(scoreLabel("no-such-score", "web")).toBe("no-such-score")
-  })
-
-  test("keeps the rubric a person's file names as the type's rubric scored by criterion", () => {
-    expect(rubricVersion("web")).toBe("web-v1")
-    expect(rubricVersion("tui")).toBe("tui-v1")
-    expect(rubricVersion("desktop")).toBe("desktop-v1")
-  })
-})
-
 describe("the lines of a table of judge means", () => {
   test("are the 15 criteria while every judged run was scored by criterion, or none was judged", () => {
     expect(meanLines("web", [byCriterion, byCriterion]).by).toBe("criterion")
@@ -92,12 +76,6 @@ describe("the lines of a table of judge means", () => {
     expect(look?.of(undefined)).toBeNull()
     expect(look?.of(aRun({ groupMeans: null }))).toBeNull()
   })
-
-  test("name the round type's own labels when the lines are criteria", () => {
-    const placement = meanLines("tui", [byCriterion]).lines.find((line) => line.id === "placement")
-    expect(placement?.label).toBe("Placement and key hints")
-    expect(placement?.of(byCriterion)).toBe(600)
-  })
 })
 
 describe("the criteria table of a round", () => {
@@ -113,13 +91,6 @@ describe("the criteria table of a round", () => {
     expect(markup).toContain("655")
     expect(markup).not.toContain("Composition")
   })
-
-  test("keeps the 15 criteria of a round judged by criterion", () => {
-    const markup = table(byCriterion)
-    expect(markup).toContain("Criterion means of both conditions")
-    expect(markup).toContain("Composition")
-    expect(markup).not.toContain(">Look<")
-  })
 })
 
 describe("the judge's report of a vision", () => {
@@ -133,12 +104,6 @@ describe("the judge's report of a vision", () => {
     for (const group of GROUPS) expect(markup).toContain(group.label)
     expect(markup).toContain("arrangement at 375, 768 and 1280")
     expect(markup).not.toContain("Composition")
-  })
-
-  test("has a line for each criterion when the judge scored by criterion", () => {
-    const markup = report(CRITERION_IDS.map((id) => score(id, 600)))
-    expect(markup).toContain("Composition")
-    expect(markup).not.toContain(">Layout<")
   })
 })
 

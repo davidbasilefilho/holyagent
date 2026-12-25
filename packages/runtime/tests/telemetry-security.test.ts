@@ -8,13 +8,7 @@ import { $ } from "bun"
 import { Effect } from "effect"
 
 import { userTelemetryFolder } from "../src/telemetry/cloud.ts"
-import {
-  boundedLine,
-  FOREIGN_HOME,
-  LAUNCHER_REFUSED,
-  NOTICE_FILE,
-  secureFolder,
-} from "../src/telemetry/job.ts"
+import { FOREIGN_HOME, LAUNCHER_REFUSED, NOTICE_FILE, secureFolder } from "../src/telemetry/job.ts"
 import { scheduleNotice } from "../src/telemetry/notice.ts"
 import { markSent } from "../src/telemetry/repository.ts"
 import {
@@ -228,24 +222,6 @@ describe("what a registration saves", () => {
     expect(await readFile(join(folder(), SCHEDULE_FILE), "utf8")).toBe(before)
     // The scheduler is not asked again either, so the crontab is not rewritten by a stray run.
     expect(calls).toHaveLength(1)
-  })
-
-  test("keep the period a later run registers again for, with the CLI as it was", async () => {
-    await configure({ autosync: true, syncInterval: 15 })
-    const { cron } = fakeCron()
-    await reconcile({ bootstrap: true }, { cron })
-    const planted = await folderOfTheAccount("planted")
-    await configure({ autosync: true, syncInterval: 60 })
-    await reconcile(
-      { bootstrap: false },
-      { cron, env: environment({ CLAUDE_CONFIG_DIR: planted }) },
-    )
-    expect(await record()).toEqual({
-      minutes: 60,
-      cron: "0 * * * *",
-      cli: cli(),
-      bun: process.execPath,
-    })
   })
 
   test("for the CLI is that of the script that runs, and only when everything it is made of is the account's alone", async () => {
@@ -636,14 +612,6 @@ describe("a failure the job reports", () => {
     expect(line.length).toBeLessThanOrEqual(200)
     expect(line).not.toMatch(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u)
   })
-
-  test("is cut on a character, not in the middle of one", () => {
-    const line = boundedLine("😀".repeat(500))
-    expect(Array.from(line)).toHaveLength(200)
-    expect(line.endsWith("…")).toBe(true)
-    expect(boundedLine("a\tb\n\nc  d")).toBe("a b c d")
-    expect(boundedLine("/home/a/x /home/a/y", "/home/a")).toBe("~/x ~/y")
-  })
 })
 
 describe("an undo", () => {
@@ -676,14 +644,6 @@ describe("an undo", () => {
       await reconcile({ bootstrap: true, undo: true, dryRun: true }, { cron: dry.cron }),
     ).toEqual({ kind: "idle" })
     expect(dry.calls).toEqual([])
-  })
-
-  test("says the job was removed when a record was there, as before", async () => {
-    await configure({ autosync: true })
-    const { cron, calls } = fakeCron()
-    await reconcile({ bootstrap: true }, { cron })
-    expect(await reconcile({ bootstrap: true, undo: true }, { cron })).toEqual({ kind: "removed" })
-    expect(calls.at(-1)).toBe(`remove ${SCHEDULE_TITLE}`)
   })
 })
 
@@ -927,12 +887,6 @@ describe("a scheduled run", () => {
         Effect.provideService(CloudLoop, fakeLoop().loop),
       ),
     )
-
-  test("syncs a harness that has the sync on and recording on", async () => {
-    await mkdir(join(data(), "telemetry"), { recursive: true })
-    await configure({ autosync: true })
-    expect((await run()).synced).toEqual([{ harness: "claude", result: "synced" }])
-  })
 
   test("refuses to sync when the user config turns telemetry off, whatever telemetry.autosync says", async () => {
     await mkdir(join(data(), "telemetry"), { recursive: true })

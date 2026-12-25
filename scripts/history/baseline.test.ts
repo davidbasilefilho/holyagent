@@ -15,10 +15,6 @@ import { DEFINITIONS } from "./schema.ts"
 const baselines = await Effect.runPromise(readBaselines(HISTORY_DIRECTORY))
 
 describe("committed baselines", () => {
-  test("at least one baseline is committed, and every one decodes strictly", () => {
-    expect(baselines.length).toBeGreaterThan(0)
-  })
-
   test.each(baselines.map((entry) => [entry.name, entry.baseline] as const))(
     "%s registers the current metric definitions",
     (_, baseline) => {

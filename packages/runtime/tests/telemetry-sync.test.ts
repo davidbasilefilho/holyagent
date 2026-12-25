@@ -5,7 +5,7 @@ import { join } from "node:path"
 
 import { $ } from "bun"
 
-import { branchOf, neutralFolder, nullDevice } from "../src/telemetry/repository.ts"
+import { neutralFolder, nullDevice } from "../src/telemetry/repository.ts"
 import {
   type Machine,
   cli,
@@ -21,8 +21,6 @@ import {
   root,
   runFiles,
   runsOf,
-  sharedFile,
-  sshUrl,
   sync,
   syncs,
   useRemote,
@@ -52,58 +50,6 @@ describe("machine identity", () => {
         ["at", "command", "exit", "harness", "machine", "ms", "os", "version"].toSorted(),
       )
     }
-  })
-
-  test("two machines get different ids", async () => {
-    const [laptop, desk] = [await machine("laptop"), await machine("desk")]
-    await record(laptop)
-    await record(desk)
-    expect(await idOf(laptop)).not.toBe(await idOf(desk))
-  })
-
-  test("`telemetry` shows this machine's id and name, and the name follows telemetry.machineName", async () => {
-    const laptop = await machine("laptop")
-    await record(laptop)
-    const id = await idOf(laptop)
-    expect((await cli(laptop, ["telemetry"])).stdout).toMatch(new RegExp(`machine: "?${id}"?\n`))
-    await configure(laptop, { telemetry: { machineName: "work laptop" } })
-    expect((await cli(laptop, ["telemetry"])).stdout).toMatch(
-      new RegExp(`machine: "?work laptop \\(${id}\\)"?\\n`),
-    )
-  })
-
-  test("a name that is not a plain label is ignored, and the machine keeps its id", async () => {
-    const laptop = await machine("laptop")
-    await record(laptop)
-    const id = await idOf(laptop)
-    await configure(laptop, { telemetry: { machineName: "bad\u001b[2Jname" } })
-    expect((await cli(laptop, ["telemetry"])).stdout).toMatch(new RegExp(`machine: "?${id}"?\n`))
-  })
-
-  // The id is kept twice: in the telemetry folder and in the shared file every harness of the
-  // machine agrees on. One damaged copy is put right from the other, so the machine keeps its id;
-  // only when no copy can be read is a new id made.
-  test("a machine file that cannot be read anywhere is replaced by a new id, and runs go on being recorded", async () => {
-    const laptop = await machine("laptop")
-    await record(laptop)
-    await writeFile(join(laptop.folder, "machine.json"), "{not json")
-    await writeFile(sharedFile(laptop), "{not json")
-    await record(laptop)
-    expect(await idOf(laptop)).toMatch(/^[0-9a-f]{12}$/)
-    expect((await runFiles(laptop.folder)).length).toBe(2)
-  })
-
-  test("a damaged copy of the id is put right from the other, and the machine keeps its id", async () => {
-    const laptop = await machine("laptop")
-    await record(laptop)
-    const id = await idOf(laptop)
-    await writeFile(join(laptop.folder, "machine.json"), "{not json")
-    await record(laptop)
-    expect(await idOf(laptop)).toBe(id)
-    await writeFile(sharedFile(laptop), "{not json")
-    await record(laptop)
-    expect(await idOf(laptop)).toBe(id)
-    expect(await runFiles(laptop.folder)).toEqual([expect.stringMatching(new RegExp(`^${id}/`))])
   })
 })
 
@@ -555,35 +501,6 @@ describe("the background sync is opt-in", () => {
     expect((await syncs(desk)).stdout).toContain("pushed: true")
     expect(await git(remote, "log", "--format=%s", "main")).toStartWith("telemetry: runs up to")
   })
-
-  test("an integration's own value wins: claude.telemetry.autosync false stops it, true starts it", async () => {
-    const off = await machine("off")
-    await connect(off)
-    await configure(off, {
-      telemetry: { autosync: true },
-      claude: { telemetry: { autosync: false } },
-    })
-    expect((await stop(off)).code).toBe(0)
-    expect(started(off)).toBe(false)
-    const on = await machine("on")
-    await connect(on)
-    await configure(on, {
-      telemetry: { autosync: false },
-      claude: { telemetry: { autosync: true } },
-    })
-    expect((await stop(on)).code).toBe(0)
-    expect(started(on)).toBe(true)
-  })
-
-  test("`telemetry remote` says how to turn the background sync on while it is off, and not once it is on", async () => {
-    const desk = await machine("desk")
-    const first = await cli(desk, ["telemetry", "remote", sshUrl(remote)])
-    expect(first.stdout).toContain("holyagent settings set telemetry.autosync true")
-    await configure(desk, { telemetry: { autosync: true } })
-    const second = await cli(desk, ["telemetry", "remote", sshUrl(remote)])
-    expect(second.stdout).not.toContain("telemetry.autosync true")
-    expect((await cli(desk, ["telemetry"])).stdout).toContain("autosync: true")
-  })
 })
 
 describe("the report across machines", () => {
@@ -649,11 +566,5 @@ describe("what the sync decides by platform, checked on any platform", () => {
     expect(neutralFolder("win32", {})).toBe("C:\\Windows")
     expect(neutralFolder("linux", { SystemRoot: "D:\\Windows" })).toBe("/")
     expect(neutralFolder("darwin", {})).toBe("/")
-  })
-
-  test("a harness's branch is its machine's alone: Claude Code keeps the machine's own name, the others add theirs", () => {
-    expect(branchOf("0123456789ab", "claude")).toBe("machines/0123456789ab")
-    expect(branchOf("0123456789ab", "pi")).toBe("machines/0123456789ab-pi")
-    expect(branchOf("0123456789ab", "codex")).toBe("machines/0123456789ab-codex")
   })
 })

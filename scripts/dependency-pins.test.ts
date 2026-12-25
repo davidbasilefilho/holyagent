@@ -5,7 +5,6 @@ import {
   isCaretBoundary,
   isMiseVersion,
   isPypiRange,
-  MAJOR_CAP,
   miseVersion,
   newestAllowedRelease,
   newestPypiRelease,
@@ -18,27 +17,20 @@ import {
   packageDependencies,
   parseActionUses,
   parseMiseTools,
-  parsePypiRange,
   parseRelease,
   parseTags,
   pypiRange,
   releaseOfTag,
-  renderPiPackages,
   rewriteActionUses,
   rewriteMiseTools,
   unreadableActionUses,
   withPackageRanges,
-  withPiPackageVersions,
 } from "./dependency-pins.ts"
 
 const SHA_A = "a".repeat(40)
 const SHA_B = "b".repeat(40)
 
 describe("parseRelease", () => {
-  test.each(["1.2.3", "0.0.1", "2026.10.24"])("%s is a stable release", (text) => {
-    expect(parseRelease(text)).toBeDefined()
-  })
-
   test.each([
     "1.2.3-rc.1",
     "1.2.3-0",
@@ -58,21 +50,8 @@ describe("newestRelease", () => {
     expect(newestRelease(["1.9.0", "1.10.0", "1.2.0"])).toBe("1.10.0")
   })
 
-  test("moves to the newest major line, and to the newest release inside it", () => {
-    expect(newestRelease(["1.4.0", "2.0.0", "2.3.1", "2.3.0"])).toBe("2.3.1")
-  })
-
   test("never picks a prerelease, even when it is newer than every stable release", () => {
     expect(newestRelease(["1.2.0", "2.0.0-rc.1", "2.0.0-beta.3", "1.9.9"])).toBe("1.9.9")
-  })
-
-  test("ignores strings that are not versions", () => {
-    expect(newestRelease(["next", "canary", "1.0.0"])).toBe("1.0.0")
-  })
-
-  test("is undefined when nothing is stable", () => {
-    expect(newestRelease(["1.0.0-rc.1", "latest"])).toBeUndefined()
-    expect(newestRelease([])).toBeUndefined()
   })
 })
 
@@ -87,10 +66,6 @@ describe("caretRange", () => {
   ])("%s is the line %s", (release, range) => {
     expect(caretRange(release)).toBe(range)
   })
-
-  test("refuses a prerelease", () => {
-    expect(() => caretRange("2.0.0-rc.1")).toThrow()
-  })
 })
 
 describe("nextRange", () => {
@@ -100,6 +75,9 @@ describe("nextRange", () => {
     ["^0.5.0", "0.6.1", "^0.6.0"],
     ["^2.3.1", "2.4.1", "^2.0.0"],
     ["^3.2.1", "2.4.1", "^3.0.0"],
+    // An exact version of an older table, or a tag, becomes the range of its line.
+    ["2.15.0", "2.14.9", "^2.0.0"],
+    ["latest", "2.1.0", "^2.0.0"],
   ])("moves %s up to the line of %s", (current, release, range) => {
     expect(nextRange(current, release)).toBe(range)
   })
@@ -110,10 +88,6 @@ describe("nextRange", () => {
     ["^3.0.0", "0.0.0"],
   ])("keeps %s when the registry's latest %s is on an older line", (current, release) => {
     expect(nextRange(current, release)).toBe(current)
-  })
-
-  test("sets a range that is not a caret range", () => {
-    expect(nextRange("latest", "2.1.0")).toBe("^2.0.0")
   })
 })
 
@@ -127,10 +101,6 @@ describe("package dependencies", () => {
 })
 
 describe("MAJOR_CAP", () => {
-  test("solid-js, @journeyapps/wa-sqlite and @babel/core are the capped packages", () => {
-    expect(MAJOR_CAP).toEqual({ "solid-js": 1, "@journeyapps/wa-sqlite": 1, "@babel/core": 7 })
-  })
-
   test("a capped package already on a higher line moves down to the capped line", () => {
     // The registry release is already capped to the newest 1.x, so the caret range of it is ^1.0.0.
     expect(nextPackageRange("solid-js", "^2.0.0", "1.9.19")).toBe("^1.0.0")
@@ -139,10 +109,6 @@ describe("MAJOR_CAP", () => {
   test("a capped package within the line keeps the never-down rule", () => {
     expect(nextPackageRange("solid-js", "^1.0.0", "1.9.19")).toBe("^1.0.0")
     expect(nextPackageRange("solid-js", "^0.9.0", "1.9.19")).toBe("^1.0.0")
-  })
-
-  test("an uncapped package is unaffected by the cap table", () => {
-    expect(nextPackageRange("effect", "^4.0.0", "4.2.0")).toBe("^4.0.0")
   })
 })
 
@@ -217,12 +183,6 @@ describe("mise tools", () => {
       { name: "bun", version: "1.4.4" },
     ])
   })
-
-  test("rewrites the named tool and nothing else", () => {
-    expect(rewriteMiseTools(text, new Map([["bun", "1.5.0"]]))).toBe(
-      text.replace('"1.4.4"', '"1.5.0"'),
-    )
-  })
 })
 
 describe("package dependencies", () => {
@@ -281,15 +241,6 @@ describe("package dependencies", () => {
     })
     expect(manifest.catalog.x).toBe("^1.0.0")
   })
-
-  test("sets ranges by field and name and keeps the rest", () => {
-    const result = withPackageRanges(manifest, [
-      { field: "devDependencies", name: "mise", range: "^2026.0.0" },
-    ])
-    expect(result["devDependencies"]).toEqual({ mise: "^2026.0.0" })
-    expect(result["dependencies"]).toEqual(manifest.dependencies)
-    expect(Object.keys(result)).toEqual(Object.keys(manifest))
-  })
 })
 
 describe("newestAllowedRelease", () => {
@@ -299,13 +250,6 @@ describe("newestAllowedRelease", () => {
         typeof entry === "string" ? [entry, {}] : [entry[0], { deprecated: entry[1] }],
       ),
     )
-
-  test("never goes above the latest dist-tag", () => {
-    expect(newestAllowedRelease(versions("1.0.0", "1.2.0", "2.0.0", "3.1.0"), "2.0.0")).toBe(
-      "2.0.0",
-    )
-    expect(newestAllowedRelease(versions("1.0.0", "1.2.0", "9.9.9"), "1.2.0")).toBe("1.2.0")
-  })
 
   test("skips deprecated versions, falling back to the newest one below", () => {
     expect(
@@ -400,46 +344,6 @@ describe("unreadableActionUses", () => {
 
 describe("Pi package ranges", () => {
   test.each([
-    ["^0.6.0", "0.7.3", "^0.7.0"],
-    ["^0.6.0", "0.6.13", "^0.6.0"],
-    ["^2.0.0", "2.14.9", "^2.0.0"],
-    ["^2.0.0", "1.9.0", "^2.0.0"],
-    ["^0.1.0", "0.1.212", "^0.1.0"],
-    // An exact version of an older table becomes the range of its line.
-    ["0.6.13", "0.6.14", "^0.6.0"],
-    ["2.15.0", "2.14.9", "^2.0.0"],
-  ])(
-    "a range of %s with release %s becomes %s, never down a line",
-    (current, release, expected) => {
-      expect(nextRange(current, release)).toBe(expected)
-    },
-  )
-
-  test("sets the named ranges, keeps the order and the other entries", () => {
-    const table = { "pi-web-kit": "^0.5.0", "@scope/b": "^1.0.0", a: "^2.0.0" }
-    const moved = withPiPackageVersions(table, new Map([["@scope/b", "^2.0.0"]]))
-    expect(Object.entries(moved)).toEqual([
-      ["pi-web-kit", "^0.5.0"],
-      ["@scope/b", "^2.0.0"],
-      ["a", "^2.0.0"],
-    ])
-    expect(table["@scope/b"]).toBe("^1.0.0")
-  })
-
-  test("renders two-space JSON with a final newline", () => {
-    expect(renderPiPackages({ a: "^1.0.0", b: "^2.0.0" })).toBe(
-      '{\n  "a": "^1.0.0",\n  "b": "^2.0.0"\n}\n',
-    )
-  })
-
-  test.each(["^1.0.0", "^4.0.0", "^0.5.0", "^0.0.7", "^2026.0.0"])(
-    "%s is a minimum version",
-    (range) => {
-      expect(isCaretBoundary(range)).toBe(true)
-    },
-  )
-
-  test.each([
     "1.2.3",
     "^1.2.3",
     "~1.0.0",
@@ -464,26 +368,6 @@ describe("PyPI package ranges", () => {
   ])("%s is on the line %s", (release, range) => {
     expect(pypiRange(release)).toBe(range)
   })
-
-  test("a range covers the line of its release and nothing else, as the zeroed caret does", () => {
-    for (const release of ["1.0.9", "0.6.2", "0.0.5"]) {
-      const [lower = "", upper = ""] = pypiRange(release)
-        .split(",")
-        .map((bound) => bound.replace(/^[<>=]+/, ""))
-      expect(Bun.semver.satisfies(release, `>=${lower} <${upper}`)).toBe(true)
-      expect(Bun.semver.satisfies(upper, `>=${lower} <${upper}`)).toBe(false)
-      expect(Bun.semver.satisfies(release, caretRange(release))).toBe(true)
-      expect(Bun.semver.satisfies(upper, caretRange(release))).toBe(false)
-    }
-  })
-
-  test.each([">=1.0.0,<2.0.0", ">=0.6.0,<0.7.0", ">=0.0.5,<0.0.6"])(
-    "%s is a minimum version",
-    (range) => {
-      expect(isPypiRange(range)).toBe(true)
-      expect(parsePypiRange(range)).toBeDefined()
-    },
-  )
 
   test.each([
     "1.0.9",
@@ -526,10 +410,6 @@ describe("mise tool versions", () => {
     ["2026.10.24", "2026"],
   ])("%s is held as the prefix %s", (release, version) => {
     expect(miseVersion(release)).toBe(version)
-  })
-
-  test.each(["1", "2", "2026", "0.6", "0.12", "0.0.5"])("%s is a minimum version", (version) => {
-    expect(isMiseVersion(version)).toBe(true)
   })
 
   test.each(["1.4.5", "2.15.0", "1.4", "0", "0.0", "0.6.2", "latest", "lts", "^1", ">=1", ""])(

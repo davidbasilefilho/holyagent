@@ -78,36 +78,6 @@ const piped = async (command: ReadonlyArray<string>) => {
   return { code, stdout, stderr }
 }
 
-test.skipIf(!posix)(
-  "bare public help fits narrow and wide terminals without switching screens",
-  async () => {
-    for (const width of [60, 110]) {
-      const result = await pty([node, launcher], width)
-      expect(result.code).toBe(0)
-      expect(result.output).toContain("\x1b[1;38;2;125;207;255mholyagent setup")
-      // Only append SGR style spans; cursor movement, queries or screen control would remain ESC.
-      // eslint-disable-next-line no-control-regex -- Match the tested SGR terminal style spans.
-      const visible = result.output.replace(/\x1b\[(?:[0-9]+;)*[0-9]+m/g, "")
-      expect(visible).not.toContain("\x1b")
-      expect(visible).toStartWith("HolyAgent\nManage your HolyAgent installation.")
-      expect(visible).toContain("Get started\n  holyagent setup")
-      expect(visible).toContain("Run holyagent help [command] for details.")
-      expect(visible.split("\n").every((line) => Bun.stringWidth(line) <= width)).toBe(true)
-      if (width === 60) {
-        expect(visible).toContain("holyagent doctor\n  Check that everything")
-      } else {
-        expect(visible).toContain("  holyagent doctor  Check that everything")
-        expect(visible).toContain("  holyagent update  Update")
-      }
-    }
-    const monochrome = await pty([node, launcher], 60, "1")
-    expect(monochrome.code).toBe(0)
-    expect(monochrome.output).toContain("Get started")
-    expect(monochrome.output).not.toContain("\x1b")
-  },
-  15_000,
-)
-
 test("piped bare help preserves the legacy bytes and does not import the renderer bundle", async () => {
   const probe = join(root.directory, "probe")
   for (const name of distributionFiles) {

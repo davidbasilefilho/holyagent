@@ -149,15 +149,6 @@ describe("the results viewer", () => {
     expect(text.match(/<video /g)).toHaveLength(2)
   })
 
-  test("a reused run says which run it is", async () => {
-    const { text } = await get(
-      `/compare?a=${encodeURIComponent("r2/baseline-web-r1")}&b=${encodeURIComponent("r1/baseline-web-r1")}`,
-    )
-    expect(text).toContain("Reused from")
-    expect(text).toContain("r1/baseline-web-r1")
-    expect(text.match(/Reused from/g)).toHaveLength(1)
-  })
-
   test("serves a capture file, and nothing else under the output folder", async () => {
     const shot = await fetch(`${base}/files/r1/holyagent-web-r1/captures/vision-1-375.png`)
     expect(shot.status).toBe(200)

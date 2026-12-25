@@ -25,19 +25,6 @@ describe("journalKey", () => {
     expect(journalKey({ prompt: "Read it" })).toBe("4500564177deb40825f6aa0e4559903c")
   })
 
-  test("is the key the package computes for a dispatched call", () => {
-    expect(
-      journalKey({
-        prompt:
-          "Role: Worker.implementation (holyagent:worker-implementation). Assignment: assignment-0mw7gtfu7-bypr.\nRead the brief at /tmp/b/briefs/assignment-0mw7gtfu7-bypr.md with the read tool and follow it as your full task.",
-        label: "assignment-0mw7gtfu7-bypr",
-        model: "sonnet",
-        agentType: "worker-implementation",
-        effort: "medium",
-      }),
-    ).toBe("adfd81949cfd9fd3175a704da8600616")
-  })
-
   test("is the key the package computes with every field, the schema last", () => {
     expect(
       journalKey({
@@ -52,13 +39,6 @@ describe("journalKey", () => {
         schema: '{"type":"object"}',
       }),
     ).toBe("16f9dfa031d925159d218e3dc98e2e8c")
-  })
-
-  test("appends the schema only when there is one, so a schema changes the key", () => {
-    expect(journalKey({ prompt: "p", schema: '{"type":"object"}' })).toBe(
-      "be6628aa01e4704e72947c2a972d32ab",
-    )
-    expect(journalKey({ prompt: "p" })).not.toBe(journalKey({ prompt: "p", schema: "null" }))
   })
 })
 

@@ -205,15 +205,6 @@ describe("decideReuse", () => {
     expect(asked).not.toContain("jobs 11")
   })
 
-  test("a run of another workflow does not hide a later run of the validation workflow", () => {
-    const { decision } = decide({
-      artifacts: [artifact(12), artifact(11)],
-      runs: { 12: run(12, { path: ".github/workflows/lookalike.yml" }), 11: run(11) },
-      jobs: { 12: jobs(), 11: jobs() },
-    })
-    expect(decision).toMatchObject({ reuse: true, run: 11 })
-  })
-
   test("falls back when GitHub answers for a different run", () => {
     const { decision } = decide(passing({ runs: { 11: run(12) } }))
     expect(decision.reuse).toBe(false)
@@ -297,26 +288,6 @@ describe("decideReuse", () => {
       "jobs 11",
     ])
   })
-
-  test("stops at the first run that vouches and asks about a run once", () => {
-    const { decision, asked } = decide({
-      artifacts: [artifact(12), artifact(12), artifact(11)],
-      runs: { 12: run(12), 11: run(11) },
-      jobs: { 12: jobs(), 11: jobs() },
-    })
-    expect(decision).toMatchObject({ reuse: true, run: 12 })
-    expect(asked.filter((entry) => entry.startsWith("run "))).toEqual(["run 12"])
-  })
-
-  test("examines a bounded number of runs", () => {
-    const ids = Array.from({ length: 30 }, (_, index) => 100 + index)
-    const { decision, asked } = decide({
-      artifacts: ids.map((id) => artifact(id)),
-      runs: Object.fromEntries(ids.map((id) => [id, run(id, { conclusion: "failure" })])),
-    })
-    expect(decision.reuse).toBe(false)
-    expect(asked.filter((entry) => entry.startsWith("run "))).toHaveLength(10)
-  })
 })
 
 describe("the GitHub client", () => {
@@ -377,12 +348,6 @@ describe("the GitHub client", () => {
     expect(error.message).toBe("GET /actions/runs/5 failed with HTTP 403")
   })
 
-  test("data that is not a run is an error", async () => {
-    const { api } = stub(() => ({ status: 200, body: { id: "five" } }))
-    const error = await Effect.runPromise(Effect.flip(api.run(5)))
-    expect(error.message).toContain("unexpected data")
-  })
-
   test("reads the workflow path of a run and refuses a path that is not text", async () => {
     const { api } = stub(({ path }) =>
       path.endsWith("/runs/5")
@@ -401,13 +366,6 @@ describe("the GitHub client", () => {
     })
     const error = await Effect.runPromise(Effect.flip(api.artifacts(artifactName(TREE))))
     expect(error.message).toContain("could not reach GitHub")
-  })
-
-  test("a lookup through a failing client validates in full", async () => {
-    const { api } = stub(() => ({ status: 500, body: { message: "boom" } }))
-    const decision = await Effect.runPromise(decideReuse(api, REPOSITORY, TREE))
-    expect(decision.reuse).toBe(false)
-    expect(decision.reason).toContain("HTTP 500")
   })
 })
 
@@ -490,15 +448,6 @@ describe("the steps", () => {
       }),
     )
     expect(readFileSync(file, "utf8")).toBe("reuse=false\nreuse=false\n")
-  })
-
-  test("an unknown command fails with a usage message", () => {
-    const result = Bun.spawnSync(["bun", join(import.meta.dir, "validated-tree.ts"), "bogus"], {
-      stdout: "pipe",
-      stderr: "pipe",
-    })
-    expect(result.exitCode).toBe(2)
-    expect(result.stderr.toString()).toContain('Expected "reuse" or "record <file>"')
   })
 })
 

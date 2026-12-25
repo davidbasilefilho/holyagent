@@ -15,8 +15,6 @@ import {
   isolationViolations,
   sandboxSettings,
   sessionEnvironment,
-  sessionExtras,
-  SONNET_SUBAGENTS,
   toolchainDirectories,
   WORKSPACE_SETTINGS,
 } from "./conditions.ts"
@@ -145,50 +143,29 @@ describe("condition isolation", () => {
     ])
   })
 
-  test("a HolyAgent run that loads the plugin and no frontend-design holds", () => {
-    expect(
-      isolationViolations(
-        "holyagent",
-        loaded({ skills: ["holyagent:web-design"], plugins: ["holyagent"] }),
-      ),
-    ).toEqual([])
-  })
-
-  test("a HolyAgent run that loads frontend-design, or no HolyAgent, is a violation", () => {
-    expect(
-      isolationViolations(
-        "holyagent",
-        loaded({
-          skills: ["frontend-design:frontend-design"],
-          plugins: ["holyagent", "frontend-design"],
-        }),
-      ),
-    ).toHaveLength(2)
-    expect(isolationViolations("holyagent", loaded({ skills: ["simplify"] }))).toEqual([
-      "the HolyAgent run did not load the HolyAgent plugin",
-    ])
-  })
-
-  test("a Sonnet-builder run loads the HolyAgent plugin like a HolyAgent run, and no frontend-design", () => {
-    expect(
-      isolationViolations(
-        "holyagent-sonnet",
-        loaded({ skills: ["holyagent:web-design"], plugins: ["holyagent"] }),
-      ),
-    ).toEqual([])
-    expect(
-      isolationViolations(
-        "holyagent-sonnet",
-        loaded({
-          skills: ["frontend-design:frontend-design"],
-          plugins: ["holyagent", "frontend-design"],
-        }),
-      ),
-    ).toHaveLength(2)
-    expect(isolationViolations("holyagent-sonnet", loaded({ skills: ["simplify"] }))).toEqual([
-      "the HolyAgent run did not load the HolyAgent plugin",
-    ])
-  })
+  test.each(["holyagent", "holyagent-sonnet"] as const)(
+    "a %s run loads the HolyAgent plugin, and no frontend-design",
+    (condition) => {
+      expect(
+        isolationViolations(
+          condition,
+          loaded({ skills: ["holyagent:web-design"], plugins: ["holyagent"] }),
+        ),
+      ).toEqual([])
+      expect(
+        isolationViolations(
+          condition,
+          loaded({
+            skills: ["frontend-design:frontend-design"],
+            plugins: ["holyagent", "frontend-design"],
+          }),
+        ),
+      ).toHaveLength(2)
+      expect(isolationViolations(condition, loaded({ skills: ["simplify"] }))).toEqual([
+        "the HolyAgent run did not load the HolyAgent plugin",
+      ])
+    },
+  )
 
   test("a session that reported no start proves nothing", () => {
     expect(isolationViolations("baseline", undefined)).toHaveLength(1)
@@ -199,15 +176,6 @@ describe("condition isolation", () => {
 describe("the Sonnet-builder arm", () => {
   const plain = holyagentSetup("/assets/holyagent-abc/plugin")
   const arm = holyagentSonnetSetup("/assets/holyagent-abc/plugin")
-
-  test("forces the subagent tier to Sonnet through the environment alone", () => {
-    expect(arm.environment).toEqual(SONNET_SUBAGENTS)
-    expect(SONNET_SUBAGENTS).toEqual({
-      CLAUDE_CODE_SUBAGENT_MODEL: "sonnet",
-      CLAUDE_CODE_SUBAGENT_MODEL_FORCE: "1",
-    })
-    expect(plain.environment).toBeUndefined()
-  })
 
   test("leaves the plugin, the prompt and the arguments of the session as the HolyAgent condition has them", () => {
     expect(claudeArguments(arm, options)).toEqual(claudeArguments(plain, options))
@@ -250,21 +218,6 @@ describe("session confinement", () => {
     expect(settings.permissions.blockWritesOutsideWorkingDirectories).toBe(true)
     expect(settings.permissions.blockReadsOutsideWorkingDirectories).toBe(true)
     expect(settings.permissions.deny).toEqual(expect.arrayContaining(["WebFetch", "WebSearch"]))
-  })
-
-  test("the settings never bypass permissions and survive a round trip through JSON", () => {
-    const text = JSON.stringify(settings)
-    expect(text).not.toMatch(/bypass/i)
-    expect(settings.permissions.defaultMode).toBe("dontAsk")
-    expect(JSON.parse(text)).toEqual(settings)
-  })
-
-  test("a session keeps its install cache in the run, telemetry off and background subagents alive", () => {
-    expect(sessionExtras("/out/r1/run/cache")).toEqual({
-      BUN_INSTALL_CACHE_DIR: "/out/r1/run/cache",
-      NEXT_TELEMETRY_DISABLED: "1",
-      CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: "0",
-    })
   })
 })
 

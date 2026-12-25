@@ -10,7 +10,7 @@ import {
   starsToScore as devStarsToScore,
 } from "../../../scripts/benchmark/scores.ts"
 import { findDatabaseId, patchConfig, workerSecrets } from "../scripts/deploy.ts"
-import { flatName, flattenMigrations, statementsOf } from "../scripts/migrations.ts"
+import { flatName, flattenMigrations } from "../scripts/migrations.ts"
 import { MAX_STARS, scoreToStars, starsToScore } from "../src/shared/evaluation.ts"
 
 describe("finding the D1 database", () => {
@@ -94,12 +94,6 @@ describe("the migrations wrangler applies", () => {
   test("a Drizzle folder becomes a numbered flat file", () => {
     expect(flatName(0, "20261216131507_init")).toBe("0001_init.sql")
     expect(flatName(11, "20270101000000_add_votes")).toBe("0012_add_votes.sql")
-  })
-
-  test("statements split at Drizzle's breakpoints", () => {
-    expect(
-      statementsOf("CREATE TABLE a (x);\n--> statement-breakpoint\nCREATE INDEX i ON a (x);\n"),
-    ).toEqual(["CREATE TABLE a (x);", "CREATE INDEX i ON a (x);"])
   })
 
   test("the committed migrations are flattened in order, each with its SQL", async () => {

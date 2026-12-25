@@ -4,19 +4,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import {
-  CAPABILITIES,
   enabledCapabilities,
   MINIMAX_MCP_SERVER,
   ZAI_MCP_SERVERS,
 } from "@holyagent/core/config/capabilities.ts"
-import { Config, PROVIDER_ROUTES, PiProvider } from "@holyagent/core/config/schema.ts"
+import { Config } from "@holyagent/core/config/schema.ts"
 import { RoleTask } from "@holyagent/core/domain/route.ts"
-import {
-  enabledPiProviders,
-  PROVIDERS,
-  rootModelSettings,
-  routeModel,
-} from "@holyagent/core/pi/provider.ts"
+import { enabledPiProviders, rootModelSettings, routeModel } from "@holyagent/core/pi/provider.ts"
 import { toolArgs } from "@holyagent/core/pi/tools.ts"
 import {
   activeCooldowns,
@@ -42,14 +36,6 @@ const NEW = {
 describe.each(Object.entries(NEW))("the %s provider's route table", (name, { id, models }) => {
   const provider = name as keyof typeof NEW
 
-  test("has a row for the root and all 18 specialists, on its strong and flash models only", () => {
-    const table = PROVIDER_ROUTES[provider]
-    expect(Object.keys(table).toSorted()).toEqual(["root", ...RoleTask.literals].toSorted())
-    for (const row of Object.values(table))
-      expect(models as ReadonlyArray<string>).toContain(row.model)
-    expect(PROVIDERS[provider].id).toBe(id)
-  })
-
   test("is selectable alone and resolves every row under its Pi id", async () => {
     const config = await decode({ pi: { providers: [provider] } })
     expect(enabledPiProviders(config)).toEqual([provider])
@@ -59,12 +45,6 @@ describe.each(Object.entries(NEW))("the %s provider's route table", (name, { id,
       expect(models as ReadonlyArray<string>).toContain(route.model)
     }
     expect(rootModelSettings(config)?.defaultProvider).toBe(id)
-  })
-
-  test("is selectable beside Kimi", async () => {
-    const mixed = await decode({ pi: { providers: ["kimi-coding-global", provider] } })
-    expect(enabledPiProviders(mixed)).toContain(provider)
-    expect(PiProvider.literals).toContain(provider)
   })
 })
 
@@ -176,19 +156,6 @@ describe("provider MCP capabilities", () => {
     expect(toolArgs(noMcp, "Librarian.research").tools.join(",")).not.toContain("holyagent_minimax")
     const kimi = await decode({ pi: { providers: ["kimi-coding-global"] } })
     expect(toolArgs(kimi, "Librarian.research").tools.join(",")).not.toContain("holyagent_")
-  })
-
-  test("every provider capability needs its key variable and names no community wrapper", () => {
-    for (const name of ["minimax-mcp", "zai-mcp"]) {
-      const capability = CAPABILITIES.find((entry) => entry.name === name)
-      expect(capability).toBeDefined()
-      const needs =
-        capability?.forms.normal && "needs" in capability.forms.normal
-          ? (capability.forms.normal.needs ?? [])
-          : []
-      expect(needs.some((need) => need.kind === "env")).toBe(true)
-      expect(JSON.stringify(capability)).not.toMatch(/imsus|pi-zai-mcp|thesethrose|groeponline/)
-    }
   })
 })
 

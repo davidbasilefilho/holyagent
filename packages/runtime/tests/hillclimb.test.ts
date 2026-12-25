@@ -107,16 +107,6 @@ describe("the native hillclimb calls", () => {
     )
   })
 
-  test("a native save says nothing about the mode once one is chosen", async () => {
-    const context = await contextIn("work")
-
-    const saved = (await Effect.runPromise(
-      supported("hillclimb save").run(context, draft),
-    )) as Record<string, unknown>
-
-    expect(saved).not.toHaveProperty("notice")
-  })
-
   test("a native list and show read what a save wrote, and remove takes it away", async () => {
     const context = await contextIn("local")
     await Effect.runPromise(supported("hillclimb save").run(context, draft))

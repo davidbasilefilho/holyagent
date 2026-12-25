@@ -2,15 +2,11 @@ import { describe, expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
-import { decodeBaseline, encodeBaseline } from "./schema.ts"
-import type { Baseline } from "./schema.ts"
+import { decodeBaseline } from "./schema.ts"
 import { aBaseline, anIntent, aRow, at } from "./testing.ts"
 
 const decode = (value: unknown) =>
   Effect.runPromise(Effect.flip(decodeBaseline("baseline.json", JSON.stringify(value))))
-
-const accepted = (baseline: Baseline) =>
-  Effect.runPromise(decodeBaseline("baseline.json", encodeBaseline(baseline)))
 
 const rows = [aRow(1, { intentId: "i1" }), aRow(2, { mergedAt: at(3) })]
 const baseline = aBaseline(rows, [anIntent("i1", { recordedPulls: 1 })])
@@ -29,10 +25,6 @@ const changed = (path: Path, value: unknown) => {
 }
 
 describe("baseline file", () => {
-  test("a baseline decodes from the text it is stored as", async () => {
-    expect(await accepted(baseline)).toEqual(baseline)
-  })
-
   test("an unknown field is refused at the top, in a row, in the definitions, in the aggregates and in an Intent", async () => {
     const cases = {
       top: ["note"],

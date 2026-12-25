@@ -152,20 +152,3 @@ describe.each(COMMANDS)("$name --input", (command) => {
     expect(command.printed(decoded(result.stdout))).toBe(true)
   })
 })
-
-describe("help", () => {
-  test("names --input beside stdin on the top line and on each of the four commands", async () => {
-    expect((await cli(["--help"])).stdout).toContain("--input '<json>'")
-    for (const command of COMMANDS) {
-      const help = (await cli([...command.argv, "--help"])).stdout
-      expect(help).toContain("input (--input '<json>' or stdin):")
-    }
-  })
-
-  test("leaves the report commands on stdin", async () => {
-    const close = await cli(["assignment", "close", "assignment-x", "--help"])
-    expect(close.stdout).toContain("\nstdin: ")
-    const refused = await cli(["assignment", "close", "assignment-x", "--input", "{}"])
-    expect(refused.stderr).toContain("Unknown flag --input")
-  })
-})

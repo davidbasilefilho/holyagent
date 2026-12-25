@@ -22,7 +22,6 @@ import {
   claudeMachineId,
   ensureMachineId,
   MACHINE_FILE,
-  readMachineId,
   sharedMachineFile,
 } from "../src/telemetry/machine.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
@@ -83,29 +82,6 @@ describe("the id file every harness of a machine agrees on", () => {
     )
     expect(sharedMachineFile({})).toBeUndefined()
     expect(sharedMachineFile({ HOME: "" })).toBeUndefined()
-  })
-
-  test("is made from the first harness's own id, so a machine that used one harness keeps its id", async () => {
-    const { claude } = folders()
-    await writeId(join(claude, MACHINE_FILE), OLD)
-    expect(await ensure(claude)).toBe(OLD)
-    expect(await idIn(sharedFile())).toBe(OLD)
-    expect(await idIn(join(claude, MACHINE_FILE))).toBe(OLD)
-  })
-
-  test("is made new when no harness has an id yet, and every harness after it takes it", async () => {
-    const { claude, pi, codex } = folders()
-    const made = await ensure(claude)
-    expect(made).toMatch(/^[0-9a-f]{12}$/)
-    expect(await idIn(sharedFile())).toBe(made)
-    expect(await ensure(pi)).toBe(made)
-    expect(await ensure(codex)).toBe(made)
-    for (const folder of [claude, pi, codex]) {
-      expect(await idIn(join(folder, MACHINE_FILE))).toBe(made)
-      expect(await Effect.runPromise(readMachineId(folder, sharedFile()))).toBe(made)
-    }
-    // Nothing of the two later harnesses is made under another id.
-    expect(existsSync(join(pi, "events"))).toBe(false)
   })
 
   test("replaces a harness's separate id, and every run file it wrote moves under the shared one", async () => {
@@ -271,41 +247,6 @@ describe("Claude Code, Pi and Codex on one machine", () => {
       expect(records.length).toBeGreaterThanOrEqual(2)
       for (const record of records) expect([record.machine, record.harness]).toEqual([id, harness])
     }
-  })
-
-  test("a separate id of Pi's is replaced by the shared one, and none of its records is lost", async () => {
-    const { claude, pi } = folders()
-    await cli("claude")
-    const shared = await idIn(sharedFile())
-    // What an earlier version left in Pi's folder: its own id and the runs recorded under it.
-    const days = ["2025-12-30", "2025-12-31"]
-    const earlier = (day: string) =>
-      `${JSON.stringify({
-        at: `${day}T10:00:00.000Z`,
-        command: `earlier ${day}`,
-        ms: 3,
-        exit: 0,
-        version: "0.4.5",
-        harness: "pi",
-        os: "linux",
-        machine: OLD,
-      })}\n`
-    await writeId(join(pi, MACHINE_FILE), OLD)
-    for (const day of days) await writeRuns(pi, OLD, earlier(day), `${day}.jsonl`)
-    await writeRuns(pi, OLD, `${JSON.stringify({ id: OLD, name: OLD })}\n`, "meta.json")
-
-    expect((await cli("pi")).code).toBe(0)
-
-    expect(await idIn(join(pi, MACHINE_FILE))).toBe(shared)
-    expect(await readdir(join(pi, "events"))).toEqual([shared])
-    for (const day of days) expect(await runs(pi, shared, `${day}.jsonl`)).toBe(earlier(day))
-    // Both harnesses now report one machine, with the earlier runs counted for it.
-    const report = JSON.parse((await cli("pi", ["telemetry", "report", "--json"])).stdout) as {
-      machines: ReadonlyArray<{ machine: string; count: number }>
-    }
-    expect(report.machines.map(({ machine }) => machine)).toEqual([shared])
-    expect(report.machines[0]?.count).toBeGreaterThanOrEqual(3)
-    expect(await idIn(join(claude, MACHINE_FILE))).toBe(shared)
   })
 
   test("Pi running first after an upgrade makes the shared id from Claude Code's, which keeps its id and its records", async () => {

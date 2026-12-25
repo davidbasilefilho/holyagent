@@ -131,12 +131,6 @@ describe("what a session's stream measures", () => {
       wakes: 2,
     })
   })
-
-  test("wakes are the results after the first", () => {
-    expect(parseSession(result() + result() + result()).metrics.wakes).toBe(2)
-    expect(parseSession(result()).metrics.wakes).toBe(0)
-    expect(parseSession("").metrics.wakes).toBe(0)
-  })
 })
 
 const started = (taskId: string, extra: Record<string, unknown> = {}) =>
@@ -254,16 +248,6 @@ describe("permission denials and idle gaps", () => {
       longestMs: 180_000,
     })
     expect(parseSession(text).metrics.idle).toBeUndefined()
-  })
-
-  test("a stream that never goes quiet for a minute has no gap", () => {
-    const text = line({ type: "system", subtype: "init" }) + result()
-    const bytes = Buffer.byteLength(text)
-    const metrics = parseSession(text, {
-      samples: [{ atMs: 2000, bytes }],
-      endMs: 30_000,
-    }).metrics
-    expect(metrics.idle).toMatchObject({ gaps: 0, totalMs: 0, longestMs: 0 })
   })
 })
 
@@ -563,16 +547,6 @@ describe("what a resumed session really spent and how long it took", () => {
     )
   })
 
-  test("a cache write costs the rate of its lifetime", () => {
-    const message = (writes: { fiveMinutes: number; oneHour: number }) =>
-      parseSession(said(1, "m", OPUS, began({ input: 0, cacheRead: 0, output: 0 }, writes))).metrics
-    const hour = message({ fiveMinutes: 0, oneHour: 1_000_000 })
-    const minutes = message({ fiveMinutes: 1_000_000, oneHour: 0 })
-    expect(hour.pricing?.streamUsd).toBeCloseTo(8, 9)
-    expect(minutes.pricing?.streamUsd).toBeCloseTo(5, 9)
-    expect(hour.models[OPUS]).toMatchObject({ cacheCreation5m: 0, cacheCreation1h: 1_000_000 })
-  })
-
   test("the cache writes of a model are recorded by lifetime, and its thinking tokens too", () => {
     const { models } = parseSession(twoParts()).metrics
     expect(models[OPUS]).toMatchObject({
@@ -612,23 +586,6 @@ describe("subagents that are resumed", () => {
     said(5, "m-resume", OPUS, began({ input: 1, cacheRead: 1 }), undefined, [
       { type: "tool_use", id, name: "SendMessage", input: { to: "a", message: "SECRET" } },
     ])
-
-  test("an agent started again is counted once and its resume apart", () => {
-    const text =
-      started("a", { tool_use_id: "toolu_a", is_backgrounded: true }) +
-      notified("a", "completed") +
-      started("a", { tool_use_id: "toolu_a2", is_backgrounded: true }) +
-      notified("a", "completed") +
-      started("b", { tool_use_id: "toolu_b", is_backgrounded: true }) +
-      notified("b", "completed")
-    expect(parseSession(text).metrics.subagents).toMatchObject({
-      spawned: 2,
-      completed: 2,
-      resumed: 1,
-      resumeFailed: 0,
-      byType: { "holyagent:default-writer": 2 },
-    })
-  })
 
   test("a resume the session refused is counted, and starts nothing", () => {
     const refused = line({

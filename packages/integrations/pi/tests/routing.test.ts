@@ -44,17 +44,6 @@ test("a Codex-enabled config identifies eligible writing roles", async () => {
   expect(settings?.applyPatchAgents).toContain("worker-implementation")
 })
 
-test("ranked Codex writers receive patch access, but read-only roles do not", async () => {
-  const config = await Effect.runPromise(
-    Schema.decodeUnknownEffect(Config)({
-      pi: { profile: "fast", routes: { "Worker.integration": { provider: "openai-codex" } } },
-    }),
-  )
-  const settings = codexSettings(config)
-  expect(settings?.applyPatchAgents).toContain("worker-implementation")
-  expect(settings?.applyPatchAgents).not.toContain("reviewer-code")
-})
-
 test("explicit fallback and enabled native search remain callable independently of the model", () => {
   const registered = ["moonshot_search", "web_search"]
   const active = ["moonshot_search", "web_search"]

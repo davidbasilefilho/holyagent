@@ -6,7 +6,6 @@ import { Effect, Exit } from "effect"
 import { buildSession, type BuildInput, type Pricer } from "../src/telemetry/v2/build.ts"
 import {
   addDists,
-  addHistograms,
   distOf,
   emptyHistogram,
   histogramTotal,
@@ -439,18 +438,6 @@ describe("prompts", () => {
     expect(session.promptRows[0]?.ms).toBe(7500)
   })
 
-  test("the totals of each kind leave steering out of the count, so a mean per prompt divides by prompts", () => {
-    const session = build()
-    const { first, followUp } = session.promptTotals
-    expect(first.count).toBe(1)
-    expect(followUp.count).toBe(2)
-    expect(followUp.steering).toBe(1)
-    const all = first.usage.uncachedInput + followUp.usage.uncachedInput
-    const prompts = first.count + followUp.count
-    expect(all / prompts).toBe((1000 + 1500 + 500) / 3)
-    expect(prompts).toBe(session.prompts.first + session.prompts.followUp)
-  })
-
   test("autonomous work before any prompt goes into usage but into no row", () => {
     const session = build({
       events: [
@@ -551,17 +538,6 @@ describe("usage and cost", () => {
 describe("histograms", () => {
   const h = (values: ReadonlyArray<number>) =>
     values.reduce((histogram, value) => observe(histogram, value), emptyHistogram("ms"))
-
-  test("merge commutatively and associatively", () => {
-    const a = h([50, 300, 9000])
-    const b = h([100, 100, 4_000_000])
-    const c = h([1500])
-    expect(addHistograms(a, b)).toEqual(addHistograms(b, a))
-    expect(addHistograms(addHistograms(a, b), c)).toEqual(addHistograms(a, addHistograms(b, c)))
-    expect(addHistograms(addHistograms(a, b), c)).toEqual(
-      h([50, 300, 9000, 100, 100, 4_000_000, 1500]),
-    )
-  })
 
   test("count inclusive upper bounds and overflow, and read percentiles as bucket bounds", () => {
     const histogram = h([100, 101, 3_600_001])

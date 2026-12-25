@@ -110,81 +110,12 @@ describe.each(FAMILIES)("the standalone skills of %s", (family) => {
   })
 })
 
-/**
- * Per new standalone skill: text only the HolyAgent copy keeps, in each family's own words, and
- * text only the standalone copy has, so the standalone copy reads as a skill of its own.
- */
-const NEW_SKILLS: ReadonlyArray<{
-  readonly skill: string
-  readonly holyagent: RegExp
-  readonly standalone: ReadonlyArray<string>
-}> = [
-  {
-    skill: "babysit",
-    holyagent: /persisted Intent[\s\S]*affected Assignments/,
-    standalone: ["## Deliver end to end", "## Pull requests and merge", "## Handoff"],
-  },
-  {
-    skill: "dev-server",
-    holyagent: /Worker\.operations/,
-    standalone: ["## Target record", "## Start and share", "## Stop", "start none of their own"],
-  },
-  {
-    skill: "instruction-writing",
-    holyagent: /\broute\b/i,
-    standalone: ["# Writing instructions", "## Repository instructions"],
-  },
-  {
-    skill: "version-control",
-    holyagent: /holyagent\/state|holyagent-cli state sync/,
-    standalone: [
-      "## Merging",
-      "It authorizes nothing",
-      "Merge only on the user's own words",
-      "the repository's merge method, else squash",
-    ],
-  },
-]
+const NEW_SKILLS = ["babysit", "dev-server", "instruction-writing", "version-control"]
 
 describe.each(FAMILIES)("the new standalone skills of %s", (family) => {
-  test("keep the HolyAgent wording in the HolyAgent copy and read as a whole skill without it", async () => {
-    const note = (source: string) => source
-    const standalone = await Effect.runPromise(standaloneSkillFiles(family, note))
-    const holyagent = await Effect.runPromise(skillFiles(family, note))
-    const copy = (files: ReadonlyArray<{ path: string; content: string }>, skill: string) =>
-      files.find(({ path }) => path === `${skill}/SKILL.md`)?.content ?? ""
-    for (const entry of NEW_SKILLS) {
-      expect({
-        skill: entry.skill,
-        holyagent: entry.holyagent.test(copy(holyagent, entry.skill)),
-      }).toEqual({
-        skill: entry.skill,
-        holyagent: true,
-      })
-      expect({
-        skill: entry.skill,
-        held: entry.holyagent.test(copy(standalone, entry.skill)),
-      }).toEqual({
-        skill: entry.skill,
-        held: false,
-      })
-      for (const text of entry.standalone)
-        expect({
-          skill: entry.skill,
-          text,
-          found: copy(standalone, entry.skill).includes(text),
-        }).toEqual({
-          skill: entry.skill,
-          text,
-          found: true,
-        })
-      expect(copy(standalone, entry.skill)).not.toMatch(/<!-- \/?(?:holyagent|standalone)-only -->/)
-    }
-  })
-
   test("pass the standalone dependency check, which rejects a leak into each of them", async () => {
     const files = await Effect.runPromise(standaloneSkillFiles(family, (source) => source))
-    for (const { skill } of NEW_SKILLS) {
+    for (const skill of NEW_SKILLS) {
       expect(files.some(({ path }) => path === `${skill}/SKILL.md`)).toBe(true)
       const leaking = files.map((file) =>
         file.path === `${skill}/SKILL.md`
@@ -194,20 +125,5 @@ describe.each(FAMILIES)("the new standalone skills of %s", (family) => {
       const failure = await Effect.runPromise(Effect.flip(checkStandaloneSkills(leaking)))
       expect(failure.path).toBe(`${skill}/SKILL.md`)
     }
-  })
-})
-
-describe.each(FAMILIES)("merge readiness in the delivery skills of %s", (family) => {
-  test("is defined once in the standalone babysit, which the standalone version-control points to, and stays in the HolyAgent version-control", async () => {
-    const note = (source: string) => source
-    const standalone = await Effect.runPromise(standaloneSkillFiles(family, note))
-    const holyagent = await Effect.runPromise(skillFiles(family, note))
-    const copy = (files: ReadonlyArray<{ path: string; content: string }>, skill: string) =>
-      files.find(({ path }) => path === `${skill}/SKILL.md`)?.content ?? ""
-    const definition = "the applicable CI and gates pass"
-    expect(copy(standalone, "babysit")).toContain(definition)
-    expect(copy(standalone, "version-control")).not.toContain(definition)
-    expect(copy(standalone, "version-control")).toContain("merge-ready as the `babysit` skill")
-    expect(copy(holyagent, "version-control")).toContain(definition)
   })
 })

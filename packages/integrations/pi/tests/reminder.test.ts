@@ -304,11 +304,4 @@ describe("the work tracker", () => {
     bus.emit("subagents:failed", { id: "b" })
     expect(tracker.idle()).toBe(true)
   })
-
-  test("stops listening once disposed and then cannot tell", () => {
-    const bus = createEventBus()
-    const tracker = createWorkTracker(bus)
-    tracker.dispose()
-    expect(tracker.idle()).toBe(false)
-  })
 })

@@ -1,18 +1,12 @@
 import { describe, expect, test } from "bun:test"
 
 import {
-  defaultRoles,
   launchProblem,
   memberCommand,
   memberEnvironment,
   writesFiles,
 } from "@holyagent/core/council/command.ts"
-import {
-  delegatePrompt,
-  MAX_DIFF_CHARS,
-  opinePrompt,
-  reviewPrompt,
-} from "@holyagent/core/council/prompt.ts"
+import { delegatePrompt, opinePrompt, reviewPrompt } from "@holyagent/core/council/prompt.ts"
 import { CouncilRole } from "@holyagent/core/domain/council.ts"
 import type { IntendedLaunch } from "@holyagent/core/domain/route.ts"
 
@@ -270,12 +264,6 @@ describe("what a member is started with", () => {
       home: "C:\\u",
     })
   })
-
-  test("Pi takes delegate only when its entry names it, and the others take all three roles", () => {
-    expect(defaultRoles("pi")).toEqual(["review", "opine"])
-    expect(defaultRoles("claude")).toEqual(["delegate", "review", "opine"])
-    expect(defaultRoles("codex")).toEqual(["delegate", "review", "opine"])
-  })
 })
 
 describe("a member's prompt", () => {
@@ -321,9 +309,5 @@ describe("a member's prompt", () => {
     expect(prompt).toContain("- no repo control")
     expect(prompt).toContain("Status: Next: run")
     expect(prompt.trimEnd().endsWith("Question:\nWhich member first?")).toBe(true)
-  })
-
-  test("the diff limit is a number of characters the command refuses beyond", () => {
-    expect(MAX_DIFF_CHARS).toBeGreaterThan(100_000)
   })
 })

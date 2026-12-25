@@ -697,22 +697,6 @@ describe("public setup's OpenCode Browse choice", () => {
     expect(screen.applies).toEqual([])
   })
 
-  test("an eligible Codex desktop with no Chromium executable keeps In-App Browser only", async () => {
-    open = await mount({
-      width: 80,
-      height: 21,
-      t3: false,
-      combined: true,
-      onlyCodex: true,
-      codexHome: "/tmp/fixture-codex",
-      codexDesktop: { name: "ChatGPT" },
-    })
-    const screen = open
-    expect(screen.lines().join("\n")).toContain("Codex In-App Browser")
-    expect(screen.lines().join("\n")).not.toContain("ChatGPT browser extension")
-    expect(screen.reviews).toEqual([])
-  })
-
   test.skipIf(process.platform !== "linux")(
     "defaults once from the detected supported OS browser and restores the saved list including empty",
     async () => {

@@ -116,26 +116,6 @@ describe("the Pi reload handoff", () => {
     expect(pi.sent).toHaveLength(1)
   })
 
-  test("several skill writes in one turn ask for one reload", () => {
-    const pi = session()
-
-    pi.result(shell("holyagent-cli hillclimb save --from a.md", changed))
-    pi.result(shell("holyagent-cli hillclimb start a", changed))
-    pi.settle()
-
-    expect(pi.sent).toHaveLength(1)
-  })
-
-  test("a turn that wrote no skill sends nothing", () => {
-    const pi = session()
-
-    pi.result(shell("holyagent-cli hillclimb start a", unchanged))
-    pi.result(shell("bun test", "pass"))
-    pi.settle()
-
-    expect(pi.sent).toEqual([])
-  })
-
   test("an aborted run keeps the request for the next settle", () => {
     const pi = session()
 

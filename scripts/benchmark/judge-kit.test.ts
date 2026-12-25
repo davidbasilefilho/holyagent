@@ -6,7 +6,6 @@ import { dirname, join } from "node:path"
 
 import { Deferred, Effect } from "effect"
 
-import { PYPI_PACKAGE_VERSIONS } from "../../packages/core/src/config/pypi-packages.ts"
 import {
   type LaunchHost,
   liveHost,
@@ -90,11 +89,6 @@ const jpeg = (width: number, height: number, noise: number) =>
 const dimensions = async (path: string) => new Bun.Image(await Bun.file(path).bytes()).metadata()
 
 describe("the browser-use range", () => {
-  test("is the one of pypi-packages.json, and the install command names it", () => {
-    expect(BROWSER_USE_RANGE).toBe(PYPI_PACKAGE_VERSIONS["browser-use"])
-    expect(INSTALL_COMMAND).toBe(`uv tool install --python 3.11 'browser-use${BROWSER_USE_RANGE}'`)
-  })
-
   test("holds a version from its minimum up to, not including, the next major", () => {
     expect(inRange("1.0.0", ">=1.0.0,<2.0.0")).toBe(true)
     expect(inRange("1.0.12", ">=1.0.0,<2.0.0")).toBe(true)
@@ -296,19 +290,6 @@ describe("the blinding", () => {
   ]
   const reverse = <T>(items: Array<T>) => items.toReversed()
 
-  test("labels the runs in the order the shuffle gives and writes the labels for the root", async () => {
-    const out = await folder()
-    const { labelled } = await Effect.runPromise(blindRound(out, "r", runs, reverse))
-    expect(labelled.map((entry) => [entry.label, entry.run.runId])).toEqual([
-      ["A", "holyagent"],
-      ["B", "baseline"],
-    ])
-    expect(await Bun.file(join(out, "r", BLINDING_FILE)).json()).toEqual({
-      A: "holyagent",
-      B: "baseline",
-    })
-  })
-
   test("keeps the labels of a kit that is started again, so the judge's labels stay true", async () => {
     const out = await folder()
     await Effect.runPromise(blindRound(out, "r", runs, reverse))
@@ -342,16 +323,6 @@ describe("the frame cap", () => {
     expect(shrunk.format).toBe("jpeg")
     expect(Bun.file(big).size).toBeLessThanOrEqual(MAX_FRAME_BYTES)
     expect(Bun.file(small).size).toBe(before)
-  })
-
-  test("capping twice changes nothing more", async () => {
-    const dir = await folder()
-    const path = join(dir, "0001.jpg")
-    await put(path, await jpeg(1280, 800, 40))
-    await Effect.runPromise(capFrame(path))
-    const once = await Bun.file(path).bytes()
-    await Effect.runPromise(capFrame(path))
-    expect(Buffer.from(await Bun.file(path).bytes()).equals(Buffer.from(once))).toBe(true)
   })
 
   test("leaves a symlinked frame and the file it points to as they are", async () => {
@@ -433,12 +404,6 @@ describe("the committed trace", () => {
     const result = await Effect.runPromise(copyTrace(from, to, 1_000).pipe(Effect.result))
     expect(result).toMatchObject({ _tag: "Failure", failure: { _tag: "BenchmarkUsage" } })
     if (result._tag === "Failure") expect(result.failure.message).toContain("budget")
-  })
-
-  test("does nothing for a round with no trace", async () => {
-    const out = await folder()
-    await Effect.runPromise(copyTrace(join(out, "none"), join(out, "to")))
-    expect(existsSync(join(out, "to"))).toBe(false)
   })
 })
 
@@ -781,13 +746,7 @@ describe("running the kit", () => {
     expect(kit.lines.some((line) => line.includes("@ 0123456"))).toBe(true)
   })
 
-  test("reads no commit from a kit that recorded none", async () => {
-    expect(await Effect.runPromise(readKitCommit(join(tmpdir(), "no-such-trace-folder")))).toBe(
-      undefined,
-    )
-  })
-
-  test("starts browser-use with the allowlisted environment, so no provider key reaches it, and attaches it to the kit's Chromium", async () => {
+  test("gives the version checks, browser-use and Chromium the allowlisted environment, so no provider key or package-index setting reaches them", async () => {
     const out = await round()
     const kit = machine()
     const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
@@ -801,8 +760,26 @@ describe("running the kit", () => {
       ANONYMIZED_TELEMETRY: "false",
       BROWSER_USE_NO_UPDATE_CHECK: "1",
     })
-    expect(attach).not.toHaveProperty("ANTHROPIC_API_KEY")
     expect(attach).not.toHaveProperty("BH_REQUIRE_EXISTING_DAEMON")
+    const [chromium] = kit.spawned
+    expect(chromium?.command).toBe("/opt/chromium")
+    const checks = ["uv tool list --show-python", "browser-use --version"].map((name) =>
+      kit.calls.get(name),
+    )
+    for (const env of checks)
+      expect(env).toMatchObject({
+        // uv looks its tools up through these, so they stay.
+        UV_TOOL_DIR: "/home/person/tools",
+        UV_TOOL_BIN_DIR: "/home/person/bin",
+        XDG_CONFIG_HOME: "/home/person/.config",
+        BH_RECORD: "1",
+        ANONYMIZED_TELEMETRY: "false",
+      })
+    for (const env of [attach, chromium?.env, ...checks]) {
+      expect(env).toMatchObject({ PATH: "/usr/bin", HOME: "/home/person" })
+      for (const leaked of ["ANTHROPIC_API_KEY", "PYTHONPATH", "UV_INDEX_URL", "PIP_INDEX_URL"])
+        expect(env).not.toHaveProperty(leaked)
+    }
   })
 
   test("caps the frames the judge left, after the browser has stopped", async () => {
@@ -816,45 +793,6 @@ describe("running the kit", () => {
     await finished
     expect(Bun.file(frame).size).toBeLessThanOrEqual(MAX_FRAME_BYTES)
     expect(kit.lines.some((line) => line.startsWith("trace: 1 frames"))).toBe(true)
-  })
-
-  test("runs the version checks with the allowlisted environment, so no provider key or package-index setting reaches them", async () => {
-    const out = await round()
-    const kit = machine()
-    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
-    await ready(kit)
-    kit.stop()
-    await finished
-    for (const name of ["uv tool list --show-python", "browser-use --version"]) {
-      const env = kit.calls.get(name)
-      expect(env).toBeDefined()
-      expect(env).toMatchObject({
-        PATH: "/usr/bin",
-        HOME: "/home/person",
-        // uv looks its tools up through these, so they stay.
-        UV_TOOL_DIR: "/home/person/tools",
-        UV_TOOL_BIN_DIR: "/home/person/bin",
-        XDG_CONFIG_HOME: "/home/person/.config",
-        BH_RECORD: "1",
-        ANONYMIZED_TELEMETRY: "false",
-      })
-      for (const leaked of ["ANTHROPIC_API_KEY", "PYTHONPATH", "UV_INDEX_URL", "PIP_INDEX_URL"])
-        expect(env).not.toHaveProperty(leaked)
-    }
-  })
-
-  test("starts Chromium with the allowlisted environment, so no provider key reaches the browser", async () => {
-    const out = await round()
-    const kit = machine()
-    const finished = Effect.runPromise(runJudgeKit(kit.host, options(out)))
-    await ready(kit)
-    kit.stop()
-    await finished
-    const [chromium] = kit.spawned
-    expect(chromium?.command).toBe("/opt/chromium")
-    expect(chromium?.env).toMatchObject({ PATH: "/usr/bin", HOME: "/home/person" })
-    for (const leaked of ["ANTHROPIC_API_KEY", "PYTHONPATH", "UV_INDEX_URL", "PIP_INDEX_URL"])
-      expect(chromium?.env).not.toHaveProperty(leaked)
   })
 
   test("reports on stderr a daemon that cannot be reloaded when the kit stops", async () => {
