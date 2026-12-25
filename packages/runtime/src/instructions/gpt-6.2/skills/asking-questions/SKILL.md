@@ -21,7 +21,7 @@ A question whose recommended option you would take anyway is not asked: take tha
 
 These common questions fail the test, so act instead, each settled by the source named:
 
-- whether or how to merge once the user has authorized it (a standing authorization covers every later PR of the same delivery; without one that covers it, the merge still needs their approval), and whether to push the reviewed branches and open their PRs (the version control rules);
+- whether or how to merge once the user has authorized it (a standing authorization covers every later PR of the same delivery; without one that covers it, a merge the identity rules reserve still needs their approval), and whether to push the reviewed branches and open their PRs (the version control rules);
 - whether to open the follow-up PR your own delivery requires, or to fix a bug or warning you met (finish the follow-ups your delivery creates and fix what you meet);
 - whether to delete branches (kept unless the user asks);
 - permission already given for the requested action (a requested action needs no second approval);

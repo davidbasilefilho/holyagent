@@ -6,7 +6,7 @@ description: "Use before creating a branch or worktree, committing, pushing, ope
 
 # Version control
 
-This skill holds how to branch, commit, push, open a PR and merge. Whether to do each still follows your root rules: merging, force pushes and pushes to the base, default or a protected branch need the user's approval, branches stay unless the user asks to delete one, and the history rules hold at every commit. The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first (Precedence), because the PR must be mergeable there.
+This skill holds how to branch, commit, push, open a PR and merge. Whether to do each still follows your root rules: merging (except what they let go ahead outside production), force pushes and pushes to the base, default or a protected branch need the user's approval, branches stay unless the user asks to delete one, and the history rules hold at every commit. The target repository's conventions (its guidance files, the rules kept beside the code, its branch and PR history) come first (Precedence), because the PR must be mergeable there.
 
 ## Commits
 
