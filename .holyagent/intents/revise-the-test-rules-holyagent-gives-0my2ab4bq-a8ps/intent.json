@@ -9,6 +9,7 @@
   ],
   "revision": 1,
   "state": "Open",
+  "status": "The test rules are merged (#518): the project decides first, no test without a reason, one test per behavior. Pruning the repository tests runs in a separate worktree in ten areas; four are done, five are running and one waits. Then compare coverage per file and a sample of 260 planted faults with the baseline taken before, fix the lists that name deleted files (test timings, os-sensitive tests, source policy, the linter exceptions), add the Codex instructions folder to the generated-files check of CI, and open one pull request.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
