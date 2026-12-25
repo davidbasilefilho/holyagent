@@ -78,7 +78,7 @@ This repository's release convention includes CI checks; HolyAgent's instruction
 
 ## Version-control rules
 
-- The root commits with `holyagent-cli vcs commit` in Claude Code and with plain Git under the configured author in other harnesses. A specialist makes no version-control writes and no edits under `.git/` or `.holyagent/`, and reports its changed paths for the root to record. Apart from the destructive Git commands and `npm publish` that `.claude/settings.json` denies in this repository, and the `destructive-git` hook, which asks before destructive Git (in auto mode only when a remote changes) and never denies, nothing blocks these writes: the rules are instruction text, restated by hooks that only add context (`docs/guide/hooks.md`).
+- The root commits with `holyagent-cli vcs commit` in Claude Code and with plain Git under the configured author in other harnesses. A specialist makes no version-control writes and no edits under `.git/` or `.holyagent/`, and reports its changed paths for the root to record. Apart from the destructive Git commands and `npm publish` that `.claude/settings.json` denies in this repository, nothing blocks these writes: the rules are instruction text, restated by hooks that only add context (`docs/guide/hooks.md`).
 
 ## Dependencies
 

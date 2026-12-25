@@ -409,13 +409,12 @@ When the user asks to go through old work in general (old pull requests, issues,
 
 ## Drop
 
-The work no longer matters. The result is that what the task itself created is gone and the Intent is settled, with nothing else touched. The task's own handles are the branches and pull requests \`intent show\` lists and the worktrees checked out on those branches. A branch, pull request, stash or worktree the Intent did not record stays, and a destructive step on it still asks the user.
+The work no longer matters. The result is that what the task itself created is gone and the Intent is settled, with nothing else touched. The task's own handles are the branches and pull requests \`intent show\` lists and the worktrees checked out on those branches. A branch, pull request, stash or worktree the Intent did not record stays, and a destructive step on it needs the user's own request.
 
-1. Run \`holyagent-cli intent drop --user-answer "<the user's catch-up request, in their words>"\` before the first destructive step. The request is the user's own words, quoted as they wrote them, never a paraphrase, a summary or words of yours, since the mark stands for their ask. It lists the branches the clean-up may touch, frozen at that call: run it again to take in a branch recorded later.
-2. Close each listed pull request that is still open and that the task opened, with a comment saying why and without \`--delete-branch\` (\`gh pr close <number> --comment "<reason and evidence>"\`). A pull request the task only took over from someone else belongs to its author: leave it open.
-3. Remove each recorded worktree that holds no uncommitted change (\`git worktree list\`, then \`git worktree remove <path>\`); report one with changes and leave it.
-4. Delete a branch only when the user asked for it, local or remote, as your root rules keep every branch otherwise; the final report does not offer to delete them.
-5. Settle the Intent with \`holyagent-cli intent close --reason "<why it was dropped, with the evidence>"\`, adding \`--cancel "<reason>"\` when Assignments are still open. The mark ends with the close, so delete any branch the user asked for before it.
+1. Close each listed pull request that is still open and that the task opened, with a comment saying why and without \`--delete-branch\` (\`gh pr close <number> --comment "<reason and evidence>"\`). A pull request the task only took over from someone else belongs to its author: leave it open.
+2. Remove each recorded worktree that holds no uncommitted change (\`git worktree list\`, then \`git worktree remove <path>\`); report one with changes and leave it.
+3. Delete a branch only when the user asked for it, local or remote, as your root rules keep every branch otherwise; the final report does not offer to delete them.
+4. Settle the Intent with \`holyagent-cli intent close --reason "<why it was dropped, with the evidence>"\`, adding \`--cancel "<reason>"\` when Assignments are still open.
 
 ## Continue
 
@@ -2166,7 +2165,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -2305,7 +2304,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -2444,7 +2443,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -2583,7 +2582,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -2722,7 +2721,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -2861,7 +2860,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -3044,7 +3043,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -3183,7 +3182,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -3365,7 +3364,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -3504,7 +3503,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -3686,7 +3685,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -3993,7 +3992,7 @@ Summarize routine verification in a line and list a check only when it failed or
 
 Version control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and \`holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]\` for pull requests. If a specialist report or \`git status\` shows an unexpected write, inspect it first. A \`vcs\` warning about project settings is a decision to make, not noise.
 
-Destructive Git (a hard reset, a forced clean, \`checkout --\` or \`restore\` over changed files, dropping a stash, \`branch -D\`, a force push) runs only for a step the user asked for. Where the host can ask before a tool call, a hook asks the user before such a command runs, with a one-line reason; it is the one thing that stops a tool call (nothing else blocks a raw git or gh write or an edit under \`.git/\` or \`.holyagent/\`), and where the host cannot, the approval rule for destructive steps stands alone. A prompt the user declines, or that nobody answers, is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool). The \`catch-up\` skill's drop is the one exception: while it is in progress the prompt skips a step whose every target is a branch recorded on the Intent in use.
+Destructive Git (a hard reset, a forced clean, \`checkout --\` or \`restore\` over changed files, dropping a stash, \`branch -D\`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).
 
 Load the HolyAgent \`version-control\` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, branch, worktree and stack plans, merge readiness and the merge method.
 
@@ -4121,7 +4120,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -4316,7 +4315,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -4512,7 +4511,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -4703,7 +4702,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -4893,7 +4892,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -5042,7 +5041,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -5182,7 +5181,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 

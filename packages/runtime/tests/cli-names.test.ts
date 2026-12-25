@@ -178,7 +178,6 @@ describe("a name that changed", () => {
     [["settings", "unset", "vcs.agentText", "--project"], "--project is now --scope project"],
     [["state", "mode", "local", "--clone"], "--clone is now --scope clone"],
     [["state", "branch", "team/state", "--clone"], "--clone is now --scope clone"],
-    [["intent", "drop", "--user-request", "catch up"], "--user-request is now --user-answer"],
     [["intent", "close", "--reason", "done", "--drop", "moved"], "--drop is now --cancel <reason>"],
   ]
 

@@ -19135,16 +19135,6 @@ var BranchRecord, PullRecord, linkBranch = (project, input) => gen2(function* ()
     latest.set(record.number, base === undefined ? record : { ...record, base });
   }
   return [...latest.values()].toSorted((a, b) => a.number - b.number);
-}, SHARED_BRANCHES, droppableBranches = (links, intentId, known = []) => {
-  const created = new Set(links.pulls.filter(({ created }) => created).map(({ number }) => number));
-  const own = links.pulls.filter((record) => record.intentId === intentId && record.created);
-  const kept = new Set([
-    ...SHARED_BRANCHES,
-    ...known,
-    ...links.pulls.flatMap(({ base }) => base === undefined ? [] : [base]),
-    ...links.pulls.filter(({ number }) => !created.has(number)).map(({ branch }) => branch)
-  ]);
-  return [...new Set([...branchesOf(links, intentId), ...own.map(({ branch }) => branch)])].filter((branch) => !kept.has(branch));
 };
 var init_links = __esm(() => {
   init_dist();
@@ -19169,7 +19159,6 @@ var init_links = __esm(() => {
     created: Boolean3,
     recordedAt: Timestamp
   });
-  SHARED_BRANCHES = ["main", "master", "dev"];
 });
 
 import { mkdir as mkdir7, readdir as readdir9, readFile as readFile7, rename as rename7, rm as rm10, rmdir as rmdir2 } from "fs/promises";
@@ -36114,13 +36103,12 @@ When the user asks to go through old work in general (old pull requests, issues,
 
 ## Drop
 
-The work no longer matters. The result is that what the task itself created is gone and the Intent is settled, with nothing else touched. The task's own handles are the branches and pull requests \`intent show\` lists and the worktrees checked out on those branches. A branch, pull request, stash or worktree the Intent did not record stays, and a destructive step on it still asks the user.
+The work no longer matters. The result is that what the task itself created is gone and the Intent is settled, with nothing else touched. The task's own handles are the branches and pull requests \`intent show\` lists and the worktrees checked out on those branches. A branch, pull request, stash or worktree the Intent did not record stays, and a destructive step on it needs the user's own request.
 
-1. Run \`holyagent-cli intent drop --user-answer "<the user's catch-up request, in their words>"\` before the first destructive step. The request is the user's own words, quoted as they wrote them, never a paraphrase, a summary or words of yours, since the mark stands for their ask. It lists the branches the clean-up may touch, frozen at that call: run it again to take in a branch recorded later.
-2. Close each listed pull request that is still open and that the task opened, with a comment saying why and without \`--delete-branch\` (\`gh pr close <number> --comment "<reason and evidence>"\`). A pull request the task only took over from someone else belongs to its author: leave it open.
-3. Remove each recorded worktree that holds no uncommitted change (\`git worktree list\`, then \`git worktree remove <path>\`); report one with changes and leave it.
-4. Delete a branch only when the user asked for it, local or remote, as your root rules keep every branch otherwise; the final report does not offer to delete them.
-5. Settle the Intent with \`holyagent-cli intent close --reason "<why it was dropped, with the evidence>"\`, adding \`--cancel "<reason>"\` when Assignments are still open. The mark ends with the close, so delete any branch the user asked for before it.
+1. Close each listed pull request that is still open and that the task opened, with a comment saying why and without \`--delete-branch\` (\`gh pr close <number> --comment "<reason and evidence>"\`). A pull request the task only took over from someone else belongs to its author: leave it open.
+2. Remove each recorded worktree that holds no uncommitted change (\`git worktree list\`, then \`git worktree remove <path>\`); report one with changes and leave it.
+3. Delete a branch only when the user asked for it, local or remote, as your root rules keep every branch otherwise; the final report does not offer to delete them.
+4. Settle the Intent with \`holyagent-cli intent close --reason "<why it was dropped, with the evidence>"\`, adding \`--cancel "<reason>"\` when Assignments are still open.
 
 ## Continue
 
@@ -37872,7 +37860,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -38012,7 +38000,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -38152,7 +38140,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -38292,7 +38280,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -38432,7 +38420,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -38572,7 +38560,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -38756,7 +38744,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -38896,7 +38884,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -39079,7 +39067,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -39219,7 +39207,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -39402,7 +39390,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -39710,7 +39698,7 @@ Summarize routine verification in a line and list a check only when it failed or
 
 Version control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and \`holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]\` for pull requests. If a specialist report or \`git status\` shows an unexpected write, inspect it first. A \`vcs\` warning about project settings is a decision to make, not noise.
 
-Destructive Git (a hard reset, a forced clean, \`checkout --\` or \`restore\` over changed files, dropping a stash, \`branch -D\`, a force push) runs only for a step the user asked for. Where the host can ask before a tool call, a hook asks the user before such a command runs, with a one-line reason; it is the one thing that stops a tool call (nothing else blocks a raw git or gh write or an edit under \`.git/\` or \`.holyagent/\`), and where the host cannot, the approval rule for destructive steps stands alone. A prompt the user declines, or that nobody answers, is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool). The \`catch-up\` skill's drop is the one exception: while it is in progress the prompt skips a step whose every target is a branch recorded on the Intent in use.
+Destructive Git (a hard reset, a forced clean, \`checkout --\` or \`restore\` over changed files, dropping a stash, \`branch -D\`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).
 
 Load the HolyAgent \`version-control\` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, branch, worktree and stack plans, merge readiness and the merge method.
 
@@ -39839,7 +39827,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -40035,7 +40023,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -40232,7 +40220,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -40424,7 +40412,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -40615,7 +40603,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -40765,7 +40753,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -40906,7 +40894,7 @@ If the request seems mistaken, rests on a material false premise or consequence,
 
 ## Leave state changes to the root
 
-The root owns the branch, the PR and the state records, and records your changed paths from your report. Apart from the prompt that asks the user before destructive Git (a hard reset, a forced clean, discarded changes, a force push), nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
+The root owns the branch, the PR and the state records, and records your changed paths from your report. Nothing blocks a stray write, and a stray write corrupts the shared tree, so keeping to these lists rests on you.
 
 Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
@@ -49511,7 +49499,7 @@ What you write to the user (a blocker, the final report) states requested answer
 `;
 var init_user_messages = () => {};
 
-var version_control_default = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Apart from the prompt below, nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. Where the host can ask before a tool call, a hook asks the user before such a command runs, with a one-line reason; it is the one thing that stops a tool call, and where the host cannot, the approval rule for destructive steps stands alone. A prompt the user declines, or that nobody answers, is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool). The `catch-up` skill's drop is the one exception: while it is in progress the prompt skips a step whose every target is a branch recorded on the Intent in use.\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say. Reply on threads only when the request or repository workflow authorizes it.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as an `ask_user_question` option, or list kept branches as remaining work or cleanup in a report.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
+var version_control_default = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say. Reply on threads only when the request or repository workflow authorizes it.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as an `ask_user_question` option, or list kept branches as remaining work or cleanup in a report.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
 var init_version_control = () => {};
 
 var workflows_default = "## Waiting\n\nAfter ready independent work, respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists. A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives. Do not poll or send status nudges. Use native steering for a material correction or handoff that changes the work, within authorization. A wake that changes nothing you would do (CI still running, a superseded head, a repeated event, your own merge) ends the turn with a one-line status at most and no reread of state, PR or records: each reread costs the whole context.\n\n## Native tools\n\nUse `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if available for top-level agents or submitted input. Workflow completion has no public wait event: return to host notifications. When wait is unavailable, use host notifications.\n\nWhere `subagent_workflow` is offered, start two or more Assignments that belong together (parallel writers, a writer and its review, or sibling writers and the one review of their set) as one workflow, not one `agent` each, so you wake once with the results instead of once per agent. The `orchestration` skill holds how, and the final acceptance pass stays yours.\n\nIn Pi, call the `holyagent_*` tools when the session lists them, for Intents, Assignments, `plan`, `status` and `reconcile`, in place of `holyagent-cli`: the name is `holyagent_` plus the command with underscores (`holyagent_assignment_dispatch` runs `assignment dispatch`) and the input is the command's typed fields, as `tools.holyagent_status({})` in codemode. `vcs`, `lease`, reminder controls, telemetry, setup and doctor have no native tool: use `holyagent-cli` for them, and for everything when no `holyagent_*` tool is listed.\n";
@@ -49734,7 +49722,7 @@ What you write to the user (a blocker, the final report) states requested answer
 `;
 var init_user_messages2 = () => {};
 
-var version_control_default2 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. If a specialist report or `git status` shows an unexpected write, inspect it first. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. Where the host can ask before a tool call, a hook asks the user before such a command runs, with a one-line reason; it is the one thing that stops a tool call (nothing else blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`), and where the host cannot, the approval rule for destructive steps stands alone. A prompt the user declines, or that nobody answers, is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool). The `catch-up` skill's drop is the one exception: while it is in progress the prompt skips a step whose every target is a branch recorded on the Intent in use.\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, branch, worktree and stack plans, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready; merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, per babysit's takeover rules.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and merge outputs. A merge ends its PR's follow-up unless it should produce something (a release, package or deploy) or a later step waits on it.\n\nDelete a branch, local or remote, merged or not, only when the user asks, as deleting is destructive. When merging, pass no `--delete-branch` (or the API equivalent), leave a repository's auto-delete-on-merge setting as it is, and do not propose deletion or list kept branches as remaining work.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: an objective, requirement, decision or gate change, a merge, a blocker, the end of the turn, each written in its step's call when it needs only its result, skipping a record update no other session needs yet and a status reread that answers nothing new. Replace the Intent's one status (`intent update --status`: next action, open PRs, blockers) at each transition; assumptions are for real ones. Push changed shared state with the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve history and name what stays unrecorded when state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
+var version_control_default2 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. If a specialist report or `git status` shows an unexpected write, inspect it first. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, branch, worktree and stack plans, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready; merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, per babysit's takeover rules.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and merge outputs. A merge ends its PR's follow-up unless it should produce something (a release, package or deploy) or a later step waits on it.\n\nDelete a branch, local or remote, merged or not, only when the user asks, as deleting is destructive. When merging, pass no `--delete-branch` (or the API equivalent), leave a repository's auto-delete-on-merge setting as it is, and do not propose deletion or list kept branches as remaining work.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: an objective, requirement, decision or gate change, a merge, a blocker, the end of the turn, each written in its step's call when it needs only its result, skipping a record update no other session needs yet and a status reread that answers nothing new. Replace the Intent's one status (`intent update --status`: next action, open PRs, blockers) at each transition; assumptions are for real ones. Push changed shared state with the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve history and name what stays unrecorded when state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
 var init_version_control2 = () => {};
 
 var workflows_default2 = "## Waiting\n\nStart ready independent work together, then respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists. A running specialist's progress or activity notice is not its completion: an Assignment is done when its report arrives. Do not poll or nudge. Use native steering for a material correction or handoff, within authorization. A wake that changes nothing you would do (CI still running, a superseded head, a repeated event, your own merge) ends the turn with a one-line status at most and no reread of state, PR or records: each reread costs the whole context.\n\n## Native tools\n\nIn Pi use `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if offered for top-level agents or submitted input; workflow completion has no public wait event, so return to host notifications, as when no wait is offered.\n\nWhere `subagent_workflow` is offered, start two or more Assignments that belong together (parallel writers, a writer and its review, or sibling writers and the one review of their set) as one workflow, not one `agent` each, so you wake once with the results instead of once per agent. The `orchestration` skill holds how, and the final acceptance pass stays yours.\n\nIn Pi, call the `holyagent_*` tools when the session lists them, for Intents, Assignments, `plan`, `status` and `reconcile`, in place of `holyagent-cli`: the name is `holyagent_` plus the command with underscores (`holyagent_assignment_dispatch` runs `assignment dispatch`) and the input is the command's typed fields; in codemode call `tools.holyagent_status({})`. `vcs`, `lease`, reminder controls, telemetry, setup and doctor have no native tool: use `holyagent-cli` for them, and for everything when no `holyagent_*` tool is listed or the host is not Pi.\n";
@@ -49960,7 +49948,7 @@ What you write to the user (a blocker, the final report) states requested answer
 `;
 var init_user_messages3 = () => {};
 
-var version_control_default3 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Apart from the prompt below, nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. Where the host can ask before a tool call, a hook asks the user before such a command runs, with a one-line reason; it is the one thing that stops a tool call, and where the host cannot, the approval rule for destructive steps stands alone. A prompt the user declines, or that nobody answers, is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool). The `catch-up` skill's drop is the one exception: while it is in progress the prompt skips a step whose every target is a branch recorded on the Intent in use.\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as a question option, or list kept branches as remaining work or cleanup in a report.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
+var version_control_default3 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as a question option, or list kept branches as remaining work or cleanup in a report.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
 var init_version_control3 = () => {};
 
 var workflows_default3 = `## Waiting
@@ -50191,7 +50179,7 @@ What you write to the user (a blocker, the final report) states requested answer
 `;
 var init_user_messages4 = () => {};
 
-var version_control_default4 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Apart from the prompt below, nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. Where the host can ask before a tool call, a hook asks the user before such a command runs, with a one-line reason; it is the one thing that stops a tool call, and where the host cannot, the approval rule for destructive steps stands alone. A prompt the user declines, or that nobody answers, is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool). The `catch-up` skill's drop is the one exception: while it is in progress the prompt skips a step whose every target is a branch recorded on the Intent in use.\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say. Reply on threads only when the request or repository workflow authorizes it.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as an `ask_user_question` option, or list kept branches as remaining work or cleanup in a report.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
+var version_control_default4 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say. Reply on threads only when the request or repository workflow authorizes it.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as an `ask_user_question` option, or list kept branches as remaining work or cleanup in a report.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
 var init_version_control4 = () => {};
 
 var workflows_default4 = "## Waiting\n\nAfter ready independent work, respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists. A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives. Do not poll or send status nudges. Use native steering for a material correction or handoff that changes the work, within authorization. A wake that changes nothing you would do (CI still running, a superseded head, a repeated event, your own merge) ends the turn with a one-line status at most and no reread of state, PR or records: each reread costs the whole context.\n\n## Native tools\n\nUse `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if available for top-level agents or submitted input. Workflow completion has no public wait event: return to host notifications. When wait is unavailable, use host notifications.\n\nWhere `subagent_workflow` is offered, start two or more Assignments that belong together (parallel writers, a writer and its review, or sibling writers and the one review of their set) as one workflow, not one `agent` each, so you wake once with the results instead of once per agent. The `orchestration` skill holds how, and the final acceptance pass stays yours.\n\nIn Pi, call the `holyagent_*` tools when the session lists them, for Intents, Assignments, `plan`, `status` and `reconcile`, in place of `holyagent-cli`: the name is `holyagent_` plus the command with underscores (`holyagent_assignment_dispatch` runs `assignment dispatch`) and the input is the command's typed fields, as `tools.holyagent_status({})` in codemode. `vcs`, `lease`, reminder controls, telemetry, setup and doctor have no native tool: use `holyagent-cli` for them, and for everything when no `holyagent_*` tool is listed.\n";
@@ -50411,7 +50399,7 @@ What you write to the user (a blocker, the final report) states requested answer
 `;
 var init_user_messages5 = () => {};
 
-var version_control_default5 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Apart from the prompt below, nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. Where the host can ask before a tool call, a hook asks the user before such a command runs, with a one-line reason; it is the one thing that stops a tool call, and where the host cannot, the approval rule for destructive steps stands alone. A prompt the user declines, or that nobody answers, is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool). The `catch-up` skill's drop is the one exception: while it is in progress the prompt skips a step whose every target is a branch recorded on the Intent in use.\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say. Reply on threads only when the request or repository workflow authorizes it.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as an `ask_user_question` option, or list kept branches as remaining work or cleanup in a report.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
+var version_control_default5 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say. Reply on threads only when the request or repository workflow authorizes it.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as an `ask_user_question` option, or list kept branches as remaining work or cleanup in a report.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
 var init_version_control5 = () => {};
 
 var workflows_default5 = "## Waiting\n\nAfter ready independent work, respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists. A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives. Do not poll or send status nudges. Use native steering for a material correction or handoff that changes the work, within authorization. A wake that changes nothing you would do (CI still running, a superseded head, a repeated event, your own merge) ends the turn with a one-line status at most and no reread of state, PR or records: each reread costs the whole context.\n\n## Native tools\n\nUse `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if available for top-level agents or submitted input. Workflow completion has no public wait event: return to host notifications. When wait is unavailable, use host notifications.\n\nWhere `subagent_workflow` is offered, start two or more Assignments that belong together (parallel writers, a writer and its review, or sibling writers and the one review of their set) as one workflow, not one `agent` each, so you wake once with the results instead of once per agent. The `orchestration` skill holds how, and the final acceptance pass stays yours.\n\nIn Pi, call the `holyagent_*` tools when the session lists them, for Intents, Assignments, `plan`, `status` and `reconcile`, in place of `holyagent-cli`: the name is `holyagent_` plus the command with underscores (`holyagent_assignment_dispatch` runs `assignment dispatch`) and the input is the command's typed fields, as `tools.holyagent_status({})` in codemode. `vcs`, `lease`, reminder controls, telemetry, setup and doctor have no native tool: use `holyagent-cli` for them, and for everything when no `holyagent_*` tool is listed.\n";
@@ -53911,585 +53899,6 @@ var endedChildren = (tool, input, response) => {
   });
 };
 var isCreateSession = (tool) => tool === `${SERVER}create_session`;
-
-init_context();
-
-init_dist();
-init_primitives();
-init_files();
-init_layout();
-init_local();
-var DropFile = Struct({
-  revision: Revision,
-  at: Number6,
-  request: Text,
-  branches: ArraySchema(Text)
-});
-var DROP_WINDOW_MS = 60 * 60 * 1000;
-var dropFile = (directory, intentId) => localFile(directory, `drops/${intentId}.json`);
-var markDrop = (directory, intent, request, branches) => gen2(function* () {
-  yield* ensureLocalDirectory(directory);
-  yield* commitFile(dropFile(directory, intent.id), yield* encodeJson(DropFile, {
-    revision: intent.revision,
-    at: yield* currentTimeMillis2,
-    request,
-    branches
-  }));
-});
-var droppedBranches = (directory, intent) => readJson(DropFile, dropFile(directory, intent.id)).pipe(zip2(currentTimeMillis2), map5(([mark, now]) => mark !== undefined && mark.revision === intent.revision && now - mark.at < DROP_WINDOW_MS ? mark.branches : undefined));
-
-init_local();
-init_lock();
-init_store();
-init_tree();
-init_dist();
-
-var NESTING = 3;
-var SEPARATORS = new Set([";", "&", "|", "(", ")"]);
-var SPACES = new Set([" ", "\t", "\r"]);
-var PREFIXES = new Set([
-  "!",
-  "{",
-  "}",
-  "if",
-  "then",
-  "elif",
-  "else",
-  "do",
-  "while",
-  "until",
-  "time",
-  "exec",
-  "command",
-  "builtin",
-  "env",
-  "nohup",
-  "nice",
-  "sudo",
-  "doas",
-  "timeout",
-  "xargs"
-]);
-var WRAPPER_VALUES = new Map([
-  ["sudo", new Set(["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "-r", "-t"])],
-  ["env", new Set(["-u", "-C", "--unset", "--chdir"])],
-  ["nice", new Set(["-n", "--adjustment"])],
-  ["timeout", new Set(["-s", "-k", "--signal", "--kill-after"])]
-]);
-var WRAPPER_CHDIR = new Map([
-  ["sudo", new Set(["-D", "--chdir"])],
-  ["env", new Set(["-C", "--chdir"])]
-]);
-var WRAPPER_OPERANDS = new Map([["timeout", 1]]);
-var SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
-var POWERSHELLS = new Set(["pwsh", "powershell"]);
-var ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
-var POWERSHELL_ASSIGNMENT = /^\$[\w:.{}]+[+\-*/]?=(.*)$/;
-var POWERSHELL_ASSIGN_OPERATOR = /^[+\-*/]?=$/;
-var GIT_PROGRAM = /(?:^|[\\/])git(?:\.exe)?$/i;
-var GH_PROGRAM = /(?:^|[\\/])gh(?:\.exe)?$/i;
-var PROGRAM = /(?:^|[\\/])([^\\/]+?)(?:\.exe)?$/i;
-var GIT_PLACE = /^(?:\$env:)?GIT_(?:DIR|WORK_TREE)(?:=|$)/i;
-var MOVERS = new Set([
-  "cd",
-  "chdir",
-  "pushd",
-  "set-location",
-  "push-location",
-  "sl"
-]);
-var HEREDOC_DELIMITER = /^\\?([A-Za-z_][\w.-]*)/;
-var closes = (line, at, shell) => {
-  const escape = shell === "bash" ? "\\" : "`";
-  for (let next = at + 1;next < line.length; next++) {
-    const char = line.charAt(next);
-    if (char === escape)
-      next++;
-    else if (char === '"')
-      return true;
-  }
-  return false;
-};
-var afterHeredocs = (line, from, heredocs) => {
-  let at = from;
-  for (const { delimiter, strip } of heredocs) {
-    let next = at;
-    for (;; ) {
-      if (next >= line.length)
-        return from;
-      const end = line.indexOf(`
-`, next);
-      const text = line.slice(next, end === -1 ? line.length : end).replace(/\r$/, "");
-      next = end === -1 ? line.length : end + 1;
-      if ((strip ? text.replace(/^\t+/, "") : text) === delimiter)
-        break;
-    }
-    at = next;
-  }
-  return at;
-};
-var parseList = (line, from, closer, shell) => {
-  const bash = shell === "bash";
-  const commands = [[]];
-  const substituted = [];
-  const heredocs = [];
-  let word;
-  let depth = 0;
-  const endWord = () => {
-    if (word === undefined)
-      return;
-    commands.at(-1)?.push(word);
-    word = undefined;
-  };
-  const endCommand = () => {
-    endWord();
-    if ((commands.at(-1)?.length ?? 0) > 0)
-      commands.push([]);
-  };
-  const substitute = (start, end) => {
-    const inner = parseList(line, start, end, shell);
-    substituted.push(...inner.commands);
-    return inner.end;
-  };
-  let at = from;
-  for (;at < line.length; at++) {
-    const char = line.charAt(at);
-    const next = line.charAt(at + 1);
-    if (closer === "`" && char === "`")
-      break;
-    if (closer === ")" && char === ")" && depth === 0)
-      break;
-    if (char === "'") {
-      const close = line.indexOf("'", at + 1);
-      if (close === -1)
-        word = (word ?? "") + char;
-      else {
-        word = (word ?? "") + line.slice(at + 1, close);
-        at = close;
-      }
-    } else if (char === '"' && closes(line, at, shell)) {
-      word ??= "";
-      for (at++;at < line.length && line.charAt(at) !== '"'; at++) {
-        const inside = line.charAt(at);
-        const escaped = line.charAt(at + 1);
-        if (bash && inside === "\\" && ['"', "\\", "$", "`"].includes(escaped)) {
-          word += escaped;
-          at++;
-        } else if (!bash && inside === "`") {
-          word += escaped;
-          at++;
-        } else if (inside === "$" && escaped === "(")
-          at = substitute(at + 2, ")");
-        else if (bash && inside === "`")
-          at = substitute(at + 1, "`");
-        else
-          word += inside;
-      }
-    } else if (bash && char === "$" && next === "'" && line.indexOf("'", at + 2) !== -1) {
-      let end = at + 2;
-      let text = "";
-      for (;end < line.length && line.charAt(end) !== "'"; end++) {
-        if (line.charAt(end) === "\\")
-          end++;
-        text += line.charAt(end);
-      }
-      if (end >= line.length)
-        word = (word ?? "") + char;
-      else {
-        word = (word ?? "") + text;
-        at = end;
-      }
-    } else if (!bash && char === "@" && (next === "'" || next === '"')) {
-      const start = /^\r?\n/.exec(line.slice(at + 2));
-      const close = start === null ? -1 : line.indexOf(`
-${next}@`, at + 2);
-      if (close === -1)
-        word = (word ?? "") + char;
-      else {
-        word ??= "";
-        at = close + 2;
-      }
-    } else if (char === "$" && next === "(" || bash && char === "`") {
-      word ??= "";
-      at = char === "$" ? substitute(at + 2, ")") : substitute(at + 1, "`");
-    } else if (bash && char === "\\") {
-      at++;
-      if (line.charAt(at) !== `
-`)
-        word = (word ?? "") + line.charAt(at);
-    } else if (!bash && char === "`") {
-      at++;
-      if (line.charAt(at) === "\r" && line.charAt(at + 1) === `
-`)
-        at++;
-      else if (line.charAt(at) !== `
-`)
-        word = (word ?? "") + line.charAt(at);
-    } else if (char === "#" && word === undefined) {
-      const end = line.indexOf(`
-`, at);
-      at = end === -1 ? line.length : end - 1;
-    } else if (bash && char === "<" && next === "<" && line.charAt(at + 2) !== "<") {
-      let start = at + 2;
-      const strip = line.charAt(start) === "-";
-      if (strip)
-        start++;
-      while (line.charAt(start) === " " || line.charAt(start) === "\t")
-        start++;
-      const quote = line.charAt(start);
-      const close = quote === "'" || quote === '"' ? line.indexOf(quote, start + 1) : -1;
-      const quoted = close === -1 ? undefined : line.slice(start + 1, close);
-      const bare = HEREDOC_DELIMITER.exec(line.slice(start));
-      const delimiter = quoted ?? bare?.[1];
-      if (delimiter === undefined || delimiter === "" || delimiter.includes(`
-`))
-        word = (word ?? "") + char;
-      else {
-        heredocs.push({ delimiter, strip });
-        at = quoted === undefined ? start + (bare?.[0].length ?? 0) - 1 : close;
-      }
-    } else if (char === `
-`) {
-      endCommand();
-      if (heredocs.length > 0) {
-        at = afterHeredocs(line, at + 1, heredocs) - 1;
-        heredocs.length = 0;
-      }
-    } else if (SEPARATORS.has(char) || (bash ? char === "`" : char === "{" || char === "}")) {
-      if (char === "(")
-        depth++;
-      else if (char === ")")
-        depth--;
-      endCommand();
-    } else if (SPACES.has(char))
-      endWord();
-    else
-      word = (word ?? "") + char;
-  }
-  endCommand();
-  return {
-    commands: [...commands, ...substituted].filter((command) => command.length > 0),
-    end: at
-  };
-};
-var commandsOf = (line, shell) => parseList(line, 0, undefined, shell).commands;
-var hasFlag = (words, long, short) => words.some((word) => word === long || short !== undefined && /^-[^-]/.test(word) && word.slice(1).includes(short));
-var withPaths = (words) => {
-  const at = words.indexOf("--");
-  return at === -1 ? { options: words, paths: [] } : { options: words.slice(0, at), paths: words.slice(at + 1) };
-};
-var PUSH_VALUES = new Set([
-  "-o",
-  "--push-option",
-  "--receive-pack",
-  "--exec",
-  "--repo"
-]);
-var pushedBranch = (refspec) => {
-  const forced = refspec.startsWith("+") ? refspec.slice(1) : refspec;
-  const colon = forced.indexOf(":");
-  const name = colon === -1 ? forced : forced.slice(colon + 1);
-  const branch = name.startsWith("refs/heads/") ? name.slice("refs/heads/".length) : name;
-  return branch === "" || branch === "HEAD" || branch.startsWith("refs/") ? undefined : branch;
-};
-var CHECKOUT_VALUES = new Set(["-b", "-B", "--orphan"]);
-var checkoutOperands = (options) => {
-  const operands = [];
-  for (let at = 0;at < options.length; at++) {
-    const word = options.at(at) ?? "";
-    if (CHECKOUT_VALUES.has(word))
-      at++;
-    else if (!word.startsWith("-"))
-      operands.push(word);
-  }
-  return operands;
-};
-var PUSH_WIDENING = new Set([
-  "--all",
-  "--branches",
-  "--mirror",
-  "--prune",
-  "--tags"
-]);
-var gitStep = (name, rest) => {
-  const { options, paths } = withPaths(rest);
-  const plain = (reason) => ({ reason, branches: [] });
-  switch (name) {
-    case "reset":
-      return hasFlag(options, "--hard") ? plain("git reset --hard discards uncommitted changes in tracked files") : undefined;
-    case "clean":
-      return hasFlag(options, "--force", "f") && !hasFlag(options, "--dry-run", "n") ? plain("git clean -f deletes untracked files for good") : undefined;
-    case "checkout":
-      return paths.length > 0 || options.includes(".") || hasFlag(options, "--force", "f") || checkoutOperands(options).length > 1 ? plain("git checkout overwrites uncommitted changes in the files it restores") : undefined;
-    case "switch":
-      return hasFlag(options, "--discard-changes") || hasFlag(options, "--force", "f") ? plain("git switch --discard-changes throws away uncommitted changes") : undefined;
-    case "restore":
-      return !hasFlag(options, "--staged", "S") || hasFlag(options, "--worktree", "W") ? plain("git restore overwrites uncommitted changes in the working tree files") : undefined;
-    case "stash": {
-      const action = options.find((word) => !word.startsWith("-"));
-      if (action === "drop")
-        return plain("git stash drop deletes a stash for good");
-      if (action === "clear")
-        return plain("git stash clear deletes every stash for good");
-      return;
-    }
-    case "branch": {
-      const hard = options.some((word) => /^-[^-]*D/.test(word));
-      const forcedDelete = hasFlag(options, "--delete", "d") && hasFlag(options, "--force", "f");
-      if (!hard && !forcedDelete)
-        return;
-      return {
-        reason: "git branch -D deletes a branch even when its commits are not merged",
-        branches: [...options.filter((word) => !word.startsWith("-")), ...paths]
-      };
-    }
-    case "push": {
-      const operands = [];
-      const flags = [];
-      for (let at = 0;at < rest.length; at++) {
-        const word = rest.at(at) ?? "";
-        if (word === "--") {
-          operands.push(...rest.slice(at + 1));
-          break;
-        }
-        if (PUSH_VALUES.has(word)) {
-          flags.push(word);
-          at++;
-        } else if (word.startsWith("-"))
-          flags.push(word);
-        else
-          operands.push(word);
-      }
-      const refspecs = operands.slice(1);
-      const forced = hasFlag(flags, "--force", "f") || flags.some((word) => word.startsWith("--force-with-lease")) || refspecs.some((refspec) => refspec.startsWith("+"));
-      const deleting = hasFlag(flags, "--delete", "d") || refspecs.some((refspec) => refspec.startsWith(":") || refspec.startsWith("+:"));
-      if (!forced && !deleting)
-        return;
-      const branches = refspecs.map(pushedBranch);
-      return {
-        reason: forced ? "a forced git push overwrites commits on the remote branch" : "git push --delete removes a branch from the remote",
-        branches: branches.length === 0 || branches.includes(undefined) || flags.some((word) => PUSH_WIDENING.has(word)) ? [] : branches.filter((branch) => branch !== undefined)
-      };
-    }
-    default:
-      return;
-  }
-};
-var MERGE_VALUES = new Set([
-  "-R",
-  "--repo",
-  "-t",
-  "--subject",
-  "-b",
-  "--body",
-  "-F",
-  "--body-file",
-  "-A",
-  "--author-email",
-  "--match-head-commit"
-]);
-var MERGE_VALUE_LETTERS = "RtbFA";
-var deletesBranch = (flags) => flags.some((word) => {
-  if (word.startsWith("--"))
-    return /^--delete-branch(?:=(?!(?:0|f|false)$).*)?$/i.test(word);
-  for (const letter of word.slice(1)) {
-    if (letter === "d")
-      return true;
-    if (MERGE_VALUE_LETTERS.includes(letter))
-      return false;
-  }
-  return false;
-});
-var ghStep = (words) => {
-  const operands = [];
-  const flags = [];
-  for (let at = 0;at < words.length; at++) {
-    const word = words.at(at) ?? "";
-    if (word === "--") {
-      operands.push(...words.slice(at + 1));
-      break;
-    }
-    if (MERGE_VALUES.has(word))
-      at++;
-    else if (word.startsWith("-"))
-      flags.push(word);
-    else
-      operands.push(word);
-  }
-  return operands[0] === "pr" && operands[1] === "merge" && deletesBranch(flags) ? {
-    reason: "gh pr merge --delete-branch deletes the pull request's branch on the remote and in this clone",
-    branches: []
-  } : undefined;
-};
-var GIT_VALUES = new Set([
-  "-C",
-  "-c",
-  "--git-dir",
-  "--work-tree",
-  "--namespace",
-  "--super-prefix",
-  "--config-env",
-  "--attr-source"
-]);
-var REDIRECTS = ["-C", "--git-dir", "--work-tree"];
-var gitInvocation = (words, moved) => {
-  let elsewhere = moved;
-  let at = 0;
-  for (;at < words.length; at++) {
-    const word = words.at(at) ?? "";
-    elsewhere ||= REDIRECTS.some((name) => word === name || word.startsWith(`${name}=`));
-    if (GIT_VALUES.has(word))
-      at++;
-    else if (!word.startsWith("-"))
-      break;
-  }
-  const name = words.at(at) ?? "";
-  const step = gitStep(name, words.slice(at + 1));
-  return step === undefined ? [] : [{ ...step, elsewhere, remote: name === "push" }];
-};
-var afterPrefixes = (words) => {
-  let at = 0;
-  let moved = false;
-  let wrapped = false;
-  while (at < words.length) {
-    const word = words.at(at) ?? "";
-    if (ASSIGNMENT.test(word) || wrapped && word === "--") {
-      at++;
-      continue;
-    }
-    const name = (PROGRAM.exec(word)?.[1] ?? "").toLowerCase();
-    if (!PREFIXES.has(name))
-      break;
-    wrapped = true;
-    at++;
-    for (;at < words.length && (words.at(at) ?? "").startsWith("-"); at++) {
-      const flag = words.at(at) ?? "";
-      if (flag === "--") {
-        at++;
-        break;
-      }
-      if (WRAPPER_VALUES.get(name)?.has(flag)) {
-        moved ||= WRAPPER_CHDIR.get(name)?.has(flag) ?? false;
-        at++;
-      }
-    }
-    at += WRAPPER_OPERANDS.get(name) ?? 0;
-  }
-  return { words: words.slice(at), moved };
-};
-var withoutResult = (words) => {
-  const [first = "", second = ""] = words;
-  const joined = POWERSHELL_ASSIGNMENT.exec(first);
-  if (joined !== null) {
-    const rest = joined[1] ?? "";
-    return rest === "" ? words.slice(1) : [rest, ...words.slice(1)];
-  }
-  return /^\$[\w:.{}]+$/.test(first) && POWERSHELL_ASSIGN_OPERATOR.test(second) ? words.slice(2) : words;
-};
-var nestedCommand = (name, rest) => {
-  if (name === "eval")
-    return { text: rest.join(" "), shell: "bash" };
-  if (SHELLS.has(name)) {
-    const flag = rest.findIndex((word) => /^-[A-Za-z]*c$/.test(word));
-    return flag === -1 ? undefined : { text: rest.at(flag + 1) ?? "", shell: "bash" };
-  }
-  if (POWERSHELLS.has(name)) {
-    const flag = rest.findIndex((word) => /^-c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$/i.test(word));
-    return flag === -1 ? undefined : { text: rest.slice(flag + 1).join(" "), shell: "powershell" };
-  }
-  if (name === "cmd") {
-    const flag = rest.findIndex((word) => /^\/[ck]$/i.test(word));
-    return flag === -1 ? undefined : { text: rest.slice(flag + 1).join(" "), shell: "bash" };
-  }
-  return;
-};
-var scanCommands = (commands, shell, depth, start) => {
-  const steps = [];
-  let moved = start;
-  for (const command of commands) {
-    moved ||= command.some((word) => GIT_PLACE.test(word));
-    const words = shell === "powershell" ? withoutResult(command) : command;
-    const prefixed = afterPrefixes(words);
-    moved ||= prefixed.moved;
-    const [program = "", ...rest] = prefixed.words;
-    if (GIT_PROGRAM.test(program)) {
-      steps.push(...gitInvocation(rest, moved));
-      continue;
-    }
-    if (GH_PROGRAM.test(program)) {
-      const step = ghStep(rest);
-      if (step !== undefined)
-        steps.push({ ...step, elsewhere: moved, remote: true });
-      continue;
-    }
-    const name = (PROGRAM.exec(program)?.[1] ?? "").toLowerCase();
-    if (MOVERS.has(name))
-      moved = true;
-    const nested = depth === 0 ? undefined : nestedCommand(name, rest);
-    if (nested === undefined)
-      continue;
-    const inner = scan2(nested.text, nested.shell, depth - 1, moved);
-    steps.push(...inner.steps);
-    moved ||= inner.moved;
-  }
-  return { steps, moved };
-};
-var stepKey = (step) => JSON.stringify([step.reason, step.branches, step.elsewhere]);
-var scan2 = (source, shell, depth, moved) => {
-  const whole = scanCommands(commandsOf(source, shell), shell, depth, moved);
-  if (!source.includes(`
-`))
-    return whole;
-  const steps = new Map(whole.steps.map((step) => [stepKey(step), step]));
-  let state = moved;
-  for (const line of source.split(`
-`)) {
-    const found = scanCommands(commandsOf(line, shell), shell, depth, state);
-    state = found.moved;
-    for (const step of found.steps)
-      steps.set(stepKey(step), step);
-  }
-  return { steps: [...steps.values()], moved: whole.moved || state };
-};
-var destructiveGit = (command, shell = "bash") => scan2(command, shell, NESTING, false).steps;
-
-var SHELL_TOOLS = new Set(["Bash", "PowerShell"]);
-var markedBranches = (cwd, env) => gen2(function* () {
-  const { root, directory } = yield* resolveState(cwd, env, "peek", false, yield* deadlineIn(HOOK_WAIT_MS));
-  if (!(yield* hasStateFolder(directory)))
-    return;
-  const snapshot = yield* readOpenState(directory).pipe(provideService2(WorkTree, root));
-  const intent = yield* resolveIntent(snapshot);
-  const branches = yield* droppedBranches(directory, intent);
-  return branches === undefined ? undefined : new Set(branches);
-}).pipe(catchCause2(() => succeed6(undefined)));
-var nameable = (step) => !step.elsewhere && step.branches.length > 0;
-var destructiveGitReason = (command, cwd, env, shell = "bash", auto = false) => gen2(function* () {
-  const steps = destructiveGit(command, shell);
-  const handles = steps.some(nameable) ? yield* markedBranches(cwd, env) : undefined;
-  const asked = steps.filter((step) => handles === undefined || !nameable(step) || !step.branches.every((b) => handles.has(b)));
-  if (asked.length === 0)
-    return;
-  if (auto && !asked.some(({ remote }) => remote))
-    return;
-  const effects = [...new Set(asked.map(({ reason }) => reason))];
-  return `Destructive Git: ${effects.join("; ")}. Allow it only if you asked for it.`;
-});
-var destructiveGitReply = (payload) => {
-  const command = payload.tool_input?.command;
-  if (!SHELL_TOOLS.has(payload.tool_name ?? "") || typeof command !== "string")
-    return succeed6("");
-  const shell = payload.tool_name === "PowerShell" ? "powershell" : "bash";
-  const auto = payload.permission_mode === "auto";
-  return destructiveGitReason(command, payload.cwd ?? process.cwd(), process.env, shell, auto).pipe(map5((reason) => reason === undefined ? "" : `${JSON.stringify({
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      permissionDecision: "ask",
-      permissionDecisionReason: reason
-    }
-  })}
-`));
-};
 
 init_errors6();
 
@@ -62016,37 +61425,22 @@ ${cleanedBelow}
       return NOTHING;
     })
   },
-  hook("workflow", "PreToolUse for Workflow: allow an inline script whose every agent() call names one of this plugin's specialists by a string-literal agentType, with no script path, name or resume; say nothing otherwise", (payload) => workflowReply(payload).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
-  hook("destructive-git", "PreToolUse for Bash and PowerShell: ask for confirmation, with a one-line reason, before destructive Git (reset --hard, clean -f, checkout of files, restore of working tree files, stash drop or clear, branch -D, a forced push), except a step whose every target is a branch the Intent in use recorded while a catch-up drop of it is in progress (intent drop), and in auto mode only when the command changes a remote; never deny or allow, and say nothing for any other command", (payload) => destructiveGitReply(payload).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true)
+  hook("workflow", "PreToolUse for Workflow: allow an inline script whose every agent() call names one of this plugin's specialists by a string-literal agentType, with no script path, name or resume; say nothing otherwise", (payload) => workflowReply(payload).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true)
 ];
 
 init_context();
 init_council();
-init_links();
 init_project();
 init_reminder();
-init_store();
-init_git();
 init_dist();
 init_args();
 init_errors6();
-var defaultBranches = gen2(function* () {
-  const remote = (yield* gitMaybe([
-    "symbolic-ref",
-    "-q",
-    "--short",
-    "refs/remotes/origin/HEAD"
-  ]))?.replace(/^origin\//, "");
-  const initial = yield* gitMaybe(["config", "--get", "init.defaultBranch"]);
-  return [remote, initial].filter((name) => name !== undefined && name !== "");
-});
 var SHIP_VALUES = "<version>|future|whenever";
 var nowIso2 = currentTimeMillis2.pipe(map5((ms) => new Date(ms).toISOString()));
 var SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's words>";
 var COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]";
 var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer <the user's words>";
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
-var DROP_USAGE = "intent drop --user-answer <the user's words>";
 var userAnswer2 = (args, usage) => {
   const answer = userAnswerFlag(args);
   return answer === undefined ? fail5(new Usage({
@@ -62218,39 +61612,6 @@ var INTENT_COMMANDS = [
         return yield* resumeIntent(snapshot.project, target.id);
       }));
       return intentView(intent);
-    })
-  },
-  {
-    path: ["intent", "drop"],
-    usage: DROP_USAGE,
-    summary: "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent made for the next hour",
-    notes: [
-      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-answer; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
-      "the prompt is skipped only for a step whose every target is a listed branch, in this repository (git branch -D, a forced push of that branch); any other destructive Git still asks",
-      "the mark ends after an hour, when the Intent closes, reopens or changes materially, and it is per clone",
-      "deleting a branch still needs the user to have asked for it"
-    ],
-    flags: { "user-answer": "string" },
-    renamedFlags: { "user-request": "--user-answer <the user's words>" },
-    positionals: 0,
-    run: (call) => gen2(function* () {
-      const request = (yield* requiredFlag(call.args, "user-answer", DROP_USAGE)).trim();
-      if (request === "")
-        return yield* new Usage({
-          message: "Missing --user-answer: the drop is marked only for what the user asked for",
-          hint: `Quote the user's catch-up request. Usage: holyagent-cli ${DROP_USAGE}`
-        });
-      const snapshot = yield* readOpenState(call.directory);
-      const intent = yield* resolveIntent(snapshot);
-      const branches = droppableBranches(snapshot.links, intent.id, yield* defaultBranches.pipe(provide4(call.vcs)));
-      yield* markDrop(call.directory, intent, request, branches);
-      return present3({
-        intent: intent.id,
-        revision: intent.revision,
-        branches,
-        pulls: pullsOf(snapshot.links, intent.id).map(({ number, url }) => ({ number, url })),
-        minutes: DROP_WINDOW_MS / 60000
-      });
     })
   },
   {

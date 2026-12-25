@@ -6,15 +6,15 @@ In short: you get the same root, the same 18 specialists, the same CLI and the s
 
 ## What differs when you use it
 
-| In Claude Code                                     | On Pi                                                                                                                                                         |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code asks before some tool calls            | Pi never asks on its own. HolyAgent asks before destructive Git ([approval.md](approval.md)), and can add a [review of risky calls](providers.md#auto-review) |
-| The plugin makes HolyAgent the main agent          | After `pi install`, plain `pi` starts as the HolyAgent root                                                                                                   |
-| The models are Claude's, chosen by tier            | The models come from your provider's [route table](providers.md#routing)                                                                                      |
-| `html_render` shows a page in the reply            | Only in T3 Code. Pi's terminal cannot show one                                                                                                                |
-| Computer use is Claude's own                       | [Cua Driver](t3-code.md#computer-use-through-cua-driver), for the two visual roles                                                                            |
-| `/code-review` and `/security-review` are built in | The Pi package brings its own prompts of those names ([extensions.md](extensions.md#review-prompt-templates))                                                 |
-| The task list shows in the app                     | It shows in Pi's terminal, but not in T3 Code ([t3-code.md](t3-code.md#dialogs-and-status-only))                                                              |
+| In Claude Code                                     | On Pi                                                                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Claude Code asks before some tool calls            | Pi never asks on its own. HolyAgent can add a [review of risky calls](providers.md#auto-review)               |
+| The plugin makes HolyAgent the main agent          | After `pi install`, plain `pi` starts as the HolyAgent root                                                   |
+| The models are Claude's, chosen by tier            | The models come from your provider's [route table](providers.md#routing)                                      |
+| `html_render` shows a page in the reply            | Only in T3 Code. Pi's terminal cannot show one                                                                |
+| Computer use is Claude's own                       | [Cua Driver](t3-code.md#computer-use-through-cua-driver), for the two visual roles                            |
+| `/code-review` and `/security-review` are built in | The Pi package brings its own prompts of those names ([extensions.md](extensions.md#review-prompt-templates)) |
+| The task list shows in the app                     | It shows in Pi's terminal, but not in T3 Code ([t3-code.md](t3-code.md#dialogs-and-status-only))              |
 
 ## The tools, one by one
 
@@ -95,7 +95,6 @@ Claude Code runs [hooks](../guide/hooks.md), and Pi has events. HolyAgent's exte
 | `session-start`                                      | The same status, as a message on the next run, after a start, a resume and a compaction ([events][sess-start]). The size limit is the same, 9,400 characters. It has no notices about cloud sessions or Claude Code's settings. Pi's `/new` stands for Claude's `clear` |
 | `session-start`, when the root is not the main agent | The `session` role gets the core of the root's rules                                                                                                                                                                                                                    |
 | `agent-launch`                                       | [The launch record](extensions.md#the-launch-record)                                                                                                                                                                                                                    |
-| `destructive-git`                                    | [The same question](approval.md#decision-for-030)                                                                                                                                                                                                                       |
 | `stop-reminder`                                      | A message that starts one more turn, once nothing runs and work is still marked as running                                                                                                                                                                              |
 | `workflow`                                           | A check that refuses a script with an unknown agent                                                                                                                                                                                                                     |
 | `commit-msg`, in Git                                 | The same command. It also removes the attribution Pi's models copy ([orchestration.md](orchestration.md#the-runtime-under-pi))                                                                                                                                          |

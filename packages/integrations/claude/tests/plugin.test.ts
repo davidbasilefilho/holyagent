@@ -352,7 +352,7 @@ describe("hooks", () => {
     ...extra,
   })
 
-  test("are exactly the session, rules, workflow, destructive-git, launch, cloud-child and stop-reminder hooks, in exec form that runs bun on the bundle, with no shell", () => {
+  test("are exactly the session, rules, workflow, launch, cloud-child and stop-reminder hooks, in exec form that runs bun on the bundle, with no shell", () => {
     expect(hooks).toEqual({
       SessionStart: [
         { matcher: "startup|resume|clear|compact", hooks: [command("session-start")] },
@@ -367,20 +367,6 @@ describe("hooks", () => {
           matcher:
             "^(?!(?:Read|Grep|Glob|LSP|ToolSearch|WebFetch|WebSearch|TodoWrite|TaskCreate|TaskGet|TaskList|TaskUpdate)$)",
           hooks: [command("root-rules", {}, "cloud-gate.js")],
-        },
-        {
-          matcher: "Bash",
-          hooks: [
-            command("destructive-git", { if: "Bash(*git*)" }, "destructive-git-hook.js"),
-            command("destructive-git", { if: "Bash(*gh*merge*)" }, "destructive-git-hook.js"),
-          ],
-        },
-        {
-          matcher: "PowerShell",
-          hooks: [
-            command("destructive-git", { if: "PowerShell(*git*)" }, "destructive-git-hook.js"),
-            command("destructive-git", { if: "PowerShell(*gh*merge*)" }, "destructive-git-hook.js"),
-          ],
         },
       ],
       PostToolUse: [

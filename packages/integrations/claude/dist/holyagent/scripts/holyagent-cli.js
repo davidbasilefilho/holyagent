@@ -104,9 +104,7 @@ import {
   IMMUTABLE_INTENT_FIELDS,
   branchesOf,
   pullsOf,
-  droppableBranches,
   readState,
-  readOpenState,
   updateState,
   decode,
   withState,
@@ -174,7 +172,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/eamhcc7w.js";
+} from "./chunks/879wkc8q.js";
 import {
   pathProblem,
   toPosix
@@ -246,7 +244,6 @@ import {
   Literal,
   Unknown,
   String2,
-  Number2,
   Boolean2,
   Struct,
   Record,
@@ -2536,7 +2533,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/dqx580aj.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/aqhn3s94.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2559,7 +2556,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/j9krz4zm.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/51t48qge.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3505,41 +3502,12 @@ var HILLCLIMB_COMMANDS = [
   }
 ];
 
-var DropFile = Struct({
-  revision: Revision,
-  at: Number2,
-  request: Text,
-  branches: ArraySchema(Text)
-});
-var DROP_WINDOW_MS = 60 * 60 * 1000;
-var dropFile = (directory, intentId) => localFile(directory, `drops/${intentId}.json`);
-var markDrop = (directory, intent, request, branches) => gen(function* () {
-  yield* ensureLocalDirectory(directory);
-  yield* commitFile(dropFile(directory, intent.id), yield* encodeJson(DropFile, {
-    revision: intent.revision,
-    at: yield* currentTimeMillis,
-    request,
-    branches
-  }));
-});
-
-var defaultBranches = gen(function* () {
-  const remote = (yield* gitMaybe([
-    "symbolic-ref",
-    "-q",
-    "--short",
-    "refs/remotes/origin/HEAD"
-  ]))?.replace(/^origin\//, "");
-  const initial = yield* gitMaybe(["config", "--get", "init.defaultBranch"]);
-  return [remote, initial].filter((name) => name !== undefined && name !== "");
-});
 var SHIP_VALUES = "<version>|future|whenever";
 var nowIso = currentTimeMillis.pipe(map3((ms) => new Date(ms).toISOString()));
 var SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's words>";
 var COUNCIL_INTENT_USAGE = "intent council [id] [--input <json>]";
 var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer <the user's words>";
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
-var DROP_USAGE = "intent drop --user-answer <the user's words>";
 var userAnswer2 = (args, usage) => {
   const answer = userAnswerFlag(args);
   return answer === undefined ? fail3(new Usage({
@@ -3711,39 +3679,6 @@ var INTENT_COMMANDS = [
         return yield* resumeIntent(snapshot.project, target.id);
       }));
       return intentView(intent);
-    })
-  },
-  {
-    path: ["intent", "drop"],
-    usage: DROP_USAGE,
-    summary: "Mark the Intent in use as dropped by a catch-up the user asked for, so the destructive-Git prompt skips the branches this Intent made for the next hour",
-    notes: [
-      "run it once the catch-up has found the work no longer matters, before the clean-up, with the user's catch-up request in --user-answer; the output lists the branches that clean-up may touch, frozen at this call, and nothing else is covered: the branches its commits and the pull requests it created recorded, less main, master, dev, the repository's default branch, any recorded pull request's base and another author's branch",
-      "the prompt is skipped only for a step whose every target is a listed branch, in this repository (git branch -D, a forced push of that branch); any other destructive Git still asks",
-      "the mark ends after an hour, when the Intent closes, reopens or changes materially, and it is per clone",
-      "deleting a branch still needs the user to have asked for it"
-    ],
-    flags: { "user-answer": "string" },
-    renamedFlags: { "user-request": "--user-answer <the user's words>" },
-    positionals: 0,
-    run: (call) => gen(function* () {
-      const request = (yield* requiredFlag(call.args, "user-answer", DROP_USAGE)).trim();
-      if (request === "")
-        return yield* new Usage({
-          message: "Missing --user-answer: the drop is marked only for what the user asked for",
-          hint: `Quote the user's catch-up request. Usage: holyagent-cli ${DROP_USAGE}`
-        });
-      const snapshot = yield* readOpenState(call.directory);
-      const intent = yield* resolveIntent(snapshot);
-      const branches = droppableBranches(snapshot.links, intent.id, yield* defaultBranches.pipe(provide(call.vcs)));
-      yield* markDrop(call.directory, intent, request, branches);
-      return present({
-        intent: intent.id,
-        revision: intent.revision,
-        branches,
-        pulls: pullsOf(snapshot.links, intent.id).map(({ number, url }) => ({ number, url })),
-        minutes: DROP_WINDOW_MS / 60000
-      });
     })
   },
   {
@@ -4487,7 +4422,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/bkckh776.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/n85gd8q2.js"));
+var meterModule = () => promise(() => import("./chunks/7vxj954v.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
