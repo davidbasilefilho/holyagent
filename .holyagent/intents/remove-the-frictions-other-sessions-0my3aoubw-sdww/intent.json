@@ -12,7 +12,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "NEXT ACTION: implement the five confirmed items on a branch from dev, one pull request into dev, merged once CI is green (the maintainer allowed it).",
+  "status": "NEXT ACTION: merge pull request 533 into dev by squash once CI is green on its head (the maintainer allowed it), then close this Intent. All five items are in it. Left as it is: graphics cards are shown through nvidia-smi only and do not limit the slots; the new rules were not tried in a live session.",
   "ship": "0.5.1",
   "createdAt": "2026-12-25T17:59:23.277Z"
 }
