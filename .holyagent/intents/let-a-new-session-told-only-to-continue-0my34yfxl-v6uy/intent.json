@@ -5,10 +5,12 @@
   "requirements": [
     "The maintainer (2026-12-25), about a prompt that a session wrote for the next one, naming the repository, the branch, the sync command and where to start reading: 'ah e o prompt que ela fez pra mim está errado. devia só ter falado \"continua pela branch de estado\" e a sessão nova tem de se virar e saber o que fazer'",
     "Two sides count: what a session writes when it hands work on, and what a new session does with so short a request. The knowledge of how to start belongs to HolyAgent and to the records, not to the prompt.",
-    "Known: the session that wrote the prompt ran the 0.5.1 root text with skills of dev 42ea9f6de, so R-HAND-ON (#530) and R-PROMPT-LEAN (#514) may not have been in its root text. Check whether the current text already gives the short prompt before adding a rule."
+    "Known: the session that wrote the prompt ran the 0.5.1 root text with skills of dev 42ea9f6de, so R-HAND-ON (#530) and R-PROMPT-LEAN (#514) may not have been in its root text. Check whether the current text already gives the short prompt before adding a rule.",
+    "The maintainer (2026-12-25): 'intents tem que ter resumability, isso não só é um problema de privacidade como também um problema de resumability, porque um contribuidor não vai ter essa mesma pasta kkk'. New records name work by a path inside the repository, or by branch and commit, and the paths in the open Intents are corrected without rewriting history."
   ],
   "revision": 1,
   "state": "Open",
+  "status": "NEXT ACTION: merge PR #532 (branch claude/friendly-allen-3tftxj) into dev by squash once its CI is green; the maintainer allowed that merge. Then close this Intent. In work now.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
