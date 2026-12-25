@@ -10,6 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
+  "status": "WAITS for the maintainer: confirm that their agreement covers the four items proposed for 0.5.1. Next, on their yes: do those four and the destructive suggestions on a branch from dev, one pull request into dev. No source change yet.",
   "ship": "0.5.1",
   "createdAt": "2026-12-25T17:59:23.277Z"
 }
