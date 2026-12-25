@@ -16,7 +16,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Resumed. Pull request 534 now also removes the asking-questions skill; its rules are in the root text. NEXT ACTION: merge 534 into dev by squash once CI is green on its head, then close this Intent. main, the release and publishing wait for the maintainer.",
+  "status": "Done: pull requests 533 and 534 are merged into dev. Not checked: a real graphics card in use, and the new instruction text in a live session.",
   "ship": "0.5.1",
   "createdAt": "2026-12-25T17:59:23.277Z"
 }
