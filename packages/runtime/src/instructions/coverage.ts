@@ -2166,6 +2166,10 @@ const KIMI_BASED = {
  */
 const WRITING_COVERAGE = {
   "R-LEGIBLE": { section: "shared/writing.md", phrase: "readable over clever" },
+  "R-HAND-ON": {
+    section: "shared/records.md",
+    phrase: "State a goal by what makes a thing count",
+  },
   "R-PORTABLE-RECORDS": { section: "shared/records.md", phrase: "may be public" },
   "R-SEARCH": { section: "shared/search.md", phrase: "waits on stdin without one" },
   "R-STATE-TRIGGER": {

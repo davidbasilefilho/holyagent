@@ -8,7 +8,7 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./bpwg6hhw.js";
+} from "./bhr4ndr3.js";
 import"./256sfbhc.js";
 import {
   fillPackageRoot
@@ -242,6 +242,8 @@ var records_default = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
+Write whatever hands work on (a goal, a status, a brief, a message to another agent) so its reader can reach the right result on its own. It holds what the user wants and why, the limits they set, the facts the reader cannot find by itself and what counts as done. State a goal by what makes a thing count, such as "improve every part that affects how fast the game runs while it is played", because a list of the parts you found reads as the only ones to look at. Give what you found or tried as findings so far, for the reader to check and add to, and read the lists of work you take over the same way. A limit the user set stays a limit.
+
 ## Text and consistency
 
 Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text, each message to the user included, is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Before you write documentation, read what a person wrote in the same project, or the user's own messages when there is none, and take its words, tone and length as your model; text an agent wrote is no model. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
@@ -446,6 +448,8 @@ A repository's convention or a skill does not waive a rule that needs the user's
 var records_default2 = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
+
+Write whatever hands work on (a goal, a status, a brief, a message to another agent) so its reader can reach the right result on its own. It holds what the user wants and why, the limits they set, the facts the reader cannot find by itself and what counts as done. State a goal by what makes a thing count, such as "improve every part that affects how fast the game runs while it is played", because a list of the parts you found reads as the only ones to look at. Give what you found or tried as findings so far, for the reader to check and add to, and read the lists of work you take over the same way. A limit the user set stays a limit.
 
 ## Text and consistency
 
@@ -666,6 +670,8 @@ var records_default3 = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
+Write whatever hands work on (a goal, a status, a brief, a message to another agent) so its reader can reach the right result on its own. It holds what the user wants and why, the limits they set, the facts the reader cannot find by itself and what counts as done. State a goal by what makes a thing count, such as "improve every part that affects how fast the game runs while it is played", because a list of the parts you found reads as the only ones to look at. Give what you found or tried as findings so far, for the reader to check and add to, and read the lists of work you take over the same way. A limit the user set stays a limit.
+
 ## Text and consistency
 
 Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text, each message to the user included, is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Before you write documentation, read what a person wrote in the same project, or the user's own messages when there is none, and take its words, tone and length as your model; text an agent wrote is no model. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
@@ -868,6 +874,8 @@ var records_default4 = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
+Write whatever hands work on (a goal, a status, a brief, a message to another agent) so its reader can reach the right result on its own. It holds what the user wants and why, the limits they set, the facts the reader cannot find by itself and what counts as done. State a goal by what makes a thing count, such as "improve every part that affects how fast the game runs while it is played", because a list of the parts you found reads as the only ones to look at. Give what you found or tried as findings so far, for the reader to check and add to, and read the lists of work you take over the same way. A limit the user set stays a limit.
+
 ## Text and consistency
 
 Write each text for its reader. Text meant for agents (a skill, a brief, the output of a command agents run) is written for agents. Every other text, each message to the user included, is written for people, all people: anyone can follow it with only that text in front of them, and nothing in it leaves someone out. An icon, an emoji or a figure is text too: choose one whose usual meaning, to anyone, is what you mean, and use none that says nothing. Give a thing its full name the first time, put first the one point that matters to them, and leave the rest where a reader looks for detail. Before you write documentation, read what a person wrote in the same project, or the user's own messages when there is none, and take its words, tone and length as your model; text an agent wrote is no model. Choose words that can only be read as what is true or what will really happen, such as who takes a pending step and when.
@@ -1069,6 +1077,8 @@ A repository's convention does not waive a rule that needs the user's approval.
 var records_default5 = `## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
+
+Write whatever hands work on (a goal, a status, a brief, a message to another agent) so its reader can reach the right result on its own. It holds what the user wants and why, the limits they set, the facts the reader cannot find by itself and what counts as done. State a goal by what makes a thing count, such as "improve every part that affects how fast the game runs while it is played", because a list of the parts you found reads as the only ones to look at. Give what you found or tried as findings so far, for the reader to check and add to, and read the lists of work you take over the same way. A limit the user set stays a limit.
 
 ## Text and consistency
 
