@@ -295,6 +295,10 @@ export const acceptanceFrom = (
 const section = (heading: string, items: ReadonlyArray<string>): ReadonlyArray<string> =>
   items.length === 0 ? [] : [`${heading}:`, ...items.map((item) => `- ${item}`)]
 
+/** Heads the Intent's requirements in a reviewer's brief. */
+const REQUESTED =
+  "What the user asked for, as recorded (judge the work against it too; report what it asks and the work leaves out, and what the work adds that it does not ask for)"
+
 const PROMPT_LINE = /^Role: \S+ \(\S+\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/
 
 /**
@@ -340,8 +344,10 @@ export interface BriefWorkTree {
  * the evidence labels, each to be supported by its id. With `workTree`, the work tree line follows
  * the objective and the ownership paths are absolute under it, so a specialist whose session starts
  * elsewhere still works in the right checkout. With `methods`, the folder of the host's method
- * references, the line of {@link methodLine} names the ones the role reads. It is the text of the
- * brief file, which the root never reads or re-emits: it sends {@link dispatchPrompt}.
+ * references, the line of {@link methodLine} names the ones the role reads. A reviewer also gets
+ * the Intent's requirements (`requested`), so it judges the request and not only the root's
+ * summary. It is the text of the brief file, which the root never reads or re-emits: it sends
+ * {@link dispatchPrompt}.
  */
 export const renderPrompt = (
   assignment: Assignment,
@@ -349,6 +355,7 @@ export const renderPrompt = (
   goal: ReadonlyArray<GoalCriterion> = [],
   workTree?: BriefWorkTree,
   methods?: string,
+  requested: ReadonlyArray<string> = [],
 ): string =>
   [
     `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
@@ -361,6 +368,7 @@ export const renderPrompt = (
       : [
           `Work tree: ${workTree.root}${workTree.branch === undefined ? "" : ` (branch ${workTree.branch})`}. This is the only place to read, edit and run commands, whatever folder your session starts in. Another checkout of the repository must stay untouched; use absolute paths under this one.`,
         ]),
+    ...(assignment.roleTask.startsWith("Reviewer.") ? section(REQUESTED, requested) : []),
     ...section("Scope", assignment.scope),
     ...section("Constraints", assignment.constraints),
     ...section(
@@ -426,9 +434,10 @@ export const briefText = (
   goal: ReadonlyArray<GoalCriterion> = [],
   workTree?: BriefWorkTree,
   methods?: string,
+  requested: ReadonlyArray<string> = [],
 ): string => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join("\n")
-  const body = `${renderPrompt(assignment, agent, goal, workTree, methods)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
+  const body = `${renderPrompt(assignment, agent, goal, workTree, methods, requested)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
   return host === "pi" && firstPass !== undefined
     ? `${firstPass}\n\n## Assignment\n\n${body}`
     : body

@@ -406,6 +406,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 yield* servedGoal(project, started.assignment),
                 { root: workTree, branch },
                 context.methods,
+                (yield* findIntent(project, started.assignment.intentId)).requirements,
               )
               const path = yield* artifactFile(context, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")

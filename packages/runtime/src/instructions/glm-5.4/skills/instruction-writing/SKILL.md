@@ -23,6 +23,7 @@ The tag after each rule names where it comes from: a Z.ai page (the Coding Plan 
 - Assign the role in the system message. (house)
 - Write the workflow as numbered steps, so each step can be followed and checked. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result. Plan first for complex work. (house; Z.ai best-practice page "plan first"; UH)
 - When you edit instruction text or a skill, judge whether each rule you changed still holds in every case it covered before, because a cleanup easily turns a general rule into one about a single case.
+- Before you write a rule because something went wrong, look for the change to the code, the type or the check that makes the rule unnecessary, and for the existing text that caused the mistake. Write the rule only when neither holds: it works only while someone reads it.
 - Add a constraint when a format, compliance or audience need appears, not ahead of it. (house)
 - Put durable rules in project files and situation-specific rules in a skill that loads when the situation arises, and keep temporary instructions in the brief, so the always-on prompt stays short. (Z.ai best-practice page: temporary instructions in the prompt, long-lived rules in project configuration files)
 - Separate instructions, context and inputs with consistent headings, lists or tags, and put long inputs before the question. (house)

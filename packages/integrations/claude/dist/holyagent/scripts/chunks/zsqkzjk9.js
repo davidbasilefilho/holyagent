@@ -6217,16 +6217,18 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
   });
 };
 var section2 = (heading, items) => items.length === 0 ? [] : [`${heading}:`, ...items.map((item) => `- ${item}`)];
+var REQUESTED = "What the user asked for, as recorded (judge the work against it too; report what it asks and the work leaves out, and what the work adds that it does not ask for)";
 var SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.";
 var HEADLESS_SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it.";
 var CI_RULE_LINE = "Standing rule: run here the checks that answer quickly for your change (type-check, lint, format, the build and the tests of what changed), and show that a fix fails before and passes after. Where the repository has CI, leave the full test suite, and any check that is slow or needs another platform, to CI and report it as left to CI. The user may be working on this machine: run checks one at a time at low priority, and leave to CI one that would load it for long. With no CI, run the full suite only when this Assignment asks for it: the root has it run once per branch. The user's limit or a project instruction on what runs locally outranks this rule.";
-var renderPrompt = (assignment, agent, goal = [], workTree, methods) => [
+var renderPrompt = (assignment, agent, goal = [], workTree, methods, requested = []) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
   `Objective: ${assignment.objective}`,
   ...[methods === undefined ? undefined : methodLine(assignment.roleTask, methods)].filter((line) => line !== undefined),
   ...workTree === undefined ? [] : [
     `Work tree: ${workTree.root}${workTree.branch === undefined ? "" : ` (branch ${workTree.branch})`}. This is the only place to read, edit and run commands, whatever folder your session starts in. Another checkout of the repository must stay untouched; use absolute paths under this one.`
   ],
+  ...assignment.roleTask.startsWith("Reviewer.") ? section2(REQUESTED, requested) : [],
   ...section2("Scope", assignment.scope),
   ...section2("Constraints", assignment.constraints),
   ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join19(workTree.root, path))),
@@ -6249,10 +6251,10 @@ var dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
   `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`
 ].join(`
 `);
-var briefText = (assignment, agent, host, firstPass, goal = [], workTree, methods) => {
+var briefText = (assignment, agent, host, firstPass, goal = [], workTree, methods, requested = []) => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join(`
 `);
-  const body = `${renderPrompt(assignment, agent, goal, workTree, methods)}${resources ? `
+  const body = `${renderPrompt(assignment, agent, goal, workTree, methods, requested)}${resources ? `
 Operational resources (write only here):
 ${resources}` : ""}`;
   return host === "pi" && firstPass !== undefined ? `${firstPass}
@@ -6511,7 +6513,7 @@ var dispatch = (context, input) => gen(function* () {
       const firstPass = context.firstPass?.[assignment.roleTask];
       if (context.host === "pi" && ["Reviewer.code", "Reviewer.security"].includes(assignment.roleTask) && firstPass === undefined)
         return yield* new MissingAsset({ role: assignment.roleTask });
-      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment), { root: workTree, branch }, context.methods);
+      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment), { root: workTree, branch }, context.methods, (yield* findIntent(project, started.assignment.intentId)).requirements);
       const path = yield* artifactFile(context, root, directory, "briefs", id);
       yield* requireCapability(context, "assignment.dispatch");
       yield* commitFile(path, `${brief}
@@ -10558,7 +10560,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./e9kn6x0p.js"));
+var setupCommands = () => promise(() => import("./2hbtq6w6.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

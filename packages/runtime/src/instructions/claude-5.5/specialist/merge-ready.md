@@ -24,7 +24,7 @@ Tests in proportion:
 - A run that executed zero tests is no evidence, even when it exits clean: read the count, and find the command that runs them.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, never wording, counts, call order, a constant or a copy of generated output: such a test fails on every edit and catches no bug.
-- Remove, in the same change, a test the change left without a purpose, and name the test that still catches its failure or say why none has to.
+- Remove, in the same change, a test the change left without a purpose, and name the test that still catches its failure or say why none has to. When a test has no purpose, report what led someone to write it (an instruction, a criterion, a coverage gate), so the cause can be fixed.
 - A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
 - For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
 - Say why an existing test changed in your report, so the PR text can carry it; an unexplained change to an existing test reads as a weakened one. Give the tests you added, changed and removed apart from the existing ones you ran, because a bare total reads as new tests.

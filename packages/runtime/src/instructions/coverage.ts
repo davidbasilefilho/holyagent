@@ -1810,6 +1810,10 @@ const REVISED: Readonly<
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
     },
+    "R-REPEAT": {
+      section: "root/task-list.md",
+      phrase: "When a mistake comes back, a useless test included",
+    },
   },
   "kimi-k3.1": {
     // Shorter than the other families: the default Pi root has little room left in its context.
@@ -1902,6 +1906,10 @@ const REVISED: Readonly<
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
     },
+    "R-REPEAT": {
+      section: "root/task-list.md",
+      phrase: "When a mistake comes back, a useless test included",
+    },
   },
   "gpt-6": {
     "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
@@ -1987,6 +1995,10 @@ const REVISED: Readonly<
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
+    },
+    "R-REPEAT": {
+      section: "root/task-list.md",
+      phrase: "When a mistake comes back, a useless test included",
     },
   },
   "gpt-6.2": {
@@ -2077,6 +2089,10 @@ const REVISED: Readonly<
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
+    },
+    "R-REPEAT": {
+      section: "root/task-list.md",
+      phrase: "When a mistake comes back, a useless test included",
     },
   },
 }
@@ -2283,6 +2299,10 @@ const SKILL_MOVES_SHARED = {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "in every case it covered before",
   },
+  "R-RULE-LAST": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "look for the change to the code, the type or the check",
+  },
   "R-REPORT-READER": {
     section: "root/user-messages.md",
     phrase: "someone who was not watching",
@@ -2337,9 +2357,17 @@ const SKILL_MOVES_SHARED = {
     section: "skills/orchestration/SKILL.md",
     phrase: "names the path of the diff file",
   },
+  "R-REVIEW-REQUEST": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "not only against your summary",
+  },
   "R-REVIEW-INCREMENTAL": {
     section: "skills/orchestration/SKILL.md",
     phrase: "Review incrementally, with no cap on rounds",
+  },
+  "R-REVIEW-GROWTH": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "When the change grows from round to round",
   },
   "R-REVIEW-DEPTH": {
     section: "skills/orchestration/SKILL.md",
@@ -2384,6 +2412,10 @@ const SKILL_MOVES_SHARED = {
   "R-TEST-PRUNE": {
     section: "specialist/merge-ready.md",
     phrase: "a test the change left without a purpose",
+  },
+  "R-TEST-CAUSE": {
+    section: "specialist/merge-ready.md",
+    phrase: "report what led someone to write it",
   },
   "R-ROOT-TESTS": {
     section: "root/assignments.md",
