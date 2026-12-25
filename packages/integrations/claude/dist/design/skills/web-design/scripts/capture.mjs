@@ -86,6 +86,28 @@ const inspect = (phone) => {
   const seen = (element) =>
     element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
     element.closest("[inert], [aria-hidden=true]") === null
+  /** Whether an element draws a box of its own on the page: a fill, a frame or a shadow. */
+  const boxed = (element, box, style) => {
+    if (box.width < 160 || box.height < 40 || (box.left <= 0 && box.right >= innerWidth))
+      return false
+    if (!["static", "relative"].includes(style.position)) return false
+    const own = "input, select, textarea, td, th, svg, svg *, img, video, canvas"
+    if (element.closest(`${own}, [role=menu], [role=listbox], dialog, [role=dialog]`)) return false
+    // A button is a control, and a tall one that holds several parts is a card that acts.
+    const acts = element.closest("button, a, [role=button]")
+    const card = acts === element && box.height >= 56 && element.childElementCount > 1
+    if (acts !== null && !card) return false
+    if (style.boxShadow !== "none") return true
+    const sides = ["Top", "Right", "Bottom", "Left"]
+    if (sides.every((side) => parseFloat(style[`border${side}Width`]) > 0)) return true
+    const clear = "rgba(0, 0, 0, 0)"
+    if (style.backgroundColor === clear) return false
+    let under = element.parentElement
+    while (under && getComputedStyle(under).backgroundColor === clear) under = under.parentElement
+    const ground = under === null ? "rgb(255, 255, 255)" : getComputedStyle(under).backgroundColor
+    return ground !== style.backgroundColor
+  }
+  const boxes = []
   const least = phone ? 44 : 24
   const wide = new Map()
   const under = new Map()
@@ -94,6 +116,7 @@ const inspect = (phone) => {
     // A box of one pixel holds text for screen readers only.
     if (box.width <= 1 || box.height <= 1 || !seen(element)) continue
     const style = getComputedStyle(element)
+    if (boxed(element, box, style)) boxes.push(element)
     const over = element.scrollWidth - element.clientWidth
     // Up to three pixels are a border or a rounded size, which nobody sees.
     if (over > 3 && element.clientWidth > 0 && style.display !== "inline") {
@@ -130,6 +153,14 @@ const inspect = (phone) => {
       const empty = (box.bottom - Math.min(box.bottom, Math.max(box.top, ...ends))) / box.height
       if (empty > 0.4) add(`about the lower ${Math.round(empty * 10) * 10}% is empty`, element)
     }
+  }
+  if (boxes.length >= 4) {
+    const inside = boxes.filter((box) =>
+      boxes.some((other) => other !== box && other.contains(box)),
+    )
+    const nested = inside.length === 0 ? "" : `, ${inside.length} of them inside another`
+    const names = [...new Set(boxes.map(kindOf))].slice(0, 4).join(", ")
+    lines.push(`${boxes.length} boxes hold the content${nested}: ${names}`)
   }
   // An overflow or a cover shows on every box around the one that has it, so only that one counts.
   const innermost = (found) =>

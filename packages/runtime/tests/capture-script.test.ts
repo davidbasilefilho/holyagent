@@ -26,6 +26,7 @@ const PAGE = `<!doctype html><html lang="en"><title>Day</title><style>
   .cut { width: 60px; overflow: hidden; white-space: nowrap }
   section { height: 400px }
   .menu { position: fixed; left: 40px; top: 90px; width: 200px; height: 120px; background: #fff }
+  .card { width: 200px; height: 60px; margin: 0; border: 1px solid #ccc }
   .over { position: fixed; left: 0; top: 0; width: 120px; height: 40px; background: #fff }
 </style><main>
   <h1>Covered title</h1>
@@ -35,6 +36,8 @@ const PAGE = `<!doctype html><html lang="en"><title>Day</title><style>
   <button style="width: 200px; height: 48px">Under a menu</button>
   <input style="width: 200px; height: 48px">
   <section aria-label="Side"><p>Alone at the top</p></section>
+  <div class="card"><p class="card">In a box</p></div><p class="card">Two</p><button class="card"><b>Three</b> <i>3</i></button>
+  <p class="card" style="position: absolute">Placed on a grid</p>
   <div class="over">Message</div>
   <div class="menu"><div role="menu"><button role="menuitem">Edit</button></div></div>
 </main><script>
@@ -84,6 +87,9 @@ describe.skipIf(!browserAvailable)("the capture script of the web design skill",
     expect(only("target 20x20")).toEndWith('button.tick "Tiny" and 1 more')
     expect(only("axe critical label")).toStartWith("week 375, week 1280: ")
     expect(only("% is empty")).toContain("section")
+    expect(only("boxes hold")).toEndWith(
+      "4 boxes hold the content, 1 of them inside another: div.card, p.card, button.card",
+    )
     // The message's cover counts; the open menu covers a button on purpose.
     expect(only("covered by")).toEndWith('covered by div.over "Message": h1 "Covered title"')
     expect(only("not there")).toStartWith("a missing button: ")
