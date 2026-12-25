@@ -10,7 +10,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "status": "Round 21 was the last one and waits for the grades of the maintainer. #517 to #521 and #523 to #528 are merged (the question before destructive Git removed; cards used with a reason, not by default; bare pages reported). No question is asked any more for what stays out of production. Issue #522 stays open for the comparison of one brief before and after the design rules, which was not run. After the grades: fix what they ask, no new round, then the 0.5.1 release pull request into main, which needs the ok of the maintainer.",
+  "status": "Round 21 was the last one and waits for the grades of the maintainer. #517 to #521 and #523 to #529 are merged (the question before destructive Git removed; cards used with a reason, not by default; bare pages reported). No question is asked any more for what stays out of production. Issue #522 stays open for the comparison of one brief before and after the design rules, which was not run. After the grades: fix what they ask, no new round, then the 0.5.1 release pull request into main, which needs the ok of the maintainer.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
