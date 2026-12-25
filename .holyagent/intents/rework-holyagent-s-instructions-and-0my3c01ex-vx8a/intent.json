@@ -10,6 +10,7 @@
   ],
   "revision": 1,
   "state": "Open",
+  "status": "Recorded only, no work started. It waits for 0.5.1 to be released. Open: whether proposal 3 goes into 0.5.1.",
   "ship": "0.5.2",
   "createdAt": "2026-12-25T18:36:05.290Z"
 }
