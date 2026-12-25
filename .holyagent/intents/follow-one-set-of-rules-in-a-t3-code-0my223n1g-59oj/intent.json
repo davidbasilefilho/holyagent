@@ -4,9 +4,10 @@
   "objective": "Follow one set of rules in a T3 Code thread in Claude Code, Codex and agy, and offer T3 Code's settings as a choice",
   "requirements": [
     "The maintainer (2026-12-25), verbatim: 'outra coisa sobre o t3code / tem várias vezes que eu falo pra fazer uma coisa que talvez seria melhor a sessão criar outra thread do t3code pra isso pra separar o trabalho / tem que ser contextual'. Only recorded for now: this work waits for 0.5.1 on main.",
-    "Findings so far on opening another T3 Code thread, reported with that request, to check before building on them: T3 Code's own instructions (packages/provider-core/src/server/orchestrationInstructions.ts in its repository, commit 450315e7) say that t3_thread_launch and create_threads apply only when the user asks for a new thread; PR #511 at edd462f1 has no rule on when to open another thread; in Pi these tools are off."
+    "Findings so far on opening another T3 Code thread, reported with that request, to check before building on them: T3 Code's own instructions (packages/provider-core/src/server/orchestrationInstructions.ts in its repository, commit 450315e7) say that t3_thread_launch and create_threads apply only when the user asks for a new thread; PR #511 at edd462f1 has no rule on when to open another thread; in Pi these tools are off.",
+    "The maintainer (2026-12-25), verbatim, completing the request on other T3 Code threads: 'não sei se funcionaria fora do t3code / mas eu sei que um agente no t3code pode criar outra thread / não necessariamente outro pr, mas provavelmente outro assunto. o agente tem que julgar na hora naturalmente'. It answered a suggestion to separate a request that has its own result (another pull request, another subject) and does not depend on what the thread is doing. So the agent judges it at the moment; another subject is the likely sign and another pull request is not required. Whether it can work outside T3 Code is open."
   ],
-  "revision": 2,
+  "revision": 3,
   "state": "Open",
   "status": "PR #511 (0.5.2, open, not merged; it waits for 0.5.1 on main) is green at 734f1a6. Three runs of agy on a signed-in account passed after the fixes. Not checked: Codex in T3 Code, a pull request from a thread, the interactive screen of agy, macOS and Windows. Next: update the branch once 0.5.1 is out.",
   "ship": "0.5.2",
