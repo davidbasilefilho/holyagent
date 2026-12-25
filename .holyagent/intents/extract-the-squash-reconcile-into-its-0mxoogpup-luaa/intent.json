@@ -15,7 +15,7 @@
   ],
   "revision": 2,
   "state": "Open",
-  "ship": "future",
+  "ship": "0.5.2",
   "goal": {
     "criteria": [
       {
