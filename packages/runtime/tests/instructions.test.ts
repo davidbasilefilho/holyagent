@@ -896,7 +896,7 @@ describe("instruction sources", () => {
     }
   })
 
-  test("have every version-control skill say where the branch name convention is read and settle the fallback names without searching tags or remote refs, and every root point at it", () => {
+  test("have every version-control skill say where the branch name convention is read and give a branch a short name where there is none, and every root point at it", () => {
     for (const family of FAMILIES) {
       const identity = readFamily(family, "root/identity.md")
       // Branch naming lives in the root-internal version-control skill; the root only points at it.
@@ -910,7 +910,7 @@ describe("instruction sources", () => {
       }).toEqual({ family, found: true })
       expect({
         family,
-        found: /(search no|without searching) tags or remote refs/.test(plan),
+        found: plan.includes("use `<type>/<change>`, such as"),
       }).toEqual({ family, found: true })
       expect({ family, found: /ls-remote/.test(`${identity}\n${plan}`) }).toEqual({
         family,
