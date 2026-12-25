@@ -1,0 +1,107 @@
+{
+  "id": "assignment-0my2abbxr-bggi",
+  "intentId": "intent-0my2ab4bq-a8ps",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "test pruner",
+    "kind": "writer",
+    "focus": "the bench tests"
+  },
+  "slug": "prune-the-bench-tests-of-this-repository",
+  "objective": "Prune the bench tests of this repository, so that each test left catches a failure of its own. Judge every test on its own: name the failure that only it catches and why that failure would matter. When you cannot, it goes. Remove a test that pins the wording of a help page, message, instruction, document or screen (unless a program reads that text or a person copies it as a command), that repeats a case another test covers, that checks a constant, a type, a count, a call order, a mock or a copy of generated output, or that reaches into an internal the public entry already proves. Turn near-identical tests of one behavior into one table. Keep what protects against lost or overwritten user files, leaked secrets, unsafe execution, a wrong publication, a race, an operating-system difference or a public command or stored format breaking.",
+  "state": "Ready",
+  "scope": [
+    "Only the test files listed as ownership paths, and a helper or fixture that nothing uses any more after your removals"
+  ],
+  "constraints": [
+    "Mergeability first: a maintainer reads this diff, so remove and merge cleanly and rewrite no test that stays for style",
+    "Change no source file and no test outside your paths: other writers work in this same work tree at the same time",
+    "Write no commit and change no branch",
+    "Add no new test; a table made from existing cases is not new",
+    "Run only the test files you changed, once each when they are done; the full suite, lint and type-check are left to the root",
+    "List the test names of a file first and read bodies where you need them, so a long file is not read twice; where a file is all worth keeping, leave it"
+  ],
+  "criteria": [
+    {
+      "text": "Every test left in the files catches a failure that matters and that no other test catches; every removal was judged on that, not on its length",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "No behavior that protects user files, secrets, execution safety, publication, concurrency, another operating system, a public command or a stored format lost its only test",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The changed files pass and hold no unused import, helper or fixture",
+      "blocking": true,
+      "dimension": "style"
+    },
+    {
+      "text": "Only owned files changed",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "counts: tests before and after per area, with one line per file changed naming what went, and for a removed duplicate the test that still catches its failure",
+    "doubts: tests you kept although you doubt them, and why"
+  ],
+  "ownershipPaths": [
+    "scripts/ablation/arms.test.ts",
+    "scripts/ablation/blind.test.ts",
+    "scripts/ablation/definition.test.ts",
+    "scripts/ablation/main.test.ts",
+    "scripts/ablation/prune.test.ts",
+    "scripts/ablation/register.test.ts",
+    "scripts/ablation/report.test.ts",
+    "scripts/ablation/run.test.ts",
+    "scripts/ablation/size.test.ts",
+    "scripts/benchmark/agreement.test.ts",
+    "scripts/benchmark/assets.test.ts",
+    "scripts/benchmark/briefs.test.ts",
+    "scripts/benchmark/capture.test.ts",
+    "scripts/benchmark/check-a11y.test.ts",
+    "scripts/benchmark/compare.test.ts",
+    "scripts/benchmark/conditions.test.ts",
+    "scripts/benchmark/export.test.ts",
+    "scripts/benchmark/harness.test.ts",
+    "scripts/benchmark/judge-kit.test.ts",
+    "scripts/benchmark/main.test.ts",
+    "scripts/benchmark/metrics.test.ts",
+    "scripts/benchmark/render.test.ts",
+    "scripts/benchmark/report.test.ts",
+    "scripts/benchmark/rubrics/web-v3.test.ts",
+    "scripts/benchmark/rubrics/web-v4.test.ts",
+    "scripts/benchmark/rubrics/web-v5.test.ts",
+    "scripts/benchmark/rubrics/web-v6.test.ts",
+    "scripts/benchmark/rubrics/web-v7.test.ts",
+    "scripts/benchmark/runner.test.ts",
+    "scripts/benchmark/schema.test.ts",
+    "scripts/benchmark/scores.test.ts",
+    "scripts/benchmark/telemetry.test.ts",
+    "scripts/benchmark/token-cost.test.ts",
+    "scripts/benchmark/transcripts.test.ts",
+    "scripts/benchmark/types/desktop/capture.test.ts",
+    "scripts/benchmark/types/desktop/observations.test.ts",
+    "scripts/benchmark/types/desktop/starter-security.test.ts",
+    "scripts/benchmark/types/registry.test.ts",
+    "scripts/benchmark/types/tui/capture.test.ts",
+    "scripts/benchmark/types/tui/frames.test.ts",
+    "scripts/benchmark/types/tui/replay.test.ts",
+    "scripts/benchmark/viewer.test.ts",
+    "scripts/history/aggregate.test.ts",
+    "scripts/history/baseline.test.ts",
+    "scripts/history/candidates.test.ts",
+    "scripts/history/collect.test.ts",
+    "scripts/history/main.test.ts",
+    "scripts/history/render.test.ts",
+    "scripts/history/schema.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-25T01:01:06.735Z"
+}
