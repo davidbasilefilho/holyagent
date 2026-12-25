@@ -4,13 +4,15 @@
   "objective": "Remove the frictions other sessions reported while using HolyAgent, and let the agent suggest a destructive step with its reason and its risk.",
   "requirements": [
     "The maintainer (2026-12-25), verbatim: 'sobre apagar branch própria e essas coisas dá pra sugerir falando o motivo da sugestão e o risco. na verdade isso é pra qualquer coisa destrutiva: sugestões com motivos e riscos'. The agent may suggest it; carrying it out still needs their yes, which these words do not change.",
-    "Proposed for 0.5.1, relayed from another session, the maintainer's agreement not confirmed yet: (1) the pull request text is taken directly, without a file, because the rules send throwaway files outside the project and packages/core/src/vcs/pr.ts takes only files inside it; (2) creating an Assignment reports every input error at once and shows the format of the criteria (packages/core/src/domain/input.ts and the help); (3) a rule for several sessions that share one machine; (4) a quick test before a long run.",
+    "Confirmed by the maintainer (2026-12-25) for dev before 0.5.1, merged into dev once CI is green, main waiting for their yes: (1) the pull request text is taken directly, without a file; (2) creating an Assignment reports every input error at once and shows the format of the criteria; (3) a quick test before a long run; (4) a destructive step is suggested with its reason and risk and done only on their yes; (5) the machine-aware rules count several sessions on one machine, with an informal way to share the load.",
     "Proposed for 0.5.2, same source, not confirmed yet: a place on the machine for notes that cannot go in a public record; an Intent whose status says paused while its work goes on; long rules that come back whole after a compaction; too many notices in a long wait, the long path of the command, and the ban on shell loops where it is not needed. Reported earlier and possibly intended: the state mode does not change once records exist, and changing the criteria clears the baseline.",
-    "Finding to check: the catch-up skill of claude-5.6 says its final report offers no branch deletion, which goes against the first requirement."
+    "Finding to check: the catch-up skill of claude-5.6 says its final report offers no branch deletion, which goes against the first requirement.",
+    "The maintainer on item 5, verbatim: 'eu só tô começando a fazer mais de uma sessão numa máquina agora mesmo kkkkk / tem que contar isso no machine-aware', 'com algum tipo de load-balancing informal pros agentes talvez? o que acha' and 'isso, e isso faz parte do machine-aware', about this proposal: no manager agent; each session sees what the others run and wait for and decides at the moment (when the machine is full, something light or CI instead); what the person is using goes first; memory and the graphics card count; only heavy work queues.",
+    "Reported by a session, not checked: the lease queue has no priority and does not see the graphics card; specialists build outside it; a waiting specialist looks like a working one, and one job held the others for an hour. Also reported, undecided: a material change of an Intent makes Ready Assignments stale and forces them to be made again; dispatching an existing Assignment by id loses its work tree in the brief."
   ],
-  "revision": 1,
+  "revision": 2,
   "state": "Open",
-  "status": "WAITS for the maintainer: confirm that their agreement covers the four items proposed for 0.5.1. Next, on their yes: do those four and the destructive suggestions on a branch from dev, one pull request into dev. No source change yet.",
+  "status": "NEXT ACTION: implement the five confirmed items on a branch from dev, one pull request into dev, merged once CI is green (the maintainer allowed it).",
   "ship": "0.5.1",
   "createdAt": "2026-12-25T17:59:23.277Z"
 }
