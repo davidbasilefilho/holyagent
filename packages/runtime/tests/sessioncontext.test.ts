@@ -132,7 +132,7 @@ describe("the core of the root rules", () => {
     expect(core).toContain("create the conventional branch by the `version-control` skill")
     for (const part of [
       "Name it by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
-      "`release/<version>/<change>`",
+      "`<type>/<change>`",
     ])
       expect({ part, found: core.includes(part) }).toEqual({ part, found: false })
   })

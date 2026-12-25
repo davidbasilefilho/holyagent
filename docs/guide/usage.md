@@ -507,7 +507,7 @@ Codex compacts at [90% of the window](https://github.com/openai/codex/issues/103
 
 Your repository's conventions, branch protection and merge settings come first, because the pull request has to be mergeable. Where they say nothing:
 
-- **Branches** are named by the repository's habit, read from `AGENTS.md`, `CONTRIBUTING` or the remote's branches, else by the change alone, such as `empty-cart`, or `release/<version>/<change>` when the work goes into a release whose version is set. The root does not work on a name a platform assigned, such as `claude/<name>`, because it says nothing about the change.
+- **Branches** are named by the repository's habit, read from `AGENTS.md`, `CONTRIBUTING` or the remote's branches, else `<type>/<change>`, such as `fix/empty-cart`. The root does not work on a name a platform assigned, such as `claude/<name>`, because it says nothing about the change.
 - **Commits** hold one logical change that builds and passes the checks on its own, generated files included, with a Conventional Commit message. That keeps review and bisect readable.
 - **Merges** are squashed, with the pull request title as the message, so the base keeps one commit per pull request.
 

@@ -45,7 +45,7 @@ The target repository's conventions come first: its language, headline format (f
 - In the same step as each push, open the pushed branch's PR ready for review, so nothing stays only local. Each PR's head passes the gates, whether it targets the base or a lower PR in a stack.
 - On a forge other than GitHub, read the options of the forge's own tool before the first push, set the base and the target explicitly, and read the opened change back before sharing it, because a default base can be the wrong branch.
 - Name the work branch by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name. The convention also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it). A base the convention names but the remote lacks is cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking. Pushing commits onto an existing base needs the user's approval.
-- Without a convention for work branches, name the branch by its change alone, such as `empty-cart`, and put the release before it when the work goes into a release whose version is already set: `release/<version>/<change>`, keeping the project's real version string. Settle that from what you already know, without searching tags or remote refs. A name grants no merge, release or deploy authority.
+- Without a convention for work branches, use `<type>/<change>`, such as `fix/empty-cart`. A name grants no merge, release or deploy authority.
 
 ## PR text
 

@@ -14,7 +14,7 @@ bunx --no-install mise run verify
 
 After that, a normal change goes like this:
 
-1. Branch from `dev`, as `<type>/<change>`.
+1. Branch from `dev`, as `release/<version>/<type>/<change>`, or as `<type>/<change>` when the change has no release yet.
 2. While you work, run the tests your change affects: `mise run test:impact -- --base origin/dev`, or `bun test <files>`.
 3. If you changed the sources of a plugin, run `mise run build` and commit what it generates.
 4. **Done means `mise run verify` passes.** It runs every check and the whole test suite, and changes no file.
