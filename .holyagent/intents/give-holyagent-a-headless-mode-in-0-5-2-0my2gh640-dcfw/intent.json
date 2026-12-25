@@ -1,0 +1,17 @@
+{
+  "id": "intent-0my2gh640-dcfw",
+  "slug": "give-holyagent-a-headless-mode-in-0-5-2",
+  "objective": "Give HolyAgent a headless mode in 0.5.2 that installs what it needs and works the same across the supported agents, computer use and browser use included.",
+  "requirements": [],
+  "revision": 1,
+  "state": "Open",
+  "ship": "0.5.2",
+  "goal": {
+    "criteria": [],
+    "issued": 0,
+    "assumptions": [
+      "Which browser tool to use with the credentials of the user on several machines is not decided yet."
+    ]
+  },
+  "createdAt": "2026-12-25T03:53:36.816Z"
+}
