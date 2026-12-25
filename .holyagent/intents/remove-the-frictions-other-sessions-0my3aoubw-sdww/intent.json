@@ -1,0 +1,15 @@
+{
+  "id": "intent-0my3aoubw-sdww",
+  "slug": "remove-the-frictions-other-sessions",
+  "objective": "Remove the frictions other sessions reported while using HolyAgent, and let the agent suggest a destructive step with its reason and its risk.",
+  "requirements": [
+    "The maintainer (2026-12-25), verbatim: 'sobre apagar branch própria e essas coisas dá pra sugerir falando o motivo da sugestão e o risco. na verdade isso é pra qualquer coisa destrutiva: sugestões com motivos e riscos'. The agent may suggest it; carrying it out still needs their yes, which these words do not change.",
+    "Proposed for 0.5.1, relayed from another session, the maintainer's agreement not confirmed yet: (1) the pull request text is taken directly, without a file, because the rules send throwaway files outside the project and packages/core/src/vcs/pr.ts takes only files inside it; (2) creating an Assignment reports every input error at once and shows the format of the criteria (packages/core/src/domain/input.ts and the help); (3) a rule for several sessions that share one machine; (4) a quick test before a long run.",
+    "Proposed for 0.5.2, same source, not confirmed yet: a place on the machine for notes that cannot go in a public record; an Intent whose status says paused while its work goes on; long rules that come back whole after a compaction; too many notices in a long wait, the long path of the command, and the ban on shell loops where it is not needed. Reported earlier and possibly intended: the state mode does not change once records exist, and changing the criteria clears the baseline.",
+    "Finding to check: the catch-up skill of claude-5.6 says its final report offers no branch deletion, which goes against the first requirement."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "0.5.1",
+  "createdAt": "2026-12-25T17:59:23.277Z"
+}
