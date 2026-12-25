@@ -24113,7 +24113,8 @@ var CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
 var CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
 var cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
 var CACHE_TTLS = ["1h", "5m"];
-var DEFAULT_CACHE_TTL = "5m";
+var DEFAULT_CACHE_TTL = "1h";
+var CACHE_TTL_PATH = ["subagentPromptCacheTtl"];
 var COMPACT_WINDOW = 400000;
 var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
 var COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
@@ -24156,7 +24157,7 @@ var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, share
   { path: ["agent"], value: ROOT_AGENT },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   ...choices.historyDays === undefined || shared ? [] : [{ path: [HISTORY_KEY], value: choices.historyDays }],
-  { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
+  { path: CACHE_TTL_PATH, value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
   ...shared ? [] : ROOT_EFFORT_DEFAULTS,
   ...cloud ? cloudPluginDefaults(channel) : [
@@ -24194,11 +24195,12 @@ var RETIRED_WINDOW = {
   path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
   value: 450000
 };
-var ownedPluginEntry = (entry, settings, record) => {
+var writtenBySetup = (entry, settings, record) => {
   const name = entry.path.join(".");
   const current = valueAt2(settings, entry.path);
-  return CLOUD_PLUGIN_PATHS.has(name) && current !== undefined && record.some((item) => item.path.join(".") === name && equals(item.value, current));
+  return current !== undefined && record.some((item) => item.path.join(".") === name && equals(item.value, current));
 };
+var replaceable = (entry, settings, record) => (CLOUD_PLUGIN_PATHS.has(entry.path.join(".")) || entry.path === CACHE_TTL_PATH) && writtenBySetup(entry, settings, record);
 var retireWindow = (existing, record) => {
   const { path, value } = RETIRED_WINDOW;
   const name = path.join(".");
@@ -24235,7 +24237,7 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const compaction = shared || answer === "keep" ? answer : undefined;
   const wanted = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared, options.channel);
   const required = options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted;
-  const defaults = required.map((entry) => ownedPluginEntry(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry);
+  const defaults = required.map((entry) => replaceable(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry);
   const { merged, entries } = applyDefaults(retirement.settings, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added" || entry.status === "replaced").map((entry) => entry.path));
   const added = entries.filter((entry) => entry.status === "added").length;
@@ -24245,9 +24247,12 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
     yield* writeJsonObject(file, merged);
     yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))).map(({ path, value }) => ({ path, value })));
   }
-  if (retirement.forget && !options.dryRun) {
-    yield* removeRecorded(env, file, [RETIRED_WINDOW.path]);
-  }
+  const forgotten = [
+    ...retirement.forget ? [RETIRED_WINDOW.path] : [],
+    ...options.subagentCacheTtl === DEFAULT_CACHE_TTL ? [] : [CACHE_TTL_PATH]
+  ];
+  if (forgotten.length > 0 && !options.dryRun)
+    yield* removeRecorded(env, file, forgotten);
   if (choice !== undefined && !options.dryRun)
     yield* recordGitAnswer(env, file, choice);
   if (compaction !== undefined && !options.dryRun)
@@ -24365,6 +24370,14 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
 var missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false, channel) {
   const existing = yield* readJsonObject(file);
   return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+});
+var outdatedSettings = fn2("outdatedSettings")(function* (env, file) {
+  const settings = yield* readJsonObject(file);
+  const record = yield* readRecorded(env, file);
+  return [{ path: CACHE_TTL_PATH, value: DEFAULT_CACHE_TTL }, ...ROOT_EFFORT_DEFAULTS].flatMap((entry) => {
+    const current = valueAt2(settings, entry.path);
+    return writtenBySetup(entry, settings, record) && !equals(current, entry.value) ? [`${entry.path.join(".")} is still ${show3(current)}, now ${show3(entry.value)}`] : [];
+  });
 });
 var tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined;
 var compactionOverride = fn2("compactionOverride")(function* (file) {
@@ -28592,11 +28605,14 @@ var checkCtx7 = (env, fix = FIX) => gen2(function* () {
 });
 var fixFor2 = (scope, cloud, channel) => scope === "user" ? cloud ? cloudFix(channel) : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
 var checkSettings = (file, scope, cloud, channel) => missingSettingKeys(file, cloud, scope === "project", channel).pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail8("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud, channel)}`)), catchTag2("SetupFailure", (error) => succeed6(fail8("settings", error.message))));
+var checkOutdated = (env, file, scope, cloud, channel) => outdatedSettings(env, file).pipe(map5((outdated) => outdated.length === 0 ? [] : [
+  hint(`settings: ${file} holds values an earlier setup wrote: ${outdated.join("; ")}; ${cloud && scope === "user" ? cloudFix(channel) : `run \`holyagent setup claude${scope === "user" ? "" : ` --scope ${scope}`}\` to update them`}`)
+]), catchTag2("SetupFailure", (error) => succeed6([hint(`settings: older values not checked: ${error.message}`)])));
 var checks = (env, target, channel) => all2([
   checkBun,
   checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX),
   ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]
-]);
+]).pipe(flatMap2((lines) => target === undefined ? succeed6(lines) : checkOutdated(env, target.file, target.scope, inCloudSession(env), channel).pipe(map5((outdated) => [...lines, ...outdated]))));
 var doctor = fn2("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
   const cwd = options.cwd ?? process.cwd();

@@ -103,7 +103,7 @@ const COMPACTION = { autoCompactWindow: 400000, env: { CLAUDE_AUTOCOMPACT_PCT_OV
 const BASE = {
   attribution: { commit: "", pr: "", sessionUrl: false },
   agent: "holyagent:holyagent",
-  subagentPromptCacheTtl: "5m",
+  subagentPromptCacheTtl: "1h",
   modelSettings: {
     "claude-opus-5-6": { effortLevel: "medium" },
     "claude-opus-5-5": { effortLevel: "high" },

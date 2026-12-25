@@ -183,7 +183,7 @@ describe("public setup harnesses", () => {
       expect(applied.code, applied.stdout + applied.stderr).toBe(0)
       const after = await Bun.file(file).text()
       const parsed = JSON.parse(after) as typeof previous & { subagentPromptCacheTtl?: string }
-      expect(parsed).toMatchObject({ ...previous, subagentPromptCacheTtl: "5m" })
+      expect(parsed).toMatchObject({ ...previous, subagentPromptCacheTtl: "1h" })
       const repeat = await packagedCli(args, env)
       expect(repeat.code, repeat.stdout + repeat.stderr).toBe(0)
       expect(repeat.stdout).toContain("no changes")
