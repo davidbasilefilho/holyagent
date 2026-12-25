@@ -1200,7 +1200,7 @@ const CONSOLIDATED = {
 const QUALITY_AXES_COVERAGE = {
   "R-DESIGN-BOXES": {
     section: "design-core/core.md",
-    phrase: "content sits on the page's own surface",
+    phrase: "not the default way to lay out an interface",
   },
   "R-DESIGN-COMPOSITION": {
     section: "design-core/core.md",

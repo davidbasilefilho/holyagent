@@ -64,6 +64,7 @@ Unless the brief asks for it, avoid:
 - a hamburger menu that holds the primary commands of a desktop app
 - hard-coded colors that ignore the system theme and high contrast
 - a mobile layout stretched across a wide window
+- a framed panel around every group, setting or empty view
 
 ## Capture checklist
 

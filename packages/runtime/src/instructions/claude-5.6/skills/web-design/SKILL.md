@@ -68,7 +68,7 @@ Rules for the UI and UX of pages and web apps, judged on what renders: the visua
 The brief's own words win over this list. Unless the brief asks for it, and without filling a choice the brief leaves open with one of these defaults:
 
 - identical icon-card grids and hero metric tiles
-- a card-kit page: look-alike rounded panels, one corner radius whatever an element's rank, the same faint shadow on every panel, and gradients as ornament
+- a card-kit page: nearly every part in a rounded panel, bordered or shadowed, one corner radius whatever an element's rank, the same faint shadow on every panel, and gradients as ornament
 - emoji as icons, gradient text, side-stripe borders, picking out one word or phrase of a headline with italics, bold or another color, and glass as decoration (preference)
 - a newspaper front page (hairline rules, square corners, dense multi-column text) for a subject that is not editorial (preference)
 - default-kit trimmings that show up regardless of subject: pill-shaped buttons, a trailing arrow on links and buttons, monospace captions on small data, off-black fills used in place of true black, labels shaped as a capitalized word, a dash and a fragment, and metadata strung together with dots
