@@ -9,8 +9,8 @@
     "The maintainer (2026-12-25): 'intents tem que ter resumability, isso não só é um problema de privacidade como também um problema de resumability, porque um contribuidor não vai ter essa mesma pasta kkk'. New records name work by a path inside the repository, or by branch and commit, and the paths in the open Intents are corrected without rewriting history."
   ],
   "revision": 1,
-  "state": "Open",
-  "status": "Delivered: PR #532 is squashed into dev (fcbfa5c8a). Nothing left here.",
+  "state": "Closed",
+  "closeReason": "Delivered in PR #532 (fcbfa5c8a on dev). In one trial on a fresh clone, a session given only 'continua pela branch de estado' synced the state, took the 0.5.1 Intent and started without asking about the work. The open Intents name no local folder; three stale Assignments of intent-0mxnbxlrg-5ial keep theirs, with how to plan them again recorded there.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
