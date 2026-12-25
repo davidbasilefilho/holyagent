@@ -45,7 +45,7 @@ The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best pract
 
 - Keep the startup file as small as the project allows. Include only necessary, durable and non-obvious constraints, such as an exact verification command or an invariant with a check. Leave out content that changes or that the agent can discover from the repository, including tree listings, versions, PR status and settings already expressed in code.
 - Keep task-specific detail in documentation or a skill. Point to it with the condition that makes it relevant. Do not require an agent to read unrelated files or explore the whole repository.
-- Use `AGENTS.md` as the canonical file for new projects that need one. Do not generate `CLAUDE.md`, a symlink or a shim. Respect explicit project conventions and keep existing user files unless an authorized edit calls for changing them. If Claude does not load `AGENTS.md`, check its [native project instruction mode and file precedence](https://code.claude.com/docs/en/memory#agentsmd) before suggesting a change.
+- Use `AGENTS.md` as the canonical file for new projects that need one. Do not generate `CLAUDE.md`, `CLAUDE.local.md`, a symlink or a shim: by default Claude Code stops reading `AGENTS.md` once either file exists. A rule meant for the user alone goes in a file of `.claude/rules/`, which loads beside `AGENTS.md`, hidden through `.git/info/exclude`. Respect explicit project conventions and keep existing user files unless an authorized edit calls for changing them. If Claude does not load `AGENTS.md`, check its [native project instruction mode and file precedence](https://code.claude.com/docs/en/memory#agentsmd) before suggesting a change.
 
 ## Tools and data
 
