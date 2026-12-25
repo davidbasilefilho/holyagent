@@ -1,8 +1,10 @@
 ## Version control
 
-Version control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.
+Version control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body <text>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.
 
-Destructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).
+Destructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for or said yes to. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).
+
+A destructive step the user did not ask for (deleting a branch, dropping a stash, discarding files, closing old work, ending a process) can be suggested when it would help them, and runs only on their yes to that step. Suggest it through the host's native question tool, once the requested work is done unless the work needs it, and say what would go, why it helps and the risk: what would be lost and whether it can be brought back, checked and not assumed. Put steps of the same kind in one question that names each item, do not ask again after a no, and suggest nothing that has no concrete gain.
 
 Load the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.
 
@@ -20,7 +22,7 @@ After every relevant push, follow delivery through verification without waiting 
 
 ### Branch deletion
 
-Delete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as a question option, or list kept branches as remaining work or cleanup in a report.
+Delete a branch, local or remote, merged or not, only when the user asks or says yes to your suggestion. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not list kept branches as remaining work.
 
 ### Keep records current
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { getPriority, tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { decode } from "@toon-format/toon"
@@ -169,6 +169,22 @@ describe("lease run", () => {
     expect(result.stdout).toBe("ran\n")
   })
 
+  test("tells others what runs, and runs it below the priority of the user's own programs", async () => {
+    const script = [
+      'const { getPriority } = require("node:os")',
+      "await Bun.sleep(50)",
+      `const status = Bun.spawnSync([process.execPath, ${JSON.stringify(BUNDLE)}, "lease", "status"])`,
+      "console.log(getPriority(), status.stdout.toString())",
+    ].join(";")
+    const own = getPriority()
+    const usual = String((await agent(bun(script))).stdout)
+    expect(Number.parseInt(usual, 10)).toBe(Math.max(own, 10))
+    expect(usual).toContain("getPriority")
+    expect(usual).toContain(base)
+    const urgent = String((await agent(["--first", ...bun(script)])).stdout)
+    expect(Number.parseInt(urgent, 10)).toBe(own)
+  })
+
   test("needs a command, and documents itself", async () => {
     const missing = await lease([])
     expect(missing.code).toBe(2)
@@ -180,7 +196,7 @@ describe("lease run", () => {
         stdin: Effect.fail(new StdinMissing({ reason: "none" })),
       }),
     )
-    expect(help.stdout).toContain("lease run <command>")
+    expect(help.stdout).toContain("lease run [--first] <command>")
     expect(help.stdout).toContain("exit code")
   })
 })
@@ -254,7 +270,7 @@ describe("lease run when a signal ends it", () => {
   test("SIGTERM stops the command's whole process group, releases the lease and exits 143", async () => {
     const { cli, grandchild, lease } = await started()
     expect(alive(grandchild)).toBe(true)
-    expect(await readFile(lease, "utf8")).toBe(`${cli.pid}\n`)
+    expect(await readFile(lease, "utf8")).toStartWith(`${cli.pid}\n`)
     cli.kill("SIGTERM")
     expect(await cli.exited).toBe(143)
     expect(await readdir(leases)).toEqual([])

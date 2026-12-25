@@ -239,7 +239,9 @@ describe("assignment update: refused combinations", () => {
   })
 
   test("malformed items are refused where they are typed", () => {
-    expect(input("assignment-a", "--add-criterion=works").message).toContain("blocking:dimension")
+    expect(input("assignment-a", "--add-criterion=works").message).toContain(
+      "<blocking|advisory>:<dimension>:<text>",
+    )
     expect(input("assignment-a", "--remove-scope-at=zero").message).toContain(
       "position counted from 1",
     )

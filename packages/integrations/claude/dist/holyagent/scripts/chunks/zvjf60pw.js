@@ -16,7 +16,7 @@ import {
   toolPathExclusions,
   EMPTY_BUNFIG,
   Shell
-} from "./xr7k00xh.js";
+} from "./w7d568zd.js";
 import {
   StateIo,
   CorruptRecord,
@@ -171,7 +171,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./vj543jfn.js";
+} from "./2fn3cdhp.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -199,14 +199,14 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   enabledPiProviders
-} from "./42qrea2a.js";
+} from "./q50j22vh.js";
 import {
   isBun,
   parseToml,
   fileExists2,
   spawnProcess,
   mainScript
-} from "./s622grdw.js";
+} from "./k5yc2nt7.js";
 import {
   Usage
 } from "./qyz0xxhf.js";
@@ -220,7 +220,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./ahfjzx5q.js";
+} from "./nhcvvgsx.js";
 import {
   SetupFailure,
   errorMessage
@@ -229,7 +229,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./p491z7qy.js";
+} from "./pv1hbt1k.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -268,7 +268,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./w22dzerg.js";
+} from "./a9h90ghe.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -446,13 +446,13 @@ var Goal = Struct({
     return "a goal criterion id is within the ids issued";
   return;
 }));
-var CriterionInput2 = Struct({
+var CriterionInput = Struct({
   text: Text,
   kind: optionalKey(CriterionKind),
   threshold: optionalKey(Text)
 });
 var AdditionInput = Struct({
-  ...CriterionInput2.fields,
+  ...CriterionInput.fields,
   why: optionalKey(AdditionWhy)
 });
 var CriterionEdit = Struct({
@@ -462,7 +462,7 @@ var CriterionEdit = Struct({
   threshold: optionalKey(Text)
 });
 var GoalDraftFields = {
-  criteria: optionalKey(ArraySchema(CriterionInput2)),
+  criteria: optionalKey(ArraySchema(CriterionInput)),
   additions: optionalKey(ArraySchema(AdditionInput)),
   assumptions: optionalKey(TextList)
 };
@@ -925,9 +925,11 @@ var Criterion = Struct({
   blocking: Boolean2,
   dimension: Dimension
 });
-var CriterionInput = Struct({
+var CriterionInput2 = Struct({
   ...Criterion.fields,
   dimension: caseInsensitive(Dimension, "Dimension")
+}).annotate({
+  message: `Expected a criterion: {"text": "<what must hold>", "blocking": true, "dimension": "behavior"} (dimensions: ${Dimension.literals.join(", ")})`
 });
 var Acceptance = Struct({
   revision: Revision,
@@ -969,7 +971,7 @@ var AssignmentDraft = Struct({
   objective: Text,
   scope: TextList.pipe(withDecodingDefaultKey(succeed3([]))),
   constraints: TextList.pipe(withDecodingDefaultKey(succeed3([]))),
-  criteria: NonEmptyArray(CriterionInput),
+  criteria: NonEmptyArray(CriterionInput2),
   evidence: TextList.pipe(withDecodingDefaultKey(succeed3([]))),
   ownershipPaths: TextList.pipe(withDecodingDefaultKey(succeed3([]))),
   operationalResources: optionalKey(ArraySchema(OperationalResource)),
@@ -1042,19 +1044,20 @@ var relatedIds = (assignment) => [
 ];
 var Creation = Struct({ id: AssignmentId, now: Timestamp });
 var requireCoherent = (project, intentId, heldGoal, shape) => gen(function* () {
+  const problems = [];
   if (isWriter(shape.roleTask) && shape.ownershipPaths.length === 0 && !shape.operationalResources?.length)
-    return yield* new MissingOwnership({ roleTask: shape.roleTask });
+    problems.push(new MissingOwnership({ roleTask: shape.roleTask }));
   for (const path of shape.ownershipPaths) {
     const reason = ownershipProblem(path);
     if (reason !== undefined)
-      return yield* new InvalidPath({ path, reason });
+      problems.push(new InvalidPath({ path, reason }));
   }
   for (const resource of shape.operationalResources ?? []) {
     if (!isAbsolute(resource.target))
-      return yield* new InvalidPath({
+      problems.push(new InvalidPath({
         path: resource.target,
         reason: "operational target must be absolute"
-      });
+      }));
   }
   for (const [what, labels] of [
     ["criterion", shape.criteria.map((criterion) => criterion.text)],
@@ -1062,19 +1065,23 @@ var requireCoherent = (project, intentId, heldGoal, shape) => gen(function* () {
   ]) {
     const repeated = labels.find((label, index) => labels.indexOf(label) !== index);
     if (repeated !== undefined)
-      return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` });
+      problems.push(new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` }));
   }
   const served = shape.serves ?? [];
   const repeatedServed = served.find((id, index) => served.indexOf(id) !== index);
   if (repeatedServed !== undefined)
-    return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` });
+    problems.push(new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` }));
   const missing = served.filter((id) => !heldGoal.includes(id));
   if (missing.length > 0)
-    return yield* new UnknownCriterion({ intentId, ids: missing, known: heldGoal });
+    problems.push(new UnknownCriterion({ intentId, ids: missing, known: heldGoal }));
   const siblings = new Set(project.assignments.filter((row) => row.intentId === intentId).map((row) => row.id));
   const unknown = relatedIds(shape).find((id) => !siblings.has(id));
   if (unknown !== undefined)
-    return yield* new UnknownRecord({ kind: "assignment", id: unknown });
+    problems.push(new UnknownRecord({ kind: "assignment", id: unknown }));
+  const [first, ...rest] = problems;
+  if (first === undefined)
+    return;
+  return yield* rest.length === 0 ? first : new InvalidDraft({ message: problems.map((problem) => problem.message).join("; ") });
 });
 var goalIds = (intent) => intent.goal?.criteria.map((criterion) => criterion.id) ?? [];
 var createAssignment = (project, rawDraft, rawCreation) => gen(function* () {
@@ -1130,7 +1137,7 @@ var AssignmentUpdate = Struct({
   role: optionalKey(Text),
   scope: optionalKey(listEdit(Text)),
   constraints: optionalKey(listEdit(Text)),
-  criteria: optionalKey(listEdit(CriterionInput)),
+  criteria: optionalKey(listEdit(CriterionInput2)),
   evidence: optionalKey(listEdit(Text)),
   ownershipPaths: optionalKey(listEdit(Text)),
   operationalResources: optionalKey(listEdit(OperationalResource)),
@@ -1729,7 +1736,7 @@ import {
   utimes,
   writeFile
 } from "fs/promises";
-import { availableParallelism, cpus, freemem, loadavg } from "os";
+import { availableParallelism, cpus, freemem, getPriority, loadavg, setPriority } from "os";
 import { basename, dirname, join } from "path";
 class LeaseIo extends TaggedError("LeaseIo") {
   get message() {
@@ -1740,6 +1747,7 @@ var HEARTBEAT_MS = 5000;
 var STALE_MS = 30000;
 var FALLBACK_MS = 1e4;
 var FILE = /^heavy-\d+\.lease$/;
+var WAITING = /^waiting-\d+-\d+\.wait$/;
 var io2 = (path, run) => tryPromise({ try: run, catch: (cause) => new LeaseIo({ path, cause }) });
 var alive = (pid) => {
   if (pid === process.pid)
@@ -1761,7 +1769,40 @@ var holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
 }).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3("free")));
 var isLiveLease = (path) => FILE.test(basename(path)) ? holder(path).pipe(map3((state) => state === "live"), orElseSucceed(() => false)) : succeed3(false);
 var leaseDirectory = (env, temp) => join(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`);
-var liveLeases = (directory) => io2(directory, () => readdir(directory)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])), flatMap((names) => forEach(names.filter((name) => FILE.test(name)), (name) => holder(join(directory, name)))), map3((states) => states.filter((state) => state === "live").length));
+var liveFiles = (directory, pattern) => io2(directory, () => readdir(directory)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])), flatMap((names) => filter(names.filter((name) => pattern.test(name)), (name) => holder(join(directory, name)).pipe(map3((state) => state === "live")))));
+var liveLeases = (directory) => liveFiles(directory, FILE).pipe(map3((names) => names.length));
+var HeavyJob = Struct({
+  command: String2,
+  folder: String2,
+  since: Finite,
+  first: Boolean2
+});
+var decodeJob = decodeUnknownOption(fromJsonString(HeavyJob), {
+  onExcessProperty: "error"
+});
+var liveJobs = (directory, pattern) => liveFiles(directory, pattern).pipe(flatMap((names) => forEach(names, (name) => io2(join(directory, name), () => readFile(join(directory, name), "utf8")).pipe(orElseSucceed(() => ""), map3((text) => ({
+  name,
+  job: getOrUndefined(decodeJob(text.slice(text.indexOf(`
+`) + 1)))
+}))))));
+var goesBefore = (a, b) => a.job.first === b.job.first ? a.job.since === b.job.since ? a.name < b.name : a.job.since < b.job.since : a.job.first;
+var queue = (directory) => liveJobs(directory, WAITING).pipe(map3((rows) => rows.flatMap(({ name, job }) => job === undefined ? [] : [{ name, job }]).toSorted((a, b) => goesBefore(a, b) ? -1 : 1)));
+var heavyWork = (directory) => all({
+  running: liveJobs(directory, FILE).pipe(map3((rows) => rows.map(({ job }) => job))),
+  waiting: queue(directory).pipe(map3((rows) => rows.map(({ job }) => job)))
+});
+var parseGraphicsCards = (output) => output.split(`
+`).flatMap((line) => {
+  const [busyPercent, memoryTotalMiB, memoryUsedMiB, ...name] = line.split(",").map((part) => part.trim()).toReversed();
+  const card = {
+    name: name.toReversed().join(", "),
+    memoryUsedMiB: Number(memoryUsedMiB || Number.NaN),
+    memoryTotalMiB: Number(memoryTotalMiB || Number.NaN),
+    busyPercent: Number(busyPercent || Number.NaN)
+  };
+  return card.name !== "" && [card.memoryUsedMiB, card.memoryTotalMiB, card.busyPercent].every(Number.isFinite) ? [card] : [];
+});
+var graphicsCards = (env) => spawn("nvidia-smi", ["--query-gpu=name,memory.used,memory.total,utilization.gpu", "--format=csv,noheader,nounits"], { cwd: "/", env }).pipe(map3(({ code, stdout }) => code === 0 ? parseGraphicsCards(new TextDecoder().decode(stdout)) : undefined), timeoutOption("5 seconds"), map3(getOrUndefined), catchDefect(() => succeed3(undefined)));
 var systemCpuTimes = () => {
   try {
     let idle = 0;
@@ -1805,11 +1846,11 @@ var readMachine = (directory, options = {}) => gen(function* () {
 });
 var drafts = 0;
 var draftOf = (path) => join(dirname(path), `.${basename(path)}.${process.pid}.${drafts += 1}.draft`);
-var DRAFT = /^\.heavy-\d+\.lease(?:\.cleanup)?\.(\d+)\.\d+\.draft$/;
-var created = (path) => {
+var DRAFT = /^\.(?:heavy-\d+\.lease(?:\.cleanup)?|waiting-\d+-\d+\.wait)\.(\d+)\.\d+\.draft$/;
+var created = (path, job) => {
   const draft = draftOf(path);
   return io2(path, () => writeFile(draft, `${process.pid}
-`).then(() => link(draft, path).then(() => unlink(draft).then(() => true), (error) => unlink(draft).then(() => Promise.reject(error))))).pipe(catchIf((error) => hasCode(error.cause, "EEXIST"), () => succeed3(false)));
+${job === undefined ? "" : JSON.stringify(job)}`).then(() => link(draft, path).then(() => unlink(draft).then(() => true), (error) => unlink(draft).then(() => Promise.reject(error))))).pipe(catchIf((error) => hasCode(error.cause, "EEXIST"), () => succeed3(false)));
 };
 var unlinked = (path) => io2(path, () => unlink(path)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => void_));
 var lockCleanup = (lock) => gen(function* () {
@@ -1825,18 +1866,18 @@ var lockCleanup = (lock) => gen(function* () {
     yield* unlinked(aside);
   return yield* created(lock);
 });
-var takeOver = (path) => {
+var takeOver = (path, job) => {
   const lock = `${path}.cleanup`;
-  return acquireUseRelease(lockCleanup(lock), (locked) => locked ? holder(path).pipe(flatMap((state) => state === "live" ? succeed3(false) : (state === "stale" ? unlinked(path) : void_).pipe(andThen(created(path))))) : succeed3(false), (locked) => locked ? ignore(unlinked(lock)) : void_);
+  return acquireUseRelease(lockCleanup(lock), (locked) => locked ? holder(path).pipe(flatMap((state) => state === "live" ? succeed3(false) : (state === "stale" ? unlinked(path) : void_).pipe(andThen(created(path, job))))) : succeed3(false), (locked) => locked ? ignore(unlinked(lock)) : void_);
 };
-var tryAcquire = (directory, slots) => gen(function* () {
+var tryAcquire = (directory, slots, job) => gen(function* () {
   for (let slot = 0;slot < slots; slot++) {
     const path = join(directory, `heavy-${slot}.lease`);
-    if (yield* created(path))
+    if (yield* created(path, job))
       return { slot, path };
     if ((yield* holder(path)) === "live")
       continue;
-    if (yield* takeOver(path))
+    if (yield* takeOver(path, job))
       return { slot, path };
   }
   return;
@@ -1876,25 +1917,47 @@ var openWatch = (directory) => sync3(() => {
     close: sync3(() => watcher?.close())
   };
 });
+var MINUTE_MS = 60000;
+var minutesSince = (since) => Math.max(0, Math.floor((Date.now() - since) / MINUTE_MS));
+var waits = 0;
 var acquireLease = (directory, options = {}) => gen(function* () {
   yield* io2(directory, () => mkdir(directory, { recursive: true, mode: 448 }));
   const watching = yield* openWatch(directory);
-  return yield* gen(function* () {
+  const described = (since) => ({
+    command: options.job?.command ?? "",
+    folder: options.job?.folder ?? "",
+    since,
+    first: options.first === true
+  });
+  const place = {
+    name: `waiting-${process.pid}-${waits += 1}.wait`,
+    job: described(Date.now())
+  };
+  const placeFile = join(directory, place.name);
+  const attempts = gen(function* () {
     let announced = false;
     while (true) {
       const reading = yield* readMachine(directory, { sampleMs: 0 });
       const slots = (options.slots ?? heavySlots)(reading);
-      const lease = yield* tryAcquire(directory, slots);
+      const ahead = (yield* queue(directory)).filter((row) => goesBefore(row, place)).length;
+      const lease = ahead > 0 ? undefined : yield* tryAcquire(directory, slots, options.job === undefined ? undefined : described(Date.now()));
       if (lease !== undefined)
         return lease;
       if (!announced) {
         announced = true;
-        const inUse = yield* liveLeases(directory).pipe(orElseSucceed(() => reading.heavyChecks));
-        yield* (options.onWait ?? (() => void_))(`waiting for a heavy-check slot: ${inUse} of ${slots} in use on ${reading.cores} cores`);
+        yield* created(placeFile, place.job);
+        const running = yield* heavyWork(directory).pipe(map3((work) => work.running), orElseSucceed(() => []));
+        const holders = running.flatMap((job) => job === undefined ? [] : [`${job.command} (${basename(job.folder)}, ${minutesSince(job.since)} min)`]);
+        yield* (options.onWait ?? (() => void_))([
+          `waiting for a heavy-check slot: ${running.length} of ${slots} in use on ${reading.cores} cores`,
+          ...holders.length === 0 ? [] : [`running: ${holders.join(", ")}`],
+          ...ahead === 0 ? [] : [`${ahead} ahead in line`]
+        ].join("; "));
       }
       yield* watching.wait;
     }
-  }).pipe(ensuring(watching.close));
+  });
+  return yield* attempts.pipe(raceFirst(heartbeat(placeFile)), ensuring(ignore(unlinked(placeFile))), ensuring(watching.close));
 });
 var releaseLease = (lease) => io2(lease.path, async () => {
   if (Number.parseInt(await readFile(lease.path, "utf8"), 10) === process.pid)
@@ -1905,7 +1968,7 @@ var releaseOwnLeasesSync = (directory) => {
   try {
     names = readdirSync(directory);
   } catch {}
-  for (const name of names.filter((name) => FILE.test(name))) {
+  for (const name of names.filter((name) => FILE.test(name) || WAITING.test(name))) {
     const path = join(directory, name);
     try {
       if (Number.parseInt(readFileSync(path, "utf8"), 10) === process.pid)
@@ -1927,8 +1990,14 @@ var signalGroup = (pid, signal) => {
     } catch {}
   }
 };
-var heartbeat = (lease) => forever(sleep(HEARTBEAT_MS).pipe(andThen(io2(lease.path, () => utimes(lease.path, new Date, new Date))), ignore));
-var withLease = (directory, use, options) => acquireUseRelease(acquireLease(directory, options), (lease) => use(lease).pipe(raceFirst(heartbeat(lease))), releaseLease);
+var giveWay = (pid) => {
+  try {
+    if (getPriority(pid) < 10)
+      setPriority(pid, 10);
+  } catch {}
+};
+var heartbeat = (path) => forever(sleep(HEARTBEAT_MS).pipe(andThen(io2(path, () => utimes(path, new Date, new Date))), ignore));
+var withLease = (directory, use, options) => acquireUseRelease(acquireLease(directory, options), (lease) => use(lease).pipe(raceFirst(heartbeat(lease.path))), releaseLease);
 
 import { createHash as createHash5 } from "crypto";
 import {
@@ -7315,7 +7384,7 @@ var hasGitSegment = (path) => path.split(/[\\/]/).some((segment) => segment.toLo
 var readBodyFile = (root, file) => {
   const refuse = (why) => new Usage({
     message: `--body-file ${file} ${why}`,
-    hint: "Write the body to a small, unignored file inside the project and name it relative to the project root."
+    hint: "Pass the text itself with --body, or name a small, unignored file inside the project, relative to its root."
   });
   return gen(function* () {
     const fs = yield* fileSystem;
@@ -7368,9 +7437,9 @@ var pullRequest = (request) => gen(function* () {
 `))
     return yield* new Usage({
       message: "The title must be one line",
-      hint: "Put the detail in --body-file."
+      hint: "Put the detail in --body."
     });
-  const text = request.bodyFile === undefined ? undefined : yield* readBodyFile(request.root, request.bodyFile);
+  const text = request.body ?? (request.bodyFile === undefined ? undefined : yield* readBodyFile(request.root, request.bodyFile));
   const body = text === undefined ? undefined : yield* checkedText(text, request.allowWords);
   const fields = {
     ...title === undefined ? {} : { title },
@@ -7416,6 +7485,7 @@ var schemas3 = {
   pr: Struct({
     base: optional(String2),
     title: optional(String2),
+    body: optional(String2),
     bodyFile: optional(String2),
     update: optional(Int)
   })
@@ -7467,6 +7537,11 @@ var pr = (context, root, state, input) => gen(function* () {
     return yield* new Usage({ message: "Missing --base", hint: `Usage: holyagent ${usage}` });
   if (request.update === undefined && request.title === undefined)
     return yield* new Usage({ message: "Missing --title", hint: `Usage: holyagent ${usage}` });
+  if (request.body !== undefined && request.bodyFile !== undefined)
+    return yield* new Usage({
+      message: "--body and --body-file both give the body",
+      hint: `Usage: holyagent ${usage}`
+    });
   const settings = yield* readSettings([stateDirectory(root)], context.env);
   yield* requireCapability(context, "vcs.pr");
   return yield* pullRequest({
@@ -7474,6 +7549,7 @@ var pr = (context, root, state, input) => gen(function* () {
     root,
     base: request.base,
     title: request.title,
+    body: request.body,
     bodyFile: request.bodyFile,
     update: request.update,
     allowWords: settings.allowWords ?? []
@@ -10149,11 +10225,11 @@ var describeFailure = (error, words = CLAUDE_WORDS) => {
 };
 
 var INPUT_FLAG = "input";
-var readFlags = (args, spec, usage, renamed = {}) => gen(function* () {
-  const hint = `Usage: holyagent ${usage}`;
+var scanFlags = (args, spec, renamed = {}) => {
   const positionals = [];
   const values = {};
   const switches = new Set;
+  const problems = [];
   const lookup = (flag) => Object.entries(spec).find(([name, shape]) => flag.startsWith("--") ? flag.slice(2) === name : shape.short !== undefined && flag === `-${shape.short}`);
   for (let index = 0;index < args.length; index += 1) {
     const arg = args[index] ?? "";
@@ -10167,33 +10243,39 @@ var readFlags = (args, spec, usage, renamed = {}) => gen(function* () {
     }
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1;
     const flag = equals === -1 ? arg : arg.slice(0, equals);
+    const next = args[index + 1];
     const found = lookup(flag);
     if (found === undefined) {
       const now = renamed[flag.slice(2)];
-      return yield* new Usage({
-        message: now === undefined ? `Unknown flag ${flag}` : `${flag} is now ${now}`,
-        hint
-      });
+      problems.push(now === undefined ? `Unknown flag ${flag}` : `${flag} is now ${now}`);
+      if (equals === -1 && next !== undefined && !next.startsWith("-"))
+        index += 1;
+      continue;
     }
     const [name, shape] = found;
     if (shape.kind === "switch") {
-      if (equals !== -1)
-        return yield* new Usage({ message: `Flag ${flag} takes no value`, hint });
-      switches.add(name);
+      if (equals === -1)
+        switches.add(name);
+      else
+        problems.push(`Flag ${flag} takes no value`);
       continue;
     }
-    const next = args[index + 1];
     const value = equals === -1 ? next?.startsWith("--") ? undefined : next : arg.slice(equals + 1);
     if (equals === -1 && value !== undefined)
       index += 1;
     if (value === undefined)
-      return yield* new Usage({ message: `Flag ${flag} needs a value`, hint });
-    if (shape.kind === "one" && values[name] !== undefined)
-      return yield* new Usage({ message: `Flag ${flag} was given twice`, hint });
-    (values[name] ??= []).push(value);
+      problems.push(`Flag ${flag} needs a value`);
+    else if (shape.kind === "one" && values[name] !== undefined)
+      problems.push(`Flag ${flag} was given twice`);
+    else
+      (values[name] ??= []).push(value);
   }
-  return { positionals, values, switches };
-});
+  return { positionals, values, switches, problems };
+};
+var readFlags = (args, spec, usage, renamed = {}) => {
+  const { problems, ...read } = scanFlags(args, spec, renamed);
+  return problems.length === 0 ? succeed3(read) : fail3(new Usage({ message: problems.join("; "), hint: `Usage: holyagent ${usage}` }));
+};
 var parseArgs = (args, spec, usage, shortFlags = {}, renamed = {}) => readFlags(args, Object.fromEntries(Object.entries(spec).map(([name, kind]) => [
   name,
   {
@@ -10320,7 +10402,7 @@ var copyName = ({ folder, version }) => version === undefined || version === fol
 
 import { join as join31 } from "path";
 
-var loadSettings = () => promise(() => import("./jshg9h9n.js"));
+var loadSettings = () => promise(() => import("./5149npsh.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10576,7 +10658,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./8d7mydqz.js"));
+var setupCommands = () => promise(() => import("./yg1aqemw.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10845,4 +10927,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`
 }))));
 
-export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, withAnswers, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, readState, updateState, decode, withState, resolveIntent, memberLaunch, renderPrompt, schemas, create, update, dispatch, start, record, close, accept, show, launchPending, list, reports, schemas2, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, claudeRootOf, methodsFolder, WithTrailer, Bare, Verbatim, Presented, Streamed, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavySlots, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, raiseTier, isLiveLease, leaseDirectory, heavyWork, graphicsCards, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, readState, updateState, decode, withState, resolveIntent, memberLaunch, renderPrompt, schemas, create, update, dispatch, start, record, close, accept, show, launchPending, list, reports, schemas2, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, claudeRootOf, methodsFolder, WithTrailer, Bare, Verbatim, Presented, Streamed, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

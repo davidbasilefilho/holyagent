@@ -8,7 +8,7 @@ import {
   homeDirectory,
   findCommand,
   Shell
-} from "./chunks/xr7k00xh.js";
+} from "./chunks/w7d568zd.js";
 import"./chunks/y72j2gte.js";
 import {
   StateIo,
@@ -37,6 +37,7 @@ import {
   compareShip,
   UnknownRecord,
   InvalidDraft,
+  problemsOf,
   decodeInput,
   Text,
   Revision,
@@ -48,7 +49,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/vj543jfn.js";
+} from "./chunks/2fn3cdhp.js";
 import"./chunks/256sfbhc.js";
 import"./chunks/qyx90ddz.js";
 import {
@@ -67,12 +68,13 @@ import {
   UNKNOWN,
   sumUsage,
   usageView,
-  CriterionInput,
+  Dimension,
   AssignmentState,
   roleOfAssignment,
   launchOfAssignment,
   runnerOf,
   IMMUTABLE_ASSIGNMENT_FIELDS,
+  heavySlots,
   DEFAULT_CONFIG,
   AGENT_HOSTS,
   CLAUDE_WORDS,
@@ -80,8 +82,13 @@ import {
   raiseTier,
   isLiveLease,
   leaseDirectory,
+  heavyWork,
+  graphicsCards,
+  readMachine,
+  minutesSince,
   releaseOwnLeasesSync,
   signalGroup,
+  giveWay,
   withLease,
   withAnswers,
   WorkTree,
@@ -152,6 +159,7 @@ import {
   plainText,
   describeFailure,
   INPUT_FLAG,
+  scanFlags,
   readFlags,
   parseArgs,
   stringFlag,
@@ -172,7 +180,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/sjrex1wd.js";
+} from "./chunks/zvjf60pw.js";
 import {
   pathProblem,
   toPosix
@@ -180,7 +188,7 @@ import {
 import {
   inCloudSession,
   providerEnv
-} from "./chunks/42qrea2a.js";
+} from "./chunks/q50j22vh.js";
 import {
   isSemver,
   readJson2,
@@ -188,7 +196,7 @@ import {
   readStdin,
   spawnProcess,
   mainScript
-} from "./chunks/s622grdw.js";
+} from "./chunks/k5yc2nt7.js";
 import {
   Usage
 } from "./chunks/qyz0xxhf.js";
@@ -203,20 +211,20 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/ahfjzx5q.js";
+} from "./chunks/nhcvvgsx.js";
 import"./chunks/efj2xzqa.js";
-import"./chunks/p491z7qy.js";
+import"./chunks/pv1hbt1k.js";
 import {
   detectForm
-} from "./chunks/w22dzerg.js";
+} from "./chunks/a9h90ghe.js";
 import"./chunks/w8cysp3n.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/hp7w9nrq.js";
-import"./chunks/nat90m69.js";
+} from "./chunks/b1phcg14.js";
+import"./chunks/bbna56xc.js";
 import"./chunks/cypmajvw.js";
 import {
   PI_ROOT_PLACEHOLDER,
@@ -227,7 +235,7 @@ import {
 } from "./chunks/hfa5fzn9.js";
 import {
   shellLive
-} from "./chunks/956nbwv7.js";
+} from "./chunks/r43yb2tk.js";
 import {
   harnessOf,
   telemetryFolder
@@ -544,7 +552,7 @@ var arguments_ = (call, usage, spec, positionals) => readFlags(call.args.positio
 })));
 var short = (sha) => sha.slice(0, 7);
 var COMMIT_USAGE = "vcs commit -m <headline> [-m <body>] -- <paths\u2026>";
-var PR_USAGE = "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]";
+var PR_USAGE = "vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>]";
 var VCS_COMMANDS = [
   {
     path: ["vcs", "commit"],
@@ -607,6 +615,7 @@ var VCS_COMMANDS = [
     summary: "Create a pull request from the current branch, or update one, through the REST API, and record it on the Intent in use",
     notes: [
       "the title and body get the same message check as a commit",
+      "--body takes the text itself, line breaks included, so no file has to be written; in a shell, single-quote it, so that backticks and $ stay text; --body-file reads one inside the project that Git does not ignore",
       "a notice field appears when the new pull request's branch changes stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide"
     ],
     flags: {},
@@ -616,6 +625,7 @@ var VCS_COMMANDS = [
       const args = yield* arguments_(call, PR_USAGE, {
         base: { kind: "one" },
         title: { kind: "one" },
+        body: { kind: "one" },
         "body-file": { kind: "one" },
         update: { kind: "one" }
       }, 0);
@@ -632,10 +642,12 @@ var VCS_COMMANDS = [
       }
       const base = valueOf(args, "base");
       const title = valueOf(args, "title");
+      const body = valueOf(args, "body");
       const bodyFile = valueOf(args, "body-file");
       return yield* pr(yield* coreContext(call), call.root, call, {
         ...base === undefined ? {} : { base },
         ...title === undefined ? {} : { title },
+        ...body === undefined ? {} : { body },
         ...bodyFile === undefined ? {} : { bodyFile },
         ...update === undefined ? {} : { update }
       });
@@ -791,7 +803,7 @@ var toggle = { kind: "switch" };
 var value = (args, name) => args.values[name]?.[0];
 var invalid = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` });
 var readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError((error) => invalid(usage, error.message)));
-var decode2 = (schema, input, usage) => decodeUnknownEffect(schema, { onExcessProperty: "error" })(input).pipe(mapError((error) => invalid(usage, error.message)));
+var decode2 = (schema, input, usage) => decodeUnknownEffect(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError((error) => invalid(usage, problemsOf(error))));
 var withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_ : fail3(invalid(usage, "Unexpected positional arguments. Pass values with named flags."));
 var CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]]*))?\]\s*([\s\S]*)$/;
 var ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/;
@@ -981,22 +993,33 @@ var draftFlags = {
   "intent-id": one,
   "intent-revision": one
 };
-var decodeCriterion = (raw, usage) => {
+var CRITERION_SHAPE = `<blocking|advisory>:<dimension>:<text>, for example "blocking:behavior:Reject malformed input" (dimensions: ${Dimension.literals.join(", ")})`;
+var criterionOf = (raw) => {
   const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw);
-  return parts === null ? fail3(invalid(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text")) : decode2(CriterionInput, { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] }, usage);
+  return parts === null ? undefined : { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] };
+};
+var STAND_IN = {
+  roleTask: "Worker.implementation",
+  objective: "missing",
+  criterion: { blocking: true, dimension: "behavior", text: "missing" }
 };
 var assignmentInput = (command, argv, usage) => gen(function* () {
   const dispatching = command === "assignment dispatch";
-  const args = yield* readAgentFlags(argv, {
+  const { problems: misread, ...args } = scanFlags(argv, {
     ...draftFlags,
     ...dispatching ? { id: many, file: one, "work-tree": one } : { "id-only": toggle }
-  }, usage);
-  yield* withoutPositionals(args, usage);
+  });
+  const problems = [
+    ...misread,
+    ...args.positionals.length === 0 ? [] : ["Unexpected positional arguments. Pass values with named flags."]
+  ];
   const ids = args.values["id"];
   const file = value(args, "file");
   const workTree = value(args, "work-tree");
   const withTree = (input) => workTree === undefined ? input : { ...input, workTree };
   if (ids !== undefined || file !== undefined) {
+    if (problems.length > 0)
+      return yield* invalid(usage, problems.join("; "));
     const named = file === undefined ? "id" : "file";
     const others = Object.keys(args.values).filter((name) => name !== "work-tree" && name !== named);
     if (others.length > 0 || args.switches.size !== 0 || ids !== undefined && file !== undefined)
@@ -1018,27 +1041,32 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
   const role = value(args, "role");
   const givenCriteria = args.values["criterion"];
   if (roleTask === undefined)
-    return yield* invalid(usage, "Missing --role-task");
+    problems.push("Missing --role-task");
   if (objective === undefined)
-    return yield* invalid(usage, "Missing --objective");
+    problems.push("Missing --objective");
   if (givenCriteria === undefined)
-    return yield* invalid(usage, "Missing --criterion");
-  const criteria = yield* forEach(givenCriteria, (criterion) => decodeCriterion(criterion, usage));
+    problems.push(`Missing --criterion ${CRITERION_SHAPE}`);
+  const criteria = (givenCriteria ?? []).map((given) => {
+    const criterion = criterionOf(given);
+    if (criterion === undefined)
+      problems.push(`--criterion "${given}" expects ${CRITERION_SHAPE}`);
+    return criterion ?? STAND_IN.criterion;
+  });
   const operationalPaths = args.values["operational-path"];
   const followUpOf = value(args, "follow-up-of");
   const intentId = value(args, "intent-id");
   const revision = value(args, "intent-revision");
   if (revision !== undefined && (!/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision))))
-    return yield* invalid(usage, "--intent-revision expects a positive safe integer");
+    problems.push("--intent-revision expects a positive safe integer");
   const list = (flag) => args.values[flag] ?? [];
   const serves = (args.values["serves"] ?? []).flatMap((given) => given.split(",").map((part) => part.trim()));
   if (serves.some((part) => part === ""))
-    return yield* invalid(usage, "--serves expects criterion ids such as c1,c3");
+    problems.push("--serves expects criterion ids such as c1,c3");
   const draft = {
-    roleTask,
+    roleTask: roleTask ?? STAND_IN.roleTask,
     ...role === undefined ? {} : { role },
-    objective,
-    criteria,
+    objective: objective ?? STAND_IN.objective,
+    criteria: givenCriteria === undefined ? [STAND_IN.criterion] : criteria,
     scope: list("scope"),
     constraints: list("constraint"),
     evidence: list("evidence"),
@@ -1057,10 +1085,13 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
     ...revision === undefined ? {} : { intentRevision: Number(revision) },
     ...args.switches.has("screen") ? { screen: true } : {}
   };
-  const hint = readRoleTask(roleTask)?.hint;
+  const input = yield* decode2(schemas.create, draft, usage).pipe(mapError((error) => invalid(usage, [...problems, error.message].join("; "))));
+  if (problems.length > 0)
+    return yield* invalid(usage, problems.join("; "));
+  const hint = roleTask === undefined ? undefined : readRoleTask(roleTask)?.hint;
   return {
     argv: args.switches.has("id-only") ? ["--id-only"] : [],
-    input: withTree(yield* decode2(schemas.create, draft, usage)),
+    input: withTree(input),
     ...hint === undefined ? {} : { hints: [hint] }
   };
 });
@@ -1080,12 +1111,8 @@ var EDIT_LISTS = [
   { flag: "serves", field: "serves", options: { commas: true } }
 ];
 var decodeCriterionFlag = (raw) => {
-  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw);
-  return parts === null ? fail3(invalid("assignment update", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed3({
-    blocking: parts[1]?.toLowerCase() === "blocking",
-    dimension: parts[2],
-    text: parts[3]
-  });
+  const criterion = criterionOf(raw);
+  return criterion === undefined ? fail3(invalid("assignment update", `a criterion item expects ${CRITERION_SHAPE}`)) : succeed3(criterion);
 };
 var assignmentUpdateInput = (argv, usage) => gen(function* () {
   const args = yield* readAgentFlags(argv, {
@@ -1626,7 +1653,7 @@ var coreCommand = (name) => (call) => gen(function* () {
       }) : error));
       if (!Array.isArray(items))
         return yield* single(items);
-      const drafts = yield* forEach(items, (item, index) => decodeUnknownEffect(typeof item === "object" && item !== null && "id" in item ? schemas.dispatch.members[0] : schemas.dispatch.members[1], { onExcessProperty: "error" })(item).pipe(mapError((error) => new InvalidDraft({ message: `Dispatch item ${index + 1}: ${error.message}` }))));
+      const drafts = yield* forEach(items, (item, index) => decodeUnknownEffect(typeof item === "object" && item !== null && "id" in item ? schemas.dispatch.members[0] : schemas.dispatch.members[1], { onExcessProperty: "error", errors: "all" })(item).pipe(mapError((error) => new InvalidDraft({ message: `Dispatch item ${index + 1}: ${problemsOf(error)}` }))));
       const launches = [];
       const failed = [];
       let firstFailure;
@@ -2533,7 +2560,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/7twe8bzc.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/90pwcffk.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2556,7 +2583,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/8d7mydqz.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/yg1aqemw.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3788,6 +3815,7 @@ var inherited = (argv, call, group) => callback((resume) => {
     stderr: "inherit",
     detached: grouped
   });
+  call.onStart?.(child.pid);
   const stop = () => grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM");
   group.stop = stop;
   child.exited.then((code) => resume(succeed3(code)));
@@ -3801,13 +3829,52 @@ var inherited = (argv, call, group) => callback((resume) => {
 `);
   return 127;
 })));
+var shortened = (command) => {
+  const line = command.replace(/\s+/g, " ");
+  return line.length > 120 ? `${line.slice(0, 119)}\u2026` : line;
+};
+var jobRow = (job) => job === undefined ? { command: "(not described)" } : { command: job.command, folder: job.folder, minutes: minutesSince(job.since) };
+var gib = (mebibytes) => Number((mebibytes / 1024).toFixed(1));
+var leaseStatus = {
+  path: ["lease", "status"],
+  usage: "lease status",
+  summary: "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
+  notes: [
+    "running and waiting list what goes through `lease run`, with the folder it runs in and the minutes since it started or began to wait; waiting is in the order of service. Other programs show only in the cores, memory and graphics cards",
+    "graphicsCards comes from nvidia-smi and is absent where that gives no answer, which does not mean that there is no card"
+  ],
+  flags: {},
+  stateless: true,
+  positionals: 0,
+  run: (call) => gen(function* () {
+    const directory = leaseDirectory(call.env, tmpdir2());
+    const [work, machine, cards] = yield* all([heavyWork(directory), readMachine(directory), graphicsCards(definedEnv(call.env))], { concurrency: "unbounded" });
+    return {
+      running: work.running.map(jobRow),
+      waiting: work.waiting.map((job) => ({ ...jobRow(job), first: job.first })),
+      slots: heavySlots(machine),
+      cores: machine.cores,
+      ...machine.busyCores === undefined ? { loadAverage: Number(machine.loadAverage.toFixed(1)) } : { busyCores: Number(machine.busyCores.toFixed(1)) },
+      freeMemoryGiB: gib(machine.freeMemoryBytes / 1024 ** 2),
+      ...cards === undefined ? {} : {
+        graphicsCards: cards.map((card) => ({
+          name: card.name,
+          usedMemoryGiB: gib(card.memoryUsedMiB),
+          totalMemoryGiB: gib(card.memoryTotalMiB),
+          busyPercent: card.busyPercent
+        }))
+      }
+    };
+  })
+};
 var leaseRun = {
   path: ["lease", "run"],
-  usage: "lease run <command> [arguments\u2026]",
-  summary: "Run a heavy check (a full test suite, a build) under the machine's heavy-check lease and return its exit code",
+  usage: "lease run [--first] <command> [arguments\u2026]",
+  summary: "Run heavy work (a full test suite, a build, a job on the graphics card) under the machine's heavy-check lease and return its exit code",
   notes: [
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
-    "waits for a free slot without polling and says why it waits; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "waits for a free slot without polling and says why it waits, what holds the slots and since when; checks are served in the order they came, whatever session or repository they are from; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "--first, before the command, goes ahead of the others in line, for work the user is using or waiting for now. Without it the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
@@ -3817,11 +3884,13 @@ var leaseRun = {
   raw: true,
   positionals: 0,
   run: (call) => gen(function* () {
-    const argv = call.args.positionals[0] === "--" ? call.args.positionals.slice(1) : call.args.positionals;
+    const first = call.args.positionals[0] === "--first";
+    const rest = first ? call.args.positionals.slice(1) : call.args.positionals;
+    const argv = rest[0] === "--" ? rest.slice(1) : rest;
     if (argv.length === 0)
       return yield* new Usage({
         message: "lease run needs a command to run",
-        hint: "Usage: holyagent-cli lease run -- <command> [arguments\u2026]"
+        hint: "Usage: holyagent-cli lease run [--first] -- <command> [arguments\u2026]"
       });
     const waited = [];
     const onWait = (text) => sync3(() => {
@@ -3833,17 +3902,26 @@ var leaseRun = {
     });
     const run = (lease, group) => {
       const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
-      return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(argv, { cwd: call.cwd, env }, group).pipe(map3((code) => new Verbatim("", "", code)));
+      const onStart = first ? undefined : giveWay;
+      return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), {
+        cwd: call.cwd,
+        env,
+        ...onStart === undefined ? {} : { onStart }
+      }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
+`, 127)))) : inherited(argv, { cwd: call.cwd, env, onStart }, group).pipe(map3((code) => new Verbatim("", "", code)));
     };
     const directory = leaseDirectory(call.env, tmpdir2());
     const held = call.env[HELD_LEASE_ENV] ?? "";
     const inside = held !== "" && dirname3(resolve2(held)) === resolve2(directory) && (yield* isLiveLease(held));
-    const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => run(lease, group), { onWait });
+    const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => run(lease, group), {
+      onWait,
+      first,
+      job: { command: shortened(argv.join(" ")), folder: call.cwd }
+    });
     return yield* call.surface === "agent" ? starting({ stop: undefined }) : endingOnSignals2(directory, starting);
   })
 };
-var LEASE_COMMANDS = [leaseRun];
+var LEASE_COMMANDS = [leaseRun, leaseStatus];
 
 var NOTES = [
   "reads .holyclaude/ and .holycodex/ at the state root, whichever exist, and writes .holyagent/ records the CLI loads. It deletes nothing: the records are written where the state mode keeps them, on the state branch in the branch mode (the legacy folders are read at the work tree root, the records written in the state worktree) and in the work tree's .holyagent/ otherwise, and removing the legacy folders is left to the root. It lists the project files that name a legacy folder (lint and format ignore lists, for example) without editing them, so the root can point them at .holyagent/",
@@ -3918,7 +3996,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/e88zxtav.js"));
+var detectModule = () => promise(() => import("./chunks/r52mj6ss.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -3957,7 +4035,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/wzkwzzvy.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/3tg19j32.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat as stat2 } from "fs/promises";
@@ -4177,12 +4255,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/027gaad1.js"));
-var scheduler = () => promise(() => import("./chunks/z3611181.js"));
+var repository = () => promise(() => import("./chunks/d6yykyej.js"));
+var scheduler = () => promise(() => import("./chunks/wap10jc0.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/vaqyvrpb.js")),
-  promise(() => import("./chunks/62q1h63j.js"))
+  promise(() => import("./chunks/v5w3j0kb.js")),
+  promise(() => import("./chunks/14c2sfnf.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -4248,7 +4326,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/278p04q4.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/38vs61py.js"));
       const { telemetryMachineName } = yield* promise(() => import("./chunks/3vy6b65x.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
@@ -4388,7 +4466,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/0majv184.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/63q7fcaw.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -4419,10 +4497,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/bkckh776.js")),
+  promise(() => import("./chunks/vf8m0346.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/1k6abajz.js"));
+var meterModule = () => promise(() => import("./chunks/jsrrkv31.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -4522,8 +4600,8 @@ var compact = (message) => message.replace(LITERAL_RUN, (run) => {
   const choices = run.split(" | ");
   return `${choices.slice(0, 3).join(" | ")} | \u2026 (${choices.length} choices)`;
 });
-var invalidInput = (source, error) => new InvalidDraft({ message: compact(`${source}: ${error.message}`) });
-var decodeInputValueBy = (raw, pick, source) => decodeUnknownEffect(pick(raw), { onExcessProperty: "error" })(raw).pipe(mapError((error) => invalidInput(source, error)));
+var invalidInput = (source, error) => new InvalidDraft({ message: compact(`${source}: ${problemsOf(error)}`) });
+var decodeInputValueBy = (raw, pick, source) => decodeUnknownEffect(pick(raw), { onExcessProperty: "error", errors: "all" })(raw).pipe(mapError((error) => invalidInput(source, error)));
 var decodeJsonInputBy = (text, pick, source) => decodeUnknownEffect(fromJsonString(Unknown))(text).pipe(mapError((error) => invalidInput(source, error)), flatMap((raw) => decodeInputValueBy(raw, pick, source)));
 var payloadOf = (host, inline) => gen(function* () {
   if (inline === undefined)

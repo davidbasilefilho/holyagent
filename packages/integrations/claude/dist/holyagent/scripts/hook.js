@@ -12300,6 +12300,8 @@ var taskkillCommand = (pid, env = process.env) => {
     stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"],
     windowsHide: true
   });
+  if (child.pid !== undefined)
+    options.onStart?.(child.pid);
   const limit = options.maxOutputBytes ?? Number.POSITIVE_INFINITY;
   let truncated = false;
   const keep = (chunks) => {
@@ -12751,7 +12753,7 @@ var init_primitives = __esm(() => {
   TextList = ArraySchema(Text);
 });
 
-var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
+var problemsOf = (error) => error.message.replace(/\n\s+at /g, " at ").replace(/\n/g, "; "), decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError2((error) => new InvalidDraft({ message: problemsOf(error) })));
 var init_input = __esm(() => {
   init_dist();
   init_errors();
@@ -19700,6 +19702,8 @@ var Criterion = Struct({
 var CriterionInput2 = Struct({
   ...Criterion.fields,
   dimension: caseInsensitive(Dimension, "Dimension")
+}).annotate({
+  message: `Expected a criterion: {"text": "<what must hold>", "blocking": true, "dimension": "behavior"} (dimensions: ${Dimension.literals.join(", ")})`
 });
 var Acceptance = Struct({
   revision: Revision,
@@ -23686,11 +23690,11 @@ var describeFailure = (error, words = CLAUDE_WORDS) => {
 };
 
 var INPUT_FLAG = "input";
-var readFlags = (args, spec, usage, renamed = {}) => gen2(function* () {
-  const hint = `Usage: holyagent ${usage}`;
+var scanFlags = (args, spec, renamed = {}) => {
   const positionals = [];
   const values = {};
   const switches = new Set;
+  const problems = [];
   const lookup = (flag) => Object.entries(spec).find(([name, shape]) => flag.startsWith("--") ? flag.slice(2) === name : shape.short !== undefined && flag === `-${shape.short}`);
   for (let index = 0;index < args.length; index += 1) {
     const arg = args[index] ?? "";
@@ -23704,33 +23708,39 @@ var readFlags = (args, spec, usage, renamed = {}) => gen2(function* () {
     }
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1;
     const flag = equals === -1 ? arg : arg.slice(0, equals);
+    const next = args[index + 1];
     const found = lookup(flag);
     if (found === undefined) {
       const now = renamed[flag.slice(2)];
-      return yield* new Usage({
-        message: now === undefined ? `Unknown flag ${flag}` : `${flag} is now ${now}`,
-        hint
-      });
+      problems.push(now === undefined ? `Unknown flag ${flag}` : `${flag} is now ${now}`);
+      if (equals === -1 && next !== undefined && !next.startsWith("-"))
+        index += 1;
+      continue;
     }
     const [name, shape] = found;
     if (shape.kind === "switch") {
-      if (equals !== -1)
-        return yield* new Usage({ message: `Flag ${flag} takes no value`, hint });
-      switches.add(name);
+      if (equals === -1)
+        switches.add(name);
+      else
+        problems.push(`Flag ${flag} takes no value`);
       continue;
     }
-    const next = args[index + 1];
     const value = equals === -1 ? next?.startsWith("--") ? undefined : next : arg.slice(equals + 1);
     if (equals === -1 && value !== undefined)
       index += 1;
     if (value === undefined)
-      return yield* new Usage({ message: `Flag ${flag} needs a value`, hint });
-    if (shape.kind === "one" && values[name] !== undefined)
-      return yield* new Usage({ message: `Flag ${flag} was given twice`, hint });
-    (values[name] ??= []).push(value);
+      problems.push(`Flag ${flag} needs a value`);
+    else if (shape.kind === "one" && values[name] !== undefined)
+      problems.push(`Flag ${flag} was given twice`);
+    else
+      (values[name] ??= []).push(value);
   }
-  return { positionals, values, switches };
-});
+  return { positionals, values, switches, problems };
+};
+var readFlags = (args, spec, usage, renamed = {}) => {
+  const { problems, ...read } = scanFlags(args, spec, renamed);
+  return problems.length === 0 ? succeed6(read) : fail5(new Usage({ message: problems.join("; "), hint: `Usage: holyagent ${usage}` }));
+};
 var parseArgs = (args, spec, usage, shortFlags = {}, renamed = {}) => readFlags(args, Object.fromEntries(Object.entries(spec).map(([name, kind]) => [
   name,
   {
@@ -23767,12 +23777,22 @@ init_route();
 
 init_dist();
 init_files2();
+init_process();
 
 class LeaseIo extends TaggedError2("LeaseIo") {
   get message() {
     return `Cannot use the heavy-check lease at ${this.path}: ${String(this.cause)}`;
   }
 }
+var HeavyJob = Struct({
+  command: String6,
+  folder: String6,
+  since: Finite,
+  first: Boolean3
+});
+var decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob), {
+  onExcessProperty: "error"
+});
 
 init_process();
 
@@ -24384,6 +24404,7 @@ var schemas3 = {
   pr: Struct({
     base: optional2(String6),
     title: optional2(String6),
+    body: optional2(String6),
     bodyFile: optional2(String6),
     update: optional2(Int)
   })
@@ -29030,6 +29051,7 @@ var loadConfig2 = (env, root) => gen2(function* () {
 });
 
 init_errors();
+init_input();
 init_dist();
 
 init_platform();
@@ -29047,8 +29069,8 @@ var compact = (message) => message.replace(LITERAL_RUN, (run) => {
   const choices = run.split(" | ");
   return `${choices.slice(0, 3).join(" | ")} | \u2026 (${choices.length} choices)`;
 });
-var invalidInput = (source, error) => new InvalidDraft({ message: compact(`${source}: ${error.message}`) });
-var decodeInputValueBy = (raw, pick, source) => decodeUnknownEffect2(pick(raw), { onExcessProperty: "error" })(raw).pipe(mapError2((error) => invalidInput(source, error)));
+var invalidInput = (source, error) => new InvalidDraft({ message: compact(`${source}: ${problemsOf(error)}`) });
+var decodeInputValueBy = (raw, pick, source) => decodeUnknownEffect2(pick(raw), { onExcessProperty: "error", errors: "all" })(raw).pipe(mapError2((error) => invalidInput(source, error)));
 var decodeJsonInputBy = (text, pick, source) => decodeUnknownEffect2(fromJsonString2(Unknown2))(text).pipe(mapError2((error) => invalidInput(source, error)), flatMap2((raw) => decodeInputValueBy(raw, pick, source)));
 var payloadOf = (host, inline) => gen2(function* () {
   if (inline === undefined)

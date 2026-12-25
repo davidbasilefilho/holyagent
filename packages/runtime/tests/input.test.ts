@@ -86,6 +86,18 @@ const COMMANDS = [
 const decoded = (stdout: string): Record<string, unknown> =>
   decode(stdout.split("\nprompt:\n")[0] ?? "") as Record<string, unknown>
 
+test("a draft is refused with every problem at once, the rules of a record included", async () => {
+  await cli(["intent", "create"], json(INTENT))
+  const refusal = async (draft: unknown) =>
+    (await cli(["assignment", "create", "--input", json(draft)])).stderr
+  const shape = await refusal({ ...DRAFT, objective: undefined, objetive: "x", criteria: ["x"] })
+  expect(shape).toContain('no excess property at ["objetive"]; Missing key at ["objective"]')
+  expect(shape).toContain('Expected a criterion: {"text": ')
+  const rules = await refusal({ ...DRAFT, ownershipPaths: ["../a"], evidence: ["log", "log"] })
+  expect(rules).toContain('Invalid path "../a"')
+  expect(rules).toContain("Duplicate evidence label: log")
+})
+
 describe.each(COMMANDS)("$name --input", (command) => {
   const start = () => (command.needsIntent ? cli(["intent", "create"], json(INTENT)) : undefined)
 

@@ -115,6 +115,28 @@ describe("agent typed flags", () => {
     ).toMatchObject({ roleTask: "Reviewer.code", criteria: [{ dimension: "tests" }] })
   })
 
+  test("tells every problem of a draft in one refusal, with the shape of a criterion", () => {
+    const { message } = invalid(
+      "assignment create",
+      "--role-task=Worker.nope",
+      "--objektive",
+      "Build",
+      "--criterion=foo",
+      "--criterion=blocking:nope:Text",
+      "--intent-revision=0",
+    )
+    for (const problem of [
+      "Unknown flag --objektive",
+      "Missing --objective",
+      '--criterion "foo" expects <blocking|advisory>:<dimension>:<text>',
+      "--intent-revision expects",
+      'Role "Worker.nope" is not known',
+      'Dimension "nope" is not known',
+    ])
+      expect(message).toContain(problem)
+    expect(message).not.toContain("positional")
+  })
+
   test("validates draft fields with the same constraints as persisted records", () => {
     expect(
       invalid("assignment create", "--role-task=Reviewer.code", "--objective=Review").message,

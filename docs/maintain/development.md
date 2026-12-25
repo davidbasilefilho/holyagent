@@ -349,8 +349,12 @@ Where the system gives no processor times, an older rule applies: the least of h
 
 `holyagent-cli lease run -- <command>` waits for a free slot, runs the command and exits with its exit code. `check`, `lint` and `test` already run this way, so `mise run verify` in two worktrees takes turns instead of competing.
 
-There is one slot for every four cores, limited to what free memory carries at 2 GiB each, and always at least one. A machine with 4 cores runs one heavy check at a time. It tells you on stderr when it starts to wait.
+There is one slot for every four cores, limited to what free memory carries at 2 GiB each, and always at least one. A machine with 4 cores runs one heavy check at a time. It tells you on stderr when it starts to wait, what holds the slots and for how long.
 
+Every session you run on the machine shares these slots, whatever its repository, and nobody manages the line. `holyagent-cli lease status` shows what runs, what waits and how much of the processor, memory and graphics cards is in use, so a session can do something light or leave the work to CI when the machine is full. Graphics cards show only where `nvidia-smi` answers, and they do not change the number of slots.
+
+- **The line** follows the order of arrival. `lease run --first -- <command>` goes ahead of it, for something you are using or waiting for.
+- **Your own programs come first.** The command runs at a low processor priority, except with `--first`.
 - **Interrupting it** stops the whole command and frees the slot. It exits 130 for SIGINT, 143 for SIGTERM and 129 for SIGHUP.
 - **If a holder dies**, the next one in line clears its slot once the process is gone or has shown no life for 30 seconds.
 - **A lease inside a lease** starts at once, so you can wrap `mise run verify` in `lease run`. `HOLYAGENT_LEASE_HELD` tells the inner one.

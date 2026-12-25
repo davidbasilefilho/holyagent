@@ -245,6 +245,10 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     reason:
       "Running an arbitrary command under the heavy-check lease belongs to the host's shell, not a model tool call.",
   },
+  "lease status": {
+    kind: "unsupported",
+    reason: "It is read beside `lease run`, which runs from the host's shell.",
+  },
   "vcs commit": {
     kind: "unsupported",
     reason: "Writing repository history lacks a proven equivalent native approval contract.",

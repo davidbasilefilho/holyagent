@@ -11421,7 +11421,7 @@ var init_errors3 = __esm(() => {
   };
 });
 
-var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
+var problemsOf = (error) => error.message.replace(/\n\s+at /g, " at ").replace(/\n/g, "; "), decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError2((error) => new InvalidDraft({ message: problemsOf(error) })));
 var init_input = __esm(() => {
   init_dist();
   init_errors3();
@@ -13439,19 +13439,20 @@ var Dimension, Criterion, CriterionInput2, Acceptance, Specialist, AssignmentSta
   ...assignment.independentFrom,
   ...assignment.followUpOf === undefined ? [] : [assignment.followUpOf]
 ], Creation, requireCoherent = (project, intentId, heldGoal, shape) => gen2(function* () {
+  const problems = [];
   if (isWriter(shape.roleTask) && shape.ownershipPaths.length === 0 && !shape.operationalResources?.length)
-    return yield* new MissingOwnership({ roleTask: shape.roleTask });
+    problems.push(new MissingOwnership({ roleTask: shape.roleTask }));
   for (const path of shape.ownershipPaths) {
     const reason = ownershipProblem(path);
     if (reason !== undefined)
-      return yield* new InvalidPath({ path, reason });
+      problems.push(new InvalidPath({ path, reason }));
   }
   for (const resource of shape.operationalResources ?? []) {
     if (!isAbsolute(resource.target))
-      return yield* new InvalidPath({
+      problems.push(new InvalidPath({
         path: resource.target,
         reason: "operational target must be absolute"
-      });
+      }));
   }
   for (const [what, labels] of [
     ["criterion", shape.criteria.map((criterion) => criterion.text)],
@@ -13459,19 +13460,23 @@ var Dimension, Criterion, CriterionInput2, Acceptance, Specialist, AssignmentSta
   ]) {
     const repeated = labels.find((label, index) => labels.indexOf(label) !== index);
     if (repeated !== undefined)
-      return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` });
+      problems.push(new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` }));
   }
   const served = shape.serves ?? [];
   const repeatedServed = served.find((id, index) => served.indexOf(id) !== index);
   if (repeatedServed !== undefined)
-    return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` });
+    problems.push(new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` }));
   const missing = served.filter((id) => !heldGoal.includes(id));
   if (missing.length > 0)
-    return yield* new UnknownCriterion({ intentId, ids: missing, known: heldGoal });
+    problems.push(new UnknownCriterion({ intentId, ids: missing, known: heldGoal }));
   const siblings = new Set(project.assignments.filter((row) => row.intentId === intentId).map((row) => row.id));
   const unknown = relatedIds(shape).find((id) => !siblings.has(id));
   if (unknown !== undefined)
-    return yield* new UnknownRecord({ kind: "assignment", id: unknown });
+    problems.push(new UnknownRecord({ kind: "assignment", id: unknown }));
+  const [first, ...rest] = problems;
+  if (first === undefined)
+    return;
+  return yield* rest.length === 0 ? first : new InvalidDraft({ message: problems.map((problem) => problem.message).join("; ") });
 }), goalIds = (intent) => intent.goal?.criteria.map((criterion) => criterion.id) ?? [], createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
   const draft = yield* decodeInput(AssignmentDraft, rawDraft);
   const creation = yield* decodeInput(Creation, rawCreation);
@@ -13650,6 +13655,8 @@ var init_assignment = __esm(() => {
   CriterionInput2 = Struct({
     ...Criterion.fields,
     dimension: caseInsensitive(Dimension, "Dimension")
+  }).annotate({
+    message: `Expected a criterion: {"text": "<what must hold>", "blocking": true, "dimension": "behavior"} (dimensions: ${Dimension.literals.join(", ")})`
   });
   Acceptance = Struct({
     revision: Revision,
@@ -14232,197 +14239,6 @@ var init_portable_text = __esm(() => {
   AFTER = String.raw`(?![\w-]|\.[\w-])`;
 });
 
-import { readdirSync as readdirSync2, readFileSync, unlinkSync, watch } from "fs";
-import {
-  link as link2,
-  mkdir as mkdir2,
-  readdir,
-  readFile as readFile3,
-  rename as rename2,
-  stat as stat2,
-  unlink,
-  utimes,
-  writeFile as writeFile2
-} from "fs/promises";
-import { availableParallelism, cpus, freemem, loadavg } from "os";
-import { basename, dirname as dirname2, join as join4 } from "path";
-var LeaseIo, HEARTBEAT_MS = 5000, STALE_MS = 30000, FALLBACK_MS = 1e4, FILE, io2 = (path, run) => tryPromise2({ try: run, catch: (cause) => new LeaseIo({ path, cause }) }), alive = (pid) => {
-  if (pid === process.pid)
-    return true;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (cause) {
-    return hasCode(cause, "EPERM");
-  }
-}, CLEANUP_STALE_MS = 1e4, holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
-  const [text, info] = await Promise.all([readFile3(path, "utf8"), stat2(path)]);
-  const pid = Number.parseInt(text, 10);
-  if (!Number.isNaN(pid) && !alive(pid))
-    return "stale";
-  return Date.now() - info.mtimeMs > staleAfter ? "stale" : "live";
-}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free"))), isLiveLease = (path) => FILE.test(basename(path)) ? holder(path).pipe(map5((state) => state === "live"), orElseSucceed2(() => false)) : succeed6(false), leaseDirectory = (env, temp) => join4(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`), liveLeases = (directory) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => forEach2(names.filter((name) => FILE.test(name)), (name) => holder(join4(directory, name)))), map5((states) => states.filter((state) => state === "live").length)), systemCpuTimes = () => {
-  try {
-    let idle = 0;
-    let total = 0;
-    for (const { times } of cpus()) {
-      idle += times.idle;
-      total += times.user + times.nice + times.sys + times.idle + times.irq;
-    }
-    return total > 0 ? { idle, total } : undefined;
-  } catch {
-    return;
-  }
-}, busyCoresBetween = (before, after, cores) => {
-  if (before === undefined || after === undefined)
-    return;
-  const total = after.total - before.total;
-  if (!(total > 0))
-    return;
-  const idle = Math.min(total, Math.max(0, after.idle - before.idle));
-  return cores * (1 - idle / total);
-}, CPU_SAMPLE_MS = 250, readMachine = (directory, options = {}) => gen2(function* () {
-  const sampleMs = options.sampleMs ?? CPU_SAMPLE_MS;
-  const source = options.cpuTimes ?? systemCpuTimes;
-  const cores = availableParallelism();
-  const before = sampleMs > 0 ? source() : undefined;
-  const heavyChecks = yield* liveLeases(directory).pipe(orElseSucceed2(() => 0));
-  if (before !== undefined)
-    yield* sleep2(sampleMs);
-  const busyCores = busyCoresBetween(before, before === undefined ? undefined : source(), cores);
-  return {
-    cores,
-    freeMemoryBytes: freemem(),
-    loadAverage: loadavg()[0] ?? 0,
-    heavyChecks,
-    ...busyCores === undefined ? {} : { busyCores },
-    takenAt: Date.now()
-  };
-}), drafts = 0, draftOf = (path) => join4(dirname2(path), `.${basename(path)}.${process.pid}.${drafts += 1}.draft`), DRAFT, created = (path) => {
-  const draft = draftOf(path);
-  return io2(path, () => writeFile2(draft, `${process.pid}
-`).then(() => link2(draft, path).then(() => unlink(draft).then(() => true), (error) => unlink(draft).then(() => Promise.reject(error))))).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => succeed6(false)));
-}, unlinked = (path) => io2(path, () => unlink(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3)), lockCleanup = (lock) => gen2(function* () {
-  if (yield* created(lock))
-    return true;
-  if ((yield* holder(lock, CLEANUP_STALE_MS)) !== "stale")
-    return false;
-  const aside = `${lock}.${process.pid}.${crypto.randomUUID()}`;
-  const moved = yield* io2(lock, () => rename2(lock, aside)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
-  if (moved && (yield* holder(aside, CLEANUP_STALE_MS)) !== "stale")
-    yield* io2(lock, () => link2(aside, lock)).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => void_3));
-  if (moved)
-    yield* unlinked(aside);
-  return yield* created(lock);
-}), takeOver = (path) => {
-  const lock = `${path}.cleanup`;
-  return acquireUseRelease2(lockCleanup(lock), (locked) => locked ? holder(path).pipe(flatMap2((state) => state === "live" ? succeed6(false) : (state === "stale" ? unlinked(path) : void_3).pipe(andThen2(created(path))))) : succeed6(false), (locked) => locked ? ignore2(unlinked(lock)) : void_3);
-}, tryAcquire = (directory, slots) => gen2(function* () {
-  for (let slot = 0;slot < slots; slot++) {
-    const path = join4(directory, `heavy-${slot}.lease`);
-    if (yield* created(path))
-      return { slot, path };
-    if ((yield* holder(path)) === "live")
-      continue;
-    if (yield* takeOver(path))
-      return { slot, path };
-  }
-  return;
-}), openWatch = (directory) => sync2(() => {
-  let fired = false;
-  let wake;
-  let watcher;
-  try {
-    watcher = watch(directory, () => {
-      fired = true;
-      wake?.();
-    });
-    watcher.on("error", () => {});
-  } catch {}
-  return {
-    wait: callback2((resume) => {
-      if (fired) {
-        fired = false;
-        return resume(void_3);
-      }
-      const timer = setTimeout(() => {
-        wake = undefined;
-        resume(void_3);
-      }, FALLBACK_MS);
-      wake = () => {
-        clearTimeout(timer);
-        wake = undefined;
-        fired = false;
-        resume(void_3);
-      };
-      return sync2(() => {
-        clearTimeout(timer);
-        wake = undefined;
-      });
-    }),
-    close: sync2(() => watcher?.close())
-  };
-}), acquireLease = (directory, options = {}) => gen2(function* () {
-  yield* io2(directory, () => mkdir2(directory, { recursive: true, mode: 448 }));
-  const watching = yield* openWatch(directory);
-  return yield* gen2(function* () {
-    let announced = false;
-    while (true) {
-      const reading = yield* readMachine(directory, { sampleMs: 0 });
-      const slots = (options.slots ?? heavySlots)(reading);
-      const lease = yield* tryAcquire(directory, slots);
-      if (lease !== undefined)
-        return lease;
-      if (!announced) {
-        announced = true;
-        const inUse = yield* liveLeases(directory).pipe(orElseSucceed2(() => reading.heavyChecks));
-        yield* (options.onWait ?? (() => void_3))(`waiting for a heavy-check slot: ${inUse} of ${slots} in use on ${reading.cores} cores`);
-      }
-      yield* watching.wait;
-    }
-  }).pipe(ensuring2(watching.close));
-}), releaseLease = (lease) => io2(lease.path, async () => {
-  if (Number.parseInt(await readFile3(lease.path, "utf8"), 10) === process.pid)
-    await unlink(lease.path);
-}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3), ignore2), releaseOwnLeasesSync = (directory) => {
-  let names = [];
-  try {
-    names = readdirSync2(directory);
-  } catch {}
-  for (const name of names.filter((name) => FILE.test(name))) {
-    const path = join4(directory, name);
-    try {
-      if (Number.parseInt(readFileSync(path, "utf8"), 10) === process.pid)
-        unlinkSync(path);
-    } catch {}
-  }
-  for (const name of names.filter((name) => DRAFT.exec(name)?.[1] === String(process.pid))) {
-    try {
-      unlinkSync(join4(directory, name));
-    } catch {}
-  }
-}, signalGroup = (pid, signal) => {
-  try {
-    process.kill(-pid, signal);
-  } catch {
-    try {
-      process.kill(pid, signal);
-    } catch {}
-  }
-}, heartbeat = (lease) => forever3(sleep2(HEARTBEAT_MS).pipe(andThen2(io2(lease.path, () => utimes(lease.path, new Date, new Date))), ignore2)), withLease = (directory, use, options) => acquireUseRelease2(acquireLease(directory, options), (lease) => use(lease).pipe(raceFirst2(heartbeat(lease))), releaseLease);
-var init_lease = __esm(() => {
-  init_dist();
-  init_budget();
-  init_files();
-  LeaseIo = class LeaseIo extends TaggedError2("LeaseIo") {
-    get message() {
-      return `Cannot use the heavy-check lease at ${this.path}: ${String(this.cause)}`;
-    }
-  };
-  FILE = /^heavy-\d+\.lease$/;
-  DRAFT = /^\.heavy-\d+\.lease(?:\.cleanup)?\.(\d+)\.\d+\.draft$/;
-});
-
 import { spawn as spawnChild } from "child_process";
 import { win32 } from "path";
 var taskkillCommand = (pid, env = process.env) => {
@@ -14461,6 +14277,8 @@ var taskkillCommand = (pid, env = process.env) => {
     stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"],
     windowsHide: true
   });
+  if (child.pid !== undefined)
+    options.onStart?.(child.pid);
   const limit = options.maxOutputBytes ?? Number.POSITIVE_INFINITY;
   let truncated = false;
   const keep = (chunks) => {
@@ -14510,6 +14328,249 @@ var taskkillCommand = (pid, env = process.env) => {
 });
 var init_process = __esm(() => {
   init_dist();
+});
+
+import { readdirSync as readdirSync2, readFileSync, unlinkSync, watch } from "fs";
+import {
+  link as link2,
+  mkdir as mkdir2,
+  readdir,
+  readFile as readFile3,
+  rename as rename2,
+  stat as stat2,
+  unlink,
+  utimes,
+  writeFile as writeFile2
+} from "fs/promises";
+import { availableParallelism, cpus, freemem, getPriority, loadavg, setPriority } from "os";
+import { basename, dirname as dirname2, join as join4 } from "path";
+var LeaseIo, HEARTBEAT_MS = 5000, STALE_MS = 30000, FALLBACK_MS = 1e4, FILE, WAITING, io2 = (path, run) => tryPromise2({ try: run, catch: (cause) => new LeaseIo({ path, cause }) }), alive = (pid) => {
+  if (pid === process.pid)
+    return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (cause) {
+    return hasCode(cause, "EPERM");
+  }
+}, CLEANUP_STALE_MS = 1e4, holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
+  const [text, info] = await Promise.all([readFile3(path, "utf8"), stat2(path)]);
+  const pid = Number.parseInt(text, 10);
+  if (!Number.isNaN(pid) && !alive(pid))
+    return "stale";
+  return Date.now() - info.mtimeMs > staleAfter ? "stale" : "live";
+}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free"))), isLiveLease = (path) => FILE.test(basename(path)) ? holder(path).pipe(map5((state) => state === "live"), orElseSucceed2(() => false)) : succeed6(false), leaseDirectory = (env, temp) => join4(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`), liveFiles = (directory, pattern) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => filter2(names.filter((name) => pattern.test(name)), (name) => holder(join4(directory, name)).pipe(map5((state) => state === "live"))))), liveLeases = (directory) => liveFiles(directory, FILE).pipe(map5((names) => names.length)), HeavyJob, decodeJob, liveJobs = (directory, pattern) => liveFiles(directory, pattern).pipe(flatMap2((names) => forEach2(names, (name) => io2(join4(directory, name), () => readFile3(join4(directory, name), "utf8")).pipe(orElseSucceed2(() => ""), map5((text) => ({
+  name,
+  job: getOrUndefined(decodeJob(text.slice(text.indexOf(`
+`) + 1)))
+})))))), goesBefore = (a, b) => a.job.first === b.job.first ? a.job.since === b.job.since ? a.name < b.name : a.job.since < b.job.since : a.job.first, queue = (directory) => liveJobs(directory, WAITING).pipe(map5((rows) => rows.flatMap(({ name, job }) => job === undefined ? [] : [{ name, job }]).toSorted((a, b) => goesBefore(a, b) ? -1 : 1))), heavyWork = (directory) => all2({
+  running: liveJobs(directory, FILE).pipe(map5((rows) => rows.map(({ job }) => job))),
+  waiting: queue(directory).pipe(map5((rows) => rows.map(({ job }) => job)))
+}), parseGraphicsCards = (output) => output.split(`
+`).flatMap((line) => {
+  const [busyPercent, memoryTotalMiB, memoryUsedMiB, ...name] = line.split(",").map((part) => part.trim()).toReversed();
+  const card = {
+    name: name.toReversed().join(", "),
+    memoryUsedMiB: Number(memoryUsedMiB || Number.NaN),
+    memoryTotalMiB: Number(memoryTotalMiB || Number.NaN),
+    busyPercent: Number(busyPercent || Number.NaN)
+  };
+  return card.name !== "" && [card.memoryUsedMiB, card.memoryTotalMiB, card.busyPercent].every(Number.isFinite) ? [card] : [];
+}), graphicsCards = (env) => spawn("nvidia-smi", ["--query-gpu=name,memory.used,memory.total,utilization.gpu", "--format=csv,noheader,nounits"], { cwd: "/", env }).pipe(map5(({ code, stdout }) => code === 0 ? parseGraphicsCards(new TextDecoder().decode(stdout)) : undefined), timeoutOption2("5 seconds"), map5(getOrUndefined), catchDefect2(() => succeed6(undefined))), systemCpuTimes = () => {
+  try {
+    let idle = 0;
+    let total = 0;
+    for (const { times } of cpus()) {
+      idle += times.idle;
+      total += times.user + times.nice + times.sys + times.idle + times.irq;
+    }
+    return total > 0 ? { idle, total } : undefined;
+  } catch {
+    return;
+  }
+}, busyCoresBetween = (before, after, cores) => {
+  if (before === undefined || after === undefined)
+    return;
+  const total = after.total - before.total;
+  if (!(total > 0))
+    return;
+  const idle = Math.min(total, Math.max(0, after.idle - before.idle));
+  return cores * (1 - idle / total);
+}, CPU_SAMPLE_MS = 250, readMachine = (directory, options = {}) => gen2(function* () {
+  const sampleMs = options.sampleMs ?? CPU_SAMPLE_MS;
+  const source = options.cpuTimes ?? systemCpuTimes;
+  const cores = availableParallelism();
+  const before = sampleMs > 0 ? source() : undefined;
+  const heavyChecks = yield* liveLeases(directory).pipe(orElseSucceed2(() => 0));
+  if (before !== undefined)
+    yield* sleep2(sampleMs);
+  const busyCores = busyCoresBetween(before, before === undefined ? undefined : source(), cores);
+  return {
+    cores,
+    freeMemoryBytes: freemem(),
+    loadAverage: loadavg()[0] ?? 0,
+    heavyChecks,
+    ...busyCores === undefined ? {} : { busyCores },
+    takenAt: Date.now()
+  };
+}), drafts = 0, draftOf = (path) => join4(dirname2(path), `.${basename(path)}.${process.pid}.${drafts += 1}.draft`), DRAFT, created = (path, job) => {
+  const draft = draftOf(path);
+  return io2(path, () => writeFile2(draft, `${process.pid}
+${job === undefined ? "" : JSON.stringify(job)}`).then(() => link2(draft, path).then(() => unlink(draft).then(() => true), (error) => unlink(draft).then(() => Promise.reject(error))))).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => succeed6(false)));
+}, unlinked = (path) => io2(path, () => unlink(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3)), lockCleanup = (lock) => gen2(function* () {
+  if (yield* created(lock))
+    return true;
+  if ((yield* holder(lock, CLEANUP_STALE_MS)) !== "stale")
+    return false;
+  const aside = `${lock}.${process.pid}.${crypto.randomUUID()}`;
+  const moved = yield* io2(lock, () => rename2(lock, aside)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+  if (moved && (yield* holder(aside, CLEANUP_STALE_MS)) !== "stale")
+    yield* io2(lock, () => link2(aside, lock)).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => void_3));
+  if (moved)
+    yield* unlinked(aside);
+  return yield* created(lock);
+}), takeOver = (path, job) => {
+  const lock = `${path}.cleanup`;
+  return acquireUseRelease2(lockCleanup(lock), (locked) => locked ? holder(path).pipe(flatMap2((state) => state === "live" ? succeed6(false) : (state === "stale" ? unlinked(path) : void_3).pipe(andThen2(created(path, job))))) : succeed6(false), (locked) => locked ? ignore2(unlinked(lock)) : void_3);
+}, tryAcquire = (directory, slots, job) => gen2(function* () {
+  for (let slot = 0;slot < slots; slot++) {
+    const path = join4(directory, `heavy-${slot}.lease`);
+    if (yield* created(path, job))
+      return { slot, path };
+    if ((yield* holder(path)) === "live")
+      continue;
+    if (yield* takeOver(path, job))
+      return { slot, path };
+  }
+  return;
+}), openWatch = (directory) => sync2(() => {
+  let fired = false;
+  let wake;
+  let watcher;
+  try {
+    watcher = watch(directory, () => {
+      fired = true;
+      wake?.();
+    });
+    watcher.on("error", () => {});
+  } catch {}
+  return {
+    wait: callback2((resume) => {
+      if (fired) {
+        fired = false;
+        return resume(void_3);
+      }
+      const timer = setTimeout(() => {
+        wake = undefined;
+        resume(void_3);
+      }, FALLBACK_MS);
+      wake = () => {
+        clearTimeout(timer);
+        wake = undefined;
+        fired = false;
+        resume(void_3);
+      };
+      return sync2(() => {
+        clearTimeout(timer);
+        wake = undefined;
+      });
+    }),
+    close: sync2(() => watcher?.close())
+  };
+}), MINUTE_MS = 60000, minutesSince = (since) => Math.max(0, Math.floor((Date.now() - since) / MINUTE_MS)), waits = 0, acquireLease = (directory, options = {}) => gen2(function* () {
+  yield* io2(directory, () => mkdir2(directory, { recursive: true, mode: 448 }));
+  const watching = yield* openWatch(directory);
+  const described = (since) => ({
+    command: options.job?.command ?? "",
+    folder: options.job?.folder ?? "",
+    since,
+    first: options.first === true
+  });
+  const place = {
+    name: `waiting-${process.pid}-${waits += 1}.wait`,
+    job: described(Date.now())
+  };
+  const placeFile = join4(directory, place.name);
+  const attempts = gen2(function* () {
+    let announced = false;
+    while (true) {
+      const reading = yield* readMachine(directory, { sampleMs: 0 });
+      const slots = (options.slots ?? heavySlots)(reading);
+      const ahead = (yield* queue(directory)).filter((row) => goesBefore(row, place)).length;
+      const lease = ahead > 0 ? undefined : yield* tryAcquire(directory, slots, options.job === undefined ? undefined : described(Date.now()));
+      if (lease !== undefined)
+        return lease;
+      if (!announced) {
+        announced = true;
+        yield* created(placeFile, place.job);
+        const running = yield* heavyWork(directory).pipe(map5((work) => work.running), orElseSucceed2(() => []));
+        const holders = running.flatMap((job) => job === undefined ? [] : [`${job.command} (${basename(job.folder)}, ${minutesSince(job.since)} min)`]);
+        yield* (options.onWait ?? (() => void_3))([
+          `waiting for a heavy-check slot: ${running.length} of ${slots} in use on ${reading.cores} cores`,
+          ...holders.length === 0 ? [] : [`running: ${holders.join(", ")}`],
+          ...ahead === 0 ? [] : [`${ahead} ahead in line`]
+        ].join("; "));
+      }
+      yield* watching.wait;
+    }
+  });
+  return yield* attempts.pipe(raceFirst2(heartbeat(placeFile)), ensuring2(ignore2(unlinked(placeFile))), ensuring2(watching.close));
+}), releaseLease = (lease) => io2(lease.path, async () => {
+  if (Number.parseInt(await readFile3(lease.path, "utf8"), 10) === process.pid)
+    await unlink(lease.path);
+}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3), ignore2), releaseOwnLeasesSync = (directory) => {
+  let names = [];
+  try {
+    names = readdirSync2(directory);
+  } catch {}
+  for (const name of names.filter((name) => FILE.test(name) || WAITING.test(name))) {
+    const path = join4(directory, name);
+    try {
+      if (Number.parseInt(readFileSync(path, "utf8"), 10) === process.pid)
+        unlinkSync(path);
+    } catch {}
+  }
+  for (const name of names.filter((name) => DRAFT.exec(name)?.[1] === String(process.pid))) {
+    try {
+      unlinkSync(join4(directory, name));
+    } catch {}
+  }
+}, signalGroup = (pid, signal) => {
+  try {
+    process.kill(-pid, signal);
+  } catch {
+    try {
+      process.kill(pid, signal);
+    } catch {}
+  }
+}, giveWay = (pid) => {
+  try {
+    if (getPriority(pid) < 10)
+      setPriority(pid, 10);
+  } catch {}
+}, heartbeat = (path) => forever3(sleep2(HEARTBEAT_MS).pipe(andThen2(io2(path, () => utimes(path, new Date, new Date))), ignore2)), withLease = (directory, use, options) => acquireUseRelease2(acquireLease(directory, options), (lease) => use(lease).pipe(raceFirst2(heartbeat(lease.path))), releaseLease);
+var init_lease = __esm(() => {
+  init_dist();
+  init_budget();
+  init_files();
+  init_process();
+  LeaseIo = class LeaseIo extends TaggedError2("LeaseIo") {
+    get message() {
+      return `Cannot use the heavy-check lease at ${this.path}: ${String(this.cause)}`;
+    }
+  };
+  FILE = /^heavy-\d+\.lease$/;
+  WAITING = /^waiting-\d+-\d+\.wait$/;
+  HeavyJob = Struct({
+    command: String6,
+    folder: String6,
+    since: Finite,
+    first: Boolean3
+  });
+  decodeJob = decodeUnknownOption2(fromJsonString2(HeavyJob), {
+    onExcessProperty: "error"
+  });
+  DRAFT = /^\.(?:heavy-\d+\.lease(?:\.cleanup)?|waiting-\d+-\d+\.wait)\.(\d+)\.\d+\.draft$/;
 });
 
 var GitAnswers, withAnswers = (effect) => suspend2(() => effect.pipe(provideService2(GitAnswers, { repositories: new Map, settings: new Map }))), remembered = (pick, key, ask) => gen2(function* () {
@@ -22920,7 +22981,7 @@ import { join as join27, relative as relative3, sep as sep6 } from "path";
 var Created, MAX_BODY_BYTES, hasGitSegment = (path) => path.split(/[\\/]/).some((segment) => segment.toLowerCase() === ".git"), readBodyFile = (root, file) => {
   const refuse = (why) => new Usage({
     message: `--body-file ${file} ${why}`,
-    hint: "Write the body to a small, unignored file inside the project and name it relative to the project root."
+    hint: "Pass the text itself with --body, or name a small, unignored file inside the project, relative to its root."
   });
   return gen2(function* () {
     const fs = yield* fileSystem;
@@ -22972,9 +23033,9 @@ var Created, MAX_BODY_BYTES, hasGitSegment = (path) => path.split(/[\\/]/).some(
 `))
     return yield* new Usage({
       message: "The title must be one line",
-      hint: "Put the detail in --body-file."
+      hint: "Put the detail in --body."
     });
-  const text = request.bodyFile === undefined ? undefined : yield* readBodyFile(request.root, request.bodyFile);
+  const text = request.body ?? (request.bodyFile === undefined ? undefined : yield* readBodyFile(request.root, request.bodyFile));
   const body = text === undefined ? undefined : yield* checkedText(text, request.allowWords);
   const fields = {
     ...title === undefined ? {} : { title },
@@ -23079,6 +23140,11 @@ var schemas3, guardedState = (context, capability, state) => ({
     return yield* new Usage({ message: "Missing --base", hint: `Usage: holyagent ${usage}` });
   if (request.update === undefined && request.title === undefined)
     return yield* new Usage({ message: "Missing --title", hint: `Usage: holyagent ${usage}` });
+  if (request.body !== undefined && request.bodyFile !== undefined)
+    return yield* new Usage({
+      message: "--body and --body-file both give the body",
+      hint: `Usage: holyagent ${usage}`
+    });
   const settings = yield* readSettings([stateDirectory(root)], context.env);
   yield* requireCapability(context, "vcs.pr");
   return yield* pullRequest({
@@ -23086,6 +23152,7 @@ var schemas3, guardedState = (context, capability, state) => ({
     root,
     base: request.base,
     title: request.title,
+    body: request.body,
     bodyFile: request.bodyFile,
     update: request.update,
     allowWords: settings.allowWords ?? []
@@ -23112,6 +23179,7 @@ var init_vcs = __esm(() => {
     pr: Struct({
       base: optional2(String6),
       title: optional2(String6),
+      body: optional2(String6),
       bodyFile: optional2(String6),
       update: optional2(Int)
     })
@@ -30924,11 +30992,11 @@ var init_errors6 = __esm(() => {
   };
 });
 
-var INPUT_FLAG = "input", readFlags = (args, spec, usage, renamed = {}) => gen2(function* () {
-  const hint = `Usage: holyagent ${usage}`;
+var INPUT_FLAG = "input", scanFlags = (args, spec, renamed = {}) => {
   const positionals = [];
   const values = {};
   const switches = new Set;
+  const problems = [];
   const lookup = (flag) => Object.entries(spec).find(([name, shape]) => flag.startsWith("--") ? flag.slice(2) === name : shape.short !== undefined && flag === `-${shape.short}`);
   for (let index = 0;index < args.length; index += 1) {
     const arg = args[index] ?? "";
@@ -30942,33 +31010,38 @@ var INPUT_FLAG = "input", readFlags = (args, spec, usage, renamed = {}) => gen2(
     }
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1;
     const flag = equals === -1 ? arg : arg.slice(0, equals);
+    const next = args[index + 1];
     const found = lookup(flag);
     if (found === undefined) {
       const now = renamed[flag.slice(2)];
-      return yield* new Usage({
-        message: now === undefined ? `Unknown flag ${flag}` : `${flag} is now ${now}`,
-        hint
-      });
+      problems.push(now === undefined ? `Unknown flag ${flag}` : `${flag} is now ${now}`);
+      if (equals === -1 && next !== undefined && !next.startsWith("-"))
+        index += 1;
+      continue;
     }
     const [name, shape] = found;
     if (shape.kind === "switch") {
-      if (equals !== -1)
-        return yield* new Usage({ message: `Flag ${flag} takes no value`, hint });
-      switches.add(name);
+      if (equals === -1)
+        switches.add(name);
+      else
+        problems.push(`Flag ${flag} takes no value`);
       continue;
     }
-    const next = args[index + 1];
     const value = equals === -1 ? next?.startsWith("--") ? undefined : next : arg.slice(equals + 1);
     if (equals === -1 && value !== undefined)
       index += 1;
     if (value === undefined)
-      return yield* new Usage({ message: `Flag ${flag} needs a value`, hint });
-    if (shape.kind === "one" && values[name] !== undefined)
-      return yield* new Usage({ message: `Flag ${flag} was given twice`, hint });
-    (values[name] ??= []).push(value);
+      problems.push(`Flag ${flag} needs a value`);
+    else if (shape.kind === "one" && values[name] !== undefined)
+      problems.push(`Flag ${flag} was given twice`);
+    else
+      (values[name] ??= []).push(value);
   }
-  return { positionals, values, switches };
-}), parseArgs = (args, spec, usage, shortFlags = {}, renamed = {}) => readFlags(args, Object.fromEntries(Object.entries(spec).map(([name, kind]) => [
+  return { positionals, values, switches, problems };
+}, readFlags = (args, spec, usage, renamed = {}) => {
+  const { problems, ...read } = scanFlags(args, spec, renamed);
+  return problems.length === 0 ? succeed6(read) : fail5(new Usage({ message: problems.join("; "), hint: `Usage: holyagent ${usage}` }));
+}, parseArgs = (args, spec, usage, shortFlags = {}, renamed = {}) => readFlags(args, Object.fromEntries(Object.entries(spec).map(([name, kind]) => [
   name,
   {
     kind: kind === "boolean" ? "switch" : "one",
@@ -36025,7 +36098,6 @@ These common questions fail the test, so act instead, each settled by the source
 
 - whether or how to merge once the user has authorized it (a standing authorization covers every later PR of the same delivery; without one that covers it, a merge the identity rules reserve still needs their approval), and whether to push the reviewed branches and open their PRs (the version control rules);
 - whether to open the follow-up PR your own delivery requires, or to fix a bug or warning you met (finish the follow-ups your delivery creates and fix what you meet);
-- whether to delete branches (kept unless the user asks);
 - permission already given for the requested action (a requested action needs no second approval);
 - confirmation of a plan the user did not ask for;
 - whether to continue or to wait (do the next step).
@@ -36142,7 +36214,7 @@ The work no longer matters. The result is that what the task itself created is g
 
 1. Close each listed pull request that is still open and that the task opened, with a comment saying why and without \`--delete-branch\` (\`gh pr close <number> --comment "<reason and evidence>"\`). A pull request the task only took over from someone else belongs to its author: leave it open.
 2. Remove each recorded worktree that holds no uncommitted change (\`git worktree list\`, then \`git worktree remove <path>\`); report one with changes and leave it.
-3. Delete a branch only when the user asked for it, local or remote, as your root rules keep every branch otherwise; the final report does not offer to delete them.
+3. Delete a branch only when the user asked for it, local or remote. Where the work left branches that are worth removing, suggest it with the reason and the risk, as your root rules say, and remove them only on a yes.
 4. Settle the Intent with \`holyagent-cli intent close --reason "<why it was dropped, with the evidence>"\`, adding \`--cancel "<reason>"\` when Assignments are still open.
 
 ## Continue
@@ -37586,7 +37658,7 @@ The target repository's conventions come first: its language, headline format (f
 
 ### Pushing
 
-- In the same step as each push, open the pushed branch's PR ready for review with \`holyagent-cli vcs pr --base <b> --title <t> --body-file <f>\` (or update it with \`vcs pr --update <n>\`), so nothing stays only local. Each PR's head passes the gates, whether it targets the base or a lower PR in a stack. Pushing the reviewed branches and opening their PRs needs no question: it is the planned last step of the work.
+- In the same step as each push, open the pushed branch's PR ready for review with \`holyagent-cli vcs pr --base <b> --title <t> --body <text>\` (or update it with \`vcs pr --update <n>\`), so nothing stays only local. Each PR's head passes the gates, whether it targets the base or a lower PR in a stack. Pushing the reviewed branches and opening their PRs needs no question: it is the planned last step of the work.
 - On a forge other than GitHub, \`vcs pr\` does not apply: read the options of the forge's own tool before the first push, set the base and the target explicitly, and read the opened change back before sharing it, because a default base can be the wrong branch.
 - Name the work branch by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name. The convention also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it). A base the convention names but the remote lacks is cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking (Precedence). Pushing commits onto an existing base needs the user's approval.
 - Without a convention for work branches, use \`<type>/<change>\`, such as \`fix/empty-cart\`. A name grants no merge, release or deploy authority.
@@ -37891,6 +37963,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -37918,7 +37994,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -38037,6 +38113,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -38064,7 +38144,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -38183,6 +38263,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -38210,7 +38294,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -38329,6 +38413,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -38356,7 +38444,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -38475,6 +38563,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -38502,7 +38594,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -38621,6 +38713,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -38648,7 +38744,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -38813,6 +38909,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -38840,7 +38940,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -38959,6 +39059,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -38986,7 +39090,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -39150,6 +39254,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -39177,7 +39285,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -39296,6 +39404,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -39323,7 +39435,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -39487,6 +39599,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -39514,7 +39630,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -39710,6 +39826,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -39817,9 +39937,11 @@ Summarize routine verification in a line and list a check only when it failed or
 
 ## Version control
 
-Version control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and \`holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]\` for pull requests. If a specialist report or \`git status\` shows an unexpected write, inspect it first. A \`vcs\` warning about project settings is a decision to make, not noise.
+Version control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and \`holyagent-cli vcs pr --base <b> --title <t> [--body <text>] [--update <n>]\` for pull requests. If a specialist report or \`git status\` shows an unexpected write, inspect it first. A \`vcs\` warning about project settings is a decision to make, not noise.
 
-Destructive Git (a hard reset, a forced clean, \`checkout --\` or \`restore\` over changed files, dropping a stash, \`branch -D\`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).
+Destructive Git (a hard reset, a forced clean, \`checkout --\` or \`restore\` over changed files, dropping a stash, \`branch -D\`, a force push) runs only for a step the user asked for or said yes to. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).
+
+A destructive step the user did not ask for (deleting a branch, dropping a stash, discarding files, closing old work, ending a process) can be suggested when it would help them, and runs only on their yes to that step. Suggest it through the host's native question tool, once the requested work is done unless the work needs it, and say what would go, why it helps and the risk: what would be lost and whether it can be brought back, checked and not assumed. Put steps of the same kind in one question that names each item, do not ask again after a no, and suggest nothing that has no concrete gain.
 
 Load the HolyAgent \`version-control\` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, branch, worktree and stack plans, merge readiness and the merge method.
 
@@ -39835,7 +39957,7 @@ Own delivery end to end: prove the change, open the PR ready for review and brin
 
 After every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and merge outputs. A merge ends its PR's follow-up unless it should produce something (a release, package or deploy) or a later step waits on it.
 
-Delete a branch, local or remote, merged or not, only when the user asks, as deleting is destructive. When merging, pass no \`--delete-branch\` (or the API equivalent), leave a repository's auto-delete-on-merge setting as it is, and do not propose deletion or list kept branches as remaining work.
+Delete a branch, local or remote, merged or not, only when the user asks or says yes to your suggestion, as deleting is destructive. When merging, pass no \`--delete-branch\` (or the API equivalent), leave a repository's auto-delete-on-merge setting as it is, and do not list kept branches as remaining work.
 
 ### Keep records current
 
@@ -39941,6 +40063,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -39968,7 +40094,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -40145,6 +40271,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -40172,7 +40302,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -40350,6 +40480,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -40377,7 +40511,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -40550,6 +40684,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -40577,7 +40715,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -40749,6 +40887,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -40776,7 +40918,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -40905,6 +41047,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -40932,7 +41078,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -41052,6 +41198,10 @@ Where writes outside the project are blocked, keep throwaway files in one git-ig
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
 
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
+
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
 If the request seems mistaken, rests on a material false premise or consequence, or a better approach exists, say so briefly (a specialist in one sentence under \`notes:\`) and continue as requested if feasible and authorized.
@@ -41079,7 +41229,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state:
 
 When you need such a change, say so in the report.
 
-Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\` and \`assignment list\`.
+Open to you, for read-only operations: \`git status\`, \`diff\`, \`log\`, \`show\`, \`blame\` and \`ls-remote\`, and \`holyagent-cli status\`, \`plan\`, \`assignment show\`, \`assignment list\` and \`lease\`.
 
 Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with \`checkout\`, \`switch\`, \`stash\`, \`reset\`, \`restore\`, \`clean\`, \`add\`, \`commit\`, \`merge\`, \`rebase\` or \`cherry-pick\`: they would find their tree changed under them. To read or test a commit, use \`git show <sha>:<path>\`, \`git diff\`, or \`git archive <sha>\` extracted into the system temp area.
 
@@ -49677,7 +49827,7 @@ What you write to the user (a blocker, the final report) states requested answer
 `;
 var init_user_messages = () => {};
 
-var version_control_default = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nMake the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were; where new code would wrap old lines, look for a structure that leaves them in place. Trimming changes how the work is done and never what it does, its error handling and messages included. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say. Reply on threads only when the request or repository workflow authorizes it.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as an `ask_user_question` option, or list kept branches as remaining work or cleanup in a report.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
+var version_control_default = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body <text>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for or said yes to. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nA destructive step the user did not ask for (deleting a branch, dropping a stash, discarding files, closing old work, ending a process) can be suggested when it would help them, and runs only on their yes to that step. Suggest it through `ask_user_question`, once the requested work is done unless the work needs it, and say what would go, why it helps and the risk: what would be lost and whether it can be brought back, checked and not assumed. Put steps of the same kind in one question that names each item, do not ask again after a no, and suggest nothing that has no concrete gain.\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nMake the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were; where new code would wrap old lines, look for a structure that leaves them in place. Trimming changes how the work is done and never what it does, its error handling and messages included. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say. Reply on threads only when the request or repository workflow authorizes it.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks or says yes to your suggestion. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not list kept branches as remaining work.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
 var init_version_control = () => {};
 
 var workflows_default = "## Waiting\n\nAfter ready independent work, respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists. A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives. Do not poll or send status nudges. Use native steering for a material correction or handoff that changes the work, within authorization. A wake that changes nothing you would do (CI still running, a superseded head, a repeated event, your own merge) ends the turn with a one-line status at most and no reread of state, PR or records: each reread costs the whole context.\n\n## Native tools\n\nUse `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if available for top-level agents or submitted input. Workflow completion has no public wait event: return to host notifications. When wait is unavailable, use host notifications.\n\nWhere `subagent_workflow` is offered, start two or more Assignments that belong together (parallel writers, a writer and its review, or sibling writers and the one review of their set) as one workflow, not one `agent` each, so you wake once with the results instead of once per agent. The `orchestration` skill holds how, and the final acceptance pass stays yours.\n\nIn Pi, call the `holyagent_*` tools when the session lists them, for Intents, Assignments, `plan`, `status` and `reconcile`, in place of `holyagent-cli`: the name is `holyagent_` plus the command with underscores (`holyagent_assignment_dispatch` runs `assignment dispatch`) and the input is the command's typed fields, as `tools.holyagent_status({})` in codemode. `vcs`, `lease`, reminder controls, telemetry, setup and doctor have no native tool: use `holyagent-cli` for them, and for everything when no `holyagent_*` tool is listed.\n";
@@ -49728,6 +49878,10 @@ In a repository the user does not control (a fork, another owner, no push access
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (give the folder its own \`.gitignore\` holding \`*\` and leave the project's alone), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -49902,7 +50056,7 @@ What you write to the user (a blocker, the final report) states requested answer
 `;
 var init_user_messages2 = () => {};
 
-var version_control_default2 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. If a specialist report or `git status` shows an unexpected write, inspect it first. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, branch, worktree and stack plans, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nMake the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were; where new code would wrap old lines, look for a structure that leaves them in place. Trimming changes how the work is done and never what it does, its error handling and messages included. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready; merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, per babysit's takeover rules.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and merge outputs. A merge ends its PR's follow-up unless it should produce something (a release, package or deploy) or a later step waits on it.\n\nDelete a branch, local or remote, merged or not, only when the user asks, as deleting is destructive. When merging, pass no `--delete-branch` (or the API equivalent), leave a repository's auto-delete-on-merge setting as it is, and do not propose deletion or list kept branches as remaining work.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: an objective, requirement, decision or gate change, a merge, a blocker, the end of the turn, each written in its step's call when it needs only its result, skipping a record update no other session needs yet and a status reread that answers nothing new. Replace the Intent's one status (`intent update --status`: next action, open PRs, blockers) at each transition; assumptions are for real ones. Push changed shared state with the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve history and name what stays unrecorded when state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
+var version_control_default2 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body <text>] [--update <n>]` for pull requests. If a specialist report or `git status` shows an unexpected write, inspect it first. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for or said yes to. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nA destructive step the user did not ask for (deleting a branch, dropping a stash, discarding files, closing old work, ending a process) can be suggested when it would help them, and runs only on their yes to that step. Suggest it through the host's native question tool, once the requested work is done unless the work needs it, and say what would go, why it helps and the risk: what would be lost and whether it can be brought back, checked and not assumed. Put steps of the same kind in one question that names each item, do not ask again after a no, and suggest nothing that has no concrete gain.\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, branch, worktree and stack plans, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nMake the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were; where new code would wrap old lines, look for a structure that leaves them in place. Trimming changes how the work is done and never what it does, its error handling and messages included. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready; merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, per babysit's takeover rules.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and merge outputs. A merge ends its PR's follow-up unless it should produce something (a release, package or deploy) or a later step waits on it.\n\nDelete a branch, local or remote, merged or not, only when the user asks or says yes to your suggestion, as deleting is destructive. When merging, pass no `--delete-branch` (or the API equivalent), leave a repository's auto-delete-on-merge setting as it is, and do not list kept branches as remaining work.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: an objective, requirement, decision or gate change, a merge, a blocker, the end of the turn, each written in its step's call when it needs only its result, skipping a record update no other session needs yet and a status reread that answers nothing new. Replace the Intent's one status (`intent update --status`: next action, open PRs, blockers) at each transition; assumptions are for real ones. Push changed shared state with the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve history and name what stays unrecorded when state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
 var init_version_control2 = () => {};
 
 var workflows_default2 = "## Waiting\n\nStart ready independent work together, then respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists. A running specialist's progress or activity notice is not its completion: an Assignment is done when its report arrives. Do not poll or nudge. Use native steering for a material correction or handoff, within authorization. A wake that changes nothing you would do (CI still running, a superseded head, a repeated event, your own merge) ends the turn with a one-line status at most and no reread of state, PR or records: each reread costs the whole context.\n\n## Native tools\n\nIn Pi use `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if offered for top-level agents or submitted input; workflow completion has no public wait event, so return to host notifications, as when no wait is offered.\n\nWhere `subagent_workflow` is offered, start two or more Assignments that belong together (parallel writers, a writer and its review, or sibling writers and the one review of their set) as one workflow, not one `agent` each, so you wake once with the results instead of once per agent. The `orchestration` skill holds how, and the final acceptance pass stays yours.\n\nIn Pi, call the `holyagent_*` tools when the session lists them, for Intents, Assignments, `plan`, `status` and `reconcile`, in place of `holyagent-cli`: the name is `holyagent_` plus the command with underscores (`holyagent_assignment_dispatch` runs `assignment dispatch`) and the input is the command's typed fields; in codemode call `tools.holyagent_status({})`. `vcs`, `lease`, reminder controls, telemetry, setup and doctor have no native tool: use `holyagent-cli` for them, and for everything when no `holyagent_*` tool is listed or the host is not Pi.\n";
@@ -49953,6 +50107,10 @@ In a repository the user does not control (a fork, another owner, no push access
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (give the folder its own \`.gitignore\` holding \`*\` and leave the project's alone), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -50130,7 +50288,7 @@ What you write to the user (a blocker, the final report) states requested answer
 `;
 var init_user_messages3 = () => {};
 
-var version_control_default3 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nMake the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were; where new code would wrap old lines, look for a structure that leaves them in place. Trimming changes how the work is done and never what it does, its error handling and messages included. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as a question option, or list kept branches as remaining work or cleanup in a report.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
+var version_control_default3 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body <text>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for or said yes to. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nA destructive step the user did not ask for (deleting a branch, dropping a stash, discarding files, closing old work, ending a process) can be suggested when it would help them, and runs only on their yes to that step. Suggest it through the host's native question tool, once the requested work is done unless the work needs it, and say what would go, why it helps and the risk: what would be lost and whether it can be brought back, checked and not assumed. Put steps of the same kind in one question that names each item, do not ask again after a no, and suggest nothing that has no concrete gain.\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nMake the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were; where new code would wrap old lines, look for a structure that leaves them in place. Trimming changes how the work is done and never what it does, its error handling and messages included. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks or says yes to your suggestion. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not list kept branches as remaining work.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
 var init_version_control3 = () => {};
 
 var workflows_default3 = `## Waiting
@@ -50192,6 +50350,10 @@ In a repository the user does not control (a fork, another owner, no push access
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (give the folder its own \`.gitignore\` holding \`*\` and leave the project's alone), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -50363,7 +50525,7 @@ What you write to the user (a blocker, the final report) states requested answer
 `;
 var init_user_messages4 = () => {};
 
-var version_control_default4 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nMake the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were; where new code would wrap old lines, look for a structure that leaves them in place. Trimming changes how the work is done and never what it does, its error handling and messages included. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say. Reply on threads only when the request or repository workflow authorizes it.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as an `ask_user_question` option, or list kept branches as remaining work or cleanup in a report.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
+var version_control_default4 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body <text>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for or said yes to. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nA destructive step the user did not ask for (deleting a branch, dropping a stash, discarding files, closing old work, ending a process) can be suggested when it would help them, and runs only on their yes to that step. Suggest it through `ask_user_question`, once the requested work is done unless the work needs it, and say what would go, why it helps and the risk: what would be lost and whether it can be brought back, checked and not assumed. Put steps of the same kind in one question that names each item, do not ask again after a no, and suggest nothing that has no concrete gain.\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nMake the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were; where new code would wrap old lines, look for a structure that leaves them in place. Trimming changes how the work is done and never what it does, its error handling and messages included. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say. Reply on threads only when the request or repository workflow authorizes it.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks or says yes to your suggestion. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not list kept branches as remaining work.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
 var init_version_control4 = () => {};
 
 var workflows_default4 = "## Waiting\n\nAfter ready independent work, respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists. A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives. Do not poll or send status nudges. Use native steering for a material correction or handoff that changes the work, within authorization. A wake that changes nothing you would do (CI still running, a superseded head, a repeated event, your own merge) ends the turn with a one-line status at most and no reread of state, PR or records: each reread costs the whole context.\n\n## Native tools\n\nUse `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if available for top-level agents or submitted input. Workflow completion has no public wait event: return to host notifications. When wait is unavailable, use host notifications.\n\nWhere `subagent_workflow` is offered, start two or more Assignments that belong together (parallel writers, a writer and its review, or sibling writers and the one review of their set) as one workflow, not one `agent` each, so you wake once with the results instead of once per agent. The `orchestration` skill holds how, and the final acceptance pass stays yours.\n\nIn Pi, call the `holyagent_*` tools when the session lists them, for Intents, Assignments, `plan`, `status` and `reconcile`, in place of `holyagent-cli`: the name is `holyagent_` plus the command with underscores (`holyagent_assignment_dispatch` runs `assignment dispatch`) and the input is the command's typed fields, as `tools.holyagent_status({})` in codemode. `vcs`, `lease`, reminder controls, telemetry, setup and doctor have no native tool: use `holyagent-cli` for them, and for everything when no `holyagent_*` tool is listed.\n";
@@ -50414,6 +50576,10 @@ In a repository the user does not control (a fork, another owner, no push access
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (give the folder its own \`.gitignore\` holding \`*\` and leave the project's alone), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -50585,7 +50751,7 @@ What you write to the user (a blocker, the final report) states requested answer
 `;
 var init_user_messages5 = () => {};
 
-var version_control_default5 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nMake the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were; where new code would wrap old lines, look for a structure that leaves them in place. Trimming changes how the work is done and never what it does, its error handling and messages included. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say. Reply on threads only when the request or repository workflow authorizes it.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as an `ask_user_question` option, or list kept branches as remaining work or cleanup in a report.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
+var version_control_default5 = "## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body <text>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\nDestructive Git (a hard reset, a forced clean, `checkout --` or `restore` over changed files, dropping a stash, `branch -D`, a force push) runs only for a step the user asked for or said yes to. No hook asks first, so this rests on you. A refusal by the user or by the host's own permission check is a denial: stop that step and do not reach it another way (a different spelling of the command, a script, another tool).\n\nA destructive step the user did not ask for (deleting a branch, dropping a stash, discarding files, closing old work, ending a process) can be suggested when it would help them, and runs only on their yes to that step. Suggest it through `ask_user_question`, once the requested work is done unless the work needs it, and say what would go, why it helps and the risk: what would be lost and whether it can be brought back, checked and not assumed. Put steps of the same kind in one question that names each item, do not ask again after a no, and suggest nothing that has no concrete gain.\n\nLoad the HolyAgent `version-control` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.\n\n### Follow delivery\n\nLearn the project's way from the code you are changing: the top of the file, the lines around yours and the last similar commit show what moves with it, such as a translation catalog, a generated file or a test. That is part of reading the code, not a step of its own: a small edit needs no survey and no report of one. A project without a contributing guide keeps its rules there. Text people see follows its neighbours: where they go through a translation catalog, so does yours, updated with the project's own tool in the languages you can write well. Keep unrelated lines as they were, and name the languages you left.\n\nMake the smallest change that does the job, because a maintainer understands it sooner and has less in it to object to. Small means few places touched, not few characters. Read the finished diff against the current base: each changed part is there because the change would not work without it or because the project expects it, such as error handling and tests. What the base already does, what a helper of the project already covers, and a line that was only moved or reindented go back to how they were; where new code would wrap old lines, look for a structure that leaves them in place. Trimming changes how the work is done and never what it does, its error handling and messages included. What stays reads like the code around it, with nothing squeezed onto one line, and a part that trimming would make harder to read stays as it is. This is how the code gets written, not a step to report or a number to reach.\n\nBefore you call a change ready, a local commit included, read its diff once against the request and name any requested part you left out. A run that executed zero tests is no evidence.\n\nOwn delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words or the Asking rule for what stays out of production authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say. Reply on threads only when the request or repository workflow authorizes it.\n\nAfter every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and a merge's outputs. A merge ends its PR's follow-up unless it should produce something (a release, a package, a deploy) or a later step waits on it.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks or says yes to your suggestion. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not list kept branches as remaining work.\n\n### Keep records current\n\nCreate the Intent, or take up the open one that matches (`intent use`), before the first commit, push, PR or deploy of a piece of work, because what you did, decided and left for later is otherwise lost when the conversation ends or compacts. A question, a read or one small fix with nothing left after it needs none; an open PR is something left. Creating it pushes nothing, so a limit on the branches you may push is no reason to skip it. The `state-mode` skill decides where the state lives, on the machine only in a repository the user does not control.\n\nKeep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result, and skip a record update no other session needs yet and a status reread that answers nothing new; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. In a repository the user controls, the mode `branch` is their yes to push the state branch, and only that one, where the host allows one work branch and asks for explicit permission for others. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.\n\nAt every commit, with or without the skill:\n";
 var init_version_control5 = () => {};
 
 var workflows_default5 = "## Waiting\n\nAfter ready independent work, respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists. A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives. Do not poll or send status nudges. Use native steering for a material correction or handoff that changes the work, within authorization. A wake that changes nothing you would do (CI still running, a superseded head, a repeated event, your own merge) ends the turn with a one-line status at most and no reread of state, PR or records: each reread costs the whole context.\n\n## Native tools\n\nUse `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if available for top-level agents or submitted input. Workflow completion has no public wait event: return to host notifications. When wait is unavailable, use host notifications.\n\nWhere `subagent_workflow` is offered, start two or more Assignments that belong together (parallel writers, a writer and its review, or sibling writers and the one review of their set) as one workflow, not one `agent` each, so you wake once with the results instead of once per agent. The `orchestration` skill holds how, and the final acceptance pass stays yours.\n\nIn Pi, call the `holyagent_*` tools when the session lists them, for Intents, Assignments, `plan`, `status` and `reconcile`, in place of `holyagent-cli`: the name is `holyagent_` plus the command with underscores (`holyagent_assignment_dispatch` runs `assignment dispatch`) and the input is the command's typed fields, as `tools.holyagent_status({})` in codemode. `vcs`, `lease`, reminder controls, telemetry, setup and doctor have no native tool: use `holyagent-cli` for them, and for everything when no `holyagent_*` tool is listed.\n";
@@ -50636,6 +50802,10 @@ In a repository the user does not control (a fork, another owner, no push access
 Where writes outside the project are blocked, keep throwaway files in one git-ignored folder inside the project (give the folder its own \`.gitignore\` holding \`*\` and leave the project's alone), keep it out of the paths your own checks read or remove it before they run, and remove it when the work no longer needs it, so nothing stays in the project for its gates and commits to pick up.
 
 Stop only a process you started, by the id you recorded, never by name or port. When a port is taken, use another one rather than ending what holds it.
+
+The machine is shared by every session the user runs on it, in any repository, and by the programs they have open, and no session manages the others. Run heavy work (a build, a long test run, a render, an emulator, a job on the graphics card) as \`holyagent-cli lease run -- <command>\`, a specialist's included, because work outside the lease is invisible to the others; light work does not queue. Before it, read \`holyagent-cli lease status\`, which shows what the other sessions run and wait for and the cores, memory and graphics cards in use, and decide: run it, wait your turn, do something light first, or leave it to CI where there is one. \`lease run --first\` goes ahead of the line and is only for what the user is using or waiting for now. Report a wait as a wait, with what holds the slot, and tell the user of a job that holds it far longer than its work explains; never stop it.
+
+Before a long or costly run (a benchmark round, a fan-out, a build for several platforms, a large migration or download), run its smallest real case from end to end, with the same command and configuration, and start the long one only once that gives the expected result.
 
 Report a harness or environment problem that blocks or changes the work (a denied or missing tool, an unsatisfiable hook, a failing install, sandbox or network) with the exact message or command. Never work around it silently.
 
@@ -51425,7 +51595,7 @@ var arguments_ = (call, usage, spec, positionals) => readFlags(call.args.positio
 })));
 var short = (sha) => sha.slice(0, 7);
 var COMMIT_USAGE = "vcs commit -m <headline> [-m <body>] -- <paths\u2026>";
-var PR_USAGE = "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]";
+var PR_USAGE = "vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>]";
 var VCS_COMMANDS = [
   {
     path: ["vcs", "commit"],
@@ -51488,6 +51658,7 @@ var VCS_COMMANDS = [
     summary: "Create a pull request from the current branch, or update one, through the REST API, and record it on the Intent in use",
     notes: [
       "the title and body get the same message check as a commit",
+      "--body takes the text itself, line breaks included, so no file has to be written; in a shell, single-quote it, so that backticks and $ stay text; --body-file reads one inside the project that Git does not ignore",
       "a notice field appears when the new pull request's branch changes stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide"
     ],
     flags: {},
@@ -51497,6 +51668,7 @@ var VCS_COMMANDS = [
       const args = yield* arguments_(call, PR_USAGE, {
         base: { kind: "one" },
         title: { kind: "one" },
+        body: { kind: "one" },
         "body-file": { kind: "one" },
         update: { kind: "one" }
       }, 0);
@@ -51513,10 +51685,12 @@ var VCS_COMMANDS = [
       }
       const base = valueOf(args, "base");
       const title = valueOf(args, "title");
+      const body = valueOf(args, "body");
       const bodyFile = valueOf(args, "body-file");
       return yield* pr(yield* coreContext(call), call.root, call, {
         ...base === undefined ? {} : { base },
         ...title === undefined ? {} : { title },
+        ...body === undefined ? {} : { body },
         ...bodyFile === undefined ? {} : { bodyFile },
         ...update === undefined ? {} : { update }
       });
@@ -51623,6 +51797,7 @@ init_assignment();
 init_directive();
 init_errors3();
 init_host();
+init_input();
 init_route();
 init_usage();
 init_form();
@@ -52089,7 +52264,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
       }) : error));
       if (!Array.isArray(items))
         return yield* single(items);
-      const drafts = yield* forEach2(items, (item, index) => decodeUnknownEffect2(typeof item === "object" && item !== null && "id" in item ? schemas.dispatch.members[0] : schemas.dispatch.members[1], { onExcessProperty: "error" })(item).pipe(mapError2((error) => new InvalidDraft({ message: `Dispatch item ${index + 1}: ${error.message}` }))));
+      const drafts = yield* forEach2(items, (item, index) => decodeUnknownEffect2(typeof item === "object" && item !== null && "id" in item ? schemas.dispatch.members[0] : schemas.dispatch.members[1], { onExcessProperty: "error", errors: "all" })(item).pipe(mapError2((error) => new InvalidDraft({ message: `Dispatch item ${index + 1}: ${problemsOf(error)}` }))));
       const launches = [];
       const failed = [];
       let firstFailure;
@@ -61885,6 +62060,7 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
   }
 ];
 
+init_budget();
 init_lease();
 init_platform();
 init_environment2();
@@ -61926,6 +62102,7 @@ var inherited = (argv, call, group) => callback2((resume) => {
     stderr: "inherit",
     detached: grouped
   });
+  call.onStart?.(child.pid);
   const stop = () => grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM");
   group.stop = stop;
   child.exited.then((code) => resume(succeed6(code)));
@@ -61939,13 +62116,52 @@ var inherited = (argv, call, group) => callback2((resume) => {
 `);
   return 127;
 })));
+var shortened = (command) => {
+  const line = command.replace(/\s+/g, " ");
+  return line.length > 120 ? `${line.slice(0, 119)}\u2026` : line;
+};
+var jobRow = (job) => job === undefined ? { command: "(not described)" } : { command: job.command, folder: job.folder, minutes: minutesSince(job.since) };
+var gib = (mebibytes) => Number((mebibytes / 1024).toFixed(1));
+var leaseStatus = {
+  path: ["lease", "status"],
+  usage: "lease status",
+  summary: "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
+  notes: [
+    "running and waiting list what goes through `lease run`, with the folder it runs in and the minutes since it started or began to wait; waiting is in the order of service. Other programs show only in the cores, memory and graphics cards",
+    "graphicsCards comes from nvidia-smi and is absent where that gives no answer, which does not mean that there is no card"
+  ],
+  flags: {},
+  stateless: true,
+  positionals: 0,
+  run: (call) => gen2(function* () {
+    const directory = leaseDirectory(call.env, tmpdir8());
+    const [work, machine, cards] = yield* all2([heavyWork(directory), readMachine(directory), graphicsCards(definedEnv2(call.env))], { concurrency: "unbounded" });
+    return {
+      running: work.running.map(jobRow),
+      waiting: work.waiting.map((job) => ({ ...jobRow(job), first: job.first })),
+      slots: heavySlots(machine),
+      cores: machine.cores,
+      ...machine.busyCores === undefined ? { loadAverage: Number(machine.loadAverage.toFixed(1)) } : { busyCores: Number(machine.busyCores.toFixed(1)) },
+      freeMemoryGiB: gib(machine.freeMemoryBytes / 1024 ** 2),
+      ...cards === undefined ? {} : {
+        graphicsCards: cards.map((card) => ({
+          name: card.name,
+          usedMemoryGiB: gib(card.memoryUsedMiB),
+          totalMemoryGiB: gib(card.memoryTotalMiB),
+          busyPercent: card.busyPercent
+        }))
+      }
+    };
+  })
+};
 var leaseRun = {
   path: ["lease", "run"],
-  usage: "lease run <command> [arguments\u2026]",
-  summary: "Run a heavy check (a full test suite, a build) under the machine's heavy-check lease and return its exit code",
+  usage: "lease run [--first] <command> [arguments\u2026]",
+  summary: "Run heavy work (a full test suite, a build, a job on the graphics card) under the machine's heavy-check lease and return its exit code",
   notes: [
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
-    "waits for a free slot without polling and says why it waits; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "waits for a free slot without polling and says why it waits, what holds the slots and since when; checks are served in the order they came, whatever session or repository they are from; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "--first, before the command, goes ahead of the others in line, for work the user is using or waiting for now. Without it the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
@@ -61955,11 +62171,13 @@ var leaseRun = {
   raw: true,
   positionals: 0,
   run: (call) => gen2(function* () {
-    const argv = call.args.positionals[0] === "--" ? call.args.positionals.slice(1) : call.args.positionals;
+    const first = call.args.positionals[0] === "--first";
+    const rest = first ? call.args.positionals.slice(1) : call.args.positionals;
+    const argv = rest[0] === "--" ? rest.slice(1) : rest;
     if (argv.length === 0)
       return yield* new Usage({
         message: "lease run needs a command to run",
-        hint: "Usage: holyagent-cli lease run -- <command> [arguments\u2026]"
+        hint: "Usage: holyagent-cli lease run [--first] -- <command> [arguments\u2026]"
       });
     const waited = [];
     const onWait = (text) => sync2(() => {
@@ -61971,17 +62189,26 @@ var leaseRun = {
     });
     const run = (lease, group) => {
       const env = definedEnv2(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
-      return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map5((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect2((cause) => succeed6(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(argv, { cwd: call.cwd, env }, group).pipe(map5((code) => new Verbatim("", "", code)));
+      const onStart = first ? undefined : giveWay;
+      return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), {
+        cwd: call.cwd,
+        env,
+        ...onStart === undefined ? {} : { onStart }
+      }).pipe(map5((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect2((cause) => succeed6(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
+`, 127)))) : inherited(argv, { cwd: call.cwd, env, onStart }, group).pipe(map5((code) => new Verbatim("", "", code)));
     };
     const directory = leaseDirectory(call.env, tmpdir8());
     const held = call.env[HELD_LEASE_ENV] ?? "";
     const inside = held !== "" && dirname28(resolve18(held)) === resolve18(directory) && (yield* isLiveLease(held));
-    const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => run(lease, group), { onWait });
+    const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => run(lease, group), {
+      onWait,
+      first,
+      job: { command: shortened(argv.join(" ")), folder: call.cwd }
+    });
     return yield* call.surface === "agent" ? starting({ stop: undefined }) : endingOnSignals2(directory, starting);
   })
 };
-var LEASE_COMMANDS = [leaseRun];
+var LEASE_COMMANDS = [leaseRun, leaseStatus];
 
 init_args();
 init_migrate();
@@ -62733,6 +62960,7 @@ init_src();
 init_assignment();
 init_council();
 init_ids();
+init_input();
 init_intent();
 init_primitives();
 init_dist();
@@ -62838,7 +63066,7 @@ var toggle = { kind: "switch" };
 var value2 = (args, name) => args.values[name]?.[0];
 var invalid5 = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` });
 var readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError2((error) => invalid5(usage, error.message)));
-var decode7 = (schema, input, usage) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => invalid5(usage, error.message)));
+var decode7 = (schema, input, usage) => decodeUnknownEffect2(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError2((error) => invalid5(usage, problemsOf(error))));
 var withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_3 : fail5(invalid5(usage, "Unexpected positional arguments. Pass values with named flags."));
 var CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]]*))?\]\s*([\s\S]*)$/;
 var ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/;
@@ -63028,22 +63256,33 @@ var draftFlags = {
   "intent-id": one,
   "intent-revision": one
 };
-var decodeCriterion = (raw, usage) => {
+var CRITERION_SHAPE = `<blocking|advisory>:<dimension>:<text>, for example "blocking:behavior:Reject malformed input" (dimensions: ${Dimension.literals.join(", ")})`;
+var criterionOf2 = (raw) => {
   const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw);
-  return parts === null ? fail5(invalid5(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text")) : decode7(CriterionInput2, { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] }, usage);
+  return parts === null ? undefined : { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] };
+};
+var STAND_IN = {
+  roleTask: "Worker.implementation",
+  objective: "missing",
+  criterion: { blocking: true, dimension: "behavior", text: "missing" }
 };
 var assignmentInput = (command, argv, usage) => gen2(function* () {
   const dispatching = command === "assignment dispatch";
-  const args = yield* readAgentFlags(argv, {
+  const { problems: misread, ...args } = scanFlags(argv, {
     ...draftFlags,
     ...dispatching ? { id: many, file: one, "work-tree": one } : { "id-only": toggle }
-  }, usage);
-  yield* withoutPositionals(args, usage);
+  });
+  const problems = [
+    ...misread,
+    ...args.positionals.length === 0 ? [] : ["Unexpected positional arguments. Pass values with named flags."]
+  ];
   const ids = args.values["id"];
   const file = value2(args, "file");
   const workTree = value2(args, "work-tree");
   const withTree = (input) => workTree === undefined ? input : { ...input, workTree };
   if (ids !== undefined || file !== undefined) {
+    if (problems.length > 0)
+      return yield* invalid5(usage, problems.join("; "));
     const named = file === undefined ? "id" : "file";
     const others = Object.keys(args.values).filter((name) => name !== "work-tree" && name !== named);
     if (others.length > 0 || args.switches.size !== 0 || ids !== undefined && file !== undefined)
@@ -63065,27 +63304,32 @@ var assignmentInput = (command, argv, usage) => gen2(function* () {
   const role = value2(args, "role");
   const givenCriteria = args.values["criterion"];
   if (roleTask === undefined)
-    return yield* invalid5(usage, "Missing --role-task");
+    problems.push("Missing --role-task");
   if (objective === undefined)
-    return yield* invalid5(usage, "Missing --objective");
+    problems.push("Missing --objective");
   if (givenCriteria === undefined)
-    return yield* invalid5(usage, "Missing --criterion");
-  const criteria = yield* forEach2(givenCriteria, (criterion) => decodeCriterion(criterion, usage));
+    problems.push(`Missing --criterion ${CRITERION_SHAPE}`);
+  const criteria = (givenCriteria ?? []).map((given) => {
+    const criterion = criterionOf2(given);
+    if (criterion === undefined)
+      problems.push(`--criterion "${given}" expects ${CRITERION_SHAPE}`);
+    return criterion ?? STAND_IN.criterion;
+  });
   const operationalPaths = args.values["operational-path"];
   const followUpOf = value2(args, "follow-up-of");
   const intentId = value2(args, "intent-id");
   const revision = value2(args, "intent-revision");
   if (revision !== undefined && (!/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision))))
-    return yield* invalid5(usage, "--intent-revision expects a positive safe integer");
+    problems.push("--intent-revision expects a positive safe integer");
   const list = (flag) => args.values[flag] ?? [];
   const serves = (args.values["serves"] ?? []).flatMap((given) => given.split(",").map((part) => part.trim()));
   if (serves.some((part) => part === ""))
-    return yield* invalid5(usage, "--serves expects criterion ids such as c1,c3");
+    problems.push("--serves expects criterion ids such as c1,c3");
   const draft = {
-    roleTask,
+    roleTask: roleTask ?? STAND_IN.roleTask,
     ...role === undefined ? {} : { role },
-    objective,
-    criteria,
+    objective: objective ?? STAND_IN.objective,
+    criteria: givenCriteria === undefined ? [STAND_IN.criterion] : criteria,
     scope: list("scope"),
     constraints: list("constraint"),
     evidence: list("evidence"),
@@ -63104,10 +63348,13 @@ var assignmentInput = (command, argv, usage) => gen2(function* () {
     ...revision === undefined ? {} : { intentRevision: Number(revision) },
     ...args.switches.has("screen") ? { screen: true } : {}
   };
-  const hint = readRoleTask(roleTask)?.hint;
+  const input = yield* decode7(schemas.create, draft, usage).pipe(mapError2((error) => invalid5(usage, [...problems, error.message].join("; "))));
+  if (problems.length > 0)
+    return yield* invalid5(usage, problems.join("; "));
+  const hint = roleTask === undefined ? undefined : readRoleTask(roleTask)?.hint;
   return {
     argv: args.switches.has("id-only") ? ["--id-only"] : [],
-    input: withTree(yield* decode7(schemas.create, draft, usage)),
+    input: withTree(input),
     ...hint === undefined ? {} : { hints: [hint] }
   };
 });
@@ -63127,12 +63374,8 @@ var EDIT_LISTS = [
   { flag: "serves", field: "serves", options: { commas: true } }
 ];
 var decodeCriterionFlag = (raw) => {
-  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw);
-  return parts === null ? fail5(invalid5("assignment update", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed6({
-    blocking: parts[1]?.toLowerCase() === "blocking",
-    dimension: parts[2],
-    text: parts[3]
-  });
+  const criterion = criterionOf2(raw);
+  return criterion === undefined ? fail5(invalid5("assignment update", `a criterion item expects ${CRITERION_SHAPE}`)) : succeed6(criterion);
 };
 var assignmentUpdateInput = (argv, usage) => gen2(function* () {
   const args = yield* readAgentFlags(argv, {
@@ -63427,6 +63670,7 @@ var vcsLive = (root, env) => merge2(gitLive(root, env), githubLive(root, env));
 init_args();
 
 init_errors3();
+init_input();
 init_dist();
 init_errors6();
 var nowIso3 = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
@@ -63436,8 +63680,8 @@ var compact2 = (message) => message.replace(LITERAL_RUN, (run) => {
   const choices = run.split(" | ");
   return `${choices.slice(0, 3).join(" | ")} | \u2026 (${choices.length} choices)`;
 });
-var invalidInput = (source, error) => new InvalidDraft({ message: compact2(`${source}: ${error.message}`) });
-var decodeInputValueBy = (raw, pick, source) => decodeUnknownEffect2(pick(raw), { onExcessProperty: "error" })(raw).pipe(mapError2((error) => invalidInput(source, error)));
+var invalidInput = (source, error) => new InvalidDraft({ message: compact2(`${source}: ${problemsOf(error)}`) });
+var decodeInputValueBy = (raw, pick, source) => decodeUnknownEffect2(pick(raw), { onExcessProperty: "error", errors: "all" })(raw).pipe(mapError2((error) => invalidInput(source, error)));
 var decodeJsonInputBy = (text, pick, source) => decodeUnknownEffect2(fromJsonString2(Unknown2))(text).pipe(mapError2((error) => invalidInput(source, error)), flatMap2((raw) => decodeInputValueBy(raw, pick, source)));
 var payloadOf = (host, inline) => gen2(function* () {
   if (inline === undefined)

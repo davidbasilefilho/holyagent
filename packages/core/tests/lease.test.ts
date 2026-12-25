@@ -9,9 +9,11 @@ import {
   acquireLease,
   busyCoresBetween,
   type CpuTimes,
+  heavyWork,
   isLiveLease,
   leaseDirectory,
   liveLeases,
+  parseGraphicsCards,
   readMachine,
   releaseLease,
   releaseOwnLeasesSync,
@@ -27,6 +29,13 @@ afterEach(() => rm(join(directory, ".."), { recursive: true, force: true, maxRet
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect)
 const files = () => readdir(directory)
+
+/** The id of a process that has exited. */
+const deadPid = async () => {
+  const child = Bun.spawn([process.execPath, "-e", ""])
+  await child.exited
+  return child.pid
+}
 
 describe("heavy-check lease", () => {
   test("lives in a folder of the OS temp folder and holds the process id of its holder", async () => {
@@ -94,13 +103,51 @@ describe("heavy-check lease", () => {
     await Promise.all([run(releaseLease(a)), run(releaseLease(b))])
   })
 
+  test("shows what runs and waits, and serves what the user waits for first, then who came first", async () => {
+    const order: Array<string> = []
+    const notes: Array<string> = []
+    const contend = (command: string, first = false) =>
+      run(
+        withLease(directory, () => Effect.sync(() => void order.push(command)), {
+          slots: () => 1,
+          first,
+          job: { command, folder: "/work/demo" },
+          onWait: (note) => Effect.sync(() => void notes.push(note)),
+        }),
+      )
+    const held = await run(
+      acquireLease(directory, { slots: () => 1, job: { command: "build", folder: "/work/other" } }),
+    )
+    const pending: Array<Promise<void>> = []
+    for (const [command, first] of [
+      ["one", false],
+      ["two", false],
+      ["urgent", true],
+    ] as const) {
+      pending.push(contend(command, first))
+      await Bun.sleep(100)
+    }
+    // The wait of a process that died is no contender, whatever place it had.
+    const pid = await deadPid()
+    const gone = { command: "gone", folder: "/", since: 0, first: true }
+    await writeFile(join(directory, `waiting-${pid}-1.wait`), `${pid}\n${JSON.stringify(gone)}`)
+
+    const work = await run(heavyWork(directory))
+    expect(work.running).toMatchObject([{ command: "build", folder: "/work/other" }])
+    expect(work.waiting.map((job) => job.command)).toEqual(["urgent", "one", "two"])
+    expect(notes[1]).toContain("running: build (other, 0 min); 1 ahead in line")
+
+    await run(releaseLease(held))
+    await Promise.all(pending)
+    expect(order).toEqual(["urgent", "one", "two"])
+    expect(await files()).toEqual([`waiting-${pid}-1.wait`])
+  })
+
   test("clears the lease of a holder that died, by process id and by heartbeat", async () => {
     await mkdir(directory, { recursive: true })
     const dead = join(directory, "heavy-0.lease")
-    // The id of a process that has exited: spawn one and wait for it.
-    const child = Bun.spawn([process.execPath, "-e", ""])
-    await child.exited
-    await writeFile(dead, `${child.pid}\n`)
+    const pid = await deadPid()
+    await writeFile(dead, `${pid}\n`)
     expect(await run(liveLeases(directory))).toBe(0)
     const lease = await run(acquireLease(directory))
     expect(lease.slot).toBe(0)
@@ -124,10 +171,9 @@ describe("heavy-check lease", () => {
     expect(await run(isLiveLease(join(directory, "notes.lease")))).toBe(false)
     expect(await run(isLiveLease(""))).toBe(false)
     // A holder that died, a file nobody touched for too long and a file that is gone are not.
-    const child = Bun.spawn([process.execPath, "-e", ""])
-    await child.exited
+    const pid = await deadPid()
     const dead = join(directory, "heavy-7.lease")
-    await writeFile(dead, `${child.pid}\n`)
+    await writeFile(dead, `${pid}\n`)
     expect(await run(isLiveLease(dead))).toBe(false)
     const old = new Date(Date.now() - STALE_MS - 5_000)
     await utimes(lease.path, old, old)
@@ -162,6 +208,7 @@ describe("releasing every lease of this process at once", () => {
     await Promise.all([
       writeFile(join(directory, "heavy-0.lease"), own),
       writeFile(join(directory, "heavy-1.lease"), own),
+      writeFile(join(directory, `waiting-${process.pid}-1.wait`), own),
       // Another process's lease, a file that is no lease and a cleanup lock are not this process's.
       writeFile(join(directory, "heavy-2.lease"), "1\n"),
       writeFile(join(directory, "notes.lease"), own),
@@ -195,6 +242,12 @@ describe("releasing every lease of this process at once", () => {
 })
 
 describe("machine reading", () => {
+  test("reads each graphics card and leaves out a line without a full reading", () => {
+    expect(
+      parseGraphicsCards("Card A, 2048, 8192, 35\nCard B, [N/A], 8192, 0\nNo devices found\n\n"),
+    ).toEqual([{ name: "Card A", memoryUsedMiB: 2048, memoryTotalMiB: 8192, busyPercent: 35 }])
+  })
+
   const samples = (...readings: ReadonlyArray<CpuTimes | undefined>) => {
     let next = 0
     return () => readings[Math.min(next++, readings.length - 1)]
@@ -249,12 +302,6 @@ describe("machine reading", () => {
 })
 
 describe("stale lease takeover", () => {
-  const deadPid = async () => {
-    const child = Bun.spawn([process.execPath, "-e", ""])
-    await child.exited
-    return child.pid
-  }
-
   test("several contenders that find the same stale file never hold a slot together", async () => {
     await mkdir(directory, { recursive: true })
     const stale = join(directory, "heavy-0.lease")
