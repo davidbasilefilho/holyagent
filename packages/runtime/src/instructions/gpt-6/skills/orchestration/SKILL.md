@@ -15,7 +15,7 @@ Criteria cover the mergeability dimensions that apply (behavior, regressions, te
 
 - behavior is wrong, incomplete or untested on its error paths;
 - existing behavior breaks;
-- a change has no test that fails without it, or a test is weakened;
+- a test the project expects or an unseen break needs is missing, a test is weakened, or an added test catches no failure of its own;
 - work goes beyond the Assignment;
 - a gate fails;
 - a stated repository rule is broken.

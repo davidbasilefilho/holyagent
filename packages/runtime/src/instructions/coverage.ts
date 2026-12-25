@@ -2373,6 +2373,22 @@ const SKILL_MOVES_SHARED = {
     section: "specialist/merge-ready.md",
     phrase: "A useful check runs in one step",
   },
+  "R-TEST-PROJECT": {
+    section: "specialist/merge-ready.md",
+    phrase: "The project decides first: give a change the tests its maintainers expect",
+  },
+  "R-TEST-NEED": {
+    section: "specialist/merge-ready.md",
+    phrase: "add a test only for a break that would matter and that nothing would notice",
+  },
+  "R-TEST-PRUNE": {
+    section: "specialist/merge-ready.md",
+    phrase: "a test the change left without a purpose",
+  },
+  "R-ROOT-TESTS": {
+    section: "root/assignments.md",
+    phrase: "Tests follow the project first",
+  },
   "R-TEST-PLACE": {
     section: "specialist/merge-ready.md",
     phrase: "Add a new one only for a failure no other test would catch",
