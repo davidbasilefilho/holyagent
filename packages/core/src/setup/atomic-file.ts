@@ -40,7 +40,7 @@ export interface AtomicWriteOptions {
  */
 export const writeFileAtomic = (
   file: string,
-  text: string,
+  text: string | Uint8Array,
   options: AtomicWriteOptions = {},
 ): Effect.Effect<void, AtomicWriteFailed> => {
   const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}${options.suffix ?? ""}`

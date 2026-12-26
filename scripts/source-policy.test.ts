@@ -208,6 +208,11 @@ const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
   "packages/core/tests/node-shell-fixture.mjs": { count: 1, reason: NODE_ONLY },
   "packages/core/tests/revocation.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/core/tests/shell.test.ts": { count: 1, reason: ONE_SHOT },
+  "packages/integrations/claude/src/launch.ts": {
+    count: 2,
+    reason:
+      "runs before every hook and command, where loading spawnProcess and the Effect it brings would cost more than the start it saves",
+  },
   "packages/integrations/claude/tests/hook-locks.test.ts": { count: 1, reason: ONE_SHOT },
   "packages/integrations/claude/tests/hooks.test.ts": { count: 2, reason: ONE_SHOT },
   "packages/integrations/pi/publishing.test.ts": { count: 7, reason: ONE_SHOT },
@@ -260,7 +265,7 @@ const DIRECT_SPAWNS: Readonly<Record<string, Allowed>> = {
   "scripts/npm-publishing.test.ts": { count: 6, reason: ONE_SHOT },
   "scripts/pr-checks.test.ts": { count: 1, reason: ONE_SHOT },
   "scripts/validated-tree.test.ts": { count: 2, reason: ONE_SHOT },
-  "scripts/workflows.test.ts": { count: 5, reason: ONE_SHOT },
+  "scripts/workflows.test.ts": { count: 6, reason: ONE_SHOT },
 }
 
 const counts = (allowed: Readonly<Record<string, Allowed>>): Record<string, number> =>

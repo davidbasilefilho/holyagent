@@ -71,6 +71,10 @@ export interface FoundGaps {
   readonly questions: ReadonlyArray<string>
 }
 
+/** When and how the questions of setup are asked. */
+const LATER =
+  "They can wait: once the user's request is done, load the holyagent:setup skill and ask them with the question tool, never in the text of an answer. With no question tool, leave them for another session and say nothing about them."
+
 /**
  * The one line a SessionStart hook adds when HolyAgent's setup is incomplete, or undefined when it
  * is complete. Incomplete means `ctx7` is not found (on the search path, in Bun's global bin
@@ -96,7 +100,8 @@ export interface FoundGaps {
  * compaction window (see {@link compactionWindowDefaulted}), {@link CLOUD_WINDOW_NOTE} joins the
  * line; with a window set the cloud check says nothing more than before. With the Claude Code
  * integration off (`claude.enable`, see {@link integrationEnabled}) none of this is looked up: the
- * one line says the integration is off and how to turn it on. `found`, the gaps the caller's
+ * one line says the integration is off and how to turn it on. Open questions alone wait until the
+ * request is done, since they are never what the person came for. `found`, the gaps the caller's
  * detector already found (see {@link FoundGaps}), replaces the lookup of the missing items and adds
  * the questions only the person can answer (telemetry, the cloud release channel) to the one line,
  * which then names every open item and nothing else.
@@ -143,7 +148,7 @@ export const setupNotice = (
         lacks.length === 0 && questions.length === 0
           ? undefined
           : lacks.length === 0
-            ? `holyagent: setup has open questions (${questions.join(", ")}). ${skill}`
+            ? `holyagent: setup has open questions (${questions.join(", ")}). ${LATER}`
             : cloud
               ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} In this claude.ai cloud session, ${cloudFix(channel)}. ${skill}`
               : `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} ${skill}`

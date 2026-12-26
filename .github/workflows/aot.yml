@@ -1,0 +1,172 @@
+name: Ahead-of-time build
+
+# Builds the scripts of the Claude Code plugin ahead of time, once for each system. The tag
+# `holyagent-aot-<id>` records their checksums and its release holds them, where the id names the
+# JavaScript and the Bun they come from. A plugin that carries the same id downloads them by itself.
+# docs/maintain/aot-builds.md has the design.
+on:
+  push:
+    branches: [dev, next]
+    # The scripts change exactly when what is compiled can, and mise.lock names the Bun.
+    paths:
+      - packages/integrations/claude/dist/holyagent/scripts/**
+      - packages/integrations/claude/src/program.ts
+      - scripts/aot.ts
+      - mise.lock
+      - .github/workflows/aot.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# `dev` and `next` are usually pushed at one commit: the second run waits, then finds the record.
+concurrency:
+  group: aot-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  source:
+    if: >-
+      github.repository == 'davidbasilefilho/holyagent' &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/next') &&
+      github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      id: ${{ steps.source.outputs.id }}
+      published: ${{ steps.source.outputs.published }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          # The action's README says release jobs should not use its cache.
+          cache: false
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Write the JavaScript to compile
+        id: source
+        run: |
+          set -euo pipefail
+          id="$(bun scripts/aot.ts source "$RUNNER_TEMP/aot")"
+          # False also when a run stopped before its release was complete, so this one finishes it.
+          published="$(bun scripts/aot.ts published "$id")"
+          printf '%s\n' "id=$id" "published=$published" >> "$GITHUB_OUTPUT"
+      - name: Hand on the JavaScript
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aot-source
+          path: ${{ runner.temp }}/aot/holyagent.js
+          if-no-files-found: error
+          # A rerun of this job uploads again.
+          overwrite: true
+
+  # The compiler builds only for the system it runs on.
+  compile:
+    needs: source
+    if: needs.source.outputs.published != 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          cache: false
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Download the JavaScript
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aot-source
+          path: aot-build
+      - name: Compile
+        run: bun scripts/aot.ts compile aot-build
+      - name: Hand on the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aot-${{ matrix.os }}
+          path: |
+            aot-build/*.aot.gz
+            aot-build/*.json
+          if-no-files-found: error
+          overwrite: true
+
+  # Holds the write permission, so it checks out and runs nothing of the repository.
+  release:
+    needs: [source, compile]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Two commits can have the same scripts, so the runs of one id take turns here too.
+    concurrency:
+      group: aot-release-${{ needs.source.outputs.id }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - name: Download the builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: aot-*-latest
+          merge-multiple: true
+          path: builds
+      - name: Record the builds and publish them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ needs.source.outputs.id }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          tag="holyagent-aot-$ID"
+          repo="repos/$GITHUB_REPOSITORY"
+          mkdir work
+
+          # The checksums belong together only when one source and one Bun made every build.
+          jq --slurp --arg id "$ID" \
+            'if map([.id, .bun]) | unique | length == 1 and .[0][0] == $id
+             then {id: .[0].id, bun: .[0].bun, systems: (map(.systems) | add)}
+             else error("the builds differ in their source or their Bun") end' builds/*.json > work/own.json
+
+          # The tag points at a commit of its own, with no parent and only the record. GitHub refuses
+          # a tag that exists, so the first record stays; what the tag holds is read back below.
+          tree="$(jq --null-input --rawfile record work/own.json \
+            '{tree: [{path: "builds.json", mode: "100644", type: "blob", content: $record}]}' |
+            gh api "$repo/git/trees" --input - --jq .sha)"
+          commit="$(jq --null-input --arg tree "$tree" --arg message "Ahead-of-time build $ID, made by $RUN" \
+            '{$message, $tree, parents: []}' | gh api "$repo/git/commits" --input - --jq .sha)"
+          gh api "$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$commit" > /dev/null ||
+            echo "The tag $tag was not created; an existing one is used."
+          recorded="$(gh api "$repo/git/ref/tags/$tag" --jq .object.sha)"
+          gh api "$repo/contents/builds.json?ref=$recorded" \
+            -H "Accept: application/vnd.github.raw+json" > work/record.json
+
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+              --latest=false --title "Ahead-of-time build $ID" \
+              --notes "The Claude Code plugin downloads these files by itself. builds.json of the tag holds their checksums."
+
+          # Whether the packed program in the file $1 is the one the record has for $system.
+          recorded_program() {
+            [ -f "$1" ] && [ "$(gzip -dc "$1" 2> /dev/null | sha256sum | cut -d ' ' -f 1)" = "$sha256" ]
+          }
+          jq --raw-output '.systems | keys[]' work/own.json > work/systems
+          while read -r system; do
+            file="$system.aot.gz"
+            sha256="$(jq --raw-output --arg system "$system" '.systems[$system].sha256' work/record.json)"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir work < /dev/null || true
+            if recorded_program "work/$file"; then continue; fi
+            if ! recorded_program "builds/$file"; then
+              echo "::error::The release $tag lacks $file, and this run made a different one. Rerun the release job of the run that the message of commit $recorded names."
+              exit 1
+            fi
+            gh release upload "$tag" "builds/$file" --repo "$GITHUB_REPOSITORY" --clobber < /dev/null
+          done < work/systems

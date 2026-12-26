@@ -10,6 +10,7 @@ export const ERROR_NAMES = [
   "AgentIdMissing",
   "AgentIdentity",
   "AgentMismatch",
+  "AotUnavailable",
   "AtomicWriteFailed",
   "BaselineAlreadyRecorded",
   "BrowserLaunchFailed",

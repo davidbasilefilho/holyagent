@@ -980,9 +980,12 @@ describe("the hooks as the host runs them", () => {
     try {
       for (const name of [
         "hook.js",
+        "hook.bundle.js",
         "cloud-gate.js",
         "root-rules.js",
+        "root-rules.bundle.js",
         "workflow-hook.js",
+        "workflow-hook.bundle.js",
         "empty-bunfig.toml",
       ])
         await Bun.write(
@@ -1147,10 +1150,8 @@ describe("the hooks as the host runs them", () => {
       expect(lost.code).not.toBe(0)
 
       // The rules entry alone, no CLI bundle: the cloud answer does not need one.
-      await Bun.write(
-        join(root, "scripts", "root-rules.js"),
-        Bun.file(join(scripts, "root-rules.js")),
-      )
+      for (const name of ["root-rules.js", "root-rules.bundle.js"])
+        await Bun.write(join(root, "scripts", name), Bun.file(join(scripts, name)))
       const cloud = await spawnLikeHost(entry, root, payload, {
         CLAUDE_CODE_REMOTE: "true",
         CLAUDE_PLUGIN_ROOT: root,
