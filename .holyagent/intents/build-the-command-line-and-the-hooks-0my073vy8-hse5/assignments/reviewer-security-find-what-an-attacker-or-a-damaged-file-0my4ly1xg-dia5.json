@@ -1,0 +1,53 @@
+{
+  "id": "assignment-0my4ly1xg-dia5",
+  "intentId": "intent-0my073vy8-hse5",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security reviewer",
+    "kind": "reader"
+  },
+  "slug": "find-what-an-attacker-or-a-damaged-file",
+  "objective": "Find what an attacker or a damaged file could do through the ahead-of-time builds: the download, the check, the storage, the start of the build in place of the JavaScript, and the workflow that publishes it.",
+  "state": "Running",
+  "scope": [
+    "The uncommitted change in this work tree against origin/dev; read the sources and docs/maintain/aot-builds.md, not the generated dist folders, except to confirm the embedded checksums and the launcher"
+  ],
+  "constraints": [
+    "Read only. Make no commit, push or edit.",
+    "A benchmark is running on this machine: no full test suite and no heavy builds; run at most the tests of one file.",
+    "The maintainer chose: one build per system as a release asset with a checksum shipped in the plugin, JavaScript as the fallback in every other case, a hook never waits for a download."
+  ],
+  "criteria": [
+    {
+      "text": "Every path that leads to running a downloaded file is traced, and either nothing but a file whose checksum the plugin ships can run, or the exact way around it is named (another user on the machine, a project's own files, environment variables, a race between check and start, a link in the folder, damage after the check)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The workflow is judged: who can start it, what its token can write, whether an existing release or asset can be replaced, and whether pull request code can reach it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each finding says how it would be exploited, how bad it is, whether it blocks, and the smallest fix",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0my4l1ke1-yhga"
+  ],
+  "specialist": {
+    "model": "opus",
+    "effort": "high",
+    "dispatchedTier": "heavy",
+    "startedAt": "2026-12-26T16:02:14.980Z"
+  },
+  "createdAt": "2026-12-26T16:02:14.980Z"
+}
