@@ -12,7 +12,7 @@
   ],
   "revision": 1,
   "state": "Open",
-  "status": "PR #548 into dev, open: CI runs on its head, merge by squash when ready. Then: see the push rule work in a long session (six short replays held the push with the old text as well, so they prove nothing about it); make intent update --requirement warn before it drops the recorded list, because on 2026-12-26 it wiped the 135 requirements of the 0.5.1 Intent (restored from Git the same hour). #511 no longer has to wait for 0.5.1, since dev is on 0.5.2: it needs dev merged in, with conflicts in the hooks and tests.",
+  "status": "#548 is merged into dev. Next: see the push rule work in a long session (six short replays held the push with the old text as well, so they prove nothing about it); make intent update --requirement warn before it drops the recorded list (on 2026-12-26 it wiped the 135 requirements of the 0.5.1 Intent, restored from Git the same hour); the new benchmark round, moved here from 0.5.1. #511 no longer has to wait for 0.5.1: it needs dev merged in, with conflicts in the hooks and tests, and this session waits for the maintainer's yes to push to its branch. #547 waits for who records the checksums.",
   "ship": "0.5.2",
   "createdAt": "2026-12-26T17:02:31.390Z"
 }
