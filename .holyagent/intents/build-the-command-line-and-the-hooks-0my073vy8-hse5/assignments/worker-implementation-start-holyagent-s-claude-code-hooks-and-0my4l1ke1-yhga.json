@@ -1,0 +1,65 @@
+{
+  "id": "assignment-0my4l1ke1-yhga",
+  "intentId": "intent-0my073vy8-hse5",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "start-holyagent-s-claude-code-hooks-and",
+  "objective": "Start HolyAgent's Claude Code hooks and command line from a Bun ahead-of-time build where the installed Bun matches, and from today's JavaScript otherwise, with the same output, so each call starts in tens of milliseconds.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Scope chosen by the maintainer: the command line and the hooks, not the results site, and no other Cloudflare service.",
+    "One build per system in CI, published as a release asset with a checksum. The build is about 8 MB compressed, so it is never committed and never put in the plugin folder or the npm package.",
+    "The JavaScript stays the fallback for every case: another Bun version, no download yet, no network, a failed checksum, an unknown system, Node. A hook never waits for a download and never fails because of one.",
+    "Downloading is verified against a checksum shipped with the plugin itself, not one fetched beside the file, and is written atomically so two sessions starting together cannot leave a broken file.",
+    "External actions in workflows stay pinned to a full commit SHA, only the jobs that tag and release hold contents: write, and scripts/workflows.test.ts stays green.",
+    "Follow AGENTS.md. Other work runs on this machine: run checks one at a time, only the affected tests, never the full suite. Make no commit, push or edit under .git or .holyagent; report the changed paths.",
+    "Measured earlier on Linux with Bun 1.5, to check and not to trust: a PreToolUse hook 158 to 25 ms, help 152 to 23 ms, state mode 224 to 74 ms; run with bun --aot-program-file as the first argument."
+  ],
+  "criteria": [
+    {
+      "text": "With a matching build in place, a hook and `help` give byte-identical stdout, stderr and exit code to the JavaScript path and start measurably faster: before and after numbers over at least 20 runs each, on this machine",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each fallback case (other Bun version, missing file, damaged file, unknown system) runs the JavaScript with the same output, shown by a test",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The design says where the file is built, published, fetched, verified, stored and removed, and why each choice, in docs/ where the repository keeps such notes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "type-check, lint and the affected tests pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "timings"
+  ],
+  "ownershipPaths": [
+    "."
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1"
+  ],
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-26T15:36:59.257Z"
+  },
+  "createdAt": "2026-12-26T15:36:59.257Z"
+}
