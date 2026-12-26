@@ -89,7 +89,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./q5ffb69h.js";
+} from "./dv8tapjg.js";
 import {
   DEFAULT_CONFIG,
   launchedAgent
@@ -3980,11 +3980,12 @@ var replaceWindowsConfig = fn("replaceWindowsCodexConfig")(function* (path, stag
   }).pipe(scoped);
   return yield* guarded.pipe(orElseSucceed(() => false));
 });
+var lockedText = (path) => `Could not lock this Codex profile's delegation migration; kept config.toml unchanged. If no other setup is running, one that was stopped left the lock: delete ${path} and run setup again.`;
 var replaceProfileText = fn("replaceExistingCodexProfileText")(function* (home, before, content, name = "config.toml", retainedBackup) {
   const lockPath = yield* inside(home, delegationLock);
   const path = yield* inside(home, name);
   yield* io2(lockPath, () => mkdir3(dirname6(lockPath), { recursive: true, mode: 448 }));
-  yield* acquireUseRelease(io2(lockPath, () => open(lockPath, "wx", 384)).pipe(mapError(() => fail2("Could not lock this Codex profile's delegation migration; kept config.toml unchanged."))), () => gen(function* () {
+  yield* acquireUseRelease(io2(lockPath, () => open(lockPath, "wx", 384)).pipe(mapError(() => fail2(lockedText(lockPath)))), () => gen(function* () {
     const original = yield* statOptional(path);
     const windows = process.platform === "win32";
     if (original === undefined || !original.isFile() || original.isSymbolicLink() || original.nlink !== 1 || !windows && (process.getuid?.() !== original.uid || name === "config.toml" && (original.mode & 63) !== 0))
@@ -4252,7 +4253,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
   const pendingFiles = Object.fromEntries([
     ...Object.entries(receipt.files).filter(([path]) => !retired.some((old) => old.path === path)),
     ...claimed.flatMap((asset) => digests(asset).map(([key, next]) => [
-      asset.before === asset.content ? key : key + pendingWrite,
+      asset.before === asset.content || asset.path !== "AGENTS.md" && receipt.files[key] === undefined ? key : key + pendingWrite,
       next
     ]))
   ]);
@@ -4345,8 +4346,9 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
       fingerprint,
       ...managedConflicts.length > 0 ? { managedConflicts } : {}
     };
-  if (migration !== undefined && (yield* statOptional(yield* inside(home, delegationLock))) !== undefined)
-    return yield* fail2("Could not lock this Codex profile's delegation migration; kept config.toml unchanged.");
+  const lockPath = yield* inside(home, delegationLock);
+  if (migration !== undefined && (yield* statOptional(lockPath)) !== undefined)
+    return yield* fail2(lockedText(lockPath));
   const backups = [];
   let rootWrite;
   let relinked = false;

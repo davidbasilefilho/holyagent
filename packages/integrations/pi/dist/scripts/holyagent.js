@@ -53110,7 +53110,7 @@ var Receipt3, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
   const agents = record4(settings.agents);
   const features = record4(settings.features);
   return agents.enabled === false || features.multi_agent === false || features.collab === false || record4(features.multi_agent_v2).disable_native_tools === true;
-}, managedDelegationEdit, hostVariable = "HOLYAGENT_HOST", planCodexHost, replaceWindowsConfig, replaceProfileText, store, checkNativeCodex, setupCodex, ownedBySetup = (path) => {
+}, managedDelegationEdit, hostVariable = "HOLYAGENT_HOST", planCodexHost, replaceWindowsConfig, lockedText = (path) => `Could not lock this Codex profile's delegation migration; kept config.toml unchanged. If no other setup is running, one that was stopped left the lock: delete ${path} and run setup again.`, replaceProfileText, store, checkNativeCodex, setupCodex, ownedBySetup = (path) => {
   const pieces = path.split(/[\\/]/);
   return path === "AGENTS.md" || path === "root-only-models.json" || pieces.length === 2 && pieces[0] === "agents" && (pieces[1] ?? "").startsWith("holyagent-") || pieces[0] === "holyagent" && pieces[1] === "marketplace";
 }, withoutRootBlock = (before) => {
@@ -53640,7 +53640,7 @@ var init_setup3 = __esm(() => {
     const lockPath = yield* inside3(home, delegationLock);
     const path = yield* inside3(home, name);
     yield* io3(lockPath, () => mkdir14(dirname34(lockPath), { recursive: true, mode: 448 }));
-    yield* acquireUseRelease2(io3(lockPath, () => open9(lockPath, "wx", 384)).pipe(mapError2(() => fail12("Could not lock this Codex profile's delegation migration; kept config.toml unchanged."))), () => gen2(function* () {
+    yield* acquireUseRelease2(io3(lockPath, () => open9(lockPath, "wx", 384)).pipe(mapError2(() => fail12(lockedText(lockPath)))), () => gen2(function* () {
       const original = yield* statOptional(path);
       const windows = process.platform === "win32";
       if (original === undefined || !original.isFile() || original.isSymbolicLink() || original.nlink !== 1 || !windows && (process.getuid?.() !== original.uid || name === "config.toml" && (original.mode & 63) !== 0))
@@ -53908,7 +53908,7 @@ var init_setup3 = __esm(() => {
     const pendingFiles = Object.fromEntries([
       ...Object.entries(receipt.files).filter(([path]) => !retired.some((old) => old.path === path)),
       ...claimed.flatMap((asset) => digests(asset).map(([key, next]) => [
-        asset.before === asset.content ? key : key + pendingWrite,
+        asset.before === asset.content || asset.path !== "AGENTS.md" && receipt.files[key] === undefined ? key : key + pendingWrite,
         next
       ]))
     ]);
@@ -54001,8 +54001,9 @@ var init_setup3 = __esm(() => {
         fingerprint,
         ...managedConflicts.length > 0 ? { managedConflicts } : {}
       };
-    if (migration !== undefined && (yield* statOptional(yield* inside3(home, delegationLock))) !== undefined)
-      return yield* fail12("Could not lock this Codex profile's delegation migration; kept config.toml unchanged.");
+    const lockPath = yield* inside3(home, delegationLock);
+    if (migration !== undefined && (yield* statOptional(lockPath)) !== undefined)
+      return yield* fail12(lockedText(lockPath));
     const backups = [];
     let rootWrite;
     let relinked = false;

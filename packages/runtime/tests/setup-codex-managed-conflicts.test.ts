@@ -282,6 +282,10 @@ test("an upgrade that fails after the profile files leaves every file to its rec
     for (const [path, content] of Object.entries(earlier))
       expect(await Bun.file(join(p.home, path)).text()).toBe(content)
     expect(await agents()).toEqual(expect.arrayContaining(shipped))
+    // The new files have the plain names an earlier version looks for when it turns Codex off.
+    expect(Object.keys((await Bun.file(receipt).json()).files)).toEqual(
+      expect.arrayContaining(shipped.map((name) => join("agents", name))),
+    )
 
     // Turning Codex off instead of trying again takes the files of both versions.
     const off = `${p.home}-off`

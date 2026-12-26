@@ -1005,6 +1005,9 @@ const replaceWindowsConfig = Effect.fn("replaceWindowsCodexConfig")(function* (
   return yield* guarded.pipe(Effect.orElseSucceed(() => false))
 })
 
+const lockedText = (path: string) =>
+  `Could not lock this Codex profile's delegation migration; kept config.toml unchanged. If no other setup is running, one that was stopped left the lock: delete ${path} and run setup again.`
+
 const replaceProfileText = Effect.fn("replaceExistingCodexProfileText")(function* (
   home: string,
   before: string,
@@ -1017,11 +1020,7 @@ const replaceProfileText = Effect.fn("replaceExistingCodexProfileText")(function
   yield* io(lockPath, () => mkdir(dirname(lockPath), { recursive: true, mode: 0o700 }))
   yield* Effect.acquireUseRelease(
     io(lockPath, () => open(lockPath, "wx", 0o600)).pipe(
-      Effect.mapError(() =>
-        fail(
-          "Could not lock this Codex profile's delegation migration; kept config.toml unchanged.",
-        ),
-      ),
+      Effect.mapError(() => fail(lockedText(lockPath))),
     ),
     () =>
       Effect.gen(function* () {
@@ -1438,12 +1437,16 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
     )}\n`
   const nextFiles = Object.fromEntries(claimed.flatMap(digests))
   // What the receipt says from the first write until every step has passed. The profiles that are
-  // replaced keep their entries, since they are removed last.
+  // replaced keep their entries, since they are removed last. A file that is new has no earlier digest
+  // to keep, so it goes under its own name, which an earlier version of setup can also read.
   const pendingFiles: Readonly<Record<string, string>> = Object.fromEntries([
     ...Object.entries(receipt.files).filter(([path]) => !retired.some((old) => old.path === path)),
     ...claimed.flatMap((asset) =>
       digests(asset).map(([key, next]) => [
-        asset.before === asset.content ? key : key + pendingWrite,
+        asset.before === asset.content ||
+        (asset.path !== "AGENTS.md" && receipt.files[key] === undefined)
+          ? key
+          : key + pendingWrite,
         next,
       ]),
     ),
@@ -1602,13 +1605,9 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       fingerprint,
       ...(managedConflicts.length > 0 ? { managedConflicts } : {}),
     }
-  if (
-    migration !== undefined &&
-    (yield* statOptional(yield* inside(home, delegationLock))) !== undefined
-  )
-    return yield* fail(
-      "Could not lock this Codex profile's delegation migration; kept config.toml unchanged.",
-    )
+  const lockPath = yield* inside(home, delegationLock)
+  if (migration !== undefined && (yield* statOptional(lockPath)) !== undefined)
+    return yield* fail(lockedText(lockPath))
   const backups: string[] = []
   let rootWrite: { before: string; after: string } | undefined
   let relinked = false
