@@ -1,6 +1,7 @@
 import { Effect, Equal } from "effect"
 
 import { DEFAULT_RELEASE_CHANNEL } from "../config/release-channel.ts"
+import { ROOT_EFFORTS } from "../domain/route.ts"
 import { pluginRef } from "./channel.ts"
 import { type Env } from "./environment.ts"
 import {
@@ -213,22 +214,6 @@ export interface ClaudeChoices {
    */
   readonly historyDays?: number
 }
-
-/**
- * The root's effort per model, which only a per-model `modelSettings` entry sets: Claude Code
- * ignores the root agent's own `effort` on the main thread, a plugin cannot ship settings, and a
- * top-level `effortLevel` does not apply to Opus 5.5 and later. Opus 5.6 (what `opus` resolves to)
- * runs the root at medium, Opus 5.5 and Fable 5.2 at high, and Sonnet 5.6 and 5.5, the lighter
- * roots, at xhigh. An explicit setup run writes each, replacing a different value; between runs
- * nothing reverts it, so the model and the effort stay the user's to change.
- */
-export const ROOT_EFFORTS = {
-  "claude-opus-5-6": "medium",
-  "claude-opus-5-5": "high",
-  "claude-fable-5-2": "high",
-  "claude-sonnet-5-6": "xhigh",
-  "claude-sonnet-5-5": "xhigh",
-} as const
 
 /**
  * {@link ROOT_EFFORTS} in words, for the help of `setup`: the levels in the order of the table,

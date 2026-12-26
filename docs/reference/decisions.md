@@ -41,13 +41,13 @@ There used to be a fixed agent for each of the eighteen roles. The root had to f
 
 ### Which model each tier runs
 
-| Tier    | Model and effort    | Index | Plan cost of a task |
-| ------- | ------------------- | ----- | ------------------- |
-| light   | Sonnet 5.6 at `low` | 52.2  | $0.0066             |
-| default | Opus 5.6 at `low`   | 63.2  | $0.0126             |
-| heavy   | Opus 5.6 at `high`  | 64.2  | $0.0192             |
+| Tier    | Model and effort     | Index | Plan cost of a task |
+| ------- | -------------------- | ----- | ------------------- |
+| light   | Sonnet 5.6 at `low`  | 52.2  | $0.0066             |
+| default | Opus 5.6 at `low`    | 63.2  | $0.0126             |
+| heavy   | Opus 5.6 at `medium` | 63.4  | $0.0142             |
 
-The maintainer chose this on 2026-12-22. Haiku 5.5 left the tiers: at `xhigh` it scores 37.9 for $0.0142, and its plan cost had risen 12 to 15 times in eight days with no reason given.
+The maintainer chose this on 2026-12-22. Haiku 5.5 left the tiers: at `xhigh` it scores 37.9 for $0.0142, and its plan cost had risen 12 to 15 times in eight days with no reason given. Heavy ran at `high` until 2026-12-26, when he set it to follow the root's own effort, so that a change to one changes both. These are choices for the current models, and new ones can change them.
 
 Know the limits of these numbers. The index of the 5.6 models is an estimate, and the arena boards had not been read again for them. [Routing evidence](routing-evidence.md#claude-code) shows how they were derived. The root's own effort and the routes of Pi and Codex are separate, and `low` is not used there.
 

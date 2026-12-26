@@ -7367,10 +7367,17 @@ var TIER_MODELS = {
   default: "opus",
   heavy: "opus"
 };
+var ROOT_EFFORTS = {
+  "claude-opus-5-6": "medium",
+  "claude-opus-5-5": "high",
+  "claude-fable-5-2": "high",
+  "claude-sonnet-5-6": "xhigh",
+  "claude-sonnet-5-5": "xhigh"
+};
 var TIER_EFFORTS = {
   light: "low",
   default: "low",
-  heavy: "high"
+  heavy: ROOT_EFFORTS["claude-opus-5-6"]
 };
 var AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
 var NO_LIGHT = new Set(["visual", "inspector"]);

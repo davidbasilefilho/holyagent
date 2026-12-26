@@ -34,7 +34,7 @@ describe("a member's model", () => {
       host: "claude",
       provider: "anthropic",
       model: "opus",
-      effort: "high",
+      effort: "medium",
       profile: "normal",
     })
     expect(

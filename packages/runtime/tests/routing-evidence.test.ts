@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test"
 
 import {
   BASE_AGENTS,
+  ROOT_EFFORTS,
   ROUTES,
-  Tier,
   TIER_EFFORTS,
   TIER_MODELS,
 } from "@holyagent/core/domain/route.ts"
@@ -31,7 +31,6 @@ import {
   tierChoice,
 } from "@holyagent/core/pi/role-evidence.ts"
 
-import { ROOT_EFFORTS } from "../../core/src/setup/settings.ts"
 import { codexAgentRoute, codexRoleFiles } from "../src/setup/codex/assets.ts"
 
 const DOC = new URL("../../../docs/reference/routing-evidence.md", import.meta.url)
@@ -129,13 +128,14 @@ describe("the Codex rows follow the stated rules over the collected data", () =>
 })
 
 describe("the Claude Code tiers follow the index per effort", () => {
-  test("each tier starts at the effort the evidence derives for its model", () => {
-    for (const tier of Tier.literals)
+  test("light and default start at the effort the evidence derives for their model, and heavy at the root's", () => {
+    for (const tier of ["light", "default"] as const)
       expect(
         tierChoice(tier, MODEL_NAME[TIER_MODELS[tier]] ?? "")?.effort as string | undefined,
         tier,
       ).toBe(TIER_EFFORTS[tier])
-    expect(TIER_EFFORTS).toEqual({ light: "low", default: "low", heavy: "high" })
+    expect(TIER_EFFORTS).toEqual({ light: "low", default: "low", heavy: "medium" })
+    expect(TIER_EFFORTS.heavy).toBe(ROOT_EFFORTS["claude-opus-5-6"])
   })
 
   test("an arena board that measured two efforts of a model decides before FrontierCode", () => {

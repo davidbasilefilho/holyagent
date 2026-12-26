@@ -31,7 +31,7 @@ describe("what a launch ran as", () => {
       tier: "heavy",
       kind: "writer",
       model: "opus",
-      effort: "high",
+      effort: "medium",
     })
     expect(ran("holyagent:light-reader", "Explorer.lookup")).toEqual({
       tier: "light",

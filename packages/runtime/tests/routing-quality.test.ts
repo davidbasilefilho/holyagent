@@ -6,7 +6,7 @@ import {
   PiProvider,
   type Thinking,
 } from "@holyagent/core/config/schema.ts"
-import { RoleTask, routeFor } from "@holyagent/core/domain/route.ts"
+import { RoleTask, ROOT_EFFORTS, routeFor } from "@holyagent/core/domain/route.ts"
 import {
   type DOMAIN_ORDER,
   orchestrationOrder,
@@ -25,7 +25,6 @@ import { selectConfiguredRoute } from "@holyagent/core/routing/selection.ts"
 import { classifyProviderFailure, type ProviderCooldown } from "@holyagent/core/state/cooldowns.ts"
 import { Effect, Schema } from "effect"
 
-import { ROOT_EFFORTS } from "../../core/src/setup/settings.ts"
 import { CODEX_ROOT_ONLY_EFFORT, codexRoleFiles } from "../src/setup/codex/assets.ts"
 
 // The routing-quality numbers of the mixed-provider hillclimb. Each BEFORE constant is what the

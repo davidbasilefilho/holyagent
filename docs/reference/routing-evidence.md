@@ -12,7 +12,7 @@ This page shows why each agent runs the model it runs. HolyAgent picks a model a
 
 | Where                   | Work                              | Model and effort                                 | Decided by                                                        |
 | ----------------------- | --------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------- |
-| Claude Code             | light, default and heavy tiers    | Sonnet 5.6 low, Opus 5.6 low, Opus 5.6 high      | The maintainer, on [estimated scores and plan cost](#claude-code) |
+| Claude Code             | light, default and heavy tiers    | Sonnet 5.6 low, Opus 5.6 low, Opus 5.6 medium    | The maintainer, on [estimated scores and plan cost](#claude-code) |
 | Codex, native and on Pi | The root, engineering and reviews | GPT-6.3 Astra xhigh                              | [The maintainer](#gpt-63-astra). The effort comes from the data   |
 | Codex, native and on Pi | Light roles                       | GPT-6.2 Sol medium                               | The data                                                          |
 | Codex, native and on Pi | Visual roles                      | GPT-6.2 Sol xhigh                                | The maintainer, since no data separates the efforts               |
@@ -86,17 +86,19 @@ Where this ranking and the data disagree, the ranking wins.
 
 ## Claude Code
 
-Claude Code sets a model and an effort for each tier, and a role takes those of its tier. They are `TIER_MODELS` and `TIER_EFFORTS` in `packages/core/src/domain/route.ts`. The maintainer decided them on 2026-12-22:
+Claude Code sets a model and an effort for each tier, and a role takes those of its tier. They are `TIER_MODELS` and `TIER_EFFORTS` in `packages/core/src/domain/route.ts`. The maintainer decided them on 2026-12-22, and moved heavy from high to the root's effort on 2026-12-26:
 
 | Tier    | Model and effort | Index (E13) | Plan cost per task (E2) |
 | ------- | ---------------- | ----------- | ----------------------- |
 | light   | Sonnet 5.6, low  | 52.2 est.   | $0.0066                 |
 | default | Opus 5.6, low    | 63.2 est.   | $0.0126                 |
-| heavy   | Opus 5.6, high   | 64.2 est.   | $0.0192                 |
+| heavy   | Opus 5.6, medium | 63.4 est.   | $0.0142                 |
 
 **Why these models.** Haiku 5.5 left the tiers. At xhigh, its best effort below max, it has an estimated 37.9 for $0.0142, so Sonnet 5.6 at low is 14.3 points better for less than half the cost. Opus 5.6 at low is 1.1 points above Sonnet 5.6 at xhigh (62.1 for $0.0336) at 0.4 times the cost, so the default tier runs Opus too. Default and heavy differ only in effort.
 
-**Why these efforts.** Light and default start at the cheapest effort and step up only while a step buys at least the model's best rate of points per dollar. That gives low for both. Heavy takes the cheapest effort within 2 points of the best: Opus has 65.6 at xhigh and 64.2 at high, so high. A test holds each tier to the computation below.
+**Why these efforts.** Light and default start at the cheapest effort and step up only while a step buys at least the model's best rate of points per dollar. That gives low for both. A test holds these two to the computation below.
+
+**Heavy follows the root.** It runs at the effort setup writes for the root on the same model, so the two move together. The rule for it, the cheapest effort within 2 points of the best, would pick high: Opus has 65.6 at xhigh, 64.2 at high and 63.4 at medium. The maintainer took medium, because it costs 26% less a task than high for 0.8 points of an estimated index.
 
 **How far to trust this:**
 
@@ -132,7 +134,7 @@ Claude Code sets a model and an effort for each tier, and a role takes those of 
 | ------- | ------ | ------ | ------- | ------------------------------------------------------------------------------------------------------------ |
 | light   | sonnet | low    | low     | step up while a step buys at least 7,908 index points per dollar, the model's own best (low to medium 1,624) |
 | default | opus   | low    | low     | step up while a step buys at least 5,022 index points per dollar, the model's own best (low to medium 113)   |
-| heavy   | opus   | high   | high    | index best 65.6 est.; within 2 of it: high 64.2 est., xhigh 65.6 est.; cheapest high                         |
+| heavy   | opus   | medium | high    | index best 65.6 est.; within 2 of it: high 64.2 est., xhigh 65.6 est.; cheapest high                         |
 
 | Tier    | Roles                                                                                                                                                                               |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -146,7 +148,7 @@ Claude Code sets a model and an effort for each tier, and a role takes those of 
 
 ### The root's effort
 
-You choose the root's model, and setup writes an effort for each (`ROOT_EFFORTS` in `packages/core/src/setup/settings.ts`). That is the maintainer's choice, not a result of the data. For comparison, this is what the rule of the heavy tier says:
+You choose the root's model, and setup writes an effort for each (`ROOT_EFFORTS` in `packages/core/src/domain/route.ts`). That is the maintainer's choice, not a result of the data. For comparison, this is what the rule of the heavy tier says:
 
 <!-- generated:root start -->
 
@@ -323,26 +325,26 @@ The `fast` profile follows from these rows. It moves heavy specialists to the pr
 
 #### Claude Code (the root is the session's own model, outside the table)
 
-| Role                  | Model  | Effort | Boards | Quality       | Cost                  | Arithmetic                                      |
-| --------------------- | ------ | ------ | ------ | ------------- | --------------------- | ----------------------------------------------- |
-| Explorer.map          | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Explorer.lookup       | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Explorer.trace        | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Librarian.lookup      | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Librarian.research    | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Worker.mechanical     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Worker.implementation | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Worker.integration    | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Worker.operations     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Worker.validation     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Worker.debugging      | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Worker.visual         | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Reviewer.visual       | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Reviewer.code         | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Reviewer.testing      | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
-| Reviewer.audit        | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
-| Reviewer.security     | opus   | high   | E13    | E13 64.2 est. | E2 $0.0191837 at high | Index 64.2 est. / 0.0191837 = 3,348 est. per $  |
-| Reviewer.artifact     | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low   | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Role                  | Model  | Effort | Boards | Quality       | Cost                    | Arithmetic                                      |
+| --------------------- | ------ | ------ | ------ | ------------- | ----------------------- | ----------------------------------------------- |
+| Explorer.map          | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Explorer.lookup       | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Explorer.trace        | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Librarian.lookup      | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Librarian.research    | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Worker.mechanical     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Worker.implementation | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Worker.integration    | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Worker.operations     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Worker.validation     | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Worker.debugging      | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Worker.visual         | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Reviewer.visual       | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Reviewer.code         | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Reviewer.testing      | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
+| Reviewer.audit        | sonnet | low    | E13    | E13 52.2 est. | E2 $0.00660548 at low   | Index 52.2 est. / 0.00660548 = 7,908 est. per $ |
+| Reviewer.security     | opus   | medium | E13    | E13 63.4 est. | E2 $0.0141574 at medium | Index 63.4 est. / 0.0141574 = 4,479 est. per $  |
+| Reviewer.artifact     | opus   | low    | E13    | E13 63.2 est. | E2 $0.012593 at low     | Index 63.2 est. / 0.012593 = 5,022 est. per $   |
 
 #### Pi, provider `minimax`
 

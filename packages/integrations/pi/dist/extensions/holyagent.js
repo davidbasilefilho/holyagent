@@ -14710,10 +14710,17 @@ var TIER_MODELS = {
   default: "opus",
   heavy: "opus"
 };
+var ROOT_EFFORTS = {
+  "claude-opus-5-6": "medium",
+  "claude-opus-5-5": "high",
+  "claude-fable-5-2": "high",
+  "claude-sonnet-5-6": "xhigh",
+  "claude-sonnet-5-5": "xhigh"
+};
 var TIER_EFFORTS = {
   light: "low",
   default: "low",
-  heavy: "high"
+  heavy: ROOT_EFFORTS["claude-opus-5-6"]
 };
 var AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
 var NO_LIGHT = new Set(["visual", "inspector"]);
@@ -24730,13 +24737,6 @@ var COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
 var COMPACT_PERCENT = "97";
 var ROOT_AGENT = "holyagent:holyagent";
 var LEGACY_ROOT_MODEL = "claude-opus-5-5";
-var ROOT_EFFORTS = {
-  "claude-opus-5-6": "medium",
-  "claude-opus-5-5": "high",
-  "claude-fable-5-2": "high",
-  "claude-sonnet-5-6": "xhigh",
-  "claude-sonnet-5-5": "xhigh"
-};
 var ROOT_EFFORT_WORDS = [...new Set(Object.values(ROOT_EFFORTS))].map((level) => {
   const models = Object.entries(ROOT_EFFORTS).flatMap(([model, effort]) => effort === level ? [model] : []);
   return `${level} for ${models.join(" and ")}`;
