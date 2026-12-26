@@ -133,7 +133,9 @@
     "Maintainer (2026-12-26), verbatim: 'tem como fazer um canal next pra esse tipo de situação? eu quero melhorar a 0.5.1 e já ir desenvolvendo a 0.5.2 no dev?', 'daí o dev vai ter as mudanças do next também na prioridade correta', 'a parte do conflito e prioridade tem que ser automático', 'isso, a próxima versão tem prioridade / a não ser que o agente recomende algo da dev ou da main / só pra não ser muito estrito e sim natural', 'do github e npm eu digo'. Do not ask for GitHub or npm settings before the maintainer says so.",
     "Maintainer (2026-12-26), verbatim: 'e também foca em diminuir latência e aumentar qualidade de acordo com todas as notas que eu já coloquei, levando em conta se foram resolvidas ou não / eu nem sempre fiz nota quando resolveu / tenta diminuir o custo equivalente / ah consegue fazer outra métrica? custo de assinatura do mypriors / acho que dá pra calcular certinho usando os dados do my priors de custo e de uso de tokens'.",
     "Maintainer (2026-12-26T15:22Z, verbatim, replaces any earlier reading that next wins): 'next é a próxima versão / o que tá no next vai pro dev pra ter os commits / mas dev tem prioridade nisso pra não sobrescrever a mudança da versão em desenvolvimento'",
-    "Maintainer (2026-12-26T15:18Z, verbatim): the subscription cost of a benchmark run is shown per plan: 'então tem que fazer por plano, 100 e 200'"
+    "Maintainer (2026-12-26T15:18Z, verbatim): the subscription cost of a benchmark run is shown per plan: 'então tem que fazer por plano, 100 e 200'",
+    "Maintainer (2026-12-26T15:40-15:43Z, verbatim, a priority): 'o holyagent tem que estimular esse tipo de procura de soluções / porque ele introduz um problema sem já ter procurado uma solução' and 'tem que estimular proatividade e autonomia pra solução de problemas, melhora de qualidade e otimização'",
+    "Maintainer (2026-12-26T15:45Z, verbatim): 'medir/observar / hillclimb não é só pra coisas mensuráveis / se não teve isso em mente resolva / porque é o fundamento do hillclimb'"
   ],
   "revision": 33,
   "state": "Open",
