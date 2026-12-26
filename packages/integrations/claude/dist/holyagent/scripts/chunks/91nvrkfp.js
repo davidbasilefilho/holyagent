@@ -61,7 +61,7 @@ import {
   CACHE_TTLS,
   DEFAULT_CACHE_TTL,
   ROOT_EFFORT_WORDS
-} from "./1ynems93.js";
+} from "./wjmxvfpg.js";
 import"./pxwtvq5m.js";
 import"./qyx90ddz.js";
 import {
@@ -88,12 +88,12 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./s5q77nv8.js";
+} from "./vc1jhzkk.js";
 import"./szpvzqhy.js";
 import {
   inCloudSession,
   enabledPiProviders
-} from "./rxkyxn8z.js";
+} from "./z9pzxhnf.js";
 import {
   sha256Hex,
   stripAnsi,
@@ -119,7 +119,7 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./pbjze70m.js";
+} from "./eg367rp6.js";
 import {
   SetupFailure,
   errorMessage,
@@ -130,7 +130,7 @@ import {
   installedScope,
   scopeNotices,
   describeScope
-} from "./cd72z12g.js";
+} from "./vwhmakq8.js";
 import {
   FORM_CHOICES,
   hasDisplay,
@@ -167,7 +167,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./k9hpea7t.js";
+} from "./bdxy14fp.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -183,11 +183,11 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./3nq8vnyt.js";
+} from "./aq3yj9tr.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
-} from "./4xqb4k24.js";
+} from "./nsr0y09a.js";
 import"./8rjv7z1q.js";
 import"./0nk866pk.js";
 import {
@@ -207,7 +207,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./nn460btm.js";
+} from "./3a0mehyn.js";
 import {
   shellLive
 } from "./0ef6zqjc.js";

@@ -419,7 +419,10 @@ One shared point came from the maintainer: write the habit that gives the result
 
 ### Shell commands are written to be approved
 
-Claude Code can approve commands on its own, but only the ones it can read. Steps are joined with `&&` and pipes, without loops or heredocs, and are split into plain commands after a refusal. Where writing outside the project is blocked, throwaway files go in one ignored folder inside it, which is removed at the end.
+Claude Code can approve commands on its own, but only the ones it can read. Steps are joined with `&&` and pipes, without loops or heredocs, and are split into plain commands after a refusal.
+
+On Opus 5.6 the limits on loops, heredocs and edits through the shell are gone since 0.5.2. In eight real runs of one change in 15 files, every run got it right, the ones without the limits cost 37% less on average (US$0.23 against 0.37) and made about 7 calls instead of 39, and none had a shell command refused for its form. The other models keep them until they are tried the same way.
+Where writing outside the project is blocked, throwaway files go in one ignored folder inside it, which is removed at the end.
 
 ## What we kept from HolyClaude
 

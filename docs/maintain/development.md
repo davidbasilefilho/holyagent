@@ -482,7 +482,7 @@ A squash usually gives `dev` or `main` exactly the files that the pull request a
 
 After a green suite in which every part ran in full, `check` uploads an artifact called `validated-tree-<tree>`, named after the Git tree it tested. A run that chose its tests, or fell back, leaves none, so a push after it tests in full.
 
-Later, `reuse` looks for an artifact with the tree of its own commit. It looks on a push to `dev` or `main`, on a release pull request, and on an edit that did not change the base. It looks at the ten newest at most, and accepts a run only when all of this is true:
+Later, `reuse` looks for an artifact with the tree of its own commit. It looks on a push to `dev` or `main`, on a release pull request, and on an edit that did not change the base. An edit of the title or description waits for the run of the last push, and also accepts one that chose its tests, when it tested the same two commits merged (`validated-merge-<base>-<head>`). It looks at the ten newest at most, and accepts a run only when all of this is true:
 
 - it is a pull request run of `.github/workflows/validation.yml` in this repository, and not from a fork;
 - it finished with `success`;

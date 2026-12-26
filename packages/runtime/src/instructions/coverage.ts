@@ -73,6 +73,10 @@ const EXISTING_COVERAGE = {
       section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
     },
+    "R-HILLCLIMB-JUDGE": {
+      section: "skills/hillclimb/references/evidence.md",
+      phrase: "have the same output judged more than once",
+    },
     "R-GPT-PROSE": {
       carriedBy: "scripts/stop-slop-policy.test.ts",
       phrase: "other families remain unchanged",
@@ -416,6 +420,10 @@ const EXISTING_COVERAGE = {
     "R-HILLCLIMB-EVIDENCE": {
       section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
+    },
+    "R-HILLCLIMB-JUDGE": {
+      section: "skills/hillclimb/references/evidence.md",
+      phrase: "have the same output judged more than once",
     },
     "R-GPT-PROSE": {
       carriedBy: "scripts/stop-slop-policy.test.ts",
@@ -766,6 +774,10 @@ const EXISTING_COVERAGE = {
     "R-HILLCLIMB-EVIDENCE": {
       section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
+    },
+    "R-HILLCLIMB-JUDGE": {
+      section: "skills/hillclimb/references/evidence.md",
+      phrase: "have the same output judged more than once",
     },
     "R-GPT-PROSE": {
       section: "specialist/conduct.md",
@@ -1408,6 +1420,14 @@ const QUALITY_AXES_COVERAGE = {
     section: HILLCLIMB,
     phrase: "Expand a short request into its full criteria yourself",
   },
+  "R-HILLCLIMB-GENERAL": {
+    section: HILLCLIMB,
+    phrase: "Learn the general idea from each example and apply that",
+  },
+  "R-HILLCLIMB-APART": {
+    section: HILLCLIMB,
+    phrase: "set some cases apart before the first trial",
+  },
   "R-HILLCLIMB-QUALITY-LISTS": {
     section: HILLCLIMB_REFERENCE("qualities"),
     phrase: "A surface named without a narrower scope means all of it",
@@ -1748,6 +1768,14 @@ const ORCHESTRATION_COVERAGE = {
   "R-DESIGN-AVOID": {
     section: "design-core/core.md",
     phrase: "concrete list of patterns to avoid, stated for this brief",
+  },
+  "R-DESIGN-LOOK-AROUND": {
+    section: "design-core/core.md",
+    phrase: "study a few real products that do the same job",
+  },
+  "R-DESIGN-TRIED": {
+    section: "design-core/core.md",
+    phrase: "Note in the plan the directions this work already tried",
   },
   "R-STATE-DURABILITY": {
     section: "skills/state-mode/SKILL.md",
@@ -2819,6 +2847,14 @@ const CALIBRATION_COVERAGE = {
     section: "root/assignments.md",
     phrase: "run the tests of what changed once",
   },
+  "R-FORESEE-WASTE": {
+    section: "root/assignments.md",
+    phrase: "follow one event through everything it sets off",
+  },
+  "R-CTX-LIMIT": {
+    carriedBy: "packages/core/src/setup/settings.ts",
+    phrase: "tell the agent how much context is used and left",
+  },
   "R-PERFORMANCE-TIER": {
     section: "skills/orchestration/SKILL.md",
     phrase: "no known approach, a search for new approaches, a hard trade-off",
@@ -2857,6 +2893,10 @@ const CLAUDE_COVERAGE: Readonly<Record<string, Coverage>> = {
   ...WRITING_COVERAGE,
   ...REVISED["claude-5.5"],
   ...SKILL_MOVES["claude-5.5"],
+  "R-CTX-LIMIT": {
+    section: "root/context.md",
+    phrase: "It is never a reason to stop, leave something out or hand the work over",
+  },
 }
 
 /** The anchors of the GPT-6.2 text, which Gemini 4 inherits with the files. */
@@ -2982,7 +3022,11 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     "R-SHELL-READABLE": {
       section: "shared/records.md",
-      phrase: "Run a short list of items as plain commands in the same call",
+      phrase: "never retry the refused form",
+    },
+    "R-NORESOLVE": {
+      section: "root/delegating.md",
+      phrase: "If a role is unavailable, stop that dispatch",
     },
     "R-ROUTE": {
       section: "skills/orchestration/SKILL.md",
