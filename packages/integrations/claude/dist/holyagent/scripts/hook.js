@@ -15655,7 +15655,7 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
       return true;
     return isJsonObject2(models) && models[path[1] ?? ""] === undefined;
   });
-}, HISTORY_KEY = "cleanupPeriodDays", COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false, channel) => [
+}, HISTORY_KEY = "cleanupPeriodDays", COMPACTION_DEFAULTS, CONTEXT_LEFT_VARIABLE = "CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT", userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false, channel) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
@@ -15664,7 +15664,10 @@ var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) =>
   ...choices.historyDays === undefined || shared ? [] : [{ path: [HISTORY_KEY], value: choices.historyDays }],
   { path: CACHE_TTL_PATH, value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
-  ...shared ? [] : ROOT_EFFORT_DEFAULTS,
+  ...shared ? [] : [
+    { path: ["env", CONTEXT_LEFT_VARIABLE], value: "1" },
+    ...ROOT_EFFORT_DEFAULTS
+  ],
   ...cloud ? cloudPluginDefaults(channel) : [
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],

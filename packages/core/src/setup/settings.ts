@@ -296,6 +296,13 @@ const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
 ]
 
 /**
+ * The variable that makes Claude Code tell the agent how much context is used and left, counted to
+ * the compaction and not to the model's own window. It is off by default and Claude Code's
+ * documentation does not list it, so a version that drops it only stops showing the number.
+ */
+const CONTEXT_LEFT_VARIABLE = "CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT"
+
+/**
  * The user settings `holyagent setup` makes sure exist: the keys a plugin cannot set itself, the
  * root agent ({@link ROOT_AGENT}, which stays the user's when they set another), the compaction
  * defaults ({@link COMPACT_WINDOW} and {@link COMPACT_PERCENT}, which hold HolyAgent's window in
@@ -303,9 +310,10 @@ const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
  * ({@link ROOT_EFFORTS}, the one default setup applies again on each run over a different value;
  * not in the project's shared settings, where it would set every collaborator's level), plus
  * `includeGitInstructions: false` once the user chose to apply it, and {@link HISTORY_KEY} once the
- * user said how long to keep their history. In a claude.ai cloud session (`cloud`) the marketplace
- * and plugin entries follow the release `channel` the person chose: `latest`, or none, leaves them
- * out, because claude.ai syncs the plugin itself from main; `dev` or an exact version writes
+ * user said how long to keep their history. {@link CONTEXT_LEFT_VARIABLE} stays out of the
+ * project's shared settings. In a claude.ai cloud session (`cloud`) the marketplace and plugin
+ * entries follow the release `channel` the person chose: `latest`, or none, leaves them out,
+ * because claude.ai syncs the plugin itself from main; `dev` or an exact version writes
  * {@link cloudPluginDefaults}, which load that release's plugin instead. For the project's shared
  * settings (`shared`) the compaction defaults are written only once the user answered
  * `choices.compaction` with `apply`, since they change compaction for everyone who works in the
@@ -330,7 +338,12 @@ export const userSettingsDefaults = (
     : [{ path: [HISTORY_KEY], value: choices.historyDays } satisfies Default]),
   { path: CACHE_TTL_PATH, value: subagentCacheTtl },
   ...(shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS),
-  ...(shared ? [] : ROOT_EFFORT_DEFAULTS),
+  ...(shared
+    ? []
+    : [
+        { path: ["env", CONTEXT_LEFT_VARIABLE], value: "1" } satisfies Default,
+        ...ROOT_EFFORT_DEFAULTS,
+      ]),
   ...(cloud
     ? cloudPluginDefaults(channel)
     : [

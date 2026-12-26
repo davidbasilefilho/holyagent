@@ -668,7 +668,11 @@ describe("the compaction line of the SessionStart hook", () => {
     [
       "a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env",
       {
-        env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97", CLAUDE_CODE_AUTO_COMPACT_WINDOW: "1000000" },
+        env: {
+          CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97",
+          CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT: "1",
+          CLAUDE_CODE_AUTO_COMPACT_WINDOW: "1000000",
+        },
       },
     ],
   ])(
@@ -740,7 +744,10 @@ describe("the compaction line of the SessionStart hook", () => {
         env: _e,
         ...rest
       } = (await Bun.file(file).json()) as Record<string, unknown>
-      await writeFile(file, JSON.stringify(rest))
+      await writeFile(
+        file,
+        JSON.stringify({ ...rest, env: { CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT: "1" } }),
+      )
       await mkdir(join(project, ".git"), { recursive: true })
     }
 

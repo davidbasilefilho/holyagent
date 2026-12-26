@@ -1729,6 +1729,14 @@ const ORCHESTRATION_COVERAGE = {
     section: "design-core/core.md",
     phrase: "concrete list of patterns to avoid, stated for this brief",
   },
+  "R-DESIGN-LOOK-AROUND": {
+    section: "design-core/core.md",
+    phrase: "study a few real products that do the same job",
+  },
+  "R-DESIGN-TRIED": {
+    section: "design-core/core.md",
+    phrase: "Note in the plan the directions this work already tried",
+  },
   "R-STATE-DURABILITY": {
     section: "skills/state-mode/SKILL.md",
     phrase: "when its records changed",
@@ -2798,6 +2806,14 @@ const CALIBRATION_COVERAGE = {
     section: "root/assignments.md",
     phrase: "run the tests of what changed once",
   },
+  "R-FORESEE-WASTE": {
+    section: "root/assignments.md",
+    phrase: "follow one event through everything it sets off",
+  },
+  "R-CTX-LIMIT": {
+    carriedBy: "packages/core/src/setup/settings.ts",
+    phrase: "tell the agent how much context is used and left",
+  },
   "R-PERFORMANCE-TIER": {
     section: "skills/orchestration/SKILL.md",
     phrase: "no known approach, a search for new approaches, a hard trade-off",
@@ -2835,6 +2851,10 @@ const CLAUDE_COVERAGE: Readonly<Record<string, Coverage>> = {
   ...WRITING_COVERAGE,
   ...REVISED["claude-5.5"],
   ...SKILL_MOVES["claude-5.5"],
+  "R-CTX-LIMIT": {
+    section: "root/context.md",
+    phrase: "It is never a reason to stop, leave something out or hand the work over",
+  },
 }
 
 /**

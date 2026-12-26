@@ -107,6 +107,7 @@ const SETTINGS_KEYS = [
   "subagentPromptCacheTtl",
   "autoCompactWindow",
   "env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE",
+  "env.CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT",
   "modelSettings.claude-opus-5-6.effortLevel",
   "modelSettings.claude-opus-5-5.effortLevel",
   "modelSettings.claude-fable-5-2.effortLevel",
@@ -143,7 +144,10 @@ describe("holyagent setup", () => {
       "claude-sonnet-5-5": { effortLevel: "xhigh" },
     })
     expect(settings.autoCompactWindow).toBe(400000)
-    expect(settings.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97" })
+    expect(settings.env).toEqual({
+      CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97",
+      CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT: "1",
+    })
   })
 
   test("the answer apply writes includeGitInstructions false, once, and setup never re-adds it", async () => {

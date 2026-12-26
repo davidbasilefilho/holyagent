@@ -7,7 +7,7 @@ import {
   OPENCODE_GO_PROVIDER_ID,
   defaultRootRoute,
   profileRoute
-} from "./gv4zcyfb.js";
+} from "./911jhazz.js";
 import {
   CODEX_PROVIDER_ID,
   screenRoute
