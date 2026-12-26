@@ -3,10 +3,7 @@
   "slug": "hold-a-push-while-someone-else-has-the",
   "objective": "Hold a push while someone else has the pull request in hand, and stop misreading corrections, by default in HolyAgent.",
   "requirements": [
-    "Maintainer (2026-12-26, verbatim, relayed): 'isso foi problema de mergeability e babysit tá / devia ter feito o babysit e respeitado o mantenedor / tem que arrumar no holyagent' (pingdotgg/t3code#65928)",
-    "Maintainer (2026-12-26T16:57Z, verbatim, relayed): 'arruma logo isso do next / next nesse momento: momentos finais do 0.5.1 / dev nesse momento: trabalhos do 0.5.2'",
-    "Maintainer (2026-12-26T16:59Z, verbatim, relayed): 'também quero que entenda o que te fez entender errado tantas vezes e passar pra sessão do holyagent tentar resolver'",
-    "Maintainer (2026-12-26T16:56Z, verbatim, relayed): 'btw tem coisa que não precisa ser pergunta / porque daí para o processo introduzindo fricção'"
+    "Maintainer (2026-12-26T17:00Z, verbatim, relayed): 'eu falei nesse momento / as versões do dev e next vão mudar / é pra fazer trabalhos em versões diferentes pra melhorar a latência / porque tá demorando muito o 0.5.1 e o 0.5.2 eu não quero que demore muito também'"
   ],
   "revision": 1,
   "state": "Open",
